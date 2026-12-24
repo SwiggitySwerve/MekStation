@@ -114,7 +114,6 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Shared equipment is listed as Inner Sphere.** MegaMek gives about 270 items, for example the machine gun, to both technologies; the catalog and its loader call them Inner Sphere, so a Clan 'Mech's equipment list hides them behind "hide unavailable". _Where:_ `packages/engine/src/services/units/EnumParserRegistry.ts`. Cruise missiles keep damage 0 until artillery is built.
 - **Melee and movement in the simulator resolve one unit at a time.** Only its weapon phase resolves together, as MegaMek does.
 - **Your own pins on the map.** A player cannot mark a hex. _Where:_ a layer in `src/components/gameplay/HexMapDisplay/`, placed from the orders menu (`compactBattle/MapMenu.tsx`).
-- **A right-click menu on the map.** Right-clicking a hex or a unit offers no orders. _Where:_ `src/components/gameplay/HexMapDisplay/`.
 - **Replays of solo and co-op campaign battles.** The library lists campaign battles fought through an ordinary encounter under Campaign. Battles the server runs for a solo campaign, and hosted co-op missions, are refused by the publication gate and are not saved there. PvP battles are not saved either. _Where:_ `canPublishEncounter` in `packages/server/src/services/encounter/EncounterBattleOpening.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.

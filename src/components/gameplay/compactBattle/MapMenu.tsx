@@ -1,9 +1,9 @@
 /**
  * The orders menu of a hex or unit on the live battle map. It owns no order:
  * a move or target goes through the map's own click handlers, melee targets
- * through the melee panel's, and the acting unit's orders are placed here by
- * the dock and the movement composer (`MapMenuOrders`), so a new dock order
- * appears by itself. Orders that end a unit's battle stay in the battle menu.
+ * through the melee panel's, and the other orders are placed here by the dock
+ * and the composers (`MapMenuOrders`), so a new dock order appears by itself.
+ * Orders that end a unit's battle stay in the battle menu.
  */
 import React, {
   createContext,
@@ -31,6 +31,8 @@ import type { TacticalCommandDispatcher } from '../TacticalActionDock/TacticalAc
 import type { IBattlePanels } from './useBattlePanels';
 
 import { isTokenVisibleToViewer } from '../fogVisibility';
+import { isAmmoDumpCommand } from '../TacticalActionDock/commands/facingCommands';
+import { MOVEMENT_CANCEL_COMMAND } from '../TacticalActionDock/commands/movementCommands';
 import { useBattleSurface } from './BattleSurface';
 import styles from './MapMenu.module.css';
 
@@ -44,11 +46,15 @@ export interface IMapMenuItem {
 interface IMapMenu {
   readonly open: (request: IMapMenuRequest) => void;
   readonly close: () => void;
-  /** Where the acting unit's orders go while its menu is open. */
+  /** The unit whose menu is open; null for bare ground and a contact. */
+  readonly unitId: string | null;
+  /** Whether that unit is the player's and may act now. */
+  readonly acting: boolean;
+  /** Where the orders placed by `MapMenuOrders` go. */
   readonly orders: HTMLElement | null;
 }
 
-const MapMenuContext = createContext<IMapMenu | null>(null);
+export const MapMenuContext = createContext<IMapMenu | null>(null);
 /** Null outside the live battle: other boards keep the browser's menu. */
 export const useMapMenu = (): IMapMenu | null => useContext(MapMenuContext);
 
@@ -76,14 +82,20 @@ function MenuItem({
   );
 }
 
-/** Orders for the acting unit, from whoever owns them. */
+/**
+ * Orders in the open menu, from whoever owns them: the acting unit's, or with
+ * `about` those that concern that other unit.
+ */
 export function MapMenuOrders({
   items,
+  about,
 }: {
   readonly items: readonly IMapMenuItem[];
+  readonly about?: string;
 }): React.ReactNode {
   const menu = useMapMenu();
   if (!menu?.orders) return null;
+  if (about ? menu.unitId !== about : !menu.acting) return null;
   return createPortal(
     items.map((item) => (
       <MenuItem key={item.id} item={item} close={menu.close} />
@@ -93,14 +105,20 @@ export function MapMenuOrders({
 }
 
 /**
- * Dock commands as menu items. Each passes on the dock's own button: an order
- * that asks first is confirmed beside it, and it outlives this menu.
+ * Dock commands as menu items, one line for each ammunition bin last. Clearing
+ * the draft is left to the board: here "Cancel" would read as "close". Each
+ * passes on the dock's own button: an order that asks first is confirmed
+ * beside it, and it outlives this menu.
  */
 export function commandMenuItems(
   commands: readonly ITacticalCommand[],
   dispatch: TacticalCommandDispatcher,
 ): readonly IMapMenuItem[] {
-  return commands.map((command) => ({
+  const orders = commands.filter(({ id }) => id !== MOVEMENT_CANCEL_COMMAND);
+  return [
+    ...orders.filter((command) => !isAmmoDumpCommand(command)),
+    ...orders.filter(isAmmoDumpCommand),
+  ].map((command) => ({
     id: command.id,
     label: command.label,
     run: () =>
@@ -249,6 +267,9 @@ export function MapMenuProvider({
     queue.activeSide === playerSide &&
     view.isPlayerTurn;
 
+  const visible = token && isTokenVisibleToViewer(token);
+  const known = visible ? token.unitId : null;
+
   const close = React.useCallback(() => {
     setShown(null);
     // An order may have moved focus to its own panel or question.
@@ -264,9 +285,11 @@ export function MapMenuProvider({
     () => ({
       open: (next) => setShown({ request: next, moment }),
       close,
-      orders: request && acting ? orders : null,
+      unitId: known,
+      acting,
+      orders: request ? orders : null,
     }),
-    [moment, close, request, acting, orders],
+    [moment, close, request, known, acting, orders],
   );
 
   // Keep the whole menu on the screen, beside the pointer.
@@ -304,23 +327,30 @@ export function MapMenuProvider({
     };
   }, [request]);
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    const items = itemsOf(event.currentTarget);
-    const at = items.findIndex((item) => item === document.activeElement);
-    const to: Record<string, number> = {
-      ArrowDown: (at + 1) % items.length,
-      ArrowUp: (at - 1 + items.length) % items.length,
-      Home: 0,
-      End: items.length - 1,
+  // A DOM listener: the orders placed here by `MapMenuOrders` send their React
+  // events to the composer that owns them, not to this menu.
+  useEffect(() => {
+    const node = root.current;
+    if (!node || !request) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const items = itemsOf(node);
+      const at = items.findIndex((item) => item === document.activeElement);
+      const to: Record<string, number> = {
+        ArrowDown: (at + 1) % items.length,
+        ArrowUp: (at - 1 + items.length) % items.length,
+        Home: 0,
+        End: items.length - 1,
+      };
+      if (event.key === 'Escape' || event.key === 'Tab') close();
+      else if (event.key in to) items[to[event.key]]?.focus();
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
     };
-    if (event.key === 'Escape' || event.key === 'Tab') close();
-    else if (event.key in to) items[to[event.key]]?.focus();
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
+    node.addEventListener('keydown', onKeyDown);
+    return () => node.removeEventListener('keydown', onKeyDown);
+  }, [request, close]);
 
-  const visible = token && isTokenVisibleToViewer(token);
   const title = token
     ? visible
       ? (view.eventActorLookup[token.unitId] ?? token.name)
@@ -342,14 +372,13 @@ export function MapMenuProvider({
           data-side={
             visible ? (token.side === playerSide ? 'own' : 'enemy') : undefined
           }
-          onKeyDown={onKeyDown}
           onContextMenu={(event) => event.preventDefault()}
         >
           <p role="presentation">{title}</p>
           {boardOrders.map((item) => (
             <MenuItem key={item.id} item={item} close={close} />
           ))}
-          {acting && <div role="presentation" ref={setOrders} />}
+          <div role="presentation" ref={setOrders} />
           <hr />
           {look.map((item) => (
             <MenuItem key={item.id} item={item} close={close} />
