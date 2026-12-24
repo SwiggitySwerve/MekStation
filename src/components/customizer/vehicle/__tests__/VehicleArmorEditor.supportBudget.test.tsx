@@ -209,13 +209,13 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
 
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('31');
+    expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
+      '32',
+    );
     expect(
-      summary.getByText('Allocated:').nextElementSibling,
-    ).toHaveTextContent('32');
-    expect(
-      summary.getByText('Unallocated:').nextElementSibling,
+      summary.getByText('Unallocated').nextElementSibling,
     ).toHaveTextContent('-1');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -243,13 +243,13 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
 
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('150');
+    expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
+      '152',
+    );
     expect(
-      summary.getByText('Allocated:').nextElementSibling,
-    ).toHaveTextContent('152');
-    expect(
-      summary.getByText('Unallocated:').nextElementSibling,
+      summary.getByText('Unallocated').nextElementSibling,
     ).toHaveTextContent('-2');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -281,7 +281,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     // BAR 10 Tech F = 0.052 t/pt -> 1 t buys 19 pts; max 104 -> 5.5 t
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('19');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -294,7 +294,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     );
     expect(barOption).toHaveTextContent('BAR 8 (rating 5)');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('23');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -305,7 +305,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     act(() => store.setState({ barRating: 7 }));
     expect(barOption).toHaveTextContent('BAR 8 (rating 7)');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('23');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -322,7 +322,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     );
     expect(barOption).toHaveTextContent('BAR');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('—');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Maximize' })).toBeDisabled();

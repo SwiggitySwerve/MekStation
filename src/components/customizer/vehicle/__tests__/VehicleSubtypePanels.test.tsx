@@ -95,7 +95,7 @@ describe.each([390, 1440])(
       ).toBe(107);
       expect(
         within(screen.getByTestId('vehicle-armor-summary')).getByText(
-          'Allocated:',
+          'Allocated',
         ).nextElementSibling,
       ).toHaveTextContent('107');
       for (const [label, value] of sides) {

@@ -91,7 +91,7 @@ export function ArmorActions({
   canAutoAllocate = true,
   canMaximize = true,
   readOnly,
-  testIdPrefix,
+  testIds,
 }: {
   onAutoAllocate: () => void;
   onMaximize: () => void;
@@ -99,7 +99,7 @@ export function ArmorActions({
   canAutoAllocate?: boolean;
   canMaximize?: boolean;
   readOnly: boolean;
-  testIdPrefix: string;
+  testIds?: { autoAllocate?: string; maximize?: string; clear?: string };
 }): React.ReactElement {
   return (
     <div className="flex flex-wrap gap-2">
@@ -109,7 +109,7 @@ export function ArmorActions({
         variant="primary"
         onClick={onAutoAllocate}
         disabled={readOnly || !canAutoAllocate}
-        data-testid={`${testIdPrefix}-auto-allocate`}
+        data-testid={testIds?.autoAllocate}
       >
         Auto-Allocate
       </Button>
@@ -119,14 +119,14 @@ export function ArmorActions({
         variant="primary"
         onClick={onMaximize}
         disabled={readOnly || !canMaximize}
-        data-testid={`${testIdPrefix}-maximize`}
+        data-testid={testIds?.maximize}
       >
         Maximize
       </Button>
       <ClearButton
         onClick={onClear}
         disabled={readOnly}
-        data-testid={`${testIdPrefix}-clear`}
+        data-testid={testIds?.clear}
       />
     </div>
   );
@@ -149,15 +149,13 @@ export function ArmorLocationRow({
   /** The end of the slider when it is not `max`; null leaves it out. */
   sliderMax?: number | null;
   readOnly: boolean;
-  /** Not called while the field is empty. */
+  /** Gets NaN while the field is empty. */
   onChange: (points: number) => void;
   testIds?: { row?: string; slider?: string; input?: string };
 }): React.ReactElement {
   const disabled = readOnly || max === 0;
-  const change = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.value.trim() !== '')
-      onChange(event.currentTarget.valueAsNumber);
-  };
+  const change = (event: React.ChangeEvent<HTMLInputElement>) =>
+    onChange(event.currentTarget.valueAsNumber);
   return (
     <div className="flex min-w-0 items-center gap-2" data-testid={testIds?.row}>
       <span className={`${cs.text.label} w-24 shrink-0`}>{label}</span>
@@ -184,7 +182,7 @@ export function ArmorLocationRow({
           min={0}
           max={max ?? undefined}
           disabled={disabled}
-          className="!w-14 text-center"
+          className={`text-center ${max === null ? '!w-20' : '!w-14'}`}
           suffix={max !== null && `/ ${max}`}
           data-testid={testIds?.input}
         />

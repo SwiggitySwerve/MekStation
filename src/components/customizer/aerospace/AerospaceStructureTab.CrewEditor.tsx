@@ -1,15 +1,6 @@
-/**
- * Aerospace Structure Tab — Crew Editor (Small Craft)
- *
- * Stepper-style editor for crew, passengers, and marines, used only when
- * the unit's sub-type is SMALL_CRAFT.
- *
- * Extracted from AerospaceStructureTab.tsx during section decomposition.
- */
-
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
 
 import { customizerStyles as cs } from '../styles';
@@ -29,110 +20,58 @@ export function CrewEditor({
   readOnly,
   onCrewChange,
 }: CrewEditorProps): React.ReactElement {
+  // Tons of quarters each person of a row takes.
+  const rows = [
+    {
+      id: 'crew',
+      label: 'Crew Members',
+      tons: 5,
+      value: crewCount,
+      onChange: (next: number) => onCrewChange(next, passengers, marines),
+    },
+    {
+      id: 'passengers',
+      label: 'Passengers',
+      tons: 3,
+      value: passengers,
+      onChange: (next: number) => onCrewChange(crewCount, next, marines),
+    },
+    {
+      id: 'marines',
+      label: 'Marines',
+      tons: 3,
+      value: marines,
+      onChange: (next: number) => onCrewChange(crewCount, passengers, next),
+    },
+  ];
+
   return (
     <section data-testid="aerospace-crew-section">
       <h3 className={cs.text.sectionTitle}>Crew & Quarters (Small Craft)</h3>
 
-      {/* Crew */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Crew Members</label>
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            onClick={() =>
-              onCrewChange(Math.max(0, crewCount - 1), passengers, marines)
-            }
-            disabled={readOnly || crewCount <= 0}
-            className={cs.button.stepperLeft}
-            data-testid="aerospace-crew-decrease"
-          >
-            <AppIcon name="remove" size="inline" aria-hidden="true" />{' '}
-          </button>
-          <input
-            type="number"
-            value={crewCount}
-            readOnly
-            className={`${cs.input.number} w-16`}
-            data-testid="aerospace-crew-input"
-          />
-          <button
-            onClick={() => onCrewChange(crewCount + 1, passengers, marines)}
-            disabled={readOnly}
-            className={cs.button.stepperRight}
-            data-testid="aerospace-crew-increase"
-          >
-            {' '}
-            <AppIcon name="add" size="inline" aria-hidden="true" />
-          </button>
-          <span className={cs.text.secondary}>× {formatTons(5)} each</span>
-        </div>
-      </div>
-
-      {/* Passengers */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Passengers</label>
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            onClick={() =>
-              onCrewChange(crewCount, Math.max(0, passengers - 1), marines)
-            }
-            disabled={readOnly || passengers <= 0}
-            className={cs.button.stepperLeft}
-            data-testid="aerospace-passengers-decrease"
-          >
-            <AppIcon name="remove" size="inline" aria-hidden="true" />{' '}
-          </button>
-          <input
-            type="number"
-            value={passengers}
-            readOnly
-            className={`${cs.input.number} w-16`}
-            data-testid="aerospace-passengers-input"
-          />
-          <button
-            onClick={() => onCrewChange(crewCount, passengers + 1, marines)}
-            disabled={readOnly}
-            className={cs.button.stepperRight}
-            data-testid="aerospace-passengers-increase"
-          >
-            {' '}
-            <AppIcon name="add" size="inline" aria-hidden="true" />
-          </button>
-          <span className={cs.text.secondary}>× {formatTons(3)} each</span>
-        </div>
-      </div>
-
-      {/* Marines */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Marines</label>
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            onClick={() =>
-              onCrewChange(crewCount, passengers, Math.max(0, marines - 1))
-            }
-            disabled={readOnly || marines <= 0}
-            className={cs.button.stepperLeft}
-            data-testid="aerospace-marines-decrease"
-          >
-            <AppIcon name="remove" size="inline" aria-hidden="true" />{' '}
-          </button>
-          <input
-            type="number"
-            value={marines}
-            readOnly
-            className={`${cs.input.number} w-16`}
-            data-testid="aerospace-marines-input"
-          />
-          <button
-            onClick={() => onCrewChange(crewCount, passengers, marines + 1)}
-            disabled={readOnly}
-            className={cs.button.stepperRight}
-            data-testid="aerospace-marines-increase"
-          >
-            {' '}
-            <AppIcon name="add" size="inline" aria-hidden="true" />
-          </button>
-          <span className={cs.text.secondary}>× {formatTons(3)} each</span>
-        </div>
+      <div className="space-y-4">
+        {rows.map(({ id, label, tons, value, onChange }) => (
+          <div key={id}>
+            <div className={cs.text.label}>{label}</div>
+            <div className="mt-1 flex items-center gap-2">
+              <Stepper
+                label={label}
+                value={value}
+                min={0}
+                onChange={onChange}
+                disabled={readOnly}
+                testIds={{
+                  decrease: `aerospace-${id}-decrease`,
+                  input: `aerospace-${id}-input`,
+                  increase: `aerospace-${id}-increase`,
+                }}
+              />
+              <span className={cs.text.secondary}>
+                × {formatTons(tons)} each
+              </span>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

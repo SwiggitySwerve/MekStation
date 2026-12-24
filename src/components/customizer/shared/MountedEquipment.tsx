@@ -64,6 +64,7 @@ export function MountedEquipmentCard({
           {children}
         </ul>
       )}
+      {footer}
     </EditorCard>
   );
 }

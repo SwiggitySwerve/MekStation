@@ -63,8 +63,8 @@ export const PROTO_ARMOR_TYPE_OPTIONS = PROTO_ARMOR_TYPES.map((armor) => ({
 export interface ProtoMechIdentityControls {
   chassis: string;
   model: string;
-  handleChassisNameChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleModelChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  handleChassisNameChange: (chassis: string) => void;
+  handleModelChange: (model: string) => void;
 }
 
 export interface ProtoMechChassisControls {
@@ -102,7 +102,7 @@ export interface ProtoMechMovementControls {
   hasMyomerBooster: boolean;
   handleWalkMPChange: (event: ChangeEvent<HTMLInputElement>) => void;
   handleJumpMPChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleMyomerBoosterChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  handleMyomerBoosterChange: (checked: boolean) => void;
 }
 
 export interface ProtoMechArmorControls {
@@ -159,18 +159,18 @@ export function useProtoMechIdentityControls(
   const setModel = useProtoMechStore((s) => s.setModel);
 
   const handleChassisNameChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (value: string) => {
       if (!readOnly) {
-        setChassis(event.target.value);
+        setChassis(value);
       }
     },
     [readOnly, setChassis],
   );
 
   const handleModelChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (value: string) => {
       if (!readOnly) {
-        setModel(event.target.value);
+        setModel(value);
       }
     },
     [readOnly, setModel],
@@ -288,9 +288,9 @@ export function useProtoMechMovementControls(
   );
 
   const handleMyomerBoosterChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (checked: boolean) => {
       if (!readOnly) {
-        setMyomerBooster(event.target.checked);
+        setMyomerBooster(checked);
       }
     },
     [readOnly, setMyomerBooster],

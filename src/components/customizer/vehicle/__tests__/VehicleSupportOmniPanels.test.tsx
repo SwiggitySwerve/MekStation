@@ -144,11 +144,11 @@ describe.each([390, 1440])('support and Omni panels at %ipx', (width) => {
       '15',
     );
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('83');
-    expect(
-      summary.getByText('Allocated:').nextElementSibling,
-    ).toHaveTextContent('83');
+    expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
+      '83',
+    );
     const diagram = within(screen.getByTestId('vehicle-armor-diagram'));
     expect(diagram.getByTestId('vehicle-armor-auto-allocate')).toBeEnabled();
     expect(
@@ -328,7 +328,11 @@ it('keeps independently known required mass when an explicit allowance is unavai
 it('offers four-side auto-allocation within the native BAR budget', () => {
   const store = createVehicleStore(catalog('Small Steamer'));
   render(tree(store, <VehicleArmorTab />));
-  expect(screen.getByTestId('vehicle-armor-auto-allocate')).toBeEnabled();
+  expect(
+    within(screen.getByTestId('vehicle-armor-diagram')).getByTestId(
+      'vehicle-armor-auto-allocate',
+    ),
+  ).toBeEnabled();
   // Small Steamer (2.5 t < 5 t Small Support, BAR 2 @ B = 25 kg/pt, max 4 pts) uses native kg precision (100 kg)
   expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
     'max',
@@ -340,7 +344,7 @@ it('offers four-side auto-allocation within the native BAR budget', () => {
   );
   const summary = within(screen.getByTestId('vehicle-armor-summary'));
   expect(
-    summary.getByText('Available Points:').nextElementSibling,
+    summary.getByText('Available Points').nextElementSibling,
   ).toHaveTextContent('4');
   fireEvent.click(screen.getAllByRole('button', { name: 'Auto-Allocate' })[0]);
   expect(store.getState().armorAllocation).toMatchObject({
@@ -350,7 +354,7 @@ it('offers four-side auto-allocation within the native BAR budget', () => {
     Rear: 0,
     Body: 0,
   });
-  expect(summary.getByText('Allocated:').nextElementSibling).toHaveTextContent(
+  expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
     '4',
   );
 });

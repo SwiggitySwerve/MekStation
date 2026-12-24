@@ -7,6 +7,7 @@
 
 import React, { type InputHTMLAttributes } from 'react';
 
+import { Select } from '@/components/ui/Input';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
@@ -16,16 +17,19 @@ import { formatTons } from '@/utils/formatting';
 
 import type { FwsArmorTabViewModel } from './fwsArmorTabPresentation';
 
+import {
+  ArmorFigures,
+  ArmorLocationRow,
+  ArmorMassField,
+  unallocatedTone,
+  type ArmorFigure,
+} from '../shared/ArmorParts';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions, type SelectOption } from '../tabs/SelectOptions';
 import { AerospaceArmorDiagram } from './AerospaceArmorDiagram';
 import { getAerospaceArmorArcs } from './aerospaceLocationLabels';
 
 export interface AerospaceArmorConfigFieldsProps {
-  readonly armorTypeId: string;
-  readonly armorTechRatingId: string;
-  readonly armorTonnageId: string;
-  readonly barNoteId: string;
   readonly unavailableId: string;
   readonly readOnly: boolean;
   readonly armorType: ArmorTypeEnum;
@@ -47,10 +51,6 @@ export interface AerospaceArmorConfigFieldsProps {
 }
 
 export function AerospaceArmorConfigFields({
-  armorTypeId,
-  armorTechRatingId,
-  armorTonnageId,
-  barNoteId,
   unavailableId,
   readOnly,
   armorType,
@@ -66,98 +66,68 @@ export function AerospaceArmorConfigFields({
   onArmorTechRatingChange,
 }: AerospaceArmorConfigFieldsProps): React.ReactElement {
   return (
-    <>
-      {/* Armor Type */}
-      <div className="mb-4">
-        <label htmlFor={armorTypeId} className={cs.text.label}>
-          Armor Type
-        </label>
-        <select
-          id={armorTypeId}
-          value={
-            fwsView
-              ? fwsView.identity.selectValue
-              : (smallCraftArmorType ?? armorType)
-          }
-          onChange={onArmorTypeChange}
-          disabled={readOnly}
-          aria-describedby={fwsView?.identity.barNote ? barNoteId : undefined}
-          className={`${cs.select.full} mt-1`}
-          data-testid="aerospace-armor-type-select"
-        >
-          {fwsView ? (
-            <SelectOptions options={fwsView.identity.selectOptions} />
-          ) : (
-            <>
-              {smallCraftArmorType && (
-                <option value={smallCraftArmorType}>
-                  {smallCraftArmorType
-                    .toLowerCase()
-                    .replaceAll('_', ' ')
-                    .replace(/\b\w/g, (letter) => letter.toUpperCase())}
-                </option>
-              )}
-              <SelectOptions options={defaultArmorTypeOptions} />
-            </>
-          )}
-        </select>
-        {fwsView?.identity.barNote && (
-          <p id={barNoteId} className={`${cs.text.secondary} mt-1`}>
-            {fwsView.identity.barNote}
-          </p>
+    <div className="mb-4 space-y-4">
+      <Select
+        variant="compact"
+        label="Armor Type"
+        description={fwsView?.identity.barNote}
+        value={
+          fwsView
+            ? fwsView.identity.selectValue
+            : (smallCraftArmorType ?? armorType)
+        }
+        onChange={onArmorTypeChange}
+        disabled={readOnly}
+        data-testid="aerospace-armor-type-select"
+      >
+        {fwsView ? (
+          <SelectOptions options={fwsView.identity.selectOptions} />
+        ) : (
+          <>
+            {smallCraftArmorType && (
+              <option value={smallCraftArmorType}>
+                {smallCraftArmorType
+                  .toLowerCase()
+                  .replaceAll('_', ' ')
+                  .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+              </option>
+            )}
+            <SelectOptions options={defaultArmorTypeOptions} />
+          </>
         )}
-      </div>
+      </Select>
 
       {/* Support Armor Tech Rating (A-F, independent; uniform BAR only per MVFArmorView.java:166-177,268-277) */}
       {fwsView && (
-        <div className="mb-4">
-          <label htmlFor={armorTechRatingId} className={cs.text.label}>
-            Armor Tech Rating
-          </label>
-          <select
-            id={armorTechRatingId}
-            value={armorTechRating ?? ''}
-            onChange={onArmorTechRatingChange}
-            disabled={readOnly || !fwsView.canEditArmorTechRating}
-            className={`${cs.select.full} mt-1`}
-            data-testid="aerospace-armor-tech-rating-select"
-          >
-            <option value="">Unknown</option>
-            <SelectOptions options={fwsView.armorTechRatingOptions} />
-          </select>
-        </div>
+        <Select
+          variant="compact"
+          label="Armor Tech Rating"
+          value={armorTechRating ?? ''}
+          onChange={onArmorTechRatingChange}
+          disabled={readOnly || !fwsView.canEditArmorTechRating}
+          placeholder="Unknown"
+          data-testid="aerospace-armor-tech-rating-select"
+        >
+          <SelectOptions options={fwsView.armorTechRatingOptions} />
+        </Select>
       )}
 
       {/* Armor Tonnage / Small FWS Mass (kg) */}
-      <div className="mb-4">
-        <label htmlFor={armorTonnageId} className={cs.text.label}>
-          {fwsView ? fwsView.massLabel : 'Armor Tonnage'}
-        </label>
-        <div className="mt-1 flex items-center gap-2">
-          <input
-            id={armorTonnageId}
-            type="number"
-            {...armorInput}
-            min={0}
-            max={tonnageInputMax}
-            step={fwsView ? fwsView.inputStep : 0.5}
-            disabled={readOnly || !canEditTonnage}
-            aria-describedby={
-              fwsView?.unavailableReason ? unavailableId : undefined
-            }
-            className={`${cs.input.number} w-20`}
-            data-testid="aerospace-armor-tonnage-input"
-          />
-          <span
-            className={cs.text.secondary}
-            data-testid="aerospace-armor-max-tonnage"
-          >
-            / {fwsView ? fwsView.maxMassDisplay : formatTons(maxUsefulTonnage)}{' '}
-            max
-          </span>
-        </div>
-      </div>
-    </>
+      <ArmorMassField
+        label={fwsView ? fwsView.massLabel : 'Armor Tonnage'}
+        {...armorInput}
+        max={tonnageInputMax}
+        step={fwsView ? fwsView.inputStep : 0.5}
+        disabled={readOnly || !canEditTonnage}
+        aria-describedby={
+          fwsView?.unavailableReason ? unavailableId : undefined
+        }
+        maxDisplay={
+          fwsView ? fwsView.maxMassDisplay : formatTons(maxUsefulTonnage)
+        }
+        testIdPrefix="aerospace-armor"
+      />
+    </div>
   );
 }
 
@@ -182,92 +152,52 @@ export function AerospaceArmorSummary({
   allocatedIsNegative,
   unavailableId,
 }: AerospaceArmorSummaryProps): React.ReactElement {
+  const figures: ArmorFigure[] = [
+    {
+      label: 'Available Points',
+      value: hasPoints ? availablePoints : '—',
+      testId: 'aerospace-armor-available',
+    },
+    {
+      label: 'Allocated',
+      value: allocatedPoints,
+      tone: allocatedIsNegative ? 'error' : undefined,
+      testId: 'aerospace-armor-allocated',
+    },
+    {
+      label: 'Unallocated',
+      value: hasPoints ? unallocatedPoints : '—',
+      tone: unallocatedTone(unallocatedPoints, hasPoints),
+      testId: 'aerospace-armor-unallocated',
+    },
+    {
+      label: fwsView ? fwsView.rateLabel : 'Points/Ton',
+      value: fwsView ? fwsView.rateDisplay : pointsPerTon,
+      testId: 'aerospace-armor-points-per-ton',
+    },
+  ];
+  if (fwsView) {
+    figures.push(
+      {
+        label: 'Max Armor',
+        value: fwsView.hasMaxPoints ? fwsView.maximumPoints : '—',
+        testId: 'aerospace-armor-max-points',
+      },
+      {
+        label: 'Bought',
+        value: fwsView.hasRawPoints ? fwsView.rawPoints : '—',
+        testId: 'aerospace-armor-bought',
+      },
+      {
+        label: fwsView.installedMassLabel,
+        value: fwsView.installedMassDisplay,
+        testId: 'aerospace-armor-installed-mass',
+      },
+    );
+  }
+
   return (
-    <div
-      className={`${cs.panel.summary} mb-4`}
-      data-testid="aerospace-armor-summary"
-    >
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        <div>
-          <span className={cs.text.label}>Available Points:</span>
-          <span
-            className={`${cs.text.value} ml-2`}
-            data-testid="aerospace-armor-available"
-          >
-            {hasPoints ? availablePoints : '—'}
-          </span>
-        </div>
-        <div>
-          <span className={cs.text.label}>Allocated:</span>
-          <span
-            className={`ml-2 ${
-              allocatedIsNegative ? cs.text.valueNegative : cs.text.value
-            }`}
-            data-testid="aerospace-armor-allocated"
-          >
-            {allocatedPoints}
-          </span>
-        </div>
-        <div>
-          <span className={cs.text.label}>Unallocated:</span>
-          <span
-            className={`ml-2 ${
-              hasPoints && unallocatedPoints < 0
-                ? cs.text.valueNegative
-                : hasPoints && unallocatedPoints > 0
-                  ? cs.text.valueWarning
-                  : cs.text.value
-            }`}
-            data-testid="aerospace-armor-unallocated"
-          >
-            {hasPoints ? unallocatedPoints : '—'}
-          </span>
-        </div>
-        <div>
-          <span className={cs.text.label}>
-            {fwsView ? fwsView.rateLabel : 'Points/Ton:'}
-          </span>
-          <span
-            className={`${cs.text.value} ml-2`}
-            data-testid="aerospace-armor-points-per-ton"
-          >
-            {fwsView ? fwsView.rateDisplay : pointsPerTon}
-          </span>
-        </div>
-        {fwsView && (
-          <>
-            <div>
-              <span className={cs.text.label}>Max Armor:</span>
-              <span
-                className={`${cs.text.value} ml-2`}
-                data-testid="aerospace-armor-max-points"
-              >
-                {fwsView.hasMaxPoints ? fwsView.maximumPoints : '—'}
-              </span>
-            </div>
-            <div>
-              <span className={cs.text.label}>Bought:</span>
-              <span
-                className={`${cs.text.value} ml-2`}
-                data-testid="aerospace-armor-bought"
-              >
-                {fwsView.hasRawPoints ? fwsView.rawPoints : '—'}
-              </span>
-            </div>
-            <div className="col-span-2">
-              <span className={cs.text.label}>
-                {fwsView.installedMassLabel}
-              </span>
-              <span
-                className={`${cs.text.value} ml-2`}
-                data-testid="aerospace-armor-installed-mass"
-              >
-                {fwsView.installedMassDisplay}
-              </span>
-            </div>
-          </>
-        )}
-      </div>
+    <ArmorFigures figures={figures} data-testid="aerospace-armor-summary">
       {fwsView && fwsView.overLimitPoints > 0 && (
         <p
           className={`${cs.text.valueNegative} mt-2 text-xs`}
@@ -299,12 +229,11 @@ export function AerospaceArmorSummary({
           {fwsView.unavailableReason}
         </p>
       )}
-    </div>
+    </ArmorFigures>
   );
 }
 
 export interface AerospaceArcAllocationSectionProps {
-  readonly idPrefix: string;
   readonly subType: AerospaceSubType;
   readonly tonnage: number;
   readonly armorAllocation: IAerospaceArmorAllocation;
@@ -313,7 +242,6 @@ export interface AerospaceArcAllocationSectionProps {
 }
 
 export function AerospaceArcAllocationSection({
-  idPrefix,
   subType,
   tonnage,
   armorAllocation,
@@ -325,56 +253,21 @@ export function AerospaceArcAllocationSection({
       <h3 className={cs.text.sectionTitle}>Arc Allocation</h3>
 
       <div className="space-y-3">
-        {getAerospaceArmorArcs(subType).map(({ arc, label }) => {
-          const currentValue = armorAllocation[arc] ?? 0;
-          const maxValue = maxArcArmorPointsForLocation(arc, tonnage, subType);
-          const arcInputId = `${idPrefix}-arc-${arc}`;
-
-          return (
-            <div
-              key={arc}
-              className="flex items-center gap-3"
-              data-testid={`aerospace-arc-row-${arc}`}
-            >
-              <label htmlFor={arcInputId} className={`${cs.text.label} w-24`}>
-                {label}
-              </label>
-              {maxValue !== null && (
-                <input
-                  aria-label={`${label} armor slider`}
-                  type="range"
-                  value={currentValue}
-                  onChange={(e) =>
-                    onArcArmorChange(arc, Number(e.target.value))
-                  }
-                  min={0}
-                  max={maxValue}
-                  disabled={readOnly || maxValue === 0}
-                  className="flex-1"
-                  data-testid={`aerospace-arc-slider-${arc}`}
-                />
-              )}
-              <div className="flex w-20 items-center gap-1">
-                <input
-                  id={arcInputId}
-                  type="number"
-                  value={currentValue}
-                  onChange={(e) =>
-                    onArcArmorChange(arc, Number(e.target.value))
-                  }
-                  min={0}
-                  max={maxValue ?? undefined}
-                  disabled={readOnly || maxValue === 0}
-                  className={`${cs.input.number} ${maxValue === null ? 'w-20' : 'w-12'}`}
-                  data-testid={`aerospace-arc-input-${arc}`}
-                />
-                {maxValue !== null && (
-                  <span className={cs.text.secondary}>/{maxValue}</span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+        {getAerospaceArmorArcs(subType).map(({ arc, label }) => (
+          <ArmorLocationRow
+            key={arc}
+            label={label}
+            value={armorAllocation[arc] ?? 0}
+            max={maxArcArmorPointsForLocation(arc, tonnage, subType)}
+            readOnly={readOnly}
+            onChange={(points) => onArcArmorChange(arc, points || 0)}
+            testIds={{
+              row: `aerospace-arc-row-${arc}`,
+              slider: `aerospace-arc-slider-${arc}`,
+              input: `aerospace-arc-input-${arc}`,
+            }}
+          />
+        ))}
       </div>
 
       {/* Aerospace Armor Diagram */}

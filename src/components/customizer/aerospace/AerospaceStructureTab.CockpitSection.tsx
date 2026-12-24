@@ -1,14 +1,8 @@
-/**
- * Aerospace Structure Tab — Structure & Cockpit Section
- *
- * Structural integrity stepper, cockpit type selector, and cockpit options
- * (reinforced cockpit, ejection seat).
- *
- * Extracted from AerospaceStructureTab.tsx during section decomposition.
- */
+import React from 'react';
 
-import React, { useCallback } from 'react';
-
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Select } from '@/components/ui/Input';
+import { Stepper } from '@/components/ui/Stepper';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import {
   AerospaceCockpitType,
@@ -44,91 +38,64 @@ export function CockpitSection({
   const setReinforcedCockpit = useAerospaceStore((s) => s.setReinforcedCockpit);
   const setEjectionSeat = useAerospaceStore((s) => s.setEjectionSeat);
 
-  const handleCockpitTypeChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setCockpitType(e.target.value as AerospaceCockpitType);
-    },
-    [setCockpitType],
-  );
-
   return (
     <section data-testid="aerospace-cockpit-section">
       <h3 className={cs.text.sectionTitle}>Structure & Cockpit</h3>
 
-      {/* Structural Integrity */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Structural Integrity</label>
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            onClick={() => setStructuralIntegrity(structuralIntegrity - 1)}
-            disabled={siLocked || structuralIntegrity <= 1}
-            className={cs.button.stepperLeft}
-            data-testid="aerospace-si-decrease"
-          >
-            -
-          </button>
-          <input
-            type="number"
-            value={structuralIntegrity}
-            readOnly
-            className={`${cs.input.number} w-16`}
-            data-testid="aerospace-si-input"
-          />
-          <button
-            onClick={() => setStructuralIntegrity(structuralIntegrity + 1)}
-            disabled={siLocked}
-            className={cs.button.stepperRight}
-            data-testid="aerospace-si-increase"
-          >
-            +
-          </button>
+      <div className="space-y-4">
+        <div>
+          <div className={cs.text.label}>Structural Integrity</div>
+          <div className="mt-1">
+            <Stepper
+              label="Structural Integrity"
+              value={structuralIntegrity}
+              min={1}
+              onChange={setStructuralIntegrity}
+              disabled={siLocked}
+              testIds={{
+                decrease: 'aerospace-si-decrease',
+                input: 'aerospace-si-input',
+                increase: 'aerospace-si-increase',
+              }}
+            />
+          </div>
+          {siDerived && (
+            <p
+              className="text-text-theme-secondary mt-1 text-xs"
+              data-testid="aerospace-si-derived-note"
+            >
+              Derived from the chassis and thrust.
+            </p>
+          )}
         </div>
-        {siDerived && (
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid="aerospace-si-derived-note"
-          >
-            Derived from the chassis and thrust.
-          </p>
-        )}
-      </div>
 
-      {/* Cockpit Type */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Cockpit Type</label>
-        <select
+        <Select
+          variant="compact"
+          label="Cockpit Type"
           value={cockpitType}
-          onChange={handleCockpitTypeChange}
+          onChange={(event) =>
+            setCockpitType(event.target.value as AerospaceCockpitType)
+          }
           disabled={readOnly}
-          className={`${cs.select.full} mt-1`}
           data-testid="aerospace-cockpit-type-select"
         >
           <SelectOptions options={COCKPIT_TYPE_OPTIONS} />
-        </select>
-      </div>
+        </Select>
 
-      {/* Cockpit Options */}
-      <div className="space-y-2">
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
+        <div className="space-y-1">
+          <Checkbox
+            label="Reinforced Cockpit"
             checked={hasReinforcedCockpit}
-            onChange={(e) => setReinforcedCockpit(e.target.checked)}
+            onChange={setReinforcedCockpit}
             disabled={readOnly}
-            className="h-4 w-4"
           />
-          <span className={cs.text.label}>Reinforced Cockpit</span>
-        </label>
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
+            label="Ejection Seat"
             checked={hasEjectionSeat}
-            onChange={(e) => setEjectionSeat(e.target.checked)}
+            onChange={setEjectionSeat}
             disabled={readOnly}
-            className="h-4 w-4"
           />
-          <span className={cs.text.label}>Ejection Seat</span>
-        </label>
+        </div>
       </div>
     </section>
   );

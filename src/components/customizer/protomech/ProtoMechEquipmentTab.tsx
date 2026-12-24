@@ -20,7 +20,11 @@ import {
 import { isProtoMechCatalogEquipment } from '@/utils/construction/protomech/equipmentLegality';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
-import { customizerStyles as cs } from '../styles';
+import { ErrorList, ReadOnlyNotice } from '../shared/EditorParts';
+import {
+  MountedEquipmentCard,
+  MountedEquipmentRow,
+} from '../shared/MountedEquipment';
 import { useProtoMechEquipmentTabControls } from './ProtoMechEquipmentTab.logic';
 
 export interface ProtoMechEquipmentTabProps {
@@ -59,77 +63,33 @@ export function ProtoMechEquipmentTab({
         />
       </div>
 
-      <div
-        className={`${cs.panel.main} shrink-0`}
+      <MountedEquipmentCard
+        count={controls.mounts.length}
+        className="shrink-0"
         data-testid="protomech-equipment-mounted"
-      >
-        <h3 className={cs.text.sectionTitle}>
-          Mounted Equipment ({controls.mounts.length})
-        </h3>
-        {controls.mounts.length === 0 ? (
-          <div className={cs.panel.empty}>
-            <p className="text-text-theme-secondary">No equipment mounted</p>
-          </div>
-        ) : (
-          <ul className="max-h-64 space-y-2 overflow-auto">
-            {controls.mounts.map((mount) => (
-              <li
-                key={mount.id}
-                className="bg-surface-raised/50 border-border-theme-subtle flex items-center gap-2 rounded border p-2"
-              >
-                <span className="text-text-theme-primary min-w-0 flex-1 truncate text-sm">
-                  {mount.name}
-                </span>
-                <select
-                  aria-label={`Location of ${mount.name}`}
-                  value={mount.location}
-                  onChange={(event) =>
-                    controls.handleMove(
-                      mount.id,
-                      event.target.value as typeof mount.location,
-                    )
-                  }
-                  disabled={readOnly}
-                  className={`${cs.select.inline} w-28`}
-                >
-                  {controls.locationOptionsFor(mount).map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  aria-label={`Remove ${mount.name}`}
-                  onClick={() => controls.handleRemove(mount.id)}
-                  disabled={readOnly}
-                  className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {controls.errors.length > 0 && (
-          <ul
+        footer={
+          <ErrorList
+            errors={controls.errors}
             data-testid="protomech-equipment-errors"
-            role="alert"
-            className="mt-4 list-disc space-y-1 pl-5 text-xs text-red-400"
-          >
-            {controls.errors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+          />
+        }
+      >
+        {controls.mounts.map((mount) => (
+          <MountedEquipmentRow
+            key={mount.id}
+            name={mount.name}
+            location={mount.location}
+            locations={controls.locationOptionsFor(mount)}
+            onLocationChange={(location) =>
+              controls.handleMove(mount.id, location)
+            }
+            onRemove={() => controls.handleRemove(mount.id)}
+            readOnly={readOnly}
+          />
+        ))}
+      </MountedEquipmentCard>
 
-      {readOnly && (
-        <div className={cs.panel.notice}>
-          This ProtoMech is in read-only mode. Changes cannot be made.
-        </div>
-      )}
+      {readOnly && <ReadOnlyNotice unit="ProtoMech" />}
     </div>
   );
 }

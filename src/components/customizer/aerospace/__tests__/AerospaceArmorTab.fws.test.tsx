@@ -224,7 +224,7 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
     expect(screen.getByTestId('aerospace-armor-max-tonnage')).toHaveTextContent(
       '/ 104 kg max',
     );
-    expect(screen.getByText('kg/Point:')).toBeInTheDocument();
+    expect(screen.getByText('kg/Point')).toBeInTheDocument();
     expect(
       screen.getByTestId('aerospace-armor-points-per-ton'),
     ).toHaveTextContent('13');
@@ -488,7 +488,9 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
       /Patchwork/i,
     );
     // Arc inputs remain editable and armorTypeByArc is preserved.
-    const noseInput = screen.getByRole('spinbutton', { name: 'Nose' });
+    const noseInput = screen.getByRole('spinbutton', {
+      name: 'Nose armor allocation',
+    });
     expect(noseInput).toBeEnabled();
     fireEvent.change(noseInput, { target: { value: '18' } });
     expect(
@@ -633,7 +635,9 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
       expect(screen.getByRole('button', { name: btnName })).toBeDisabled();
     }
     for (const arcName of ['Nose', 'Left Wing', 'Right Wing', 'Aft']) {
-      expect(screen.getByRole('spinbutton', { name: arcName })).toBeDisabled();
+      expect(
+        screen.getByRole('spinbutton', { name: `${arcName} armor allocation` }),
+      ).toBeDisabled();
     }
   });
 
@@ -654,7 +658,7 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
     ).toBeInTheDocument();
     for (const arcName of ['Nose', 'Left Wing', 'Right Wing', 'Aft']) {
       expect(
-        screen.getByRole('spinbutton', { name: arcName }),
+        screen.getByRole('spinbutton', { name: `${arcName} armor allocation` }),
       ).toBeInTheDocument();
     }
     for (const btnName of ['Auto-Allocate', 'Maximize', 'Clear']) {

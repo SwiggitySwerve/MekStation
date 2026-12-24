@@ -1,10 +1,3 @@
-/**
- * Vehicle Armor Tab Component
- *
- * Configuration of vehicle armor type, tonnage, and per-location allocation.
- * Vehicles have simpler armor distribution: Front, Left, Right, Rear, Turret (optional), Rotor (VTOL).
- */
-
 import React, { useCallback, useId, useMemo } from 'react';
 
 import { useVehicleStore } from '@/stores/useVehicleStore';
@@ -19,6 +12,7 @@ import {
 } from '@/utils/construction/vehicle/editorArmor';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
+import { ArmorActions, ArmorLocationRow } from '../shared/ArmorParts';
 import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
 import { VehicleArmorDiagram } from './VehicleArmorDiagram';
@@ -47,10 +41,6 @@ export function VehicleArmorTab({
   className = '',
 }: VehicleArmorTabProps): React.ReactElement {
   const idPrefix = useId();
-  const armorTypeId = `${idPrefix}-armor-type`;
-  const barMaterialId = `${idPrefix}-bar-material`;
-  const barRatingId = `${idPrefix}-bar-rating`;
-  const armorTonnageId = `${idPrefix}-armor-tonnage`;
   const barNoteId = `${idPrefix}-bar-note`;
   const unavailableId = `${idPrefix}-unavailable`;
 
@@ -198,10 +188,6 @@ export function VehicleArmorTab({
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
 
           <VehicleArmorConfigFields
-            armorTypeId={armorTypeId}
-            barMaterialId={barMaterialId}
-            barRatingId={barRatingId}
-            armorTonnageId={armorTonnageId}
             barNoteId={barNoteId}
             unavailableId={unavailableId}
             readOnly={readOnly}
@@ -219,36 +205,15 @@ export function VehicleArmorTab({
             unavailableId={unavailableId}
           />
 
-          {/* Action Buttons */}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleAutoAllocate}
-              disabled={
-                readOnly || !view.canAutoAllocate || !layout.canAutoAllocate
-              }
-              className={cs.button.action}
-            >
-              Auto-Allocate
-            </button>
-            <button
-              type="button"
-              onClick={handleMaximizeArmor}
-              disabled={readOnly || !view.canMaximize}
-              className={cs.button.action}
-              data-testid="vehicle-armor-maximize"
-            >
-              Maximize
-            </button>
-            <button
-              type="button"
-              onClick={clearAllArmor}
-              disabled={readOnly}
-              className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-            >
-              Clear
-            </button>
-          </div>
+          <ArmorActions
+            testIds={{ maximize: 'vehicle-armor-maximize' }}
+            readOnly={readOnly}
+            onAutoAllocate={handleAutoAllocate}
+            onMaximize={handleMaximizeArmor}
+            onClear={clearAllArmor}
+            canAutoAllocate={view.canAutoAllocate && layout.canAutoAllocate}
+            canMaximize={view.canMaximize}
+          />
         </section>
 
         {/* Location Allocation Section */}
@@ -265,51 +230,20 @@ export function VehicleArmorTab({
               });
 
               return (
-                <div key={location} className="flex min-w-0 items-center gap-2">
-                  <span className={`${cs.text.label} w-24`}>{label}</span>
-                  <input
-                    aria-label={`${label} armor slider`}
-                    type="range"
-                    value={currentValue}
-                    onChange={(e) =>
-                      handleLocationArmorChange(
-                        location,
-                        e.currentTarget.valueAsNumber,
-                      )
-                    }
-                    min={0}
-                    max={
-                      maxValue ??
-                      Math.max(
-                        view.hasPoints ? availablePoints : 0,
-                        currentValue,
-                      )
-                    }
-                    disabled={readOnly || maxValue === 0}
-                    className="min-w-0 flex-1"
-                  />
-                  <div className="flex shrink-0 items-center gap-1">
-                    <input
-                      aria-label={`${label} armor allocation`}
-                      type="number"
-                      value={currentValue}
-                      onChange={(e) => {
-                        if (e.target.value.trim() === '') return;
-                        handleLocationArmorChange(
-                          location,
-                          e.currentTarget.valueAsNumber,
-                        );
-                      }}
-                      min={0}
-                      max={maxValue ?? undefined}
-                      disabled={readOnly || maxValue === 0}
-                      className={`${cs.input.number} w-12`}
-                    />
-                    {maxValue !== null && (
-                      <span className={cs.text.secondary}>/{maxValue}</span>
-                    )}
-                  </div>
-                </div>
+                <ArmorLocationRow
+                  key={location}
+                  label={label}
+                  value={currentValue}
+                  max={maxValue}
+                  sliderMax={
+                    maxValue ??
+                    Math.max(view.hasPoints ? availablePoints : 0, currentValue)
+                  }
+                  readOnly={readOnly}
+                  onChange={(points) =>
+                    handleLocationArmorChange(location, points)
+                  }
+                />
               );
             })}
           </div>

@@ -9,6 +9,7 @@
 
 import React from 'react';
 
+import { UnitIdentityCard } from '../shared/EditorParts';
 import {
   useProtoMechChassisControls,
   useProtoMechIdentityControls,
@@ -17,7 +18,6 @@ import {
 } from './ProtoMechStructureTab.logic';
 import {
   ProtoMechChassisTypeSection,
-  ProtoMechIdentitySection,
   ProtoMechMovementSection,
   ProtoMechTonnageSection,
 } from './ProtoMechStructureTab.sections';
@@ -36,9 +36,12 @@ export function ProtoMechStructureTab({
 
   return (
     <div className="space-y-6">
-      <ProtoMechIdentitySection
+      <UnitIdentityCard
+        chassis={identityControls.chassis}
+        model={identityControls.model}
         readOnly={readOnly}
-        controls={identityControls}
+        onChassisChange={identityControls.handleChassisNameChange}
+        onModelChange={identityControls.handleModelChange}
       />
       <ProtoMechChassisTypeSection
         readOnly={readOnly}

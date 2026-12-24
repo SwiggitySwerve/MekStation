@@ -4,6 +4,8 @@ import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { VehicleValidationResult } from '@/utils/construction/vehicle/vehicleValidation';
 import type { VehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
+import { Disclosure } from '@/components/ui/Disclosure';
+
 import type { useBuildStatusPanel } from '../shared/useBuildStatusPanel';
 
 import { getBuildStatusSummary } from '../shared/buildStatusSummary';
@@ -87,11 +89,8 @@ export function VehicleChecksDialog({
               {weightTitle}. Review unresolved equipment or mass inputs.
             </p>
           )}
-          <details className="text-sm">
-            <summary className="min-h-11 cursor-pointer py-3 text-left font-medium">
-              Weight breakdown
-            </summary>
-            <dl className="pb-2">
+          <Disclosure title="Weight breakdown">
+            <dl className="text-sm">
               {WEIGHT_ROWS.map(([field, label]) => {
                 const value = weights[field];
                 if (value === undefined || value === 0) return null;
@@ -114,11 +113,11 @@ export function VehicleChecksDialog({
               })}
             </dl>
             {result.isComplete && (
-              <p className="border-border-theme-subtle border-t py-2 text-right font-medium tabular-nums">
+              <p className="border-border-theme-subtle mt-2 border-t pt-2 text-right text-sm font-medium tabular-nums">
                 {weightTitle}
               </p>
             )}
-          </details>
+          </Disclosure>
         </>
       }
     />

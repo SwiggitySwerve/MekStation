@@ -1,58 +1,24 @@
 import React from 'react';
 
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Input, Select } from '@/components/ui/Input';
 import { formatTons } from '@/utils/formatting';
 
+import { DerivedValue, EditorCard } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import {
   CHASSIS_LABELS,
   type useProtoMechChassisControls,
-  type useProtoMechIdentityControls,
   type useProtoMechMovementControls,
   type useProtoMechTonnageControls,
 } from './ProtoMechStructureTab.logic';
 
-type IdentityControls = ReturnType<typeof useProtoMechIdentityControls>;
 type ChassisControls = ReturnType<typeof useProtoMechChassisControls>;
 type TonnageControls = ReturnType<typeof useProtoMechTonnageControls>;
 type MovementControls = ReturnType<typeof useProtoMechMovementControls>;
 
 interface ReadOnlyProps {
   readOnly: boolean;
-}
-
-export function ProtoMechIdentitySection({
-  readOnly,
-  controls,
-}: ReadOnlyProps & {
-  controls: IdentityControls;
-}): React.ReactElement {
-  return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Identity</h3>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label className={cs.text.label}>Chassis Name</label>
-          <input
-            type="text"
-            value={controls.chassis}
-            onChange={controls.handleChassisNameChange}
-            disabled={readOnly}
-            className={cs.input.full}
-          />
-        </div>
-        <div>
-          <label className={cs.text.label}>Model / Variant</label>
-          <input
-            type="text"
-            value={controls.model}
-            onChange={controls.handleModelChange}
-            disabled={readOnly}
-            className={cs.input.full}
-          />
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export function ProtoMechChassisTypeSection({
@@ -62,8 +28,7 @@ export function ProtoMechChassisTypeSection({
   controls: ChassisControls;
 }): React.ReactElement {
   return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Chassis Type</h3>
+    <EditorCard title="Chassis Type">
       <div className="flex flex-wrap gap-4">
         {controls.chassisOptions.map((chassisType) => (
           <label
@@ -85,7 +50,7 @@ export function ProtoMechChassisTypeSection({
           </label>
         ))}
       </div>
-    </div>
+    </EditorCard>
   );
 }
 
@@ -95,33 +60,23 @@ export function ProtoMechTonnageField({
 }: ReadOnlyProps & {
   controls: TonnageControls;
 }): React.ReactElement {
-  const id = React.useId();
   return (
-    <div>
-      <label className={cs.text.label} htmlFor={id}>
-        Tonnage
-      </label>
-      <select
-        id={id}
-        data-build-field="proto-tonnage"
-        value={controls.tonnage}
-        onChange={controls.handleTonnageChange}
-        disabled={readOnly}
-        className={cs.select.full}
-      >
-        {controls.tonnageOptions.map((tonnage) => (
-          <option key={tonnage} value={tonnage}>
-            {formatTons(tonnage)}
-          </option>
-        ))}
-      </select>
-      {controls.tonnageError && (
-        <p role="alert" className="mt-3 text-xs text-red-400">
-          {controls.tonnageError} Lower Walk MP in Structure or choose a lighter
-          tonnage.
-        </p>
-      )}
-    </div>
+    <Select
+      variant="compact"
+      label="Tonnage"
+      data-build-field="proto-tonnage"
+      value={controls.tonnage}
+      onChange={controls.handleTonnageChange}
+      disabled={readOnly}
+      options={controls.tonnageOptions.map((tonnage) => ({
+        value: String(tonnage),
+        label: formatTons(tonnage),
+      }))}
+      error={
+        controls.tonnageError &&
+        `${controls.tonnageError} Lower Walk MP in Structure or choose a lighter tonnage.`
+      }
+    />
   );
 }
 
@@ -132,18 +87,12 @@ export function ProtoMechTonnageSection({
   controls: TonnageControls;
 }): React.ReactElement {
   return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Tonnage &amp; Weight Class</h3>
+    <EditorCard title="Tonnage & Weight Class">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ProtoMechTonnageField readOnly={readOnly} controls={controls} />
-        <div>
-          <label className={cs.text.label}>Weight Class</label>
-          <div className="bg-surface-raised border-border-theme text-accent rounded border px-3 py-2 text-sm font-semibold">
-            {controls.weightClass}
-          </div>
-        </div>
+        <DerivedValue label="Weight Class">{controls.weightClass}</DerivedValue>
       </div>
-    </div>
+    </EditorCard>
   );
 }
 
@@ -157,48 +106,34 @@ export function ProtoMechMovementSection({
   // flies on its walk MP. Nothing else locks jump.
   const noJump = !controls.canJump;
   return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Movement</h3>
+    <EditorCard title="Movement">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div>
-          <label className={cs.text.label}>Walk MP</label>
-          <input
-            type="number"
-            aria-label="Walk MP"
-            value={controls.walkMP}
-            onChange={controls.handleWalkMPChange}
-            disabled={readOnly}
-            min={controls.walkMin}
-            max={controls.walkMax}
-            className={cs.input.full}
-          />
-        </div>
-        <div>
-          <label className={cs.text.label}>Run MP</label>
-          <div className="bg-surface-raised border-border-theme text-text-theme-primary rounded border px-3 py-2 text-sm">
-            {controls.runMP}
-          </div>
-        </div>
-        <div>
-          <label className={cs.text.label}>
-            Jump MP{' '}
-            <span className={cs.text.secondary}>
-              {controls.isGliderChassis
-                ? '(Glider: 0)'
-                : `(max ${controls.jumpMax})`}
-            </span>
-          </label>
-          <input
-            type="number"
-            aria-label="Jump MP"
-            value={controls.jumpMP}
-            onChange={controls.handleJumpMPChange}
-            disabled={readOnly || noJump}
-            min={0}
-            max={controls.jumpMax}
-            className={cs.input.full}
-          />
-        </div>
+        <Input
+          variant="compact"
+          label="Walk MP"
+          type="number"
+          value={controls.walkMP}
+          onChange={controls.handleWalkMPChange}
+          disabled={readOnly}
+          min={controls.walkMin}
+          max={controls.walkMax}
+        />
+        <DerivedValue label="Run MP">{controls.runMP}</DerivedValue>
+        <Input
+          variant="compact"
+          label="Jump MP"
+          suffix={
+            controls.isGliderChassis
+              ? '(Glider: 0)'
+              : `(max ${controls.jumpMax})`
+          }
+          type="number"
+          value={controls.jumpMP}
+          onChange={controls.handleJumpMPChange}
+          disabled={readOnly || noJump}
+          min={0}
+          max={controls.jumpMax}
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-4 text-sm">
@@ -221,20 +156,13 @@ export function ProtoMechMovementSection({
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-6">
-        <label className="flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={controls.hasMyomerBooster}
-            onChange={controls.handleMyomerBoosterChange}
-            disabled={readOnly || controls.isGliderChassis}
-            className="border-border-theme bg-surface-raised rounded"
-          />
-          <span className="text-text-theme-primary text-sm">
-            Myomer Booster
-          </span>
-        </label>
-      </div>
-    </div>
+      <Checkbox
+        className="mt-4"
+        label="Myomer Booster"
+        checked={controls.hasMyomerBooster}
+        onChange={controls.handleMyomerBoosterChange}
+        disabled={readOnly || controls.isGliderChassis}
+      />
+    </EditorCard>
   );
 }

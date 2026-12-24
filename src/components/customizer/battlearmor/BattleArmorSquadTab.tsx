@@ -6,6 +6,8 @@
 
 import React, { useCallback } from 'react';
 
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Input } from '@/components/ui/Input';
 import {
   useBattleArmorStore,
   useBattleArmorStoreApi,
@@ -17,13 +19,14 @@ import { getBattleArmorMaxArmorPoints } from '@/utils/construction/battlearmor/w
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
+import { EditorCard } from '../shared/EditorParts';
+import {
+  MountedEquipmentCard,
+  MountedEquipmentRow,
+} from '../shared/MountedEquipment';
 import { customizerStyles as cs } from '../styles';
 import { BattleArmorMountChoice } from './BattleArmorMountChoice';
 import { BattleArmorPipGrid } from './BattleArmorPipGrid';
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 const LOCATION_OPTIONS: { value: BattleArmorLocation; label: string }[] = [
   { value: BattleArmorLocation.SQUAD, label: 'Squad' },
@@ -33,25 +36,15 @@ const LOCATION_OPTIONS: { value: BattleArmorLocation; label: string }[] = [
   { value: BattleArmorLocation.TURRET, label: 'Turret' },
 ];
 
-// =============================================================================
-// Types
-// =============================================================================
-
 interface BattleArmorSquadTabProps {
   readOnly?: boolean;
   className?: string;
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
 export function BattleArmorSquadTab({
   readOnly = false,
   className = '',
 }: BattleArmorSquadTabProps): React.ReactElement {
-  // Get state from store
-  const squadId = React.useId();
   const viewOwner = useBattleArmorStoreApi();
   const squadSize = useBattleArmorStore((s) => s.squadSize);
   const weightClass = useBattleArmorStore((s) => s.weightClass);
@@ -62,7 +55,6 @@ export function BattleArmorSquadTab({
   const hasTurretMount = useBattleArmorStore((s) => s.hasTurretMount);
   const equipment = useBattleArmorStore((s) => s.equipment);
 
-  // Get actions
   const setSquadSize = useBattleArmorStore((s) => s.setSquadSize);
   const setArmorPerTrooper = useBattleArmorStore((s) => s.setArmorPerTrooper);
   const setTurretMount = useBattleArmorStore((s) => s.setTurretMount);
@@ -73,7 +65,6 @@ export function BattleArmorSquadTab({
   );
   const clearAllEquipment = useBattleArmorStore((s) => s.clearAllEquipment);
 
-  // Handlers
   const handleAddEquipment = useCallback(
     (item: IEquipmentItem) => {
       if (readOnly) return;
@@ -82,34 +73,14 @@ export function BattleArmorSquadTab({
     [addEquipment, readOnly],
   );
 
-  const handleRemoveEquipment = useCallback(
-    (instanceId: string) => {
-      if (readOnly) return;
-      removeEquipment(instanceId);
-    },
-    [removeEquipment, readOnly],
-  );
-
-  const handleLocationChange = useCallback(
-    (instanceId: string, location: BattleArmorLocation) => {
-      if (readOnly) return;
-      updateEquipmentLocation(instanceId, location);
-    },
-    [updateEquipmentLocation, readOnly],
-  );
-
   return (
     <div className={`space-y-6 ${className}`}>
-      {/* Squad Configuration */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Squad Configuration</h3>
+      <EditorCard title="Squad Configuration">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className={cs.text.label} htmlFor={squadId}>
-              Squad Size
-            </label>
-            <input
-              id={squadId}
+            <Input
+              variant="compact"
+              label="Squad Size"
               data-build-field="ba-squad-size"
               type="number"
               value={squadSize}
@@ -119,16 +90,14 @@ export function BattleArmorSquadTab({
               disabled={readOnly}
               min={1}
               max={6}
-              className={cs.input.full}
             />
             <p className={cs.text.secondary}>Number of troopers (1-6)</p>
           </div>
           <div>
-            <label htmlFor="ba-armor-per-trooper" className={cs.text.label}>
-              Armor/Trooper
-            </label>
-            <input
+            <Input
               id="ba-armor-per-trooper"
+              variant="compact"
+              label="Armor/Trooper"
               type="number"
               value={armorPerTrooper}
               onChange={(e) =>
@@ -139,7 +108,6 @@ export function BattleArmorSquadTab({
               max={maxArmorPoints}
               step={1}
               aria-invalid={armorExceedsCap}
-              className={cs.input.full}
             />
             {armorExceedsCap ? (
               <p
@@ -160,112 +128,55 @@ export function BattleArmorSquadTab({
             )}
           </div>
         </div>
-      </div>
+      </EditorCard>
 
-      {/* Mount Options */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Mount Options</h3>
+      <EditorCard title="Mount Options">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <BattleArmorMountChoice kind="ap" readOnly={readOnly} />
           <BattleArmorMountChoice kind="modular" readOnly={readOnly} />
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={hasTurretMount}
-              onChange={(e) => !readOnly && setTurretMount(e.target.checked)}
-              disabled={readOnly}
-              className="border-border-theme bg-surface-raised rounded"
-            />
-            <span className="text-text-theme-primary text-sm">
-              Turret Mount
-            </span>
-          </label>
-        </div>
-      </div>
-
-      {/* Equipment Browser */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Equipment</h3>
-        <div className="min-h-0 flex-1">
-          <EquipmentBrowser
-            viewOwner={viewOwner}
-            unitType={useBattleArmorStore((state) => state.unitType)}
-            onAddEquipment={handleAddEquipment}
-            className="h-64"
+          <Checkbox
+            label="Turret Mount"
+            checked={hasTurretMount}
+            onChange={(next) => !readOnly && setTurretMount(next)}
+            disabled={readOnly}
           />
         </div>
-      </div>
+      </EditorCard>
 
-      {/* Mounted Equipment */}
-      <div className={cs.panel.main}>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className={cs.text.sectionTitle.replace('mb-4', 'mb-0')}>
-            Mounted Equipment ({equipment.length})
-          </h3>
-          {equipment.length > 0 && !readOnly && (
-            <button
-              onClick={() => clearAllEquipment()}
-              className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-            >
-              Clear All
-            </button>
-          )}
-        </div>
+      <EditorCard title="Equipment">
+        <EquipmentBrowser
+          viewOwner={viewOwner}
+          unitType={useBattleArmorStore((state) => state.unitType)}
+          onAddEquipment={handleAddEquipment}
+          className="h-64"
+        />
+      </EditorCard>
 
-        {equipment.length === 0 ? (
-          <p className={cs.panel.empty}>No equipment mounted</p>
-        ) : (
-          <div className="space-y-2">
-            {equipment.map((item) => {
-              const name = smallUnitEquipmentName(
-                parseBattleArmorEquipmentLine(item.name, 0).equipName,
-                parseBattleArmorEquipmentLine(item.equipmentId, 0).equipName,
-              );
-              return (
-                <div
-                  key={item.id}
-                  className="bg-surface-raised flex flex-wrap items-center justify-between gap-2 rounded p-2"
-                >
-                  <span className="text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere]">
-                    {name}
-                  </span>
-                  <div className="flex max-w-full flex-wrap items-center gap-2">
-                    <select
-                      aria-label={`Location of ${name}`}
-                      value={item.location}
-                      onChange={(e) =>
-                        handleLocationChange(
-                          item.id,
-                          e.target.value as BattleArmorLocation,
-                        )
-                      }
-                      disabled={readOnly}
-                      className={cs.select.compact}
-                    >
-                      {LOCATION_OPTIONS.map((loc) => (
-                        <option key={loc.value} value={loc.value}>
-                          {loc.label}
-                        </option>
-                      ))}
-                    </select>
-                    {!readOnly && (
-                      <button
-                        aria-label={`Remove ${name}`}
-                        onClick={() => handleRemoveEquipment(item.id)}
-                        className="text-sm text-red-400 hover:text-red-300"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <MountedEquipmentCard
+        count={equipment.length}
+        onClearAll={readOnly ? undefined : clearAllEquipment}
+      >
+        {equipment.map((item) => {
+          const name = smallUnitEquipmentName(
+            parseBattleArmorEquipmentLine(item.name, 0).equipName,
+            parseBattleArmorEquipmentLine(item.equipmentId, 0).equipName,
+          );
+          return (
+            <MountedEquipmentRow
+              key={item.id}
+              name={name}
+              location={item.location}
+              locations={LOCATION_OPTIONS}
+              onLocationChange={(location) =>
+                updateEquipmentLocation(item.id, location)
+              }
+              onRemove={() => removeEquipment(item.id)}
+              readOnly={readOnly}
+            />
+          );
+        })}
+      </MountedEquipmentCard>
 
-      {/* Per-trooper armor pip grid */}
       <BattleArmorPipGrid />
     </div>
   );

@@ -2684,12 +2684,12 @@ test.describe('library persistence and printing', () => {
       await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
       await expect(
         page
-          .locator('div:has(> h3:text-is("Chassis Type"))')
+          .locator('section:has(> div > h3:text-is("Chassis Type"))')
           .getByRole('radio'),
       ).toHaveCount(3);
       await expect(tonnage(page)).toHaveValue('13');
       await expect(
-        page.locator('div:has(> label:text-is("Weight Class"))'),
+        page.locator('div:has(> div:text-is("Weight Class"))'),
       ).toContainText('Ultraheavy');
 
       await page.getByRole('radio', { name: 'Quad' }).click();
