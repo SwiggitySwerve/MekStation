@@ -140,25 +140,7 @@ npm run fetch:assets    # Download mm-data assets from CDN
 npm run lint            # Run oxlint
 npm run test            # Run tests
 npm run typecheck       # TypeScript 7 checks for root and scripts projects
-npm run storybook       # Start Storybook dev server
-npm run storybook:build # Build Storybook for production
 ```
-
-## Storybook
-
-Storybook provides an isolated environment for developing and testing UI components.
-
-```bash
-# Start Storybook development server (opens at http://localhost:6006)
-npm run storybook
-```
-
-### What's in Storybook
-
-- **UI Components**: Button, Card, Badge, Input, StatDisplay, etc.
-- **Common Components**: ControlledInput, ErrorBoundary, Pagination
-- **Shared Components**: Toast notifications
-- **Design System Docs**: Colors, Typography, Spacing reference
 
 ## Development URLs
 

@@ -240,7 +240,6 @@ const glyphs = {
 } satisfies Record<string, React.ReactNode>;
 
 export type AppIconName = keyof typeof glyphs;
-export const APP_ICON_NAMES = Object.keys(glyphs) as AppIconName[];
 
 export interface AppIconProps extends Omit<
   SvgIconProps,

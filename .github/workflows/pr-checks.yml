@@ -136,15 +136,6 @@ jobs:
         id: changes
         run: node scripts/ci/ci-changes.mjs --no-annotations
 
-      - name: Restore Storybook cache
-        if: steps.changes.outputs.storybook == 'true'
-        uses: actions/cache/restore@v5
-        with:
-          path: node_modules/.cache/storybook
-          key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-
-
       - name: Run static checks
         env:
           CI_GATES: ${{ toJSON(steps.changes.outputs) }}
@@ -159,13 +150,6 @@ jobs:
           name: schema-bridge-report
           path: validation-output/schema-bridge-report.json
           retention-days: 7
-
-      - name: Save Storybook cache
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.changes.outputs.storybook == 'true' }}
-        uses: actions/cache/save@v5
-        with:
-          path: node_modules/.cache/storybook
-          key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
 
   # ---------------------------------------------------------------
   # simulation-checks runs the simulation wall-clock and statistical-proof

@@ -147,12 +147,6 @@ export const STATIC_CHECKS = [
     gates: ['code', 'web'],
     seconds: 50,
   },
-  {
-    name: 'Build Storybook',
-    run: ['npm run storybook:build'],
-    gates: ['storybook'],
-    seconds: 70,
-  },
 ];
 
 const TEST_COMMAND =

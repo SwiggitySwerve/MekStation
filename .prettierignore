@@ -9,7 +9,6 @@ next-env.d.ts
 # Build/config trees not covered by .gitignore
 .disabled/
 .github/
-.storybook/
 .worktrees/
 dist/
 public/record-sheets/

@@ -269,7 +269,6 @@ test('documentation changes skip every code gate', () => {
   assert.equal(gates.e2e, false);
   assert.equal(gates.desktop, false);
   assert.equal(gates.equipment, false);
-  assert.equal(gates.storybook, false);
   assert.equal(gates.combat, false);
 });
 
@@ -298,7 +297,6 @@ test('e2e-only changes run the browser gates but no code gate', () => {
   const { gates } = decide(root, ['e2e/customizer.spec.ts']);
   assert.equal(gates.e2e, true);
   assert.equal(gates.code, false);
-  assert.equal(gates.storybook, false);
 });
 
 test('a source file no check imports runs code but no closure gate', () => {
@@ -306,7 +304,6 @@ test('a source file no check imports runs code but no closure gate', () => {
   assert.equal(gates.code, true);
   assert.equal(gates.equipment, false);
   assert.equal(gates.combat, false);
-  assert.equal(gates.storybook, false);
 });
 
 test('a file in a check import closure turns that check on', () => {
@@ -318,24 +315,24 @@ test('a file in a check import closure turns that check on', () => {
 
   const combat = decide(root, ['packages/engine/src/utils/gameplay/heat.ts']);
   assert.equal(combat.gates.combat, true);
+});
 
-  const story = fs
-    .readdirSync(path.join(root, 'src/components/ui'))
-    .find((name) => name.endsWith('.stories.tsx'));
-  assert.ok(story, 'expected a story under src/components/ui');
-  const storybook = decide(root, [`src/components/ui/${story}`]);
-  assert.equal(storybook.gates.storybook, true);
+test('style, public file and build config changes run the code and web checks', () => {
+  for (const file of [
+    'src/styles/globals.css',
+    'public/icons/icon.svg',
+    'postcss.config.mjs',
+  ]) {
+    const { gates } = decide(root, [file]);
+    assert.equal(gates.code, true, file);
+    assert.equal(gates.web, true, file);
+  }
 });
 
 test('runtime data inputs turn their checks on', () => {
   const units = decide(root, ['public/data/units/battlemechs/x.json']);
   assert.equal(units.gates.equipment, true);
   assert.equal(units.gates.combat, true);
-  // Storybook copies all of public/, including data; copying is a build input.
-  assert.equal(units.gates.storybook, true);
-
-  const newStory = decide(root, ['src/components/x/New.stories.tsx']);
-  assert.equal(newStory.gates.storybook, true);
 });
 
 test('desktop changes run the desktop gate', () => {
@@ -410,7 +407,7 @@ test('a packaging server inputs list missing one closure file fails the check', 
 test('source, data and documentation changes leave the packaging gate off', () => {
   for (const files of [
     ['packages/engine/src/utils/uuid.ts'],
-    ['src/components/x/New.stories.tsx'],
+    ['src/components/x/New.tsx'],
     ['public/data/units/vehicles/Scapha Hovertank (A).json'],
     ['public/data/units/units-manifest.json'],
     ['docs/readme.md'],

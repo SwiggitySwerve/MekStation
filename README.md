@@ -111,7 +111,6 @@ npm run electron:dist:linux # Linux
 ```bash
 npm test           # Run test suite (11,000+ tests)
 npm run lint       # Lint codebase
-npm run storybook  # Component library at http://localhost:6006
 ```
 
 ---

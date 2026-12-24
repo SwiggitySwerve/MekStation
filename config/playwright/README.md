@@ -99,8 +99,8 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
 - A changed file hits a `pr`-tier flow when it matches one of the flow's
   `paths`; the flow's `specs` join the data suite, which runs them on one worker,
   whole files, spread over the E2E shards by `ci-durations.json`
-  `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`), stories and
-  Markdown never hit a flow. An edited `pr`-tier spec selects itself.
+  `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`) and Markdown
+  never hit a flow. An edited `pr`-tier spec selects itself.
 - `nightly`-tier flows, the by-design list and env-gated tooling never run on
   PRs. Their paths name the changes that run a branch Nightly dispatch before
   merge: `multiplayer-session` (the full set; `multiplayer-session-pr` is the

@@ -655,11 +655,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       "import fixture from '../../../scripts/test-only/fixture.json';",
     );
     writeFile(
-      path.join(tmpRoot, 'src/components/Bar.stories.tsx'),
-      "import mock from '../../.storybook/mocks/device.tsx';",
-    );
-    writeFile(path.join(tmpRoot, '.storybook/mocks/device.tsx'), '');
-    writeFile(
       path.join(tmpRoot, 'scripts/equipment-catalog/capital-bv.json'),
       '{"rows":[1]}',
     );
@@ -682,12 +677,9 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       expect(fs.readFileSync(path.join(standalone, file), 'utf8')).toBe(
         fs.readFileSync(path.join(tmpRoot, file), 'utf8'),
       );
-    // Test and story imports are not runtime closure.
+    // Test imports are not runtime closure.
     expect(
       fs.existsSync(path.join(standalone, 'scripts/test-only/fixture.json')),
-    ).toBe(false);
-    expect(
-      fs.existsSync(path.join(standalone, '.storybook/mocks/device.tsx')),
     ).toBe(false);
   });
 
@@ -937,32 +929,6 @@ describe('repository-local runtime inputs', () => {
 });
 
 describe('standalone deployment contents', () => {
-  it('omits Storybook MDX docs while retaining their sources and public assets', () => {
-    const root = makeTempRoot();
-    prepareStandaloneFixture(root);
-    const image = path.join(root, '.next/standalone');
-    const docs = ['Colors', 'Introduction', 'Spacing', 'Typography'].map(
-      (name) => `src/docs/${name}.mdx`,
-    );
-    const contents = '# Storybook documentation';
-    for (const file of docs) writeFile(path.join(root, file), contents);
-    const publicDoc = 'public/docs/Colors.mdx';
-    const runtimeSource = 'src/docs/runtime.ts';
-    writeFile(path.join(root, publicDoc), contents);
-    writeFile(path.join(root, runtimeSource), 'export {};');
-
-    const result = runHydrator(root);
-    expect(result.status).toBe(0);
-    for (const file of docs) {
-      expect(fs.existsSync(path.join(image, file))).toBe(false);
-      expect(fs.readFileSync(path.join(root, file), 'utf8')).toBe(contents);
-    }
-    expect(fs.readFileSync(path.join(image, publicDoc), 'utf8')).toBe(contents);
-    expect(fs.readFileSync(path.join(image, runtimeSource), 'utf8')).toBe(
-      'export {};',
-    );
-  });
-
   it('keeps public bytes and native runtime files while dropping build inputs', () => {
     const root = makeTempRoot();
     prepareStandaloneFixture(root);
@@ -972,7 +938,6 @@ describe('standalone deployment contents', () => {
     writeFile(path.join(root, catalog), contents);
     writeFile(path.join(root, 'public/source.js.map'), 'public asset');
     writeFile(path.join(root, 'src/__tests__/fixture.json'), '{}');
-    writeFile(path.join(root, 'src/component.stories.tsx'), 'export {};');
     writeFile(path.join(root, '.next/static/chunks/app.js.map'), '{}');
     const trace = '.next/server/pages/probe.js.nft.json';
     writeFile(path.join(root, trace), '{"files":[]}');
@@ -999,7 +964,6 @@ describe('standalone deployment contents', () => {
     for (const file of [
       trace,
       'src/__tests__/fixture.json',
-      'src/component.stories.tsx',
       '.next/static/chunks/app.js.map',
       'node_modules/better-sqlite3/deps/sqlite3.c',
       'node_modules/better-sqlite3/src/database.cc',

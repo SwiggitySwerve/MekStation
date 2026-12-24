@@ -110,7 +110,6 @@ const IGNORED_NOISE_SEGMENTS = new Set([
   '.jest-result-cache',
   'playwright-report',
   'test-results',
-  'storybook-static',
   'dist',
   'out',
   'release',

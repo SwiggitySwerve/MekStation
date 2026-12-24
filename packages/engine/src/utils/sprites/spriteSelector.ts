@@ -78,8 +78,7 @@ export function selectSprite(input: SpriteSelectorInput): ISpriteBundle {
 
 /**
  * Enumerate every (archetype × weight) combination the catalog covers.
- * Used by tests to assert 100% coverage and by Storybook art reviews to
- * render the full matrix.
+ * Used by tests to assert 100% coverage.
  */
 export const ALL_SPRITE_COMBOS: ReadonlyArray<{
   archetype: ChassisArchetype;

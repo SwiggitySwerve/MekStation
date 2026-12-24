@@ -203,9 +203,6 @@ eslint-output.json
 # Pip distribution comparison output (development research)
 pip-comparison-output/
 
-# Storybook
-storybook-static/
-
 # OpenCode - track skills/commands, ignore package files
 .opencode/node_modules/
 .opencode/package.json

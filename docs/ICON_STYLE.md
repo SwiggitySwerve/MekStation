@@ -20,4 +20,4 @@ Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities ac
 
 Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 
-The AppIcon Storybook gallery shows the complete named set and the size scale. Browser checks measure the rendered header/panel symbols and exercise their controls, including the loadout menu at narrow widths.
+Browser checks measure the rendered header/panel symbols and exercise their controls, including the loadout menu at narrow widths.
