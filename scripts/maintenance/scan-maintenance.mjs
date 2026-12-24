@@ -138,15 +138,12 @@ function isEphemeralScriptTooling(file) {
 }
 
 /**
- * Standalone MegaMek BV parity CLIs — durable enough for package.json, but
- * their AST complexity is tracked as a dedicated follow-up wave, not the
- * scripts/qc product gate.
+ * The MegaMek BV parity CLI files (validate-bv*) — durable enough for
+ * package.json, but their AST complexity is tracked as a dedicated follow-up
+ * wave, not the scripts/qc product gate.
  */
 function isSpecializedBvValidatorScript(file) {
-  const base = path.basename(rel(file));
-  return /^(validate-bv|validate-aerospace-bv|validate-vehicle-bv|validate-infantry-bv|validate-battle-armor|validate-proto)/.test(
-    base,
-  );
+  return path.basename(rel(file)).startsWith('validate-bv');
 }
 
 function hasGeneratedHeader(text, file) {

@@ -107,13 +107,3 @@ export interface IUnitQueryCriteria {
   readonly minTonnage?: number;
   readonly maxTonnage?: number;
 }
-
-/**
- * Search options
- */
-export interface ISearchOptions {
-  readonly family?: UnitFamily | 'all';
-  readonly fuzzy?: boolean;
-  readonly limit?: number;
-  readonly fields?: readonly string[];
-}
