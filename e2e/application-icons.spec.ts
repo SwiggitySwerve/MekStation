@@ -21,7 +21,6 @@ const routes = [
   '/compare',
   '/replay-library',
   '/audit/timeline',
-  '/e2e/simulation-viewer',
   '/e2e/tactical-map',
 ];
 
@@ -83,14 +82,7 @@ for (const width of [1351, 390]) {
         expect(icon.accessible).toBe(true);
       }
       evidence.push({ route, iconCount: icons.length, icons });
-      if (
-        [
-          '/',
-          '/gameplay',
-          '/e2e/simulation-viewer',
-          '/e2e/tactical-map',
-        ].includes(route)
-      ) {
+      if (['/', '/gameplay', '/e2e/tactical-map'].includes(route)) {
         await page.screenshot({
           path: testInfo.outputPath(route.replaceAll('/', '-') + '.png'),
         });

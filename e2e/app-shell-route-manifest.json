@@ -272,13 +272,11 @@
       "patterns": [
         "/e2e/intel-tier-projection",
         "/e2e/networked-command-proof",
-        "/e2e/simulation-viewer",
         "/e2e/tactical-map"
       ],
       "proofTests": [
         "e2e/intel-tier-projection.spec.ts",
         "e2e/networked-command-proof.spec.ts",
-        "e2e/simulation-viewer.spec.ts",
         "e2e/tactical-map-visual-smoke.spec.ts"
       ],
       "reason": "These routes are gated by development/test environment checks and are owned by focused browser harness specs instead of public app-shell navigation."

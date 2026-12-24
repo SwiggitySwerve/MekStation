@@ -841,10 +841,6 @@
       "reason": "Nightly coverage of tactical combat / quick play; outside the approved shared-flow selections."
     },
     {
-      "spec": "e2e/simulation-viewer.spec.ts",
-      "reason": "Nightly coverage of tactical combat / quick play; outside the approved shared-flow selections."
-    },
-    {
       "spec": "e2e/tactical-map-visual-smoke.spec.ts",
       "reason": "Already in fixed PR smoke; tactical map appearance keeps its fixed selection."
     },

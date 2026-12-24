@@ -3644,7 +3644,6 @@
   "src/components/pilots/__tests__/PilotAwardMounts.test.tsx",
   "src/components/quickgame/__tests__/quickGameSetup.catalog.test.ts",
   "src/components/quickgame/__tests__/useQuickGameSession.test.tsx",
-  "src/components/simulation-viewer/__tests__/responsive.test.tsx",
   "src/constants/__tests__/responsive-constants-sot.test.ts",
   "src/hooks/__tests__/serviceWorkerCacheStorage.test.ts",
   "src/hooks/__tests__/serviceWorkerCaching.test.ts",
