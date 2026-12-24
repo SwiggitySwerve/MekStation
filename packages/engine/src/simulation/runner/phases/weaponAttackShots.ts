@@ -11,6 +11,7 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { explodeOnTwo } from '@/utils/gameplay/attackRollExplosion';
 import { jamOnAttackRoll, jamSpoilsShot } from '@/utils/gameplay/autocannonJam';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
@@ -32,6 +33,7 @@ import type { IWeapon } from '../../ai/types';
 import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 
+import { applyRunnerCombatLog } from './runnerUnitFall';
 import { type createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import { explodeShooterOnTwo } from './weaponAttackAttackerBlast';
@@ -272,6 +274,25 @@ function resolveShotOnBoard(
   );
   if (jam)
     currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
+  // A pulse module blows up by the same rule as in a player's battle.
+  if (selectedMode?.id === 'Pulse')
+    currentState = applyRunnerCombatLog(
+      currentState,
+      { events, gameId, manifestsByUnit },
+      unitId,
+      (log) =>
+        explodeOnTwo(
+          log,
+          {
+            unitId,
+            weaponId,
+            weaponName: baseWeapon.name,
+            mode: 'Pulse',
+            attackRoll,
+          },
+          d6Roller,
+        ).events.slice(log.events.length),
+    );
   const modeShots = selectedShotCount(baseWeapon, selectedMode);
 
   currentState = applyHeavyGaussRecoilPSR({

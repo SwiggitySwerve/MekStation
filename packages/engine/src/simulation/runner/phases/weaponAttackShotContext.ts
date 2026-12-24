@@ -164,12 +164,13 @@ export function buildWeaponAttackShotContext(options: {
       applyLocalCalledShotAbilityReduction: false,
     },
   );
-  const attackerState = isClusterSlugMode(
-    options.baseWeapon,
-    options.selectedMode,
-  )
-    ? { ...hydratedAttacker, firesClusterRound: true }
-    : hydratedAttacker;
+  const attackerState = {
+    ...hydratedAttacker,
+    ...(isClusterSlugMode(options.baseWeapon, options.selectedMode) && {
+      firesClusterRound: true,
+    }),
+    ...(options.selectedMode?.id === 'Pulse' && { riscPulseShot: true }),
+  };
   const fireMode = requestedWeaponFireMode(
     options.weaponId,
     options.attackEvent.payload,

@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 /**
  * Ultra and Rotary autocannons that jam as they fire, and the crew that clears
  * a Rotary (MegaMek 48fcb2f64a1b). An Ultra stays jammed for the battle:
@@ -7,7 +9,6 @@ import {
   GameEventType,
   GamePhase,
   type IGameEvent,
-  type IGameSession,
   type IUnitGameState,
   type IWeaponJamChangedPayload,
 } from '@/types/gameplay';
@@ -131,11 +132,11 @@ export function weaponJamChangedEvent(
   };
 }
 
-export function recordWeaponJam(
-  session: IGameSession,
+export function recordWeaponJam<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   jam: WeaponJam | undefined,
-): IGameSession {
+): Log {
   return jam
     ? appendEvent(
         session,

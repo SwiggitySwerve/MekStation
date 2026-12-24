@@ -1,8 +1,5 @@
-import type {
-  CombatLocation,
-  IGameSession,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { CombatLocation, IUnitGameState } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GamePhase } from '@/types/gameplay';
@@ -63,11 +60,11 @@ function explodingSlot(
  * is resolved as that critical hit; the same session when nothing goes off. An
  * autocannon that goes off fires nothing.
  */
-export function explodeOnTwo(
-  session: IGameSession,
+export function explodeOnTwo<Log extends ICombatLog>(
+  session: Log,
   shot: IShotRoll,
   d6Roller: D6Roller,
-): IGameSession {
+): Log {
   const unit = entryAt(session.currentState.units, shot.unitId);
   const blast = criticalsOnTwo(unit, shot);
   if (!blast) return session;
