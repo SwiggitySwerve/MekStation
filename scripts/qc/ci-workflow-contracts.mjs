@@ -194,6 +194,8 @@ export const requiredWorkflowJobContracts = [
     ],
     extraStepIfs: {
       // These come before the gates exist, so they always run.
+      "Restore main's git objects":
+        "${{ github.event_name == 'pull_request' }}",
       'Checkout code': undefined,
       'Setup Node + caches + install deps': undefined,
       'Detect changes': undefined,

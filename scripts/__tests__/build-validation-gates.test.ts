@@ -114,9 +114,14 @@ describe('artifact validation boundaries', () => {
       expect(check?.gates).toBeUndefined();
     }
     // Setup failing must fail the job: checkout and setup are unconditional.
-    for (const step of job.steps.slice(0, 2)) {
-      expect(step.if).toBeUndefined();
-      expect(step['continue-on-error']).toBeUndefined();
+    for (const name of [
+      'Checkout code',
+      'Setup Node + caches + install deps',
+    ]) {
+      const step = job.steps.find((entry) => entry.name === name);
+      expect(step).toBeDefined();
+      expect(step?.if).toBeUndefined();
+      expect(step?.['continue-on-error']).toBeUndefined();
     }
   });
 

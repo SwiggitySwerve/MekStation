@@ -193,8 +193,8 @@ test('the workflow transports the generated JSON to all existing shard invocatio
     fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
   );
   // The shard detects the changes itself; the base it compares with is HEAD^1.
-  assert.equal(jobs.e2e.steps[0].with['fetch-depth'], 2);
   const at = (name) => jobs.e2e.steps.findIndex((step) => step.name === name);
+  assert.equal(jobs.e2e.steps[at('Checkout code')].with['fetch-depth'], 2);
   const detect = jobs.e2e.steps[at('Detect changes')];
   assert.equal(detect.id, 'changes');
   assert.equal(detect.run, 'node scripts/ci/ci-changes.mjs --no-annotations');

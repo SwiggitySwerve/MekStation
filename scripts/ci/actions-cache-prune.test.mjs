@@ -201,7 +201,7 @@ test('every cache key that changes per day, run, commit or lockfile keeps its fa
         `${t.file} "${t.name}": shards share a family`,
       );
   }
-  assert.deepEqual([...covered].sort(), ['day', 'hash', 'run']);
+  assert.deepEqual([...covered].sort(), ['day', 'hash', 'run', 'sha']);
 });
 
 test('the real key families: day snapshots, run seeds and lockfile hashes collapse; shards, OS and runner images do not', () => {

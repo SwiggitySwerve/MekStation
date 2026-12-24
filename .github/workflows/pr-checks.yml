@@ -84,6 +84,20 @@ jobs:
       packaging: ${{ steps.filter.outputs.packaging }}
       compilers: ${{ steps.filter.outputs.compilers }}
     steps:
+      # Main's git objects (saved below), so a pull request's checkout fetches
+      # only what changed since; a full fetch is 25,000 files that GitHub's
+      # server packs anew for every job. Without a saved copy, or with one it
+      # cannot use, actions/checkout fetches everything.
+      - &restore-main-objects
+        name: Restore main's git objects
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/cache/restore@v5
+        with:
+          path: .git
+          key: git-main-${{ github.sha }}
+          restore-keys: |
+            git-main-
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
@@ -91,6 +105,16 @@ jobs:
           # parent is the base branch tip. Depth 2 also supplies the merge
           # base for the data trigger's HEAD^1...HEAD (no full-history fetch).
           fetch-depth: 2
+          # The saved copy below must hold no trace of the token.
+          persist-credentials: false
+
+      # Pushes start from an empty folder, so the copy never grows.
+      - name: Save main's git objects
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/save@v5
+        with:
+          path: .git
+          key: git-main-${{ github.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -119,12 +143,20 @@ jobs:
       pull-requests: read
 
     steps:
+      - *restore-main-objects
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
-          # The package boundary check compares with main's history.
-          fetch-depth: 0
+          # The package boundary check compares with the commit where this
+          # branch left main. For a pull request that is the merge commit's
+          # first parent; any other run may need main's whole history.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
+
+      - name: Name the base commit origin/main
+        if: ${{ github.event_name == 'pull_request' }}
+        run: git update-ref refs/remotes/origin/main HEAD^1
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -177,6 +209,8 @@ jobs:
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
 
     steps:
+      - *restore-main-objects
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
@@ -447,6 +481,8 @@ jobs:
       matrix:
         shard: [1, 2]
     steps: &package-test-steps
+      - *restore-main-objects
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
@@ -627,6 +663,8 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      - *restore-main-objects
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -772,6 +810,8 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
     steps:
+      - *restore-main-objects
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
@@ -989,6 +1029,8 @@ jobs:
     permissions:
       contents: read
     steps:
+      - *restore-main-objects
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:

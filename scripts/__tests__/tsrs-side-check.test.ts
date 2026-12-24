@@ -413,8 +413,10 @@ describe('tsrs side-check', () => {
     const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
     expect(job.permissions).toEqual({ contents: 'read' });
-    expect(job.steps[0]).toMatchObject({
-      name: 'Checkout code',
+    const checkout = job.steps.find(
+      (step: { name?: string }) => step.name === 'Checkout code',
+    );
+    expect(checkout).toMatchObject({
       uses: 'actions/checkout@v6',
       with: { 'persist-credentials': false },
     });

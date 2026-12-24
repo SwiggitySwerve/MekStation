@@ -69,7 +69,7 @@ export const STATIC_CHECKS = [
     seconds: 9,
   },
   {
-    // Compares the exception list with main's, so it needs main's history.
+    // Compares the exception list with main's, so it needs origin/main.
     name: 'Check and test package boundaries',
     run: ['npm run qc:boundaries', 'npm run test:boundaries'],
     seconds: 17,
