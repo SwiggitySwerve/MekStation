@@ -3,9 +3,9 @@
  * paging, and the search box, in every state a player meets.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { axe } from 'jest-axe';
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 
 import { ACTORS, makeLog } from './EventLogDisplay.windowing.test-helpers';

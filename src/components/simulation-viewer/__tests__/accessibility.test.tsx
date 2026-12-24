@@ -1,10 +1,10 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { axe, toHaveNoViolations } from 'jest-axe';
 import React from 'react';
 
 import type { IFilterDefinition } from '@/components/simulation-viewer/types';
 import type { IAnomaly } from '@/types/simulation-viewer';
 
+import { axe, toHaveNoViolations } from '@/__tests__/helpers/axe';
 import { AnomalyAlertCard } from '@/components/simulation-viewer/AnomalyAlertCard';
 import { DrillDownLink } from '@/components/simulation-viewer/DrillDownLink';
 import { FilterPanel } from '@/components/simulation-viewer/FilterPanel';

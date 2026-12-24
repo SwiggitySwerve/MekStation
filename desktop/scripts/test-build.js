@@ -2,37 +2,26 @@
 /**
  * Test Build Script
  *
- * Mimics the CI build process locally to test electron-builder configuration
- * for all platforms (Windows, macOS, Linux) like the GitHub Actions workflow.
- *
- * Note: You can only build executables for your current platform, but this script
- * validates the configuration for all platforms.
+ * Mimics the CI build steps locally for the system it runs on: builds the web
+ * app and Electron, packs an unpacked app with electron-builder, then runs the
+ * packaged security audit and the multiplayer socket smoke against it.
  *
  * Usage:
- *   node scripts/test-build.js [platform]
- *   npm run test:build [platform]
- *
- * Platforms: win, mac, linux, all (defaults to 'all')
+ *   npm run test:build
  */
 
 const { execFileSync, execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-const PLATFORM_ARG = process.argv[2] || 'all';
-const PLATFORMS =
-  PLATFORM_ARG === 'all' ? ['win', 'mac', 'linux'] : [PLATFORM_ARG];
-
-const CURRENT_PLATFORM =
+const PLATFORM =
   process.platform === 'win32'
     ? 'win'
     : process.platform === 'darwin'
       ? 'mac'
       : 'linux';
 
-console.log('🧪 Testing Electron build locally (mimicking CI workflow)...\n');
-console.log(`Current platform: ${CURRENT_PLATFORM}`);
-console.log(`Testing platforms: ${PLATFORMS.join(', ')}\n`);
+console.log(`🧪 Testing the Electron build for this system (${PLATFORM})...\n`);
 
 const desktopDir = path.join(__dirname, '..');
 const rootDir = path.join(desktopDir, '..');
@@ -201,171 +190,97 @@ if (!fs.existsSync(mainJsPath)) {
 }
 console.log('✅ Build outputs verified\n');
 
-// Step 5: Test electron-builder for each platform
+// Step 5: Pack with electron-builder and check the packed app
 console.log('🚀 Step 5: Testing electron-builder configuration...\n');
 
-const results = {
-  win: { tested: false, success: false, error: null },
-  mac: { tested: false, success: false, error: null },
-  linux: { tested: false, success: false, error: null },
-};
+try {
+  // Use pack mode for faster testing (doesn't create installer, just unpacks)
+  console.log(`Running: npm run pack (testing ${PLATFORM} configuration)\n`);
 
-for (const platform of PLATFORMS) {
-  console.log(`\n${'='.repeat(60)}`);
-  console.log(`Testing ${platform.toUpperCase()} platform...`);
-  console.log('='.repeat(60));
-
-  results[platform].tested = true;
-
-  // Check if we can build this platform on current OS
-  if (platform !== CURRENT_PLATFORM) {
-    console.log(
-      `⚠️  Skipping ${platform} build (can only build ${CURRENT_PLATFORM} on ${process.platform})`,
-    );
-    console.log(`   Configuration will be validated in CI for ${platform}`);
-    results[platform].success = true; // Mark as success since it's expected
-    continue;
-  }
-
-  try {
-    // Use pack mode for faster testing (doesn't create installer, just unpacks)
-    console.log(`Running: npm run pack (testing ${platform} configuration)\n`);
-
-    // Clear problematic cache before building to avoid symlink issues
-    if (platform === 'win') {
-      const electronCache = path.join(desktopDir, '.electron-cache');
-      if (fs.existsSync(electronCache)) {
-        console.log(
-          'Clearing electron-builder cache to avoid symlink issues...',
+  // Clear problematic cache before building to avoid symlink issues
+  if (PLATFORM === 'win') {
+    const electronCache = path.join(desktopDir, '.electron-cache');
+    if (fs.existsSync(electronCache)) {
+      console.log('Clearing electron-builder cache to avoid symlink issues...');
+      try {
+        // Clear the entire cache, not just winCodeSign
+        execSync(`rmdir /s /q "${electronCache}"`, { stdio: 'ignore' });
+      } catch (e) {
+        console.warn(
+          'Warning: Could not clear cache (may be in use):',
+          e.message,
         );
-        try {
-          // Clear the entire cache, not just winCodeSign
-          const { execSync: execSyncCache } = require('child_process');
-          if (process.platform === 'win32') {
-            execSyncCache(`rmdir /s /q "${electronCache}"`, {
-              stdio: 'ignore',
-            });
-          } else {
-            execSyncCache(`rm -rf "${electronCache}"`, { stdio: 'ignore' });
-          }
-        } catch (e) {
-          console.warn(
-            'Warning: Could not clear cache (may be in use):',
-            e.message,
-          );
-        }
       }
     }
+  }
 
-    // Keep executable icon/metadata editing enabled, matching release builds.
-    // signExecutable=false skips code signing without skipping those resources.
-    const packCommand =
-      platform === 'win'
-        ? `npx electron-builder --win --x64 --dir ${OUTPUT_FLAG} --config.win.signExecutable=false`
-        : platform === 'mac'
-          ? `npx electron-builder --mac --dir ${OUTPUT_FLAG} --config.mac.sign=false`
-          : `npx electron-builder --linux --dir ${OUTPUT_FLAG}`;
+  // Keep executable icon/metadata editing enabled, matching release builds.
+  // signExecutable=false skips code signing without skipping those resources.
+  const packCommand =
+    PLATFORM === 'win'
+      ? `npx electron-builder --win --x64 --dir ${OUTPUT_FLAG} --config.win.signExecutable=false`
+      : PLATFORM === 'mac'
+        ? `npx electron-builder --mac --dir ${OUTPUT_FLAG} --config.mac.sign=false`
+        : `npx electron-builder --linux --dir ${OUTPUT_FLAG}`;
 
-    execSync(packCommand, {
-      cwd: desktopDir,
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        // Prevent publishing during test
-        CI: 'false',
-        // Disable signing to avoid downloading signing tools
-        CSC_IDENTITY_AUTO_DISCOVERY: 'false',
-        // Skip code signing completely
-        SKIP_NOTARIZATION: 'true',
-        ELECTRON_BUILDER_CACHE: path.join(desktopDir, '.electron-cache'),
-      },
-    });
+  execSync(packCommand, {
+    cwd: desktopDir,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      // Prevent publishing during test
+      CI: 'false',
+      // Disable signing to avoid downloading signing tools
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+      // Skip code signing completely
+      SKIP_NOTARIZATION: 'true',
+      ELECTRON_BUILDER_CACHE: path.join(desktopDir, '.electron-cache'),
+    },
+  });
 
-    // Verify output exists
-    const releaseDir = path.join(desktopDir, OUTPUT_DIR);
-    if (fs.existsSync(releaseDir)) {
-      const files = fs.readdirSync(releaseDir);
-      if (files.length > 0) {
-        console.log('\nRunning packaged security audit...');
-        execFileSync(
-          process.execPath,
-          [packagedSecurityScript, `--output-dir=${OUTPUT_DIR}`],
-          {
-            cwd: desktopDir,
-            stdio: 'inherit',
-          },
-        );
-        console.log('\nRunning packaged multiplayer socket smoke...');
-        const packagedRuntime = resolvePackagedRuntime(platform, releaseDir);
-        const packagedStandaloneDir = resolvePackagedStandaloneDir(
-          platform,
-          releaseDir,
-        );
-        execFileSync(
-          process.execPath,
-          [
-            packagedSocketScript,
-            `--repo-root=${rootDir}`,
-            `--standalone-dir=${packagedStandaloneDir}`,
-            `--electron-node-exe=${packagedRuntime}`,
-          ],
-          {
-            cwd: rootDir,
-            stdio: 'inherit',
-          },
-        );
-        console.log(`\n✅ ${platform} build test successful!`);
-        console.log(`   Output: ${releaseDir}`);
-        results[platform].success = true;
-      } else {
-        throw new Error('Release directory is empty');
-      }
+  // Verify output exists
+  const releaseDir = path.join(desktopDir, OUTPUT_DIR);
+  if (fs.existsSync(releaseDir)) {
+    const files = fs.readdirSync(releaseDir);
+    if (files.length > 0) {
+      console.log('\nRunning packaged security audit...');
+      execFileSync(
+        process.execPath,
+        [packagedSecurityScript, `--output-dir=${OUTPUT_DIR}`],
+        {
+          cwd: desktopDir,
+          stdio: 'inherit',
+        },
+      );
+      console.log('\nRunning packaged multiplayer socket smoke...');
+      const packagedRuntime = resolvePackagedRuntime(PLATFORM, releaseDir);
+      const packagedStandaloneDir = resolvePackagedStandaloneDir(
+        PLATFORM,
+        releaseDir,
+      );
+      execFileSync(
+        process.execPath,
+        [
+          packagedSocketScript,
+          `--repo-root=${rootDir}`,
+          `--standalone-dir=${packagedStandaloneDir}`,
+          `--electron-node-exe=${packagedRuntime}`,
+        ],
+        {
+          cwd: rootDir,
+          stdio: 'inherit',
+        },
+      );
+      console.log(`\n✅ ${PLATFORM} build test successful!`);
+      console.log(`   Output: ${releaseDir}`);
     } else {
-      throw new Error('Release directory not created');
+      throw new Error('Release directory is empty');
     }
-  } catch (error) {
-    console.error(`\n❌ ${platform} build test failed`);
-    results[platform].error = error.message;
-    results[platform].success = false;
+  } else {
+    throw new Error('Release directory not created');
   }
-}
-
-// Summary
-console.log('\n' + '='.repeat(60));
-console.log('📊 Test Summary');
-console.log('='.repeat(60));
-
-let allPassed = true;
-for (const [platform, result] of Object.entries(results)) {
-  if (!result.tested) continue;
-
-  const status = result.success ? '✅' : '❌';
-  const note =
-    platform !== CURRENT_PLATFORM
-      ? ' (will be tested in CI)'
-      : result.success
-        ? ''
-        : ` - ${result.error}`;
-
-  console.log(
-    `${status} ${platform.toUpperCase()}: ${result.success ? 'PASS' : 'FAIL'}${note}`,
-  );
-
-  if (result.tested && !result.success) {
-    allPassed = false;
-  }
-}
-
-console.log('\n' + '='.repeat(60));
-
-if (allPassed) {
-  console.log('✅ All platform configurations validated!');
-  console.log('\n💡 Next steps:');
-  console.log('   - Full installer: cd desktop && npm run dist:win');
-  console.log('   - Test in CI: Push changes and check GitHub Actions');
-  process.exit(0);
-} else {
-  console.log('❌ Some platform tests failed');
+} catch (error) {
+  console.error(`\n❌ ${PLATFORM} build test failed - ${error.message}`);
   console.log('\nCommon issues:');
   console.log('  - Missing LICENSE file (should be at ../LICENSE)');
   console.log('  - Icon files missing (currently optional)');
@@ -373,3 +288,7 @@ if (allPassed) {
   console.log('  - Missing dependencies or build tools');
   process.exit(1);
 }
+
+console.log('\n💡 Next steps:');
+console.log('   - Full installer: cd desktop && npm run dist');
+console.log('   - Test in CI: Push changes and check GitHub Actions');

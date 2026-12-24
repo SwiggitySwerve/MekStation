@@ -70,8 +70,8 @@ type OpenWindow = (
  * - `window.open`, so the reserved popup stays a real same-origin window
  *   whose `print()` is recorded instead of reaching an OS dialog, and so
  *   a single activation can be refused exactly like a popup blocker does;
- * - `HTMLCanvasElement.toDataURL`, the API `exportPDF` hands the raster
- *   to jsPDF through, so an export failure can be provoked at a public
+ * - `CanvasRenderingContext2D.getImageData`, the API `exportPDF` reads the
+ *   raster through, so an export failure can be provoked at a public
  *   browser boundary rather than inside product code.
  *
  * Must be installed before the first navigation.
@@ -149,11 +149,11 @@ export async function installPrintHarness(page: Page): Promise<void> {
     };
     window.open = openPrintWindow as unknown as typeof window.open;
 
-    const nativeToDataURL = HTMLCanvasElement.prototype.toDataURL;
-    HTMLCanvasElement.prototype.toDataURL = function toDataURL(
-      this: HTMLCanvasElement,
-      ...args: Parameters<HTMLCanvasElement['toDataURL']>
-    ): string {
+    const nativeGetImageData = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function getImageData(
+      this: CanvasRenderingContext2D,
+      ...args: Parameters<CanvasRenderingContext2D['getImageData']>
+    ): ImageData {
       if (state.failNextCanvasExport) {
         state.failNextCanvasExport = false;
         throw new DOMException(
@@ -161,7 +161,7 @@ export async function installPrintHarness(page: Page): Promise<void> {
           'SecurityError',
         );
       }
-      return nativeToDataURL.apply(this, args);
+      return nativeGetImageData.apply(this, args);
     };
   });
 }
@@ -286,8 +286,8 @@ export function expectPrintedPaper(
 
 /**
  * Format-aware inspection of a produced record sheet without adding a
- * PDF parser: jsPDF leaves the document structure uncompressed, so the
- * page tree and page box are readable from the raw bytes.
+ * PDF parser: the document structure is uncompressed, so the page tree and
+ * page box are readable from the raw bytes.
  */
 export function expectSinglePagePdf(filePath: string, paper: PaperBox): void {
   const bytes = readFileSync(filePath).toString('latin1');

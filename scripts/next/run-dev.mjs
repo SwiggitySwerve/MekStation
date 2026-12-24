@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { listeningPortOwner } from '../qc/machine-idle.mjs';
 import devPort from './dev-port.cjs';
 
-const { resolveDevPort, assertDevPortAvailable, devServerArguments } = devPort;
+const { resolveDevPort, assertDevPortAvailable } = devPort;
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 async function runChild(args, env) {
@@ -33,13 +33,8 @@ async function runChild(args, env) {
 }
 
 async function main(args) {
-  if (
-    args.length > 1 ||
-    args.some((arg) => !['--next', '--check-port'].includes(arg))
-  )
-    throw new Error(
-      'Usage: node scripts/next/run-dev.mjs [--next | --check-port]',
-    );
+  if (args.length > 1 || args.some((arg) => arg !== '--check-port'))
+    throw new Error('Usage: node scripts/next/run-dev.mjs [--check-port]');
   const port = resolveDevPort(process.env.PORT);
   await assertDevPortAvailable(port, { findOwner: listeningPortOwner });
   if (args.includes('--check-port')) return 0;
@@ -50,10 +45,7 @@ async function main(args) {
     env,
   );
   if (syncCode !== 0) return syncCode;
-  return runChild(
-    devServerArguments(args.includes('--next'), port, repoRoot),
-    env,
-  );
+  return runChild([path.join(repoRoot, 'server.js')], env);
 }
 
 try {

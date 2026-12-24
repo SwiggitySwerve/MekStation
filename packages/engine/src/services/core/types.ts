@@ -65,7 +65,6 @@ export function invalidResult(errors: IValidationError[]): IValidationResult {
 export type {
   IUnitIndexEntry,
   IUnitQueryCriteria,
-  ISearchOptions,
 } from '@/types/unit/UnitIndex';
 
 // ============================================================================

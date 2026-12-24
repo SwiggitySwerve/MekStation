@@ -5,8 +5,6 @@
  * Handles CRUD operations for persistent pilots.
  */
 
-import { v4 as uuidv4 } from 'uuid';
-
 import {
   createSingleton,
   type SingletonFactory,
@@ -31,6 +29,7 @@ import {
   PilotStatus,
   DEFAULT_PILOT_SKILLS,
 } from '@/types/pilot';
+import { generateUUID } from '@/utils/uuid';
 
 import { pilotsNamedByCampaigns } from '../campaignPersistence/CampaignRosterPilotReads';
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -117,7 +116,7 @@ export class PilotRepository implements IPilotRepository {
   create = (options: ICreatePilotOptions): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
-    const id = `pilot-${uuidv4()}`;
+    const id = `pilot-${generateUUID()}`;
 
     const skills = options.skills || DEFAULT_PILOT_SKILLS;
 
@@ -163,7 +162,7 @@ export class PilotRepository implements IPilotRepository {
         `);
 
         for (const abilityId of options.abilityIds) {
-          insertAbility.run(uuidv4(), id, abilityId, now);
+          insertAbility.run(generateUUID(), id, abilityId, now);
         }
       }
 
@@ -349,7 +348,7 @@ export class PilotRepository implements IPilotRepository {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       ).run(
-        uuidv4(),
+        generateUUID(),
         pilotId,
         abilityId,
         now,

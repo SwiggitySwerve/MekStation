@@ -33,8 +33,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
     ),
 }));
 
-jest.mock('jspdf', () => ({ jsPDF: jest.fn() }));
-
 // What the retired unported formula returned for the Atlas AS7-D (~4x below MegaMek's 9.63M).
 const RETIRED_ATLAS_COST = 2_545_000;
 
