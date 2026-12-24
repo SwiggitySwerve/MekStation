@@ -1,0 +1,42 @@
+# Throwaway measurement for ci-win/e2e-workers. Reverted before the pull request opens.
+name: E2E worker trial
+on:
+  push:
+    branches:
+      - ci-win/e2e-workers
+jobs:
+  trial:
+    name: Trial ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: gates, workers: '1 2 3 4 2 3' }
+          - { suite: data, workers: '3 2 4' }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node-and-install
+        with:
+          build-caches: 'false'
+          verify-native-modules: 'true'
+          fetch-assets: 'true'
+      - name: Build
+        env:
+          NEXT_PUBLIC_E2E_MODE: 'true'
+          NEXT_PUBLIC_E2E_TEST: 'true'
+        run: npm run build
+      - name: Browser
+        run: npx playwright install --with-deps chromium
+      - name: Trials
+        env:
+          HOSTNAME: '127.0.0.1'
+          MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
+        run: node scripts/playwright/worker-trial.mjs ${{ matrix.suite }} ${{ matrix.workers }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trial-${{ matrix.suite }}
+          path: trial
+          retention-days: 3
