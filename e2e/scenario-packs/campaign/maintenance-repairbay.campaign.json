@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:maintenance-repairbay:campaign",
-  "savedAt": "2026-12-23T23:16:41.033Z",
-  "originDeviceId": "04f2144d-ae47-4801-b0fc-47597c523039",
+  "savedAt": "2026-12-24T01:14:12.149Z",
+  "originDeviceId": "a299fe8c-82c4-4371-adf3-a1124f07ed7f",
   "version": 1,
   "body": {
     "id": "pack:maintenance-repairbay:campaign",
@@ -122,7 +122,7 @@
         {
           "id": "fast-forward-fixture-contract",
           "name": "Fast-Forward Fixture Patrol Contract",
-          "status": "Partial Success",
+          "status": "Success",
           "type": "contract",
           "systemId": "Unknown System",
           "scenarioIds": [],
@@ -140,8 +140,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-23T23:16:39.038Z",
-          "updatedAt": "2026-12-23T23:16:40.654Z",
+          "createdAt": "2026-12-24T01:14:11.446Z",
+          "updatedAt": "2026-12-24T01:14:12.060Z",
           "battles": [
             {
               "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
@@ -150,8 +150,9 @@
               "enemy": "fixture-target",
               "scenarioType": "extraction",
               "conditions": {
-                "light": "moonless",
+                "light": "dusk",
                 "weather": "clear",
+                "wind": "none",
                 "gravity": 0.449492639512755,
                 "temperature": 6,
                 "atmosphere": "tainted"
@@ -165,32 +166,34 @@
               "forceId": "ff-team-force-2",
               "role": "patrol",
               "enemy": "fixture-target",
-              "scenarioType": "probe",
+              "scenarioType": "hide_and_seek",
               "conditions": {
-                "light": "pitch_black",
-                "weather": "light_rain",
-                "gravity": 0.5746908531524242,
-                "temperature": 36,
-                "atmosphere": "dense"
+                "light": "daylight",
+                "weather": "clear",
+                "wind": "none",
+                "gravity": 1.2812696802662686,
+                "temperature": 6,
+                "atmosphere": "thin"
               },
-              "strengthPercent": 95,
+              "strengthPercent": 120,
               "offeredOn": "3025-06-13",
               "dueOn": "3025-06-20"
             },
             {
-              "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-3",
-              "forceId": "ff-team-force-3",
+              "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-4",
+              "forceId": "ff-team-force-4",
               "role": "patrol",
               "enemy": "fixture-target",
               "scenarioType": "probe",
               "conditions": {
-                "light": "full_moon",
-                "weather": "snow",
-                "gravity": 0.39813006806652995,
-                "temperature": -15,
+                "light": "daylight",
+                "weather": "light_rain",
+                "wind": "none",
+                "gravity": 1.1262907278724015,
+                "temperature": -6,
                 "atmosphere": "toxic"
               },
-              "strengthPercent": 120,
+              "strengthPercent": 90,
               "offeredOn": "3025-06-13",
               "dueOn": "3025-06-20"
             },
@@ -199,32 +202,16 @@
               "forceId": "ff-team-force-5",
               "role": "patrol",
               "enemy": "fixture-target",
-              "scenarioType": "probe",
-              "conditions": {
-                "light": "dusk",
-                "weather": "fog",
-                "gravity": 0.24021188167389484,
-                "temperature": 10,
-                "atmosphere": "toxic"
-              },
-              "strengthPercent": 95,
-              "offeredOn": "3025-06-13",
-              "dueOn": "3025-06-20"
-            },
-            {
-              "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
-              "forceId": "ff-team-force-7",
-              "role": "patrol",
-              "enemy": "fixture-target",
               "scenarioType": "extraction",
               "conditions": {
-                "light": "moonless",
-                "weather": "sandstorm",
-                "gravity": 1.255098570184782,
-                "temperature": -13,
-                "atmosphere": "standard"
+                "light": "daylight",
+                "weather": "heavy_rain",
+                "wind": "strong",
+                "gravity": 1.2824432169087232,
+                "temperature": -3,
+                "atmosphere": "tainted"
               },
-              "strengthPercent": 120,
+              "strengthPercent": 85,
               "offeredOn": "3025-06-13",
               "dueOn": "3025-06-20"
             }
@@ -242,11 +229,11 @@
           "description": "Daily salaries for 8 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-23T23:16:40.654Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-24T01:14:12.060Z",
           "type": "income",
           "amount": 0,
           "date": "3025-06-14T00:00:00.000Z",
-          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Partial Success)"
+          "description": "Final payment for contract Fast-Forward Fixture Patrol Contract (Success)"
         },
         {
           "id": "tx-salary-3025-06-14T00:00:00.000Z",
@@ -261,17 +248,17 @@
     "factionStandings": {
       "fixture-employer": {
         "factionId": "fixture-employer",
-        "regard": 0.8389666155301909,
+        "regard": 2.5168998465905728,
         "level": 4,
         "accoladeLevel": 0,
         "censureLevel": 0,
         "history": [
           {
             "date": "3025-06-14T00:00:00.000Z",
-            "delta": 0.8389666155301909,
-            "reason": "Contract partial: Fast-Forward Fixture Patrol Contract",
+            "delta": 2.5168998465905728,
+            "reason": "Contract success: Fast-Forward Fixture Patrol Contract",
             "previousRegard": 0,
-            "newRegard": 0.8389666155301909,
+            "newRegard": 2.5168998465905728,
             "previousLevel": 4,
             "newLevel": 4,
             "contractId": "fast-forward-fixture-contract"
@@ -281,17 +268,17 @@
       },
       "fixture-target": {
         "factionId": "fixture-target",
-        "regard": -0.41948330776509546,
+        "regard": -1.2584499232952864,
         "level": 4,
         "accoladeLevel": 0,
         "censureLevel": 0,
         "history": [
           {
             "date": "3025-06-14T00:00:00.000Z",
-            "delta": -0.41948330776509546,
-            "reason": "Contract partial: Fast-Forward Fixture Patrol Contract (opposing)",
+            "delta": -1.2584499232952864,
+            "reason": "Contract success: Fast-Forward Fixture Patrol Contract (opposing)",
             "previousRegard": 0,
-            "newRegard": -0.41948330776509546,
+            "newRegard": -1.2584499232952864,
             "previousLevel": 4,
             "newLevel": 4,
             "contractId": "fast-forward-fixture-contract"
@@ -359,7 +346,7 @@
       "pilotDeathChance": 0.1,
       "autoEject": true,
       "trackAmmunition": true,
-      "useQuirks": false,
+      "playWithoutQuirks": false,
       "maxUnitsPerLance": 4,
       "maxLancesPerCompany": 3,
       "enforceFormationRules": false,
@@ -404,45 +391,43 @@
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-23T23:16:41.025Z",
+    "updatedAt": "2026-12-24T01:14:12.146Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
         "currentArmorPerLocation": {
           "head": 9,
-          "center_torso": 12,
-          "left_torso": 7,
-          "right_torso": 0,
-          "right_torso_rear": 0
+          "center_torso": 32,
+          "left_torso": 32,
+          "right_torso": 17
         },
         "currentStructurePerLocation": {
           "head": 3,
           "center_torso": 31,
           "left_torso": 21,
-          "right_torso": 17
+          "right_torso": 21
         },
         "destroyedLocations": [],
         "destroyedComponents": [],
-        "heatEnd": 0,
+        "heatEnd": 2,
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-23T23:16:40.654Z"
+        "lastUpdated": "2026-12-24T01:14:12.060Z"
       },
       "ff-roster-unit-2": {
         "unitId": "ff-roster-unit-2",
         "currentArmorPerLocation": {
           "head": 9,
-          "center_torso": 36,
-          "left_torso": 8,
-          "right_torso": 21,
-          "right_torso_rear": 2,
-          "center_torso_rear": 0
+          "center_torso": 26,
+          "left_torso": 0,
+          "right_torso": 11,
+          "left_torso_rear": 2
         },
         "currentStructurePerLocation": {
           "head": 3,
           "center_torso": 23,
-          "left_torso": 16,
+          "left_torso": 14,
           "right_torso": 16
         },
         "destroyedLocations": [],
@@ -452,19 +437,11 @@
             "slot": 0,
             "componentType": "engine",
             "name": "Engine",
-            "destroyedAt": "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7",
+            "destroyedAt": "6b2484a6-cd9e-4369-b7ad-c532c809cafa",
             "hits": [
               {
                 "location": "left_torso",
                 "slotIndex": 0,
-                "componentType": "engine",
-                "componentName": "Engine",
-                "effect": "Engine hit - +5 heat/turn",
-                "destroyed": true
-              },
-              {
-                "location": "left_torso",
-                "slotIndex": 2,
                 "componentType": "engine",
                 "componentName": "Engine",
                 "effect": "Engine hit - +5 heat/turn",
@@ -477,29 +454,66 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-23T23:16:40.655Z"
+        "lastUpdated": "2026-12-24T01:14:12.060Z"
       },
-      "ff-roster-unit-3": {
-        "unitId": "ff-roster-unit-3",
+      "ff-roster-unit-4": {
+        "unitId": "ff-roster-unit-4",
         "currentArmorPerLocation": {
           "head": 9,
-          "center_torso": 30,
-          "left_torso": 17,
-          "right_torso": 12
+          "center_torso": 0,
+          "left_torso": 8,
+          "right_torso": 0,
+          "left_torso_rear": 2,
+          "right_arm": 0
         },
         "currentStructurePerLocation": {
           "head": 3,
-          "center_torso": 21,
-          "left_torso": 15,
-          "right_torso": 15
+          "center_torso": 10,
+          "left_torso": 5,
+          "right_torso": 0,
+          "right_arm": 0
         },
-        "destroyedLocations": [],
-        "destroyedComponents": [],
+        "destroyedLocations": ["right_torso", "right_arm"],
+        "destroyedComponents": [
+          {
+            "location": "right_torso",
+            "slot": 0,
+            "componentType": "engine",
+            "name": "Engine",
+            "destroyedAt": "5732b78f-34a0-46ac-8a02-e8cc1261787f",
+            "hits": [
+              {
+                "location": "right_torso",
+                "slotIndex": 0,
+                "componentType": "engine",
+                "componentName": "Engine",
+                "effect": "Engine hit - +5 heat/turn",
+                "destroyed": true
+              },
+              {
+                "location": "right_torso",
+                "slotIndex": 1,
+                "componentType": "engine",
+                "componentName": "Engine",
+                "effect": "Engine hit - +5 heat/turn",
+                "destroyed": true
+              },
+              {
+                "location": "right_torso",
+                "slotIndex": 2,
+                "componentType": "engine",
+                "componentName": "Engine",
+                "effect": "Engine hit - +5 heat/turn",
+                "destroyed": true
+              }
+            ]
+          }
+        ],
         "heatEnd": 2,
         "ammoRemaining": {},
-        "combatReady": true,
+        "combatReady": false,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-23T23:16:40.656Z"
+        "lastUpdated": "2026-12-24T01:14:12.061Z"
       },
       "ff-roster-unit-5": {
         "unitId": "ff-roster-unit-5",
@@ -508,26 +522,25 @@
           "center_torso": 37,
           "left_torso": 17,
           "right_torso": 32,
-          "right_torso_rear": 0,
-          "center_torso_rear": 5
+          "right_torso_rear": 0
         },
         "currentStructurePerLocation": {
           "head": 3,
           "center_torso": 31,
           "left_torso": 21,
-          "right_torso": 13
+          "right_torso": 18
         },
         "destroyedLocations": [],
         "destroyedComponents": [
           {
-            "location": "right_torso_rear",
+            "location": "right_torso",
             "slot": 2,
             "componentType": "engine",
             "name": "Engine",
-            "destroyedAt": "b233d82b-5ea1-4304-8059-55ee342a0080",
+            "destroyedAt": "b2dcd512-c2e6-45f5-a255-ddad92c778ec",
             "hits": [
               {
-                "location": "right_torso_rear",
+                "location": "right_torso",
                 "slotIndex": 2,
                 "componentType": "engine",
                 "componentName": "Engine",
@@ -535,7 +548,7 @@
                 "destroyed": true
               },
               {
-                "location": "right_torso_rear",
+                "location": "right_torso",
                 "slotIndex": 0,
                 "componentType": "engine",
                 "componentName": "Engine",
@@ -549,56 +562,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-23T23:16:40.661Z"
-      },
-      "ff-roster-unit-7": {
-        "unitId": "ff-roster-unit-7",
-        "currentArmorPerLocation": {
-          "head": 4,
-          "center_torso": 20,
-          "left_torso": 17,
-          "right_torso": 12,
-          "left_torso_rear": 2
-        },
-        "currentStructurePerLocation": {
-          "head": 3,
-          "center_torso": 21,
-          "left_torso": 15,
-          "right_torso": 15
-        },
-        "destroyedLocations": [],
-        "destroyedComponents": [
-          {
-            "location": "right_torso",
-            "slot": 0,
-            "componentType": "engine",
-            "name": "Engine",
-            "destroyedAt": "4395dd3d-4192-4364-a308-9846a6b725c4",
-            "hits": [
-              {
-                "location": "right_torso",
-                "slotIndex": 0,
-                "componentType": "engine",
-                "componentName": "Engine",
-                "effect": "Engine hit - +5 heat/turn",
-                "destroyed": true
-              },
-              {
-                "location": "right_torso",
-                "slotIndex": 2,
-                "componentType": "engine",
-                "componentName": "Engine",
-                "effect": "Engine hit - +5 heat/turn",
-                "destroyed": true
-              }
-            ]
-          }
-        ],
-        "heatEnd": 11,
-        "ammoRemaining": {},
-        "combatReady": true,
-        "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-23T23:16:40.662Z"
+        "lastUpdated": "2026-12-24T01:14:12.061Z"
       }
     },
     "unitMaxStates": {
@@ -634,19 +598,19 @@
         },
         "maxAmmoPerBin": {}
       },
-      "ff-roster-unit-3": {
-        "unitId": "ff-roster-unit-3",
+      "ff-roster-unit-4": {
+        "unitId": "ff-roster-unit-4",
         "maxArmorPerLocation": {
           "head": 9,
-          "center_torso": 30,
-          "left_torso": 22,
-          "right_torso": 22
+          "center_torso": 20,
+          "left_torso": 10,
+          "right_torso": 10
         },
         "maxStructurePerLocation": {
           "head": 3,
-          "center_torso": 21,
-          "left_torso": 15,
-          "right_torso": 15
+          "center_torso": 10,
+          "left_torso": 5,
+          "right_torso": 5
         },
         "maxAmmoPerBin": {}
       },
@@ -665,22 +629,6 @@
           "right_torso": 21
         },
         "maxAmmoPerBin": {}
-      },
-      "ff-roster-unit-7": {
-        "unitId": "ff-roster-unit-7",
-        "maxArmorPerLocation": {
-          "head": 9,
-          "center_torso": 30,
-          "left_torso": 22,
-          "right_torso": 22
-        },
-        "maxStructurePerLocation": {
-          "head": 3,
-          "center_torso": 21,
-          "left_torso": 15,
-          "right_torso": 15
-        },
-        "maxAmmoPerBin": {}
       }
     },
     "rosterProjection": {
@@ -690,7 +638,7 @@
           "unitId": "ff-roster-unit-1",
           "unitRef": "atlas-as7-d",
           "unitName": "atlas-as7-d",
-          "pilotId": "pilot-da2d0ccd-4333-40e0-8137-c31e551f8721",
+          "pilotId": "pilot-8b540f51-f400-4a8c-bb0b-3d49371dac4a",
           "chassisVariant": "atlas-as7-d",
           "readiness": "Ready"
         },
@@ -698,7 +646,7 @@
           "unitId": "ff-roster-unit-2",
           "unitRef": "marauder-mad-3r",
           "unitName": "marauder-mad-3r",
-          "pilotId": "pilot-ffc12f7f-1f83-4767-b38f-763e366c40c3",
+          "pilotId": "pilot-8729f39c-72f0-4fa0-b187-b25bb84c77ec",
           "chassisVariant": "marauder-mad-3r",
           "readiness": "Ready"
         },
@@ -706,7 +654,7 @@
           "unitId": "ff-roster-unit-3",
           "unitRef": "hunchback-hbk-4g",
           "unitName": "hunchback-hbk-4g",
-          "pilotId": "pilot-abb8d293-dea8-4be2-bc0c-eb754d5bac9e",
+          "pilotId": "vault-pilot-003",
           "chassisVariant": "hunchback-hbk-4g",
           "readiness": "Ready"
         },
@@ -714,7 +662,7 @@
           "unitId": "ff-roster-unit-4",
           "unitRef": "locust-lct-1v",
           "unitName": "locust-lct-1v",
-          "pilotId": "vault-pilot-004",
+          "pilotId": "pilot-f9d17aa3-9283-49eb-9fe8-a7e30d880853",
           "chassisVariant": "locust-lct-1v",
           "readiness": "Ready"
         },
@@ -722,7 +670,7 @@
           "unitId": "ff-roster-unit-5",
           "unitRef": "atlas-as7-d",
           "unitName": "atlas-as7-d",
-          "pilotId": "pilot-48b20086-e4f3-42c3-9102-341aab18d535",
+          "pilotId": "pilot-d052a80b-0d57-4c81-b070-ad97f425ba40",
           "chassisVariant": "atlas-as7-d",
           "readiness": "Ready"
         },
@@ -738,7 +686,7 @@
           "unitId": "ff-roster-unit-7",
           "unitRef": "hunchback-hbk-4g",
           "unitName": "hunchback-hbk-4g",
-          "pilotId": "pilot-05aeb176-7a7c-412a-bd42-222d3a3ff86b",
+          "pilotId": "vault-pilot-007",
           "chassisVariant": "hunchback-hbk-4g",
           "readiness": "Ready"
         },
@@ -753,11 +701,11 @@
       ],
       "pilots": [
         {
-          "pilotId": "pilot-da2d0ccd-4333-40e0-8137-c31e551f8721",
+          "pilotId": "pilot-8b540f51-f400-4a8c-bb0b-3d49371dac4a",
           "pilotName": "Fixture Pilot 1",
-          "status": "wounded",
-          "wounds": 4,
-          "recoveryTime": 28,
+          "status": "active",
+          "wounds": 0,
+          "recoveryTime": 0,
           "xp": 4,
           "campaignXpEarned": 4,
           "campaignKills": 0,
@@ -767,48 +715,10 @@
           "unitRef": "atlas-as7-d",
           "birthDate": "2994-02-07",
           "agedTo": 31,
-          "injuries": [
-            {
-              "id": "af23979a-486e-4c8c-afec-51777a4a7bb2:pilot-da2d0ccd-4333-40e0-8137-c31e551f8721:0",
-              "type": "Broken Leg",
-              "location": "Left Leg",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            },
-            {
-              "id": "af23979a-486e-4c8c-afec-51777a4a7bb2:pilot-da2d0ccd-4333-40e0-8137-c31e551f8721:1",
-              "type": "Broken Leg",
-              "location": "Left Leg",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            },
-            {
-              "id": "af23979a-486e-4c8c-afec-51777a4a7bb2:pilot-da2d0ccd-4333-40e0-8137-c31e551f8721:2",
-              "type": "Torn Muscle",
-              "location": "Back",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            },
-            {
-              "id": "af23979a-486e-4c8c-afec-51777a4a7bb2:pilot-da2d0ccd-4333-40e0-8137-c31e551f8721:3",
-              "type": "Concussion",
-              "location": "Head",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            }
-          ],
           "hireDate": "3024-01-01T00:00:00.000Z"
         },
         {
-          "pilotId": "pilot-ffc12f7f-1f83-4767-b38f-763e366c40c3",
+          "pilotId": "pilot-8729f39c-72f0-4fa0-b187-b25bb84c77ec",
           "pilotName": "Fixture Pilot 2",
           "status": "wounded",
           "wounds": 1,
@@ -824,7 +734,7 @@
           "agedTo": 45,
           "injuries": [
             {
-              "id": "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7:pilot-ffc12f7f-1f83-4767-b38f-763e366c40c3:0",
+              "id": "6b2484a6-cd9e-4369-b7ad-c532c809cafa:pilot-8729f39c-72f0-4fa0-b187-b25bb84c77ec:0",
               "type": "Broken Collarbone",
               "location": "Chest",
               "severity": 1,
@@ -836,36 +746,8 @@
           "hireDate": "3024-01-01T00:00:00.000Z"
         },
         {
-          "pilotId": "pilot-abb8d293-dea8-4be2-bc0c-eb754d5bac9e",
+          "pilotId": "vault-pilot-003",
           "pilotName": "Fixture Pilot 3",
-          "status": "wounded",
-          "wounds": 1,
-          "recoveryTime": 7,
-          "xp": 5,
-          "campaignXpEarned": 5,
-          "campaignKills": 1,
-          "campaignMissions": 1,
-          "primaryRole": "Pilot",
-          "rankIndex": 0,
-          "unitRef": "hunchback-hbk-4g",
-          "birthDate": "2989-03-03",
-          "agedTo": 36,
-          "injuries": [
-            {
-              "id": "650cb78a-3570-4cef-a76f-aaa16dcd8952:pilot-abb8d293-dea8-4be2-bc0c-eb754d5bac9e:0",
-              "type": "Broken Leg",
-              "location": "Right Leg",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            }
-          ],
-          "hireDate": "3024-01-01T00:00:00.000Z"
-        },
-        {
-          "pilotId": "vault-pilot-004",
-          "pilotName": "Fixture Pilot 4",
           "status": "active",
           "wounds": 0,
           "recoveryTime": 0,
@@ -875,13 +757,50 @@
           "campaignMissions": 0,
           "primaryRole": "Pilot",
           "rankIndex": 0,
-          "unitRef": "locust-lct-1v",
-          "birthDate": "2992-06-30",
-          "agedTo": 32,
+          "unitRef": "hunchback-hbk-4g",
+          "birthDate": "2989-03-03",
+          "agedTo": 36,
           "hireDate": "3024-01-01T00:00:00.000Z"
         },
         {
-          "pilotId": "pilot-48b20086-e4f3-42c3-9102-341aab18d535",
+          "pilotId": "pilot-f9d17aa3-9283-49eb-9fe8-a7e30d880853",
+          "pilotName": "Fixture Pilot 4",
+          "status": "wounded",
+          "wounds": 2,
+          "recoveryTime": 14,
+          "xp": 1,
+          "campaignXpEarned": 1,
+          "campaignKills": 0,
+          "campaignMissions": 1,
+          "primaryRole": "Pilot",
+          "rankIndex": 0,
+          "unitRef": "locust-lct-1v",
+          "birthDate": "2992-06-30",
+          "agedTo": 32,
+          "injuries": [
+            {
+              "id": "5732b78f-34a0-46ac-8a02-e8cc1261787f:pilot-f9d17aa3-9283-49eb-9fe8-a7e30d880853:0",
+              "type": "Concussion",
+              "location": "Head",
+              "severity": 1,
+              "daysToHeal": 7,
+              "permanent": false,
+              "acquired": "3025-06-14T00:00:00.000Z"
+            },
+            {
+              "id": "5732b78f-34a0-46ac-8a02-e8cc1261787f:pilot-f9d17aa3-9283-49eb-9fe8-a7e30d880853:1",
+              "type": "Broken Leg",
+              "location": "Left Leg",
+              "severity": 1,
+              "daysToHeal": 7,
+              "permanent": false,
+              "acquired": "3025-06-14T00:00:00.000Z"
+            }
+          ],
+          "hireDate": "3024-01-01T00:00:00.000Z"
+        },
+        {
+          "pilotId": "pilot-d052a80b-0d57-4c81-b070-ad97f425ba40",
           "pilotName": "Fixture Pilot 5",
           "status": "wounded",
           "wounds": 1,
@@ -897,9 +816,9 @@
           "agedTo": 35,
           "injuries": [
             {
-              "id": "b233d82b-5ea1-4304-8059-55ee342a0080:pilot-48b20086-e4f3-42c3-9102-341aab18d535:0",
-              "type": "Broken Collarbone",
-              "location": "Chest",
+              "id": "b2dcd512-c2e6-45f5-a255-ddad92c778ec:pilot-d052a80b-0d57-4c81-b070-ad97f425ba40:0",
+              "type": "Concussion",
+              "location": "Head",
               "severity": 1,
               "daysToHeal": 7,
               "permanent": false,
@@ -926,31 +845,20 @@
           "hireDate": "3024-01-01T00:00:00.000Z"
         },
         {
-          "pilotId": "pilot-05aeb176-7a7c-412a-bd42-222d3a3ff86b",
+          "pilotId": "vault-pilot-007",
           "pilotName": "Fixture Pilot 7",
-          "status": "wounded",
-          "wounds": 1,
-          "recoveryTime": 7,
-          "xp": 4,
-          "campaignXpEarned": 4,
+          "status": "active",
+          "wounds": 0,
+          "recoveryTime": 0,
+          "xp": 3,
+          "campaignXpEarned": 3,
           "campaignKills": 0,
-          "campaignMissions": 1,
+          "campaignMissions": 0,
           "primaryRole": "Pilot",
           "rankIndex": 0,
           "unitRef": "hunchback-hbk-4g",
           "birthDate": "2988-06-15",
           "agedTo": 36,
-          "injuries": [
-            {
-              "id": "4395dd3d-4192-4364-a308-9846a6b725c4:pilot-05aeb176-7a7c-412a-bd42-222d3a3ff86b:0",
-              "type": "Broken Leg",
-              "location": "Right Leg",
-              "severity": 1,
-              "daysToHeal": 7,
-              "permanent": false,
-              "acquired": "3025-06-14T00:00:00.000Z"
-            }
-          ],
           "hireDate": "3024-01-01T00:00:00.000Z"
         },
         {
@@ -980,15 +888,15 @@
         "inventoryId": "maintenance-repairbay-parts-0",
         "partId": "standard-armor-pt",
         "partName": "standard-armor-pt",
-        "quantity": 185,
+        "quantity": 106,
         "source": "acquisition",
         "acquiredAt": "3025-06-15T00:00:00.000Z"
       },
       {
         "inventoryId": "maintenance-repairbay-parts-1",
-        "partId": "internal-structure-right_torso",
-        "partName": "internal-structure-right_torso",
-        "quantity": 12,
+        "partId": "internal-structure-left_torso",
+        "partName": "internal-structure-left_torso",
+        "quantity": 2,
         "source": "acquisition",
         "acquiredAt": "3025-06-15T00:00:00.000Z"
       },
@@ -996,6 +904,14 @@
         "inventoryId": "maintenance-repairbay-parts-2",
         "partId": "Engine",
         "partName": "Engine",
+        "quantity": 2,
+        "source": "acquisition",
+        "acquiredAt": "3025-06-15T00:00:00.000Z"
+      },
+      {
+        "inventoryId": "maintenance-repairbay-parts-3",
+        "partId": "internal-structure-right_torso",
+        "partName": "internal-structure-right_torso",
         "quantity": 3,
         "source": "acquisition",
         "acquiredAt": "3025-06-15T00:00:00.000Z"
@@ -1003,16 +919,16 @@
     ],
     "repairQueue": [
       {
-        "ticketId": "ticket-af23979a-486e-4c8c-afec-51777a4a7bb2-ff-roster-unit-1-armor-center_torso",
+        "ticketId": "ticket-7182d37e-f1c0-4645-9e42-80f68220e960-ff-roster-unit-1-armor-center_torso",
         "unitId": "ff-roster-unit-1",
         "kind": "armor",
         "location": "center_torso",
-        "pointsToRestore": 35,
-        "expectedHours": 3.5,
+        "pointsToRestore": 15,
+        "expectedHours": 1.5,
         "partsRequired": [
           {
             "partId": "standard-armor-pt",
-            "quantity": 35,
+            "quantity": 15,
             "matched": false
           }
         ],
@@ -1022,35 +938,16 @@
         "status": "parts-needed"
       },
       {
-        "ticketId": "ticket-af23979a-486e-4c8c-afec-51777a4a7bb2-ff-roster-unit-1-armor-left_torso",
-        "unitId": "ff-roster-unit-1",
-        "kind": "armor",
-        "location": "left_torso",
-        "pointsToRestore": 25,
-        "expectedHours": 2.5,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 25,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-af23979a-486e-4c8c-afec-51777a4a7bb2-ff-roster-unit-1-armor-right_torso",
+        "ticketId": "ticket-7182d37e-f1c0-4645-9e42-80f68220e960-ff-roster-unit-1-armor-right_torso",
         "unitId": "ff-roster-unit-1",
         "kind": "armor",
         "location": "right_torso",
-        "pointsToRestore": 32,
-        "expectedHours": 3.2,
+        "pointsToRestore": 15,
+        "expectedHours": 1.5,
         "partsRequired": [
           {
             "partId": "standard-armor-pt",
-            "quantity": 32,
+            "quantity": 15,
             "matched": false
           }
         ],
@@ -1060,35 +957,16 @@
         "status": "parts-needed"
       },
       {
-        "ticketId": "ticket-af23979a-486e-4c8c-afec-51777a4a7bb2-ff-roster-unit-1-structure-right_torso",
-        "unitId": "ff-roster-unit-1",
-        "kind": "structure",
-        "location": "right_torso",
-        "pointsToRestore": 4,
-        "expectedHours": 2,
-        "partsRequired": [
-          {
-            "partId": "internal-structure-right_torso",
-            "quantity": 4,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7-ff-roster-unit-2-armor-left_torso",
+        "ticketId": "ticket-6b2484a6-cd9e-4369-b7ad-c532c809cafa-ff-roster-unit-2-armor-center_torso",
         "unitId": "ff-roster-unit-2",
         "kind": "armor",
-        "location": "left_torso",
-        "pointsToRestore": 18,
-        "expectedHours": 1.8,
+        "location": "center_torso",
+        "pointsToRestore": 10,
+        "expectedHours": 1,
         "partsRequired": [
           {
             "partId": "standard-armor-pt",
-            "quantity": 18,
+            "quantity": 10,
             "matched": false
           }
         ],
@@ -1099,16 +977,36 @@
         "priority": 0
       },
       {
-        "ticketId": "ticket-2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7-ff-roster-unit-2-armor-right_torso",
+        "ticketId": "ticket-6b2484a6-cd9e-4369-b7ad-c532c809cafa-ff-roster-unit-2-armor-left_torso",
         "unitId": "ff-roster-unit-2",
         "kind": "armor",
-        "location": "right_torso",
-        "pointsToRestore": 5,
-        "expectedHours": 0.5,
+        "location": "left_torso",
+        "pointsToRestore": 26,
+        "expectedHours": 2.6,
         "partsRequired": [
           {
             "partId": "standard-armor-pt",
-            "quantity": 5,
+            "quantity": 26,
+            "matched": false
+          }
+        ],
+        "source": "combat",
+        "matchId": null,
+        "createdAt": "3025-06-14T00:00:00.000Z",
+        "status": "parts-needed",
+        "priority": 1
+      },
+      {
+        "ticketId": "ticket-6b2484a6-cd9e-4369-b7ad-c532c809cafa-ff-roster-unit-2-armor-right_torso",
+        "unitId": "ff-roster-unit-2",
+        "kind": "armor",
+        "location": "right_torso",
+        "pointsToRestore": 15,
+        "expectedHours": 1.5,
+        "partsRequired": [
+          {
+            "partId": "standard-armor-pt",
+            "quantity": 15,
             "matched": false
           }
         ],
@@ -1119,7 +1017,27 @@
         "priority": 2
       },
       {
-        "ticketId": "ticket-2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7-ff-roster-unit-2-component-left_torso-Engine-0",
+        "ticketId": "ticket-6b2484a6-cd9e-4369-b7ad-c532c809cafa-ff-roster-unit-2-structure-left_torso",
+        "unitId": "ff-roster-unit-2",
+        "kind": "structure",
+        "location": "left_torso",
+        "pointsToRestore": 2,
+        "expectedHours": 1,
+        "partsRequired": [
+          {
+            "partId": "internal-structure-left_torso",
+            "quantity": 2,
+            "matched": false
+          }
+        ],
+        "source": "combat",
+        "matchId": null,
+        "createdAt": "3025-06-14T00:00:00.000Z",
+        "status": "parts-needed",
+        "priority": 4
+      },
+      {
+        "ticketId": "ticket-6b2484a6-cd9e-4369-b7ad-c532c809cafa-ff-roster-unit-2-component-left_torso-Engine-0",
         "unitId": "ff-roster-unit-2",
         "kind": "component",
         "location": "left_torso",
@@ -1136,48 +1054,10 @@
         "matchId": null,
         "createdAt": "3025-06-14T00:00:00.000Z",
         "status": "parts-needed",
-        "priority": 1
+        "priority": 3
       },
       {
-        "ticketId": "ticket-650cb78a-3570-4cef-a76f-aaa16dcd8952-ff-roster-unit-3-armor-left_torso",
-        "unitId": "ff-roster-unit-3",
-        "kind": "armor",
-        "location": "left_torso",
-        "pointsToRestore": 5,
-        "expectedHours": 0.5,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 5,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-650cb78a-3570-4cef-a76f-aaa16dcd8952-ff-roster-unit-3-armor-right_torso",
-        "unitId": "ff-roster-unit-3",
-        "kind": "armor",
-        "location": "right_torso",
-        "pointsToRestore": 10,
-        "expectedHours": 1,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 10,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-b233d82b-5ea1-4304-8059-55ee342a0080-ff-roster-unit-5-armor-center_torso",
+        "ticketId": "ticket-b2dcd512-c2e6-45f5-a255-ddad92c778ec-ff-roster-unit-5-armor-center_torso",
         "unitId": "ff-roster-unit-5",
         "kind": "armor",
         "location": "center_torso",
@@ -1196,7 +1076,7 @@
         "status": "parts-needed"
       },
       {
-        "ticketId": "ticket-b233d82b-5ea1-4304-8059-55ee342a0080-ff-roster-unit-5-armor-left_torso",
+        "ticketId": "ticket-b2dcd512-c2e6-45f5-a255-ddad92c778ec-ff-roster-unit-5-armor-left_torso",
         "unitId": "ff-roster-unit-5",
         "kind": "armor",
         "location": "left_torso",
@@ -1215,16 +1095,16 @@
         "status": "parts-needed"
       },
       {
-        "ticketId": "ticket-b233d82b-5ea1-4304-8059-55ee342a0080-ff-roster-unit-5-structure-right_torso",
+        "ticketId": "ticket-b2dcd512-c2e6-45f5-a255-ddad92c778ec-ff-roster-unit-5-structure-right_torso",
         "unitId": "ff-roster-unit-5",
         "kind": "structure",
         "location": "right_torso",
-        "pointsToRestore": 8,
-        "expectedHours": 4,
+        "pointsToRestore": 3,
+        "expectedHours": 1.5,
         "partsRequired": [
           {
             "partId": "internal-structure-right_torso",
-            "quantity": 8,
+            "quantity": 3,
             "matched": false
           }
         ],
@@ -1234,103 +1114,8 @@
         "status": "parts-needed"
       },
       {
-        "ticketId": "ticket-b233d82b-5ea1-4304-8059-55ee342a0080-ff-roster-unit-5-component-right_torso_rear-Engine-2",
+        "ticketId": "ticket-b2dcd512-c2e6-45f5-a255-ddad92c778ec-ff-roster-unit-5-component-right_torso-Engine-2",
         "unitId": "ff-roster-unit-5",
-        "kind": "component",
-        "location": "right_torso_rear",
-        "componentName": "Engine",
-        "expectedHours": 4,
-        "partsRequired": [
-          {
-            "partId": "Engine",
-            "quantity": 1,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-4395dd3d-4192-4364-a308-9846a6b725c4-ff-roster-unit-7-armor-head",
-        "unitId": "ff-roster-unit-7",
-        "kind": "armor",
-        "location": "head",
-        "pointsToRestore": 5,
-        "expectedHours": 0.5,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 5,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-4395dd3d-4192-4364-a308-9846a6b725c4-ff-roster-unit-7-armor-center_torso",
-        "unitId": "ff-roster-unit-7",
-        "kind": "armor",
-        "location": "center_torso",
-        "pointsToRestore": 10,
-        "expectedHours": 1,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 10,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-4395dd3d-4192-4364-a308-9846a6b725c4-ff-roster-unit-7-armor-left_torso",
-        "unitId": "ff-roster-unit-7",
-        "kind": "armor",
-        "location": "left_torso",
-        "pointsToRestore": 5,
-        "expectedHours": 0.5,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 5,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-4395dd3d-4192-4364-a308-9846a6b725c4-ff-roster-unit-7-armor-right_torso",
-        "unitId": "ff-roster-unit-7",
-        "kind": "armor",
-        "location": "right_torso",
-        "pointsToRestore": 10,
-        "expectedHours": 1,
-        "partsRequired": [
-          {
-            "partId": "standard-armor-pt",
-            "quantity": 10,
-            "matched": false
-          }
-        ],
-        "source": "combat",
-        "matchId": null,
-        "createdAt": "3025-06-14T00:00:00.000Z",
-        "status": "parts-needed"
-      },
-      {
-        "ticketId": "ticket-4395dd3d-4192-4364-a308-9846a6b725c4-ff-roster-unit-7-component-right_torso-Engine-0",
-        "unitId": "ff-roster-unit-7",
         "kind": "component",
         "location": "right_torso",
         "componentName": "Engine",
@@ -1349,9 +1134,9 @@
       }
     ],
     "salvageAllocations": {
-      "af23979a-486e-4c8c-afec-51777a4a7bb2": {
+      "7182d37e-f1c0-4645-9e42-80f68220e960": {
         "pool": {
-          "battleId": "af23979a-486e-4c8c-afec-51777a4a7bb2",
+          "battleId": "7182d37e-f1c0-4645-9e42-80f68220e960",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -1372,9 +1157,9 @@
         "splitMethod": "contract",
         "processed": true
       },
-      "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7": {
+      "6b2484a6-cd9e-4369-b7ad-c532c809cafa": {
         "pool": {
-          "battleId": "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7",
+          "battleId": "6b2484a6-cd9e-4369-b7ad-c532c809cafa",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -1395,188 +1180,9 @@
         "splitMethod": "contract",
         "processed": true
       },
-      "650cb78a-3570-4cef-a76f-aaa16dcd8952": {
+      "5732b78f-34a0-46ac-8a02-e8cc1261787f": {
         "pool": {
-          "battleId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-          "contractId": "fast-forward-fixture-contract",
-          "candidates": [
-            {
-              "source": "unit",
-              "recovery": {
-                "unitRef": "locust-lct-1v",
-                "combatState": {
-                  "unitId": "opponent-1-locust-lct-1v",
-                  "currentArmorPerLocation": {
-                    "head": 9,
-                    "center_torso": 10,
-                    "left_torso": 10,
-                    "right_torso": 0,
-                    "right_arm": 0
-                  },
-                  "currentStructurePerLocation": {
-                    "head": 3,
-                    "center_torso": 10,
-                    "left_torso": 5,
-                    "right_torso": 0,
-                    "center_torso_rear": 10,
-                    "right_torso_rear": 0,
-                    "right_arm": 0
-                  },
-                  "destroyedLocations": ["right_torso", "right_arm"],
-                  "destroyedComponents": [
-                    {
-                      "location": "right_torso",
-                      "slot": 0,
-                      "componentType": "engine",
-                      "name": "Engine",
-                      "destroyedAt": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-                      "hits": [
-                        {
-                          "location": "right_torso",
-                          "slotIndex": 0,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "right_torso",
-                          "slotIndex": 1,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "right_torso",
-                          "slotIndex": 2,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        }
-                      ]
-                    }
-                  ],
-                  "heatEnd": 1,
-                  "ammoRemaining": {},
-                  "combatReady": false,
-                  "lastCombatOutcomeId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-                  "lastUpdated": "2026-12-23T23:16:40.148Z"
-                }
-              },
-              "unitId": "opponent-1-locust-lct-1v",
-              "designation": "Unknown Mech",
-              "destroyedFromBattle": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-              "finalStatus": "destroyed",
-              "damageLevel": "destroyed",
-              "originalValue": 2500000,
-              "recoveredValue": 0,
-              "recoveryPercentage": 0,
-              "repairCostEstimate": 0,
-              "disposition": "mercenary",
-              "status": "pending"
-            }
-          ],
-          "totalEstimatedValue": 0,
-          "hostileTerritory": false
-        },
-        "employerAward": {
-          "side": "employer",
-          "candidates": [
-            {
-              "source": "unit",
-              "recovery": {
-                "unitRef": "locust-lct-1v",
-                "combatState": {
-                  "unitId": "opponent-1-locust-lct-1v",
-                  "currentArmorPerLocation": {
-                    "head": 9,
-                    "center_torso": 10,
-                    "left_torso": 10,
-                    "right_torso": 0,
-                    "right_arm": 0
-                  },
-                  "currentStructurePerLocation": {
-                    "head": 3,
-                    "center_torso": 10,
-                    "left_torso": 5,
-                    "right_torso": 0,
-                    "center_torso_rear": 10,
-                    "right_torso_rear": 0,
-                    "right_arm": 0
-                  },
-                  "destroyedLocations": ["right_torso", "right_arm"],
-                  "destroyedComponents": [
-                    {
-                      "location": "right_torso",
-                      "slot": 0,
-                      "componentType": "engine",
-                      "name": "Engine",
-                      "destroyedAt": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-                      "hits": [
-                        {
-                          "location": "right_torso",
-                          "slotIndex": 0,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "right_torso",
-                          "slotIndex": 1,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        },
-                        {
-                          "location": "right_torso",
-                          "slotIndex": 2,
-                          "componentType": "engine",
-                          "componentName": "Engine",
-                          "effect": "Engine hit - +5 heat/turn",
-                          "destroyed": true
-                        }
-                      ]
-                    }
-                  ],
-                  "heatEnd": 1,
-                  "ammoRemaining": {},
-                  "combatReady": false,
-                  "lastCombatOutcomeId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-                  "lastUpdated": "2026-12-23T23:16:40.148Z"
-                }
-              },
-              "unitId": "opponent-1-locust-lct-1v",
-              "designation": "Unknown Mech",
-              "destroyedFromBattle": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-              "finalStatus": "destroyed",
-              "damageLevel": "destroyed",
-              "originalValue": 2500000,
-              "recoveredValue": 0,
-              "recoveryPercentage": 0,
-              "repairCostEstimate": 0,
-              "disposition": "employer",
-              "status": "awarded"
-            }
-          ],
-          "totalValue": 0,
-          "estimatedRepairCost": 0
-        },
-        "mercenaryAward": {
-          "side": "mercenary",
-          "candidates": [],
-          "totalValue": 0,
-          "estimatedRepairCost": 0
-        },
-        "splitMethod": "contract",
-        "processed": true
-      },
-      "b233d82b-5ea1-4304-8059-55ee342a0080": {
-        "pool": {
-          "battleId": "b233d82b-5ea1-4304-8059-55ee342a0080",
+          "battleId": "5732b78f-34a0-46ac-8a02-e8cc1261787f",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -1597,9 +1203,9 @@
         "splitMethod": "contract",
         "processed": true
       },
-      "4395dd3d-4192-4364-a308-9846a6b725c4": {
+      "b2dcd512-c2e6-45f5-a255-ddad92c778ec": {
         "pool": {
-          "battleId": "4395dd3d-4192-4364-a308-9846a6b725c4",
+          "battleId": "b2dcd512-c2e6-45f5-a255-ddad92c778ec",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -1622,150 +1228,58 @@
       }
     },
     "salvageReports": {
-      "af23979a-486e-4c8c-afec-51777a4a7bb2": {
-        "matchId": "af23979a-486e-4c8c-afec-51777a4a7bb2",
+      "7182d37e-f1c0-4645-9e42-80f68220e960": {
+        "matchId": "7182d37e-f1c0-4645-9e42-80f68220e960",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
         "totalValueMercenary": 0,
-        "hostileTerritoryPenalty": 1,
-        "auctionRequired": false
+        "hostileTerritoryPenalty": 1
       },
-      "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7": {
-        "matchId": "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7",
+      "6b2484a6-cd9e-4369-b7ad-c532c809cafa": {
+        "matchId": "6b2484a6-cd9e-4369-b7ad-c532c809cafa",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
         "totalValueMercenary": 0,
-        "hostileTerritoryPenalty": 1,
-        "auctionRequired": false
+        "hostileTerritoryPenalty": 1
       },
-      "650cb78a-3570-4cef-a76f-aaa16dcd8952": {
-        "matchId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-        "contractId": "fast-forward-fixture-contract",
-        "candidates": [
-          {
-            "source": "unit",
-            "recovery": {
-              "unitRef": "locust-lct-1v",
-              "combatState": {
-                "unitId": "opponent-1-locust-lct-1v",
-                "currentArmorPerLocation": {
-                  "head": 9,
-                  "center_torso": 10,
-                  "left_torso": 10,
-                  "right_torso": 0,
-                  "right_arm": 0
-                },
-                "currentStructurePerLocation": {
-                  "head": 3,
-                  "center_torso": 10,
-                  "left_torso": 5,
-                  "right_torso": 0,
-                  "center_torso_rear": 10,
-                  "right_torso_rear": 0,
-                  "right_arm": 0
-                },
-                "destroyedLocations": ["right_torso", "right_arm"],
-                "destroyedComponents": [
-                  {
-                    "location": "right_torso",
-                    "slot": 0,
-                    "componentType": "engine",
-                    "name": "Engine",
-                    "destroyedAt": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-                    "hits": [
-                      {
-                        "location": "right_torso",
-                        "slotIndex": 0,
-                        "componentType": "engine",
-                        "componentName": "Engine",
-                        "effect": "Engine hit - +5 heat/turn",
-                        "destroyed": true
-                      },
-                      {
-                        "location": "right_torso",
-                        "slotIndex": 1,
-                        "componentType": "engine",
-                        "componentName": "Engine",
-                        "effect": "Engine hit - +5 heat/turn",
-                        "destroyed": true
-                      },
-                      {
-                        "location": "right_torso",
-                        "slotIndex": 2,
-                        "componentType": "engine",
-                        "componentName": "Engine",
-                        "effect": "Engine hit - +5 heat/turn",
-                        "destroyed": true
-                      }
-                    ]
-                  }
-                ],
-                "heatEnd": 1,
-                "ammoRemaining": {},
-                "combatReady": false,
-                "lastCombatOutcomeId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-                "lastUpdated": "2026-12-23T23:16:40.148Z"
-              }
-            },
-            "unitId": "opponent-1-locust-lct-1v",
-            "designation": "Unknown Mech",
-            "destroyedFromBattle": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-            "finalStatus": "destroyed",
-            "damageLevel": "destroyed",
-            "originalValue": 2500000,
-            "recoveredValue": 0,
-            "recoveryPercentage": 0,
-            "repairCostEstimate": 0,
-            "disposition": "employer",
-            "status": "awarded"
-          }
-        ],
-        "totalValueEmployer": 0,
-        "totalValueMercenary": 0,
-        "hostileTerritoryPenalty": 1,
-        "auctionRequired": false
-      },
-      "b233d82b-5ea1-4304-8059-55ee342a0080": {
-        "matchId": "b233d82b-5ea1-4304-8059-55ee342a0080",
+      "5732b78f-34a0-46ac-8a02-e8cc1261787f": {
+        "matchId": "5732b78f-34a0-46ac-8a02-e8cc1261787f",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
         "totalValueMercenary": 0,
-        "hostileTerritoryPenalty": 1,
-        "auctionRequired": false
+        "hostileTerritoryPenalty": 1
       },
-      "4395dd3d-4192-4364-a308-9846a6b725c4": {
-        "matchId": "4395dd3d-4192-4364-a308-9846a6b725c4",
+      "b2dcd512-c2e6-45f5-a255-ddad92c778ec": {
+        "matchId": "b2dcd512-c2e6-45f5-a255-ddad92c778ec",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
         "totalValueMercenary": 0,
-        "hostileTerritoryPenalty": 1,
-        "auctionRequired": false
+        "hostileTerritoryPenalty": 1
       }
     },
     "pendingBattleOutcomes": [],
     "processedBattleIds": [
-      "af23979a-486e-4c8c-afec-51777a4a7bb2",
-      "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7",
-      "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-      "b233d82b-5ea1-4304-8059-55ee342a0080",
-      "4395dd3d-4192-4364-a308-9846a6b725c4"
+      "7182d37e-f1c0-4645-9e42-80f68220e960",
+      "6b2484a6-cd9e-4369-b7ad-c532c809cafa",
+      "5732b78f-34a0-46ac-8a02-e8cc1261787f",
+      "b2dcd512-c2e6-45f5-a255-ddad92c778ec"
     ],
     "battleUnitManifests": {},
     "dailyBattleAudit": [
       {
         "date": "3025-06-14",
-        "matchesProcessed": 5,
+        "matchesProcessed": 4,
         "matches": [],
-        "totalXpAwarded": 30,
-        "pilotsWounded": 5,
+        "totalXpAwarded": 25,
+        "pilotsWounded": 6,
         "pilotsKia": 0,
         "pilotsMia": 0,
         "salvageValueSecured": 0,
-        "repairTicketsCreated": 18,
+        "repairTicketsCreated": 11,
         "contractsClosed": ["fast-forward-fixture-contract"]
       }
     ],
@@ -1816,14 +1330,14 @@
     "unitPrestige": [
       {
         "unitId": "ff-roster-unit-1",
-        "score": 49,
+        "score": 62,
         "history": [
           {
-            "matchId": "af23979a-486e-4c8c-afec-51777a4a7bb2",
-            "delta": -1,
-            "scoreAfter": 49,
-            "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-23T23:16:40.654Z"
+            "matchId": "7182d37e-f1c0-4645-9e42-80f68220e960",
+            "delta": 12,
+            "scoreAfter": 62,
+            "reason": "Victory, survived intact",
+            "appliedAt": "2026-12-24T01:14:12.060Z"
           }
         ]
       },
@@ -1832,24 +1346,24 @@
         "score": 49,
         "history": [
           {
-            "matchId": "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7",
+            "matchId": "6b2484a6-cd9e-4369-b7ad-c532c809cafa",
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-23T23:16:40.655Z"
+            "appliedAt": "2026-12-24T01:14:12.060Z"
           }
         ]
       },
       {
-        "unitId": "ff-roster-unit-3",
-        "score": 62,
+        "unitId": "ff-roster-unit-4",
+        "score": 33,
         "history": [
           {
-            "matchId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-            "delta": 12,
-            "scoreAfter": 62,
-            "reason": "Victory, survived intact",
-            "appliedAt": "2026-12-23T23:16:40.656Z"
+            "matchId": "5732b78f-34a0-46ac-8a02-e8cc1261787f",
+            "delta": -17,
+            "scoreAfter": 33,
+            "reason": "Defeat, destroyed",
+            "appliedAt": "2026-12-24T01:14:12.061Z"
           }
         ]
       },
@@ -1858,24 +1372,11 @@
         "score": 49,
         "history": [
           {
-            "matchId": "b233d82b-5ea1-4304-8059-55ee342a0080",
+            "matchId": "b2dcd512-c2e6-45f5-a255-ddad92c778ec",
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-23T23:16:40.661Z"
-          }
-        ]
-      },
-      {
-        "unitId": "ff-roster-unit-7",
-        "score": 49,
-        "history": [
-          {
-            "matchId": "4395dd3d-4192-4364-a308-9846a6b725c4",
-            "delta": -1,
-            "scoreAfter": 49,
-            "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-23T23:16:40.662Z"
+            "appliedAt": "2026-12-24T01:14:12.061Z"
           }
         ]
       }
@@ -1891,35 +1392,13 @@
       }
     ],
     "moraleCountedMatchIds": [
-      "af23979a-486e-4c8c-afec-51777a4a7bb2",
-      "2f940ca1-3e8a-4a0d-81e9-eaa9d698a0c7",
-      "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-      "b233d82b-5ea1-4304-8059-55ee342a0080",
-      "4395dd3d-4192-4364-a308-9846a6b725c4"
-    ],
-    "prisoners": [
-      {
-        "id": "prisoner-650cb78a-3570-4cef-a76f-aaa16dcd8952-opponent-1-locust-lct-1v",
-        "name": "Joanna Hazen",
-        "faction": "fixture-target",
-        "gunnery": 4,
-        "piloting": 5,
-        "capturedOn": "3025-06-14",
-        "matchId": "650cb78a-3570-4cef-a76f-aaa16dcd8952",
-        "contractId": "fast-forward-fixture-contract",
-        "willingToDefect": false,
-        "contractEnded": true
-      }
-    ],
-    "prisonerRansomOffer": {
-      "prisonerIds": [
-        "prisoner-650cb78a-3570-4cef-a76f-aaa16dcd8952-opponent-1-locust-lct-1v"
-      ],
-      "amount": 25000,
-      "offeredOn": "3025-06-14"
-    }
+      "7182d37e-f1c0-4645-9e42-80f68220e960",
+      "6b2484a6-cd9e-4369-b7ad-c532c809cafa",
+      "5732b78f-34a0-46ac-8a02-e8cc1261787f",
+      "b2dcd512-c2e6-45f5-a255-ddad92c778ec"
+    ]
   },
-  "instanceId": "04f2144d-ae47-4801-b0fc-47597c523039",
+  "instanceId": "a299fe8c-82c4-4371-adf3-a1124f07ed7f",
   "authority": {
     "role": "source"
   }

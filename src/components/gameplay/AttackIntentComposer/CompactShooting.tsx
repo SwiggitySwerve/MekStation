@@ -21,11 +21,16 @@ import type {
   ILedgerModel,
   ITurretControl,
 } from './AttackIntentComposer.model';
-import type { IResolverGroupLine, IWeaponPaletteRow } from './composer.types';
+import type {
+  IAimControl,
+  IResolverGroupLine,
+  IWeaponPaletteRow,
+} from './composer.types';
 import type { TwistControlProps } from './TwistControl';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import { AimControl } from './AimControl';
 import styles from './CompactShooting.module.css';
 import { nextMount, weaponStamp } from './compactShotFlow';
 import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
@@ -39,6 +44,7 @@ interface ICompactShootingProps extends Omit<TwistControlProps, 'turret'> {
   readonly context: IAttackComposerContext;
   readonly unit: IUnitGameState;
   readonly intent: IAttackIntentState;
+  readonly aim: IAimControl | null;
   readonly rows: readonly IWeaponPaletteRow[];
   readonly ledger: ILedgerModel;
   readonly groups: readonly IResolverGroupLine[];
@@ -152,6 +158,7 @@ export function CompactShooting(
     context,
     unit,
     intent,
+    aim: aimControl,
     rows,
     groups,
     ledger,
@@ -187,7 +194,10 @@ export function CompactShooting(
   const selectedId =
     shooting?.weaponId ?? localMount ?? waiting.at(-1) ?? last?.weaponId;
   const selected = rows.find((r) => r.weaponId === selectedId) ?? rows[0];
-  const alternateMode = selected?.fireModes.find((mode) => mode !== 'Direct');
+  // Each tap goes to the next mode: a Rotary autocannon has six.
+  const modes = selected?.fireModes ?? [];
+  const nextMode =
+    selected && modes[(modes.indexOf(selected.mode) + 1) % modes.length];
   const modeLabel =
     selected &&
     fireModeLabel(selected.mode, selected.weaponId, selected.weaponName);
@@ -268,18 +278,14 @@ export function CompactShooting(
         />
       )}
       <div className={styles.queue} data-map-fit-inset>
-        {selected && alternateMode && selected.assignedTargetId && (
+        {aimControl && <AimControl aim={aimControl} />}
+        {selected && nextMode && selected.assignedTargetId && (
           <button
             type="button"
             data-testid={'weapon-mode-' + selected.weaponId}
             aria-label={selected.weaponName + ' fire mode · ' + modeLabel}
-            aria-pressed={selected.mode === alternateMode}
-            onClick={() =>
-              onMode(
-                selected.weaponId,
-                selected.mode === 'Direct' ? alternateMode : 'Direct',
-              )
-            }
+            aria-pressed={selected.mode !== modes[0]}
+            onClick={() => onMode(selected.weaponId, nextMode)}
           >
             {modeLabel}
           </button>

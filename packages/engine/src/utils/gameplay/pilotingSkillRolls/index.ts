@@ -32,6 +32,7 @@ export {
   createDFAAttackerPSR,
   createDFATargetPSR,
   createDominoEffectPSR,
+  createPushedAsidePSR,
   createPushedPSR,
   createKickMissPSR,
   createChargeMissPSR,

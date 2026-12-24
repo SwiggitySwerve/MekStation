@@ -12,11 +12,11 @@ import type { D6Roller } from '../diceTypes';
 import type { CASEProtectionLevel } from './types';
 
 import { buildDefaultComponentDamageState } from '../componentDamage';
-import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution/manifest';
 import { getRearArmorLocation } from '../damage/helpers';
 import { resolveInternalDamage } from '../damage/resolve';
 import { roll2d6 } from '../hitLocation';
 import { getPrototypeCriticalHitModifier } from '../quirkModifiers';
+import { criticalSlotsNow } from '../weaponExplosion';
 
 const CASE_II_STRUCTURE_DAMAGE = 1;
 const CASE_II_NO_CRITICALS_TARGET = 8;
@@ -127,10 +127,7 @@ export function resolveExplosionDamage(options: {
       ...blowOff.state,
       criticalContext: {
         unitId: unit.id,
-        manifest:
-          options.manifest ??
-          unit.criticalSlotManifest ??
-          buildDefaultCriticalSlotManifest(),
+        manifest: criticalSlotsNow(unit, options.manifest),
         componentDamage:
           unit.componentDamage ?? buildDefaultComponentDamageState(),
         criticalHitModifier: getPrototypeCriticalHitModifier(

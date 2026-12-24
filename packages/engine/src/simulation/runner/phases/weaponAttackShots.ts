@@ -1,3 +1,4 @@
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
@@ -10,7 +11,8 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
-import { rateOfFireHits } from '@/utils/gameplay/clusterWeapons/autocannonFire';
+import { jamOnAttackRoll } from '@/utils/gameplay/autocannonJam';
+import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
@@ -32,12 +34,11 @@ import {
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import {
-  autocannonJamThreshold,
   getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
-  markWeaponJammed,
   resolveSpecialProjectileHit,
+  selectedShotCount,
   shotsFiredThisAttack,
   singleShotWeapon,
 } from './weaponAttackFiringModes';
@@ -45,9 +46,11 @@ import { bracketToPayloadRange } from './weaponAttackHelpers';
 import { resolveWeaponHit } from './weaponAttackHitResolution';
 import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFireEvents';
+import { recordRunnerJam } from './weaponAttackJams';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
+import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 
 /** One weapon's fire as declared; damage taken since does not change it. */
@@ -72,6 +75,7 @@ export interface IDeclaredWeaponShot {
   readonly rangeBracket: RangeBracket;
   readonly firingArc: FiringArc;
   readonly targetPartialCover: boolean;
+  readonly aimedLocation?: AimedLocation;
   readonly damageableCoverProvider: ReturnType<
     typeof validateLineOfSightForAttack
   >['losResult'] extends infer T
@@ -150,6 +154,7 @@ export function declareWeaponAttackShot(
         ...(declaredSelectedAMSWeaponIds
           ? { selectedAMSWeaponIds: declaredSelectedAMSWeaponIds }
           : {}),
+        ...(shot.aimedLocation ? { aimedLocation: shot.aimedLocation } : {}),
         toHitNumber: declaredAttack.toHitNumber,
         modifiers: declaredAttack.modifiers,
         range: bracketToPayloadRange(shot.rangeBracket),
@@ -254,9 +259,18 @@ function resolveShotOnBoard(
   );
   // The attack that jams the weapon still resolves: RACHandler.java:72-120
   // marks the jam and carries on with the hit.
-  if (attackRoll <= autocannonJamThreshold(baseWeapon, shotsFired)) {
-    currentState = markWeaponJammed(currentState, unitId, baseWeapon.id);
-  }
+  const jam = jamOnAttackRoll(baseWeapon, shotsFired, attackRoll);
+  if (jam)
+    currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
+  const modeShots = selectedShotCount(baseWeapon, selectedMode);
+
+  currentState = applyHeavyGaussRecoilPSR({
+    currentState,
+    events,
+    gameId,
+    attackerId: unitId,
+    weaponName: baseWeapon.name,
+  });
 
   const spotterLost = hasLostSpotter(currentState, shot);
   if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
@@ -268,7 +282,8 @@ function resolveShotOnBoard(
       targetId,
       weaponId,
       weapon: baseWeapon,
-      shotHeat: shotWeapon.heat,
+      modeHeat: shotWeapon.heat * modeShots,
+      modeShots,
       shotsFired,
       ammoWeaponType,
       attackRoll,
@@ -281,7 +296,7 @@ function resolveShotOnBoard(
     currentState,
     unitId,
     baseWeapon.id,
-    shotsFired,
+    modeShots,
   );
   const targetManifest =
     manifestsByUnit?.get(targetId) ?? targetBefore.criticalSlotManifest;
@@ -328,12 +343,14 @@ function resolveShotOnBoard(
     selectedAMSWeaponId,
     optionalRules,
   };
+  const targetIsPlatoon = targetBefore.combatState?.kind === 'platoon';
   const resolvedShot = resolveSpecialProjectileHit({
     baseWeapon,
     shotWeapon,
     selectedMode,
     d6Roller,
     clusterContext,
+    targetIsPlatoon,
   });
 
   currentState = applyAMSInterceptionResult({
@@ -356,17 +373,14 @@ function resolveShotOnBoard(
     ],
   } = resolvedShot;
   const hitDamages = isBurst
-    ? Array.from(
-        {
-          length: rateOfFireHits({
-            weapon: baseWeapon,
-            shotsFired,
-            d6Roller,
-            clusterContext,
-          }),
-        },
-        () => resolvedShot.weapon.damage,
-      )
+    ? autocannonDamageGroups({
+        weapon: { ...baseWeapon, damage: resolvedShot.weapon.damage },
+        shotsFired,
+        clusterRound: false,
+        targetIsPlatoon,
+        d6Roller,
+        clusterContext,
+      })
     : damageGroups;
   const firstEvent = events.length;
   let resolvedHits = 0;
@@ -390,9 +404,10 @@ function resolveShotOnBoard(
       weapon: {
         ...resolvedShot.weapon,
         damage,
-        heat: isFirstHit ? shotWeapon.heat * shotsFired : 0,
+        heat: isFirstHit ? shotWeapon.heat * modeShots : 0,
       },
       ammoWeaponType,
+      roundBin: bin ?? undefined,
       ammoSpent: !isBurst && !isFirstHit,
       projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
       mode,
@@ -400,6 +415,7 @@ function resolveShotOnBoard(
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
       partialCover: targetPartialCover,
+      aimedLocation: shot.aimedLocation,
       damageableCoverProvider: shot.damageableCoverProvider,
       grid,
       hullDown: targetBefore.hullDown ?? false,

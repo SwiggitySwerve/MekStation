@@ -7,11 +7,12 @@
  */
 import type { IMissileShotContext } from '../missileGuidance';
 
+import { lbxRack } from '../autocannonModes';
 import {
   getLowProfileClusterModifier,
   getPilotClusterModifier,
 } from '../specialWeaponMechanics/missileMechanics';
-import { weaponTypeFromMountId, weaponTypeText } from '../weaponTypeText';
+import { weaponTypeFromMountId } from '../weaponTypeText';
 import { lookupClusterHits } from './hitTable';
 
 /** The mount facts these rolls read. */
@@ -97,9 +98,28 @@ export function clusterRoundPellets(options: {
   readonly clusterContext?: IClusterRollContext;
 }): number {
   const { clusterContext, d6Roller, weapon } = options;
-  const rack = /lb[\s-](\d+)-x/i.exec(weaponTypeText(weapon.id, weapon.name));
-  const column = rack
-    ? Number(rack[1])
-    : Math.max(1, Math.round(weapon.damage));
+  const column =
+    lbxRack(weapon.id, weapon.name) ?? Math.max(1, Math.round(weapon.damage));
   return rollColumn(column, weapon, d6Roller, clusterContext);
+}
+
+/**
+ * The groups a hit with such a gun lands in: a burst's shots, each with the
+ * gun's damage, or a cluster round's pellets. A conventional platoon takes
+ * every shot or pellet in one lump (UltraWeaponHandler.java:255-280,
+ * LBXHandler.java:75-100).
+ */
+export function autocannonDamageGroups(options: {
+  readonly weapon: IClusterRollWeapon;
+  readonly shotsFired: number;
+  readonly clusterRound: boolean;
+  readonly targetIsPlatoon: boolean;
+  readonly d6Roller: () => number;
+  readonly clusterContext: IClusterRollContext;
+}): readonly number[] {
+  const { clusterRound, shotsFired, targetIsPlatoon, weapon } = options;
+  if (targetIsPlatoon) return [weapon.damage * shotsFired];
+  return clusterRound
+    ? Array.from({ length: clusterRoundPellets(options) }, () => 1)
+    : Array.from({ length: rateOfFireHits(options) }, () => weapon.damage);
 }

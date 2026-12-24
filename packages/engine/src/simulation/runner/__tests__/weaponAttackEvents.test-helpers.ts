@@ -71,22 +71,6 @@ export function createAC20(id = 'ac-20-test'): IWeapon {
   };
 }
 
-export function createTacOpsRapidFireAC20(
-  id = 'ac-20-rapid-fire-test',
-): IWeapon {
-  return {
-    ...createAC20(id),
-    firingModes: {
-      kind: 'rate-of-fire',
-      defaultModeId: 'single',
-      modes: [
-        { id: 'single', damage: 20, heat: 7, shotsPerTurn: 1 },
-        { id: 'rapid-fire', damage: 40, heat: 14, shotsPerTurn: 2 },
-      ],
-    },
-  };
-}
-
 /**
  * Medium laser stand-in with deliberately low long range so we can
  * trigger an out-of-range scenario by spacing the units beyond
@@ -136,10 +120,10 @@ export function createUltraAC5(id = 'uac-5-test'): IWeapon {
     destroyed: false,
     firingModes: {
       kind: 'rate-of-fire',
-      defaultModeId: 'single',
+      defaultModeId: 'Direct',
       modes: [
-        { id: 'single', damage: 5, heat: 1, shotsPerTurn: 1 },
-        { id: 'double', damage: 10, heat: 2, shotsPerTurn: 2 },
+        { id: 'Direct', damage: 5, heat: 1, shotsPerTurn: 1 },
+        { id: 'Burst2', damage: 10, heat: 2, shotsPerTurn: 2 },
       ],
     },
   };
@@ -159,10 +143,10 @@ export function createRotaryAC2(id = 'rac-2-test'): IWeapon {
     destroyed: false,
     firingModes: {
       kind: 'rate-of-fire',
-      defaultModeId: 'rof-1',
+      defaultModeId: 'Direct',
       modes: [
-        { id: 'rof-1', damage: 2, heat: 1, shotsPerTurn: 1 },
-        { id: 'rof-3', damage: 6, heat: 3, shotsPerTurn: 3 },
+        { id: 'Direct', damage: 2, heat: 1, shotsPerTurn: 1 },
+        { id: 'Burst3', damage: 6, heat: 3, shotsPerTurn: 3 },
       ],
     },
   };
@@ -182,10 +166,10 @@ export function createLBX10(id = 'lb-10-x-ac-0'): IWeapon {
     destroyed: false,
     firingModes: {
       kind: 'cluster-slug',
-      defaultModeId: 'slug',
+      defaultModeId: 'Direct',
       modes: [
-        { id: 'slug', damage: 10, heat: 2, shotsPerTurn: 1 },
-        { id: 'cluster', damage: 10, heat: 2, shotsPerTurn: 1 },
+        { id: 'Direct', damage: 10, heat: 2, shotsPerTurn: 1 },
+        { id: 'Cluster', damage: 10, heat: 2, shotsPerTurn: 1 },
       ],
     },
   };

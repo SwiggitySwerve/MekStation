@@ -1,6 +1,6 @@
 /**
- * Hardened and Ferro-Lamellor armor in live battles, from the catalog unit to
- * the damage each battle path applies.
+ * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor in live
+ * battles, from the catalog unit to the damage each battle path applies.
  * Rules: MegaMek 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage).
  */
 import { readFileSync } from 'node:fs';
@@ -43,6 +43,7 @@ import {
   calculateRunMP,
   getMaxMP,
 } from '../movement/movementCapability';
+import { appendUnitFall } from '../unitFall';
 
 interface IScenario {
   readonly type: string;
@@ -51,6 +52,8 @@ interface IScenario {
   readonly damage: number;
   readonly location?: 'center_torso' | 'head';
   readonly quirks?: readonly string[];
+  /** Name of the firing weapon; a plain test gun when left out. */
+  readonly weapon?: string;
 }
 
 interface IOutcome {
@@ -121,11 +124,12 @@ function sessionWeaponHit(
   session: IGameSession,
   damage: number,
   dice: readonly number[],
+  weaponName = 'Test Gun',
 ): IOutcome {
   const d6 = d6Stream(dice);
   const weaponData = {
     weaponId: 'test-gun',
-    weaponName: 'Test Gun',
+    weaponName,
     damage,
     heat: 0,
   };
@@ -142,10 +146,12 @@ function sessionWeaponHit(
     attackerId: 'attacker',
     targetId: 'target',
     weaponId: 'test-gun',
-    weaponName: 'Test Gun',
+    weaponName,
     weaponData,
     attackRollTotal: 9,
     weaponToHitNumber: 4,
+    shotsFired: 1,
+    clusterRound: false,
     firingArc: FiringArc.Front,
     arcString: 'front',
     ammoBinIdForResolved: null,
@@ -179,6 +185,7 @@ const interactiveWeapon: Site = (scenario, dice) =>
     sessionFor(scenario),
     scenario.damage,
     dice ?? HIT_LOCATION_DICE[locationOf(scenario)],
+    scenario.weapon,
   );
 
 const runnerWeapon: Site = (scenario, dice) => {
@@ -192,7 +199,11 @@ const runnerWeapon: Site = (scenario, dice) => {
     unitId: 'attacker',
     targetId: 'target',
     weaponId: 'test-gun',
-    weapon: { ...GUN, damage: scenario.damage },
+    weapon: {
+      ...GUN,
+      name: scenario.weapon ?? GUN.name,
+      damage: scenario.damage,
+    },
     attackRoll: 9,
     toHitNumber: 4,
     firingArc: 'front',
@@ -239,6 +250,22 @@ const runnerPhysical: Site = (scenario) => {
     d6Roller: d6Stream([]),
   });
   return { unit: next.units.target, events };
+};
+
+/** A 50 ton 'Mech falls where it stands: 5 points, front, center torso. */
+const fall: Site = (scenario) => {
+  const session = sessionFor(scenario);
+  const next = appendUnitFall(session, {
+    unitId: 'target',
+    pilotingTarget: 2,
+    tonnage: 50,
+    reason: 'test fall',
+    d6Roller: d6Stream([1, 3, 4, 6, 6]),
+  });
+  return {
+    unit: next.currentState.units.target,
+    events: next.events.slice(session.events.length),
+  };
 };
 
 const WEAPON_SITES: ReadonlyArray<readonly [string, Site]> = [
@@ -325,6 +352,87 @@ describe.each(SITES)('special armor: %s', (_name, hit) => {
 
     expect(payload.armorRemaining).toBe(10);
     expect(payload).not.toHaveProperty('phaseDamage');
+  });
+});
+
+describe.each([
+  ['interactive physical', interactivePhysical],
+  ['runner physical', runnerPhysical],
+] as const)('impact and reflective armor: %s', (_name, hit) => {
+  it.each([
+    // [type, damage, armor left, structure left, damage toward the 20 point roll]
+    // Two points for every three: TWRulesArmor.java:163.
+    ['IMPACT_RESISTANT', 10, 13, 21, 7],
+    ['IMPACT_RESISTANT', 5, 16, 21, 4],
+    ['IMPACT_RESISTANT', 1, 19, 21, 1],
+    ['IMPACT_RESISTANT', 33, 0, 19, 22],
+    // Extra damage up to half the armor: TWDamageManager.java:3520-3534.
+    ['REFLECTIVE', 6, 8, 21, 12],
+    // Broken armor stops half of itself, counted twice: :3698-3708.
+    ['REFLECTIVE', 16, 0, 15, 26],
+  ])(
+    '%s armor of 20 against %i damage keeps %i armor and %i structure',
+    (type, damage, armor, structure, phaseDamage) => {
+      const outcome = hit({ type, armor: 20, damage });
+
+      expect(outcome.unit.armor.center_torso).toBe(armor);
+      expect(outcome.unit.structure.center_torso).toBe(structure);
+      expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
+    },
+  );
+});
+
+describe.each(WEAPON_SITES)('impact and reflective armor: %s', (_name, hit) => {
+  it.each([
+    // [type, weapon, damage, armor left, structure left, phase damage]
+    ['REFLECTIVE', 'Medium Laser', 10, 15, 21, 5],
+    ['REFLECTIVE', 'ER PPC', 15, 13, 21, 7],
+    ['REFLECTIVE', 'Plasma Rifle', 10, 15, 21, 5],
+    ['REFLECTIVE', 'Small Laser', 1, 19, 21, 1],
+    ['REFLECTIVE', 'Heavy Laser', 44, 0, 19, 42],
+    ['REFLECTIVE', 'Test Gun', 10, 10, 21, 10],
+    // TWDamageManager ignores the reductions of a re-engineered laser.
+    ['REFLECTIVE', 'Re-engineered Medium Laser', 6, 14, 21, 6],
+    ['IMPACT_RESISTANT', 'Medium Laser', 10, 10, 21, 10],
+  ])(
+    '%s armor of 20 hit by a %s for %i keeps %i armor and %i structure',
+    (type, weapon, damage, armor, structure, phaseDamage) => {
+      const outcome = hit({ type, armor: 20, damage, weapon });
+
+      expect(outcome.unit.armor.center_torso).toBe(armor);
+      expect(outcome.unit.structure.center_torso).toBe(structure);
+      expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
+    },
+  );
+});
+
+describe('impact and reflective armor: falls', () => {
+  it.each([
+    ['STANDARD', 15],
+    ['IMPACT_RESISTANT', 16],
+    ['REFLECTIVE', 10],
+  ])('%s armor of 20 after a 5 point fall keeps %i', (type, left) => {
+    const outcome = fall({ type, armor: 20, damage: 0 });
+
+    expect(outcome.unit.armor.center_torso).toBe(left);
+  });
+});
+
+describe('impact and reflective armor: mines are not impact damage', () => {
+  it.each(['IMPACT_RESISTANT', 'REFLECTIVE'])('%s legs', (type) => {
+    const events: IGameEvent[] = [];
+    const state = sessionFor({ type, armor: 20, damage: 0 }).currentState;
+    const { target } = applyMineDamageToBattleMech({
+      currentState: state,
+      events,
+      gameId: state.gameId,
+      unitId: 'target',
+      damagePerLeg: 6,
+      phase: GamePhase.Movement,
+      d6Roller: () => 1,
+    }).units;
+
+    expect(target.armor).toMatchObject({ left_leg: 14, right_leg: 14 });
   });
 });
 
@@ -451,6 +559,39 @@ describe('special armor: vehicles', () => {
   );
 });
 
+describe('reflective armor: vehicles', () => {
+  it.each([
+    ['Medium Laser', 10, 15],
+    ['Test Gun', 10, 10],
+  ])(
+    'front armor of 20 hit by a %s for %i keeps %i',
+    (weapon, damage, left) => {
+      const type = 'REFLECTIVE';
+      const session = sessionFor({ type, armor: 20, damage });
+      const vehicle: IGameUnit = {
+        ...session.units[1],
+        unitType: 'Vehicle' as IGameUnit['unitType'],
+        armorTypeByLocation: { [VehicleLocation.FRONT]: type },
+        vehicleInit: {
+          motionType: GroundMotionType.TRACKED,
+          originalCruiseMP: 4,
+          armor: vehiclePoints(20),
+          structure: vehiclePoints(5),
+        },
+      };
+      const started = startGame(
+        createGameSession(session.config, [session.units[0], vehicle]),
+        GameSide.Player,
+      );
+      const outcome = sessionWeaponHit(started, damage, [3, 4], weapon);
+
+      expect(damageApplied(outcome)).toMatchObject([
+        { location: 'Front', armorRemaining: left },
+      ]);
+    },
+  );
+});
+
 describe('special armor: units from the catalog', () => {
   const catalog = (file: string): IFullUnit =>
     JSON.parse(readFileSync(join('public/data/units', file), 'utf8'));
@@ -479,9 +620,18 @@ describe('special armor: units from the catalog', () => {
     ).currentState.units.target;
   }
 
+  const berserker = catalog(
+    'battlemechs/6-dark-age/standard/Berserker BRZ-D4.json',
+  );
+  const legionnaire = catalog(
+    'battlemechs/5-civil-war/standard/Legionnaire LGN-2F.json',
+  );
+
   it.each([
     ['HARDENED', titan],
     ['FERRO_LAMELLOR', cephalus],
+    ['IMPACT_RESISTANT', berserker],
+    ['REFLECTIVE', legionnaire],
   ])('gives interactive units their %s armor, front and rear', (type, unit) => {
     expect(seeded(unit).armorTypeByLocation).toMatchObject({
       center_torso: type,

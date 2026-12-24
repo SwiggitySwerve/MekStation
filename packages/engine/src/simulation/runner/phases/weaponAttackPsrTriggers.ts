@@ -2,6 +2,7 @@ import type { CriticalHitEvent } from '@/utils/gameplay/criticalHitResolution/ty
 import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
 import { GamePhase, IGameEvent, IGameState } from '@/types/gameplay';
+import { heavyGaussRecoilPsr } from '@/utils/gameplay/heavyGaussRecoil';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
@@ -59,6 +60,45 @@ export function applyLegDamagePSR(options: {
       [targetId]: {
         ...target,
         pendingPSRs: [...(target.pendingPSRs ?? []), psr],
+      },
+    },
+  };
+}
+
+/** Queue the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
+export function applyHeavyGaussRecoilPSR(options: {
+  currentState: IGameState;
+  events: IGameEvent[];
+  gameId: string;
+  attackerId: string;
+  weaponName: string;
+}): IGameState {
+  const { attackerId, currentState, events, gameId, weaponName } = options;
+  const attacker = currentState.units[attackerId];
+  const psr = attacker && heavyGaussRecoilPsr(attacker, weaponName);
+  if (!psr) return currentState;
+  appendPsrTriggeredEvent({
+    events,
+    gameId,
+    turn: currentState.turn,
+    phase: GamePhase.WeaponAttack,
+    unitId: attackerId,
+    reason: psr.reason,
+    additionalModifier: psr.additionalModifier,
+    triggerSource: psr.triggerSource,
+    actorId: attackerId,
+    reasonCode: psr.reasonCode,
+    ...(attacker.piloting !== undefined
+      ? { basePilotingSkill: attacker.piloting }
+      : {}),
+  });
+  return {
+    ...currentState,
+    units: {
+      ...currentState.units,
+      [attackerId]: {
+        ...attacker,
+        pendingPSRs: [...(attacker.pendingPSRs ?? []), psr],
       },
     },
   };

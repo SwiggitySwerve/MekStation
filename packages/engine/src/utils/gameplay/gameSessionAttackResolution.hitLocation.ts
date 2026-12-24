@@ -134,6 +134,12 @@ export function resolveBattleMechHitLocation(
         unitId: input.targetId,
         reroll: input.diceRoller,
       },
+      ...(input.weaponData.aimedLocation && {
+        aimed: {
+          location: input.weaponData.aimedLocation,
+          roll: input.diceRoller,
+        },
+      }),
     },
   });
 }

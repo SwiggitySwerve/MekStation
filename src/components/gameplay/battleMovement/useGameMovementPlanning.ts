@@ -50,7 +50,7 @@ import {
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 
-import { useIntentComposerMap } from './useIntentComposerMap';
+import { plannedMover, useIntentComposerMap } from './useIntentComposerMap';
 
 const EMPTY_OPTIONAL_RULES: readonly string[] = [];
 
@@ -168,12 +168,21 @@ export function useGameMovementPlanning({
     [interactiveSession, session, selectedUnitState, playerSide],
   );
 
+  // A blocked hex explains itself for the way the unit is ordered to walk.
+  const backward = useGameplaySelector(
+    (state) => state.movementIntent.backward === true,
+  );
+  const mover = useMemo(
+    () => plannedMover(selectedUnitState, capability, backward),
+    [selectedUnitState, capability, backward],
+  );
+
   const baseMovementRangeHexes = useMemo(
     () =>
       deriveBaseMovementRangeHexes({
         interactiveSession,
-        selectedUnitState,
-        capability,
+        selectedUnitState: mover.unit,
+        capability: mover.capability,
         movementGrid,
         canProjectMovement,
         movementType,
@@ -183,8 +192,7 @@ export function useGameMovementPlanning({
       }),
     [
       interactiveSession,
-      selectedUnitState,
-      capability,
+      mover,
       movementGrid,
       canProjectMovement,
       movementType,
@@ -210,8 +218,8 @@ export function useGameMovementPlanning({
       const hoveredMovementProjection = deriveHoveredMovementProjection({
         hoveredHex,
         interactiveSession,
-        selectedUnitState,
-        capability,
+        selectedUnitState: mover.unit,
+        capability: mover.capability,
         movementGrid,
         canProjectMovement,
         movementType,
@@ -255,7 +263,7 @@ export function useGameMovementPlanning({
     [
       interactiveSession,
       selectedUnitState,
-      capability,
+      mover,
       movementGrid,
       canProjectMovement,
       movementType,

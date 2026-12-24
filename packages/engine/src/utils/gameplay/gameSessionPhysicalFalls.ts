@@ -3,6 +3,7 @@
  * missed death from above, and a unit shoved off a ledge.
  */
 import {
+  type IFallOnUnit,
   type IGameSession,
   type IHexGrid,
   type IPendingPSR,
@@ -13,7 +14,9 @@ import {
 
 import type { D6Roller } from './diceTypes';
 
-import { displacementFallDrop } from './movement/fallDrop';
+import { fallOnUnitEvents } from './fallOnUnit';
+import { appendEvent } from './gameSessionCore';
+import { fallDropBetween, shoveDrop } from './movement/fallDrop';
 import {
   DFA_MISS_FALL_HEIGHT,
   DFA_MISS_FALL_ROLL,
@@ -58,18 +61,22 @@ export function dfaMissFall(fallen: IFallenUnit): PhysicalFall {
  * the shove queued, which the fall then clears. An attacker who steps into
  * the hex it just emptied keeps its footing; one that overshoots a missed
  * charge does not.
+ *
+ * On another unit it lands on its back; if it misses that unit it falls beside
+ * it, however little lower that is (TWGameManager.java:9612-9645).
  */
 export function shovedUnitFall(
   fallen: IFallenUnit,
   displacement: IPhysicalDisplacement,
   attackerId: string,
   grid: IHexGrid,
+  onUnit?: IFallOnUnit,
 ): PhysicalFall | undefined {
   const { from, reason, to, unitId } = displacement;
-  const shoved = unitId !== attackerId || reason === 'charge_miss';
-  if (!shoved || reason === 'break-grapple' || reason === 'domino_step_out')
-    return undefined;
-  const drop = displacementFallDrop(grid, from, to);
+  const missed = onUnit?.hit === false;
+  const drop = missed
+    ? (fallDropBetween(grid, from, to) ?? { height: 0 })
+    : shoveDrop(displacement, attackerId, grid);
   if (!drop || fallen.unit.destroyed) return undefined;
   const queued = fallen.unit.pendingPSRs ?? [];
   return immediateFall(
@@ -80,7 +87,7 @@ export function shovedUnitFall(
       additionalModifier: 0,
       triggerSource: reason,
     },
-    { drop },
+    { drop, fallRoll: onUnit?.hit ? DFA_MISS_FALL_ROLL : undefined },
   );
 }
 
@@ -128,13 +135,23 @@ export function appendShovedUnitFalls(
   options: {
     readonly attackerId: string;
     readonly displacements: readonly IPhysicalDisplacement[];
+    readonly fallsOnUnits: readonly IFallOnUnit[];
     readonly d6Roller: D6Roller;
     readonly grid?: IHexGrid;
   },
 ): IGameSession {
-  const { attackerId, d6Roller, displacements, grid } = options;
+  const { attackerId, d6Roller, displacements, fallsOnUnits, grid } = options;
   if (!grid) return session;
-  return displacements.reduce((current, displacement) => {
+  return displacements.reduce((shoved, displacement) => {
+    const onUnit = fallsOnUnits.find(
+      ({ unitId }) => unitId === displacement.unitId,
+    );
+    const current = onUnit
+      ? fallOnUnitEvents(shoved, onUnit, { d6Roller, grid }).reduce(
+          appendEvent,
+          shoved,
+        )
+      : shoved;
     const unit = current.currentState.units[displacement.unitId];
     const piloting = current.units.find(
       (entry) => entry.id === displacement.unitId,
@@ -150,6 +167,7 @@ export function appendShovedUnitFalls(
       displacement,
       attackerId,
       grid,
+      onUnit,
     );
     return fall ? appendUnitFall(current, { ...fall, grid }) : current;
   }, session);

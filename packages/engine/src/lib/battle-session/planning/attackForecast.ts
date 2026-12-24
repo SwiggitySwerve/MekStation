@@ -17,6 +17,7 @@ import {
 } from '@/lib/battle-session/planning/attackIntent';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, type Facing } from '@/types/gameplay';
+import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
@@ -240,6 +241,7 @@ function projectCandidates(
     targetId: focusedTargetId,
     weaponIds: [...(focusedGroup?.weaponIds ?? []), ...candidates],
     modesByWeaponId: focusedGroup?.modesByWeaponId ?? {},
+    aimedLocation: intent.aimedLocations?.[focusedTargetId],
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
     [previewGroup],
@@ -308,25 +310,35 @@ function projectVolleyGroups(
     : session.currentState;
   if (!viewState.units[attackerId]) return result;
 
-  for (const { targetId, weaponIds, modesByWeaponId } of groups) {
+  for (const group of groups) {
+    const { targetId, weaponIds, modesByWeaponId } = group;
     const targetUnit = viewState.units[targetId];
     if (!targetUnit) continue;
     const weapons = weaponIds
       .map((weaponId) => weaponsById.get(weaponId))
       .filter((weapon): weapon is IWeaponStatus => weapon !== undefined)
-      .map((weapon) =>
-        modesByWeaponId[weapon.id]
-          ? {
-              ...weapon,
-              mode: resolveWeaponFireMode(
-                weapon.id,
-                modesByWeaponId[weapon.id],
-                weapon.name,
-                unit,
-              ),
-            }
-          : weapon,
-      )
+      .map((weapon) => {
+        const chosen = modesByWeaponId[weapon.id];
+        const mode = resolveWeaponFireMode(
+          weapon.id,
+          chosen,
+          weapon.name,
+          unit,
+        );
+        // Nothing chosen leaves the trajectory open; an LB-X autocannon with
+        // no slugs left still fires its cluster rounds.
+        const aimedLocation = aimedLocationOf(
+          unit,
+          targetUnit,
+          { ...weapon, mode },
+          group.aimedLocation,
+        );
+        return {
+          ...weapon,
+          ...((chosen || mode !== 'Direct') && { mode }),
+          ...(aimedLocation && { aimedLocation }),
+        };
+      })
       .map((weapon) => loadedStatus(weapon, unit.ammoState));
     if (weapons.length === 0) continue;
     const { attacker, tokens, combatState } = buildComposerProjectionInputs({
@@ -418,8 +430,12 @@ function projectVolleyGroups(
           weapon.id,
           forecastRow(
             shot.toHitNumber,
-            weaponImpactForStatus(weapon, distance, combatState.units[targetId])
-              .damage,
+            weaponImpactForStatus(
+              weapon,
+              distance,
+              combatState.units[targetId],
+              unit,
+            ).damage,
             hasGunneryAptitude(unit.abilities),
           ),
         );

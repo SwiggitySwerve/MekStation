@@ -16,6 +16,7 @@ import {
   type ILocomotionLeg,
   type IMovementIntentState,
 } from '@/types/gameplay';
+import { oppositeFacing } from '@/utils/gameplay/movement/backwardMove';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
 
 export type LocomotionItem = Extract<IIntentItem, { kind: 'locomotion' }>;
@@ -162,6 +163,36 @@ export interface IComposedMovementDeclaration {
   readonly movementType: MovementType;
   /** Full hex path, prefixed with the unit's start hex (matches legacy path). */
   readonly path: readonly IHexCoordinate[];
+  readonly backward?: true;
+}
+
+/**
+ * The order Lock In gives for the draft. A backward draft holds the facings
+ * it was planned with, so they are turned round again here. Leaving no hex
+ * is never a backward move.
+ */
+export function intentToMovementDeclaration(
+  state: IMovementIntentState,
+  lockedMode: MovementType,
+  startHex: IHexCoordinate,
+  startFacing: Facing,
+): IComposedMovementDeclaration | null {
+  if (!state.backward) {
+    return plannedMovementDeclaration(state, lockedMode, startHex, startFacing);
+  }
+  const planned = plannedMovementDeclaration(
+    state,
+    lockedMode,
+    startHex,
+    oppositeFacing(startFacing),
+  );
+  return (
+    planned && {
+      ...planned,
+      facing: oppositeFacing(planned.facing),
+      ...(planned.path.length > 1 ? { backward: true } : {}),
+    }
+  );
 }
 
 /**
@@ -179,8 +210,10 @@ export interface IComposedMovementDeclaration {
  * A drafted same-hex turn declares a zero-hex move at the start hex with the
  * chosen facing under the locked ground mode. It returns `null` under Jump or
  * Stationary, which would otherwise commit the turn free or reject it.
+ *
+ * `startFacing` and the result are the facings the draft is planned with.
  */
-export function intentToMovementDeclaration(
+export function plannedMovementDeclaration(
   state: IMovementIntentState,
   lockedMode: MovementType,
   startHex: IHexCoordinate,

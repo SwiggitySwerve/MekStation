@@ -17,9 +17,12 @@
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
-import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
+import {
+  WEAPON_FIRE_MODES,
+  type WeaponFireMode,
+} from '@/types/gameplay/IndirectFireInterfaces';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { logger } from '@/utils/logger';
 
@@ -27,12 +30,17 @@ import {
   getLiveWeaponLegality,
   type LiveWeaponLegalityUnitState,
 } from './attackLegality';
+import {
+  autocannonFireModes,
+  autocannonModeLabel,
+  fireModeHeat,
+} from './autocannonModes';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { isFlamer } from './damage/targetHeat';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
 import { loadedWeapon } from './mmlRounds';
-import { riscPulseShotHeat, workingRiscPulseModule } from './riscPulseModule';
+import { workingRiscPulseModule } from './riscPulseModule';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
@@ -42,13 +50,8 @@ export function requestedWeaponFireMode(
   plan: Pick<IAttackEvent['payload'], 'weaponModes' | 'indirectWeaponIds'>,
 ): WeaponFireMode | undefined {
   const mode = plan.weaponModes?.[weaponId];
-  if (
-    mode === 'Direct' ||
-    mode === 'Indirect' ||
-    mode === 'Heat' ||
-    mode === 'Pulse'
-  )
-    return mode;
+  const fireMode = WEAPON_FIRE_MODES.find((known) => known === mode);
+  if (fireMode) return fireMode;
   return plan.indirectWeaponIds?.includes(weaponId) ? 'Indirect' : undefined;
 }
 
@@ -60,30 +63,38 @@ export function weaponFireModes(
 ): readonly WeaponFireMode[] {
   if (isFlamer(weaponId, weaponName)) return ['Direct', 'Heat'];
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
+  const autocannon = autocannonFireModes(weaponId, weaponName, unit?.ammoState);
+  if (autocannon) return autocannon;
   return isIndirectFireCapable(weaponId, weaponName)
     ? ['Direct', 'Indirect']
     : [];
 }
 
-/** A flamer fires for damage or for heat, any other weapon Direct or Indirect. */
+/** What the player reads for a mode of this weapon. */
 export function fireModeLabel(
   mode: WeaponFireMode,
   weaponId: string,
   weaponName?: string,
 ): string {
-  return mode === 'Direct' && isFlamer(weaponId, weaponName) ? 'Damage' : mode;
+  if (mode === 'Direct' && isFlamer(weaponId, weaponName)) return 'Damage';
+  return autocannonModeLabel(mode, weaponId, weaponName) ?? mode;
 }
 
+/**
+ * The mode the weapon fires in: the one asked for if it is offered, otherwise
+ * the first on offer. That is Direct, or Cluster for an LB-X autocannon with
+ * no slugs left.
+ */
 export function resolveWeaponFireMode(
   weaponId: string,
   requestedMode?: WeaponFireMode,
   weaponName?: string,
   unit?: LiveWeaponLegalityUnitState,
 ): WeaponFireMode {
-  return requestedMode &&
-    weaponFireModes(weaponId, weaponName, unit).includes(requestedMode)
+  const offered = weaponFireModes(weaponId, weaponName, unit);
+  return requestedMode && offered.includes(requestedMode)
     ? requestedMode
-    : 'Direct';
+    : (offered[0] ?? 'Direct');
 }
 
 export interface IWeaponAttackIntentOptions {
@@ -169,7 +180,7 @@ export function buildWeaponAttack(
     vehicleMountLocation: wData.vehicleMountLocation,
     vehicleIsTurretMounted: wData.vehicleIsTurretMounted,
     damage: wData.damage,
-    heat: riscPulseShotHeat(wData.heat, mode),
+    heat: fireModeHeat(wData.heat, mode),
     category: inferWeaponCategory(wData),
     minRange: wData.minRange,
     shortRange: wData.shortRange,

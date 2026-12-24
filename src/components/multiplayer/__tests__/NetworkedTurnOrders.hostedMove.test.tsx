@@ -150,19 +150,19 @@ describe('hosted move order: jump availability', () => {
   it('hides Jump when the known capability has no jump jets', () => {
     const session = sequencedMovement();
     renderOrders(session, draftFor(session, NO_JETS));
-    expect(modeOptions()).toEqual(['Walk', 'Run']);
+    expect(modeOptions()).toEqual(['Walk', 'Walk Backwards', 'Run']);
   });
 
   it('offers Jump when the known capability has jump jets', () => {
     const session = sequencedMovement();
     renderOrders(session, draftFor(session, JETS));
-    expect(modeOptions()).toEqual(['Walk', 'Run', 'Jump']);
+    expect(modeOptions()).toEqual(['Walk', 'Walk Backwards', 'Run', 'Jump']);
   });
 
   it('keeps Jump when the capability is not known', () => {
     const session = sequencedMovement();
     renderOrders(session, draftFor(session, undefined));
-    expect(modeOptions()).toEqual(['Walk', 'Run', 'Jump']);
+    expect(modeOptions()).toEqual(['Walk', 'Walk Backwards', 'Run', 'Jump']);
   });
 
   it('returns a stale Jump draft to Walk once the capability has no jets', () => {
@@ -172,6 +172,27 @@ describe('hosted move order: jump availability', () => {
     expect(draft.onMovementTypeChange).toHaveBeenCalledWith(MovementType.Walk);
     fireEvent.click(screen.getByRole('button', { name: 'Move to 0, 1' }));
     expect(send.mock.calls[0][0].payload.movementType).toBe(MovementType.Walk);
+  });
+});
+
+describe('hosted move order: walking backwards', () => {
+  it('picks the backward walk and sends it with the order', () => {
+    const session = sequencedMovement();
+    const draft = draftFor(session, NO_JETS);
+    const send = renderOrders(session, { ...draft, backward: true });
+    const mode = screen.getByRole('combobox', { name: 'Movement mode' });
+    expect(mode).toHaveDisplayValue('Walk Backwards');
+    fireEvent.click(screen.getByRole('button', { name: 'Move to 0, 1' }));
+    expect(toServerIntent(send.mock.calls[0][0])).toMatchObject({
+      kind: 'Move',
+      movementType: 'walk',
+      backward: true,
+    });
+    fireEvent.change(mode, { target: { value: MovementType.Walk } });
+    expect(draft.onMovementTypeChange).toHaveBeenLastCalledWith(
+      MovementType.Walk,
+      false,
+    );
   });
 });
 

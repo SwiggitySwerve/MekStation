@@ -1,0 +1,109 @@
+/** The "Aim At" and fire mode choices of the attack composer. */
+import { describe, expect, it } from '@jest/globals';
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
+import type { IAttackIntentState, WeaponFireMode } from '@/types/gameplay';
+
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
+
+import { AimControl } from '../AimControl';
+import { AttackIntentComposer } from '../AttackIntentComposer';
+import {
+  buildAimControl,
+  buildWeaponPaletteRows,
+} from '../AttackIntentComposer.model';
+
+const battle = catalogBattle(
+  'battlemechs/4-clan-invasion/advanced/Argus AGS-4D',
+  3,
+);
+const session = battle.session.getSession();
+const context = {
+  active: true,
+  unit: session.currentState.units.attacker,
+  attackerId: 'attacker',
+  weapons: deriveSupplementalDisplayData(battle.session).unitWeapons.attacker,
+  session,
+  grid: createRecoveredGridFromSession(session),
+  gunnery: 4,
+  heatDissipation: 10,
+  movementHeat: 0,
+} as IAttackComposerContext;
+const idOf = (name: string) =>
+  context.weapons.find((weapon) => weapon.name === name)!.id;
+
+function assigned(name: string, mode?: WeaponFireMode): IAttackIntentState {
+  return {
+    focusedTargetId: 'target',
+    composedTwist: null,
+    assignments: [{ weaponId: idOf(name), targetId: 'target', mode }],
+  };
+}
+
+describe('Aim At', () => {
+  it('is offered only when an assigned weapon may aim', () => {
+    expect(buildAimControl(assigned('LRM 10'), context)).toBeNull();
+    expect(
+      buildAimControl(assigned('Rotary AC/5', 'Burst2'), context),
+    ).toBeNull();
+    const aim = buildAimControl(assigned('Rotary AC/5'), context);
+    expect(aim?.options.map(({ label }) => label)).toEqual([
+      'Center Torso',
+      'Left Torso',
+      'Right Torso',
+      'Left Arm',
+      'Right Arm',
+      'Left Leg',
+      'Right Leg',
+    ]);
+  });
+
+  it('aims the volley and shows it on the weapon', () => {
+    useGameplayStore.setState({ attackIntent: assigned('ER Medium Laser') });
+    const intent = () => useGameplayStore.getState().attackIntent;
+    render(<AimControl aim={buildAimControl(intent(), context)!} />);
+    const choice = screen.getByRole('combobox', { name: 'Aim At' });
+
+    fireEvent.change(choice, { target: { value: 'left_leg' } });
+    expect(selectVolleyGroups(intent())[0].aimedLocation).toBe('left_leg');
+    const row = buildWeaponPaletteRows(intent(), context).find(
+      ({ weaponId }) => weaponId === idOf('ER Medium Laser'),
+    );
+    expect(row?.aimedAt).toBe('Left Leg');
+
+    fireEvent.change(choice, { target: { value: '' } });
+    expect(selectVolleyGroups(intent())[0].aimedLocation).toBeUndefined();
+  });
+});
+
+describe('the fire mode button on a phone', () => {
+  it('goes through every rate of a Rotary autocannon and back', () => {
+    const rotary = idOf('Rotary AC/5');
+    useGameplayStore.setState({ attackIntent: assigned('Rotary AC/5') });
+    render(<AttackIntentComposer context={context} compact />);
+    const seen = Array.from({ length: 6 }, () => {
+      const button = screen.getByTestId(`weapon-mode-${rotary}`);
+      const label = button.textContent;
+      fireEvent.click(button);
+      return label;
+    });
+
+    expect(seen).toEqual([
+      '1 Shot',
+      '2 Shots',
+      '3 Shots',
+      '4 Shots',
+      '5 Shots',
+      '6 Shots',
+    ]);
+    expect(screen.getByTestId(`weapon-mode-${rotary}`)).toHaveTextContent(
+      '1 Shot',
+    );
+  });
+});

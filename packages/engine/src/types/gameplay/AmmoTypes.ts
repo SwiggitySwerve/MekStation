@@ -15,8 +15,9 @@
  * re-export.
  */
 
-/** Missiles made to follow a guidance system, as the catalog names them. */
-export type GuidedMunition =
+/** What a bin's rounds are made to do, where that changes how they resolve. */
+export type AmmoMunition =
+  | 'armor-piercing'
   | 'artemis-capable'
   | 'artemis-v-capable'
   | 'narc-capable'
@@ -43,7 +44,7 @@ export interface IAmmoConstructionData {
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
   /** The guidance its missiles take. Absent on every other round. */
-  readonly munition?: GuidedMunition;
+  readonly munition?: AmmoMunition;
 }
 
 /**

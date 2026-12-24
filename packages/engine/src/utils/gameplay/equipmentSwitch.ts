@@ -2,6 +2,7 @@
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
  */
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import {
   GameEventType,
   GamePhase,
@@ -11,7 +12,13 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  ammoDumpOrderId,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  vibrobladeOrderId,
+  shieldOrderId,
+  type ShieldMode,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
 
@@ -25,6 +32,7 @@ import {
   PHASE_LOCK_EVENTS,
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
+import { rollRadicalHeatSinks } from './gameState/radicalHeatSinks';
 import {
   blueShieldActive,
   blueShieldIntact,
@@ -33,6 +41,11 @@ import {
   VIBROBLADE_ARMS,
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
+import {
+  radicalHeatSinksDamaged,
+  radicalHeatSinkTarget,
+} from './radicalHeatSinks';
+import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
 const LOCATION_LABEL: Readonly<Record<string, string>> = {
@@ -111,6 +124,90 @@ function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   });
 }
 
+function radicalHeatSinkOrders(
+  unit: IUnitGameState,
+): readonly IEquipmentOrder[] {
+  // Only a 'Mech's heat phase counts its working sinks here.
+  if (
+    !unit.hasRadicalHeatSinks ||
+    unit.combatState !== undefined ||
+    radicalHeatSinksDamaged(unit)
+  )
+    return [];
+  const on = !unit.radicalHeatSinksOn;
+  const target = radicalHeatSinkTarget((unit.radicalHeatSinkUses ?? 0) + 1);
+  return [
+    {
+      weaponId: RADICAL_HEAT_SINKS_ORDER_ID,
+      on,
+      label: `Radical Heat Sinks ${on ? 'On' : 'Off'}`,
+      detail: on
+        ? `Each heat sink takes 1 more heat this turn. ${target > 12 ? 'The system is sure to fail.' : `The system holds on a roll of ${target} or more.`}`
+        : "Cancels this turn's extra cooling.",
+    },
+  ];
+}
+
+const SHIELD_DETAIL: Readonly<Record<ShieldMode, string>> = {
+  none: 'Out of the way: +1 to hit with weapons in that arm.',
+  active:
+    'Stops fire on that side. No weapon fire from that side and no punch with that arm.',
+  passive: 'At the side: +2 to hit with that arm and side torso.',
+};
+
+const SHIELD_LABEL: Readonly<Record<ShieldMode, string>> = {
+  none: 'Lower Shield',
+  active: 'Raise Shield',
+  passive: 'Hold Shield at Side',
+};
+
+/** The other two ways to hold each shield that still has capacity. */
+function shieldOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  return armShields(unit).flatMap((shield): IEquipmentOrder[] => {
+    if (shieldCapacity(unit, shield) === 0) return [];
+    const held = unit.shieldModes?.[shield.arm] ?? 'none';
+    return (['none', 'active', 'passive'] as const)
+      .filter((mode) => mode !== held)
+      .map((mode) => ({
+        weaponId: shieldOrderId(shield.arm, mode),
+        on: true,
+        label: `${SHIELD_LABEL[mode]} (${LOCATION_LABEL[shield.arm]})`,
+        detail: SHIELD_DETAIL[mode],
+      }));
+  });
+}
+
+/** One order for each loaded bin of a 'Mech that is not already dumping. */
+function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  // The rear hit that sets a dumping bin off is played for 'Mechs only.
+  if (unit.combatState !== undefined) return [];
+  return Object.values(unit.ammoState ?? {}).flatMap(
+    (bin): IEquipmentOrder[] => {
+      // A one-shot round is part of its launcher.
+      if (
+        bin.weaponId !== undefined ||
+        bin.dump === 'dumping' ||
+        bin.remainingRounds <= 0
+      )
+        return [];
+      const on = bin.dump === undefined;
+      const location = LOCATION_LABEL[bin.location.toLowerCase()];
+      const type = getWeaponData(bin.weaponType)?.name ?? bin.weaponType;
+      const name = `${type}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
+      return [
+        {
+          weaponId: ammoDumpOrderId(bin.binId),
+          on,
+          label: `${on ? 'Dump Ammunition' : 'Keep Ammunition'} (${name})`,
+          detail: on
+            ? 'Dumps through the next turn: no running or jumping, no fire from this bin, and a rear torso hit explodes it.'
+            : 'Takes back the order to dump it.',
+        },
+      ];
+    },
+  );
+}
+
 /**
  * What the unit may be told to switch now: in its own activation. The damper
  * needs to be whole; a burned out one is gone for the battle.
@@ -151,6 +248,9 @@ export function equipmentOrders(
       : [];
   return [
     ...shield,
+    ...radicalHeatSinkOrders(unit),
+    ...ammoDumpOrders(unit),
+    ...shieldOrders(unit),
     ...capacitorOrders(session, unit),
     ...vibrobladeOrders(unit),
     ...mounts,
@@ -234,6 +334,28 @@ export function loseChargedPpcOnTwo(
       weaponId,
     }),
   );
+}
+
+/** Roll for a switched on Radical Heat Sink System in the heat phase. */
+export function checkRadicalHeatSinks(
+  session: IGameSession,
+  unitId: string,
+  diceRoller: DiceRoller,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  const payload = unit && rollRadicalHeatSinks(unit, () => diceRoller().total);
+  if (!payload) return session;
+  return appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.RadicalHeatSinksChecked,
+      session.currentState.turn,
+      GamePhase.Heat,
+      unitId,
+    ),
+    payload,
+  });
 }
 
 /**

@@ -71,7 +71,7 @@ export function mergeLiveAmmoIntoWeaponStatuses(
           (sum, bin) =>
             sum +
             roundsInBin(
-              { ...bin, remainingRounds: bin.maxRounds },
+              { ...bin, remainingRounds: bin.maxRounds, dump: undefined },
               weapon.name,
             ),
           0,

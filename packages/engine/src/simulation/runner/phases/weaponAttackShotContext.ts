@@ -1,3 +1,4 @@
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
@@ -6,6 +7,7 @@ import {
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
   getECMProtectedFlag,
@@ -87,6 +89,7 @@ export function buildWeaponAttackShotContext(options: {
       >;
       readonly firingArc: ReturnType<typeof calculateFiringArc>;
       readonly targetPartialCover: boolean;
+      readonly aimedLocation: AimedLocation | undefined;
       readonly damageableCoverProvider: ILOSDamageableCoverProvider | undefined;
     }
   | undefined {
@@ -122,10 +125,16 @@ export function buildWeaponAttackShotContext(options: {
     return undefined;
   }
 
+  const aimedLocation = aimedLocationOf(
+    options.attackerNow,
+    options.targetNow,
+    { ...options.baseWeapon, mode: options.selectedMode?.id },
+    options.attackEvent.payload.aimedLocations?.[options.targetId],
+  );
   const hydratedAttacker = buildWeaponAttackAttackerToHitState(
     options.attackerNow,
     options.attackerNow.gunnery ?? DEFAULT_GUNNERY,
-    options.baseWeapon,
+    { ...options.baseWeapon, aimedLocation },
     options.targetId,
     buildSecondaryTargetState(
       options.currentState,
@@ -314,6 +323,7 @@ export function buildWeaponAttackShotContext(options: {
     indirectFirePenalty,
     declaredAttack,
     firingArc,
+    aimedLocation,
     targetPartialCover,
     damageableCoverProvider: targetPartialCover
       ? resolveTargetDamageableCoverProvider({

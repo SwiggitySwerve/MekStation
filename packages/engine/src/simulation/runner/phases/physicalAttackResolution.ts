@@ -1,4 +1,5 @@
 import { IGameState, IHexGrid } from '@/types/gameplay';
+import { settleFallsOnUnits } from '@/utils/gameplay/fallOnUnit';
 
 import type {
   PhysicalAttackResolutionOptions,
@@ -27,7 +28,15 @@ export function applyPhysicalAttackResolution(
   options: PhysicalAttackResolutionOptions,
 ): { readonly state: IGameState; readonly grid?: IHexGrid } {
   const displacementOutcome = physicalAttackDisplacementOutcome(options);
-  const displacements = displacementOutcome.displacements;
+  const { displacements, fallsOnUnits } = settleFallsOnUnits(
+    displacementOutcome.displacements,
+    {
+      grid: options.grid,
+      units: options.state.units,
+      attackerId: options.unitId,
+      d6Roller: options.d6Roller,
+    },
+  );
   const impossibleDisplacementDestroyedUnitId =
     displacementOutcome.impossibleDisplacementDestroyedUnitId;
   const chargeHitDisplacementBlocked = physicalChargeHitDisplacementBlocked({
@@ -85,6 +94,7 @@ export function applyPhysicalAttackResolution(
     ...options,
     state: currentState,
     displacements,
+    fallsOnUnits,
     dfaMissFallApplies,
   });
   currentState = applyImpossibleDisplacementDestruction({
@@ -106,6 +116,7 @@ export function applyPhysicalAttackResolution(
     attackType: options.attackType,
     result: options.result,
     displacements,
+    fallsOnUnits,
     selectedINarcPod: brushOffSelectedINarcPod,
   });
 

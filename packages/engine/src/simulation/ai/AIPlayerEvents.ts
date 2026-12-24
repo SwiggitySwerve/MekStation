@@ -5,6 +5,7 @@ import type {
   IMovementStep,
   MovementType,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   PhysicalAttackINarcPodSelection,
   PhysicalAttackLimb,
@@ -19,6 +20,8 @@ export interface IMovementEvent {
     to: { q: number; r: number };
     facing: number;
     movementType: MovementType;
+    /** The unit walks there backwards. */
+    backward?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];
@@ -58,6 +61,8 @@ export interface IAttackEvent {
     calledShots?: Readonly<Record<string, boolean>>;
     /** Optional per-weapon teammate-assisted called shots keyed by weapon id. */
     teammateCalledShots?: Readonly<Record<string, boolean>>;
+    /** The location aimed at, by target. Weapons that may not aim ignore it. */
+    aimedLocations?: Readonly<Record<string, AimedLocation>>;
     /** Turn the torso, or a tank's main turret, to this facing before firing. */
     secondaryFacing?: Facing;
     /** Turn a tank's front turret to this facing before firing. */

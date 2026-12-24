@@ -9,6 +9,7 @@ import {
   Facing,
   GameEventType as Event,
   GameSide,
+  type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
@@ -22,6 +23,7 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
+import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
 import { createEnvironmentalConditions } from '../environmentalModifiers';
 import {
   createPSRTriggeredEvent,
@@ -297,6 +299,60 @@ describe('a fall after a failed check', () => {
     expect(unit.componentDamage?.engineHits).toBe(2);
   });
 
+  it('marks the slots two rear criticals hit, and never the same one twice', () => {
+    const { roller } = script([
+      // Fails, then lands on its back: 5 and 3 to the rear center torso.
+      ...[1, 1, 4],
+      ...TORSO,
+      ...TORSO,
+      // One critical each, both on the same first dice.
+      ...[4, 4],
+      ...[1, 1],
+      ...[4, 4],
+      ...[1, 1],
+      ...Array.from({ length: 20 }, (_, index) => (index % 6) + 1),
+    ]);
+    const before = owesCheck(
+      battle({
+        tonnage: 80,
+        armorByLocation: {
+          ...turnUnit('p').armorByLocation,
+          center_torso_rear: 0,
+        },
+        criticalSlotManifest: buildDefaultCriticalSlotManifest(),
+      }),
+    );
+    const after = resolvePendingPSRs(before, roller);
+    const criticals = payloadsOf<ICriticalHitResolvedPayload>(
+      after.events.slice(before.events.length),
+      Event.CriticalHitResolved,
+    );
+    expect(criticals).toHaveLength(2);
+    expect(criticals[0].slotIndex).not.toBe(criticals[1].slotIndex);
+    const slots = after.currentState.units.p.criticalSlotManifest?.center_torso;
+    expect(
+      slots?.filter(({ destroyed }) => destroyed).map((s) => s.slotIndex),
+    ).toEqual(criticals.map(({ slotIndex }) => slotIndex).sort());
+  });
+
+  it('counts damage that moves inward once towards the 20 points', () => {
+    const { unit } = resolve(
+      owesCheck(
+        battle({
+          armorByLocation: { ...turnUnit('p').armorByLocation, left_arm: 0 },
+          structureByLocation: {
+            ...turnUnit('p').structureByLocation,
+            left_arm: 2,
+          },
+        }),
+      ),
+      // The arm takes 2 of the 5 points and passes 3 on.
+      [...FALLS, ...[5, 5], ...PILOT_SAFE],
+    );
+    expect(unit.destroyedLocations).toContain('left_arm');
+    expect(unit.damageThisPhase).toBe(5);
+  });
+
   it('can break through armor on a location roll of 2', () => {
     const { unit } = resolve(owesCheck(battle()), [
       ...FALLS,
@@ -353,7 +409,12 @@ describe('a fall after a failed check', () => {
     expect(unit.armor.center_torso).toBe(19);
   });
 
-  it('sets off ammunition that a critical hits', () => {
+  it.each([
+    // Rounds, structure left in the side torso, damage this phase.
+    [2, 5, 7],
+    // The torso keeps 7 of 20 and passes 13 on, which count once.
+    [20, 0, 25],
+  ])('sets off %i rounds that a critical hits', (rounds, left, phaseDamage) => {
     const before = owesCheck(
       battle({
         armorByLocation: { ...turnUnit('p').armorByLocation, left_torso: 0 },
@@ -362,7 +423,7 @@ describe('a fall after a failed check', () => {
             binId: 'bin',
             weaponType: 'LRM 10',
             location: 'left_torso',
-            maxRounds: 2,
+            maxRounds: rounds,
             damagePerRound: 1,
             isExplosive: true,
           },
@@ -392,8 +453,9 @@ describe('a fall after a failed check', () => {
     expect(payloadsOf(added, Event.AmmoExplosion)).toMatchObject([
       { unitId: 'p', location: 'left_torso' },
     ]);
-    // Five points from the fall and two from the bin.
-    expect(after.currentState.units.p.structure.left_torso).toBe(5);
+    // Five points from the fall and the rest from the bin.
+    expect(after.currentState.units.p.structure.left_torso).toBe(left);
+    expect(after.currentState.units.p.damageThisPhase).toBe(phaseDamage);
     expect(new Set(added.map((event) => event.phase))).toEqual(
       new Set([before.currentState.phase]),
     );

@@ -16,6 +16,11 @@ import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import {
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
+import {
   buildCommittedMovementContext,
   committedMovementDeclaredReserveOptions,
   committedMovementPlanReservedCost,
@@ -148,6 +153,25 @@ interface IAIMovementProposal {
   readonly capability: IMovementCapability;
 }
 
+/** The proposal as it is planned (see `backwardMove.ts`). */
+function plannedProposal(input: IAIMovementProposal): IAIMovementProposal {
+  const { capability, moveEvent, unit } = input;
+  if (!moveEvent.payload.backward) return input;
+  const { backward: _, ...payload } = moveEvent.payload;
+  return {
+    ...input,
+    unit: backwardMover(unit),
+    capability: backwardCapability(capability),
+    moveEvent: {
+      ...moveEvent,
+      payload: {
+        ...payload,
+        facing: oppositeFacing(payload.facing as Facing),
+      },
+    },
+  };
+}
+
 function resolveAIProposalCommittedContext(
   input: IAIMovementProposal,
   hasJustStood: boolean,
@@ -196,9 +220,10 @@ export function declaredAIMovementReserveOptions(
 }
 
 export function declaredAIMovementPath(
-  input: IAIMovementProposal,
+  proposal: IAIMovementProposal,
   validation: IPlannedMovement,
 ): readonly IHexCoordinate[] {
+  const input = plannedProposal(proposal);
   const { grid, unit, moveEvent } = input;
   const committedContext = resolveAIProposalCommittedContext(
     input,
@@ -242,8 +267,9 @@ export function declaredAIMovementPath(
  * `QuadVee.java:412-429`, `Mek.java:1397-1404`).
  */
 export function planAuthoritativeAIMovement(
-  input: IAIMovementProposal,
+  proposal: IAIMovementProposal,
 ): IPlannedMovement {
+  const input = plannedProposal(proposal);
   const { session, grid, unitId, unit, moveEvent } = input;
   const hasJustStood = hasPendingStandaloneStandUp(session, unitId);
   const committedContext = resolveAIProposalCommittedContext(
