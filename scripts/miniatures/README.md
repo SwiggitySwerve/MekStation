@@ -194,6 +194,7 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
+node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
 ```
 
 The Stinger uses `B-StinJaRest.stl` from UnrestedGuy’s [Stinger Battlemech](https://www.thingiverse.com/thing:7310347), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Download the print separately and pass its folder to the builder.

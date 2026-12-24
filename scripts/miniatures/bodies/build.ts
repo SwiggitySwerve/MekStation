@@ -11,6 +11,7 @@ import { dirname } from 'node:path';
 import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
+import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
@@ -36,6 +37,7 @@ export const fromPrint = (
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
+  cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
 };
 
 /** Names of parts that are not closed solids facing outward once they are

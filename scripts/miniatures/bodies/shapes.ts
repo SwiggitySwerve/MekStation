@@ -131,6 +131,12 @@ export const mx =
 export const side = (s: Side, points: readonly Vec3[]): Mesh =>
   hull(points.map(mx(s)));
 
+/** The mean of an outline's corners. */
+export const centre = (outline: readonly Point2[]): Point2 => [
+  outline.reduce((n, p) => n + p[0], 0) / outline.length,
+  outline.reduce((n, p) => n + p[1], 0) / outline.length,
+];
+
 /** Hull of a front-view outline [[x, z], ...] extruded from y0 to y1, its
  * front face pulled in by `taper`, over the same depth or the whole of a
  * thinner plate. Convex outline only: a notch is filled in.
@@ -142,8 +148,7 @@ export function extrude(
   taper = 0.6,
 ): Mesh {
   if (!(y1 > y0)) throw Error(`extrude: span ${y0}..${y1} must increase`);
-  const cx = outline.reduce((n, p) => n + p[0], 0) / outline.length;
-  const cz = outline.reduce((n, p) => n + p[1], 0) / outline.length;
+  const [cx, cz] = centre(outline);
   const pull = ([x, z]: Point2): Point2 => {
     const d = Math.hypot(x - cx, z - cz) || 1;
     return [x - ((x - cx) / d) * taper, z - ((z - cz) / d) * taper];
