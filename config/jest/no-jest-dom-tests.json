@@ -2783,6 +2783,7 @@
   "scripts/java-reference/__tests__/construction-terms.test.ts",
   "scripts/java-reference/__tests__/export.test.ts",
   "scripts/miniatures/__tests__/appOwners.test.ts",
+  "scripts/miniatures/__tests__/bodyBattleMaster.test.ts",
   "scripts/miniatures/__tests__/bodyBlackjack.test.ts",
   "scripts/miniatures/__tests__/bodyBuild.test.ts",
   "scripts/miniatures/__tests__/bodyCyclops.test.ts",

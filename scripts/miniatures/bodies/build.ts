@@ -11,6 +11,7 @@ import { dirname } from 'node:path';
 import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
+import { battleMaster } from './battlemaster';
 import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { bounds, isSolid, shells } from './measure';
@@ -61,6 +62,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
       blackjackKit(kit),
     ]),
   ),
+  battlemaster: { make: battleMaster },
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
