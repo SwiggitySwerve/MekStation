@@ -4,63 +4,21 @@
  * launches, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see.
  */
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
+import {
+  addSecondForce,
+  hostSession,
+  HOST_PASSWORD,
+  seedIdentity,
+} from './helpers/coopMission';
 import {
   createUniqueSeamCampaignWithMirroredRoster,
   openSeamMissionLaunchBriefing,
 } from './helpers/seamCampaign';
 import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
 
-const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<void> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: {
-      'x-playwright-e2e-run-id': process.env.PLAYWRIGHT_E2E_RUN_ID ?? '',
-    },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-}
-
-async function addSecondForce(page: Page, campaignId: string): Promise<void> {
-  await page.goto(`/gameplay/campaigns/${campaignId}/forces`);
-  await page.getByLabel('New Force Name').fill('Second Lance');
-  await page.getByRole('button', { name: 'Add Force' }).click();
-  const unitForce = page.locator('[data-testid^="unit-force-"]').first();
-  await unitForce.selectOption({ label: 'Second Lance' });
-  await expect(unitForce).toBeEnabled();
-}
-
-async function hostSession(page: Page, campaignId: string): Promise<string> {
-  await page.goto(`/gameplay/campaigns/${campaignId}`);
-  await page.getByRole('button', { name: 'Host Co-op Session' }).click();
-  await page.getByLabel('Vault Password').fill(HOST_PASSWORD);
-  const created = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/multiplayer/matches') &&
-      response.request().method() === 'POST',
-  );
-  await page.getByTestId('host-coop-session-confirm').click();
-  const body = (await (await created).json()) as {
-    readonly roomCode?: string;
-    readonly meta?: { readonly roomCode?: string };
-  };
-  const room = body.roomCode ?? body.meta?.roomCode;
-  if (!room) throw new Error('The session has no room code');
-  return room;
-}
 
 async function joinSession(page: Page, room: string): Promise<void> {
   await page.goto('/gameplay/campaigns');
