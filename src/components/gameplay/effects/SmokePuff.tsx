@@ -4,8 +4,8 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import motion from './boardMotion.module.css';
 import {
-  DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
   destroyedLocationsFromEvent,
   effectAnchorForLocation,
   effectLocationLabel,
@@ -16,6 +16,7 @@ import {
   type EffectLocation,
   type SmokeLocation,
 } from './damageEffectHelpers';
+import { MotionClip } from './MotionClip';
 
 export interface SmokePuffProps {
   readonly unitId: string;
@@ -25,7 +26,6 @@ export interface SmokePuffProps {
   readonly y?: number;
   readonly variant?: 'live' | 'wreck';
   readonly prefersReducedMotion?: boolean;
-  readonly symbolId?: string;
 }
 
 export function SmokePuff({
@@ -36,7 +36,6 @@ export function SmokePuff({
   y = 0,
   variant = 'live',
   prefersReducedMotion,
-  symbolId = DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
 }: SmokePuffProps): React.ReactElement | null {
   const systemPrefersReducedMotion = usePrefersReducedMotion();
   const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
@@ -58,7 +57,6 @@ export function SmokePuff({
           y={y}
           variant={variant}
           reducedMotion={reducedMotion}
-          symbolId={symbolId}
         />
       ))}
     </>
@@ -72,7 +70,6 @@ function SmokePuffVisual({
   y,
   variant,
   reducedMotion,
-  symbolId,
 }: {
   readonly unitId: string;
   readonly smokeLocation: SmokeLocation;
@@ -80,7 +77,6 @@ function SmokePuffVisual({
   readonly y: number;
   readonly variant: 'live' | 'wreck';
   readonly reducedMotion: boolean;
-  readonly symbolId: string;
 }): React.ReactElement {
   const anchor = effectAnchorForLocation(smokeLocation);
   const label = effectLocationLabel(smokeLocation);
@@ -110,7 +106,26 @@ function SmokePuffVisual({
           ? `Wreck smoke from ${unitId}`
           : `Smoke venting from ${label} on ${unitId}`}
       </title>
-      <use href={`#${symbolId}`} opacity={opacity} />
+      <g opacity={opacity}>
+        <MotionClip x={-12} y={-21} width={26} height={34}>
+          <circle
+            cx={-5}
+            cy={2}
+            r={6}
+            fill="#9ca3af"
+            opacity={0.58}
+            className={reducedMotion ? undefined : motion.smokeLow}
+          />
+          <circle
+            cx={5}
+            cy={-2}
+            r={8}
+            fill="#6b7280"
+            opacity={0.42}
+            className={reducedMotion ? undefined : motion.smokeHigh}
+          />
+        </MotionClip>
+      </g>
     </g>
   );
 }

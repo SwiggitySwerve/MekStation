@@ -1,7 +1,6 @@
 import * as H from './damageFeedbackEffects.test-helpers';
 
 const {
-  DamageEffectDefinitions,
   DebrisCloud,
   EngineFire,
   Facing,
@@ -187,10 +186,5 @@ describe('PersistentEffectsLayer', () => {
 
     expect(titles).toContain('Smoke venting from Left Arm on u1');
     expect(titles).toContain('Engine fire on u1, intensity 1');
-    expect(
-      within(screen.getByTestId('persistent-effects-layer')).getByTestId(
-        'damage-effect-definitions',
-      ),
-    ).toBeInTheDocument();
   });
 });

@@ -5,9 +5,10 @@ import type { IMechToken, IUnitToken } from '@/types/gameplay';
 
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { AmmoExplosionAura } from '@/components/gameplay/effects/AmmoExplosionAura';
+import { EngineFire } from '@/components/gameplay/effects/EngineFire';
 import { HeatGlow } from '@/components/gameplay/effects/HeatGlow';
-import { DamageEffectDefinitions } from '@/components/gameplay/effects/PersistentEffectsLayer';
 import { ShutdownOverlay } from '@/components/gameplay/effects/ShutdownOverlay';
+import { SmokePuff } from '@/components/gameplay/effects/SmokePuff';
 import { MovementTraces } from '@/components/gameplay/turnSequence/MovementTraces';
 import { MechToken } from '@/components/gameplay/UnitToken/MechToken';
 import { TokenStatusMarkers } from '@/components/gameplay/UnitToken/TokenStatusMarkers';
@@ -65,7 +66,8 @@ const markers: Readonly<Record<string, React.ReactElement>> = {
   'heat glow': <HeatGlow heat={25} />,
   'ammo aura': <AmmoExplosionAura active heat={25} />,
   'shutdown dim': <ShutdownOverlay active />,
-  'smoke and fire': <DamageEffectDefinitions />,
+  smoke: <SmokePuff unitId="u1" location="center_torso" />,
+  fire: <EngineFire unitId="u1" engineCritCount={1} />,
   'pending route': (
     <MovementTraces
       traces={[
@@ -112,10 +114,7 @@ describe('idle board motion', () => {
 
   it.each(
     Object.entries(markers).filter(
-      ([name]) =>
-        !['locked target ring', 'spotter ring', 'smoke and fire'].includes(
-          name,
-        ),
+      ([name]) => !['locked target ring', 'spotter ring'].includes(name),
     ),
   )('holds the %s still under reduced motion', (_name, marker) => {
     reducedMotion.mockReturnValue(true);
@@ -127,7 +126,7 @@ describe('idle board motion', () => {
   it.each([
     'active unit chevron',
     'locked target ring',
-    'smoke and fire',
+    'smoke',
     'pending route',
   ])('clips the moving parts of the %s', (name) => {
     const { container } = render(<svg data-board="">{markers[name]}</svg>);

@@ -6,6 +6,8 @@
  *   without the main thread. An endless SVG <animate>, or an animated dash
  *   offset, radius or fill, repaints the whole board on every frame.
  * - Put a marker that moves by a transform inside a MotionClip.
+ * - Never draw a moving marker through an SVG <use>: the copies move on the
+ *   main thread.
  * - Nothing else on the battle page may ask for a frame while it is idle. The
  *   browser repaints a transformed SVG marker, and the board with it, in every
  *   frame that the main thread has to produce.

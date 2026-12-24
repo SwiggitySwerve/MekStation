@@ -8,10 +8,7 @@ import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/Table
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
 
-import motion from './boardMotion.module.css';
 import {
-  DAMAGE_EFFECT_FIRE_SYMBOL_ID,
-  DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
   destroyedLocationsFromArmorState,
   destroyedLocationsFromEvent,
   effectAnchorForLocation,
@@ -24,7 +21,6 @@ import {
 } from './damageEffectHelpers';
 import { DebrisCloud } from './DebrisCloud';
 import { EngineFire } from './EngineFire';
-import { MotionClip } from './MotionClip';
 import { SmokePuff } from './SmokePuff';
 
 export interface PersistentEffectsLayerProps {
@@ -70,7 +66,6 @@ export function PersistentEffectsLayer({
           data-layer-position="above-token-layer-below-attack-effects"
           pointerEvents="none"
         >
-          <DamageEffectDefinitions prefersReducedMotion={reducedMotion} />
           {effectStates.map((state) =>
             state.destroyed ? (
               <React.Fragment key={state.token.unitId}>
@@ -193,67 +188,6 @@ function projectPersistentEffects(
         state.smokeLocations.length > 0 ||
         state.engineCritCount > 0,
     );
-}
-
-const FLAME_PATH = 'M 0 -18 C 10 -8 12 4 0 16 C -12 5 -9 -8 0 -18 Z';
-
-export interface DamageEffectDefinitionsProps {
-  readonly prefersReducedMotion?: boolean;
-}
-
-export function DamageEffectDefinitions({
-  prefersReducedMotion = false,
-}: DamageEffectDefinitionsProps): React.ReactElement {
-  return (
-    <defs data-testid="damage-effect-definitions">
-      <g id={DAMAGE_EFFECT_SMOKE_SYMBOL_ID}>
-        <MotionClip x={-12} y={-21} width={26} height={34}>
-          <circle
-            cx={-5}
-            cy={2}
-            r={6}
-            fill="#9ca3af"
-            opacity={0.58}
-            className={prefersReducedMotion ? undefined : motion.smokeLow}
-          />
-          <circle
-            cx={5}
-            cy={-2}
-            r={8}
-            fill="#6b7280"
-            opacity={0.42}
-            className={prefersReducedMotion ? undefined : motion.smokeHigh}
-          />
-        </MotionClip>
-      </g>
-      <g id={DAMAGE_EFFECT_FIRE_SYMBOL_ID}>
-        <g opacity={0.95}>
-          <path d={FLAME_PATH} fill="#f97316" />
-          {!prefersReducedMotion && (
-            <>
-              <path
-                d={FLAME_PATH}
-                fill="#facc15"
-                opacity={0}
-                className={motion.fireYellow}
-              />
-              <path
-                d={FLAME_PATH}
-                fill="#ef4444"
-                opacity={0}
-                className={motion.fireRed}
-              />
-            </>
-          )}
-        </g>
-        <path
-          d="M 0 -8 C 5 -2 5 6 0 12 C -5 6 -4 -2 0 -8 Z"
-          fill="#fef3c7"
-          opacity={0.86}
-        />
-      </g>
-    </defs>
-  );
 }
 
 function WreckMarker({
