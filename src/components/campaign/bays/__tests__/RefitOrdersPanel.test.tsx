@@ -55,6 +55,42 @@ describe('RefitOrdersPanel', () => {
     );
   });
 
+  it.each<[Partial<IRefitOrder> & { stored?: boolean }, string]>([
+    [{ price: 1000 }, 'Refund: 400 C-bills'],
+    [
+      { price: 1000, stored: true },
+      'Refund: 400 C-bills and the parts from stores',
+    ],
+    [{ stored: true }, 'The parts from stores come back.'],
+    [{ stored: true, hoursCompleted: 1 }, 'No refund: work has started.'],
+  ])('says what comes back for %j', ({ stored, ...fields }, text) => {
+    const storedParts = [
+      {
+        inventoryId: 'lot-1',
+        partId: 'ppc',
+        partName: 'PPC',
+        quantity: 1,
+        source: 'salvage' as const,
+        acquiredAt: '3025-01-01',
+      },
+    ];
+    render(
+      <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
+        orders={[
+          {
+            ...order,
+            hoursCompleted: 0,
+            ...fields,
+            ...(stored && { storedParts }),
+          },
+        ]}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
   it('keeps a failed cancellation retryable and does not claim success', async () => {
     const onCancel = jest
       .fn()

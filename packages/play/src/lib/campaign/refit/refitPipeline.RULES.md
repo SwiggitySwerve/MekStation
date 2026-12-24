@@ -65,8 +65,15 @@ keep their old class, price and time.
 - A new engine, gyro, cockpit, armor or structure obeys the same limits as a
   part order: price groups, technology, level and year. The bar says so before
   the order.
-- Not taken over: parts in stores are not used for a refit, a refit's
-  difficulty, and the quality a unit loses in a big refit without a kit.
+- Parts in stores go in first and are not paid for ([refitStores](refitStores.ts),
+  `Refit.java` 1373-1405); the part limits ask only about what is bought. The
+  order takes them out of stores at once and puts them back when it is
+  cancelled before work starts. A stored part must say that it fits: equipment,
+  heat sinks, standard armor and an engine with its rating and tons. A gyro,
+  cockpit, actuator or frame names no unit, so a refit buys it.
+- Not taken over: waiting for a part that is on its way to stores, stored
+  ammunition, a refit's difficulty, and the quality a unit loses in a big refit
+  without a kit.
 
 ## Pinned MekHQ
 

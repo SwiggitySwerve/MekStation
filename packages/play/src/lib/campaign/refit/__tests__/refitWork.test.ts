@@ -19,6 +19,7 @@ import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipment
 
 import { refitPartsCost } from '../refitParts';
 import { refitSystemsRefusal } from '../refitPipeline';
+import { refitSupply } from '../refitStores';
 import { refitWork } from '../refitWork';
 
 type Item = UnitState['equipment'][number];
@@ -372,5 +373,69 @@ describe('the part limits on new systems', () => {
   it('asks nothing about systems that stay', () => {
     const strict = { techLevel: 0, allowClanEquipment: false };
     expect(refusal({ equipment: [] }, strict, 2500)).toBeUndefined();
+  });
+});
+
+describe('parts from stores', () => {
+  const lot = (partId: string, quantity: number) => ({
+    inventoryId: `lot-${partId}`,
+    partId,
+    partName: partId,
+    quantity,
+    source: 'salvage' as const,
+    acquiredAt: '3025-01-01T00:00:00.000Z',
+  });
+  const supply = (
+    after: Partial<UnitState>,
+    ...stored: ReturnType<typeof lot>[]
+  ) => {
+    const { parts } = refitWork(base, { ...base, ...after });
+    return { parts, ...refitSupply(parts, stored) };
+  };
+  const ppcs = { equipment: [ppc(LEFT_ARM), ppc(RIGHT_ARM)] };
+
+  it('are used before any is bought', () => {
+    const { parts, toBuy, fromStores } = supply(
+      ppcs,
+      lot('unit-9::PPC', 1),
+      lot('medium-laser', 4),
+    );
+    expect(parts).toHaveLength(2);
+    expect(toBuy).toEqual([parts[1]]);
+    expect(fromStores).toEqual([{ partId: 'ppc', name: 'PPC', quantity: 1 }]);
+    expect(supply(ppcs).toBuy).toEqual(parts);
+  });
+
+  it('cover part of the armor', () => {
+    const { parts, toBuy, fromStores } = supply(
+      armor({ [MechLocation.CENTER_TORSO]: 20 }),
+      lot('standard-armor-pt', 5),
+    );
+    expect(toBuy[0].value).toBeCloseTo((parts[0].value * 15) / 20);
+    expect(fromStores[0]).toMatchObject({ quantity: 5 });
+  });
+
+  it('must fit: armor of the type, an engine of the rating and tons', () => {
+    const points = armor({ [MechLocation.CENTER_TORSO]: 20 });
+    expect(
+      supply(
+        { ...points, armorType: ArmorTypeEnum.LIGHT_FERRO },
+        lot('standard-armor-pt', 500),
+      ).fromStores,
+    ).toEqual([]);
+    const xl = { engineType: EngineType.XL_IS };
+    expect(supply(xl, lot('Engine 250 XL (50 Tons)', 1)).toBuy).toEqual([]);
+    for (const other of [
+      'Engine 250 XL (75 Tons)',
+      'Engine 250 Fusion (50 Tons)',
+      'Engine',
+    ])
+      expect(supply(xl, lot(other, 1)).fromStores).toEqual([]);
+  });
+
+  it('never a gyro, which does not say what it fits', () => {
+    expect(
+      supply({ gyroType: GyroType.XL }, lot('gyro', 3)).fromStores,
+    ).toEqual([]);
   });
 });

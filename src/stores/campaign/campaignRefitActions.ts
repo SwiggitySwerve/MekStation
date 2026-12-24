@@ -30,6 +30,12 @@ import {
   refitPartsRefusal,
   refitSystemsRefusal,
 } from '@/lib/campaign/refit/refitPipeline';
+import {
+  refitSupply,
+  returnToStores,
+  takeFromStores,
+  type IRefitSupply,
+} from '@/lib/campaign/refit/refitStores';
 import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
 import {
   orderPriceRefusal,
@@ -87,23 +93,41 @@ export interface ICommitRefitParams {
   readonly saveDesign: () => Promise<ISavedRefitDesign>;
 }
 
+/** What a refit takes from this campaign's stores, and what the rest costs. */
+function supplyRefit(campaign: ICampaign, work: IRefitWork) {
+  const { toBuy, fromStores } = refitSupply(
+    work.parts,
+    campaign.partsInventory,
+  );
+  const estimatedCost = refitPartsCost(campaign.options, {
+    ...work,
+    parts: toBuy,
+  });
+  const price = refitPrice(campaign.options, estimatedCost);
+  // The part limits are about buying: a system from stores is not asked about.
+  const has = (parts: IRefitWork['parts'], id: string) =>
+    parts.some(({ partId }) => partId === id);
+  const systems = work.systems.filter(
+    ({ partId }) => !has(work.parts, partId) || has(toBuy, partId),
+  );
+  return {
+    fromStores,
+    estimatedCost,
+    price,
+    refusal:
+      refitSystemsRefusal(campaign, systems) ??
+      orderPriceRefusal(campaign, price),
+  };
+}
+
 /** What the open campaign pays for a refit, and why it cannot if it cannot. */
 export function quoteRefit(work: IRefitWork): {
   readonly price: number;
+  readonly fromStores: IRefitSupply['fromStores'];
   readonly refusal?: string;
 } | null {
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
-  if (!campaign) return null;
-  const price = refitPrice(
-    campaign.options,
-    refitPartsCost(campaign.options, work),
-  );
-  return {
-    price,
-    refusal:
-      refitSystemsRefusal(campaign, work.systems) ??
-      orderPriceRefusal(campaign, price),
-  };
+  return campaign ? supplyRefit(campaign, work) : null;
 }
 
 function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
@@ -169,15 +193,13 @@ export async function commitRefitOrder(
 
   const { refitClass, hours } = params.work;
   if (!refitClass) return { applied: false, reason: NO_REFIT_WORK };
-  const closed = refitSystemsRefusal(campaign, params.work.systems);
-  if (closed) return { applied: false, reason: closed };
 
   const proposed = createRefitOrder({
     id: `refit-${params.unitId}-${Date.now()}`,
     unitId: params.unitId,
     targetConfiguration: params.targetConfiguration,
     refitClass,
-    estimatedCost: refitPartsCost(campaign.options, params.work),
+    estimatedCost: supplyRefit(campaign, params.work).estimatedCost,
     estimatedHours: hours,
     createdAt: campaign.currentDate.toISOString(),
   });
@@ -186,11 +208,10 @@ export async function commitRefitOrder(
   const advance = advanceRefitOrder(proposed);
   let finalOrder = advance.order;
   let live: ICampaign = campaign;
-  let finances: ICampaign['finances'] | undefined;
+  let changes: Partial<Pick<ICampaign, 'finances' | 'partsInventory'>> = {};
   if (advance.advanced) {
-    const price = refitPrice(campaign.options, proposed.estimatedCost);
-    const unaffordable = orderPriceRefusal(campaign, price);
-    if (unaffordable) return { applied: false, reason: unaffordable };
+    const refused = supplyRefit(campaign, params.work).refusal;
+    if (refused) return { applied: false, reason: refused };
     const design = await params.saveDesign();
     const construction = await resolveUnitConstruction({
       unitId: params.unitId,
@@ -209,31 +230,44 @@ export async function commitRefitOrder(
       .units.find(({ unitId }) => unitId === params.unitId);
     const before = unit && (await resolveUnitConstruction(unit));
     const parts = refitDesignParts(construction.design, before?.design);
+    // Saving the design took time; the campaign may have moved on.
+    const latest = store.getState().campaign;
+    if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
+      return { applied: false, reason: 'Refit order was not saved.' };
+    }
+    const { price, estimatedCost, fromStores, refusal } = supplyRefit(
+      latest,
+      params.work,
+    );
+    const refusedNow =
+      refusal ??
+      (before && refitPartsRefusal(latest, before.design, construction.design));
+    if (refusedNow) return { applied: false, reason: refusedNow };
+    live = latest;
+    const { inventory, lots } = takeFromStores(
+      latest.partsInventory,
+      fromStores,
+    );
     finalOrder = {
       ...finalOrder,
+      estimatedCost,
       ...(price > 0 ? { price } : {}),
+      ...(lots.length > 0 ? { storedParts: lots } : {}),
       targetDesign: {
         ...design,
         limits: construction.limits,
         ...(parts && { parts }),
       },
     };
-    // Saving the design took time; the campaign may have moved on.
-    const latest = store.getState().campaign;
-    if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
-      return { applied: false, reason: 'Refit order was not saved.' };
-    }
-    const refusal =
-      orderPriceRefusal(latest, price) ??
-      (before && refitPartsRefusal(latest, before.design, construction.design));
-    if (refusal) return { applied: false, reason: refusal };
-    live = latest;
-    finances = payForOrder(latest, {
-      orderId: finalOrder.id,
-      price,
-      type: TransactionType.Repair,
-      description: `Refit to ${design.chassis} ${design.variant}`,
-    });
+    changes = {
+      ...(lots.length > 0 ? { partsInventory: inventory } : {}),
+      finances: payForOrder(latest, {
+        orderId: finalOrder.id,
+        price,
+        type: TransactionType.Repair,
+        description: `Refit to ${design.chassis} ${design.variant}`,
+      }),
+    };
   }
 
   const nextOrders: readonly IRefitOrder[] = [
@@ -242,7 +276,7 @@ export async function commitRefitOrder(
   ];
   await store
     .getState()
-    .updateCampaign({ refitOrders: nextOrders, ...(finances && { finances }) });
+    .updateCampaign({ refitOrders: nextOrders, ...changes });
   const current = store.getState().campaign;
   if (
     current?.id !== campaign.id ||
@@ -291,6 +325,14 @@ export async function cancelCampaignRefitOrder(
     refitOrders: orders.map((candidate) =>
       candidate === order ? cancelled : candidate,
     ),
+    ...(order.storedParts && order.hoursCompleted === 0
+      ? {
+          partsInventory: returnToStores(
+            campaign.partsInventory,
+            order.storedParts,
+          ),
+        }
+      : {}),
     // Parts are fitted as work goes on, so only an unstarted refit is refunded.
     finances: refundOrder(campaign, {
       orderId,

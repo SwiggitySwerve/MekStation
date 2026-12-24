@@ -155,7 +155,10 @@ describe('CampaignRefitCommandBar', () => {
     mockPush.mockReset();
     mockNavigateToCampaignCustomizerReturn.mockReset();
     mockSaveCampaign.mockReset().mockResolvedValue({ status: 'saved' });
-    jest.mocked(quoteRefit).mockReset().mockReturnValue({ price: 85_000 });
+    jest
+      .mocked(quoteRefit)
+      .mockReset()
+      .mockReturnValue({ price: 85_000, fromStores: [] });
     mockCommitRefitOrder.mockReset().mockResolvedValue({
       applied: true,
       order: {
@@ -265,12 +268,31 @@ describe('CampaignRefitCommandBar', () => {
     );
     cleanup();
     const refusal = 'This costs 85,000 C-bills and the campaign has 10.';
-    jest.mocked(quoteRefit).mockReturnValue({ price: 85_000, refusal });
+    jest
+      .mocked(quoteRefit)
+      .mockReturnValue({ price: 85_000, fromStores: [], refusal });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
       refusal,
     );
     expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+  });
+
+  it('names the parts that come from stores', () => {
+    renderCommandBar({ changed: true });
+    expect(screen.queryByTestId('campaign-refit-stores')).toBeNull();
+    cleanup();
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 0,
+      fromStores: [
+        { partId: 'medium-laser', name: 'Medium Laser', quantity: 1 },
+        { partId: 'heat-sink', name: 'Heat Sink', quantity: 2 },
+      ],
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-stores')).toHaveTextContent(
+      'From your stores: Medium Laser, 2 × Heat Sink.',
+    );
   });
 
   it('keeps no-delta refit saves disabled', () => {
@@ -448,6 +470,7 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       .mockReset()
       .mockImplementation((work) => ({
         price: refitPartsCost(createDefaultCampaignOptions(), work),
+        fromStores: [],
       }));
     mockCommitRefitOrder
       .mockReset()

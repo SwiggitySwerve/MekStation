@@ -244,6 +244,20 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
+        {quote?.fromStores.length ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-stores"
+          >
+            From your stores:{' '}
+            {quote.fromStores
+              .map(({ name, quantity }) =>
+                quantity > 1 ? `${quantity} × ${name}` : name,
+              )
+              .join(', ')}
+            .
+          </p>
+        ) : null}
         {work?.refitClass ? <RefitClassReasons work={work} /> : null}
         {work && !work.refitClass ? (
           <p

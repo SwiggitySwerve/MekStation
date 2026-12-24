@@ -283,6 +283,75 @@ it.each([
   );
 });
 
+describe('with a PPC in stores', () => {
+  const ppcs = (quantity: number) => ({
+    inventoryId: 'lot-ppc',
+    partId: 'ppc',
+    partName: 'PPC',
+    quantity,
+    source: 'salvage' as const,
+    acquiredAt: '3025-01-01T00:00:00.000Z',
+    quality: 'B',
+  });
+  const work: IRefitWork = {
+    ...WORK,
+    parts: Array.from({ length: 2 }, () => ({
+      partId: 'ppc',
+      value: 200_000,
+      stock: { partId: 'ppc', name: 'PPC', quantity: 1 },
+    })),
+  };
+  const order = async () => {
+    const design = saveRefitDesign();
+    return commitRefitOrder({
+      unitId: UNIT,
+      work,
+      targetConfiguration: target,
+      saveDesign: async () => design,
+    });
+  };
+  const stock = (quantity: number) =>
+    campaignStore()
+      .getState()
+      .updateCampaign({ partsInventory: [ppcs(quantity)] });
+
+  it('takes it and buys only the other one', async () => {
+    stock(1);
+    expect(quoteRefit(work)).toMatchObject({
+      price: 200_000,
+      fromStores: [{ name: 'PPC', quantity: 1 }],
+    });
+    const result = await order();
+    expect(result.order).toMatchObject({
+      price: 200_000,
+      storedParts: [ppcs(1)],
+    });
+    expect(live().partsInventory).toEqual([]);
+    expect(live().finances.balance.amount).toBe(FUNDS - 200_000);
+  });
+
+  it('puts it back when the order is cancelled before work starts', async () => {
+    stock(5);
+    const { order: placed } = await order();
+    expect(placed?.price).toBeUndefined();
+    expect(live().partsInventory).toEqual([ppcs(3)]);
+    save(0);
+    await cancelCampaignRefitOrder(live().id, placed!.id);
+    expect(live().partsInventory).toEqual([ppcs(5)]);
+    // A second cancel finds the order closed and returns nothing more.
+    await cancelCampaignRefitOrder(live().id, placed!.id);
+    expect(live().partsInventory).toEqual([ppcs(5)]);
+  });
+
+  it('keeps it once work has started', async () => {
+    stock(5);
+    const { order: placed } = await order();
+    await campaignStore().getState().advanceDay();
+    await cancelCampaignRefitOrder(live().id, placed!.id);
+    expect(live().partsInventory).toEqual([ppcs(3)]);
+  });
+});
+
 it('finishes with the ordered design after the library loses it', async () => {
   save(0);
   const design = saveRefitDesign();
