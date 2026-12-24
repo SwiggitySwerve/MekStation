@@ -39,6 +39,8 @@ import {
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
+import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
@@ -48,9 +50,13 @@ import {
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { checkSearchlights } from '@/utils/gameplay/searchlights';
-import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  applyChangedSessionTerrain,
+  copySessionGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
@@ -243,6 +249,7 @@ export class GameEngine {
       );
       session = resolveJumpShakeOff(session, { d6Roller, grid });
       session = searchForMines(session, d6Roller);
+      session = burnUnitsInFire(session, d6Roller, grid);
       session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
@@ -285,6 +292,9 @@ export class GameEngine {
           const unit = session.currentState.units[unitId];
           return waterDepthAtPosition(grid, unit?.position ?? position);
         },
+        getEnvironmentHeatEffect: (_unitId, position) =>
+          getGridTerrainHeatEffect(grid, position),
+        board: grid,
         // Per `add-sp-combat-determinism` design D7: the MaxTech
         // heat-scale critical-location roll defaults to `Math.random`
         // when this option is omitted — derive it from this mode's
@@ -303,6 +313,9 @@ export class GameEngine {
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
+      const burned = endTurnFires(session, d6Roller, grid);
+      applyChangedSessionTerrain(grid, session, burned);
+      session = burned;
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);

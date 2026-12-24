@@ -13,6 +13,7 @@ import {
 } from '@/utils/gameplay/coreRules';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import {
   TACOPS_SPRINT,
@@ -133,6 +134,13 @@ export const SPRINTING: IBattleSetupRule = {
     "A 'Mech may sprint, moving up to twice its walking MP for 3 heat. That turn it cannot attack or spot, and its piloting rolls take +2.",
 };
 
+export const STARTING_FIRES: IBattleSetupRule = {
+  id: START_FIRES,
+  label: 'Starting Fires',
+  description:
+    "Woods and buildings can be set on fire, on purpose or by a shot that misses. Fires spread, make smoke and heat a 'Mech standing in them by 5 a turn.",
+};
+
 export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
   id: CALLED_SHOTS,
   label: 'Called Shots',
@@ -152,6 +160,7 @@ export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
   PROBES_THROUGH_WOODS,
+  STARTING_FIRES,
   USE_DESIGN_QUIRKS,
 ];
 

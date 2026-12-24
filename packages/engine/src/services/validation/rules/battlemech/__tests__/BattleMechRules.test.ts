@@ -40,7 +40,8 @@ describe('BattleMechRules', () => {
     weight: 50,
     cost: 5000000,
     battleValue: 1000,
-    engineType: 'Standard 250',
+    engineType: 'Standard Fusion',
+    engineRating: 250,
     gyroType: 'Standard',
     cockpitType: 'Standard',
     internalStructureType: 'Standard',
@@ -185,34 +186,34 @@ describe('BattleMechRules', () => {
   describe('VAL-BM-002: Engine Rating Range', () => {
     it('should pass for valid engine rating', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'Standard 250' })),
+        createContext(createBaseUnit({ engineRating: 250 })),
       );
       expect(result.passed).toBe(true);
     });
 
     it('should pass for minimum engine rating (10)', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'Standard 10' })),
+        createContext(createBaseUnit({ engineRating: 10 })),
       );
       expect(result.passed).toBe(true);
     });
 
     it('should pass for maximum engine rating (500)', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'Standard 500' })),
+        createContext(createBaseUnit({ engineRating: 500 })),
       );
       expect(result.passed).toBe(true);
     });
 
     it('should fail for engine rating below 10', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'Standard 5' })),
+        createContext(createBaseUnit({ engineRating: 5 })),
       );
       expect(result.passed).toBe(false);
       expect(result.errors[0]).toMatchObject({
         ruleId: 'VAL-BM-002',
         severity: UnitValidationSeverity.CRITICAL_ERROR,
-        field: 'engineType',
+        field: 'engineRating',
         expected: '10-500',
         actual: '5',
       });
@@ -221,13 +222,13 @@ describe('BattleMechRules', () => {
 
     it('should fail for engine rating above 500', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'Standard 600' })),
+        createContext(createBaseUnit({ engineRating: 600 })),
       );
       expect(result.passed).toBe(false);
       expect(result.errors[0]).toMatchObject({
         ruleId: 'VAL-BM-002',
         severity: UnitValidationSeverity.CRITICAL_ERROR,
-        field: 'engineType',
+        field: 'engineRating',
         expected: '10-500',
         actual: '600',
       });
@@ -236,13 +237,13 @@ describe('BattleMechRules', () => {
 
     it('should fail for engine rating not divisible by 5', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'Standard 252' })),
+        createContext(createBaseUnit({ engineRating: 252 })),
       );
       expect(result.passed).toBe(false);
       expect(result.errors[0]).toMatchObject({
         ruleId: 'VAL-BM-002',
         severity: UnitValidationSeverity.CRITICAL_ERROR,
-        field: 'engineType',
+        field: 'engineRating',
         expected: 'multiple of 5',
         actual: '252',
       });
@@ -251,14 +252,14 @@ describe('BattleMechRules', () => {
 
     it('should pass for XL engine with valid rating', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: 'XL 300' })),
+        createContext(createBaseUnit({ engineRating: 300 })),
       );
       expect(result.passed).toBe(true);
     });
 
-    it('should pass when no engine type is specified', () => {
+    it('should pass when the engine rating is unknown', () => {
       const result = BattleMechEngineRatingRange.validate(
-        createContext(createBaseUnit({ engineType: undefined })),
+        createContext(createBaseUnit({ engineRating: undefined })),
       );
       expect(result.passed).toBe(true); // No engine to validate
     });
@@ -266,7 +267,7 @@ describe('BattleMechRules', () => {
     it('should pass for non-BattleMech unit types', () => {
       const unit = createBaseUnit({
         unitType: UnitType.VEHICLE,
-        engineType: 'Standard 5',
+        engineRating: 5,
       });
       const result = BattleMechEngineRatingRange.validate(createContext(unit));
       expect(result.passed).toBe(true); // Not applicable to vehicles

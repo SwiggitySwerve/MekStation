@@ -38,6 +38,7 @@ export const CONSTRUCTION_FIELDS = [
   'leftArmHasClaw',
   'leftArmHasTalons',
   'leftLegHasTalons',
+  'nonFusionEngine',
   'partialWingJumpBonus',
   'rightArmHasClaw',
   'rightArmHasTalons',

@@ -2,6 +2,7 @@ import {
   ATM_GROUPS,
   BACKWARDS_BETWEEN_LEVELS,
   CALLED_SHOTS_OPTION,
+  STARTING_FIRES,
   ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
   EASIER_WATER,
@@ -54,6 +55,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: CALLED_SHOTS_OPTION.description,
     type: 'boolean',
     defaultValue: defaults.calledShots ?? false,
+  },
+  startingFires: {
+    key: 'startingFires',
+    group: OptionGroupId.Combat,
+    label: STARTING_FIRES.label,
+    description: STARTING_FIRES.description,
+    type: 'boolean',
+    defaultValue: defaults.startingFires ?? false,
   },
   cappedAmmoExplosions: {
     key: 'cappedAmmoExplosions',

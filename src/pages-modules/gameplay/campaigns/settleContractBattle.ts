@@ -1,6 +1,6 @@
 /**
- * Settles a contract battle without playing it: the Mission Launch page's
- * default deployment from the force assigned to the battle, then the
+ * Settles a contract battle without playing it: units of the force assigned to
+ * the battle, chosen under the Mission Launch page's rules, then the
  * pre-battle page's auto-resolve launch.
  */
 import type { IPreBattleLaunchOptions } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
@@ -27,12 +27,20 @@ import { usePilotStore } from '@/stores/usePilotStore';
 
 import { prepareSoloMissionEncounter } from './missionLaunchPage.launch';
 
-/** Who of the battle's assigned force the launch page would send by default. */
-async function assignedDeployment(
+/**
+ * The launch page's readiness of the battle's force for one selection of its
+ * units; without a selection, the page's default one.
+ */
+export type SettlementRoster = (
+  selectedRosterUnitIds?: readonly string[],
+) => IMissionReadinessProjection;
+
+/** Reads what the readiness of the battle's assigned force depends on. */
+export async function readSettlementRoster(
   campaign: ICampaign,
   missionId: string,
   battle: IContractBattle,
-): Promise<IMissionReadinessProjection> {
+): Promise<SettlementRoster> {
   const force = campaign.forces.get(battle.forceId);
   const { units, pilots } = useCampaignRosterStore.getState();
   const assigned = units.filter((unit) => force?.unitIds.includes(unit.unitId));
@@ -41,58 +49,74 @@ async function assignedDeployment(
     readLaunchAssignedDesigns(campaign.id, assigned),
     readReadinessAuthority(campaign.id),
   ]);
-  const projection = buildMissionReadinessProjection({
-    campaignId: campaign.id,
-    mission: campaign.missions.get(missionId),
-    units: assigned,
-    pilots,
-    campaign,
-    authority,
-    catalog,
-    assignedDesigns,
-    repairBay: selectRepairBay(campaign),
-  });
-  if (projection.selectedUnits.length === 0) {
-    const reasons = projection.units.flatMap((unit) =>
-      unit.reasons
-        .filter((reason) => reason.severity === 'blocker')
-        .map((reason) => reason.message),
-    );
-    throw new Error(
-      [`Nobody in ${force?.name ?? 'the assigned force'} can deploy.`]
-        .concat(reasons)
-        .join(' '),
-    );
-  }
-  if (!projection.canLaunch)
-    throw new Error(
-      projection.unresolvedBlockers.map((reason) => reason.message).join(' '),
-    );
-  return projection;
+  return (selectedRosterUnitIds) =>
+    buildMissionReadinessProjection({
+      campaignId: campaign.id,
+      mission: campaign.missions.get(missionId),
+      units: assigned,
+      pilots,
+      campaign,
+      authority,
+      catalog,
+      assignedDesigns,
+      repairBay: selectRepairBay(campaign),
+      selectedRosterUnitIds,
+    });
+}
+
+/** Why the selection cannot be sent, or an empty string when it can. */
+export function settlementRefusal(
+  projection: IMissionReadinessProjection,
+  forceName = 'the assigned force',
+): string {
+  if (projection.canLaunch) return '';
+  if (
+    projection.selectedUnits.length === 0 &&
+    projection.blockedUnitIds.length === projection.units.length
+  )
+    return `Nobody in ${forceName} can deploy.`;
+  return projection.unresolvedBlockers
+    .map(({ subjectId, message }) => {
+      const blocked = projection.units.find(
+        ({ unit }) => unit.unitId === subjectId,
+      );
+      return blocked ? `${blocked.unit.unitName}: ${message}` : message;
+    })
+    .join(' ');
 }
 
 export type SettlementLaunch = Omit<IPreBattleLaunchOptions, 'showToast'>;
 
 /**
- * Opens the battle's encounter and gathers what the pre-battle page would
- * launch it with. Throws when nobody can be sent or the launch is refused.
+ * Opens the battle's encounter with the chosen units and gathers what the
+ * pre-battle page would launch it with. The units are read again here: one that
+ * can no longer go refuses the whole selection, and so does the launch.
  */
 export async function prepareContractBattleSettlement({
   campaign,
   missionId,
   battle,
+  selectedRosterUnitIds,
   router,
 }: {
   readonly campaign: ICampaign;
   readonly missionId: string;
   readonly battle: IContractBattle;
+  readonly selectedRosterUnitIds: readonly string[];
   readonly router: IPreBattleLaunchOptions['router'];
 }): Promise<SettlementLaunch> {
+  const roster = await readSettlementRoster(campaign, missionId, battle);
+  const readinessProjection = roster(selectedRosterUnitIds);
+  const refusal = settlementRefusal(
+    readinessProjection,
+    campaign.forces.get(battle.forceId)?.name,
+  );
+  if (refusal) throw new Error(refusal);
   const encounterId = await prepareSoloMissionEncounter({
     campaign,
     missionKey: missionId,
     battleKey: battle.id,
-    readinessProjection: await assignedDeployment(campaign, missionId, battle),
+    readinessProjection,
     store: getCampaignStore(),
   });
   await Promise.all([

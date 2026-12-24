@@ -1,14 +1,10 @@
 /**
- * Whether the company may enter a system: a faction that outlawed it closes
- * the systems it holds (MekHQ FactionStandingUtilities.java:486-575 at
- * e7adc2c). MekHQ's rule about being at war with the campaign's own faction is
- * left out: a campaign here has no faction of its own.
- *
- * Only the destination of a journey is judged. MekHQ also routes around closed
- * systems (Campaign.java:4468-4473), which can leave no way to a signed
- * contract, so the stops on the way are not judged here. The system a contract
- * is fought in is always open, as MekHQ intends for contract paths
- * (Campaign.java:4398-4401).
+ * Which way the company may take: a faction that outlawed it closes the systems
+ * it holds (MekHQ FactionStandingUtilities.java:486-575 at e7adc2c6f), and a
+ * journey goes around them (Campaign.java:4468-4473). With no way around there
+ * is no journey (RouteAlternativesPlanner.java:217-232). MekHQ's rule about
+ * being at war with the campaign's own faction is left out: a campaign here has
+ * no faction of its own.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
@@ -17,9 +13,12 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 import { isContract } from '@/types/campaign/Mission';
 
+import type { BarredJump, IRechargeStop } from './jumpGraph';
+
 import { isOutlawed } from '../campaign/factionStanding/standingEffects';
 import { starMap } from './starMap';
 import { CONTRACT_FACTION_CODES } from './starmapTravelLenses';
+import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
 
 const CODE_BY_NAME: Readonly<Record<string, string>> = CONTRACT_FACTION_CODES;
 
@@ -53,40 +52,110 @@ function isOutlawedIn(campaign: ICampaign, system: IStarSystem): boolean {
 }
 
 /**
- * Why the company may not enter the system, in words for the player;
- * undefined when it may. Always open: with faction standing off, a system
- * without people or holder, the system of an unfinished contract, one held by
- * an unfinished contract's employer or target, and any system while the
- * company leaves one that outlawed it. Needs the star map (loadStarMap).
+ * What faction standing closes to the company; undefined when nothing can be
+ * closed: the switches (MekHQ CampaignOptions.java:621-623) or no faction has
+ * outlawed it.
+ */
+function closures(campaign: ICampaign) {
+  const { options, currentDate } = campaign;
+  if (!options.trackFactionStanding) return undefined;
+  if (options.standingClosesSystems === false) return undefined;
+  const standings = Object.values(campaign.factionStandings ?? {});
+  if (!standings.some((s) => isOutlawed(getStandingLevel(s.regard)))) {
+    return undefined;
+  }
+
+  const map = starMap();
+  const contracts = Array.from(campaign.missions.values())
+    .filter(isContract)
+    .filter(({ status }) => !isTerminalMissionStatus(status));
+  const contractSystems = new Set(
+    contracts.map(({ systemId }) => map.resolveId(systemId)),
+  );
+  const contractCodes = new Set(
+    contracts.flatMap((c) => [c.employerId, c.targetId].map(codeOf)),
+  );
+
+  // A route search asks about the same systems many times.
+  const known = new Map<string, { outlawed: boolean; closed: boolean }>();
+  const judge = (id: string) => {
+    let verdict = known.get(id);
+    if (!verdict) {
+      const system = map.findSystem(id, currentDate);
+      const outlawed = !!system && isOutlawedIn(campaign, system);
+      // Always open: a system without people, the system of an unfinished
+      // contract and one its employer or target holds
+      // (FactionStandingUtilities.java:486-508, Campaign.java:4398-4401).
+      const closed =
+        outlawed &&
+        system.population !== 0 &&
+        !contractSystems.has(id) &&
+        !system.factionCodes.some((code) => contractCodes.has(code));
+      known.set(id, (verdict = { outlawed, closed }));
+    }
+    return verdict;
+  };
+  // The company may always leave a system where it is outlawed
+  // (FactionStandingUtilities.java:510-516).
+  const barred: BarredJump = (fromId, toId) =>
+    judge(toId).closed && !(fromId !== undefined && judge(fromId).outlawed);
+  return { barred, isContractSystem: (id: string) => contractSystems.has(id) };
+}
+
+export interface ICompanyRoute {
+  /** Absent when no JumpShip can get there at all. */
+  readonly route?: readonly IRechargeStop[];
+  /** Why the company may not make the journey, in words for the player. */
+  readonly closedReason?: string;
+}
+
+/**
+ * The way the company takes from where it is to a system: around closed
+ * systems where it can. When it may not go, the route is the plain one, so a
+ * journey already made can still be priced. Needs the star map (loadStarMap).
+ */
+export function companyRoute(
+  campaign: ICampaign,
+  destinationSystemId: string,
+  rangeLy: number = DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy,
+): ICompanyRoute {
+  const map = starMap();
+  const date = campaign.currentDate;
+  const from =
+    map.findSystem(campaign.currentSystemId ?? 'terra', date) ??
+    map.findSystem('terra', date);
+  const to = map.findSystem(destinationSystemId, date);
+  if (!from || !to) return {};
+  const way = (barred?: BarredJump) =>
+    map.routeBetween(from.id, to.id, rangeLy, date, barred);
+  const shut = closures(campaign);
+  if (!shut) return { route: way() };
+  if (shut.barred(from.id, to.id)) {
+    return {
+      route: way(),
+      closedReason: `${to.name} is closed to the company: it is held by ${to.faction}, where the company is outlawed.`,
+    };
+  }
+  const around = way(shut.barred);
+  if (around) return { route: around };
+  const route = way();
+  // The way to a contract's system is never closed (Campaign.java:4398-4401).
+  if (!route || shut.isContractSystem(to.id)) return { route };
+  return {
+    route,
+    closedReason: `Every way to ${to.name} leads through systems where the company is outlawed.`,
+  };
+}
+
+/**
+ * Why the company may not travel to the system; undefined when it may. Needs
+ * the star map (loadStarMap).
  */
 export function closedSystemReason(
   campaign: ICampaign,
   systemId: string,
 ): string | undefined {
-  if (!campaign.options.trackFactionStanding) return undefined;
-  const map = starMap();
-  const target = map.findSystem(systemId, campaign.currentDate);
-  if (!target || target.population === 0) return undefined;
-  if (!isOutlawedIn(campaign, target)) return undefined;
-
-  const contracts = Array.from(campaign.missions.values())
-    .filter(isContract)
-    .filter(({ status }) => !isTerminalMissionStatus(status));
-  const isForContract = contracts.some(
-    (contract) =>
-      map.resolveId(contract.systemId) === target.id ||
-      [contract.employerId, contract.targetId].some((name) => {
-        const code = codeOf(name);
-        return code !== undefined && target.factionCodes.includes(code);
-      }),
-  );
-  if (isForContract) return undefined;
-
-  const current = map.findSystem(
-    campaign.currentSystemId ?? 'terra',
-    campaign.currentDate,
-  );
-  if (current && isOutlawedIn(campaign, current)) return undefined;
-
-  return `${target.name} is closed to the company: it is held by ${target.faction}, where the company is outlawed.`;
+  return closures(campaign)
+    ? companyRoute(campaign, systemId).closedReason
+    : undefined;
 }

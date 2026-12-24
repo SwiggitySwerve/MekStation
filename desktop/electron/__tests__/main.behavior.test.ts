@@ -31,6 +31,7 @@ function menuContext(overrides: Record<string, unknown> = {}) {
     command: 'file:quit',
     mainWindow: null,
     menuManager: null,
+    openNewWindow: jest.fn(),
     recentFilesService: null,
     sendToRenderer: jest.fn(),
     showAboutDialog: jest.fn(),
@@ -88,6 +89,18 @@ describe('desktop main behavior dispatch', () => {
     expect(mainWindow.webContents.toggleDevTools).toHaveBeenCalled();
     expect(checkForUpdates).toHaveBeenCalled();
     expect(showAboutDialog).toHaveBeenCalled();
+  });
+
+  it('opens a new window itself', () => {
+    const openNewWindow = jest.fn();
+    const sendToRenderer = jest.fn();
+
+    handleMenuCommand(
+      menuContext({ command: 'window:new', openNewWindow, sendToRenderer }),
+    );
+
+    expect(openNewWindow).toHaveBeenCalledTimes(1);
+    expect(sendToRenderer).not.toHaveBeenCalled();
   });
 
   it('opens known help links externally', () => {

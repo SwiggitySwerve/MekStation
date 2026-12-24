@@ -122,6 +122,7 @@ export function applyVehicleDamageToLocation(
     damage,
     armorType,
     hitKind,
+    false,
   );
   const { armorDamage, armorPhaseDamage } = absorption;
   let remaining = absorption.remainingDamage;

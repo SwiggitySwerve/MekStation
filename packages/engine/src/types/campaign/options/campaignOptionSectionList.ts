@@ -189,6 +189,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
         ...on.standing,
       },
       { key: 'standingChangesContractPay', ...on.standing },
+      { key: 'standingClosesSystems', ...on.standing },
     ],
   },
   {
@@ -213,6 +214,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'tacopsSprint' },
       { key: 'calledShots' },
       { key: 'probesSeeThroughWoods' },
+      { key: 'startingFires' },
     ],
   },
   {

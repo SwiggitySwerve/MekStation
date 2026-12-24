@@ -1,4 +1,6 @@
 import type {
+  IAmmoExplosionPayload,
+  IAmmoSlotState,
   IGameSession,
   IGameState,
   IGameUnit,
@@ -10,6 +12,7 @@ import type {
 import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import { isSlotCriticalEffectCandidate } from './criticalHitResolution/resolverState';
 import { phaseLockedActors } from './gameSessionActivation';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
@@ -170,6 +173,79 @@ function damageRefusal(
     : undefined;
 }
 
+/** Whether the unit keeps a heat level: BattleMechs and aerospace do. */
+export function tracksHeat(unit: IUnitGameState): boolean {
+  return !unit.combatState || unit.combatState.kind === 'aero';
+}
+
+/**
+ * Why a bin is lost for good, or undefined while it can still hold rounds: it
+ * exploded, a critical hit took its slot, or its location is gone. An emptied
+ * bin is not lost.
+ */
+function lostBinRefusal(
+  session: IGameSession,
+  unit: IUnitGameState,
+  { binId, location }: IAmmoSlotState,
+): string | undefined {
+  const lost = (how: string) =>
+    `This ammunition bin ${how}; a correction does not restore a bin.`;
+  const exploded = session.events.some((event) => {
+    if (event.type !== GameEventType.AmmoExplosion) return false;
+    const payload = event.payload as IAmmoExplosionPayload;
+    return payload.unitId === unit.id && payload.binId === binId;
+  });
+  if (exploded) return lost('has exploded');
+  const destroyed = Object.values(unit.criticalSlotManifest ?? {})
+    .flat()
+    .some(
+      (slot) =>
+        (slot.ammoBinId === binId || slot.pairedAmmoBinId === binId) &&
+        !isSlotCriticalEffectCandidate(slot),
+    );
+  if (destroyed) return lost('is destroyed');
+  // A vehicle names its bin's location in lower case.
+  return unit.destroyedLocations.some(
+    (gone) => gone.toLowerCase() === location.toLowerCase(),
+  )
+    ? lost('is in a destroyed location')
+    : undefined;
+}
+
+/** The unit's bins whose rounds a GM can set. */
+export function correctableAmmoBins(
+  session: IGameSession,
+  unitId: string,
+): readonly IAmmoSlotState[] {
+  const unit = session.currentState.units[unitId];
+  return unit
+    ? Object.values(unit.ammoState ?? {}).filter(
+        (bin) => !lostBinRefusal(session, unit, bin),
+      )
+    : [];
+}
+
+function ammoRefusal(
+  session: IGameSession,
+  unit: IUnitGameState,
+  { binId, remainingRounds }: Correction<'ammo'>,
+): string | undefined {
+  const bins = unit.ammoState ?? {};
+  if (Object.keys(bins).length === 0)
+    return 'This unit has no tracked ammunition.';
+  const bin = bins[binId];
+  if (!bin) return 'This unit has no such ammunition bin.';
+  const lost = lostBinRefusal(session, unit, bin);
+  if (lost) return lost;
+  if (
+    !Number.isSafeInteger(remainingRounds) ||
+    remainingRounds < 0 ||
+    remainingRounds > bin.maxRounds
+  )
+    return `Rounds must be a whole number, 0 to ${bin.maxRounds}.`;
+  return remainingRounds === bin.remainingRounds ? UNCHANGED : undefined;
+}
+
 /**
  * Why a GM correction cannot be applied to this battle, or undefined when it
  * can. The preview and the engine both ask here.
@@ -193,14 +269,16 @@ export function getGmCorrectionRefusal(
   if (correction.family === 'damage')
     return damageRefusal(session, unit, correction);
 
+  if (correction.family === 'ammo')
+    return ammoRefusal(session, unit, correction);
+
   if (correction.family === 'rescue')
     return isLinked(state, unit)
       ? 'This unit is linked to another unit and cannot be rescued.'
       : undefined;
 
   if (correction.family === 'heat') {
-    if (unit.combatState && unit.combatState.kind !== 'aero')
-      return 'This kind of unit does not track heat.';
+    if (!tracksHeat(unit)) return 'This kind of unit does not track heat.';
     if (!Number.isSafeInteger(correction.heat) || correction.heat < 0)
       return 'Heat must be a whole number, 0 or more.';
     return correction.heat === unit.heat ? UNCHANGED : undefined;
