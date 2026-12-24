@@ -56,8 +56,11 @@ export function sideSeesHex(
   return canPlayerSeeUnit(side, unitId, asSeenBy(side, { ...state, units }));
 }
 
-function nextDetail(detail: FogDetail): FogDetail {
-  return FOG_DETAILS[FOG_DETAILS.indexOf(detail) + 1] ?? detail;
+/** One step further, but never past what the match allows. */
+function nextDetail(detail: FogDetail, most: FogDetail): FogDetail {
+  return detail === most
+    ? detail
+    : (FOG_DETAILS[FOG_DETAILS.indexOf(detail) + 1] ?? detail);
 }
 
 function contactAfter(
@@ -66,6 +69,7 @@ function contactAfter(
   unitId: string,
   event: IGameEvent,
   state: VisibilityState,
+  most: FogDetail,
 ): IFogContact | undefined {
   const unit = state.units[unitId];
   // A unit that left the map is not in sight, whatever hex it still names.
@@ -76,7 +80,7 @@ function contactAfter(
       before?.seen === true && event.type === GameEventType.PhaseChanged;
     const detail = before?.detail ?? 'contact';
     return {
-      detail: grows ? nextDetail(detail) : detail,
+      detail: grows ? nextDetail(detail, most) : detail,
       seen: true,
       turn: state.turn,
       lastKnown: {
@@ -99,11 +103,15 @@ function contactAfter(
   };
 }
 
-/** Knowledge after `event`; `state` is the battle right after it. */
+/**
+ * Knowledge after `event`; `state` is the battle right after it and `most`
+ * the last step the match allows.
+ */
 export function knowledgeAfter(
   before: FogKnowledge,
   event: IGameEvent,
   state: VisibilityState,
+  most: FogDetail = 'exact',
 ): FogKnowledge {
   const known = (side: GameSide): SideKnowledge =>
     Object.fromEntries(
@@ -115,6 +123,7 @@ export function knowledgeAfter(
           unit.id,
           event,
           state,
+          most,
         );
         return contact ? [[unit.id, contact]] : [];
       }),

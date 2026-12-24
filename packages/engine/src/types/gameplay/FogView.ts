@@ -3,6 +3,7 @@
  * Rules: `lib/battle-session/fogView/FogView.RULES.md`.
  */
 import type { GameSide } from './GameSessionCoreTypes';
+import type { IGameCreatedPayload } from './GameSessionLifecycleEvents';
 import type { IGameConfig, IGameUnit } from './GameSessionUnitTypes';
 import type { Facing, IHexCoordinate } from './HexGridInterfaces';
 
@@ -39,6 +40,8 @@ export interface IFogViewState {
 export interface IFogView {
   readonly config: IGameConfig;
   readonly createdAt: string;
+  /** What everybody may know of the opening: its rules and its map. */
+  readonly opening: Omit<Partial<IGameCreatedPayload>, 'config' | 'units'>;
   readonly roster: Readonly<Record<string, IGameUnit>>;
   /** An `IGameState` whose units are the known ones. */
   readonly state: Readonly<Record<string, unknown>>;
@@ -48,3 +51,14 @@ export interface IFogView {
 export type FogViewChange =
   | { readonly at: readonly string[]; readonly to: unknown }
   | { readonly at: readonly string[]; readonly gone: true };
+
+/** The type of the one event a device is sent for a recorded event. */
+export const FOG_FRAME_TYPE = 'fog_view_updated';
+
+export interface IFogFramePayload {
+  readonly changes: readonly FogViewChange[];
+  /** What to show and log. It is never folded: `changes` has the result. */
+  readonly events: readonly unknown[];
+  /** The whole battle, sent when it is over. It replaces the view. */
+  readonly record?: readonly unknown[];
+}

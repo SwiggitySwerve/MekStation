@@ -16,6 +16,7 @@
  * stay outside this catalog.
  */
 
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
@@ -188,6 +189,8 @@ export function matchWireAudienceDefinition(): IViewerAudienceProjectorDefinitio
       decision: MATCH_WIRE_V2_DECISIONS[eventType],
     });
   }
+  // Folded for one audience already: see `fogView/FogView.RULES.md`.
+  decisions.push({ eventType: FOG_FRAME_TYPE, decision: PUBLIC });
   return {
     projectorVersion: MATCH_WIRE_PROJECTOR_VERSION,
     streamType: MATCH_WIRE_STREAM_TYPE,

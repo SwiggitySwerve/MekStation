@@ -128,8 +128,8 @@ export const AUDIENCES: readonly FogAudience[] = [
   'watcher',
 ];
 
-export function newFold(audience: FogAudience): FogViewFold {
-  return new FogViewFold({ gameId: 'battle', audience, grid: GRID });
+export function newFold(audience: FogAudience, gameId = 'battle'): FogViewFold {
+  return new FogViewFold({ gameId, audience, grid: GRID });
 }
 
 /** One entry for each recorded event; null where nothing is sent. */
@@ -137,7 +137,7 @@ export function framesFor(
   audience: FogAudience,
   events: readonly IGameEvent[],
 ): readonly (IFogViewFrame | null)[] {
-  const fold = newFold(audience);
+  const fold = newFold(audience, events[0]?.gameId);
   return events.map((event) => fold.next(event));
 }
 

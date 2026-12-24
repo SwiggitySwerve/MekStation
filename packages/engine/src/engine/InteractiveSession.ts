@@ -178,6 +178,7 @@ type InteractiveSessionConstructorArgs = [
     readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
+    readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
   localRandom?: LocalRandomRecorder,
@@ -306,6 +307,7 @@ export class InteractiveSession
       seed ?? random.snapshot() >>> 0,
       environmentalConditions,
       opening?.houseRules,
+      opening?.hidden,
     );
     this.linkage = linkage;
 

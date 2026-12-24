@@ -45,6 +45,7 @@ export function readBattleDeployment(input: IGameCreatedPayload): {
     payload.units,
     campaignDeployment ? payload.config.mapRadius : undefined,
     deployOccupancyFor(payload),
+    payload.config?.deployRow,
   );
   return { payload, placements, campaignDeployment };
 }
@@ -85,6 +86,9 @@ export function deployOccupancyFor(
  * OPPONENT_DEPLOY_ROW (-5) facing South, and q = the unit's index among
  * the units of its own side so far, minus 2. Development battles keep
  * every legal placement and fit overflow on the same half of the board.
+ * With `deployRow`
+ * (recorded when a match hides information, see `hiddenDeployRow`) the sides
+ * stand on rows +/-deployRow instead, in the middle of the row.
  * The engine's GameCreated
  * reducer, the replay hex-map projection and the fog view model (for a
  * contact never observed) all place units with it.
@@ -93,17 +97,19 @@ export function deployPlacementsFor(
   units: readonly Pick<IGameUnit, 'side'>[],
   fitRadius?: number,
   occupancy?: readonly DeployOccupancy[],
+  deployRow?: number,
 ): readonly IDeployPlacement[] {
   let playerIndex = 0;
   let opponentIndex = 0;
   const preferred = units.map((unit) => {
     const isPlayer = unit.side === GameSide.Player;
     const col = isPlayer ? playerIndex++ : opponentIndex++;
+    const row = isPlayer ? PLAYER_DEPLOY_ROW : OPPONENT_DEPLOY_ROW;
+    const r = deployRow === undefined ? row : Math.sign(row) * deployRow;
+    // The middle column of row r is -r / 2.
+    const middle = deployRow === undefined ? 0 : Math.trunc(r / 2);
     return {
-      position: {
-        q: col - 2,
-        r: isPlayer ? PLAYER_DEPLOY_ROW : OPPONENT_DEPLOY_ROW,
-      },
+      position: { q: col - 2 - middle, r },
       facing: isPlayer ? Facing.North : Facing.South,
     };
   });

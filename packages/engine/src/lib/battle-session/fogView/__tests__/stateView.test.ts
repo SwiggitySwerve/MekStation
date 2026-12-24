@@ -30,12 +30,25 @@ function viewWith(
   unit: IUnitGameState,
   contacts: Readonly<Record<string, IFogContact>>,
   audience: GameSide | 'watcher' = GameSide.Player,
+  units = session.units,
 ): string {
   const { currentState } = session;
   return JSON.stringify(
     buildFogView({
+      opening: {
+        ...opening,
+        quickMeta: { bvTotal: 7654321 },
+        encounterMeta: {
+          encounterId: 'e',
+          encounterName: 'Raid',
+          templateType: null,
+          playerForceSummary: 'Lance',
+          opponentSummary: 'Force of 7654321',
+        },
+      },
       session: {
         ...session,
+        units,
         currentState: {
           ...currentState,
           units: { ...currentState.units, 'red-1': unit },
@@ -64,6 +77,27 @@ const MARK = [
   'lamAirMekAltitude',
 ];
 
+/** How it moved and stands: also shown of a mark, while it is in sight. */
+const STANCE = [
+  'movementThisTurn',
+  'hexesMovedThisTurn',
+  'movedBackwardThisTurn',
+  'sprintedThisTurn',
+  'skiddedThisTurn',
+  'isEvading',
+  'evasionBonus',
+  'prone',
+  'isStuck',
+  'hullDown',
+  'isBracing',
+  'isDodging',
+  'shutdown',
+  'infernoBurning',
+  'isIlluminated',
+  'torsoTwist',
+  'secondaryFacing',
+];
+
 function altered(value: unknown): unknown {
   if (typeof value === 'number') return value + 1;
   if (typeof value === 'boolean') return !value;
@@ -89,7 +123,9 @@ describe('a field of an enemy unit', () => {
     for (const known of unseen)
       expect(viewWith(other, known)).toBe(viewWith(red, known));
     const mark = { 'red-1': contact('contact', true) };
-    expect(viewWith(other, mark)).toBe(viewWith(red, mark));
+    if (STANCE.includes(key))
+      expect(viewWith(other, mark)).not.toBe(viewWith(red, mark));
+    else expect(viewWith(other, mark)).toBe(viewWith(red, mark));
   });
 
   it('shows where and what a mark stands for, and no more', () => {
@@ -116,9 +152,14 @@ describe('a field of an enemy unit', () => {
             {
               ...red,
               armor: { ...red.armor, head: points },
-              startingArmor: { head: full },
             },
             { 'red-1': contact(detail, true) },
+            GameSide.Player,
+            // A battle state does not say what the armor started with.
+            session.units.map((unit) => ({
+              ...unit,
+              armorByLocation: { head: full },
+            })),
           ),
         ) as { state: { units: Record<string, IUnitGameState> } }
       ).state.units['red-1'].armor.head;

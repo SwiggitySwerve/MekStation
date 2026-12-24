@@ -79,6 +79,7 @@ import type {
   GmCorrectionPreviewHandler,
 } from './NetworkedGameSurface.gmCorrection';
 
+import { knownBoard } from './knownBoard';
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
 import { NetworkedActionBar } from './NetworkedGameSurface.actionbar';
@@ -375,7 +376,17 @@ export function NetworkedGameSurface({
 
   // Project every event in the viewer's server-filtered stream. A gap left
   // by fog of war does not imply a new position for the hidden unit.
-  const hexMapState = useHexMapStateFromEvents(mirrorEvents, Infinity);
+  // With hidden information the events are not the whole battle, so nothing is
+  // folded from them: the server sends what this viewer knows.
+  const known = useMemo(
+    () => knownBoard(mirrorSession, localSide),
+    [mirrorSession, localSide],
+  );
+  const recorded = useHexMapStateFromEvents(
+    known ? NO_EVENTS : mirrorEvents,
+    Infinity,
+  );
+  const hexMapState = known ?? recorded;
   const commandResults = useMemo(
     () => extractPlayerSafeCommandResults(mirrorEvents),
     [mirrorEvents],
@@ -405,10 +416,9 @@ export function NetworkedGameSurface({
   // Keep the seated board mounted through the last volley. A completed
   // game is still available for inspection until the server closes it.
   const completed = mirrorSession?.currentState.status === GameStatus.Completed;
-  // Somebody who watches gets a player's board without the orders. The shared
-  // board hides units by side, so a fogged match keeps the plain watcher's map.
-  const sharedWatcher =
-    spectator && fitViewport && !mirrorSession?.config.fogOfWar;
+  // Somebody who watches gets a player's board without the orders. With hidden
+  // information it holds only what both sides know, as the server composed it.
+  const sharedWatcher = spectator && fitViewport;
   const sharedPlayer =
     alternating &&
     (sharedWatcher || (!spectator && localSide !== null)) &&
@@ -886,6 +896,8 @@ export function NetworkedGameSurface({
     </section>
   );
 }
+
+const NO_EVENTS: readonly IGameEvent[] = [];
 
 const LIVE_CLIENT_LIFECYCLE: IClientLifecycleState = {
   blockedBySequenceCollision: false,

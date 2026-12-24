@@ -34,6 +34,10 @@ import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
+  hiddenInformationOf,
+  hiddenInformationSummary,
+} from '@/utils/gameplay/hiddenInformation';
+import {
   minefieldSettingOf,
   minefieldSummary,
 } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -75,6 +79,7 @@ export default function ChooseMechsPage(): React.ReactElement {
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
+  const hidden = hiddenInformationOf(draft.hiddenInformation ?? '');
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
@@ -147,7 +152,7 @@ export default function ChooseMechsPage(): React.ReactElement {
       const config: IMatchConfig = {
         mapRadius,
         turnLimit,
-        fogOfWar: false,
+        ...hidden,
         ...(optionalRules.length > 0 ? { optionalRules } : {}),
         ...(minefields ? { minefields } : {}),
       };
@@ -205,6 +210,9 @@ export default function ChooseMechsPage(): React.ReactElement {
             `${turnLimit} Turns`,
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
+            ...(hidden.fogOfWar
+              ? [hiddenInformationSummary(hidden) ?? '']
+              : []),
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">

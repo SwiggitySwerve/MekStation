@@ -22,10 +22,11 @@ the id of a unit the audience has never had a contact for.
 - The members of a side share what any of them sees. Sight is the sight of
   the battle rules (`utils/gameplay/visibility.ts`). Wrecks and units that
   left the map see nothing.
-- An enemy unit is first a **contact**: a mark with a place and a facing. It
-  is **identified** (design, size, movement, rough condition in quarters) and
+- An enemy unit is first a **contact**: a place, a facing, how it moved and
+  stands. It is **identified** (design, size, rough condition in quarters) and
   then known **exactly** (the record sheet), one step at each change of phase
-  that begins and ends with the unit in sight. A step once reached is kept.
+  that begins and ends with the unit in sight. A step once reached is kept. The
+  host may set `fogDetail`, the last step a match allows.
 - A unit out of sight keeps the mark where it was last seen, as it was then.
   When that hex comes into sight and the unit is not there, the mark goes.
 - Nothing that happens to a unit out of sight is told: not its moves, its

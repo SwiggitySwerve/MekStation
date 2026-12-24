@@ -6,10 +6,7 @@ import { z } from 'zod';
 
 import type { IHexGrid, IRepresentedMinefieldState } from '@/types/gameplay';
 
-import {
-  OPPONENT_DEPLOY_ROW,
-  PLAYER_DEPLOY_ROW,
-} from '@/utils/gameplay/deployPlacement';
+import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployPlacement';
 
 import { randomMinefields } from './randomMinefields';
 
@@ -85,16 +82,16 @@ export function layMinefields(
   grid: IHexGrid,
   seed: number,
   setting: IMinefieldSetting | null | undefined,
+  deployRow = PLAYER_DEPLOY_ROW,
 ): Record<string, IRepresentedMinefieldState> | undefined {
   if (!setting) return undefined;
   const { radius } = grid.config;
   // A small board deploys on its edge rows.
-  const playerRow = Math.min(PLAYER_DEPLOY_ROW, radius);
-  const opponentRow = Math.max(OPPONENT_DEPLOY_ROW, -radius);
+  const playerRow = Math.min(deployRow, radius);
   const nearDeployment = Array.from(
     grid.hexes.values(),
     ({ coord }) => coord,
-  ).filter(({ r }) => r >= playerRow - 1 || r <= opponentRow + 1);
+  ).filter(({ r }) => r >= playerRow - 1 || r <= 1 - playerRow);
   return randomMinefields(
     grid,
     seed,

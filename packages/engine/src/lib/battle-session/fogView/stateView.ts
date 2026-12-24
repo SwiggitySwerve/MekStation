@@ -1,5 +1,6 @@
 import type {
   IGameConfig,
+  IGameCreatedPayload,
   IGameSession,
   IGameState,
   IGameUnit,
@@ -66,6 +67,8 @@ const CONFIG_KEYS = {
   optionalRules: 'open',
   neuralInterfaceMode: 'open',
   fogOfWar: 'open',
+  fogDetail: 'open',
+  deployRow: 'open',
   environmentalConditions: 'open',
   encounterId: 'open',
   campaignId: 'open',
@@ -75,7 +78,29 @@ const CONFIG_KEYS = {
   seed: 'never',
 } as const satisfies Record<keyof IGameConfig, 'open' | 'never'>;
 
+/** The parts of the opening that travel as they are. */
+const OPENING_KEYS = {
+  replayFidelityVersion: 'open',
+  turnSequence: 'open',
+  directResolution: 'open',
+  hexTerrain: 'open',
+  objectives: 'open',
+  // Rebuilt in the view, for this audience.
+  config: 'cut',
+  units: 'cut',
+  groundObjects: 'cut',
+  minefields: 'cut',
+  c3Network: 'cut',
+  // Both sum up the forces.
+  encounterMeta: 'never',
+  quickMeta: 'never',
+} as const satisfies Record<
+  keyof IGameCreatedPayload,
+  'open' | 'cut' | 'never'
+>;
+
 export interface IFogViewSource {
+  readonly opening: IGameCreatedPayload;
   readonly session: Pick<
     IGameSession,
     'config' | 'createdAt' | 'units' | 'currentState' | 'events'
@@ -95,10 +120,11 @@ export function ownsUnit(
 /** `contact` for a mark of an old place, `null` for a unit with no mark. */
 function unitOnBoard(
   unit: IUnitGameState,
+  entry: IGameUnit | undefined,
   contact: IFogContact | undefined,
 ): IUnitGameState | null {
   if (!contact) return null;
-  if (contact.seen) return seenUnitState(unit, contact.detail);
+  if (contact.seen) return seenUnitState(unit, contact.detail, entry);
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
 
@@ -165,10 +191,13 @@ export function buildFogView(source: IFogViewSource): IFogView {
   const { session, audience, contacts } = source;
   const { currentState: state } = session;
   const own = new Set<string>();
+  const entries = new Map(session.units.map((unit) => [unit.id, unit]));
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
     if (ownsUnit(audience, unit)) own.add(id);
-    const shown = own.has(id) ? unit : unitOnBoard(unit, contacts[id]);
+    const shown = own.has(id)
+      ? unit
+      : unitOnBoard(unit, entries.get(id), contacts[id]);
     if (shown) units[id] = shown;
   }
   const roster: Record<string, IGameUnit> = {};
@@ -186,6 +215,7 @@ export function buildFogView(source: IFogViewSource): IFogView {
   const view: IFogView = {
     config: openEntries(session.config, CONFIG_KEYS),
     createdAt: session.createdAt,
+    opening: openEntries<IFogView['opening']>(source.opening, OPENING_KEYS),
     roster,
     state: {
       ...openEntries(state, STATE_KEYS),

@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IFogFramePayload, IFogView } from '@/types/gameplay/FogView';
 import type {
   IEventMessage,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
+import { applyViewChanges } from '@/lib/battle-session/fogView/viewPatch';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -18,30 +19,19 @@ import {
   GameSide,
   Facing,
   MovementType,
-  type IGameCreatedPayload,
   type IGameEvent,
   type IGameUnit,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   createCriticalHitEvent,
   createCriticalHitResolvedEvent,
 } from '@/utils/gameplay/gameEvents/statusCritical';
-import { deriveState } from '@/utils/gameplay/gameState';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 interface IRecordedSend {
   parsed: IServerMessage;
@@ -155,6 +145,57 @@ function attackResolvedEvent(
   };
 }
 
+/** An event of no unit; a change of phase also grows what is in sight. */
+function phaseChangedEvent(sequence: number): IGameEvent {
+  return {
+    id: `evt-phase-${sequence}`,
+    gameId: 'match-fog-host',
+    sequence,
+    timestamp: '2026-04-30T00:00:00.000Z',
+    type: GameEventType.PhaseChanged,
+    turn: 1,
+    phase: GamePhase.Movement,
+    payload: {
+      fromPhase: GamePhase.Movement,
+      toPhase: GamePhase.WeaponAttack,
+    },
+  } as IGameEvent;
+}
+
+/** The frames a player is sent on replaying from the start. */
+async function replayed(
+  host: ServerMatchHost,
+  playerId: string,
+): Promise<{
+  readonly bytes: string;
+  readonly view: IFogView;
+  readonly events: readonly IGameEvent[];
+}> {
+  const sent: string[] = [];
+  const socket: IMatchSocket = {
+    send: (data: string) => void sent.push(data),
+    close: () => undefined,
+    readyState: 1,
+  };
+  await host.sendReplay(socket, 0, playerId);
+  const frames = sent.flatMap((text) => {
+    const message = JSON.parse(text) as IServerMessage;
+    return message.kind === 'ReplayChunk'
+      ? (message.events as readonly IGameEvent[]).map(
+          (event) => event.payload as unknown as IFogFramePayload,
+        )
+      : [];
+  });
+  return {
+    bytes: sent.join(''),
+    view: frames.reduce<unknown>(
+      (view, frame) => applyViewChanges(view, frame.changes),
+      {},
+    ) as IFogView,
+    events: frames.flatMap((frame) => frame.events as readonly IGameEvent[]),
+  };
+}
+
 async function makeHost(
   fogOfWar: boolean,
   units: readonly IGameUnit[] = [
@@ -211,148 +252,83 @@ async function makeHost(
 }
 
 describe('ServerMatchHost fog-of-war integration', () => {
-  it('filters live Event envelopes per attached player when fog is enabled', async () => {
-    const { host } = await makeHost(true);
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
-    host.attachSocket(hostSock, 'pid_host');
-    host.attachSocket(oppSock, 'pid_opp');
-
-    const event = movementLockedEvent('opp-21', host.highestSeq() + 1);
-    const broadcastEvent = (
-      host as unknown as {
-        broadcastEvent(message: IEventMessage): Promise<void>;
-      }
-    ).broadcastEvent.bind(host);
-    await broadcastEvent({
-      kind: 'Event',
-      matchId: 'match-fog-host',
-      ts: '2026-04-30T00:00:00.000Z',
-      event,
-    });
-
-    expect(hostSock.sent.some((s) => s.parsed.kind === 'Event')).toBe(false);
-    const eventForOpponent = oppSock.sent.find(
-      (s) => s.parsed.kind === 'Event',
-    )?.parsed;
-    expect(eventForOpponent).toBeDefined();
-    if (eventForOpponent?.kind === 'Event') {
-      expect((eventForOpponent.event as IGameEvent).payload).toMatchObject({
-        unitId: 'opp-21',
-      });
-    }
-  });
-
-  it('streams fog-filtered replay slices to reconnecting players', async () => {
-    const { host, store, matchId } = await makeHost(true);
-    const hiddenEvent = movementLockedEvent('opp-21', host.highestSeq() + 1);
-    await store.appendEvent(matchId, hiddenEvent);
-
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
-    await host.sendReplay(hostSock, hiddenEvent.sequence, 'pid_host');
-    await host.sendReplay(oppSock, hiddenEvent.sequence, 'pid_opp');
-
-    const hostChunks = hostSock.sent.filter(
-      (s) => s.parsed.kind === 'ReplayChunk',
-    );
-    const oppChunks = oppSock.sent.filter(
-      (s) => s.parsed.kind === 'ReplayChunk',
-    );
-    expect(hostChunks).toHaveLength(1);
-    expect(oppChunks).toHaveLength(1);
-    if (
-      hostChunks[0].parsed.kind === 'ReplayChunk' &&
-      oppChunks[0].parsed.kind === 'ReplayChunk'
-    ) {
-      expect(hostChunks[0].parsed.events).toEqual([]);
-      expect(oppChunks[0].parsed.events).toHaveLength(1);
-    }
-  });
-
-  it('filters replay movement while a unit leaves LOS and resumes when it re-enters', async () => {
+  it('tells a unit hit from out of sight its own damage and nothing of the shooter', async () => {
     const { host, store, matchId } = await makeHost(true, [
-      makeUnit('player-scout', GameSide.Player),
+      makeUnit('player-gun', GameSide.Player),
       makeUnit('opp-0', GameSide.Opponent),
     ]);
     let sequence = await nextSequence(store, matchId);
-    const movedOut = movementDeclaredEvent('player-scout', sequence++, {
-      q: 20,
-      r: 5,
-    });
-    const hiddenLock = movementLockedEvent('player-scout', sequence++);
-    const movedBack = movementDeclaredEvent('player-scout', sequence++, {
-      q: -2,
-      r: 5,
-    });
-    const visibleLock = movementLockedEvent('player-scout', sequence++);
-    for (const event of [movedOut, hiddenLock, movedBack, visibleLock]) {
+    // The shooter leaves sensor range, and its move is revealed.
+    for (const event of [
+      movementDeclaredEvent('player-gun', sequence++, { q: 20, r: 5 }),
+      movementLockedEvent('player-gun', sequence++),
+      phaseChangedEvent(sequence++),
+    ]) {
+      await store.appendEvent(matchId, event);
+    }
+    const shooterBefore = (await replayed(host, 'pid_host')).events.length;
+    const targetBefore = (await replayed(host, 'pid_opp')).events.length;
+
+    const at = { gameId: matchId, turn: 1, phase: GamePhase.WeaponAttack };
+    const hit = { unitId: 'opp-0', location: 'center_torso' };
+    for (const event of [
+      attackResolvedEvent('player-gun', 'opp-0', sequence++),
+      createCriticalHitEvent({
+        ...at,
+        ...hit,
+        sequence: sequence++,
+        sourceUnitId: 'player-gun',
+        component: 'gyro',
+        count: 1,
+      }),
+      createCriticalHitResolvedEvent(
+        matchId,
+        sequence++,
+        1,
+        GamePhase.WeaponAttack,
+        hit.unitId,
+        hit.location,
+        3,
+        'gyro',
+        'Compact Gyro',
+        'Gyro hit',
+        false,
+      ),
+    ]) {
       await store.appendEvent(matchId, event);
     }
 
-    const oppSock = makeSocket();
-    await host.sendReplay(oppSock, movedOut.sequence, 'pid_opp');
-
-    const chunks = oppSock.sent.filter((s) => s.parsed.kind === 'ReplayChunk');
-    const replayed =
-      chunks[0].parsed.kind === 'ReplayChunk' ? chunks[0].parsed.events : [];
-    expect(replayed.map((event) => (event as IGameEvent).id)).toEqual([
-      visibleLock.id,
+    const target = (await replayed(host, 'pid_opp')).events.slice(targetBefore);
+    expect(target.map((event) => event.type)).toEqual([
+      GameEventType.AttackResolved,
+      GameEventType.CriticalHit,
+      GameEventType.CriticalHitResolved,
     ]);
-  });
-
-  it('redacts ambush attack details for the target while preserving attacker detail', async () => {
-    const playerUnits = Array.from({ length: 22 }, (_, i) =>
-      makeUnit(`player-${i}`, GameSide.Player),
-    );
-    const { host } = await makeHost(true, [
-      ...playerUnits,
-      makeUnit('opp-0', GameSide.Opponent),
-    ]);
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
-    host.attachSocket(hostSock, 'pid_host');
-    host.attachSocket(oppSock, 'pid_opp');
-
-    const event = attackResolvedEvent(
-      'player-21',
-      'opp-0',
-      host.highestSeq() + 1,
-    );
-    const broadcastEvent = (
-      host as unknown as {
-        broadcastEvent(message: IEventMessage): Promise<void>;
-      }
-    ).broadcastEvent.bind(host);
-    await broadcastEvent({
-      kind: 'Event',
-      matchId: 'match-fog-host',
-      ts: '2026-04-30T00:00:00.000Z',
-      event,
+    expect(target[0]!.payload).toEqual({
+      targetId: 'opp-0',
+      roll: 8,
+      hit: true,
+      location: 'center_torso',
+      damage: 5,
+      attackerArc: 'front',
+      rolls: [3, 5, 2, 6],
     });
+    expect(JSON.stringify(target)).not.toContain('player-gun');
 
-    const hostEvent = hostSock.sent.find(
-      (s) => s.parsed.kind === 'Event',
-    )?.parsed;
-    const oppEvent = oppSock.sent.find(
-      (s) => s.parsed.kind === 'Event',
-    )?.parsed;
-    expect(hostEvent).toBeDefined();
-    expect(oppEvent).toBeDefined();
-    if (hostEvent?.kind === 'Event' && oppEvent?.kind === 'Event') {
-      expect((hostEvent.event as IGameEvent).payload).toMatchObject({
-        attackerId: 'player-21',
-        targetId: 'opp-0',
-      });
-      expect((oppEvent.event as IGameEvent).payload).toEqual({
-        targetId: 'opp-0',
-        roll: 8,
-        hit: true,
-        location: 'center_torso',
-        damage: 5,
-        rolls: [3, 5, 2, 6],
-      });
-    }
+    // The shooter keeps its own facts and is told nothing done to the target.
+    const shooter = (await replayed(host, 'pid_host')).events.slice(
+      shooterBefore,
+    );
+    expect(shooter.map((event) => event.type)).toEqual([
+      GameEventType.AttackResolved,
+    ]);
+    expect(shooter[0]!.payload).toMatchObject({
+      attackerId: 'player-gun',
+      weaponId: 'medium-laser-1',
+      heat: 3,
+    });
+    expect(shooter[0]!.payload).not.toHaveProperty('location');
+    expect(shooter[0]!.payload).not.toHaveProperty('damage');
   });
 
   it('bypasses per-player filtering when fog is disabled', async () => {
@@ -408,6 +384,40 @@ afterAll(() => {
   resetNodeCanonicalUnitService();
 });
 
+/**
+ * What a unit brings from an earlier battle of a campaign: one point of
+ * damage everywhere, a used-up shot in each bin and a hit on its gyro. The
+ * opening is refused unless it matches the unit's own construction.
+ */
+function carried(entry: IGameUnit) {
+  const less = (full: Readonly<Record<string, number>> = {}) =>
+    Object.fromEntries(
+      Object.entries(full).map(([place, points]) => [place, points - 1]),
+    );
+  return {
+    pilotWounds: 1,
+    heat: 0,
+    armor: less(entry.armorByLocation),
+    structure: less(entry.structureByLocation),
+    ammo: Object.fromEntries(
+      (entry.ammoConstruction ?? []).map(({ binId, maxRounds }) => [
+        binId,
+        maxRounds - 1,
+      ]),
+    ),
+    criticalHits: [
+      {
+        location: 'center_torso',
+        slotIndex: 3,
+        componentType: 'gyro' as const,
+        componentName: `gyro-of-${entry.id}`,
+        effect: 'Gyro hit',
+        destroyed: false,
+      },
+    ],
+  };
+}
+
 async function catalogHostedBattle() {
   const matchId = 'fog-hidden-construction';
   const now = '2026-12-23T00:00:00.000Z';
@@ -422,7 +432,8 @@ async function catalogHostedBattle() {
     status: 'active',
     createdAt: now,
     updatedAt: now,
-    config: { mapRadius: 8, turnLimit: 5, fogOfWar: true },
+    // On a map this small the sides start in sensor range of each other.
+    config: { mapRadius: 5, turnLimit: 5, fogOfWar: true },
     unitBootstrap: [
       // Compact gyro, small cockpit, 12 double heat sinks.
       { unitId: 'p-prowler', unitRef: 'prowler-pwr-1x', side: 'player' },
@@ -432,217 +443,106 @@ async function catalogHostedBattle() {
   };
   const store = new InMemoryMatchStore({ quiet: true });
   await store.createMatch(meta);
-  const host = ServerMatchHost.create(
-    matchId,
-    store,
-    await buildMatchHostBootstrapFromMeta(meta, { diceSeed: 1 }),
-  );
-  await Promise.resolve();
-  await Promise.resolve();
-  return { host, store, matchId };
-}
-
-/** A bare fold of the log, naming the owners as the server's state does. */
-function ownedState(matchId: string, events: readonly IGameEvent[]) {
-  return {
-    ...deriveState(matchId, events),
-    sideOwners: {
-      [GameSide.Player]: 'pid_host',
-      [GameSide.Opponent]: 'pid_opp',
-    },
-  };
-}
-
-/** The raw frames a player is sent on replaying from the start. */
-async function received(
-  host: ServerMatchHost,
-  playerId: string,
-): Promise<{ bytes: string; created: readonly IGameUnit[] }> {
-  const frames: string[] = [];
-  const socket: IMatchSocket = {
-    send: (data: string) => void frames.push(data),
-    close: () => undefined,
-    readyState: 1,
-  };
-  await host.sendReplay(socket, 0, playerId);
-  const events = frames.flatMap((frame) => {
-    const message = JSON.parse(frame) as IServerMessage;
-    return message.kind === 'ReplayChunk'
-      ? (message.events as readonly IGameEvent[])
-      : [];
+  const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+    diceSeed: 1,
   });
-  const created = events.find((e) => e.type === GameEventType.GameCreated);
-  return {
-    bytes: frames.join(''),
-    created: (created?.payload as IGameCreatedPayload).units,
+  const host = ServerMatchHost.create(matchId, store, {
+    ...bootstrap,
+    gameUnits: bootstrap.gameUnits.map((entry) => ({
+      ...entry,
+      campaignCondition: carried(entry),
+    })),
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  /** One more change of phase with both units in sight. */
+  const nextPhase = async () => {
+    await store.appendEvent(matchId, {
+      ...phaseChangedEvent(await nextSequence(store, matchId)),
+      gameId: matchId,
+    });
   };
+  const catalog = (id: string) =>
+    bootstrap.gameUnits.find((entry) => entry.id === id)!;
+  return { host, nextPhase, catalog };
 }
 
-const unit = (units: readonly IGameUnit[], id: string) =>
-  units.find((candidate) => candidate.id === id) as IGameUnit;
+/** The other side's unit as the device holds it, roster and battle state. */
+const unitOf = (view: IFogView, id: string) => ({
+  roster: view.roster[id]!,
+  state: (view.state.units as Readonly<Record<string, IUnitGameState>>)[id]!,
+});
 
 describe('ServerMatchHost fog-of-war: hidden construction between catalog units', () => {
   it.each([
     ['pid_opp', 'p-prowler', 'o-exter'],
     ['pid_host', 'o-exter', 'p-prowler'],
   ])(
-    '%s is not sent the other unit gyro, cockpit, boosters or heat sinks',
+    '%s is not sent the other unit construction or earlier damage until it knows the unit exactly',
     async (viewer, hidden, own) => {
-      const { host } = await catalogHostedBattle();
-      const { created } = await received(host, viewer);
-      const theirs = JSON.stringify(unit(created, hidden));
-      for (const field of HIDDEN_FIELDS) {
-        expect(theirs).not.toContain(`"${field}"`);
-      }
-      // The unit is still on the map for this viewer.
-      expect(unit(created, hidden)).toMatchObject({
-        unitRef: expect.any(String),
+      const { host, nextPhase, catalog } = await catalogHostedBattle();
+      const secrets = [
+        ...HIDDEN_FIELDS.map((field) => `"${field}"`),
+        '"ammo":{"',
+        `gyro-of-${hidden}`,
+        'campaignCondition',
+      ];
+      const check = async () => {
+        const { view, bytes } = await replayed(host, viewer);
+        const theirs = JSON.stringify(unitOf(view, hidden));
+        for (const secret of secrets) expect(theirs).not.toContain(secret);
+        expect(bytes).not.toContain(`gyro-of-${hidden}`);
+        expect(unitOf(view, own).roster.campaignCondition).toEqual(
+          carried(catalog(own)),
+        );
+        return unitOf(view, hidden);
+      };
+      // A contact: a mark on the map and no more.
+      expect((await check()).roster.unitRef).toBe('');
+      await nextPhase();
+      // Identified: the design is known, the record sheet is not.
+      expect((await check()).roster).toMatchObject({
+        unitRef: catalog(hidden).unitRef,
         tonnage: expect.any(Number),
-        armorByLocation: expect.any(Object),
       });
-      expect(unit(created, own)).toHaveProperty('heatSinks');
+
+      // The same words do arrive with the record sheet.
+      await nextPhase();
+      const exact = unitOf((await replayed(host, viewer)).view, hidden);
+      expect(exact.roster.campaignCondition).toEqual(carried(catalog(hidden)));
     },
   );
 
+  it('shows an identified unit condition in quarters of its armor', async () => {
+    const { host, nextPhase, catalog } = await catalogHostedBattle();
+    await nextPhase();
+    const seen = unitOf((await replayed(host, 'pid_opp')).view, 'p-prowler');
+    // One point of earlier damage still rounds up to the full quarter.
+    expect(seen.state.armor.center_torso).toBe(
+      catalog('p-prowler').armorByLocation!.center_torso,
+    );
+  });
+
   it('sends each owner its own unit complete', async () => {
     const { host } = await catalogHostedBattle();
-    const prowler = unit(
-      (await received(host, 'pid_host')).created,
+    const prowler = unitOf(
+      (await replayed(host, 'pid_host')).view,
       'p-prowler',
     );
-    expect(prowler).toMatchObject({
+    expect(prowler.roster).toMatchObject({
       gyroType: expect.stringMatching(/compact/i),
       cockpitType: expect.stringMatching(/small/i),
       heatSinks: 12,
       heatSinkType: 'double',
     });
-    const exterminator = unit(
-      (await received(host, 'pid_opp')).created,
+    const exterminator = unitOf(
+      (await replayed(host, 'pid_opp')).view,
       'o-exter',
     );
-    expect(exterminator).toMatchObject({
+    expect(exterminator.roster).toMatchObject({
       hasMASC: true,
       hasSupercharger: true,
       heatSinks: 10,
-    });
-  });
-
-  it('folds the redacted opening without the hidden values', async () => {
-    const { host, store, matchId } = await catalogHostedBattle();
-    const events = await store.getEvents(matchId, 0);
-    const state = ownedState(matchId, events);
-    const redacted = filterEventForPlayer(events[0], 'pid_opp', state, {
-      fogOfWar: true,
-    }) as IGameEvent;
-    const prowler = deriveState(matchId, [redacted]).units['p-prowler'];
-    expect(prowler.armor).toEqual(state.units['p-prowler'].armor);
-    expect(prowler.hasMASC).toBe(false);
-  });
-
-  /** A critical hit as the server records it: the actor is the shooter. */
-  function gyroCrit(matchId: string, sequence: number): IGameEvent[] {
-    const at = { gameId: matchId, turn: 1, phase: GamePhase.WeaponAttack };
-    const hit = { unitId: 'p-prowler', location: 'center_torso' };
-    return [
-      createCriticalHitEvent({
-        ...at,
-        ...hit,
-        sequence,
-        sourceUnitId: 'o-exter',
-        component: 'gyro',
-        count: 1,
-      }),
-      createCriticalHitResolvedEvent(
-        matchId,
-        sequence + 1,
-        1,
-        GamePhase.WeaponAttack,
-        hit.unitId,
-        hit.location,
-        3,
-        'gyro',
-        'Compact Gyro',
-        'Gyro hit',
-        false,
-      ),
-    ];
-  }
-
-  it.each([
-    // Who sees whom, then what each player receives of the two events.
-    ['both sides see', () => true, 2, 2],
-    ['the shooter is hidden from the target', () => false, 2, 0],
-  ])(
-    'judges a critical hit by the unit that took it when %s',
-    async (_label, canSeeUnit, ownerCount, shooterCount) => {
-      const { store, matchId } = await catalogHostedBattle();
-      const events = await store.getEvents(matchId, 0);
-      const state = ownedState(matchId, events);
-      const crit = gyroCrit(matchId, events.length);
-      const seenBy = (viewer: string) =>
-        crit.flatMap(
-          (event) =>
-            filterEventForPlayer(event, viewer, state, {
-              fogOfWar: true,
-              canSeeUnit,
-            }) ?? [],
-        );
-      expect(seenBy('pid_host')).toHaveLength(ownerCount);
-      expect(seenBy('pid_opp')).toHaveLength(shooterCount);
-      if (shooterCount === 0) {
-        expect(JSON.stringify(seenBy('pid_host'))).not.toContain('o-exter');
-      }
-    },
-  );
-
-  it('keeps earlier-battle critical hits and ammo counts with the owner', async () => {
-    const { store, matchId } = await catalogHostedBattle();
-    const [created] = await store.getEvents(matchId, 0);
-    const payload = created.payload as IGameCreatedPayload;
-    const condition = {
-      pilotWounds: 1,
-      heat: 0,
-      armor: { center_torso: 3 },
-      structure: { center_torso: 5 },
-      ammo: { 'secret-bin': 4 },
-      criticalHits: [
-        {
-          location: 'center_torso',
-          slotIndex: 3,
-          componentType: 'gyro',
-          componentName: 'Compact Gyro',
-          effect: 'Gyro hit',
-          destroyed: false,
-        },
-      ],
-    };
-    const carried: IGameEvent = {
-      ...created,
-      payload: {
-        ...payload,
-        units: payload.units.map((entry) =>
-          entry.side === GameSide.Player
-            ? { ...entry, campaignCondition: condition }
-            : entry,
-        ),
-      },
-    };
-    const state = ownedState(matchId, [created]);
-    const projected = (viewer: string) =>
-      unit(
-        (
-          filterEventForPlayer(carried, viewer, state, { fogOfWar: true })
-            ?.payload as IGameCreatedPayload
-        ).units,
-        'p-prowler',
-      ).campaignCondition;
-    expect(projected('pid_host')).toEqual(condition);
-    expect(projected('pid_opp')).toEqual({
-      pilotWounds: 1,
-      heat: 0,
-      armor: condition.armor,
-      structure: condition.structure,
-      ammo: {},
     });
   });
 });

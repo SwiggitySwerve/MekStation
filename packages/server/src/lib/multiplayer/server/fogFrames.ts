@@ -1,0 +1,168 @@
+/**
+ * The frames of a match with hidden information. Each side, and the watchers,
+ * have one stream: at most one frame for each recorded event, folded from the
+ * record alone. Live delivery, a reconnect and a restarted server read the
+ * same stream, so they cannot disagree about what somebody was told.
+ * Rules: `lib/battle-session/fogView/FogView.RULES.md`.
+ */
+import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { FogAudience, IFogFramePayload } from '@/types/gameplay/FogView';
+import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+
+import { FogViewFold } from '@/lib/battle-session/fogView/fold';
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
+import {
+  GameEventType,
+  GameSide,
+  type IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
+
+/** `all`: the full record, as in a match without hidden information. */
+export type FogAccess = FogAudience | 'all';
+
+/**
+ * What a member of a match may be sent. Playing outranks every other role: a
+ * game master or host who holds a side knows what that side knows. A host
+ * without a side is the game master. Somebody who plays both sides has both
+ * halves anyway. Seats change hands freely in the lobby, so nobody is shown a
+ * side before the launch.
+ */
+export function fogAccess(
+  meta: Pick<
+    IMatchMeta,
+    'config' | 'hostPlayerId' | 'seats' | 'sideAssignments' | 'status'
+  >,
+  viewer: Pick<IAuthorizedViewer, 'principalId' | 'role'>,
+): FogAccess {
+  if (meta.config.fogOfWar !== true) return 'all';
+  const isMaster =
+    viewer.role === 'gm' || viewer.principalId === meta.hostPlayerId;
+  const outside = isMaster ? 'all' : 'watcher';
+  if (isSpectatorPlayer(meta.seats ?? [], viewer.principalId)) return outside;
+  const [side, ...others] = new Set(
+    meta.sideAssignments
+      .filter(({ playerId }) => playerId === viewer.principalId)
+      .map((assignment) => assignment.side),
+  );
+  if (side === undefined) return outside;
+  if (others.length > 0) return 'all';
+  if (meta.status === 'lobby') return 'watcher';
+  return side === 'player' ? GameSide.Player : GameSide.Opponent;
+}
+
+interface IStream {
+  readonly fold: FogViewFold;
+  readonly frames: IGameEvent[];
+  /** How many recorded events the frames cover. */
+  folded: number;
+}
+
+/** After this event nothing is hidden any more. */
+const isEnd = (event: IGameEvent): boolean =>
+  event.type === GameEventType.GameEnded;
+
+export class FogFrames {
+  private readonly log: IGameEvent[] = [];
+  private readonly streams = new Map<FogAudience, IStream>();
+  private ended: number | null = null;
+  private reading: Promise<unknown> = Promise.resolve();
+
+  public constructor(
+    private readonly match: {
+      readonly matchId: string;
+      readonly grid: () => IHexGrid | undefined;
+      /** The served record from a sequence on, in order. */
+      readonly read: (from: number) => Promise<readonly IGameEvent[]>;
+    },
+  ) {}
+
+  /** Another history is served, so every stream starts again. */
+  public reset(): void {
+    this.log.length = 0;
+    this.streams.clear();
+    this.ended = null;
+  }
+
+  /**
+   * The frames of `audience` for the recorded events from `from` on. Each
+   * carries the sequence of its recorded event for the delivery cursors; the
+   * publication boundary takes that number off.
+   */
+  public async since(
+    audience: FogAudience,
+    from: number,
+  ): Promise<readonly IGameEvent[]> {
+    await this.readOn();
+    return this.stream(audience).filter(({ sequence }) => sequence >= from);
+  }
+
+  /** The frame for one recorded event, or null if it tells nothing. */
+  public async at(
+    audience: FogAudience,
+    sequence: number,
+  ): Promise<IGameEvent | null> {
+    if ((this.log.at(-1)?.sequence ?? -1) < sequence) await this.readOn();
+    const frames = this.stream(audience);
+    return frames.findLast((frame) => frame.sequence === sequence) ?? null;
+  }
+
+  /** One read at a time: two at once would log the same events twice. */
+  private async readOn(): Promise<void> {
+    const read = this.reading.then(async () => {
+      const next = (this.log.at(-1)?.sequence ?? -1) + 1;
+      for (const event of await this.match.read(next))
+        if (event.sequence >= next) this.log.push(event);
+    });
+    this.reading = read.catch(() => undefined);
+    await read;
+  }
+
+  private stream(audience: FogAudience): readonly IGameEvent[] {
+    let stream = this.streams.get(audience);
+    if (!stream) {
+      const grid = this.match.grid();
+      const fold = new FogViewFold({
+        gameId: this.match.matchId,
+        audience,
+        ...(grid ? { grid } : {}),
+      });
+      stream = { fold, frames: [], folded: 0 };
+      this.streams.set(audience, stream);
+    }
+    for (const event of this.log.slice(stream.folded)) {
+      stream.folded += 1;
+      const frame = this.frameOf(stream, event);
+      if (frame) stream.frames.push(frame);
+    }
+    return stream.frames;
+  }
+
+  private frameOf(stream: IStream, event: IGameEvent): IGameEvent | null {
+    // The battle is over and its record was sent: the rest is open.
+    if (this.ended !== null && event.sequence > this.ended) return event;
+    const shown = stream.fold.next(event);
+    if (isEnd(event)) this.ended = event.sequence;
+    else if (!shown) return null;
+    const payload: IFogFramePayload = {
+      changes: shown?.changes ?? [],
+      events: shown?.events ?? [],
+      ...(isEnd(event)
+        ? { record: this.log.filter((e) => e.sequence <= event.sequence) }
+        : {}),
+    };
+    const { gameId, sequence, timestamp, turn, phase } = event;
+    // The id counts this stream's frames, not the recorded events.
+    return {
+      id: `${gameId}:view:${stream.frames.length}`,
+      gameId,
+      sequence,
+      timestamp,
+      type: FOG_FRAME_TYPE,
+      turn,
+      phase,
+      payload,
+    } as unknown as IGameEvent;
+  }
+}

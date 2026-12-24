@@ -25,6 +25,25 @@ const STATE_FIELDS = {
   boardId: 'contact',
   unitHeight: 'contact',
   lamAirMekAltitude: 'contact',
+  // How it stands and moved, as anybody who sees it can tell. A shot at it
+  // depends on these, so the shooter must know them.
+  movementThisTurn: 'contact',
+  hexesMovedThisTurn: 'contact',
+  movedBackwardThisTurn: 'contact',
+  sprintedThisTurn: 'contact',
+  skiddedThisTurn: 'contact',
+  isEvading: 'contact',
+  evasionBonus: 'contact',
+  prone: 'contact',
+  isStuck: 'contact',
+  hullDown: 'contact',
+  isBracing: 'contact',
+  isDodging: 'contact',
+  shutdown: 'contact',
+  infernoBurning: 'contact',
+  isIlluminated: 'contact',
+  torsoTwist: 'contact',
+  secondaryFacing: 'contact',
   controllerPlayerId: 'never',
 
   // What anybody sees of a unit they have recognised.
@@ -34,25 +53,8 @@ const STATE_FIELDS = {
   isTripod: 'identified',
   armsFlipped: 'identified',
   conversionMode: 'identified',
-  secondaryFacing: 'identified',
   mountFacings: 'identified',
   frontTurretOffset: 'identified',
-  torsoTwist: 'identified',
-  movementThisTurn: 'identified',
-  hexesMovedThisTurn: 'identified',
-  movedBackwardThisTurn: 'identified',
-  sprintedThisTurn: 'identified',
-  skiddedThisTurn: 'identified',
-  isEvading: 'identified',
-  evasionBonus: 'identified',
-  prone: 'identified',
-  isStuck: 'identified',
-  hullDown: 'identified',
-  isBracing: 'identified',
-  isDodging: 'identified',
-  shutdown: 'identified',
-  infernoBurning: 'identified',
-  isIlluminated: 'identified',
   destroyedLocations: 'identified',
   destructionCause: 'identified',
   isSwarming: 'identified',
@@ -81,11 +83,12 @@ const STATE_FIELDS = {
   // Rough until exact: see `roughCondition`.
   armor: 'identified',
   structure: 'identified',
+  // The design says what it starts with.
+  startingArmor: 'identified',
+  startingInternalStructure: 'identified',
 
   // The record sheet.
   combatState: 'exact',
-  startingArmor: 'exact',
-  startingInternalStructure: 'exact',
   heat: 'exact',
   externalHeatThisTurn: 'exact',
   pendingExternalHeat: 'exact',
@@ -297,11 +300,23 @@ function blankState(
   };
 }
 
-/** An enemy unit in sight, at the step the audience has reached. */
+/**
+ * An enemy unit in sight, at the step the audience has reached. `entry` is
+ * its roster entry: most states do not carry the armor they started with.
+ */
 export function seenUnitState(
-  unit: IUnitGameState,
+  state: IUnitGameState,
   detail: FogDetail,
+  entry: IGameUnit | undefined,
 ): IUnitGameState {
+  const startingArmor = state.startingArmor ?? entry?.armorByLocation;
+  const startingInternalStructure =
+    state.startingInternalStructure ?? entry?.structureByLocation;
+  const unit = {
+    ...state,
+    ...(startingArmor ? { startingArmor } : {}),
+    ...(startingInternalStructure ? { startingInternalStructure } : {}),
+  };
   const fields: Readonly<Record<string, Shown | undefined>> = STATE_FIELDS;
   const shown = {
     ...blankState(unit),
@@ -310,8 +325,8 @@ export function seenUnitState(
   if (detail !== 'identified') return shown;
   return {
     ...shown,
-    armor: roughCondition(unit.armor, unit.startingArmor),
-    structure: roughCondition(unit.structure, unit.startingInternalStructure),
+    armor: roughCondition(unit.armor, startingArmor),
+    structure: roughCondition(unit.structure, startingInternalStructure),
   };
 }
 

@@ -1,5 +1,5 @@
 import type { IUnitGameState } from '@/types/gameplay';
-import type { IFogContact } from '@/types/gameplay/FogView';
+import type { FogDetail, IFogContact } from '@/types/gameplay/FogView';
 
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -30,6 +30,7 @@ function look(
   blue: Placed,
   red: Placed,
   type: GameEventType = GameEventType.MovementLocked,
+  most?: FogDetail,
 ): FogKnowledge {
   const units = {
     'blue-1': { ...battle.units['blue-1'], ...blue },
@@ -39,6 +40,7 @@ function look(
     before,
     { ...fogBattle()[5], type } as never,
     buildVisibilityState({ ...battle, units }, { grid: GRID }),
+    most,
   );
 }
 
@@ -69,6 +71,22 @@ describe('what a side knows of an enemy unit', () => {
     known = look(known, { position: TOP }, { position: NORTH }, phase);
     expect(seenByBlue(known)?.detail).toBe('exact');
   });
+
+  it.each(['contact', 'identified', 'exact'] as const)(
+    'never grows past %s when the match stops there',
+    (most) => {
+      let known = met;
+      for (let step = 0; step < 4; step += 1)
+        known = look(
+          known,
+          { position: TOP },
+          { position: NORTH },
+          GameEventType.PhaseChanged,
+          most,
+        );
+      expect(seenByBlue(known)?.detail).toBe(most);
+    },
+  );
 
   it('keeps the last seen place, whatever the unit does since', () => {
     const lost = look(met, { position: SOUTH }, { position: NORTH });

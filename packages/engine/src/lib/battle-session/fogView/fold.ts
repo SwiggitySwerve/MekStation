@@ -102,6 +102,7 @@ export class FogViewFold {
       this.knowledge,
       event,
       this.visibility(this.opening),
+      this.opening.config.fogDetail,
     );
     const source = this.source(this.opening);
     const view = buildFogView(source);
@@ -191,9 +192,11 @@ export class FogViewFold {
     return this.opening?.units ?? [];
   }
 
-  private source({ config }: IGameCreatedPayload): IFogViewSource {
+  private source(opening: IGameCreatedPayload): IFogViewSource {
     const { audience } = this.options;
+    const { config } = opening;
     return {
+      opening,
       session: {
         config,
         createdAt: this.createdAt,
