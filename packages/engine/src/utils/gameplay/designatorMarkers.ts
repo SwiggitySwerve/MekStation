@@ -246,6 +246,31 @@ export function nemesisInterceptors(
     .map(([id]) => id);
 }
 
+/**
+ * The shots a Nemesis pod drew, rolled in order (MissileWeaponHandler.java:
+ * 704-745): the first that hits takes the missiles. A unit already destroyed is
+ * passed over. `miss` records each shot that fails; the missiles fly on.
+ */
+export function firstNemesisHit<
+  S extends { readonly targetId: string; readonly toHitNumber: number },
+  R extends { readonly total: number },
+>(
+  shots: readonly S[],
+  turn: {
+    readonly destroyed: (targetId: string) => boolean;
+    readonly roll: () => R;
+    readonly miss: (shot: S, thrown: R) => void;
+  },
+): { readonly shot: S; readonly thrown: R } | undefined {
+  for (const shot of shots) {
+    if (turn.destroyed(shot.targetId)) continue;
+    const thrown = turn.roll();
+    if (thrown.total >= shot.toHitNumber) return { shot, thrown };
+    turn.miss(shot, thrown);
+  }
+  return undefined;
+}
+
 export interface IDesignatorHit {
   readonly attackerId: string;
   readonly targetId: string;

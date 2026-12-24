@@ -75,11 +75,6 @@ import {
   isUnavailableWeaponAttackTarget,
   weaponAttackRangeInvalidReason,
 } from './weaponAttackContext';
-import { findINarcNemesisRedirectTarget } from './weaponAttackDesignatorMarkers';
-import {
-  getSelectedFiringMode,
-  selectedAmmoWeaponType,
-} from './weaponAttackFiringModes';
 import { evaluateRunnerShotSight } from './weaponAttackLineOfSight';
 
 type RunnerMountPreShotLegalityResult =
@@ -411,24 +406,6 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       fireMode,
       attacker.ammoState,
     );
-    const selectedModeId = attackEvent.payload.weaponModes?.[weaponId];
-    const selectedMode = getSelectedFiringMode(baseWeapon, selectedModeId);
-    const ammoWeaponType = selectedAmmoWeaponType(baseWeapon, selectedMode);
-    const resolvedTargetId =
-      findINarcNemesisRedirectTarget({
-        currentState,
-        attackerId: unitId,
-        targetId: initialTargetId,
-        weapon: baseWeapon,
-        selectedMode,
-        ammoWeaponType,
-      }) ?? initialTargetId;
-    const resolvedTarget = currentState.units[resolvedTargetId];
-    if (!resolvedTarget || isUnavailableWeaponAttackTarget(resolvedTarget)) {
-      seenDeclaredWeaponIds.add(weaponId);
-      continue;
-    }
-
     const preShot = evaluateRunnerMountPreShotLegality({
       currentState,
       manifestsByUnit: options.manifestsByUnit,
@@ -436,7 +413,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       unitId,
       weaponId,
       attackerNow: attacker,
-      targetNow: resolvedTarget,
+      targetNow: initialTarget,
       baseWeapon,
       weaponRoster,
       fireMode,
@@ -455,13 +432,13 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       weaponName: baseWeapon.name,
       location: baseWeapon.location ?? attacker.weaponLocationById?.[weaponId],
       fireMode,
-      targetId: resolvedTargetId,
+      targetId: initialTargetId,
       attackerPosition: attacker.position,
-      targetPosition: resolvedTarget.position,
+      targetPosition: initialTarget.position,
       optionalRules,
     });
     if (sight.permitted) {
-      eligibleTargetIds.push(resolvedTargetId);
+      eligibleTargetIds.push(initialTargetId);
     }
   }
   return eligibleTargetIds;

@@ -21,6 +21,7 @@ import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
 import { findBoundIndirectSpotter } from './attackResolutionLifecycle';
 import {
   designatorMarkerPayload,
+  firstNemesisHit,
   isTagDesignatorWeapon,
   podAttachLocation,
 } from './designatorMarkers';
@@ -174,43 +175,42 @@ export function rollNemesisShots(
   };
 } {
   let current = session;
-  for (const shot of weapon.nemesisShots ?? []) {
-    const { targetId, toHitNumber } = shot;
-    const { units } = current.currentState;
-    const target = units[targetId];
-    if (!target || target.destroyed) continue;
-    const thrown = roll();
-    if (thrown.total >= toHitNumber) {
-      return {
-        session: current,
-        taken: { ...shot, roll: thrown },
-      };
-    }
-    current = appendEvent(
-      current,
-      createAttackResolvedEvent(
-        current.id,
-        current.events.length,
-        current.currentState.turn,
-        attackerId,
-        targetId,
-        weapon.weaponId,
-        thrown.total,
-        toHitNumber,
-        false,
-        undefined,
-        undefined,
-        0,
-        firingArcToString(
-          calculateFiringArc(
-            entryAt(units, attackerId).position,
-            target.position,
-            target.facing,
+  const hit = firstNemesisHit(weapon.nemesisShots ?? [], {
+    destroyed: (targetId) =>
+      current.currentState.units[targetId]?.destroyed !== false,
+    roll,
+    miss: ({ targetId, toHitNumber }, thrown) => {
+      const { units } = current.currentState;
+      const target = entryAt(units, targetId);
+      current = appendEvent(
+        current,
+        createAttackResolvedEvent(
+          current.id,
+          current.events.length,
+          current.currentState.turn,
+          attackerId,
+          targetId,
+          weapon.weaponId,
+          thrown.total,
+          toHitNumber,
+          false,
+          undefined,
+          undefined,
+          0,
+          firingArcToString(
+            calculateFiringArc(
+              entryAt(units, attackerId).position,
+              target.position,
+              target.facing,
+            ),
           ),
+          ammoBinId,
         ),
-        ammoBinId,
-      ),
-    );
-  }
-  return { session: current };
+      );
+    },
+  });
+  return {
+    session: current,
+    ...(hit && { taken: { ...hit.shot, roll: hit.thrown } }),
+  };
 }

@@ -17,6 +17,7 @@ import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocann
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
+import { firstNemesisHit } from '@/utils/gameplay/designatorMarkers';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
@@ -34,7 +35,11 @@ import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 
 import { applyRunnerCombatLog } from './runnerUnitFall';
-import { type createD6Roller, createGameEvent } from './utils';
+import {
+  appendAttackResolvedEvent,
+  type createD6Roller,
+  createGameEvent,
+} from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import {
   appendWeaponAttackInvalidEvent,
@@ -97,6 +102,8 @@ export interface IDeclaredWeaponShot {
   readonly distance: number;
   /** Rolled early, when anti-missile systems had to choose (assignRunnerAMS). */
   readonly attackRoll?: number;
+  /** The same fire at units whose Nemesis pod may take it first, in order. */
+  readonly nemesisShots?: readonly IDeclaredWeaponShot[];
 }
 
 /** Whether a round is left for the shot; the log says so when none is. */
@@ -244,6 +251,46 @@ function resolveShotOnBoard(
     weaponsByUnit,
   } = shot;
   if (!hasRoundFor(state, shot)) return state;
+  // A Nemesis pod may take the missiles before they reach their target.
+  const taken = firstNemesisHit(
+    (shot.nemesisShots ?? []).map((own) => ({
+      own,
+      targetId: own.targetId,
+      toHitNumber: own.declaredAttack.toHitNumber,
+    })),
+    {
+      destroyed: (id) => state.units[id]?.destroyed !== false,
+      roll: () =>
+        rollSkillDice(
+          d6Roller,
+          hasGunneryAptitude(entryAt(state.units, unitId).abilities),
+        ),
+      miss: ({ own, targetId: missed, toHitNumber }, thrown) =>
+        appendAttackResolvedEvent({
+          events,
+          gameId,
+          turn: state.turn,
+          payload: {
+            attackerId: unitId,
+            targetId: missed,
+            weaponId,
+            roll: thrown.total,
+            toHitNumber,
+            hit: false,
+            damage: 0,
+            heat: 0,
+            attackerArc: own.firingArc,
+          },
+          actorId: unitId,
+        }),
+    },
+  );
+  if (taken) {
+    return resolveShotOnBoard(state, {
+      ...taken.shot.own,
+      attackRoll: taken.thrown.total,
+    });
+  }
   let currentState = state;
   const attackerBefore = entryAt(currentState.units, unitId);
   const targetBefore = entryAt(currentState.units, targetId);
