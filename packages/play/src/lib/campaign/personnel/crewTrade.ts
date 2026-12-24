@@ -83,6 +83,31 @@ export function hasCrewTrade(person: Trades, trade: Role | undefined): boolean {
   );
 }
 
+/**
+ * Campaigns made before trades were checked called every crew a "Pilot". Such
+ * a person gets the trade of the seat they hold when neither role fits it.
+ * A seat stands for the whole crew, so this is the trade of its first member.
+ * The same list comes back when nobody changes.
+ */
+export function withSeatTrades<
+  U extends { readonly unitId: string; readonly pilotId?: string },
+  P extends Trades & { readonly pilotId: string },
+>(
+  units: readonly U[],
+  pilots: readonly P[],
+  tradeOf: (unit: U) => Role | undefined,
+): readonly P[] {
+  const next = pilots.map((pilot) => {
+    if (primaryTrade(pilot) !== Role.PILOT) return pilot;
+    const unit = units.find((entry) => entry.pilotId === pilot.pilotId);
+    const trade = unit && tradeOf(unit);
+    return trade && !hasCrewTrade(pilot, trade)
+      ? { ...pilot, primaryRole: trade }
+      : pilot;
+  });
+  return next.some((pilot, index) => pilot !== pilots[index]) ? next : pilots;
+}
+
 /** Why the person cannot take the unit, or null when their trade fits. */
 export function crewTradeRefusal(
   person: Trades & { readonly pilotName: string },
