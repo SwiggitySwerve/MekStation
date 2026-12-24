@@ -1,0 +1,134 @@
+/**
+ * The end of movement for a unit that keeps no heat and stands in a fire. The
+ * one owner for a player's battle and the simulator. Rules and limits:
+ * hexFire.RULES.md. MegaMek 48fcb2f64a1b.
+ */
+import type {
+  IGameCreatedPayload,
+  IGameUnit,
+  IHexGrid,
+  IUnitGameState,
+  UnitDestroyedCause,
+} from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { GameEventType } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import type { D6Roller } from './diceTypes';
+import type { INativeHitEventWriter } from './nativeAttackHitEvents';
+
+import { appendEvent } from './gameSessionEvents';
+import {
+  emitLocationDamage,
+  mapVehicleDestructionCause,
+} from './gameSessionVehicleAttackResolution';
+import { resolveVehicleCriticalRoll } from './gameSessionVehicleCriticalResolution';
+import { firesCanStart, isBurning } from './hexFire';
+import { buildNativeDamageBatch } from './nativeAttackHitEvents';
+import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
+import { getUnitLifecycle } from './unitOperability';
+
+/** The 2d6 a unit needs to come through a fire unharmed. */
+const SAFE_FROM_FIRE = 8;
+
+function canBurn(unit: IUnitGameState): boolean {
+  if (unit.isAirborne || getUnitLifecycle(unit).standing.kind !== 'onField')
+    return false;
+  const combat = unit.combatState;
+  if (combat?.kind === 'squad')
+    return !combat.state.fireResistant && !combat.state.swarmingUnitId;
+  if (combat?.kind === 'platoon') return true;
+  return (
+    combat?.kind === 'vehicle' &&
+    !(
+      combat.state.motionType === GroundMotionType.VTOL &&
+      (combat.state.altitude ?? 0) > 1
+    )
+  );
+}
+
+/** A critical on the front at -2, none of it for a support vehicle. */
+function burnVehicle(
+  unit: IUnitGameState,
+  definition: IGameUnit | undefined,
+  d6Roller: D6Roller,
+  output: INativeHitEventWriter,
+): UnitDestroyedCause | undefined {
+  if (unit.combatState?.kind !== 'vehicle') return undefined;
+  const unitType = definition?.unitType ?? unit.unitType;
+  const { vehicle } = resolveVehicleCriticalRoll(
+    {
+      output,
+      targetDefinition: definition,
+      targetId: unit.id,
+      location: VehicleLocation.FRONT,
+      targetState: unit,
+      d6Roller,
+      emitDamage: (damaged) =>
+        emitLocationDamage(
+          { attackerId: unit.id, targetId: unit.id },
+          [damaged],
+          output,
+        ),
+    },
+    unit.combatState.state,
+    unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2,
+  );
+  return vehicle.destroyed
+    ? mapVehicleDestructionCause(vehicle.destructionCause)
+    : undefined;
+}
+
+/**
+ * Each vehicle and infantry unit in a burning hex rolls 2d6 (`checkForFlaming-
+ * Damage`, `doFlamingDamage`, TWGameManager.java:17570-17690, :17950-17973). On
+ * less than 8 a vehicle takes a critical and an infantry unit burns up.
+ */
+export function burnUnitsInFire<Log extends ICombatLog>(
+  log: Log,
+  d6: D6Roller,
+  grid: IHexGrid | undefined,
+): Log {
+  if (!firesCanStart(log.config.optionalRules)) return log;
+  const board = effectiveSessionGrid(log, grid);
+  const created = log.events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  )?.payload as IGameCreatedPayload | undefined;
+  let next = log;
+  for (const id of Object.keys(log.currentState.units)) {
+    const unit = next.currentState.units[id];
+    if (
+      !unit ||
+      !canBurn(unit) ||
+      !isBurning(terrainFeaturesAt(board, unit.position)) ||
+      d6() + d6() >= SAFE_FROM_FIRE
+    )
+      continue;
+    const { turn, phase } = next.currentState;
+    next = buildNativeDamageBatch(
+      {
+        gameId: next.id,
+        turn,
+        phase,
+        history: next.events,
+        targetId: id,
+        attackerId: id,
+      },
+      (output) =>
+        unit.combatState?.kind === 'vehicle'
+          ? burnVehicle(
+              unit,
+              created?.units.find((each) => each.id === id),
+              d6,
+              output,
+            )
+          : 'fire',
+    )
+      .map((event) => ({ ...event, phase }))
+      .reduce(appendEvent, next);
+  }
+  return next;
+}

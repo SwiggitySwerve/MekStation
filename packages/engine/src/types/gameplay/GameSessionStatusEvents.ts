@@ -624,10 +624,14 @@ export interface ITerrainChangedPayload {
   readonly reason:
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
-    | 'weapons_fire';
+    | 'weapons_fire'
+    | 'fire'
+    | 'smoke';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
+  /** Where the wind blows, rolled for the battle's first fire. */
+  readonly windDirection?: Facing;
 }
 
 export interface IMinefieldChangedPayload {

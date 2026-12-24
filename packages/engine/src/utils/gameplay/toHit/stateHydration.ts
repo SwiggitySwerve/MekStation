@@ -216,6 +216,10 @@ export function buildWeaponAttackTargetToHitState(
     abilities: unit.abilities,
     ...(unit.combatState?.kind === 'platoon' &&
       unit.combatState.state.legMasc && { legMasc: true }),
+    ...(unit.combatState?.kind === 'platoon' &&
+      unit.combatState.state.mountSizeToHit && {
+        mountSizeToHit: unit.combatState.state.mountSizeToHit,
+      }),
     isDodging: unit.isDodging,
     isEvading: unit.isEvading,
     evasionBonus: unit.evasionBonus,

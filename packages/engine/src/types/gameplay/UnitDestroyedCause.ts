@@ -7,6 +7,7 @@ export const UNIT_DESTROYED_CAUSES = [
   'impossible_displacement',
   'ct_destroyed',
   'head_destroyed',
+  'fire',
 ] as const;
 
 export type UnitDestroyedCause = (typeof UNIT_DESTROYED_CAUSES)[number];

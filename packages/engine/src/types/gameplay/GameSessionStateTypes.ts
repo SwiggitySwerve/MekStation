@@ -950,7 +950,9 @@ export interface IGameTerrainOverride {
   readonly reason?:
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
-    | 'weapons_fire';
+    | 'weapons_fire'
+    | 'fire'
+    | 'smoke';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -1038,6 +1040,8 @@ export interface IGameState {
   readonly c3State?: IC3NetworkState;
   /** Event-sourced terrain mutations keyed by canonical `"q,r"` hex. */
   readonly terrainOverrides?: Record<string, IGameTerrainOverride>;
+  /** Where the wind blows, once a fire has burned. */
+  readonly windDirection?: Facing;
   /** Represented battle-wide minefield damage keyed by canonical `"q,r"` hex. */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
   /** Represented carryable ground objects keyed by object id. */

@@ -541,6 +541,7 @@ export interface IGameUnit {
       readonly flat: number;
     };
     readonly jumpsOnBooster?: true;
+    readonly fireResistant?: true;
     readonly motion?: 'vtol' | 'umu';
   };
   readonly vehicleInit?: {
