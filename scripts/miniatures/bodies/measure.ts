@@ -48,14 +48,14 @@ export function bounds(mesh: Mesh): IBounds {
   return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
 }
 
-interface IWelded {
+export interface IWelded {
   readonly points: readonly Vec3[];
   /** Three for each triangle of the mesh. */
   readonly indices: readonly number[];
 }
 
 /** The triangle soup with one vertex for each stored place. */
-function weld(mesh: Mesh): IWelded {
+export function weldCorners(mesh: Mesh): IWelded {
   const ids = new Map<string, number>();
   const points: Vec3[] = [];
   const indices = mesh.flatMap((t) =>
@@ -76,7 +76,7 @@ function weld(mesh: Mesh): IWelded {
 /** Triangles that share vertices, one shell each, the shell with the most
  * triangles first. The gallery's source reader owns connectivity. */
 export function shells(mesh: Mesh): IShell[] {
-  const { points, indices } = weld(mesh);
+  const { points, indices } = weldCorners(mesh);
   return enumerateShells(
     Float32Array.from(points.flat()),
     Uint32Array.from(indices),
@@ -100,7 +100,7 @@ export function check(mesh: Mesh): IMeshCheck {
     (sum, [a, b, c]) => sum + dot(a, cross(b, c)) / 6,
     0,
   );
-  const open = edgesOf(weld(mesh), mesh.keys()).filter(
+  const open = edgesOf(weldCorners(mesh), mesh.keys()).filter(
     ({ balance }) => balance !== 0,
   ).length;
   return { open, volume, triangles: mesh.length };
@@ -127,7 +127,8 @@ const SPECK = { area: 0.25, share: 0.01 };
 const SPOTS = { patch: 20, area: 0.025 };
 
 /** Twice the area of a triangle along the way it faces. */
-const facing = ([a, b, c]: Mesh[number]): Vec3 => cross(sub(b, a), sub(c, a));
+export const areaVector = ([a, b, c]: Mesh[number]): Vec3 =>
+  cross(sub(b, a), sub(c, a));
 
 /** How often a closed mesh lies round a point: 1 in a solid, 0 outside and in
  * a hollow, below 0 where it is inside out. Counts the triangles that a ray along
@@ -167,7 +168,7 @@ export function windingAt(mesh: Mesh): (p: Vec3) => number {
       const [a, b, c] = t;
       const round = turn(a, b, y, z) + turn(b, c, y, z) + turn(c, a, y, z);
       if (round === 0) continue;
-      const out = facing(t);
+      const out = areaVector(t);
       // The triangle lies further along the ray than the point. One seen edge on
       // has no such side; rounding can still have counted it, and its neighbours
       // then count on it.
@@ -181,7 +182,7 @@ export function windingAt(mesh: Mesh): (p: Vec3) => number {
 /** The triangles of a mesh by patch: those joined over edges that only two of
  * them use. Solids that share a corner, an edge or a face have their own. */
 function patches(mesh: Mesh): Mesh[] {
-  const pairs = edgesOf(weld(mesh), mesh.keys())
+  const pairs = edgesOf(weldCorners(mesh), mesh.keys())
     .map(({ faces }) => faces)
     .filter((faces) => faces.length === 2);
   const root = connectedVertices(
@@ -198,8 +199,8 @@ function patches(mesh: Mesh): Mesh[] {
   return [...groups.values()];
 }
 
-const areaOf = (mesh: Mesh): number =>
-  mesh.reduce((sum, t) => sum + Math.hypot(...facing(t)) / 2, 0);
+export const areaOf = (mesh: Mesh): number =>
+  mesh.reduce((sum, t) => sum + Math.hypot(...areaVector(t)) / 2, 0);
 
 /** Counts the places that `hit`, of `count` a hair in front of a patch, spread
  * evenly over its area. */
@@ -213,7 +214,7 @@ function countInFront(
   let spot = 0;
   let passed = 0;
   for (const t of patch) {
-    const out = facing(t);
+    const out = areaVector(t);
     const size = Math.hypot(...out);
     passed += size / 2;
     for (; size > 0 && (spot + 0.5) * each < passed; spot++) {

@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import {
   brokenParts,
   buildBody,
+  fromPrint,
   repeatedParts,
   type IBodyEntry,
 } from '../bodies/build';
@@ -28,8 +29,8 @@ import {
 } from '../bodies/mesh';
 import { box } from '../bodies/shapes';
 import { hull, place } from '../bodies/solids';
-import { encodeStl, readTriangles } from '../bodies/stlFile';
-import { cube } from './bodyShapes.test-support';
+import { encodeStl } from '../bodies/stlFile';
+import { cube, separateWeapons } from './bodyShapes.test-support';
 
 /** Four triangles that double one square, each side along its own diagonal. */
 const sheet = (): Mesh =>
@@ -309,7 +310,9 @@ describe('the assembled body', () => {
     expect(() => buildParts([arm, gun])).toThrow(
       'Weapons share a corner with another part: WEAPON-gun.',
     );
+    expect(separateWeapons([arm, gun])).toEqual([]);
     const sunk = { name: 'WEAPON-gun', mesh: box(1, 9, 9, 14, 1, 99) };
+    expect(separateWeapons([arm, sunk])).toEqual(['WEAPON-gun']);
     expect(JSON.parse(buildParts([arm, sunk]))).toMatchObject({
       triangles: arm.mesh.length + sunk.mesh.length,
     });
@@ -402,14 +405,9 @@ it('says where a gap in a print has to be closed', () => {
 
 describe('a body built from a downloaded print', () => {
   const print = encodeStl(tall());
-  const make = jest.fn((files: ReadonlyMap<string, string>) => [
-    {
-      name: 'copy',
-      mesh: readTriangles(readFileSync(files.get(print.sha256)!)),
-    },
-  ]);
+  const make = jest.fn((mesh: Mesh) => [{ name: 'copy', mesh }]);
   const bodies: Record<string, IBodyEntry> = {
-    copy: { inputs: [{ original: 'cube.stl', sha256: print.sha256 }], make },
+    copy: fromPrint({ original: 'cube.stl', sha256: print.sha256 }, make),
     own: { make: () => [{ name: 'own', mesh: tall() }] },
   };
   const build = (...sources: string[]): string =>

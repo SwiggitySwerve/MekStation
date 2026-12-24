@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 
 import { hash } from '../preview';
 import { readStl } from '../stl';
-import { stored, weldKey, type Mesh, type Vec3 } from './mesh';
+import { fromIndexed, stored, weldKey, type Mesh } from './mesh';
 
 export interface IStlFile {
   readonly bytes: Buffer;
@@ -41,16 +41,5 @@ export function encodeStl(mesh: Mesh): IStlFile {
 }
 
 /** The triangles of a downloaded print, for bodies built from one. */
-export function readTriangles(bytes: Uint8Array): Mesh {
-  const { positions, indices } = readStl(bytes);
-  const corner = (i: number): Vec3 => [
-    positions[3 * indices[i]],
-    positions[3 * indices[i] + 1],
-    positions[3 * indices[i] + 2],
-  ];
-  return Array.from({ length: indices.length / 3 }, (_, t) => [
-    corner(3 * t),
-    corner(3 * t + 1),
-    corner(3 * t + 2),
-  ]);
-}
+export const readTriangles = (bytes: Uint8Array): Mesh =>
+  fromIndexed(readStl(bytes));

@@ -12,8 +12,9 @@ import { hash } from '../preview';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
 import { bounds, isSolid, shells } from './measure';
-import { weldKey, type IPart } from './mesh';
+import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
+import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
 
 export interface IBodyEntry {
@@ -23,8 +24,18 @@ export interface IBodyEntry {
   readonly make: (files: ReadonlyMap<string, string>) => IPart[];
 }
 
+/** A body made from one downloaded print, read once it has the pinned bytes. */
+export const fromPrint = (
+  input: IPinnedInput,
+  body: (print: Mesh) => IPart[],
+): IBodyEntry => ({
+  inputs: [input],
+  make: (files) => body(readTriangles(readFileSync(files.get(input.sha256)!))),
+});
+
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   shadowhawk: { make: () => shadowHawk() },
+  stinger: fromPrint(STINGER_PRINT, stinger),
 };
 
 /** Names of parts that are not closed solids facing outward once they are

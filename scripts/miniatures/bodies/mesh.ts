@@ -11,6 +11,8 @@ import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames'
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/clipEdgeSplits';
 import { mul } from '@/components/gameplay/miniatureWorkshop/sculpture/mesh';
 
+import type { IIndexedMesh } from '../stl';
+
 import { lerp } from '../paintRegions';
 
 export { cross, dot } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -44,10 +46,34 @@ export const flip = (mesh: Mesh): Mesh => mesh.map(([a, b, c]) => [a, c, b]);
 export const stored = (v: number): number =>
   Math.fround(Math.round(v * 1e5) / 1e5);
 
+export const storedPoint = ([x, y, z]: Vec3): Vec3 => [
+  stored(x),
+  stored(y),
+  stored(z),
+];
+
 /** Two points are one vertex when their stored coordinates are equal: the
  * gallery's STL reader joins on nothing looser. */
-export const weldKey = ([x, y, z]: Vec3): string =>
-  pointKey(stored(x), stored(y), stored(z));
+export const weldKey = (p: Vec3): string => pointKey(...storedPoint(p));
+
+/** The arrays the gallery's geometry code works on, one index per corner; equal corners are not joined. */
+export const toIndexed = (mesh: Mesh): IIndexedMesh => ({
+  positions: Float32Array.from(mesh.flat(2)),
+  indices: Uint32Array.from({ length: 3 * mesh.length }, (_, i) => i),
+});
+
+export function fromIndexed({ positions, indices }: IIndexedMesh): Mesh {
+  const corner = (i: number): Vec3 => [
+    positions[3 * indices[i]],
+    positions[3 * indices[i] + 1],
+    positions[3 * indices[i] + 2],
+  ];
+  return Array.from({ length: indices.length / 3 }, (_, t) => [
+    corner(3 * t),
+    corner(3 * t + 1),
+    corner(3 * t + 2),
+  ]);
+}
 
 /** Collects named parts in the order they are added. */
 export function partList(): { parts: IPart[]; part: AddPart } {
