@@ -773,10 +773,6 @@
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
     {
-      "spec": "e2e/local-seat-credentials.spec.ts",
-      "reason": "Nightly coverage of multiplayer / co-op session; outside the approved shared-flow selections."
-    },
-    {
       "spec": "e2e/mobile-navigation.spec.ts",
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
