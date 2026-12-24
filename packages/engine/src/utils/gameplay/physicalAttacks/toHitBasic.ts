@@ -217,11 +217,7 @@ export function calculateChargeToHit(
   const modifiers: IPhysicalModifier[] = [];
 
   appendCommonModifiers(modifiers, input);
-  appendPilotingDifferentialModifier(
-    modifiers,
-    input.pilotingSkill,
-    input.targetPilotingSkill,
-  );
+  appendPilotingDifferentialModifier(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -259,11 +255,7 @@ export function calculateDFAToHit(
 
   appendDfaTargetClassModifier(modifiers, input.targetUnitType);
   appendCommonModifiers(modifiers, input);
-  appendPilotingDifferentialModifier(
-    modifiers,
-    input.pilotingSkill,
-    input.targetPilotingSkill,
-  );
+  appendPilotingDifferentialModifier(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
