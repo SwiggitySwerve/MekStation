@@ -12,6 +12,7 @@ import { itemAt } from '@/utils/indexed';
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
+import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { seedRetreatVictory } from '../objectives/retreatVictory';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
@@ -67,6 +68,7 @@ export function applyGameCreated(
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
     ...seedRetreatVictory(payload.config?.victoryConditions),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
+    ...seedEcmLineRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
     units: weathered,
     // Per `add-scenario-objective-engine`: seed the objective map from

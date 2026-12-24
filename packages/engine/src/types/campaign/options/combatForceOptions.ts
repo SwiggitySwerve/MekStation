@@ -1,6 +1,7 @@
 import {
   ATM_GROUPS,
   CALLED_SHOTS_OPTION,
+  ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
   NARC_HELPS_TO_HIT,
   PRONE_ONE_ARM,
@@ -122,6 +123,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: PRONE_ONE_ARM.description,
     type: 'boolean',
     defaultValue: defaults.proneFireWithOneArm ?? false,
+  },
+  ecmLineEndsOnly: {
+    key: 'ecmLineEndsOnly',
+    group: OptionGroupId.Combat,
+    label: ECM_ENDS_ONLY.label,
+    description: ECM_ENDS_ONLY.description,
+    type: 'boolean',
+    defaultValue: defaults.ecmLineEndsOnly ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

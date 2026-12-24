@@ -262,6 +262,12 @@ describe('materializeCampaignMissionEncounter', () => {
       [],
       ['prone_fire_one_arm'],
     ],
+    [
+      'counts ECM at the two ends in',
+      { ecmLineEndsOnly: true },
+      [],
+      ['ecm_line_ends_only'],
+    ],
   ])(
     '%s an encounter the mission already has',
     async (_, options, held, wanted) => {

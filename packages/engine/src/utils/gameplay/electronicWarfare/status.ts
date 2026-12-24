@@ -1,6 +1,6 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import type { IECMStatus, IElectronicWarfareState } from './types';
+import type { IECMStatus, IECMSuite, IElectronicWarfareState } from './types';
 
 import { hexLineWithPerpendicularNudge } from '../lineOfSight.geometry';
 import { calculateECCMCountering } from './countering';
@@ -123,27 +123,62 @@ export const getECMProtectedFlag = (
 ): boolean => isAttackECMProtected(...args);
 
 /**
- * Whether an enemy Angel ECM field that no Angel ECCM meets covers any hex from
- * the shooter's to the target's, both included, and both hexes where the line
- * runs between two (ComputeECM.java:120-124 and 545-569, MegaMek
- * 48fcb2f64a1b).
+ * Whether an enemy ECM field that the line's team does not counter with ECCM
+ * covers a hex that counts for this line: every hex from one end to the other,
+ * both included, and both hexes where the line runs between two
+ * (ComputeECM.java:544-575, MegaMek 48fcb2f64a1b). With `endsOnly`, the two
+ * ends alone. ECCM counts hex by hex. The one answer for Artemis, ATM, Streak
+ * and C3; what asks about a single hex does not come here.
  */
-export function isLineUnderAngelECM(
-  attackerPosition: IHexCoordinate,
-  attackerTeamId: string,
-  targetPosition: IHexCoordinate,
+function isLineCovered(
+  from: IHexCoordinate,
+  teamId: string,
+  to: IHexCoordinate,
   ewState: IElectronicWarfareState,
+  endsOnly: boolean,
+  counts: (ecm: IECMSuite) => boolean,
 ): boolean {
-  return ([-1, 1] as const)
-    .flatMap((side) =>
-      hexLineWithPerpendicularNudge(attackerPosition, targetPosition, side),
-    )
-    .some((hex) =>
-      calculateECCMCountering(
-        getEnemyECMSources(hex, attackerTeamId, ewState),
-        getFriendlyECCMSources(hex, attackerTeamId, ewState),
-      ).uncounteredEnemyECMs.some((ecm) => ecm.type === 'angel'),
-    );
+  const hexes = endsOnly
+    ? [from, to]
+    : ([-1, 1] as const).flatMap((side) =>
+        hexLineWithPerpendicularNudge(from, to, side),
+      );
+  return hexes.some((hex) =>
+    calculateECCMCountering(
+      getEnemyECMSources(hex, teamId, ewState),
+      getFriendlyECCMSources(hex, teamId, ewState),
+    ).uncounteredEnemyECMs.some(counts),
+  );
+}
+
+/** Any enemy ECM on the line (ComputeECM.java:74-93). */
+export function isLineUnderECM(
+  from: IHexCoordinate,
+  teamId: string,
+  to: IHexCoordinate,
+  ewState: IElectronicWarfareState,
+  endsOnly = false,
+): boolean {
+  return isLineCovered(from, teamId, to, ewState, endsOnly, () => true);
+}
+
+/** An Angel field on the line, which no lesser ECCM meets
+ * (ComputeECM.java:107-124). */
+export function isLineUnderAngelECM(
+  from: IHexCoordinate,
+  teamId: string,
+  to: IHexCoordinate,
+  ewState: IElectronicWarfareState,
+  endsOnly = false,
+): boolean {
+  return isLineCovered(
+    from,
+    teamId,
+    to,
+    ewState,
+    endsOnly,
+    (ecm) => ecm.type === 'angel',
+  );
 }
 
 export function resolveC3ECMDisruption(

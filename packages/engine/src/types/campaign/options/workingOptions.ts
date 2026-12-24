@@ -240,6 +240,7 @@ const SECTIONS: readonly {
       { key: 'narcImprovesToHit' },
       { key: 'atmGroupsOfSix' },
       { key: 'proneFireWithOneArm' },
+      { key: 'ecmLineEndsOnly' },
     ],
   },
   {

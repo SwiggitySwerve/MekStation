@@ -88,6 +88,8 @@ export interface ICampaignOptions {
   readonly atmGroupsOfSix?: boolean;
   /** Set to let a prone 'Mech fire with one arm left. */
   readonly proneFireWithOneArm?: boolean;
+  /** Set to count enemy ECM at the two ends of a line only. */
+  readonly ecmLineEndsOnly?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

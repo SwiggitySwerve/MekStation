@@ -5,6 +5,7 @@
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
+import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 import { PRONE_FIRE_ONE_ARM } from '@/utils/gameplay/proneFireId';
@@ -46,6 +47,13 @@ export const PRONE_ONE_ARM = {
     "A prone 'Mech that has lost one arm may still fire, but not the weapons in the arm it leans on.",
 } as const;
 
+export const ECM_ENDS_ONLY = {
+  id: ECM_LINE_ENDS_ONLY,
+  label: 'ECM Only at the Two Ends',
+  description:
+    'Enemy ECM between two units jams only when it covers one of their two hexes, not every hex on the line between them.',
+} as const;
+
 /**
  * Rules of the Core rulebook that a player can choose over Total Warfare's.
  * Every place that offers battle rules lists them under this heading.
@@ -56,6 +64,7 @@ export const CORE_RULES = [
   NARC_HELPS_TO_HIT,
   ATM_GROUPS,
   PRONE_ONE_ARM,
+  ECM_ENDS_ONLY,
 ] as const;
 
 export const CALLED_SHOTS_OPTION = {

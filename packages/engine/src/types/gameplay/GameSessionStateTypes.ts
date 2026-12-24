@@ -965,6 +965,8 @@ export interface IGameState {
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
+  readonly ecmLineEndsOnly?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

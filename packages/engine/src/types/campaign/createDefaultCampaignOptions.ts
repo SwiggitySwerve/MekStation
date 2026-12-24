@@ -72,6 +72,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     narcImprovesToHit: false,
     atmGroupsOfSix: false,
     proneFireWithOneArm: false,
+    ecmLineEndsOnly: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

@@ -8,8 +8,8 @@ import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
   isLineUnderAngelECM,
+  isLineUnderECM,
   isStealthArmorActive,
-  resolveECMStatus,
 } from './electronicWarfare';
 import { hasLowProfile } from './quirkModifiers';
 import {
@@ -123,6 +123,9 @@ export function missileShotContext(
   const attacker = entryAt(state.units, attackerId);
   const target = entryAt(state.units, targetId);
   const ew = electronicWarfareFromUnits(state.units);
+  // Narc asks about the target's hex alone (MissileWeaponHandler.java:224);
+  // Artemis and ATM about the line of fire (MissileWeaponHandler.java:141,
+  // ATMHandler.java:213, LRMHandler.java:244, MegaMek 48fcb2f64a1b).
   const targetEcmProtected = getECMProtectedFlag(
     attacker.position,
     attacker.side,
@@ -132,15 +135,6 @@ export function missileShotContext(
     targetId,
     ew,
   );
-  // Narc asks about the target's hex alone (MissileWeaponHandler.java:224);
-  // Artemis and ATM also lose out when enemy ECM covers the shooter
-  // (MissileWeaponHandler.java:141, LRMHandler.java:244, MegaMek 48fcb2f64a1b).
-  const attackerEcmAffected = resolveECMStatus(
-    attacker.position,
-    attacker.side,
-    attackerId,
-    ew,
-  ).ecmDisrupted;
   return {
     ammoBinId,
     munition: ammoBinId ? attacker.ammoState?.[ammoBinId]?.munition : undefined,
@@ -149,9 +143,13 @@ export function missileShotContext(
     targetINarcedBy: iNarcHomingTeams(target),
     targetEcmProtected,
     flightPathEcmAffected:
-      targetEcmProtected ||
-      attackerEcmAffected ||
-      isFlightPathAffectedByINarcECM(attacker),
+      isLineUnderECM(
+        attacker.position,
+        attacker.side,
+        target.position,
+        ew,
+        state.ecmLineEndsOnly,
+      ) || isFlightPathAffectedByINarcECM(attacker),
     attackerStealthActive: isStealthArmorActive(attacker),
     // A Streak, or an improved ATM, then rolls on the cluster table
     // (StreakHandler.java:201, CLIATMHandler.java:418).
@@ -160,6 +158,7 @@ export function missileShotContext(
       attacker.side,
       target.position,
       ew,
+      state.ecmLineEndsOnly,
     ),
     targetLowProfile: hasLowProfile(target.unitQuirks ?? []),
     attackRoll,

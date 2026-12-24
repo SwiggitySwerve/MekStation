@@ -10,6 +10,7 @@ import { itemAt } from '@/utils/indexed';
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
+import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
 import { NARC_TO_HIT } from '../narcToHitId';
 import { PRONE_FIRE_ONE_ARM } from '../proneFireId';
 import { QUIRKS_OFF } from './battleQuirks';
@@ -26,6 +27,7 @@ const RULE_OF_OPTION = {
   narcImprovesToHit: NARC_TO_HIT,
   atmGroupsOfSix: ATM_GROUPS_OF_SIX,
   proneFireWithOneArm: PRONE_FIRE_ONE_ARM,
+  ecmLineEndsOnly: ECM_LINE_ENDS_ONLY,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;
