@@ -133,9 +133,6 @@ export interface ICoverPlate {
 
 /** Side bracket or centered backing plate, in seat coordinates. */
 export interface ISeatSaddle {
-  /** Use the whole block across a crowded socket and center the gun on its
-   * face. Otherwise the saddle runs from the side of the armor to the bore. */
-  readonly centerBore?: true;
   readonly center: FrameVec3;
   readonly size: FrameVec3;
 }

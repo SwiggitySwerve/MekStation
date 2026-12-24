@@ -78,6 +78,15 @@
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
   },
+  "thunderbolt-tdr-5s": {
+    "sourceHash": "8f23df82a1b925e2907b3df96ba9aa57908d90105df64b0bbffa3f58db6a5778",
+    "notes": [
+      "strip-unlabeled:thunderbolt-primitive",
+      "board:strip-review-twin-sleeves:Right Torso:front",
+      "studio:strip-review-twin-sleeves:Right Torso:front"
+    ],
+    "why": "The print names no version, and all eight of its guns come off leaving flat caps in the chest collars, the wrist sleeves and the right arm, and a closed round launcher housing. The two slotted ends in the right chest were the printed launcher tubes, and their box is closed behind them."
+  },
   "urbanmech-um-r60": {
     "sourceHash": "cb7a0c8cafd27aad0103ceca005294a980950fce1972374b3402f4275bd703e2",
     "notes": [

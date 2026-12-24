@@ -211,6 +211,58 @@ for (const level of LEVELS) {
   );
 
   itWithModels(
+    'keeps each right arm gun exactly while its supporting armor remains on ' +
+      level,
+    async () => {
+      const {
+        tonnage,
+        [level]: {
+          record: { table },
+          surfaces,
+        },
+      } = await measured();
+      const loadout = guns(L.RIGHT_ARM, repeat('Medium Laser', 8));
+      const arm = table.hardpoints.filter((s) => s.location === L.RIGHT_ARM);
+      expect(arm).toHaveLength(8);
+      for (const loss of [S.RIGHT_HAND, S.RIGHT_FOREARM]) {
+        const omittedSections = sectionSubtree(loss, table.configuration);
+        const bare = segmentBodySurfaces(
+          surfaces,
+          omittedSections,
+          table.sectionCuts,
+        );
+        const body = meshTree(bare.surfaces);
+        const supported = arm.filter((seat) => {
+          const { supports, weapons } = seatHardware(
+            seat,
+            ['laser.s2'],
+            level,
+            {
+              tonnage,
+              chassisId: table.chassisId,
+            },
+          );
+          const base = supports.length ? supports : weapons[0];
+          return contactPoints(meshTree(base), body).length > 0;
+        });
+        const { placements } = assembleCustomMount({
+          assetId: table.chassisId,
+          bodySurfaces: surfaces,
+          level,
+          table,
+          tonnage,
+          loadout,
+          omittedSections,
+        });
+        expect(placements.map((p) => p.hardpointId).sort()).toEqual(
+          supported.map((s) => s.id).sort(),
+        );
+      }
+    },
+    240_000,
+  );
+
+  itWithModels(
     'supports 47 separate lasers and keeps the torso guns after arm loss on ' +
       level,
     async () => {

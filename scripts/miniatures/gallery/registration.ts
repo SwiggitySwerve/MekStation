@@ -9,7 +9,11 @@ import {
   isLauncherStyle,
   launcherOpenings,
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
-import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  applyFrame,
+  invertFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
+import { isCenteredBacking } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
 import {
   HardpointFacing,
   type ISeatHardpoint,
@@ -24,7 +28,7 @@ import type { rosterStatus } from './rosters';
 import type { IRemoval } from './types';
 
 import { matchesBarrel } from './barrels';
-import { HEEL_INSET } from './seats';
+import { HEEL_INSET, seatContact } from './seats';
 
 /** One-to-one matching with an augmenting path where collar windows
  * overlap. A single seat cannot account for two independent removals. */
@@ -161,6 +165,28 @@ export function matchedStockRemovals(
 export const measuredSeat = (seat: ISeatHardpoint) =>
   (seat.moved?.was as ISeatHardpoint | undefined) ?? seat;
 
+// When a backing plate moves a bore off the original axis, the plate
+// must still cover the center of that collar at the same contact depth.
+// The measured barrel match below ties the plate to this exact socket.
+function coversCollar(seat: ISeatHardpoint, root: IRemoval): boolean {
+  const radius = Math.min(root.width, root.height) / 2;
+  const contact = seatContact(seat);
+  if (Math.hypot(...contact.map((x, i) => x - root.center[i])) <= radius)
+    return true;
+  const {
+    saddle,
+    anchor: { rest },
+  } = seat;
+  if (!root.axis || !seat.moved || !saddle || !isCenteredBacking(saddle))
+    return false;
+  const [x, y, z] = applyFrame(invertFrame(rest), root.center);
+  return (
+    Math.abs(x) < saddle.size[0] / 2 &&
+    Math.abs(z) < saddle.size[2] / 2 &&
+    Math.abs(y - HEEL_INSET) * rest.scale <= radius
+  );
+}
+
 /** A gun can be firmly attached to a different part of the model. Measure
  * the actual stock plug against the footprint left by the artist weapon. */
 export function collarMatches(
@@ -190,12 +216,7 @@ export function collarMatches(
         placements.filter((p) => p.hardpointId === seat.id).length !== 1)
     )
       return false;
-    const contact = applyFrame(seat.anchor.rest, [0, HEEL_INSET, 0]);
-    if (
-      Math.hypot(...contact.map((x, i) => x - root.center[i])) >
-      Math.min(root.width, root.height) / 2
-    )
-      return false;
+    if (!coversCollar(seat, root)) return false;
     return placements.some(
       (p) => p.hardpointId === seat.id && collarStyleMatches(root, p.style),
     );

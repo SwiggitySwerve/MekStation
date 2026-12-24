@@ -195,6 +195,19 @@ function isCoverPlate(value: unknown): boolean {
   return Math.hypot(...sum) > 1e-6;
 }
 
+/** A plate centered on the bore must reach through the back of the gun. */
+export function isCenteredBacking(saddle: unknown): boolean {
+  return (
+    isRecord(saddle) &&
+    isFiniteVec3(saddle.center) &&
+    isFiniteVec3(saddle.size) &&
+    saddle.center[0] === 0 &&
+    saddle.center[2] === 0 &&
+    saddle.center[1] <= 0 &&
+    saddle.center[1] + saddle.size[1] / 2 > 0
+  );
+}
+
 export function validateSeatGeometry(
   hp: Record<string, unknown>,
   where: string,
@@ -233,17 +246,8 @@ export function validateSeatGeometry(
       hp.barrelFit,
       shoulderHeel,
     );
-  // A narrow printed sleeve can carry a wider gun on a plate centered on
-  // the bore. Its front must reach through the back of the gun.
   const saddle = hp.saddle;
-  const backing =
-    isRecord(saddle) &&
-    isFiniteVec3(saddle.center) &&
-    isFiniteVec3(saddle.size) &&
-    saddle.center[0] === 0 &&
-    saddle.center[2] === 0 &&
-    saddle.center[1] <= 0 &&
-    saddle.center[1] + saddle.size[1] / 2 > 0;
+  const backing = isCenteredBacking(saddle);
   if (hp.barrelFit !== undefined) {
     const fit = hp.barrelFit;
     if (
@@ -274,27 +278,13 @@ export function validateSeatGeometry(
     if (
       !isRecord(saddle) ||
       !isFiniteVec3(saddle.center) ||
-      (saddle.center[0] === 0 && !backing && !saddle.centerBore) ||
+      (saddle.center[0] === 0 && !backing) ||
       !isFiniteVec3(saddle.size) ||
       !saddle.size.every(isPositiveFinite)
     ) {
       errors.push(
         `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size`,
       );
-    } else if (saddle.centerBore !== undefined) {
-      // The block must straddle the plug on all three axes. Only a plain
-      // seat takes this offset. A bay, side rail or layout has its own pose.
-      const { center, size } = saddle;
-      if (
-        saddle.centerBore !== true ||
-        hp.podFace ||
-        (isRecord(hp.extraPoint) && hp.extraPoint.side) ||
-        hp.weaponLayouts ||
-        center.some((v, i) => Math.abs(v) >= size[i] / 2)
-      )
-        errors.push(
-          `${where}: a saddle with a centered bore must span a plain seat`,
-        );
     }
   }
   if (hp.launcherFace !== undefined) {

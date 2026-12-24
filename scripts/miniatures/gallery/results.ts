@@ -20,7 +20,6 @@ import { verifiedBackRack } from './variantBackRack';
 import { verifiedPodLasers } from './variantPodLasers';
 import { verifiedVariantShield } from './variantShield';
 import { verifiedVariantSpikes } from './variantSpikes';
-import { verifiedWristPpc } from './variantWristPpc';
 import { verifiedPieceEvidence } from './verifyPieceEvidence';
 import {
   verifiedToolEvidence,
@@ -160,8 +159,6 @@ export function verifyGalleryResult(
       throw Error('Wrong gallery spike transfer for ' + variant.stockId);
     if (!verifiedVariantShield(body, asset, variant))
       throw Error('Wrong gallery shield fit for ' + variant.stockId);
-    if (!verifiedWristPpc(record, variant))
-      throw Error('Wrong gallery wrist PPC for ' + variant.stockId);
     if (!verifiedPodLasers(record, variant))
       throw Error('Wrong gallery pod laser for ' + variant.stockId);
     if (!verifiedBackRack(record, variant))

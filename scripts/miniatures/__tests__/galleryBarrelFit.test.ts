@@ -282,6 +282,33 @@ describe('artist barrel fit', () => {
       );
     },
   );
+  it('registers a moved bore only when its backing still covers the measured collar', () => {
+    const [fit] = fitBarrels([root], [seat]);
+    const plate = {
+      center: [0, -0.25, 0],
+      size: [4, 1, 4],
+    } as const;
+    const moved = (up: number, depth = 0) => ({
+      ...seat,
+      anchor: {
+        ...seat.anchor,
+        rest: { ...bore, origin: applyFrame(bore, [0, depth, up]) },
+      },
+      moved: { from: fit.anchor.rest.origin, why: 'test', was: fit },
+      saddle: plate,
+    });
+    const offset = moved(1.5);
+    expect(checkRegistration([root], [offset], [placement])).toEqual([]);
+    for (const wrong of [
+      { ...offset, saddle: undefined },
+      { ...offset, moved: undefined },
+      moved(2.1),
+      moved(1.5, 3),
+      { ...offset, saddle: { ...plate, center: [1, 0, 0] as const } },
+    ])
+      expect(checkRegistration([root], [wrong], [placement])).toHaveLength(1);
+  });
+
   it('requires consistent axes from both prints and a unique measured socket in the correct location', () => {
     const low = { ...root, axis: { ...axis, width: axis.width * 0.94 } };
     expect(pairedBarrel(low, root)?.frame).toEqual(axis.frame);
