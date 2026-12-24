@@ -270,6 +270,7 @@
   "scripts/miniatures/__tests__/mountKeptBare.test.ts": 1510,
   "scripts/miniatures/__tests__/mountLegSeat.test.ts": 1350,
   "scripts/miniatures/__tests__/mountModules.test.ts": 9150,
+  "scripts/miniatures/__tests__/mountPantherGuns.test.ts": 10240,
   "scripts/miniatures/__tests__/mountParts.test.ts": 2170,
   "scripts/miniatures/__tests__/mountPodFit.test.ts": 2760,
   "scripts/miniatures/__tests__/mountPoints.test.ts": 1150,
