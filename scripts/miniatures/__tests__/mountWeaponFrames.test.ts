@@ -22,6 +22,7 @@ import {
   readBodyCuts,
   readSeatSections,
 } from '../mounts/hardpoints';
+import { readPointsFile } from '../mounts/points';
 
 const body = 'panther-alley-cat-1';
 const saddle = 'right-forearm';
@@ -103,7 +104,21 @@ describe('reviewed weapon poses on a primary saddle', () => {
       const stays = now.moved
         ? hp.weaponLayouts.filter((l) => l.slots.length > 1)
         : hp.weaponLayouts;
-      expect(now.weaponLayouts ?? []).toEqual(stays);
+      const origin = readPointsFile(at)?.splitPairs?.[hp.id];
+      if (origin) {
+        expect(now.weaponLayouts).toHaveLength(stays.length);
+        for (const layout of stays) {
+          if (layout.slots.length === 1) {
+            expect(now.weaponLayouts).toContainEqual(layout);
+            continue;
+          }
+          const styles = layout.slots.map((s) => s.style);
+          expect(weaponLayout(now.weaponLayouts, styles)).toBeUndefined();
+          expect(
+            weaponLayout(now.weaponLayouts, [styles[0]])?.slots[0].frame.origin,
+          ).toEqual(origin);
+        }
+      } else expect(now.weaponLayouts ?? []).toEqual(stays);
       kept += stays.length;
       if (stays.length < hp.weaponLayouts.length)
         dropped.push(at + ' ' + hp.id);

@@ -23,6 +23,7 @@ import {
 import { battleArmorCapabilities } from '@/utils/construction/battlearmor/battleArmorCapabilities';
 import { battleArmorManipulatorSheetNames } from '@/utils/construction/battlearmor/manipulators';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -69,6 +70,7 @@ export function buildBattleArmorUnitObject(
 
   return {
     ...buildRecordSheetUnitIdentity({ ...input, tonnage: input.squadSize }),
+    ...mountedSourceQuirks(source?.librarySource, source?.equipment ?? []),
     battleValue: bv?.breakdown.final,
     // Dispatch hint — resolves to the 'battlearmor' kind.
     unitType: 'battlearmor',

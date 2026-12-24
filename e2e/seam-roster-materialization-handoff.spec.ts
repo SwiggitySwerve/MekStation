@@ -6,11 +6,9 @@
  * roster selection -> the launch click) through
  * `materializeCampaignMissionEncounter` into the pre-battle route, and
  * hard-asserts the roster-parity invariants `campaign-combat-loop`
- * "Campaign-Linked Encounter Launch" promises, at the route-mounted layer
- * `ux-deep-play-audit.spec.ts`'s C4 soft-finding
- * (`playerUnitListCount === 1` / `0 Battle Value` -> `driver.finding`,
- * never a blocking `expect`) cannot enforce. A roster collapse here FAILS
- * the spec — no capture-tolerant recording (design D5).
+ * "Campaign-Linked Encounter Launch" promises, at the route-mounted layer.
+ * A roster collapse here FAILS the spec — no capture-tolerant recording
+ * (design D5).
  *
  * Entry mechanism deliberately does NOT seed past the seam: the seam IS
  * the client half of `launchSinglePlayerMissionFromPage` ->

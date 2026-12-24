@@ -26,6 +26,7 @@ interface EquipmentData {
   name: string;
   category?: string;
   techBase?: TechBase;
+  sharedTechBase?: true;
   rulesLevel?: string;
   weight?: number;
   criticalSlots?: number;
@@ -85,7 +86,12 @@ function EquipmentHeaderActions({
           {equipmentCategoryLabel(equipment.category)}
         </Badge>
       )}
-      {equipment.techBase && <TechBaseBadge techBase={equipment.techBase} />}
+      {equipment.techBase && (
+        <TechBaseBadge
+          techBase={equipment.techBase}
+          sharedTechBase={equipment.sharedTechBase}
+        />
+      )}
       {equipment.rulesLevel && (
         <Badge variant="muted">{equipment.rulesLevel.replace(/_/g, ' ')}</Badge>
       )}

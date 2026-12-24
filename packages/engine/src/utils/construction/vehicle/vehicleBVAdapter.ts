@@ -27,6 +27,7 @@ import {
   getOffensiveBVRole,
 } from '../battleValueEquipment';
 import { isAmmunitionEquipmentId as isAmmo } from '../equipmentBV/catalogLoader';
+import { techRoute } from '../equipmentBVCatalogData';
 import { getInstalledArmorAllocation } from './armor';
 import { computeFlankMP } from './engine';
 import { getVehicleSourceIdentity } from './equipmentMounts';
@@ -523,9 +524,15 @@ export function toVehicleBVInputFromUnit(
   // Infer an original token's kind just as native contract mounts do.
   const rawEquipment = (unit.equipment ?? []).map((item) => {
     const source = getVehicleSourceIdentity(item);
-    return source
-      ? { ...item, equipmentId: source.sourceId, isAmmo: undefined }
-      : item;
+    if (!source) return item;
+    // "LRT 20" names an Inner Sphere and a Clan launcher; the mount has the
+    // one its unit loads.
+    const route = techRoute(source.sourceId);
+    const equipmentId =
+      route && route.CLAN !== route.INNER_SPHERE
+        ? source.resolvedId
+        : source.sourceId;
+    return { ...item, equipmentId, isAmmo: undefined };
   });
   const weapons: VehicleWeaponMount[] = [];
   const ammo: VehicleBVInput['ammo'] = [];

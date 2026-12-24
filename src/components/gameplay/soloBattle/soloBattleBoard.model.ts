@@ -39,6 +39,7 @@ import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standalon
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { stripLeadingGlyph } from '../damageFeedback';
 import { formatEvent } from '../EventLogDisplay.formatters';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
@@ -286,8 +287,6 @@ export {
 
 export { filterSealedChoices as publicEvents } from '@/lib/battle-session/sealedChoices';
 
-const LEADING_GLYPH = /^[✓✕⚠]\s+/u;
-
 /** A solo shot names its target. The drawer already names the acting unit.
  */
 export function formatSoloHistoryEvent(
@@ -306,7 +305,7 @@ export function formatSoloHistoryEvent(
           weaponNames,
         )
       : formatted.text;
-  const bare = text.replace(LEADING_GLYPH, '');
+  const bare = stripLeadingGlyph(text);
   return {
     ...formatted,
     unitId: formatted.unitId ?? (actor ? actorId : undefined),

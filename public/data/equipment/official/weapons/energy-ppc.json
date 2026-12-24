@@ -42,7 +42,7 @@
       "name": "ER PPC",
       "category": "Energy",
       "subType": "PPC",
-      "techBase": "INNER_SPHERE",
+      "techBase": "BOTH",
       "rulesLevel": "STANDARD",
       "damage": 10,
       "heat": 15,

@@ -41,10 +41,12 @@ import {
 import type { IMovementComposerContext } from './composer.types';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { MapMenuOrders } from '../compactBattle/MapMenu';
 import {
   isOneShotShortcutBlocked,
   postureActionForKey,
 } from '../help/tacticalShortcuts';
+import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { movementDecision, type ComposerNextStep } from './movementDecision';
@@ -334,6 +336,8 @@ export function MovementIntentComposer({
 
   if (!active) return null;
 
+  const onBackward =
+    capability && canWalkBackwards(capability) ? handleBackward : undefined;
   return (
     // Compact dock row: posture | cost | mode + Lock In. The dock is
     // PRIMARY-ACTION chrome, not FOCUS, so the row targets ~120-155px at
@@ -349,17 +353,36 @@ export function MovementIntentComposer({
       role="group"
       aria-label="Movement intent composer"
     >
+      <MapMenuOrders
+        items={[
+          ...(onBackward
+            ? [
+                {
+                  id: 'walk-backwards',
+                  label: movementIntent.backward
+                    ? 'Walk Forwards'
+                    : WALK_BACKWARDS_LABEL,
+                  run: () => onBackward(!movementIntent.backward),
+                },
+              ]
+            : []),
+          ...postureEntries
+            .filter((entry) => !entry.disabled)
+            .map((entry) => ({
+              id: `posture.${entry.action}`,
+              label: entry.label,
+              detail: `${entry.mpCost} MP`,
+              run: () => handleAddPosture(entry.action, entry.mpCost),
+            })),
+        ]}
+      />
       <BattleOutlet into="posture">
         <div className="min-w-0 lg:pr-4">
           <PosturePalette
             entries={postureEntries}
             onAddPosture={handleAddPosture}
             backward={movementIntent.backward === true}
-            onBackward={
-              capability && canWalkBackwards(capability)
-                ? handleBackward
-                : undefined
-            }
+            onBackward={onBackward}
           />
         </div>
       </BattleOutlet>

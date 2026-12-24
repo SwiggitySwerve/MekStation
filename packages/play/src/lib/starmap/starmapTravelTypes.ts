@@ -2,6 +2,7 @@ import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { Money } from '@/types/campaign/Money';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
+import type { IRouteStop } from './jumpGraph';
 import type { IStarmapRouteLeg } from './starmapTravelRoute';
 import type { IStarmapTravelRules } from './starmapTravelRules';
 
@@ -31,6 +32,8 @@ export interface IStarmapTravelPreview {
   readonly rules: IStarmapTravelRules;
   readonly fromSystem: IStarSystem;
   readonly destinationSystem?: IStarSystem;
+  /** From departure to arrival, both included; empty without a route. */
+  readonly route: readonly IRouteStop[];
   readonly routeLegs: readonly IStarmapRouteLeg[];
   readonly distanceLy: number;
   readonly jumpCount: number;

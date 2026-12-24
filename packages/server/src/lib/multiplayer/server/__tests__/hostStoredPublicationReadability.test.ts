@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { dropMatchRecord } from '@/lib/multiplayer/server/DurableMatchStore.record';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
@@ -225,6 +226,8 @@ describe('pre-upgrade publication rows', () => {
       db.prepare(
         'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
       ).run(ID, legacy.sequence, bytes);
+      // Such a row comes from a match older than the signed record.
+      dropMatchRecord(db, ID);
     } finally {
       db.close();
     }

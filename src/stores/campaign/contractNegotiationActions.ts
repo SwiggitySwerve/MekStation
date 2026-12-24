@@ -15,7 +15,7 @@ import {
 } from '@/lib/campaign/contracts/contractTerms';
 import {
   contractOfferRefusal,
-  localMarketRefusal,
+  coopMarketActionRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 
@@ -52,7 +52,7 @@ function changeTerms(
     const market = campaign.contractMarket;
     const offer = market?.offers.find(({ id }) => id === offerId);
     const next =
-      localMarketRefusal(
+      coopMarketActionRefusal(
         campaign,
         getCampaignStore().getState().dayAdvanceInFlight,
       ) ??

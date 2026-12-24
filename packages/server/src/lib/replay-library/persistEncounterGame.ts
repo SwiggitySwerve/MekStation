@@ -44,7 +44,10 @@
 import type { IEncounterReplayManifestEntry } from '@/lib/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
-import { replayBvTotal } from '@/lib/replay-library/eventMetadata';
+import {
+  replayBvTotal,
+  replayCampaignLink,
+} from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
@@ -196,6 +199,7 @@ export function buildEncounterManifestEntry(
     throw new Error('GameCreated payload must be an object');
   }
   const bvTotal = replayBvTotal(created) ?? null;
+  const campaign = replayCampaignLink(created);
 
   return {
     id: gameId,
@@ -210,6 +214,7 @@ export function buildEncounterManifestEntry(
     templateType,
     playerForceSummary,
     opponentSummary,
+    ...(campaign ? { campaign } : {}),
   };
 }
 

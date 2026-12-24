@@ -148,8 +148,6 @@ export type ArmorPipState =
  * Resolved sprite bundle — the selector returns this so the renderer has
  * everything needed to paint without re-running selection logic.
  *
- * - `assetUrl`   — path under `public/sprites/mechs/` (satisfies the
- *                  "file SHALL live under public/sprites/mechs" scenario).
  * - `viewBox`    — source SVG viewBox string (e.g. "0 0 200 200").
  * - `anchor`     — center-of-mass offset in viewBox units (for precise hex
  *                  centering; most sprites anchor at 100,100).
@@ -159,7 +157,6 @@ export type ArmorPipState =
  */
 export interface ISpriteBundle {
   readonly spriteId: string;
-  readonly assetUrl: string;
   readonly viewBox: string;
   readonly anchor: { readonly x: number; readonly y: number };
   readonly weight: SpriteWeightBucket;

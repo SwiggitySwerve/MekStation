@@ -9,12 +9,7 @@
  * map with inline per-hex SVG chunks would thrash the renderer;
  * `<use>` collapses each hex to a single GPU-compositable reference.
  *
- * Each symbol's viewBox matches the 200x200 viewBox of the source SVG
- * file in `public/sprites/terrain/<key>.svg`. The two share a
- * viewBox — the file-on-disk exists for external consumers (storybook,
- * docs, future exports) per spec "SHALL live under
- * public/sprites/terrain/" while the inline symbol handles runtime
- * rendering.
+ * Every symbol uses a 200x200 viewBox.
  *
  * Shape signatures (spec "Accessibility Shape Signatures"):
  * - Woods: triangular fir canopies (light = sparse, heavy = dense)
@@ -24,10 +19,6 @@
  * - Pavement: gridded slab joints
  * - Rubble: angular debris chunks
  * - Clear: grass wash with tufts
- *
- * The 200x200 files under public/sprites/terrain/ predate the
- * illustrated art and are not regenerated here; the inline symbols are
- * what the board renders.
  */
 
 import React from 'react';

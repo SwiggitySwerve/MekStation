@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +23,29 @@ test('check names are unique and every gate is one change detection decides', ()
   assert.equal(new Set(names).size, names.length);
   for (const { name, gates = [] } of STATIC_CHECKS)
     for (const gate of gates) assert.ok(GATES.includes(gate), name);
+});
+
+test('every Node test file is run by a check', () => {
+  const { scripts } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  const commands = STATIC_CHECKS.flatMap(({ run }) => run).map((command) =>
+    command.replace(/^npm run (\S+)$/, (all, name) => scripts[name] ?? all),
+  );
+  const run = new Set(
+    commands
+      .filter((command) => command.startsWith('node --test '))
+      .flatMap((command) => command.split(/\s+/).slice(2))
+      .flatMap((pattern) => fs.globSync(pattern)),
+  );
+  const files = execFileSync('git', ['ls-files', '*.test.mjs'], {
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter((file) => file && fs.existsSync(file));
+  assert.ok(files.length > 50);
+  assert.deepEqual(
+    files.filter((file) => !run.has(file)),
+    [],
+  );
 });
 
 test('a gate skips its check only on an explicit false; a missing value fails', () => {

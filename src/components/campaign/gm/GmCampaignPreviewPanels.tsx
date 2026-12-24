@@ -12,6 +12,7 @@ import {
   formatCents,
   formatDate,
   formatSignedCents,
+  jumpEventLines,
   newEntryTotals,
 } from './GmCampaignInterventionControlPlane.helpers';
 
@@ -50,8 +51,9 @@ export function GmPreviewPanel({
   // A time jump's balance is the one in the campaign the preview computed.
   const afterBalanceCents =
     fundsEffect?.after.balanceCents ??
-    timeEffect?.afterCampaign.finances.balance.centsValue;
-  const jumpCosts = timeEffect
+    timeEffect?.afterCampaign?.finances.balance.centsValue;
+  const jumpEvents = timeEffect ? jumpEventLines(timeEffect) : [];
+  const jumpCosts = timeEffect?.afterCampaign
     ? newEntryTotals(
         base.transactions,
         timeEffect.afterCampaign.finances.transactions,
@@ -155,14 +157,28 @@ export function GmPreviewPanel({
             </ul>
           ) : null}
           {timeEffect.externalEffects.length > 0 ? (
-            <ul
-              className="text-text-theme-secondary mt-2 list-disc space-y-1 pl-5 text-sm"
-              data-testid="gm-ledger-preview-external-effects"
+            <JumpList
+              title="People"
+              testId="gm-ledger-preview-external-effects"
             >
               {timeEffect.externalEffects.map((effect) => (
                 <li key={effect.ref}>{effect.summary}</li>
               ))}
-            </ul>
+            </JumpList>
+          ) : null}
+          {jumpEvents.length > 0 ? (
+            <JumpList title="Events" testId="gm-ledger-preview-events">
+              {jumpEvents.map(({ text, from, to, severity }) => (
+                <li key={text} className={EVENT_TONES[severity]}>
+                  <span className="font-mono">
+                    {from === to
+                      ? formatDate(from)
+                      : `${formatDate(from)} to ${formatDate(to)}`}
+                  </span>{' '}
+                  {text}
+                </li>
+              ))}
+            </JumpList>
           ) : null}
         </>
       ) : null}
@@ -187,6 +203,38 @@ export function GmPreviewPanel({
           ))}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+const EVENT_TONES = {
+  info: '',
+  warning: 'text-amber-300',
+  critical: 'text-red-300',
+} as const;
+
+/** A titled list of a jump's effects; a long one scrolls. */
+function JumpList({
+  title,
+  testId,
+  children,
+}: {
+  readonly title: string;
+  readonly testId: string;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="mt-3">
+      <h4 className="text-text-theme-primary text-sm font-medium">{title}</h4>
+      <ul
+        className="text-text-theme-secondary mt-1 max-h-80 list-disc space-y-1 overflow-y-auto pl-5 text-sm"
+        data-testid={testId}
+        // Scrollable without a focusable child, so it takes the keys itself.
+        tabIndex={0}
+        aria-label={title}
+      >
+        {children}
+      </ul>
     </div>
   );
 }

@@ -13,6 +13,28 @@ export interface ICriticalSlotTokenParameters {
   };
 }
 
+/**
+ * Whether a saved 'Mech is an OmniMech. The catalog files of BattleMechs were
+ * written before `isOmni` was, so a design that states nothing is an OmniMech
+ * when a slot holds a pod: only OmniMechs have pods (Mek.java:5185, MtfFile.java:952-956).
+ */
+export function isOmniDefinition(definition: {
+  readonly isOmni?: boolean;
+  readonly criticalSlots?: Readonly<
+    Record<string, readonly (string | null)[] | undefined>
+  >;
+}): boolean {
+  return (
+    definition.isOmni ??
+    Object.values(definition.criticalSlots ?? {}).some((slots) =>
+      slots?.some(
+        (slot) =>
+          slot !== null && parseCriticalSlotToken(slot).isOmniPodMounted,
+      ),
+    )
+  );
+}
+
 export function parseCriticalSlotToken(token: string): {
   readonly lookupToken: string;
   readonly isRearMounted: boolean;

@@ -18,6 +18,7 @@ import {
   toKnownNonNegativeStat,
 } from '@/types/unit/UnitReference';
 import { compareBattleValues } from '@/utils/battleValueList';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 
 // =============================================================================
 // Types
@@ -257,6 +258,7 @@ export function UnitSelector({
               );
               const knownBV = toKnownNonNegativeStat(unit.bv);
               const knownTonnage = toKnownNonNegativeStat(unit.tonnage);
+              const small = infantryKind({ unitType: unit.family });
               const unitKey =
                 normalizeUnitReferenceSafe(unit.id, unit.family) ?? unit.id;
 
@@ -275,7 +277,11 @@ export function UnitSelector({
                         </span>
                         {unit.family && unit.family !== 'battlemechs' && (
                           <Badge variant="slate" size="sm">
-                            {unit.unitType ?? unit.family}
+                            {small === 'platoon'
+                              ? 'Platoon'
+                              : small === 'squad'
+                                ? 'Battle Armor'
+                                : (unit.unitType ?? unit.family)}
                           </Badge>
                         )}
                         <Badge
@@ -315,7 +321,11 @@ export function UnitSelector({
                         )}
                       </div>
                       <div className="text-text-theme-muted font-mono text-sm">
-                        {knownTonnage !== null ? (
+                        {small ? (
+                          // The catalog's battle armor "tonnage" is its
+                          // squad size; a platoon has none.
+                          small === 'squad' && `${unit.tonnage} Troopers`
+                        ) : knownTonnage !== null ? (
                           `${knownTonnage}t`
                         ) : (
                           <span aria-label="Tonnage unavailable">—</span>

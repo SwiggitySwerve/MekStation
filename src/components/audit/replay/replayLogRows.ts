@@ -24,6 +24,11 @@ import {
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
+import {
+  PLATOON_LOCATION,
+  trooperIndexOf,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -208,7 +213,16 @@ function rowParts(
     }
     case GameEventType.DamageApplied: {
       const hit = event.payload as IDamageAppliedPayload;
-      const at = place(hit.location);
+      const trooperIndex = trooperIndexOf(hit.location);
+      const trooper = trooperIndex !== undefined;
+      if (hit.location === PLATOON_LOCATION)
+        return {
+          icon: 'damage',
+          actor: unit(hit.unitId),
+          text: `Platoon loses ${plural(hit.damage, 'trooper')}`,
+          result: `${hit.structureRemaining} left`,
+        };
+      const at = trooper ? `Trooper ${trooperIndex + 1}` : place(hit.location);
       if (!at || !finite(hit.damage)) return undefined;
       // An old recording's melee hit on a vehicle, which took no damage then.
       if (hit.structureRemaining === undefined)
@@ -222,13 +236,19 @@ function rowParts(
         icon: 'damage',
         actor: unit(hit.unitId),
         text: hit.locationDestroyed
-          ? `${at} destroyed`
-          : breached
-            ? `${at} armor gone`
-            : 'Damaged',
+          ? `${at} ${trooper ? 'killed' : 'destroyed'}`
+          : trooper
+            ? `${at} damaged`
+            : breached
+              ? `${at} armor gone`
+              : 'Damaged',
         result: repeatsShot(hit, events[index - 1])
           ? undefined
-          : damageAt(hit.damage, hit.location),
+          : trooper
+            ? hit.locationDestroyed
+              ? `${hit.damage} damage`
+              : `${hit.damage} damage, ${hit.armorRemaining} armor left`
+            : damageAt(hit.damage, hit.location),
       };
     }
     case GameEventType.CriticalHitResolved: {

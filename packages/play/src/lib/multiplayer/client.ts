@@ -21,6 +21,7 @@
  *     consumer to avoid drowning the UI in malformed-frame noise).
  */
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   REPLAY_FIDELITY_READER_MAX_VERSION,
@@ -953,6 +954,7 @@ function sendSessionJoin(
     token: runtime.wireToken,
     streamGeneration: runtime.state.streamGeneration,
     replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+    rulesFingerprint: rulesFingerprint(),
     // Slice B resumes only from the viewer's own delivery numbering.
     // Older clients that omit this field still use the server's legacy
     // lastSeq fallback; this client no longer sends authority hints.

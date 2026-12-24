@@ -46,16 +46,23 @@ jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 // Canonical source I/O for the staged-maxima rows: every lookup is held
 // until the test answers it, so a row can act while resolution is pending.
+// Like the real service, a unit is loaded once and later reads get the same.
 const mockCanonicalLookups: Array<{
   readonly id: string;
   readonly answer: (unit: unknown) => void;
 }> = [];
+const mockLoadedUnits = new Map<string, Promise<unknown>>();
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
-    getById: (id: string) =>
-      new Promise((answer) => {
-        mockCanonicalLookups.push({ id, answer });
-      }),
+    getById: (id: string) => {
+      const loaded =
+        mockLoadedUnits.get(id) ??
+        new Promise((answer) => {
+          mockCanonicalLookups.push({ id, answer });
+        });
+      mockLoadedUnits.set(id, loaded);
+      return loaded;
+    },
     getIndex: async () => [],
   }),
 }));
@@ -666,6 +673,7 @@ describe('a guarded refresh never writes for a stale binding (P2CF2)', () => {
     jest.useFakeTimers();
     captured.length = 0;
     mockCanonicalLookups.length = 0;
+    mockLoadedUnits.clear();
     __resetCampaignPersistenceCoordinationForTests();
     useCampaignPersistenceStore.getState().reset();
     useCampaignRosterStore.getState().reset();

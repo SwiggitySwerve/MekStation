@@ -1,3 +1,5 @@
+import { mixedEngineSide } from '@/services/conversion/MTFVocabulary';
+
 /**
  * Builds a BattleMech from the lines of its MTF file.
  *
@@ -17,7 +19,6 @@ import {
   cockpitType,
   codeLocation,
   configuration,
-  engineSide,
   engineType,
   gyroType,
   heatSinkType,
@@ -223,7 +224,7 @@ export function convertMtf(
   const engineLine = text.get('engine');
   const mixedEngine =
     mixedChassis && engineLine
-      ? engineSide(mixedChassis, engineLine)
+      ? mixedEngineSide(mixedChassis, engineLine)
       : undefined;
   const sections: Sections = new Map(
     [...source.criticals].map(([name, slots]) => [mechLocation(name), slots]),

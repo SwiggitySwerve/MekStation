@@ -431,7 +431,10 @@ export function mapRulesLevel(levelStr: string): RulesLevel {
 }
 
 export function mapUnitPublication(
-  definition: Pick<IUnitContract, 'year' | 'rulesLevel' | 'era'>,
+  definition: Pick<
+    IUnitContract,
+    'year' | 'rulesLevel' | 'era' | 'role' | 'source'
+  >,
   defaultYear: number,
 ): IUnitPublicationSource & {
   readonly year: number;
@@ -450,14 +453,16 @@ export function mapUnitPublication(
     typeof rulesTag === 'string' &&
     rulesTag.trim() &&
     rulesTag !== RULES_LEVEL_TAGS[rulesLevel];
-  if (!hasEra && !hasRulesTag) return { year, rulesLevel };
+  const sourcePublication = {
+    ...(hasEra ? { year, era } : {}),
+    ...(hasRulesTag ? { rulesLevel, rulesTag } : {}),
+    ...(definition.role ? { role: definition.role } : {}),
+    ...(definition.source ? { source: definition.source } : {}),
+  };
   return {
     year,
     rulesLevel,
-    sourcePublication: {
-      ...(hasEra ? { year, era } : {}),
-      ...(hasRulesTag ? { rulesLevel, rulesTag } : {}),
-    },
+    ...(Object.keys(sourcePublication).length > 0 ? { sourcePublication } : {}),
   };
 }
 

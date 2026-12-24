@@ -20,6 +20,8 @@ export function usePreviewUnitState(): PreviewUnitState {
   const enhancement = useUnitStore((s) => s.enhancement);
   const armActuators = useUnitStore((s) => s.armActuators);
   const crewSeats = useUnitStore((s) => s.crewSeats);
+  const quirks = useUnitStore((s) => s.quirks);
+  const namedWeaponQuirks = useUnitStore((s) => s.namedWeaponQuirks);
 
   return useMemo<PreviewUnitState>(
     () => ({
@@ -30,6 +32,8 @@ export function usePreviewUnitState(): PreviewUnitState {
       enhancement,
       armActuators,
       crewSeats,
+      quirks,
+      namedWeaponQuirks,
     }),
     [
       projectionInput,
@@ -39,6 +43,8 @@ export function usePreviewUnitState(): PreviewUnitState {
       enhancement,
       armActuators,
       crewSeats,
+      quirks,
+      namedWeaponQuirks,
     ],
   );
 }

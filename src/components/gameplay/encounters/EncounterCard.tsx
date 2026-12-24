@@ -32,8 +32,8 @@ export interface EncounterCardProps {
   readonly encounter: IEncounter;
   /**
    * Raw stored force-id strings for this encounter. When `null` the card
-   * defaults to "no missing refs" — useful for callers (Storybook, older
-   * server builds) that don't have the rawForceIds payload.
+   * defaults to "no missing refs" — useful for callers (older server
+   * builds) that don't have the rawForceIds payload.
    */
   readonly rawForceIds?: IRawForceIds | null;
   readonly onClick: () => void;
@@ -55,7 +55,7 @@ export function EncounterCard({
 
   // Detect broken refs via the shared helper so the card and the detail
   // page banner agree on the predicate. When rawForceIds is unavailable
-  // (legacy server, Storybook valid story) treat both sides as "not
+  // (legacy server) treat both sides as "not
   // missing" — the helper still returns `false/false` for empty inputs.
   const broken = encounterBrokenRefs(encounter, rawForceIds ?? EMPTY_RAW_IDS);
 

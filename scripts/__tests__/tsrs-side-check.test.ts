@@ -454,10 +454,5 @@ describe('tsrs side-check', () => {
     // Every step, the compiler comparison included, blocks this job.
     for (const step of job.steps)
       expect(step['continue-on-error']).toBeUndefined();
-    const protection = fs.readFileSync(
-      path.join(root, '.github/scripts/setup-branch-protection.sh'),
-      'utf8',
-    );
-    expect(protection).not.toContain('tsrs');
   });
 });

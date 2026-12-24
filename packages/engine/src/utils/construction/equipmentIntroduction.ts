@@ -55,7 +55,7 @@ export interface IIntroYearEquipmentRecord {
   readonly introductionYear?: number;
   /** Optional explicit IS-side date when a source owns distinct side dates. */
   readonly isIntroductionYear?: number;
-  /** Optional explicit Clan-side date when a source owns distinct side dates. */
+  /** Clan-side date of an item whose sides differ; `introductionYear` is then the Inner Sphere's. */
   readonly clanIntroductionYear?: number;
 }
 
@@ -206,16 +206,18 @@ export function resolveEquipmentIntroYear(
     entry.isIntroductionYear !== undefined ||
     entry.clanIntroductionYear !== undefined
   ) {
+    const innerSphereYear =
+      entry.isIntroductionYear ??
+      (classifyEquipmentTechBase(entry.techBase) === 'BOTH'
+        ? entry.introductionYear
+        : undefined);
     if (unit.mixed) {
-      const candidates = [
-        entry.isIntroductionYear,
-        entry.clanIntroductionYear,
-      ].filter((year): year is number => isExplicitValidationYear(year));
+      const candidates = [innerSphereYear, entry.clanIntroductionYear].filter(
+        (year): year is number => isExplicitValidationYear(year),
+      );
       return candidates.length > 0 ? Math.min(...candidates) : undefined;
     }
-    const sideDate = unit.clan
-      ? entry.clanIntroductionYear
-      : entry.isIntroductionYear;
+    const sideDate = unit.clan ? entry.clanIntroductionYear : innerSphereYear;
     return isExplicitValidationYear(sideDate) ? sideDate : undefined;
   }
 

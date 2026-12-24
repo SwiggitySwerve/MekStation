@@ -167,6 +167,10 @@ async function createAssignedLance({
 async function createConfiguredEncounter(
   page: Page,
   label: string,
+  [playerUnitId, opponentUnitId]: readonly string[] = [
+    PLAYER_UNIT_ID,
+    OPPONENT_UNIT_ID,
+  ],
 ): Promise<{ encounterId: string; encounterName: string }> {
   await page.goto('/gameplay');
   await waitForE2EStores(page);
@@ -176,13 +180,13 @@ async function createConfiguredEncounter(
     page,
     forceName: `${label} Player Lance ${stamp}`,
     pilotName: `${label} Player Pilot ${stamp}`,
-    unitId: PLAYER_UNIT_ID,
+    unitId: playerUnitId,
   });
   const opponentForceId = await createAssignedLance({
     page,
     forceName: `${label} Opponent Lance ${stamp}`,
     pilotName: `${label} Opponent Pilot ${stamp}`,
-    unitId: OPPONENT_UNIT_ID,
+    unitId: opponentUnitId,
   });
   const encounterName = `${label} Encounter ${stamp}`;
   const encounterId = await createEncounterWithForces(
@@ -387,13 +391,26 @@ test.describe('Encounter Flow - Launch', () => {
 // =============================================================================
 
 test.describe('Encounter Flow - Auto-Resolve', () => {
-  test(
-    'should auto-resolve encounter when launched',
-    { tag: ['@encounter', '@smoke'] },
-    async ({ page }) => {
+  for (const { title, label, units } of [
+    {
+      title: 'should auto-resolve encounter when launched',
+      label: 'Auto Resolve Flow',
+      units: undefined,
+    },
+    {
+      title: 'should auto-resolve a published platoon against a squad',
+      label: 'Small Unit Flow',
+      units: [
+        'infantry:foot-platoon-rifle',
+        'battlearmor:elemental-battle-armor-[laser]sqd5',
+      ],
+    },
+  ])
+    test(title, { tag: ['@encounter', '@smoke'] }, async ({ page }) => {
       const { encounterId, encounterName } = await createConfiguredEncounter(
         page,
-        'Auto Resolve Flow',
+        label,
+        units,
       );
 
       await page.goto(`/gameplay/encounters/${encounterId}`);
@@ -432,8 +449,7 @@ test.describe('Encounter Flow - Auto-Resolve', () => {
       );
       expect(state.session?.currentState.status).toBe('completed');
       expect(state.session?.currentState.result).toBeDefined();
-    },
-  );
+    });
 });
 
 // =============================================================================

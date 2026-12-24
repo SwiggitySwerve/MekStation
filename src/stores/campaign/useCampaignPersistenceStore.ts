@@ -215,6 +215,15 @@ interface CampaignPersistenceActions {
    * fields it changed.
    */
   resolveConflictTakeServer: () => Promise<boolean>;
+  /**
+   * Bring this campaign to the server's copy, with or without a save
+   * conflict. A held `conflictServerRecord` is taken exactly as
+   * `resolveConflictTakeServer` takes it. Otherwise unsaved edits are saved
+   * first and the record is then read through `loadCampaign`. Resolves
+   * `false`, loading nothing, when there is no campaign id or the edits
+   * are still unsaved.
+   */
+  resyncToServer: () => Promise<boolean>;
   clearError: () => void;
   reportLaunchConflict: (conflict: ICampaignLaunchConflict) => void;
   clearLaunchConflict: () => void;
@@ -1664,6 +1673,35 @@ function resolveConflictTakeServerAction(
   };
 }
 
+function resyncToServerAction(
+  get: PersistenceGet,
+): CampaignPersistenceStore['resyncToServer'] {
+  return async () => {
+    if (get().conflictServerRecord) {
+      return get().resolveConflictTakeServer();
+    }
+    const campaignId = get().campaignId ?? readLiveCampaign()?.id ?? null;
+    if (!campaignId) {
+      return false;
+    }
+    if (get().dirty) {
+      // A co-op guest mirror and an unadopted legacy copy have no save of
+      // their own, so their edits stay dirty and nothing is loaded over them.
+      const canSave =
+        !get().legacyUnadopted &&
+        readLiveCampaign()?.coopSession?.mode !== 'guest';
+      if (canSave && (await get().saveCampaign()).status !== 'saved') {
+        return false;
+      }
+      // Still dirty: no save was allowed, or an edit landed during it.
+      if (get().dirty) {
+        return false;
+      }
+    }
+    return get().loadCampaign(campaignId);
+  };
+}
+
 function createPersistenceActions(
   set: PersistenceSet,
   get: PersistenceGet,
@@ -1695,6 +1733,7 @@ function createPersistenceActions(
     refreshAfterCommittedCommand: refreshAfterCommittedCommandAction(set, get),
     adoptLegacyCampaign: () => runAdoptLegacyCampaign(set, get),
     resolveConflictTakeServer: resolveConflictTakeServerAction(set, get),
+    resyncToServer: resyncToServerAction(get),
     clearError: () => {
       dispatchSaveEvent(set, { type: 'error-cleared' });
     },

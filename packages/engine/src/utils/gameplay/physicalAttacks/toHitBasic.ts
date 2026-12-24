@@ -27,6 +27,7 @@ import {
   canPush,
   canTripPhysical,
 } from './restrictions';
+import { stompsInfantry } from './restrictionValidationShared';
 import {
   appendCommonModifiers,
   appendBattleFistModifier,
@@ -150,6 +151,11 @@ export function calculateKickToHit(
   // TWRulesUnits.java:48, KickAttackAction.java:317-322.
   if (input.muleKick) {
     modifiers.push({ name: 'Mule kick', value: 1, source: 'other' });
+  }
+
+  // KickAttackAction.java:309-313.
+  if (stompsInfantry(input)) {
+    modifiers.push({ name: 'Stomping infantry', value: 3, source: 'other' });
   }
 
   if (actuators[ActuatorType.UPPER_LEG]) {

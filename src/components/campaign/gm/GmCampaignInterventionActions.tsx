@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
+import type { IStarSystem } from '@/types/starmap/StarSystem';
 
+import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, Input, Select } from '@/components/ui';
 
 import type {
@@ -27,7 +29,13 @@ export type GmCorrectionRequest =
       readonly amountCents: number;
       readonly reason: string;
     }
-  | { readonly type: 'time'; readonly days: number; readonly reason: string }
+  | {
+      readonly type: 'time';
+      readonly days: number;
+      /** Where the company travels to meanwhile. */
+      readonly destinationSystemId?: string;
+      readonly reason: string;
+    }
   | {
       readonly type: GmRecordFixType;
       /** The repair ticket, salvage battle or unit the GM picked. */
@@ -72,6 +80,10 @@ const FIX_EFFECTS: Readonly<
 const MAX_DAYS = 365;
 
 interface GmCampaignInterventionActionsProps {
+  /** The star systems a jump can travel to; none until the map is there. */
+  readonly systems: readonly IStarSystem[];
+  /** Days the trip to a system takes; undefined when there is no way. */
+  readonly tripDaysTo: (systemId: string) => number | undefined;
   /** The campaign's finance entries, oldest first. */
   readonly transactions: readonly Transaction[];
   readonly fixTargets: Readonly<
@@ -89,6 +101,8 @@ interface GmCampaignInterventionActionsProps {
 }
 
 export function GmCampaignInterventionActions({
+  systems,
+  tripDaysTo,
   transactions,
   fixTargets,
   canGenerate,
@@ -128,6 +142,9 @@ export function GmCampaignInterventionActions({
     amountText ??
     (entry ? String(Math.abs(entryEffectCents(entry)) / 100) : '');
   const [daysText, setDaysText] = useState('1');
+  const [destinationId, setDestinationId] = useState('');
+  const destination = systems.find(({ id }) => id === destinationId);
+  const tripDays = destination && tripDaysTo(destination.id);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -152,6 +169,18 @@ export function GmCampaignInterventionActions({
       !(Number.isInteger(days) && days >= 1 && days <= MAX_DAYS)
     ) {
       setError(`Enter a whole number of days from 1 to ${MAX_DAYS}.`);
+    } else if (
+      correctionType === 'time' &&
+      destination &&
+      !(tripDays && days >= tripDays)
+    ) {
+      setError(
+        !tripDays
+          ? `No JumpShip can reach ${destination.name}.`
+          : tripDays > MAX_DAYS
+            ? `The trip to ${destination.name} takes ${tripDays} days, more than one time jump can hold.`
+            : `The trip to ${destination.name} takes ${tripDays} days. Enter at least that many.`,
+      );
     } else if (!why) {
       setError('Write a reason for this correction.');
     } else if (correctionType === 'funds') {
@@ -163,7 +192,12 @@ export function GmCampaignInterventionActions({
         reason: why,
       });
     } else if (correctionType === 'time') {
-      onPreview({ type: 'time', days, reason: why });
+      onPreview({
+        type: 'time',
+        days,
+        destinationSystemId: destination?.id,
+        reason: why,
+      });
     } else if (target) {
       onPreview({ type: correctionType, targetId: target.id, reason: why });
     }
@@ -249,15 +283,47 @@ export function GmCampaignInterventionActions({
         </>
       ) : null}
       {correctionType === 'time' ? (
-        <div className="w-40">
-          <Input
-            label="Days To Advance"
-            inputMode="numeric"
-            value={daysText}
-            onChange={(event) => edit(() => setDaysText(event.target.value))}
-            data-testid="gm-ledger-days"
-          />
-        </div>
+        <>
+          <div className="min-w-[16rem] flex-1">
+            <StarSystemSearch
+              label="Travel To"
+              systems={systems}
+              selected={destination}
+              onSelect={(id) =>
+                edit(() => {
+                  setDestinationId(id);
+                  const needed = tripDaysTo(id);
+                  if (needed && !(Number(daysText) >= needed)) {
+                    setDaysText(String(needed));
+                  }
+                })
+              }
+            />
+            {destination ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => edit(() => setDestinationId(''))}
+                data-testid="gm-ledger-stay"
+              >
+                Stay Here
+              </Button>
+            ) : null}
+          </div>
+          <div className="w-40">
+            <Input
+              label="Days To Advance"
+              inputMode="numeric"
+              value={daysText}
+              onChange={(event) => edit(() => setDaysText(event.target.value))}
+              data-testid="gm-ledger-days"
+            />
+          </div>
+          <p className="text-text-theme-secondary w-full text-sm">
+            Plays the days as Advance Day does, without stopping for battles or
+            deadlines. A journey also pays the travel fee.
+          </p>
+        </>
       ) : null}
       <div className="w-full">
         <Input

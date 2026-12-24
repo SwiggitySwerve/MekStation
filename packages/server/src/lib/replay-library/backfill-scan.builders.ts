@@ -6,6 +6,7 @@ import type {
 } from '@/lib/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
+import { replayCampaignLink } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
@@ -84,6 +85,7 @@ export function buildEncounterEntry(
       { gameId },
     );
   }
+  const campaign = replayCampaignLink(created);
   return {
     id: gameId,
     replaySource: ReplaySource.Encounter,
@@ -97,6 +99,7 @@ export function buildEncounterEntry(
     templateType: meta?.templateType === undefined ? null : meta.templateType,
     playerForceSummary: meta?.playerForceSummary ?? '',
     opponentSummary: meta?.opponentSummary ?? '',
+    ...(campaign ? { campaign } : {}),
   };
 }
 

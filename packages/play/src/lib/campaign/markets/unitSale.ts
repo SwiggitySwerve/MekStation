@@ -26,7 +26,7 @@ import {
 } from '@/utils/gameplay/quirkModifiers';
 
 import { isOpenRefitOrder } from '../refit/refitPipeline';
-import { localMarketRefusal } from './offerLifecycle';
+import { unitTradeRefusal } from './offerLifecycle';
 
 /**
  * MekHQ's used part prices by quality are 0.1, 0.2, 0.3, 0.5, 0.7 and 0.9.
@@ -112,7 +112,7 @@ export function unitSaleRefusal(
     readonly battlePending: boolean;
   },
 ): string | undefined {
-  const blocked = localMarketRefusal(campaign, live.dayAdvanceInFlight);
+  const blocked = unitTradeRefusal(campaign, live.dayAdvanceInFlight);
   if (blocked) return blocked;
   if (live.deployedUnitIds.includes(unitId))
     return 'This unit is on a mission.';

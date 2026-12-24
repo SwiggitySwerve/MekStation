@@ -187,8 +187,11 @@ function actuatorCost(
   );
 }
 
-/** MCC:92-94. */
-function engineCost(unit: IMechCostUnit, unpriced: Set<string>): number {
+/** MCC:92-94; a vehicle's engine costs the same (CombatVehicleCostCalculator). */
+export function engineCost(
+  unit: Pick<IMechCostUnit, 'engine' | 'techBase' | 'tonnage'>,
+  unpriced: Set<string>,
+): number {
   const source = unit.engine?.type;
   if (!unit.engine || source === undefined) {
     unpriced.add('engine');
@@ -295,7 +298,9 @@ function locationPoints(
  * rounding (common/units/Entity.java:13133-13137). Undefined when a location's
  * armor cannot be told.
  */
-function patchworkArmorCost(unit: IMechCostUnit): number | undefined {
+function patchworkArmorCost(
+  unit: Pick<IMechCostUnit, 'armor' | 'techBase'>,
+): number | undefined {
   let cost = 0;
   const { allocation, typeByLocation } = unit.armor ?? {};
   if (!allocation || !typeByLocation) return undefined;
@@ -312,7 +317,10 @@ function patchworkArmorCost(unit: IMechCostUnit): number | undefined {
 }
 
 /** MCC:139-145; weight from common/units/Entity.java:13145-13165. */
-function armorCost(unit: IMechCostUnit, unpriced: Set<string>): number {
+export function armorCost(
+  unit: Pick<IMechCostUnit, 'armor' | 'techBase'>,
+  unpriced: Set<string>,
+): number {
   const source = unit.armor?.type ?? 'unknown';
   if (/patchwork/i.test(source)) {
     const cost = patchworkArmorCost(unit);

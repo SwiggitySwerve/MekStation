@@ -48,7 +48,11 @@ import {
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
-import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
+import {
+  assertNoSmallUnit,
+  assertVehicleCanBattle,
+} from '@/types/unit/CombatUnitFamily';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
@@ -196,6 +200,11 @@ async function adaptBootstrapUnit(
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
   }
+  assertNoSmallUnit(
+    entry.name ?? entry.unitRef,
+    'hosted',
+    parseUnitReference(entry.unitRef).family,
+  );
   assertVehicleCanBattle(
     entry.name ?? entry.unitRef,
     adapted.vehicleInit?.armor,

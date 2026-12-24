@@ -5,6 +5,10 @@ import {
   isOneShotEquipment,
   isWeaponCategory,
 } from '@/utils/equipment/ammunitionCompatibility';
+import {
+  equipmentTechLabel,
+  isOfTechBase,
+} from '@/utils/equipment/equipmentTechSide';
 import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
@@ -130,7 +134,7 @@ function matchesTechBase(
   item: IEquipmentItem,
   techBase: TechBase | null,
 ): boolean {
-  return !techBase || item.techBase === techBase;
+  return !techBase || isOfTechBase(item, techBase);
 }
 
 function matchesCategory(
@@ -185,7 +189,7 @@ function matchesAvailability(
   }
   return (
     unitContext.unitTechBase === null ||
-    item.techBase === unitContext.unitTechBase
+    isOfTechBase(item, unitContext.unitTechBase)
   );
 }
 
@@ -209,7 +213,7 @@ const EQUIPMENT_SORT_VALUE_GETTERS: Readonly<
 > = {
   name: (item) => item.name.toLowerCase(),
   category: (item) => item.category,
-  techBase: (item) => item.techBase,
+  techBase: equipmentTechLabel,
   weight: (item) => roundTonnage(item.weight),
   criticalSlots: (item) => item.criticalSlots,
   damage: (item) => item.name.toLowerCase(),

@@ -4,11 +4,6 @@
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
  */
 
-// CRITICAL: Unmock these modules to ensure we test the real implementation
-// ParityValidationService.test.ts mocks MTFExportService, so we must explicitly unmock it here
-jest.unmock('@/services/conversion/MTFExportService');
-jest.unmock('@/services/conversion/MTFParserService');
-
 import {
   MTFExportService,
   getMTFExportService,
@@ -250,7 +245,7 @@ describe('MTFExportService', () => {
       expect(result.content).toContain('engine:300 XL Fusion Engine (Clan)');
       expect(result.content).toContain('structure:Clan Endo Steel');
       expect(result.content).toContain('armor:Ferro-Fibrous(Clan)');
-      expect(result.content).toContain('heat sinks:20 Double');
+      expect(result.content).toContain('heat sinks:20 Clan Double');
     });
 
     it('should reject mixed tech without chassis context', () => {

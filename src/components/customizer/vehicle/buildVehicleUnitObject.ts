@@ -36,6 +36,7 @@ import { getInstalledVehicleTurretType } from '@/utils/construction/vehicle/turr
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { getEditorVehicleJumpMP } from '@/utils/construction/vehicle/vehicleBVMovement';
 import { getVehicleEquipmentLocationAbbr } from '@/utils/equipment/equipmentLocations';
+import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -65,6 +66,8 @@ export interface VehicleUnitObjectInput extends RecordSheetUnitIdentityWithTonna
   equipment: readonly IVehicleMountedEquipment[];
   turret: ITurretConfiguration | null;
   secondaryTurret: ITurretConfiguration | null;
+  quirks?: readonly string[];
+  weaponQuirks?: Readonly<Record<string, readonly string[]>>;
 }
 
 const TURRET_LABEL: Record<
@@ -173,6 +176,7 @@ export function buildVehicleUnitObject(
   );
   return {
     ...buildRecordSheetUnitIdentity(input),
+    ...mountedSourceQuirks(input, input.equipment),
     battleValue: computeVehicleBVFromState({
       ...input,
       armorAllocation: { ...input.armorAllocation },

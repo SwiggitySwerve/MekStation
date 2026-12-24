@@ -593,10 +593,12 @@ const battleArmorInitSchema = z
         'none',
         'mimetic',
         'stealth_basic',
+        'stealth_standard',
         'stealth_improved',
         'stealth_prototype',
       ])
       .optional(),
+    hasCamoSystem: z.boolean().optional(),
     hasMagneticClamp: z.boolean().optional(),
     hasVibroClaws: z.boolean().optional(),
     vibroClawCount: finiteNumber.optional(),
@@ -746,6 +748,25 @@ export const gameUnitSchema = z
           damage: finiteNumber,
           longRange: finiteNumber,
           ammoType: z.string().optional(),
+        }),
+      )
+      .optional(),
+    smallUnitWeaponsById: z
+      .record(
+        z.string(),
+        z.strictObject({
+          carriedBy: z.enum([
+            'platoon',
+            'fieldGun',
+            'squad',
+            'trooper',
+            'support',
+          ]),
+          damagePerTrooper: finiteNumber.optional(),
+          burst: z.boolean().optional(),
+          isMissile: z.boolean().optional(),
+          rackSize: finiteNumber.optional(),
+          damagePerHit: finiteNumber.optional(),
         }),
       )
       .optional(),

@@ -1,9 +1,9 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 /**
  * A game-master time jump charges what the same number of ordinary day
  * advances charges, on every campaign preset, and nothing twice.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { _resetDayPipeline, getDayPipeline } from '@/lib/campaign/dayPipeline';
 import { applyPreset } from '@/lib/campaign/presetService';
@@ -128,11 +128,11 @@ function advanceOrdinaryDays(
   return current;
 }
 
-/** The projected effect of a game-master jump of `days`. */
+/** The campaign a game-master jump of `days` previews. */
 function jump(
   campaign: ICampaignWithCommand,
   days: number,
-): IGmTimeCascadeProjectedEffect {
+): { readonly afterCampaign: ICampaign } {
   const result = buildGmTimeCascadeProjectedEffect(
     {
       correction: { family: 'time-advance', days },
@@ -142,11 +142,13 @@ function jump(
     campaignDayStores,
   );
   if (!result.effect) throw new Error(result.reason);
-  return result.effect;
+  const { afterCampaign } = result.effect;
+  if (!afterCampaign) throw new Error('The preview carries no campaign');
+  return { afterCampaign };
 }
 
 /** Each upkeep charge as type, amount and day, in the order it was made. */
-function upkeep(campaign: ICampaignWithCommand): readonly string[] {
+function upkeep(campaign: ICampaign): readonly string[] {
   return campaign.finances.transactions
     .filter((tx) => UPKEEP_TYPES.has(tx.type))
     .map((tx) => `${tx.id} ${tx.type} ${tx.amount.amount}`);

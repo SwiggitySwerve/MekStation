@@ -45,6 +45,7 @@ import {
   firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { isSmallUnit } from './infantry/identity';
 import { isLegLocation } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
 
@@ -349,6 +350,10 @@ export function emitDamagePsrEvents(input: {
   const targetUnit = currentSession.units.find(
     (unit) => unit.id === input.targetId,
   );
+
+  // Platoons and squads have nothing to fall over (Entity.java:17088-17100).
+  if (isSmallUnit(currentSession.currentState.units[input.targetId]))
+    return currentSession;
 
   for (const locationDamage of input.damageResult.result.locationDamages) {
     if (

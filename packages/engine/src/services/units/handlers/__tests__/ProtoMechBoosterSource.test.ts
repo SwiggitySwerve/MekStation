@@ -9,8 +9,11 @@ import { ProtoMechUnitHandler } from '../ProtoMechUnitHandler';
 const parser = new BlkParserService();
 const handler = new ProtoMechUnitHandler();
 
+// MegaMek refuses a file that says `Clan Level 1` (BLKFile.java:691-742).
 const technologies = ['IS', 'Clan'].flatMap((base) =>
-  [1, 2, 3, 4].map((level) => `${base} Level ${level}`),
+  [1, 2, 3, 4]
+    .map((level) => `${base} Level ${level}`)
+    .filter((type) => type !== 'Clan Level 1'),
 );
 
 function parse(overrides: Record<string, string> = {}) {

@@ -1,3 +1,5 @@
+import type { ContractTechSide } from '@/types/formats/ArmorTechSide';
+
 /**
  * What the names in an MTF file mean in the unit contract.
  *
@@ -8,8 +10,8 @@ import {
   MTF_LOCATION_CODES,
   mapStructureType,
 } from '@/services/conversion/MTFParser.mapping';
+import { armorCodeOfType } from '@/services/conversion/MTFVocabulary';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
-import armorCodes from '@/types/formats/blk-armor-codes.json';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import { SPACE, SourceError, repr, strip } from '../../python-values';
@@ -47,22 +49,10 @@ const MIXED_CHASSIS = new RegExp(
 );
 
 /** The chassis side of a Mixed unit that states one (MtfFile.java:867-902). */
-export function chassisSide(value: string): string | undefined {
+export function chassisSide(value: string): ContractTechSide | undefined {
   const side = MIXED_CHASSIS.exec(strip(value))?.[1];
-  return side && techBase(side);
-}
-
-/**
- * The engine side of such a unit: the engine line names the other side or it is
- * the chassis side (MtfFile.java:387-392, Entity.java:13668-13674).
- */
-export function engineSide(chassis: string, engine: string): string {
-  const line = engine.toLowerCase();
-  const names = (...marks: string[]) =>
-    marks.some((mark) => line.includes(mark));
-  if (chassis === 'CLAN')
-    return names('(is)', 'inner sphere') ? 'INNER_SPHERE' : 'CLAN';
-  return names('(c)', 'clan') ? 'CLAN' : 'INNER_SPHERE';
+  if (!side) return undefined;
+  return techBase(side) === 'CLAN' ? 'CLAN' : 'INNER_SPHERE';
 }
 
 const RULES_LEVELS: Names = new Map([
@@ -179,10 +169,10 @@ export function armorType(value: string): string {
 
 /** The first armor code of a name; Clan armor has the code of its Inner Sphere type. */
 export function armorCode(value: string): number {
-  const type = armorType(value).replace(/_CLAN$/, '');
-  const row = Object.entries(armorCodes).find(([, name]) => name === type);
-  if (!row) throw new SourceError(`${type} has no armor code`);
-  return Number(row[0]);
+  const type = armorType(value);
+  const code = armorCodeOfType(type);
+  if (code === undefined) throw new SourceError(`${type} has no armor code`);
+  return code;
 }
 
 /** The structure of the whole unit, or of one FrankenMek location when `code` names it. */

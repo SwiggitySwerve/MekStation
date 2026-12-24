@@ -17,6 +17,7 @@ import {
   selectBalance,
   selectVisibleContractOffers,
 } from '@/lib/campaign/campaignCommandSelectors';
+import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import { createLoan } from '@/lib/finances/loanService';
 import {
   SAMPLE_CANDIDATES,
@@ -565,7 +566,7 @@ describe('campaignCommandActions', () => {
 
   describe('local market admission', () => {
     it.each(['host', 'guest', 'advancing'] as const)(
-      'refuses hire, accept and decline while %s without changing any state',
+      'refuses local market actions while %s without changing any state',
       (mode) => {
         seedCampaign();
         const store = useCampaignStore();
@@ -582,17 +583,21 @@ describe('campaignCommandActions', () => {
           });
         const before = currentCampaign();
         const roster = useCampaignRosterStore.getState();
+        const decline = () => declineContractOffer(SAMPLE_OFFERS[0].id);
         for (const run of [
           () => hireCandidate(SAMPLE_CANDIDATES[0].id),
           () => acceptContractOffer(SAMPLE_OFFERS[0].id),
-          () => declineContractOffer(SAMPLE_OFFERS[0].id),
+          // The host's decline is its own save (coopUnitTrade.test.tsx).
+          ...(mode === 'host' ? [] : [decline]),
         ]) {
           const result = run();
           expect(result.applied).toBe(false);
           expect(result.reason).toBe(
             mode === 'advancing'
               ? 'Wait for the campaign clock to finish advancing.'
-              : 'Use the co-op proposal controls for market changes.',
+              : run === decline
+                ? COOP_GUEST_MARKET_REFUSAL
+                : 'Use the co-op proposal controls for market changes.',
           );
           expect(currentCampaign()).toBe(before);
           expect(useCampaignRosterStore.getState()).toBe(roster);

@@ -26,7 +26,7 @@ import { isClanCaseSourceId } from './equipmentMounts';
  * (:1032-1037, :1577-1660, :1722-1757). Per-item costs are the generated
  * catalog `vehicleSlots`. A report must hold in Java too, so every term is
  * exact or a lower bound, so the reported count can be below Java's: crew
- * seats/quarters, patchwork and SV armor count 0, seat and quarters bays and
+ * seats/quarters and patchwork armor count 0, seat and quarters bays and
  * cross-tech mounts are not counted, and ammo bins sharing a Java
  * ammoType:rackSize group or compatible weapon (or with no known ammo group)
  * count once. A mount that is unresolved or whose Java cost needs the unit
@@ -47,6 +47,8 @@ export interface VehicleSlotUnit {
   readonly armorType: number;
   /** BLK `armor_tech_level`; absent means the unit's side (BLKTankFile.java:291-298). */
   readonly armorTechLevel?: number;
+  /** Support armor TechRating index A=0..F=5; only BAR 10 slots depend on it. */
+  readonly armorTechRating?: number;
   readonly techBase?: unknown;
   readonly transporters?: readonly string[];
 }
@@ -264,6 +266,23 @@ export function combatVehicleSlotErrors(
   return overrun(used, 5 + Math.floor(source.tonnage / 5));
 }
 
+/**
+ * ArmorType.getSupportVeeSlots (ArmorType.java:283-293) for a BLK armor_type
+ * code; BAR 10 (51) at tech rating E or F takes IS or Clan ferro-fibrous slots.
+ * Patchwork counts 0 here.
+ */
+export function supportArmorSlots(
+  code: number,
+  clan: boolean,
+  techRating?: number,
+): number {
+  if (code === 51) return techRating === 4 ? 2 : techRating === 5 ? 1 : 0;
+  if (code === 1 || code === 2) return clan ? 1 : 2;
+  if (code === 6 || code === 9) return 3;
+  if (code === 22) return 2;
+  return [3, 5, 16, 23, 26].includes(code) ? 1 : 0;
+}
+
 export function supportVehicleSlotErrors(source: VehicleSlotUnit): string[] {
   const mounts = resolve(source);
   if (!mounts) return [];
@@ -279,5 +298,11 @@ export function supportVehicleSlotErrors(source: VehicleSlotUnit): string[] {
   // getAmmoSlots:1618-1622: only small SVs (< 5 t) share their weapons' slots.
   used += !isSmallSupportVehicle(source.tonnage) ? ammoSlots(mounts.ammo) : 0;
   used += transportSlots(source.transporters);
+  // Mixed may be a Clan chassis (Java isClan): the Clan side is the lower cost.
+  const clan = resolveVehicleClanArmor(
+    source.armorTechLevel,
+    /clan|mixed/i.test(String(source.techBase)),
+  );
+  used += supportArmorSlots(source.armorType, clan, source.armorTechRating);
   return overrun(used, 5 + Math.floor(source.tonnage / 10));
 }

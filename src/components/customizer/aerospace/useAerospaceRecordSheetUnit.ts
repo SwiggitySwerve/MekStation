@@ -41,6 +41,8 @@ const AEROSPACE_RECORD_SHEET_ONLY_FIELDS = {
   fuelPoints: true,
   hasBombBay: true,
   bombCapacity: true,
+  quirks: true,
+  weaponQuirks: true,
 } as const;
 
 export const AEROSPACE_RECORD_SHEET_FIELDS = {

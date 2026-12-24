@@ -9,6 +9,7 @@ import { PaperSize } from '@/types/printing';
 
 import { bindCapital } from './capital/bindings';
 import { layoutPipsInGroup } from './pipEngine';
+import { writeNotesBlockQuirks } from './quirks';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
 export { bindCapital } from './capital/bindings';
 
@@ -128,6 +129,8 @@ export async function renderCapitalSheetPages(
         text.textContent = line.text;
         group.appendChild(text);
       });
+      if (!pages.length)
+        writeNotesBlockQuirks(renderer.document, data.header.quirks);
       const bindings = bindCapital(data);
       renderer.mount();
       await renderer.awaitFontsReady();

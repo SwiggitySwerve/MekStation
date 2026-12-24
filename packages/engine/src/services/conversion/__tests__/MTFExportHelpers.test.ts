@@ -210,24 +210,21 @@ describe('MTFExportHelpers', () => {
   });
 
   // ============================================================================
-  // formatHeatSinkType() — must emit "Single" or "Double" only
+  // formatHeatSinkType() — the names of Mek.java:5337-5362
   // ============================================================================
   describe('formatHeatSinkType()', () => {
-    it('formats DOUBLE to "Double"', () => {
-      expect(formatHeatSinkType('DOUBLE')).toBe('Double');
-    });
-
-    it('formats DOUBLE_IS to "Double"', () => {
-      expect(formatHeatSinkType('DOUBLE_IS')).toBe('Double');
-    });
-
-    it('formats DOUBLE_CLAN to "Double"', () => {
-      expect(formatHeatSinkType('DOUBLE_CLAN')).toBe('Double');
-    });
-
-    it('falls back to "Single" for SINGLE or unknown', () => {
-      expect(formatHeatSinkType('SINGLE')).toBe('Single');
-      expect(formatHeatSinkType('UNKNOWN')).toBe('Single');
+    it.each([
+      ['DOUBLE', 'INNER_SPHERE', 'IS Double'],
+      ['DOUBLE_IS', 'CLAN', 'IS Double'],
+      ['DOUBLE', 'CLAN', 'Clan Double'],
+      ['DOUBLE', 'MIXED', 'IS Double'],
+      ['DOUBLE_CLAN', 'INNER_SPHERE', 'Clan Double'],
+      ['LASER', 'CLAN', 'Laser'],
+      ['COMPACT', 'INNER_SPHERE', 'Compact'],
+      ['SINGLE', 'CLAN', 'Single'],
+      ['UNKNOWN', 'CLAN', 'Single'],
+    ])('writes %s on a %s unit as "%s"', (type, techBase, name) => {
+      expect(formatHeatSinkType(type, techBase)).toBe(name);
     });
   });
 

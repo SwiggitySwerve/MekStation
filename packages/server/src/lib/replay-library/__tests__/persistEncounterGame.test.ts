@@ -201,6 +201,26 @@ describe('buildEncounterManifestEntry', () => {
     );
     expect(entry.bvTotal).toBeNull();
   });
+
+  it('marks a campaign battle only when its opening records house rules', () => {
+    const opening = (extra: Record<string, unknown>): IGameEvent => {
+      const event = gameCreatedEvent([]);
+      const payload = event.payload as IGameCreatedPayload;
+      return {
+        ...event,
+        payload: { ...payload, config: { ...payload.config, ...extra } },
+      } as IGameEvent;
+    };
+    const campaignOf = (event: IGameEvent) =>
+      buildEncounterManifestEntry(makeBaseInput({ events: [event] })).campaign;
+
+    expect(
+      campaignOf(opening({ campaignId: 'campaign-1', houseRules: {} })),
+    ).toEqual({ campaignId: 'campaign-1' });
+    // Publication does not check such an opening's campaignId.
+    expect(campaignOf(opening({ campaignId: 'claimed' }))).toBeUndefined();
+    expect(campaignOf(opening({ houseRules: {} }))).toBeUndefined();
+  });
 });
 
 describe('stampEncounterReplaySource', () => {

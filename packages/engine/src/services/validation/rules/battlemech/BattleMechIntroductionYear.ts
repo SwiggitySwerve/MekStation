@@ -99,6 +99,8 @@ function getMechComponentIntroductionDates(
         techBase: effectiveTechBase,
         category: equipment.category,
         introductionYear: equipment.introductionYear,
+        clanIntroductionYear: rawCatalog.get(equipment.id)
+          ?.clanIntroductionYear,
       },
       unitTech,
     );

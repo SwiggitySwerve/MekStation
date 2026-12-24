@@ -27,6 +27,7 @@ import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadine
 import { Badge } from '@/components/ui';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
+import { isVehicleReference } from '@/types/unit/UnitIndex';
 
 import { BayEmpty } from './BayStates';
 
@@ -74,8 +75,7 @@ interface MechBayRowProps {
   readonly campaignId: string;
   /**
    * Open the refit launch flow for this unit (CP3 — design D6). When
-   * omitted, the Refit affordance is hidden (e.g. in a Storybook fixture
-   * without a refit handler wired).
+   * omitted, the Refit affordance is hidden.
    */
   readonly onLaunchRefit?: (unitId: string) => void;
 }
@@ -227,7 +227,8 @@ function MechBayRow({
             {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'}
           </span>
 
-          {onLaunchRefit ? (
+          {/* The refit editor opens BattleMechs only. */}
+          {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
             <button
               type="button"
               onClick={() => onLaunchRefit(unit.unitId)}

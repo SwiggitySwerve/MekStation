@@ -1,9 +1,9 @@
 /**
- * Command UI Test / Storybook Fixtures
+ * Command UI Test Fixtures
  *
  * Shared sample data for the command-tier surfaces (CP2b —
- * `add-campaign-command-ui`). Used by both the Storybook stories and the
- * component / integration tests so the populated states are consistent.
+ * `add-campaign-command-ui`). Used by the component /
+ * integration tests so the populated states are consistent.
  *
  * @module stores/campaign/__fixtures__/commandFixtures
  */

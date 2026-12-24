@@ -39,6 +39,17 @@ export interface PilotPickerProps {
 }
 
 // =============================================================================
+// Ordering
+// =============================================================================
+
+/** Best gunnery first, then best piloting. */
+export function comparePilotsByGunnery(a: IPilot, b: IPilot): number {
+  return (
+    a.skills.gunnery - b.skills.gunnery || a.skills.piloting - b.skills.piloting
+  );
+}
+
+// =============================================================================
 // Component
 // =============================================================================
 
@@ -56,14 +67,10 @@ export function PilotPicker({
     : 'border-cyan-500/30 text-cyan-400';
 
   // Sort pilots by gunnery (best first) for ergonomic picking.
-  const sortedPilots = useMemo(() => {
-    return [...pilots].sort((a, b) => {
-      if (a.skills.gunnery !== b.skills.gunnery) {
-        return a.skills.gunnery - b.skills.gunnery;
-      }
-      return a.skills.piloting - b.skills.piloting;
-    });
-  }, [pilots]);
+  const sortedPilots = useMemo(
+    () => [...pilots].sort(comparePilotsByGunnery),
+    [pilots],
+  );
 
   return (
     <Card

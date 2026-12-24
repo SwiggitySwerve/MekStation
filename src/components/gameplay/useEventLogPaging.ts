@@ -4,7 +4,7 @@
  *
  * On the focused list: PageUp/PageDown scroll a page, Home/End jump to the
  * newest/oldest event, ArrowUp/ArrowDown scroll a row. On a focused row
- * (rows are focusable when the log has a row-focus handler) the same keys
+ * (rows take focus when the log has a row-focus handler) the same keys
  * move focus between rows, mounting the target first.
  *
  * Announcements go to a polite status region and change only on these user
@@ -114,7 +114,7 @@ export function useEventLogPaging(
       (child) => (child as HTMLElement).dataset.rowId === pendingFocusId,
     );
     item
-      ?.querySelector<HTMLElement>('[tabindex="0"]')
+      ?.querySelector<HTMLElement>('[tabindex]')
       ?.focus({ preventScroll: true });
     setPendingFocusId(null);
   }, [pendingFocusId, listRef]);

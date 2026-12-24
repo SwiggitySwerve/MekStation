@@ -191,10 +191,10 @@ function copyRuntimeFile(relative, label) {
 // is copied whole).
 // #2655's src import of scripts/equipment-catalog/capital-bv.json was missing and
 // the multiplayer runtime failed to load (2026-11-04 nightly). Static relative
-// imports only; test and story files are not runtime closure.
+// imports only; test files are not runtime closure.
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const TEST_FILE =
-  /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$|\.test-helpers\.[cm]?[jt]sx?$|\.stories\.[cm]?[jt]sx?$/;
+  /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$|\.test-helpers\.[cm]?[jt]sx?$/;
 const RELATIVE_IMPORT =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm;
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'];

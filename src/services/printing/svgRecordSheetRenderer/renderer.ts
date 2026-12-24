@@ -26,6 +26,7 @@ import { renderInfantrySVG } from './infantryRenderer';
 import { renderNativeMechCrew } from './nativeMechCrew';
 import { renderNativeMechSPASection } from './nativeMechSPA';
 import { renderProtoMechSVG } from './protoMechRenderer';
+import { writeMechQuirks } from './quirks';
 import { renderSPASection } from './spaSection';
 import { fillStructurePips } from './structure';
 import { hideSecondCrewPanel, fixCopyrightYear } from './template';
@@ -127,6 +128,17 @@ export class SVGRecordSheetRenderer {
     renderEquipmentTable(svgDoc, data.equipment);
     renderCriticalSlots(svgDoc, data.criticals);
 
+    this.fillSpecialAbilities(data, nativeCrew);
+    // After the abilities: the quirks start below a list that runs long.
+    writeMechQuirks(svgDoc, nativeCrew?.slots.length ?? 1, data.header.quirks);
+  };
+
+  /** Write the Special Abilities block, where this mech type's sheet has it. */
+  private fillSpecialAbilities(
+    data: IMechRecordSheetData,
+    nativeCrew: IMechRecordSheetData['crew'],
+  ): void {
+    const svgDoc = this.core.document;
     // Phase 5 Wave 3 — render the Special Abilities block when present.
     // Helper skips when there are no resolvable entries.
     if (data.specialAbilities && data.specialAbilities.length > 0) {
@@ -151,7 +163,7 @@ export class SVGRecordSheetRenderer {
           : renderSPASection;
       renderAbilities(svgDoc, block);
     }
-  };
+  }
 
   fillArmorPips = async (
     armor: IMechRecordSheetData['armor'],

@@ -505,36 +505,6 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       ) || null
     );
   }
-
-  /**
-   * Download a unit as a file
-   */
-  downloadUnit = async (id: string): Promise<void> => {
-    const envelope = await this.exportUnit(id);
-    if (!envelope) {
-      throw new Error('Unit not found');
-    }
-
-    const unit = envelope.unit as IFullUnit;
-    const filename =
-      `${unit.chassis || 'unit'}-${unit.variant || 'export'}.json`.replace(
-        /[^a-zA-Z0-9\-_.]/g,
-        '-',
-      );
-
-    const blob = new Blob([JSON.stringify(envelope, null, 2)], {
-      type: 'application/json',
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
 }
 
 // Singleton instance

@@ -47,6 +47,7 @@ import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractSta
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   contractOfferRefusal,
+  coopMarketActionRefusal,
   hireTransactionId,
   localMarketRefusal,
   marketFundsRefusal,
@@ -534,7 +535,7 @@ export function declineContractOffer(contractId: string): ICommandActionResult {
 
   applyCampaignMutation((campaign) => {
     const refusal =
-      localMarketRefusal(
+      coopMarketActionRefusal(
         campaign,
         getCampaignStore().getState().dayAdvanceInFlight,
       ) ?? contractOfferRefusal(campaign, contractId);

@@ -168,13 +168,13 @@ it.each(
     expect(await reload('infantry', id)).toMatchObject({
       success: true,
       definition: {
-        techBase: source.techBase,
+        techBase: 'MIXED',
         rulesLevel: source.rulesLevel,
         blkSource: { text: source.blk, handlerUnit: { techBase: 'Clan' } },
       },
     });
     expect(getUnitRepository().getById(id)).toMatchObject({
-      techBase: source.techBase,
+      techBase: 'MIXED',
       rulesLevel: source.rulesLevel,
     });
   },
@@ -625,7 +625,7 @@ it('preserves the existing ProtoMech armor admission boundary', async () => {
   expect(getUnitRepository().list()).toHaveLength(0);
 });
 
-it.each(['DropShip', 'BattleMech'])(
+it.each(['IndustrialMech', 'BattleMech'])(
   'explicitly rejects unsupported BLK type %s without a write',
   async (type) => {
     const res = await post(fixtures[0].blk.replace('ProtoMek', type));

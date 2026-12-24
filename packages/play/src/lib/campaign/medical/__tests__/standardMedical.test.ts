@@ -333,54 +333,45 @@ describe('standardMedicalCheck', () => {
 describe('naturalHealing', () => {
   let patient: ICampaignRosterEntry;
   let injury: IInjury;
-  let options: ICampaignOptions;
 
   beforeEach(() => {
     patient = createTestEntry();
     injury = createTestInjury({ daysToHeal: 14 });
-    options = createDefaultCampaignOptions();
   });
 
   it('should return no_change outcome', () => {
-    const result = naturalHealing(patient, injury, options);
+    const result = naturalHealing(patient, injury);
 
     expect(result.outcome).toBe('no_change');
     expect(result.healingDaysReduced).toBe(0);
   });
 
   it('should not have a doctor ID', () => {
-    const result = naturalHealing(patient, injury, options);
+    const result = naturalHealing(patient, injury);
 
     expect(result.doctorId).toBeUndefined();
   });
 
   it('should use STANDARD medical system', () => {
-    const result = naturalHealing(patient, injury, options);
+    const result = naturalHealing(patient, injury);
 
     expect(result.system).toBe(MedicalSystem.STANDARD);
   });
 
-  it('should include healing waiting period in modifiers', () => {
-    const result = naturalHealing(patient, injury, options);
-
-    expect(result.modifiers).toBeDefined();
-    expect(Array.isArray(result.modifiers)).toBe(true);
-  });
-
   it('should have zero margin (no roll)', () => {
-    const result = naturalHealing(patient, injury, options);
+    const result = naturalHealing(patient, injury);
 
     expect(result.margin).toBe(0);
   });
 
   it('should have zero roll (no dice)', () => {
-    const result = naturalHealing(patient, injury, options);
+    const result = naturalHealing(patient, injury);
 
     expect(result.roll).toBe(0);
   });
 
   it('should have zero target number (no check)', () => {
-    const result = naturalHealing(patient, injury, options);
+    const result = naturalHealing(patient, injury);
 
     expect(result.targetNumber).toBe(0);
   });
@@ -440,20 +431,6 @@ describe('integration tests', () => {
 
     expect(result).toBeDefined();
     expect(result.patientId).toBe(patient.pilotId);
-  });
-
-  it('should handle healing waiting period option', () => {
-    const patient = createTestEntry();
-    const injury = createTestInjury();
-    const options = {
-      ...createDefaultCampaignOptions(),
-      healingWaitingPeriod: 3,
-    };
-
-    const result = naturalHealing(patient, injury, options);
-
-    expect(result.outcome).toBe('no_change');
-    expect(result.healingDaysReduced).toBe(0);
   });
 });
 

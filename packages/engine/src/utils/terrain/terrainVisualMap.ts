@@ -2,7 +2,7 @@
  * Terrain Visual Map
  *
  * Resolves a terrain `(type, level)` pair to a visual key identifying the
- * art asset and to the public URL of the homemade SVG asset.
+ * art asset.
  *
  * Design note (D1): the `TerrainType` enum has single `Building` and
  * `Water` entries with a numeric `level` field; we derive density-based
@@ -74,33 +74,6 @@ export const TERRAIN_ART_BASE_FILLS: Readonly<
   pavement: '#a6a39a',
 };
 
-/**
- * Map each visual key to the public URL of its SVG asset. The asset
- * lives on disk at `public/sprites/terrain/<key>.svg`. Next.js serves
- * the `public/` folder at root, so the URL is stable at
- * `/sprites/terrain/<key>.svg`.
- *
- * Why: spec requires the asset to live under `public/sprites/terrain/`
- * so it is also reachable externally (storybook, docs, future
- * exports). Runtime rendering prefers the inline symbol (D2) for
- * performance; this URL exists to satisfy the spec contract and as a
- * fallback loader.
- */
-const TERRAIN_VISUAL_ASSET_URLS: Readonly<Record<TerrainVisualKey, string>> = {
-  clear: '/sprites/terrain/clear.svg',
-  'light-woods': '/sprites/terrain/light-woods.svg',
-  'heavy-woods': '/sprites/terrain/heavy-woods.svg',
-  'light-building': '/sprites/terrain/light-building.svg',
-  'medium-building': '/sprites/terrain/medium-building.svg',
-  'heavy-building': '/sprites/terrain/heavy-building.svg',
-  'hardened-building': '/sprites/terrain/hardened-building.svg',
-  'shallow-water': '/sprites/terrain/shallow-water.svg',
-  'deep-water': '/sprites/terrain/deep-water.svg',
-  rough: '/sprites/terrain/rough.svg',
-  rubble: '/sprites/terrain/rubble.svg',
-  pavement: '/sprites/terrain/pavement.svg',
-};
-
 const SIMPLE_TERRAIN_VISUAL_KEYS: Readonly<
   Partial<Record<TerrainType, TerrainVisualKey>>
 > = {
@@ -145,14 +118,6 @@ function buildingVisualKey(level: number): TerrainVisualKey {
   if (level === 3) return 'heavy-building';
   if (level === 2) return 'medium-building';
   return 'light-building';
-}
-
-/**
- * Asset URL for a given visual key. Convenience lookup used by the
- * fallback loader path and by the symbol-defs hydration.
- */
-export function assetUrlFor(key: TerrainVisualKey): string {
-  return TERRAIN_VISUAL_ASSET_URLS[key];
 }
 
 /**

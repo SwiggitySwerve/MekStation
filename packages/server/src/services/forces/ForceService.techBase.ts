@@ -5,6 +5,7 @@
 import type { IAssignment } from '@/types/force';
 
 import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { mixesStatedTechBases } from '@/utils/techBase';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { getNodeCanonicalUnitService } from '../units/NodeCanonicalUnitService';
@@ -34,13 +35,10 @@ function statedTechBase(unitId: string): string | undefined {
  * technology, whether across units or inside one Mixed unit.
  */
 export function mixesTechBases(assignments: readonly IAssignment[]): boolean {
-  const stated = assignments.flatMap(({ unitId }) => {
-    const techBase = unitId ? statedTechBase(unitId) : undefined;
-    return techBase ? [techBase.toUpperCase()] : [];
-  });
-  return (
-    stated.some((techBase) => techBase.includes('MIXED')) ||
-    (stated.some((techBase) => techBase.includes('CLAN')) &&
-      stated.some((techBase) => techBase.includes('INNER')))
+  return mixesStatedTechBases(
+    assignments.flatMap(({ unitId }) => {
+      const techBase = unitId ? statedTechBase(unitId) : undefined;
+      return techBase ? [techBase] : [];
+    }),
   );
 }

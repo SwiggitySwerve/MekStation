@@ -9,7 +9,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 
 import { APP_FILE, carryOverSecrets } from './dataExport';
-import { MAIN_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
+import { MAIN_DB, MATCHES_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
 
 export const STAGING_DIR = 'import-staging';
 const JOURNAL = 'import-journal.json';
@@ -106,6 +106,17 @@ export async function swapIn(
   const previous = path.join(userDataPath, journal.previous);
   await fs.mkdir(previous, { recursive: true });
   await prepareDataFolder(userDataPath, previous);
+  for (const database of [MAIN_DB, MATCHES_DB]) {
+    // After a crash the old folder may already be set aside.
+    const aside = path.join(previous, database);
+    const replaced = (await exists(aside))
+      ? aside
+      : path.join(userDataPath, database);
+    const imported = path.join(staged, database);
+    if ((await exists(replaced)) && (await exists(imported))) {
+      carryOverSecrets(replaced, imported);
+    }
+  }
   for (const { name, hasNew } of journal.items) {
     const live = path.join(userDataPath, name);
     const aside = path.join(previous, name);
@@ -139,10 +150,7 @@ export async function swapBack(
   await fs.rmdir(path.join(userDataPath, journal.previous)).catch(() => {});
 }
 
-/**
- * Gives the staged data folder what stays with this computer: the app's own
- * files and the sign-in material that exports leave out.
- */
+/** Gives the staged data folder the app's own files of this computer. */
 async function prepareDataFolder(
   userDataPath: string,
   previous: string,
@@ -161,11 +169,6 @@ async function prepareDataFolder(
         recursive: true,
       });
     }
-  }
-  const replaced = path.join(old, path.basename(MAIN_DB));
-  const imported = path.join(staged, path.basename(MAIN_DB));
-  if ((await exists(replaced)) && (await exists(imported))) {
-    carryOverSecrets(replaced, imported);
   }
 }
 

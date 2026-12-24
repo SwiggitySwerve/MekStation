@@ -1,4 +1,5 @@
 import { createSeededRandom } from '@/lib/campaign/events/eventProbability';
+import { responseCost } from '@/lib/campaign/prisoners/decisions';
 import {
   RandomEventCategory,
   RandomEventSeverity,
@@ -7,6 +8,7 @@ import {
   MAJOR_PRISONER_EVENTS,
 } from '@/types/campaign/events/randomEventTypes';
 
+import { EVENT_RESPONSES } from '../prisoner/eventResponses';
 import {
   MINOR_EVENT_DEFINITIONS,
   MAJOR_EVENT_DEFINITIONS,
@@ -206,13 +208,40 @@ describe('processPrisonerEvents', () => {
     expect(severities(400)).toContain(RandomEventSeverity.MAJOR);
   });
 
-  it('draws only events that change something', () => {
+  it('draws only events that change something or ask for an answer', () => {
     for (const event of eventsOver(400, EVENT_DAY)) {
       expect(event.category).toBe(RandomEventCategory.PRISONER);
       expect(event.timestamp).toBe(EVENT_DAY);
-      expect(event.effects.some(({ type }) => type !== 'notification')).toBe(
-        true,
-      );
+      expect(
+        EVENT_RESPONSES.has(event.eventType) ||
+          event.effects.some(({ type }) => type !== 'notification'),
+      ).toBe(true);
+    }
+  });
+
+  it('draws every event that asks for an answer', () => {
+    // 25 over a capacity of 1 bring a minor event every time.
+    const minor = Array.from({ length: 200 }, (_, seed) =>
+      processPrisonerEvents(
+        25,
+        new Date(EVENT_DAY),
+        createSeededRandom(seed),
+        1,
+      ),
+    ).flat();
+    const drawn = new Set(
+      [...minor, ...eventsOver(400, EVENT_DAY)].map(
+        ({ eventType }) => eventType,
+      ),
+    );
+    for (const eventType of Array.from(EVENT_RESPONSES.keys()))
+      expect(drawn).toContain(eventType);
+  });
+
+  it('offers two or three answers, the first costing nothing', () => {
+    for (const [first, ...rest] of Array.from(EVENT_RESPONSES.values())) {
+      expect([1, 2]).toContain(rest.length);
+      expect(responseCost(first)).toBe(0);
     }
   });
 });

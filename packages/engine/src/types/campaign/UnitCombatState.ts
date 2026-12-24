@@ -104,6 +104,17 @@ export function createInitialCombatState(params: {
 }
 
 /**
+ * What the unit's design costs new, before the campaign's price settings, and
+ * the technology those settings read. Kept with the limits because a battle is
+ * applied where unit files cannot be read.
+ */
+export interface IUnitNewPrice {
+  readonly cBills: number;
+  readonly techBase?: string;
+  readonly techBaseMode?: string;
+}
+
+/**
  * Per Wave 3b (`add-repair-queue-integration`): the "full health"
  * reference state for a unit, used by the repair queue builder to
  * diff against current `IUnitCombatState` and emit one ticket per
@@ -131,6 +142,8 @@ export interface IUnitMaxState {
     readonly sourceVersion?: number;
     readonly digest: string;
   };
+  /** Absent on older saves until a load fills it, and when no price is known. */
+  readonly newPrice?: IUnitNewPrice;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
   /** Max armor points per location code (e.g., `LT`, `CT`). */

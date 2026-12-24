@@ -15,19 +15,16 @@
  * token-local SVG children inside the parent `<g transform="translate(x,y)">`,
  * the outer `<g>` (provided by `UnitTokenForType`) remains the click target,
  * the selection ring lives under the sprite, the active-target pulse still
- * runs via `<animate>`, the destroyed cross renders over the top, and
- * damage-feedback overlays (CritHit, PilotWound, DamageFloater) compose in
- * the same order.
+ * runs via `<animate>` and the destroyed cross renders over the top. The
+ * damage-feedback overlays are drawn over every unit type by
+ * `UnitTokenForType.renderers`.
  */
 
 import React from 'react';
 
 import type { IMechToken } from '@/types/gameplay';
 
-import { CritHitOverlay } from '@/components/gameplay/CritHitOverlay';
-import { DamageFloater } from '@/components/gameplay/DamageFloater';
 import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { PilotWoundFlash } from '@/components/gameplay/PilotWoundFlash';
 import { ArmorPipRing } from '@/components/gameplay/sprites/ArmorPipRing';
 import { MechSprite } from '@/components/gameplay/sprites/MechSprite';
 import { TabletopMech } from '@/components/gameplay/tabletop/TabletopMech';
@@ -49,10 +46,8 @@ import {
 // =============================================================================
 
 /**
- * Approximate body radius for overlay placement. The new sprite is 80% of
- * hex diameter (= HEX_SIZE * 0.8); keeping the same constant name lets
- * existing consumers (CritHitOverlay, PilotWoundFlash) place their effects
- * without code changes.
+ * Approximate body radius (the sprite is 80% of the hex diameter); places the
+ * designation label below the sprite.
  */
 const MECH_TOKEN_RADIUS = HEX_SIZE * 0.5;
 
@@ -216,22 +211,6 @@ export const MechToken = React.memo(function MechToken({
 
       {/* Destroyed cross overlay */}
       {isDestroyed && <DestroyedCrossOverlay xRadius={12} strokeWidth={3} />}
-
-      {/* Damage feedback overlays (pointer-events:none — never intercept clicks) */}
-      <PilotWoundFlash
-        hitCount={eventState.pilotHitCount}
-        unconscious={eventState.unconscious}
-        killed={eventState.killed}
-        tokenRadius={MECH_TOKEN_RADIUS}
-      />
-      <CritHitOverlay
-        critCount={eventState.critCount}
-        radius={MECH_RING_RADIUS}
-      />
-      <DamageFloater
-        entries={eventState.damageEntries}
-        nameTagAbove={tabletop !== null}
-      />
     </>
   );
 });

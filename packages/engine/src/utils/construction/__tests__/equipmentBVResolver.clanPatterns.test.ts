@@ -78,7 +78,11 @@ it.each([
   'uac-20',
 ])('preserves explicit Inner Sphere catalog identity %s', (id) => {
   expect(normalizeEquipmentId(id)).toBe(id);
-  expect(getEquipmentEntry(id)).toMatchObject({ id, techBase: 'INNER_SPHERE' });
+  // MegaMek gives the Streak SRM 2 to both sides; its Clan twin is another record.
+  expect(getEquipmentEntry(id)).toMatchObject({
+    id,
+    techBase: id === 'streak-srm-2' ? 'BOTH' : 'INNER_SPHERE',
+  });
 });
 
 it('keeps missing equipment unresolved instead of inventing a Clan entry', () => {

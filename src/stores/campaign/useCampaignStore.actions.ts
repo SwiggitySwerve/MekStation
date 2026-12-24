@@ -1,5 +1,3 @@
-import type { StateCreator } from 'zustand';
-
 import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
@@ -20,6 +18,8 @@ import { IForce } from '@/types/campaign/Force';
 
 import type {
   CampaignCommitResult,
+  CampaignGet,
+  CampaignSet,
   CampaignStore,
   ICreateCampaignCoopOpts,
   IGuestMirrorSnapshot,
@@ -39,9 +39,6 @@ import { persistCampaignRecord } from './useCampaignStore.persistence';
 import { createCampaignSalvageActions } from './useCampaignStore.salvageActions';
 import { createForcesStore } from './useForcesStore';
 import { createMissionsStore } from './useMissionsStore';
-
-type CampaignSet = Parameters<StateCreator<CampaignStore>>[0];
-type CampaignGet = Parameters<StateCreator<CampaignStore>>[1];
 
 function commitResultFromPersistence(
   result: CampaignPersistenceSaveResult,
@@ -335,6 +332,7 @@ export function createCampaignStoreActions(
   | 'saveCampaign'
   | 'advanceDay'
   | 'advanceDays'
+  | 'jumpTime'
   | 'updateCampaign'
   | 'commitRosterChange'
   | 'commitRosterEnrollment'

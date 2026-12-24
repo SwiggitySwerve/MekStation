@@ -13,13 +13,14 @@ export const DEFAULT_STARMAP_TRAVEL_RULES: IStarmapTravelRules = Object.freeze({
   maxJumpDistanceLy: 30,
   rechargeDaysPerJump: 7,
   transitBufferDays: 2,
-  maxJumpsPerTravelOrder: 20,
+  // The Clan homeworlds are 74 jumps from Terra.
+  maxJumpsPerTravelOrder: 100,
   baseTravelFeeCbills: 5_000,
   feePerJumpCbills: 25_000,
   feePerLightYearCbills: 100,
   routeAssumptions: Object.freeze([
     'Each K-F jump is capped at 30 light-years.',
-    'Sparse seed-map routes use abstract recharge-point legs until the full route graph lands.',
+    'The route has the fewest jumps, and of those the shortest way.',
     'Travel time includes one recharge window per jump plus a two-day transit buffer.',
     'Travel fees are charged before daily upkeep and repair progress are projected.',
   ]),

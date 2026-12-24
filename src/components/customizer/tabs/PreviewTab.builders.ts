@@ -3,6 +3,7 @@ import type { IEditableMechProjectionInput } from '@/services/construction/edita
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import {
   buildEditableArmorAllocation,
@@ -23,6 +24,7 @@ import {
   type ArmActuatorConfig,
 } from '@/utils/construction/slotOperations/topology';
 import { joinPairedSlotTexts } from '@/utils/construction/superheavyAmmoPairs';
+import { designQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -44,6 +46,8 @@ export interface PreviewUnitState extends IEditableMechProjectionInput {
   readonly enhancement: string | null | undefined;
   readonly armActuators?: ArmActuatorConfig;
   readonly crewSeats?: readonly IMechCrewSeat[];
+  readonly quirks?: UnitState['quirks'];
+  readonly namedWeaponQuirks?: UnitState['namedWeaponQuirks'];
 }
 
 type CriticalSlot = {
@@ -125,6 +129,7 @@ export function buildPreviewUnitConfig(
   return {
     ...buildRecordSheetUnitIdentity({ ...state, id: 'preview' }),
     ...(crew ? { crew } : {}),
+    ...designQuirkFacts(state),
     role: state.role,
     configuration: state.configuration,
     engine: {

@@ -164,6 +164,9 @@ function toCatalogEntry(
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),
+    ...(typeof item.clanIntroductionYear === 'number'
+      ? { clanIntroductionYear: item.clanIntroductionYear }
+      : {}),
     ...(Array.isArray(item.allowedUnitTypes)
       ? {
           allowedUnitTypes: Object.freeze(

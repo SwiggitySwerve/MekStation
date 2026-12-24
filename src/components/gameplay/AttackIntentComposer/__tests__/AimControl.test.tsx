@@ -1,5 +1,5 @@
 /** The "Aim At" and fire mode choices of the attack composer. */
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -12,6 +12,7 @@ import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 
+import { MapMenuContext } from '../../compactBattle/MapMenu';
 import { AimControl } from '../AimControl';
 import { AttackIntentComposer } from '../AttackIntentComposer';
 import {
@@ -105,5 +106,54 @@ describe('the fire mode button on a phone', () => {
     expect(screen.getByTestId(`weapon-mode-${rotary}`)).toHaveTextContent(
       '1 Shot',
     );
+  });
+});
+
+describe('the same choices in the orders menu', () => {
+  /** The composer with the menu of a unit open over the board. */
+  function openMenuOf(unitId: string): () => string[] {
+    const orders = document.body.appendChild(document.createElement('div'));
+    render(
+      <MapMenuContext.Provider
+        value={{
+          open: jest.fn(),
+          close: jest.fn(),
+          unitId,
+          acting: unitId === 'attacker',
+          orders,
+        }}
+      >
+        <AttackIntentComposer context={context} compact />
+      </MapMenuContext.Provider>,
+    );
+    return () =>
+      Array.from(orders.querySelectorAll('[role="menuitem"]'), (item) =>
+        Array.from(item.children, (part) => part.textContent).join(' '),
+      );
+  }
+  const intent = () => useGameplayStore.getState().attackIntent;
+  const pick = (name: string) =>
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+
+  it('aims at a location of the chosen target from its own menu', () => {
+    useGameplayStore.setState({ attackIntent: assigned('ER Medium Laser') });
+    const offered = openMenuOf('target');
+    expect(offered()).toHaveLength(7);
+    pick('Aim: Left Leg');
+    expect(selectVolleyGroups(intent())[0].aimedLocation).toBe('left_leg');
+    expect(offered()).not.toContain('Aim: Left Leg');
+    pick('No Aim');
+    expect(selectVolleyGroups(intent())[0].aimedLocation).toBeUndefined();
+  });
+
+  it("sets the rate of fire of an assigned gun from the acting unit's menu", () => {
+    useGameplayStore.setState({ attackIntent: assigned('Rotary AC/5') });
+    const offered = openMenuOf('attacker');
+    expect(offered()).toEqual(
+      [2, 3, 4, 5, 6].map((shots) => `Rotary AC/5 ${shots} Shots`),
+    );
+    pick('Rotary AC/5 3 Shots');
+    expect(intent().assignments[0].mode).toBe('Burst3');
+    expect(offered()).toContain('Rotary AC/5 1 Shot');
   });
 });

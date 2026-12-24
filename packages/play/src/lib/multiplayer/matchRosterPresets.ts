@@ -1,7 +1,9 @@
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
+import type { IPilot } from '@/types/pilot';
 
 import { buildSlotId, seatLayoutSpec } from '@/types/multiplayer/Lobby';
+import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 export type MatchRosterPresetId =
   | 'assault-vs-heavy'
@@ -69,6 +71,8 @@ export interface IMatchCustomRosterSeatInput {
   readonly pilotName: string;
   readonly gunnery: number;
   readonly piloting: number;
+  /** A saved pilot; replaces the typed name and skills while set. */
+  readonly savedPilot?: IPilot;
 }
 
 export interface IMatchCustomRosterSeatRow extends IMatchCustomRosterSeatInput {
@@ -185,6 +189,7 @@ export function buildCustomRosterSeatRows(
       const input = inputs[slotId] ?? {};
       const unitRef = input.unitRef ?? defaultUnitRefForSide(side);
       const unitOption = unitOptionByRef(unitRef);
+      const savedPilot = input.savedPilot;
       rows.push({
         slotId,
         side,
@@ -193,16 +198,45 @@ export function buildCustomRosterSeatRows(
         sideSeatIndex,
         unitRef: unitOption.unitRef,
         unitName: unitOption.unitName,
+        savedPilot,
         pilotName:
+          savedPilot?.name ??
           input.pilotName ??
           `${sideLabel} ${seatNumber} ${side === 'player' ? 'Pilot' : 'OPFOR'}`,
-        gunnery: input.gunnery ?? 4,
-        piloting: input.piloting ?? 5,
+        gunnery: savedPilot?.skills.gunnery ?? input.gunnery ?? 4,
+        piloting: savedPilot?.skills.piloting ?? input.piloting ?? 5,
       });
     }
   });
 
   return rows;
+}
+
+/**
+ * A saved pilot's abilities and choices as a create request carries them: the
+ * same projection encounters use, without the Edge count, which the request
+ * refuses and the server works out from the abilities.
+ */
+function savedPilotAbilities(
+  pilot: IPilot | undefined,
+): Omit<
+  ReturnType<typeof projectAssignedPilotAbilities>,
+  'edgePointsRemaining'
+> {
+  const { edgePointsRemaining: _edge, ...abilities } =
+    projectAssignedPilotAbilities(pilot);
+  return abilities;
+}
+
+/**
+ * The name sent as `pilotRef`, cut to the request's 128-character limit. A
+ * saved pilot with a blank name sends its id; a blank typed name, a seat id.
+ */
+function seatPilotRef(row: IMatchCustomRosterSeatRow): string {
+  return (
+    row.pilotName.trim().slice(0, 128) ||
+    (row.savedPilot?.id ?? `${row.slotId}-pilot`)
+  );
 }
 
 export function buildMatchUnitBootstrapForCustomRoster(
@@ -215,9 +249,10 @@ export function buildMatchUnitBootstrapForCustomRoster(
     unitRef: row.unitRef,
     side: row.side,
     name: `${row.unitName} ${row.sideSeatIndex}`,
-    pilotRef: row.pilotName.trim() || `${row.slotId}-pilot`,
+    pilotRef: seatPilotRef(row),
     gunnery: row.gunnery,
     piloting: row.piloting,
+    ...savedPilotAbilities(row.savedPilot),
     startHex: startHexFor(row.side, row.sideSeatIndex, mapRadius),
   }));
 }

@@ -189,6 +189,16 @@ function savedRulesTag(state: VehicleState | AerospaceState): string {
   );
 }
 
+function savedRoleAndSource({
+  sourcePublication,
+}: VehicleState | AerospaceState): Pick<IUnitContract, 'role' | 'source'> {
+  const { role, source } = sourcePublication ?? {};
+  return {
+    ...(role === undefined ? {} : { role }),
+    ...(source === undefined ? {} : { source }),
+  };
+}
+
 function serializeArmor(state: UnitState): ISerializedArmor {
   const allocation: ISerializedArmor['allocation'] = {};
   const rearArmor: Readonly<Partial<Record<string, number>>> = {
@@ -518,6 +528,7 @@ export function serializeCustomVehicleState(
     ...savedSourceDefinition(state.sourceDefinition),
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: savedRulesTag(state),
+    ...savedRoleAndSource(state),
     motionType: state.motionType,
     engine: {
       type: blkEngineName(Number(encodeBlkEngine(state.engineType))),
@@ -650,6 +661,7 @@ export function serializeCustomAerospaceState(
     ...savedSourceDefinition(state.sourceDefinition),
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
     rulesLevel: savedRulesTag(state),
+    ...savedRoleAndSource(state),
     motionType: state.motionType.toUpperCase(),
     isOmni: state.isOmni,
     // Legacy small-craft ratings exceed the contract's fighter rating range.

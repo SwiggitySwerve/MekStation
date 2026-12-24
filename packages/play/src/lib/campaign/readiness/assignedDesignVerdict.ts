@@ -9,7 +9,10 @@ import {
   sameAssignedDesignIdentity,
   type IAssignedDesignSubject,
 } from '@/types/campaign/AssignedDesign';
-import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
+import {
+  isSkirmishFamily,
+  smallUnitRefusal,
+} from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 /**
@@ -80,7 +83,10 @@ export function verifyAssignedCombatDesign(
       kind: 'refused',
       message: 'The stored design identity does not match the roster.',
     };
-  if (!isSkirmishFamily(parseUnitReference(unitRef).family))
+  const { family } = parseUnitReference(unitRef);
+  const smallUnit = smallUnitRefusal('This unit', 'campaign', family);
+  if (smallUnit) return { kind: 'refused', message: smallUnit };
+  if (!isSkirmishFamily(family))
     return {
       kind: 'refused',
       message: 'This unit family cannot enter combat.',

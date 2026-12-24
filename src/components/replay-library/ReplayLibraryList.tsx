@@ -19,10 +19,19 @@ export const SOURCE_FILTERS: ReadonlyArray<{
   { key: 'all', label: 'All' },
   { key: ReplaySource.Swarm, label: 'Swarm' },
   { key: ReplaySource.Quick, label: 'Quick' },
-  { key: ReplaySource.PvP, label: 'PvP' },
   { key: ReplaySource.Campaign, label: 'Campaign' },
   { key: ReplaySource.Encounter, label: 'Encounter' },
 ];
+
+/**
+ * The one tab, besides All, that lists an entry. A campaign battle is filed as
+ * an encounter and carries `campaign`, which puts it under Campaign.
+ */
+export function libraryTab(entry: IReplayManifestEntry): ReplaySource {
+  return entry.replaySource === ReplaySource.Encounter && entry.campaign
+    ? ReplaySource.Campaign
+    : entry.replaySource;
+}
 
 interface ReplayRowProps {
   readonly entry: IReplayManifestEntry;
@@ -45,7 +54,7 @@ export function ReplayRow({
           {entry.id}
         </h3>
         <Badge variant="slate" size="md" data-testid="replay-source">
-          {entry.replaySource}
+          {libraryTab(entry)}
         </Badge>
       </div>
 

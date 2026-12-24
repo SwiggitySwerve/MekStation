@@ -2,6 +2,7 @@ import { EquipmentFlag } from '@/types/enums/EquipmentFlag';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 
 import type { IEquipmentFilter } from './EquipmentLoaderTypes';
 
@@ -31,7 +32,9 @@ export function filterEquipmentByCriteria<T extends IFilterableEquipment>(
     const techBases = Array.isArray(filter.techBase)
       ? filter.techBase
       : [filter.techBase];
-    results = results.filter((item) => techBases.includes(item.techBase));
+    results = results.filter((item) =>
+      techBases.some((techBase) => isOfTechBase(item, techBase)),
+    );
   }
 
   if (filter.rulesLevel) {

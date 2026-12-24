@@ -260,6 +260,9 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
+      armorPerTrooper={
+        selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
+      }
       className="h-full"
     />
   );

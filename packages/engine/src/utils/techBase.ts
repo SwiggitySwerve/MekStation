@@ -83,3 +83,13 @@ export function getTechBaseDisplay(techBaseName: string): {
     label: getTechBaseLabel(techBaseName),
   };
 }
+
+/**
+ * True when the technology units state includes Inner Sphere and Clan, whether
+ * across units or inside one Mixed unit.
+ */
+export function mixesStatedTechBases(stated: readonly string[]): boolean {
+  const upper = stated.map((techBase) => techBase.toUpperCase());
+  const has = (word: string) => upper.some((one) => one.includes(word));
+  return has('MIXED') || (has('CLAN') && has('INNER'));
+}

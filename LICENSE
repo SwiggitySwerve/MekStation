@@ -46,6 +46,7 @@ All game data and assets derived from the MegaMek project are licensed under CC 
 - Unit data files in `public/data/units/` (converted from MegaMek MTF format)
 - Record sheet templates and SVG assets in `public/record-sheets/`
 - Equipment data in `public/data/equipment/` derived from MegaMek
+- The star map in `packages/play/src/lib/starmap/seed/`, adapted from MegaMek Data
 - Any other game data or artwork derived from the MegaMek project
 
 ## Directory Structure
@@ -61,6 +62,7 @@ The licenses apply to the following:
 | `public/data/units/` | CC BY-NC-SA 4.0 |
 | `public/data/equipment/` | CC BY-NC-SA 4.0 (derived data) |
 | `public/record-sheets/` | CC BY-NC-SA 4.0 |
+| `packages/play/src/lib/starmap/seed/` | CC BY-NC-SA 4.0 (derived data) |
 
 ## Attribution
 

@@ -217,7 +217,7 @@ export function prepareSerializedMechFacts(
     normalized.techBaseMode,
     data.criticalSlots,
     data.tonnage,
-    data.isOmni === true,
+    normalized.isOmni,
     {
       configuration: normalized.configuration,
       engineType: engine.type,

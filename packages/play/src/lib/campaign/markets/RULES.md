@@ -14,8 +14,9 @@ rolls. Stored identities and explicit empty pools are never regenerated.
 Disabled markets retain their absence so enabling a local market later can
 still initialize it on first open.
 
-- Local actions and legacy first-open seeding refuse any `coopSession` and an active
-  day-advance lock. Existing co-op proposals and source authority are unchanged.
+- Local hire, accept and legacy first-open seeding refuse any `coopSession`
+  and an active day-advance lock. Unit trade (`unitTradeRefusal`) and decline
+  refuse a co-op guest only and the same lock.
 - A declined contract stays declined until replaced by a new market cycle.
   Accepted mission evidence wins over stale offer/decline records on reload.
   Accepting consumes the offer and its decline marker.
@@ -87,7 +88,21 @@ live campaign. Declined, ended, consumed and unaffordable offers are refused.
 - The co-op host's Hire and Accept send `HireOffer` / `AcceptContract` to
   the campaign host and write nothing locally. The ledger projection and the
   record rewrite both drop offers the ledger has consumed.
-- A guest's Hire and Accept are disabled: guests do not receive the market.
-- Co-op Decline is disabled: there is no host-authoritative decline command.
+- The co-op host buys and sells units with its own whole-record save
+  (`commitRosterEnrollment` / `commitRosterChange`), as it pays a ransom. The
+  campaign server takes that save from the live host's bearer only, commits it
+  with a journal snapshot and publishes the balance, roster units and forces to
+  the guests. A refused save is rolled back. A second trade from a stale tab, or
+  a retry after a lost answer, meets the version check and charges nothing.
+- The server refuses a host save that takes a unit fighting in an active battle
+  of the session off the roster (`UNIT_IN_BATTLE`): the host's browser does not
+  mark those units. Refit and a waiting battle result refuse as in solo.
+- A guest reads the offers and the units from the saved record, re-read when
+  the host's state changes (`useGuestMarketRefresh`). Hire, Accept, Buy and
+  Sell are disabled with the reason, and the server takes no guest save.
+- The co-op host's Decline of a contract is a save of its own, made at once so
+  that the campaign host refuses the offer from then on (`offer-declined`).
+  Negotiated terms are saved the same way, at the latest before Accept is sent,
+  because the campaign host signs the offer as stored.
 - An enabled co-op host market exists before the first save. First-open
   recovery remains local-only.
