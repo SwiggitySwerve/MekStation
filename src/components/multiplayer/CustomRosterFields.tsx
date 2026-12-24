@@ -14,6 +14,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { isAvailableForAssignment } from '@/components/force/PilotSelector';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
+import { Input, Select } from '@/components/ui';
 import {
   buildCustomRosterSeatRows,
   MATCH_ROSTER_UNIT_OPTIONS,
@@ -22,7 +23,10 @@ import { usePilotSelector } from '@/stores/usePilotStore';
 
 type CustomRosterInputs = Record<string, Partial<IMatchCustomRosterSeatInput>>;
 
-const SKILL_OPTIONS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const SKILL_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((skill) => ({
+  value: String(skill),
+  label: String(skill),
+}));
 
 export interface ICustomRoster {
   readonly rows: readonly IMatchCustomRosterSeatRow[];
@@ -141,17 +145,12 @@ export function CustomRosterFields({
           </div>
           {savedPilots.length > 0 && (
             <div className="mb-3">
-              <label
-                htmlFor={`cm-custom-${row.slotId}-savedPilot`}
-                className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-              >
-                {row.sideLabel} #{row.seatNumber} Saved Pilot
-              </label>
-              <select
+              <Select
                 id={`cm-custom-${row.slotId}-savedPilot`}
+                label={`${row.sideLabel} #${row.seatNumber} Saved Pilot`}
+                variant="compact"
                 value={row.savedPilot?.id ?? ''}
                 onChange={(e) => chooseSavedPilot(row.slotId, e.target.value)}
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
               >
                 <option value="">Typed Pilot</option>
                 {savedPilots.map((pilot) => {
@@ -164,105 +163,65 @@ export function CustomRosterFields({
                     </option>
                   );
                 })}
-              </select>
+              </Select>
             </div>
           )}
           <div className="grid gap-3 md:grid-cols-2">
-            <div>
-              <label
-                htmlFor={`cm-custom-${row.slotId}-unit`}
-                className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-              >
-                {row.sideLabel} #{row.seatNumber} unit
-              </label>
-              <select
-                id={`cm-custom-${row.slotId}-unit`}
-                value={row.unitRef}
-                onChange={(e) =>
-                  updateSeat(row.slotId, {
-                    unitRef: e.target.value,
-                  })
-                }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-              >
-                {MATCH_ROSTER_UNIT_OPTIONS.map((option) => (
-                  <option key={option.unitRef} value={option.unitRef}>
-                    {option.unitName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor={`cm-custom-${row.slotId}-pilot`}
-                className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-              >
-                {row.sideLabel} #{row.seatNumber} pilot
-              </label>
-              <input
-                id={`cm-custom-${row.slotId}-pilot`}
-                type="text"
-                value={row.pilotName}
-                readOnly={row.savedPilot !== undefined}
-                onChange={(e) =>
-                  updateSeat(row.slotId, {
-                    pilotName: e.target.value,
-                  })
-                }
-                maxLength={64}
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor={`cm-custom-${row.slotId}-gunnery`}
-                className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-              >
-                {row.sideLabel} #{row.seatNumber} gunnery
-              </label>
-              <select
-                id={`cm-custom-${row.slotId}-gunnery`}
-                value={row.gunnery}
-                disabled={row.savedPilot !== undefined}
-                onChange={(e) =>
-                  updateSeat(row.slotId, {
-                    gunnery: Number(e.target.value),
-                  })
-                }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-              >
-                {SKILL_OPTIONS.map((skill) => (
-                  <option key={skill} value={skill}>
-                    {skill}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor={`cm-custom-${row.slotId}-piloting`}
-                className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-              >
-                {row.sideLabel} #{row.seatNumber} piloting
-              </label>
-              <select
-                id={`cm-custom-${row.slotId}-piloting`}
-                value={row.piloting}
-                disabled={row.savedPilot !== undefined}
-                onChange={(e) =>
-                  updateSeat(row.slotId, {
-                    piloting: Number(e.target.value),
-                  })
-                }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-              >
-                {SKILL_OPTIONS.map((skill) => (
-                  <option key={skill} value={skill}>
-                    {skill}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select
+              id={`cm-custom-${row.slotId}-unit`}
+              label={`${row.sideLabel} #${row.seatNumber} unit`}
+              variant="compact"
+              value={row.unitRef}
+              onChange={(e) =>
+                updateSeat(row.slotId, {
+                  unitRef: e.target.value,
+                })
+              }
+              options={MATCH_ROSTER_UNIT_OPTIONS.map((option) => ({
+                value: option.unitRef,
+                label: option.unitName,
+              }))}
+            />
+            <Input
+              id={`cm-custom-${row.slotId}-pilot`}
+              label={`${row.sideLabel} #${row.seatNumber} pilot`}
+              variant="compact"
+              type="text"
+              value={row.pilotName}
+              readOnly={row.savedPilot !== undefined}
+              onChange={(e) =>
+                updateSeat(row.slotId, {
+                  pilotName: e.target.value,
+                })
+              }
+              maxLength={64}
+            />
+            <Select
+              id={`cm-custom-${row.slotId}-gunnery`}
+              label={`${row.sideLabel} #${row.seatNumber} gunnery`}
+              variant="compact"
+              value={row.gunnery}
+              disabled={row.savedPilot !== undefined}
+              onChange={(e) =>
+                updateSeat(row.slotId, {
+                  gunnery: Number(e.target.value),
+                })
+              }
+              options={SKILL_OPTIONS}
+            />
+            <Select
+              id={`cm-custom-${row.slotId}-piloting`}
+              label={`${row.sideLabel} #${row.seatNumber} piloting`}
+              variant="compact"
+              value={row.piloting}
+              disabled={row.savedPilot !== undefined}
+              onChange={(e) =>
+                updateSeat(row.slotId, {
+                  piloting: Number(e.target.value),
+                })
+              }
+              options={SKILL_OPTIONS}
+            />
           </div>
         </div>
       ))}

@@ -15,6 +15,31 @@ import Link from 'next/link';
 
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 
+import { LogHeading } from '@/components/ui/Log';
+import {
+  KindLogRow,
+  KindSign,
+  LOG_KINDS,
+  type LogKind,
+} from '@/components/ui/LogKind';
+
+/** What a day added up to. Only what happened is shown. */
+const TOTALS: readonly (readonly [
+  LogKind,
+  string,
+  (entry: IDailyBattleAuditEntry) => number,
+])[] = [
+  ['experience', 'XP awarded:', (entry) => entry.totalXpAwarded],
+  ['wounded', 'Wounded:', (entry) => entry.pilotsWounded],
+  ['killed', 'KIA:', (entry) => entry.pilotsKia],
+  ['missing', 'MIA:', (entry) => entry.pilotsMia],
+  ['salvage', 'Salvage value:', (entry) => entry.salvageValueSecured],
+  ['repair', 'Repairs:', (entry) => entry.repairTicketsCreated],
+];
+
+/** A match summary opens with its result, as `buildMatchRef` writes it. */
+const RESULT_KINDS = ['victory', 'defeat', 'draw'] as const;
+
 export interface DailyBattleAuditFeedProps {
   /** Newest-first list of audit entries from the campaign ledger. */
   readonly entries: readonly IDailyBattleAuditEntry[];
@@ -44,91 +69,59 @@ export function DailyBattleAuditFeed({
       <h3 className="text-text-theme-primary mb-3 text-base font-semibold">
         Battle Audit Feed
       </h3>
-      <ul className="space-y-3">
-        {visible.map((entry) => (
-          <li
-            key={
-              entry.date + ':' + entry.matches.map((m) => m.matchId).join(',')
-            }
-            className="border-border-theme-subtle/60 rounded-md border p-3"
-            data-testid={`audit-entry-${entry.date}`}
-          >
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-text-theme-primary text-sm font-medium">
-                {entry.date}
-              </span>
-              <span className="text-text-theme-secondary text-xs">
-                {entry.matchesProcessed} match
-                {entry.matchesProcessed === 1 ? '' : 'es'} processed
-              </span>
-            </div>
-
-            <dl className="text-text-theme-secondary mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-3">
-              <div>
-                <dt className="inline">XP awarded:</dt>{' '}
-                <dd className="text-text-theme-primary inline font-medium">
-                  {entry.totalXpAwarded}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">Wounded:</dt>{' '}
-                <dd className="text-text-theme-primary inline font-medium">
-                  {entry.pilotsWounded}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">KIA:</dt>{' '}
-                <dd className="text-text-theme-primary inline font-medium">
-                  {entry.pilotsKia}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">MIA:</dt>{' '}
-                <dd className="text-text-theme-primary inline font-medium">
-                  {entry.pilotsMia}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">Salvage:</dt>{' '}
-                <dd className="text-text-theme-primary inline font-medium">
-                  {entry.salvageValueSecured.toLocaleString()} C
-                </dd>
-              </div>
-              <div>
-                <dt className="inline">Repairs:</dt>{' '}
-                <dd className="text-text-theme-primary inline font-medium">
-                  {entry.repairTicketsCreated}
-                </dd>
-              </div>
-            </dl>
-
-            {entry.contractsClosed.length > 0 && (
-              <p
-                className="mt-2 text-xs text-amber-200"
-                data-testid={`audit-entry-${entry.date}-contracts-closed`}
-              >
-                Contracts closed:{' '}
-                {entry.contractsClosed.map((id) => id.slice(0, 8)).join(', ')}
-              </p>
-            )}
-
-            {/* Per §7.4: clicking each match link navigates to its review page. */}
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {entry.matches.map((match) => (
-                <li key={match.matchId}>
+      {visible.map((entry) => (
+        <div
+          key={entry.date + ':' + entry.matches.map((m) => m.matchId).join(',')}
+          data-testid={`audit-entry-${entry.date}`}
+        >
+          <LogHeading className="flex flex-wrap gap-x-3">
+            <span>
+              <KindSign kind="date" /> {entry.date}
+            </span>
+            {TOTALS.map(([kind, word, total]) => {
+              const value = total(entry);
+              return value === 0 ? null : (
+                <span key={word}>
+                  <KindSign kind={kind} word={word} /> {value.toLocaleString()}
+                </span>
+              );
+            })}
+          </LogHeading>
+          {entry.matches.map((match) => {
+            const kind = RESULT_KINDS.find((result) =>
+              match.summary.startsWith(LOG_KINDS[result].word + ' — '),
+            );
+            return (
+              <KindLogRow
+                key={match.matchId}
+                kind={kind ?? 'battle'}
+                text={
                   <Link
                     href={`/gameplay/games/${match.matchId}/review`}
-                    className="bg-surface-base/40 text-text-theme-primary hover:bg-surface-base/60 inline-flex items-center rounded-md px-2 py-1 text-xs"
+                    className="text-accent hover:underline"
                     data-testid={`audit-match-link-${match.matchId}`}
                   >
-                    {match.summary}
+                    {kind
+                      ? match.summary.slice(LOG_KINDS[kind].word.length + 3)
+                      : match.summary}
                   </Link>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+                }
+                title={match.summary}
+              />
+            );
+          })}
+          {entry.contractsClosed.length > 0 && (
+            <KindLogRow
+              kind="contract"
+              word="Contracts closed:"
+              text={entry.contractsClosed
+                .map((id) => id.slice(0, 8))
+                .join(', ')}
+              data-testid={`audit-entry-${entry.date}-contracts-closed`}
+            />
+          )}
+        </div>
+      ))}
       {entries.length > maxEntries && (
         <p className="text-text-theme-secondary mt-3 text-xs">
           Showing {visible.length} of {entries.length} entries.

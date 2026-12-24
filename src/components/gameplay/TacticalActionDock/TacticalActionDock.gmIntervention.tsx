@@ -12,6 +12,8 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { Notice } from '@/components/ui/Notice';
+
 export interface IGmTacticalCommandPreviewRequest {
   readonly commandId: GmTacticalCommandId;
   readonly command: ITacticalCommand;
@@ -153,14 +155,15 @@ export function GmInterventionConfirmationPanel({
         </section>
 
         {previewState.approvalIssue && (
-          <p
-            id={approvalIssueId}
-            className="text-text-theme-primary rounded border border-amber-400 bg-amber-50 px-2 py-1 text-xs font-semibold"
-            data-testid="gm-intervention-approval-issue"
-            role="status"
-          >
-            {previewState.approvalIssue}
-          </p>
+          <div id={approvalIssueId}>
+            <Notice
+              tone="warning"
+              className="!px-2 !py-1 !text-xs"
+              data-testid="gm-intervention-approval-issue"
+            >
+              {previewState.approvalIssue}
+            </Notice>
+          </div>
         )}
       </div>
 

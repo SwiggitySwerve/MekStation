@@ -552,6 +552,56 @@ export const iconGlyphs = {
       />
     </>
   ),
+  repair: (
+    <path d="M21 6a6 6 0 0 1-8 7l-7 8-3-3 8-7a6 6 0 0 1 7-8l-4 4 3 3 4-4Z" />
+  ),
+  medical: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />,
+  missing: (
+    <>
+      <circle cx="12" cy="6" r="4" strokeDasharray="3 3" />
+      <path d="M4 22v-3a8 8 0 0 1 16 0v3" strokeDasharray="3 3" />
+    </>
+  ),
+  salvage: <path d="M12 2v5M8 7h8v4H8V7ZM12 11v3a4 4 0 1 1-4 4" />,
+  contract: (
+    <>
+      <path d="M19 11V2H4v20h7M8 7h7M8 11h4" />
+      <circle cx="17" cy="16" r="3" />
+      <path d="m15.5 18.5-1 3.5 2.5-1.5 2.5 1.5-1-3.5" />
+    </>
+  ),
+  purchase: (
+    <>
+      <path d="M2 3h3l3 12h11l3-9H6" />
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="18" cy="20" r="1.5" />
+    </>
+  ),
+  'money-in': (
+    <>
+      <circle cx="8" cy="15" r="6" />
+      <path d="M8 13v4M18 2v8M14 6h8" />
+    </>
+  ),
+  'money-out': (
+    <>
+      <circle cx="8" cy="15" r="6" />
+      <path d="M8 13v4M14 6h8" />
+    </>
+  ),
+  travel: (
+    <>
+      <path d="M12 2c4 3 5 7 5 11l-2 4H9l-2-4c0-4 1-8 5-11Z" />
+      <path d="M7 12l-4 5v3l6-3M17 12l4 5v3l-6-3M12 20v2" />
+      <circle cx="12" cy="9" r="1.5" />
+    </>
+  ),
+  defeat: (
+    <>
+      <path d="M12 2 4 5v6c0 5.5 3.5 9 8 11 4.5-2 8-5.5 8-11V5l-8-3Z" />
+      <path d="m13 3-3 6 4 3-3 9" />
+    </>
+  ),
   map: <path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2V5ZM9 3v16m6-14v16" />,
   pin: <path d="m9 4 11 11m-9-9-4 5-4 1 9 9 1-4 5-4M7.5 16.5 3 21" />,
 } satisfies Record<string, React.ReactNode>;

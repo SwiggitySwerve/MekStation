@@ -20,6 +20,7 @@ import {
   useCustomRoster,
 } from '@/components/multiplayer/CustomRosterFields';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Button, Checkbox, Input, Select } from '@/components/ui';
 import { PLAY_WITHOUT_QUIRKS } from '@/constants/scenario/battleSetupRules';
 import {
   buildMatchUnitBootstrapForCustomRoster,
@@ -127,47 +128,28 @@ export function CreateMatchForm(
         mode="hosted"
         compact={props.compactAvailability}
       />
-      <div>
-        <label
-          htmlFor="cm-displayName"
-          className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-        >
-          Display name
-        </label>
-        <input
-          id="cm-displayName"
-          type="text"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          maxLength={64}
-          className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-          required
-        />
-      </div>
-      <div>
-        <label
-          htmlFor="cm-layout"
-          className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-        >
-          Team layout
-        </label>
-        <select
-          id="cm-layout"
-          value={layout}
-          onChange={(e) => {
-            const next = e.target.value as TeamLayout;
-            customRoster.freeRemovedSeats(next);
-            setLayout(next);
-          }}
-          className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-        >
-          {LAYOUT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Input
+        id="cm-displayName"
+        label="Display name"
+        variant="compact"
+        type="text"
+        value={displayName}
+        onChange={(e) => setDisplayName(e.target.value)}
+        maxLength={64}
+        required
+      />
+      <Select
+        id="cm-layout"
+        label="Team layout"
+        variant="compact"
+        value={layout}
+        onChange={(e) => {
+          const next = e.target.value as TeamLayout;
+          customRoster.freeRemovedSeats(next);
+          setLayout(next);
+        }}
+        options={LAYOUT_OPTIONS}
+      />
       <fieldset className="border-border-theme bg-surface-deep/70 space-y-3 rounded border p-3">
         <legend className="text-text-theme-secondary px-1 text-xs font-medium tracking-wide uppercase">
           Unit roster
@@ -197,115 +179,61 @@ export function CreateMatchForm(
           </label>
         </div>
         {rosterMode === 'preset' ? (
-          <div>
-            <label
-              htmlFor="cm-rosterPreset"
-              className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-            >
-              Unit roster preset
-            </label>
-            <select
-              id="cm-rosterPreset"
-              value={rosterPresetId}
-              onChange={(e) =>
-                setRosterPresetId(e.target.value as MatchRosterPresetId)
-              }
-              className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-            >
-              {MATCH_ROSTER_PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            id="cm-rosterPreset"
+            label="Unit roster preset"
+            variant="compact"
+            value={rosterPresetId}
+            onChange={(e) =>
+              setRosterPresetId(e.target.value as MatchRosterPresetId)
+            }
+            options={MATCH_ROSTER_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: preset.label,
+            }))}
+          />
         ) : (
           <CustomRosterFields roster={customRoster} />
         )}
       </fieldset>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label
-            htmlFor="cm-mapRadius"
-            className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-          >
-            Map radius
-          </label>
-          <input
-            id="cm-mapRadius"
-            type="number"
-            min={4}
-            max={20}
-            value={mapRadius}
-            onChange={(e) => setMapRadius(Number(e.target.value))}
-            className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="cm-turnLimit"
-            className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-          >
-            Turn limit
-          </label>
-          <input
-            id="cm-turnLimit"
-            type="number"
-            min={5}
-            max={50}
-            value={turnLimit}
-            onChange={(e) => setTurnLimit(Number(e.target.value))}
-            className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-          />
-        </div>
+        <Input
+          id="cm-mapRadius"
+          label="Map radius"
+          variant="compact"
+          type="number"
+          min={4}
+          max={20}
+          value={mapRadius}
+          onChange={(e) => setMapRadius(Number(e.target.value))}
+        />
+        <Input
+          id="cm-turnLimit"
+          label="Turn limit"
+          variant="compact"
+          type="number"
+          min={5}
+          max={50}
+          value={turnLimit}
+          onChange={(e) => setTurnLimit(Number(e.target.value))}
+        />
       </div>
-      <div>
-        <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-start gap-3 rounded border px-3 py-2 text-sm">
-          <input
-            type="checkbox"
-            checked={withoutQuirks}
-            onChange={(e) => setWithoutQuirks(e.target.checked)}
-            aria-describedby="cm-withoutQuirks-description"
-            className="border-border-theme bg-surface-deep mt-0.5 h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500"
-          />
-          <span>{PLAY_WITHOUT_QUIRKS.label}</span>
-        </label>
-        <p
-          id="cm-withoutQuirks-description"
-          className="text-text-theme-secondary mt-1 text-xs"
-        >
-          {PLAY_WITHOUT_QUIRKS.description}
-        </p>
-      </div>
-      <div>
-        <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-start gap-3 rounded border px-3 py-2 text-sm">
-          <input
-            type="checkbox"
-            checked={false}
-            disabled
-            aria-describedby="cm-fogOfWar-description"
-            className="border-border-theme bg-surface-deep mt-0.5 h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500"
-          />
-          <span>Double-blind (fog of war)</span>
-        </label>
-        <p
-          id="cm-fogOfWar-description"
-          className="text-text-theme-secondary mt-1 text-xs"
-        >
-          Fog of war is unavailable in multiplayer in this release.
-        </p>
-      </div>
-      <button
-        type="submit"
-        disabled={props.busy}
-        className={`w-full rounded px-4 py-2 text-sm font-medium ${
-          props.busy
-            ? 'bg-surface-raised text-text-theme-secondary cursor-not-allowed'
-            : 'bg-accent text-on-accent hover:bg-accent-hover'
-        }`}
-      >
+      <Checkbox
+        label={PLAY_WITHOUT_QUIRKS.label}
+        description={PLAY_WITHOUT_QUIRKS.description}
+        checked={withoutQuirks}
+        onChange={setWithoutQuirks}
+      />
+      <Checkbox
+        label="Double-blind (fog of war)"
+        description="Fog of war is unavailable in multiplayer in this release."
+        checked={false}
+        disabled
+        onChange={() => undefined}
+      />
+      <Button type="submit" variant="primary" fullWidth disabled={props.busy}>
         {props.busy ? 'Creating…' : 'Create match'}
-      </button>
+      </Button>
     </form>
   );
 }

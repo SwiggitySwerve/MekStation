@@ -439,9 +439,11 @@ same owner; no equipment-count estimate is introduced here.
 `TestTank.java:178-226` defines the turret mechanisms. `TestEntity.java:147-150`
 routes combat VTOLs through TestTank, and `CVChassisView.java:297-300` labels
 their installed turret Chin. There is no separate 5% chin rule. Small support
-turrets round up to the kilogram (`TestTank.java:198-203,858-865`).
+turrets round up to the kilogram (`TestTank.java:198-204`), except a support
+vehicle's second turret, which rounds up to the half ton under 5 t too
+(`TestTank.java:210-226`); `turret.ts:turretRoundsToKilogram` owns this.
 
-Primary patchwork armor-mount exclusion and upstream secondary/Omni asymmetries
+Primary patchwork armor-mount exclusion and upstream Omni asymmetries
 are not modelled: they need richer resolved equipment facts.
 
 ### Explicit Omni allowances
@@ -1001,8 +1003,9 @@ verifier's sum (`TestEntity.getWeightWeapon`, kilogram rounding for the total,
 `smallSupportWeapons.ts` gives the source handler and editor the same equipment
 identity and clip mass rules. On support vehicles under 5 t, the native
 `Machine Gun (Light)` and its converted slug resolve to the infantry registry
-entry (0.007 t, `InfantrySupportMGLightWeapon.java:64–77`). The generic alias
-keeps its battle-armor meaning. Explicit battle-armor IDs remain unresolved in
+entry (0.007 t, `InfantrySupportMGLightWeapon.java:64–77`). Catalog entry lookup
+gives the native name that entry on every unit; the unit loader applies it only
+to small support vehicles. Explicit battle-armor IDs remain unresolved in
 the support handler.
 
 For each infantry weapon the first clip is included. Charge

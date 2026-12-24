@@ -245,7 +245,7 @@ describe('UnitLoadDialog', () => {
       'disabled:!border-solid',
       'disabled:!border-border-theme',
       'disabled:!bg-transparent',
-      'disabled:!text-text-theme-secondary/85',
+      'disabled:!text-text-theme-secondary/60',
       'disabled:!opacity-100',
       'disabled:!cursor-not-allowed',
     );

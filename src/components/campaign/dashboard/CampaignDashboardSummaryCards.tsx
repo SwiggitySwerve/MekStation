@@ -8,6 +8,7 @@ import type {
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { wholeCBills } from '@/types/campaign/Money';
 
 import { DashboardCard } from './CampaignDashboardCardShell';
 
@@ -176,21 +177,21 @@ export function FinancesCard({
           data-testid="finances-daily-salaries"
           className="text-text-theme-primary text-right font-mono"
         >
-          {summary.dailySalariesAmount.toLocaleString()}/day
+          {wholeCBills(summary.dailySalariesAmount)}/day
         </dd>
         <dt className="text-text-theme-secondary">Maintenance</dt>
         <dd
           data-testid="finances-daily-maintenance"
           className="text-text-theme-primary text-right font-mono"
         >
-          {summary.dailyMaintenanceAmount.toLocaleString()}/day
+          {wholeCBills(summary.dailyMaintenanceAmount)}/day
         </dd>
         <dt className="text-text-theme-secondary">Loan repay</dt>
         <dd
           data-testid="finances-daily-loan-repayment"
           className="text-text-theme-primary text-right font-mono"
         >
-          {summary.dailyLoanRepaymentAmount.toLocaleString()}/day
+          {wholeCBills(summary.dailyLoanRepaymentAmount)}/day
         </dd>
         <dt className="border-border-theme text-text-theme-secondary border-t pt-1">
           Total
@@ -199,7 +200,7 @@ export function FinancesCard({
           data-testid="finances-daily-total"
           className="border-border-theme text-text-theme-primary border-t pt-1 text-right font-mono"
         >
-          {summary.dailyTotalAmount.toLocaleString()}/day
+          {wholeCBills(summary.dailyTotalAmount)}/day
         </dd>
       </dl>
       <p

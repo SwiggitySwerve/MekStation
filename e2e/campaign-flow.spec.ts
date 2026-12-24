@@ -903,7 +903,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
           timeout: 20_000,
         });
         await expect(page.getByTestId('finances-balance')).toContainText(
-          '2,500,000.00 C-bills',
+          '2,500,000 C-bills',
         );
 
         const reloadedState = await readPostBattleCarryForwardSnapshot(

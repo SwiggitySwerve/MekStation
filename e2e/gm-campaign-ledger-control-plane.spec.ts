@@ -580,7 +580,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
 
       await expect(page.getByTestId('page-title')).toContainText('GM Ledger');
       await expect(page.getByTestId('gm-ledger-balance')).toContainText(
-        '1,000,000.00 C-bills',
+        '1,000,000 C-bills',
       );
 
       await seedLedgerCharge(page);
@@ -591,7 +591,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await expect(
         page.getByTestId('gm-ledger-preview-net-effect'),
       ).toContainText(
-        '1,000,000.00 C-bills -> 1,002,500.00 C-bills (+2,500.00 C-bills)',
+        '1,000,000 C-bills -> 1,002,500 C-bills (+2,500 C-bills)',
       );
 
       await page.getByTestId('gm-ledger-approve-btn').click();
@@ -600,10 +600,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'Approved and applied',
       );
       await expect(page.getByTestId('gm-ledger-balance')).toContainText(
-        '1,002,500.00 C-bills',
+        '1,002,500 C-bills',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Funds corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
         /Table ruling|GM-only/i,
@@ -616,16 +616,16 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await assertNoMekStationLoading(page);
       await expect(page.getByTestId('page-title')).toContainText('GM Ledger');
       await expect(page.getByTestId('gm-ledger-balance')).toContainText(
-        '1,002,500.00 C-bills',
+        '1,002,500 C-bills',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Funds corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
         /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Funds corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).not.toContainText(
         /Table ruling|GM-only/i,
@@ -667,7 +667,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
             (await readServerLedgerSnapshot(page, campaignId)).playerSummaries,
           { timeout: 20_000 },
         )
-        .toContain('Funds corrected by +2,500.00 C-bills.');
+        .toContain('Funds corrected by +2,500 C-bills.');
 
       await stampGuestCoopSession(page);
       // Keep the page alive beyond AUTO_SAVE_DEBOUNCE_MS (2 seconds) so a
@@ -728,7 +728,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'GM controls are available only to the campaign owner or co-op host',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Funds corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
         /Table ruling|GM-only|default outcome/i,
@@ -780,7 +780,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         .toMatchObject({
           balance: 1_002_500,
           gmInterventionEventCount: 1,
-          playerSummaries: ['Funds corrected by +2,500.00 C-bills.'],
+          playerSummaries: ['Funds corrected by +2,500 C-bills.'],
         });
 
       const saved = await saveCampaignThroughDashboard(page, campaignId);
@@ -790,7 +790,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         .toMatchObject({
           balance: 1_002_500,
           gmInterventionEventCount: 1,
-          playerSummaries: ['Funds corrected by +2,500.00 C-bills.'],
+          playerSummaries: ['Funds corrected by +2,500 C-bills.'],
         });
 
       await clearLiveCampaignClientState(page);
@@ -811,16 +811,16 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await assertNoMekStationLoading(page);
       await expect(page.getByTestId('page-title')).toContainText('GM Ledger');
       await expect(page.getByTestId('gm-ledger-balance')).toContainText(
-        '1,002,500.00 C-bills',
+        '1,002,500 C-bills',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Funds corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
         /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Funds corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).not.toContainText(
         /Table ruling|GM-only/i,
@@ -830,7 +830,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         .toMatchObject({
           balance: 1_002_500,
           gmInterventionEventCount: 1,
-          playerSummaries: ['Funds corrected by +2,500.00 C-bills.'],
+          playerSummaries: ['Funds corrected by +2,500 C-bills.'],
         });
     } finally {
       if (campaignId) {
@@ -961,7 +961,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
 
       await expect(page.getByTestId('page-title')).toContainText('GM Ledger');
       await expect(page.getByTestId('gm-ledger-balance')).toContainText(
-        '1,000,000.00 C-bills',
+        '1,000,000 C-bills',
       );
 
       await expect

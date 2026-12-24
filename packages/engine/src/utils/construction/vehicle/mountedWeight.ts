@@ -47,6 +47,7 @@ import {
   getVehicleTurretMechanismFigures,
   isSponsonMechanismPayload,
   isVehicleMechanismMountId,
+  turretRoundsToKilogram,
 } from './turret';
 import {
   applyVehicleDumperWeights,
@@ -536,6 +537,7 @@ export function computeVehicleMountedWeightFigures(
     cfg: ITurretConfiguration | null,
     basis: number | null,
     baseChassisWeight: number | undefined,
+    location: VehicleLocation,
   ) => {
     const type = cfg?.type ?? TurretType.NONE;
     const s = getVehicleTurretMechanismFigures({
@@ -545,8 +547,8 @@ export function computeVehicleMountedWeightFigures(
       baseChassisWeight,
       isSupportVehicle: state.unitType === UnitType.SUPPORT_VEHICLE,
     });
-    // TestTank.java:198-203,858-865 (48fcb2f64a1b): small SV turrets ceil to kg.
-    if (!smallSupport || basis === null || s.issues.length) return s;
+    const kilograms = turretRoundsToKilogram(location, smallSupport);
+    if (!kilograms || basis === null || s.issues.length) return s;
     const w = computeTurretWeight(type, basis, true);
     if (Number.isFinite(w)) return { ...s, weight: w, required: w };
     return getVehicleTurretMechanismFigures({ type, equipmentWeight: NaN });
@@ -555,11 +557,13 @@ export function computeVehicleMountedWeightFigures(
     state.turret,
     turretEquipment,
     state.baseChassisTurretWeight,
+    VehicleLocation.TURRET,
   );
   const secondaryMechanism = mechanism(
     state.secondaryTurret,
     secondaryTurretEquipment,
     state.baseChassisSecondaryTurretWeight,
+    VehicleLocation.TURRET_2,
   );
   issues.push(
     ...primaryMechanism.issues.map((issue) => `Primary turret: ${issue}`),

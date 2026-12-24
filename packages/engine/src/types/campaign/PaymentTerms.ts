@@ -84,7 +84,7 @@ export type ContractOutcome = 'success' | 'partial' | 'failure';
  *
  * @example
  * const total = calculateTotalPayout(terms, 'success');
- * logger.debug(total.format()); // "850,000.00 C-bills"
+ * logger.debug(total.format()); // "850,000 C-bills"
  */
 export function calculateTotalPayout(
   terms: IPaymentTerms,

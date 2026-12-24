@@ -493,7 +493,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     const mission = rehydrated.missions.get('mission-round-trip') as IContract;
     expect(mission.paymentTerms.basePayment).toBeInstanceOf(Money);
     expect(mission.paymentTerms.basePayment.format()).toContain(
-      '500,000.00 C-bills',
+      '500,000 C-bills',
     );
   });
 
@@ -529,7 +529,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
           family: 'funds-transaction',
           transactionId: 'gm-event-001',
           changedStateRefs: ['campaign:round-trip:finances'],
-          publicSummary: 'Merchant charge corrected by +2,500.00 C-bills.',
+          publicSummary: 'Merchant charge corrected by +2,500 C-bills.',
           before: {
             balanceCents: base.finances.balance.amount * 100,
             transactionIds: base.finances.transactions.map(
@@ -708,7 +708,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     ).toBeInstanceOf(Money);
     expect(
       reloaded.contractMarket?.offers[0].paymentTerms.basePayment.format(),
-    ).toContain('500,000.00 C-bills');
+    ).toContain('500,000 C-bills');
     expect(reloaded.activeContract).toMatchObject({
       id: 'contract-active-001',
       name: 'Active Round Trip Contract',

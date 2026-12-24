@@ -375,15 +375,16 @@ function ConditionBar({
 export function TimelineEventRow({
   event,
   index,
+  actorName,
 }: {
   event: {
     type: string;
     turn: number;
     phase: GamePhase;
     timestamp: string;
-    actorId?: string;
   };
   index: number;
+  actorName?: string;
 }): React.ReactElement {
   const label =
     EVENT_LABELS[event.type as keyof typeof EVENT_LABELS] ?? event.type;
@@ -396,9 +397,7 @@ export function TimelineEventRow({
       </span>
       <div className="min-w-0 flex-1">
         <span className="text-text-theme-primary">{label}</span>
-        {event.actorId && (
-          <span className="ml-2 truncate text-cyan-400">({event.actorId})</span>
-        )}
+        {actorName && <span className="ml-2 text-cyan-400">{actorName}</span>}
       </div>
       <div className="text-text-theme-muted flex-shrink-0 text-right text-xs">
         <p>Turn {event.turn}</p>

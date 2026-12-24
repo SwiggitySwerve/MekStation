@@ -8,7 +8,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
+import { Money, formatCBills, wholeCBills } from '@/types/campaign/Money';
 
 /** Why the campaign cannot place an order at this price, if it cannot. */
 export function orderPriceRefusal(
@@ -19,7 +19,7 @@ export function orderPriceRefusal(
     return 'The price of this order cannot be worked out. Check the quantity.';
   const funds = finances.balance.amount;
   return price > funds
-    ? `This costs ${price.toLocaleString('en-US')} C-bills and the campaign has ${funds.toLocaleString('en-US')}.`
+    ? `This costs ${formatCBills(price)} and the campaign has ${wholeCBills(funds)}.`
     : undefined;
 }
 

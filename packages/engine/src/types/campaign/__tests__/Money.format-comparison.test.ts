@@ -3,43 +3,53 @@
  * Tests immutable Money class with arithmetic operations and formatting
  */
 
-import { Money } from '../Money';
+import { Money, withWholeCBills } from '../Money';
 
 describe('Money', () => {
   describe('format', () => {
     it('should format simple amount', () => {
       const m = new Money(100);
-      expect(m.format()).toBe('100.00 C-bills');
+      expect(m.format()).toBe('100 C-bills');
     });
 
     it('should format with thousand separators', () => {
       const m = new Money(1234.56);
-      expect(m.format()).toBe('1,234.56 C-bills');
+      expect(m.format()).toBe('1,235 C-bills');
     });
 
     it('should format large amounts with separators', () => {
       const m = new Money(1000000);
-      expect(m.format()).toBe('1,000,000.00 C-bills');
+      expect(m.format()).toBe('1,000,000 C-bills');
     });
 
     it('should format decimal amounts', () => {
       const m = new Money(99.99);
-      expect(m.format()).toBe('99.99 C-bills');
+      expect(m.format()).toBe('100 C-bills');
     });
 
     it('should format zero', () => {
       const m = new Money(0);
-      expect(m.format()).toBe('0.00 C-bills');
+      expect(m.format()).toBe('0 C-bills');
     });
 
     it('should format negative amounts', () => {
       const m = new Money(-500.25);
-      expect(m.format()).toBe('-500.25 C-bills');
+      expect(m.format()).toBe('-500 C-bills');
     });
 
-    it('should always show two decimal places', () => {
-      const m = new Money(100);
-      expect(m.format()).toMatch(/\d+\.\d{2} C-bills/);
+    it('shows whole C-bills and keeps the exact amount', () => {
+      const m = new Money(2.5);
+      expect(m.format()).toBe('3 C-bills');
+      expect(m.amount).toBe(2.5);
+      expect(new Money(-0.25).format()).toBe('0 C-bills');
+    });
+
+    it('shows an older saved text in whole C-bills', () => {
+      expect(
+        withWholeCBills(
+          'Loan: 1,000,000.00 C-bills (-1,234.56 C-bills), 2.5 tons',
+        ),
+      ).toBe('Loan: 1,000,000 C-bills (-1,235 C-bills), 2.5 tons');
     });
 
     it('should format very large amounts', () => {
@@ -237,7 +247,7 @@ describe('Money', () => {
   describe('toString', () => {
     it('should return formatted string', () => {
       const m = new Money(1234.56);
-      expect(m.toString()).toBe('1,234.56 C-bills');
+      expect(m.toString()).toBe('1,235 C-bills');
     });
   });
 

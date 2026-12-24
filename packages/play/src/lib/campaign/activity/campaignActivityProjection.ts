@@ -53,6 +53,7 @@ import type {
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { campaignViewerVisibleEvents } from '@/lib/campaign/sync/campaignViewerProjection';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { formatCBills } from '@/types/campaign/Money';
 
 /**
  * One viewer's activity audience, as the two questions this projection
@@ -99,15 +100,6 @@ export interface ICampaignActivityEntry {
 interface ICampaignActivityDescription {
   readonly category: ActivityLogCategory;
   readonly message: string;
-}
-
-/**
- * C-bill amounts in one form, so two rows about the same money read the
- * same way. An explicit locale keeps the string independent of whatever
- * locale the host process happens to run under.
- */
-function formatCBills(amount: number): string {
-  return `${amount.toLocaleString('en-US')} C-bills`;
 }
 
 /**
