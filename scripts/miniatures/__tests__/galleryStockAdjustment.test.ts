@@ -5,8 +5,12 @@
  */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+
+import type { IStockAdjustmentInput } from '../gallery/stockAdjustment';
+import type { IArtistStock } from '../gallery/stockPieces';
 
 import { fittingGate, placedGuns } from '../gallery/fittingIssues';
 import { readGalleryJobs } from '../gallery/inputs';
@@ -26,6 +30,40 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
+// No production family needs a hand fit. Exercise proof generation and
+// replay on a real roster with a test-only change to the launcher mesh.
+const mockLauncher: IArtistStock['hardware'] = (
+  seat,
+  styles,
+  level,
+  sizing,
+) => {
+  const hardware = seatHardware(seat, styles, level, sizing);
+  if (seat.id !== 'rt-front') return hardware;
+  return {
+    ...hardware,
+    weapons: hardware.weapons.map((gun) =>
+      gun.map((surface) => ({
+        ...surface,
+        positions: surface.positions.map((value, i) =>
+          i % 3 === 1 ? value + 0.01 : value,
+        ),
+      })),
+    ),
+  };
+};
+jest.mock('../gallery/stockAdjustmentFamilies', () => ({
+  families: [
+    ...jest.requireActual('../gallery/stockAdjustmentFamilies').families,
+    {
+      reference: 'warhammer-whm-6r',
+      ids: ['warhammer-whm-11t'],
+      resolve: (input: IStockAdjustmentInput) =>
+        input.modelId === 'warhammer-primitive' ? mockLauncher : undefined,
+    },
+  ],
+}));
+
 /** Variants of each body: those whose stock guns are fitted by hand, and
  * those which must build from the table alone. */
 for (const [reference, targets, plain] of [
@@ -38,13 +76,13 @@ for (const [reference, targets, plain] of [
   ['marauder-mad-3r', [], ['marauder-mad-9m', 'marauder-mad-9m2']],
   [
     'warhammer-whm-6r',
+    ['warhammer-whm-11t'],
     [
-      'warhammer-whm-11t',
       'warhammer-whm-7cs',
       'warhammer-whm-7k',
       'warhammer-whm-7s',
+      'warhammer-whm-8m',
     ],
-    ['warhammer-whm-8m'],
   ],
 ] as const) {
   itWithModels(

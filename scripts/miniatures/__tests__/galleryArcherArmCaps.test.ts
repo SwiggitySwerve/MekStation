@@ -17,6 +17,7 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { isPrimarySeat } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
   sectionSubtree,
@@ -281,10 +282,14 @@ for (const level of LEVELS) {
         );
         for (const [location, seatId] of arms) {
           const gun = guns.get(seatId) ?? [];
-          expect([id, seatId, gun.length > 0]).toEqual([
+          // A lone launcher rides above the sleeve and leaves its cap exposed.
+          const sideOnly = ['5w', '6s', '7s'].map(archerId).includes(id);
+          const top = guns.get(seatId.slice(0, 2) + '-01-top') ?? [];
+          expect([id, seatId, gun.length > 0, top.length > 0]).toEqual([
             id,
             seatId,
-            id !== archerId('7l'),
+            id !== archerId('7l') && !sideOnly,
+            sideOnly || id === archerId('5s') || id === archerId('6w'),
           ]);
           if (!gun.length) continue;
           const place = onMuzzle(
@@ -374,14 +379,19 @@ itWithModels(
       expect(sectionIssues).toEqual([]);
       expect(customIssues).toEqual([]);
     }
-    // The cap moves and resizes neither arm seat.
+    // The cap preserves both measured seats beneath the new wrist saddles.
     for (const level of LEVELS) {
       const { hardpoints } = record.levels[level].table;
       for (const [side, id] of [
         [-1, 'la-front'],
         [1, 'ra-front'],
       ] as const) {
-        const { anchor, barrelFit } = hardpoints.find((h) => h.id === id)!;
+        const seat = hardpoints.find((h) => h.id === id)!;
+        const original = seat.moved!.was;
+        if (!isPrimarySeat(original))
+          throw Error(id + ' lost its measured seat');
+        const { anchor, barrelFit } = original;
+        expect(seat.anchor.rest.origin).toEqual([side * 20.35, 7.07, 26.92]);
         const [x, y, z] = anchor.rest.origin;
         expect(x).toBeCloseTo(side * 19.7222, 3);
         expect(y).toBeCloseTo(side < 0 ? 7.0204 : 7.0314, 3);

@@ -28,9 +28,9 @@ import type { IArtistStock } from './stockPieces';
 import { assembleCustomMount, seatHardware } from '../meshMemory';
 import { fittingGate, keepsOnlyGaps, placedGuns } from './fittingIssues';
 import { rosterStatus, toolCount } from './rosters';
+import { families } from './stockAdjustmentFamilies';
 import { changesCarrier } from './stockHash';
 import { createGalleryVerifier } from './verify';
-import { WARHAMMER_STOCK_IDS, warhammerHardware } from './warhammerHardware';
 
 type Carriers = ReturnType<typeof registerPreviewContacts>['levels'];
 type Stock = IGalleryPrint['stock'][number];
@@ -72,14 +72,6 @@ interface ICandidate {
   readonly selection: { readonly identified: boolean };
   readonly levels: Carriers;
 }
-
-const families = [
-  {
-    reference: 'warhammer-whm-6r',
-    ids: WARHAMMER_STOCK_IDS,
-    resolve: warhammerHardware,
-  },
-] as const;
 
 export function canFitStockAdjustment(
   body: Pick<IMiniatureBody, 'referenceId' | 'variantIds'>,
