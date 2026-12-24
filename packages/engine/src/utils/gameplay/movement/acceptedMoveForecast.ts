@@ -181,7 +181,9 @@ export function forecastAcceptedMove({
     // The declaration leaves out the try to get up.
     heatGenerated:
       declared.heatGenerated +
-      (getsUpForOrder(unit, movementType) ? standUpHeatCost(unit) : 0),
+      (!stayProne && getsUpForOrder(unit, movementType)
+        ? standUpHeatCost(unit)
+        : 0),
     attackerToHitModifier: calculateAttackerMovementModifier(
       movementType,
       target,

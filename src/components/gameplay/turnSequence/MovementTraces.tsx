@@ -57,8 +57,12 @@ function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
 
+/** Sideways reach of the backwards mark from its leg's midpoint, clear of the
+ * bases on both hexes and of the prices at hex centres. */
+const BACKWARD_OFFSET = HEX_SIZE * 0.76;
+
 /** The dash of a leg walked backwards, in world units at 1:1. */
-const BACKWARD_DASH = [6, 6] as const;
+const BACKWARD_DASH = [5, 4] as const;
 
 const fmt = (n: number) => Number(n.toFixed(2));
 const pointList = (points: readonly IPoint[]) =>
@@ -105,7 +109,7 @@ function GroundArrow({
   const legs = drawn.slice(1).map((b, i) => ({ a: drawn[i], b }));
   const colour = traceColour(trace);
   const gait = movementTraceGait(trace);
-  const flowing = pending && !still;
+  const flowing = pending && !still && !backward.size;
   const from = coordToKey(trace.path[0]),
     to = coordToKey(trace.path[trace.path.length - 1]);
   const shaftDash =
@@ -124,8 +128,10 @@ function GroundArrow({
       }))
     : [{ leg: undefined, points: line, dash: shaftDash }];
   // A mark needs room for its chevrons twice over, or it is clutter.
+  // On a leg walked backwards they would hide its dashes.
   const marks = legs.filter(
-    ({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k,
+    ({ a, b }, i) =>
+      !backward.has(i + 1) && Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k,
   );
   const flow = FLOW[gait];
   const period = flow.dash.reduce((s, n) => s + n, 0) * k;
@@ -197,6 +203,7 @@ function GroundArrow({
             key={i}
             points={shaft.points}
             strokeDasharray={shaft.dash}
+            strokeLinecap={shaft.leg === 'backward' ? 'butt' : undefined}
             stroke={OUTLINE}
             strokeWidth={w(ARROW_OUTLINE_WIDTH)}
           />
@@ -207,6 +214,7 @@ function GroundArrow({
             data-leg={shaft.leg}
             points={shaft.points}
             strokeDasharray={shaft.dash}
+            strokeLinecap={shaft.leg === 'backward' ? 'butt' : undefined}
             stroke={colour}
             strokeWidth={w(3.5)}
           />
@@ -266,13 +274,17 @@ function GroundArrow({
             ))}
           </g>
         ))}
-      {legs.map(({ a, b }, i) => {
-        if (!backward.has(i + 1)) return null;
-        // Beside the leg, on the side away from the padlock.
-        const off = (HEX_SIZE * 0.3) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
+      {legs.map(({ a }, i) => {
+        // A draft walked backwards throughout says so in its price.
+        if (!backward.has(i + 1) || (pending && backward.size === legs.length))
+          return null;
+        // From hex to hex, as the last leg is drawn short of its marker, and
+        // on the side away from the padlock.
+        const to = points[i + 1];
+        const off = BACKWARD_OFFSET / Math.hypot(to.x - a.x, to.y - a.y);
         const at = {
-          x: (a.x + b.x) / 2 - off * (b.y - a.y),
-          y: (a.y + b.y) / 2 + off * (b.x - a.x),
+          x: (a.x + to.x) / 2 - off * (to.y - a.y),
+          y: (a.y + to.y) / 2 + off * (to.x - a.x),
         };
         return (
           <g
@@ -282,7 +294,7 @@ function GroundArrow({
               'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
             }
           >
-            <circle r={10} fill={OUTLINE} stroke={colour} strokeWidth={1.5} />
+            <circle r={12} fill={OUTLINE} />
             <AppIcon
               name="backwards"
               size="inline"
@@ -383,24 +395,28 @@ function GroundArrow({
           <rect x={-3} y={-0.8} width={6} height={4.4} rx={0.8} fill={colour} />
         </g>
       )}
-      <path
-        data-arrow-tip=""
-        transform={
-          'translate(' +
-          fmt(tip.x) +
-          ' ' +
-          fmt(tip.y) +
-          ') rotate(' +
-          fmt((Math.atan2(y, x) * 180) / Math.PI) +
-          ') scale(' +
-          fmt(k) +
-          ')'
-        }
-        d="M 4 0 L -12 -8 L -8 0 L -12 8 Z"
-        stroke={OUTLINE}
-        strokeWidth={2}
-        fill={colour}
-      />
+      {/* Its marker ends a drafted leg walked backwards; on a leg of one hex a
+          head would cover all of its dashes. */}
+      {!(pending && backward.has(legs.length)) && (
+        <path
+          data-arrow-tip=""
+          transform={
+            'translate(' +
+            fmt(tip.x) +
+            ' ' +
+            fmt(tip.y) +
+            ') rotate(' +
+            fmt((Math.atan2(y, x) * 180) / Math.PI) +
+            ') scale(' +
+            fmt(k) +
+            ')'
+          }
+          d="M 4 0 L -12 -8 L -8 0 L -12 8 Z"
+          stroke={OUTLINE}
+          strokeWidth={2}
+          fill={colour}
+        />
+      )}
     </g>
   );
 }
