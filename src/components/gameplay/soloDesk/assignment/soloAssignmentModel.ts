@@ -22,6 +22,8 @@ export interface IAssignmentOption {
 export interface IAssignmentView {
   readonly units: readonly IAssignmentOption[];
   readonly pilots: readonly IAssignmentOption[];
+  /** "2 of 4 Seats Taken" for a chosen vehicle. */
+  readonly seats?: string;
   /** The people of the chosen unit when it has more than one aboard. */
   readonly aboard: readonly IAssignmentOption[];
   /** What assigning someone to the chosen unit does. */
@@ -47,17 +49,10 @@ export function buildAssignmentView(
   const roster = { units: desk.units.map((u) => u.unit), pilots: desk.pilots };
   const units = roster.units
     .filter((unit) => !lost.has(unit.unitId))
-    .map((unit) => {
-      const row = desk.units.find((u) => u.unit === unit);
-      return {
-        value: unit.unitId,
-        label: [
-          unit.unitName,
-          unit.pilotId ? nameOf(unit.pilotId) : 'No pilot',
-          ...(seatCount(unit, row) ? [seatCount(unit, row)] : []),
-        ].join(' · '),
-      };
-    });
+    .map((unit) => ({
+      value: unit.unitId,
+      label: `${unit.unitName} · ${unit.pilotId ? nameOf(unit.pilotId) : 'No pilot'}`,
+    }));
   const free = desk.pilots.filter(
     (p) =>
       isRosterPilotDeployable(p) &&
@@ -94,5 +89,6 @@ export function buildAssignmentView(
     : null;
   const aboard =
     crew.length > 1 ? crew.map((id) => ({ value: id, label: nameOf(id) })) : [];
-  return { units, pilots, aboard, seat, otherTrades, blocked };
+  const seats = chosen && seatCount(chosen.unit, chosen);
+  return { units, pilots, seats, aboard, seat, otherTrades, blocked };
 }

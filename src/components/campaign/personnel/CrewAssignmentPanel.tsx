@@ -112,7 +112,7 @@ export function CrewAssignmentPanel({
             <Link
               prefetch={false}
               href={crewHref}
-              className={`${buttonClasses()} ml-2`}
+              className={`${buttonClasses('primary')} ml-2`}
             >
               Manage Crew
             </Link>

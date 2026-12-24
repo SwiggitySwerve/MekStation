@@ -44,14 +44,14 @@ export function crewSeats(limits: SeatLimits): number {
     : 1;
 }
 
-/** "2 of 4 Seats", or undefined for a unit of one seat. */
+/** "2 of 4 Seats Taken", or undefined for a unit of one seat. */
 export function seatCount(
   unit: Parameters<typeof crewOf>[0],
   limits: SeatLimits,
 ): string | undefined {
   const seats = crewSeats(limits);
   return seats > 1
-    ? `${crewOf(unit).length} of ${plural(seats, 'Seat')}`
+    ? `${crewOf(unit).length} of ${plural(seats, 'Seat')} Taken`
     : undefined;
 }
 

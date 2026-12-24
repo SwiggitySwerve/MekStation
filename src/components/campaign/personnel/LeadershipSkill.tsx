@@ -56,10 +56,12 @@ function Leadership({
   };
 
   return (
-    <div className="mt-4 space-y-2 text-sm">
+    <div className="space-y-2 text-sm">
+      <h3 className="text-text-theme-primary font-semibold">Leadership</h3>
       <StatList>
         <StatRow
-          label="Leadership"
+          mono={false}
+          label="Level"
           value={
             <span data-testid="leadership-level">{entry.leadership ?? 0}</span>
           }

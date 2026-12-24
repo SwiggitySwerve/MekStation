@@ -79,17 +79,30 @@ describe('patient care', () => {
     });
     addPerson('Bo', doctor(MarketExperienceLevel.ELITE));
     const { rerender } = render(<PatientCare pilotId="Ann" />);
-    expect(screen.queryByText('Body 7')).not.toBeInTheDocument();
 
     act(() => {
       changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE);
     });
     rerender(<PatientCare pilotId="Ann" />);
-    expect(screen.getByText(/^Body 7\b/)).toBeVisible();
+    // Bo treats Ann, so Ann's own Body does not matter.
+    expect(screen.queryByText(/^Body/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Doctor')).toHaveTextContent(
       'Bo (Surgery 6+)',
     );
-    expect(screen.getByText(/the last roll is in 7 days/)).toBeVisible();
+    expect(screen.getByText(/final check in 7 days/)).toBeVisible();
+  });
+
+  it('shows the Body score an untreated patient rolls with', () => {
+    addPerson('Ann', {
+      status: CampaignPilotStatus.Wounded,
+      wounds: 1,
+      recoveryTime: 7,
+      injuries: [injury],
+      body: 7,
+    });
+    changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE);
+    render(<PatientCare pilotId="Ann" />);
+    expect(screen.getByText(/^Body 7\b/)).toBeVisible();
   });
 
   it('shows who treats a patient and lets the player choose another doctor', () => {

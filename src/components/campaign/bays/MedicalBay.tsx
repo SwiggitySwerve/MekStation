@@ -138,7 +138,7 @@ export function MedicalBay({
       'Injuries heal side by side, a day at a time. A doctor treats each once, which can shorten or lengthen it. Without a doctor it may stall.';
   if (alternate)
     healing =
-      'Injuries heal side by side. A doctor rolls for each every day, and without one the patient rolls on Mondays. The last roll can leave an injury permanent.';
+      'A doctor rolls for each injury every day; without one the patient rolls on Mondays. The last roll can leave it permanent.';
 
   return (
     <CampaignPanel

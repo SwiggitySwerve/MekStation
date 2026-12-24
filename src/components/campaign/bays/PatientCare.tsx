@@ -35,7 +35,7 @@ function injuryState(injury: IInjury, system?: MedicalSystem): string {
   if (injury.hasProsthetic) return 'permanent, an implant makes up for it';
   if (injury.permanent) return 'permanent';
   const days = `${injury.daysToHeal} ${injury.daysToHeal === 1 ? 'day' : 'days'}`;
-  if (system === MedicalSystem.ALTERNATE) return `the last roll is in ${days}`;
+  if (system === MedicalSystem.ALTERNATE) return `final check in ${days}`;
   if (system !== MedicalSystem.ADVANCED) return `${days} of rest`;
   return `${days} to heal, ${injury.treated ? 'treated' : 'not yet treated'}`;
 }
@@ -91,9 +91,9 @@ export function PatientCare({
 
   return (
     <div className="mt-3 space-y-3" data-testid={`patient-care-${pilotId}`}>
-      {alternate && (
+      {alternate && !treating && (
         <p className="text-text-theme-secondary text-sm">
-          Body {bodyScore(patient, campaign.options)}, used for the rolls when
+          Body {bodyScore(patient, campaign.options)}, used for the rolls while
           no doctor treats them.
         </p>
       )}

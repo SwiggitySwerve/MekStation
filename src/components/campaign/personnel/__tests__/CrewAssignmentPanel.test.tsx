@@ -225,13 +225,13 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
 
   render(<CrewAssignmentPanel pilotId="bo" />);
   expect(screen.getByText('Units With a Free Seat')).toBeInTheDocument();
-  expect(screen.getByText('1 of 2 Seats')).toBeInTheDocument();
+  expect(screen.getByText('1 of 2 Seats Taken')).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('assign-button-tank'));
   expect(roster().units[0]).toMatchObject({
     pilotId: 'ann',
     crewIds: ['bo'],
   });
-  expect(screen.getByText('2 of 2 Seats')).toBeInTheDocument();
+  expect(screen.getByText('2 of 2 Seats Taken')).toBeInTheDocument();
 
   render(<UnitPilotPicker unitId="tank" />);
   expect(screen.getByTestId('unit-crew')).toHaveTextContent(/ann.*Driver.*bo/);

@@ -45,7 +45,7 @@ it('gives only a vehicle more than one seat', () => {
       { pilotId: 'a', crewIds: ['b'] },
       { crewRole: Role.VEHICLE_DRIVER, crewSize: 4 },
     ),
-  ).toBe('2 of 4 Seats');
+  ).toBe('2 of 4 Seats Taken');
 });
 
 it("counts a vehicle design's full crew once the catalog is loaded", async () => {

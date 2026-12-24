@@ -137,23 +137,25 @@ describe('SoloAssignmentPanel', () => {
       ],
     });
     const { onAssign, unmount } = setup(tank());
-    expect(optionLabels(unitSelect())).toContain(
-      'Locust · Tom Reyes · 1 of 2 Seats',
-    );
     await user.selectOptions(unitSelect(), 'u-locust');
     expect(
       screen.getByText(/The new person joins the crew\.$/),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Aboard')).not.toBeInTheDocument();
-    await user.selectOptions(pilotSelect(), 'p-gil');
-    await user.click(assignButton());
+    expect(screen.queryByText(/^Aboard/)).not.toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByLabelText('Available Person'),
+      'p-gil',
+    );
+    await user.click(screen.getByRole('button', { name: 'Assign' }));
     expect(onAssign).toHaveBeenCalledWith('u-locust', 'p-gil');
     unmount();
 
     const full = setup(tank(['p-gil']));
     await user.selectOptions(unitSelect(), 'u-locust');
-    expect(optionLabels(pilotSelect())).toEqual(['Every seat is taken']);
-    expect(assignButton()).toBeDisabled();
+    expect(screen.getByText('Aboard: 2 of 2 Seats Taken')).toBeVisible();
+    expect(screen.getByText(/^Every seat is taken\./)).toBeVisible();
+    expect(screen.queryByLabelText(/^Available/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Assign/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Unassign Gil Moss' }));
     expect(full.onUnassign).toHaveBeenCalledWith('p-gil');
   });

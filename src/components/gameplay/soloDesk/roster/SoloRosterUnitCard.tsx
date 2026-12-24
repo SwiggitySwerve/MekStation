@@ -263,7 +263,7 @@ export function SoloRosterUnitCard({
         </span>
       </header>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 text-sm">
         <dt className={termClass}>Pilot</dt>
         <dd className="text-text-theme-primary min-w-0">
           {pilot ? (

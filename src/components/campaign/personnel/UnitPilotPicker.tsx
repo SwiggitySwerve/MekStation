@@ -3,12 +3,15 @@
  * vehicle with more seats lists its crew, the driver first, and takes further
  * people in or out.
  */
+import Link from 'next/link';
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Button, Notice } from '@/components/ui';
+import { Button, buttonClasses, Notice } from '@/components/ui';
 import {
   hasCrewTrade,
   otherTradesNote,
@@ -32,13 +35,20 @@ const GroupHeading = ({ children }: { readonly children: string }) => (
 
 export function UnitPilotPicker({
   unitId,
+  badgeOf,
 }: {
   readonly unitId: string;
+  /** What to know about somebody before choosing them, like fatigue. */
+  readonly badgeOf?: (pilot: ICampaignRosterEntry) => React.ReactNode;
 }): React.ReactElement | null {
   const { units, pilots, getUnitReadiness } = useCampaignRosterStore();
   const limits = useStore(
     useCampaignStore(),
     (state) => state.campaign?.unitMaxStates?.[unitId],
+  );
+  const campaignId = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.id,
   );
   const trade = limits?.crewRole;
   const driver =
@@ -77,6 +87,15 @@ export function UnitPilotPicker({
               ? `Crew of ${unit.unitName}`
               : `Assign a Pilot to ${unit.unitName}`
           }
+          actions={
+            <Link
+              prefetch={false}
+              href={`/gameplay/campaigns/${encodeURIComponent(campaignId ?? '')}/personnel`}
+              className={buttonClasses('ghost')}
+            >
+              Done
+            </Link>
+          }
         >
           <div className="space-y-2">
             {seats > 1 && (
@@ -89,6 +108,7 @@ export function UnitPilotPicker({
                   {crew.map((member) => (
                     <CampaignRow
                       key={member.pilotId}
+                      inline
                       title={member.pilotName}
                       facts={
                         <span>
@@ -96,18 +116,21 @@ export function UnitPilotPicker({
                         </span>
                       }
                       actions={
-                        <Button
-                          variant="secondary"
-                          aria-label={`Unassign ${member.pilotName}`}
-                          onClick={() =>
-                            setError(
-                              unassignCampaignPilot(member.pilotId).reason ??
-                                null,
-                            )
-                          }
-                        >
-                          Unassign
-                        </Button>
+                        <>
+                          {badgeOf?.(member)}
+                          <Button
+                            variant="secondary"
+                            aria-label={`Unassign ${member.pilotName}`}
+                            onClick={() =>
+                              setError(
+                                unassignCampaignPilot(member.pilotId).reason ??
+                                  null,
+                              )
+                            }
+                          >
+                            Unassign
+                          </Button>
+                        </>
                       }
                     />
                   ))}
@@ -120,7 +143,7 @@ export function UnitPilotPicker({
             {crew.length >= seats ? null : free.length === 0 ? (
               <p className="text-text-theme-secondary text-sm">
                 {seats > 1
-                  ? `No fit ${trade} is free. Hire one, or unassign one from another unit.`
+                  ? `Nobody else of the trade ${trade} is free. Hire someone, or unassign one from another unit.`
                   : 'No fit pilot is free. Select a pilot below and unassign them from their unit first.'}
               </p>
             ) : (
@@ -128,6 +151,7 @@ export function UnitPilotPicker({
                 {free.map((pilot) => (
                   <CampaignRow
                     key={pilot.pilotId}
+                    inline
                     title={pilot.pilotName}
                     facts={
                       wreckOf(pilot.pilotId) && (
@@ -137,18 +161,21 @@ export function UnitPilotPicker({
                       )
                     }
                     actions={
-                      <Button
-                        aria-label={`Assign ${pilot.pilotName}`}
-                        onClick={() =>
-                          setError(
-                            assignCampaignPilot(unitId, pilot.pilotId).reason ??
-                              null,
-                          )
-                        }
-                        data-testid={`assign-pilot-${pilot.pilotId}`}
-                      >
-                        Assign
-                      </Button>
+                      <>
+                        {badgeOf?.(pilot)}
+                        <Button
+                          aria-label={`Assign ${pilot.pilotName}`}
+                          onClick={() =>
+                            setError(
+                              assignCampaignPilot(unitId, pilot.pilotId)
+                                .reason ?? null,
+                            )
+                          }
+                          data-testid={`assign-pilot-${pilot.pilotId}`}
+                        >
+                          Assign
+                        </Button>
+                      </>
                     }
                   />
                 ))}
