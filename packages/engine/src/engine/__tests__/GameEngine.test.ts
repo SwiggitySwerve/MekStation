@@ -29,7 +29,6 @@ import {
   type IPSRTriggeredPayload,
   type IGameEndedPayload,
   type IMovementDeclaredPayload,
-  type IUnitStoodPayload,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -587,28 +586,45 @@ describe('GameEngine', () => {
             type === GameEventType.AttackDeclared ||
             type === GameEventType.PhysicalAttackDeclared,
         );
-        // Both battles shoot, kick, and knock a 'Mech down that stands up again
-        // as the first part of its move.
+        // Both battles shoot, kick, and knock a 'Mech down that tries to stand
+        // as the first part of its move. Seed 42's never makes the roll.
         expect(new Set(declarations.map(({ type }) => type)).size).toBe(2);
-        const stood = events.findIndex(
-          (event) => event.type === GameEventType.UnitStood,
-        );
-        const { unitId } = events[stood].payload as IUnitStoodPayload;
-        expect(events.slice(0, stood)).toContainEqual(
-          expect.objectContaining({
-            type: GameEventType.UnitFell,
-            actorId: unitId,
-          }),
-        );
-        expect(events[stood + 1]).toMatchObject({
-          type: GameEventType.MovementDeclared,
-          turn: events[stood].turn,
-          payload: { unitId, standUpSucceeded: true },
+        const attempts = events.flatMap(({ type, turn, payload }, index) => {
+          const move = payload as IMovementDeclaredPayload;
+          return type === GameEventType.MovementDeclared && move.standUpAttempt
+            ? [{ index, turn, move }]
+            : [];
         });
-        // Standing up alone costs two.
-        expect(
-          (events[stood + 1].payload as IMovementDeclaredPayload).mpUsed,
-        ).toBeGreaterThanOrEqual(2);
+        expect(attempts.length).toBeGreaterThan(0);
+        for (const { index, turn, move } of attempts) {
+          const { unitId } = move;
+          expect(events.slice(0, index)).toContainEqual(
+            expect.objectContaining({
+              type: GameEventType.UnitFell,
+              actorId: unitId,
+            }),
+          );
+          if (move.standUpSucceeded) {
+            expect(events[index - 1]).toMatchObject({
+              type: GameEventType.UnitStood,
+              turn,
+              payload: { unitId },
+            });
+            // Standing up alone costs two.
+            expect(move.mpUsed).toBeGreaterThanOrEqual(2);
+          } else {
+            // A failed roll is a fall before any hex is entered.
+            expect(move.hexesMoved).toBe(0);
+            expect(
+              events
+                .slice(index + 1)
+                .find(({ type }) => type === GameEventType.UnitFell),
+            ).toMatchObject({
+              actorId: unitId,
+              payload: { reasonCode: 'standing_up' },
+            });
+          }
+        }
         const strippedEvents = JSON.parse(
           JSON.stringify(events),
         ) as typeof events;
