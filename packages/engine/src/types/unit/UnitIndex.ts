@@ -8,6 +8,7 @@ import type { Era } from '@/types/enums/Era';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 export const UNIT_FAMILIES = [
   'battlemechs',
@@ -126,7 +127,7 @@ export interface IUnitIndexEntry {
  */
 export interface IUnitQueryCriteria {
   readonly family?: UnitFamily;
-  readonly techBase?: TechBase;
+  readonly techBase?: UnitTechLabel;
   readonly era?: Era;
   readonly weightClass?: WeightClass;
   readonly unitType?: UnitType;

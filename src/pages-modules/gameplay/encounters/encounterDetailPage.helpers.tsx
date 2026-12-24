@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IEncounter, IEncounterValidationResult } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -6,7 +8,7 @@ import { GenerateScenarioModal } from '@/components/gameplay/GenerateScenarioMod
 import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { useToast } from '@/components/shared/Toast';
-import { Badge, Button, ConfirmDialog } from '@/components/ui';
+import { Badge, Button, ConfirmDialog, Notice } from '@/components/ui';
 import {
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
@@ -75,6 +77,8 @@ export function EncounterDetailHeaderActions({
   readonly onLaunch: () => void;
   readonly onCopy: () => void;
 }): React.ReactElement {
+  const reasonId = useId();
+  const notReady = !isBattleLocked && !canLaunch;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Badge
@@ -100,11 +104,8 @@ export function EncounterDetailHeaderActions({
             variant="secondary"
             disabled={!canLaunch || isPreparingBattle}
             onClick={() => void onOpenQuickResolve()}
-            title={
-              canLaunch
-                ? 'Run a Monte Carlo batch to estimate win probability'
-                : 'Fix validation errors first'
-            }
+            aria-describedby={notReady ? reasonId : undefined}
+            title="Play the battle many times to estimate who wins"
             data-testid="quick-resolve-btn"
           >
             {isPreparingBattle ? 'Preparing...' : 'Quick Resolve'}
@@ -113,15 +114,16 @@ export function EncounterDetailHeaderActions({
             variant="primary"
             disabled={!canLaunch}
             onClick={onLaunch}
-            title={
-              canLaunch
-                ? 'Launch this encounter'
-                : 'Fix validation errors first'
-            }
+            aria-describedby={notReady ? reasonId : undefined}
             data-testid="launch-encounter-btn"
           >
             Launch Battle
           </Button>
+          {notReady && (
+            <p id={reasonId} className="text-text-theme-secondary text-sm">
+              Finish the setup below first.
+            </p>
+          )}
         </>
       )}
     </div>
@@ -184,7 +186,7 @@ export function EncounterDetailBody({
 
   return (
     <>
-      {error && <EncounterErrorBanner message={error} />}
+      <Notice className="mb-6">{error}</Notice>
 
       <EncounterRepairBanner
         encounterId={encounterId}
@@ -228,12 +230,7 @@ export function EncounterDetailBody({
         />
       )}
 
-      {!isBattleLocked && (
-        <EncounterActionsFooter
-          encounterId={encounterId}
-          onDelete={onDeleteRequest}
-        />
-      )}
+      {!isBattleLocked && <EncounterActionsFooter onDelete={onDeleteRequest} />}
 
       <ConfirmDialog
         isOpen={showDeleteConfirm}
@@ -266,18 +263,6 @@ export function EncounterDetailBody({
         />
       )}
     </>
-  );
-}
-
-function EncounterErrorBanner({
-  message,
-}: {
-  readonly message: string;
-}): React.ReactElement {
-  return (
-    <div className="mb-6 rounded-lg border border-red-600/30 bg-red-900/20 p-4">
-      <p className="text-sm text-red-400">{message}</p>
-    </div>
   );
 }
 
