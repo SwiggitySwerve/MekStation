@@ -20,6 +20,7 @@ import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
 import { trebuchet, TREBUCHET_INPUTS } from './trebuchet';
 import { vulcan, VULCAN_PRINT } from './vulcan';
+import { wolverine, WOLVERINE_PRINT } from './wolverine';
 
 export interface IBodyEntry {
   /** Downloaded files the body is built from. */
@@ -73,6 +74,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
     },
   },
   vulcan: fromPrint(VULCAN_PRINT, vulcan),
+  wolverine: fromPrint(WOLVERINE_PRINT, wolverine),
 };
 
 /** Names of parts that are not closed solids facing outward once they are
