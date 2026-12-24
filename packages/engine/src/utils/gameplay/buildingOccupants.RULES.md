@@ -15,7 +15,7 @@ construction factor (CF) does any of this.
   not lowered. Punches, kicks, charges, jump jet attacks and hand weapons are
   lowered too (`TWGameManager.java:12514`, `:16116`). A flamer set to heat is
   not, and plasma heat still lands when the damage is stopped.
-- An attack on the building itself also reaches each infantry unit inside: 75,
+- An attack on the building itself, by fire or in melee, also reaches each infantry unit inside: 75,
   50, 25 and 0 percent for light, medium, heavy and hardened
   (`IBuilding.java:349-371`, `BuildingOccupantDamageHandler.java:88-200`). The
   class is that of the CF the building started the battle with.

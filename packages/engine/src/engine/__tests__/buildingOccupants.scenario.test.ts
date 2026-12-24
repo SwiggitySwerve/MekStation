@@ -170,6 +170,25 @@ describe('infantry in a building that is shot at', () => {
     expectReplay(battle);
   });
 
+  it('takes its share of a punch, too', () => {
+    const battle = catalogBattle(ATLAS, 1, SQUAD);
+    build(battle, [at(battle, 'target').position], 2, 40);
+    battle.session.applyHexAttack({
+      attackerId: 'attacker',
+      hex: at(battle, 'target').position,
+      targetKind: 'building',
+      weaponIds: ['strike:punch:leftArm'],
+    });
+    battle.session.advancePhase();
+    expect(taken(battle)).toEqual([]);
+    battle.load(Array.from({ length: 20 }, () => 3));
+    battle.session.advancePhase();
+    // A 100-ton punch does 10, of which half gets in.
+    expect(factor(battle)).toBe(30);
+    expect(taken(battle)).toEqual([5]);
+    expectReplay(battle);
+  });
+
   it('keeps the share of the class the building was built as', () => {
     const battle = catalogBattle(ATLAS, 3, SQUAD);
     build(battle, [at(battle, 'target').position], 1, 18);
