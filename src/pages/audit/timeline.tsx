@@ -8,7 +8,9 @@ import {
   ExportButton,
   TimelineFilters,
 } from '@/components/audit/timeline';
+import { EventComparison } from '@/components/audit/timeline/EventComparison';
 import {
+  Button,
   buttonClasses,
   EmptyState,
   IconButton,
@@ -17,6 +19,7 @@ import {
 } from '@/components/ui';
 import { useEventTimeline } from '@/hooks/audit';
 import { useCampaignEventStore } from '@/hooks/audit/useCampaignEventStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { IBaseEvent } from '@/types/events';
 
 const OPEN_CAMPAIGNS = (
@@ -27,9 +30,13 @@ const OPEN_CAMPAIGNS = (
 
 export default function AuditTimelinePage(): React.ReactElement {
   const [selectedEventId, setSelectedEventId] = useState<string>();
+  // One id while the other moment is still to be picked, then both.
+  const [compared, setCompared] = useState<readonly string[]>([]);
+  const campaignStore = useCampaignStore();
   const { eventStore, campaignToday, hasNoCampaign, reload } =
     useCampaignEventStore();
   const everything = useMemo(() => eventStore.getAllEvents(), [eventStore]);
+  const [a, b] = compared.map((id) => everything.find((one) => one.id === id));
   const {
     allEvents,
     isLoading,
@@ -93,6 +100,29 @@ export default function AuditTimelinePage(): React.ReactElement {
             campaignToday={campaignToday}
             keepSearches
           />
+          {a && b ? (
+            <EventComparison
+              a={a}
+              b={b}
+              history={everything}
+              finances={campaignStore.getState().campaign?.finances}
+              onClose={() => setCompared([])}
+            />
+          ) : (
+            a && (
+              <Notice
+                tone="info"
+                className="mb-4"
+                action={
+                  <Button variant="ghost" onClick={() => setCompared([])}>
+                    Cancel
+                  </Button>
+                }
+              >
+                Open another event to compare it with the one you picked.
+              </Notice>
+            )
+          )}
           <p className="text-text-theme-secondary mb-2 text-sm" role="status">
             {pagination.total} {pagination.total === 1 ? 'event' : 'events'}
             {pagination.hasMore && `, showing ${allEvents.length}`}
@@ -101,6 +131,22 @@ export default function AuditTimelinePage(): React.ReactElement {
             <EventTimeline
               events={allEvents}
               history={everything}
+              eventActions={({ id }) =>
+                a && !b ? (
+                  id !== a.id && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCompared([a.id, id])}
+                    >
+                      Compare to Here
+                    </Button>
+                  )
+                ) : (
+                  <Button variant="secondary" onClick={() => setCompared([id])}>
+                    Compare from Here
+                  </Button>
+                )
+              }
               onEventClick={handleEventClick}
               onLoadMore={loadMore}
               hasMore={pagination.hasMore}

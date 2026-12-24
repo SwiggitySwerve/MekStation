@@ -205,7 +205,7 @@ function processOutcome(
       type: 'salvage_allocated',
       description: persistedAllocation.exchangePaid
         ? `The employer kept the salvage and paid ${new Money(persistedAllocation.exchangePaid).format()} for your share`
-        : `Salvage resolved for battle ${outcome.matchId}: ${persistedAllocation.mercenaryAward.candidates.length} merc / ${persistedAllocation.employerAward.candidates.length} employer`,
+        : `Salvage divided: ${persistedAllocation.mercenaryAward.candidates.length} for the company, ${persistedAllocation.employerAward.candidates.length} for the employer`,
       severity: 'info',
       data: {
         matchId: outcome.matchId,

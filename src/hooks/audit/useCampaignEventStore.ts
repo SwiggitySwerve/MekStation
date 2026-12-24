@@ -61,6 +61,9 @@ function toEvent(
       campaignId,
       ...('pilotId' in entry.payload ? { pilotId: entry.payload.pilotId } : {}),
       ...('unitId' in entry.payload ? { unitId: entry.payload.unitId } : {}),
+      ...(entry.about?.pilotId && { pilotId: entry.about.pilotId }),
+      ...(entry.about?.unitId && { unitId: entry.about.unitId }),
+      ...(entry.about?.matchId && { gameId: entry.about.matchId }),
     },
   };
 }

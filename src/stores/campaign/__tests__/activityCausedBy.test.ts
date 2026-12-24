@@ -9,9 +9,11 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import type { CampaignGet } from '../useCampaignStore.types';
 
-import { emitDailyActivityEntries } from '../campaignDayActivity';
+import {
+  emitBattleActivityEntries,
+  emitDailyActivityEntries,
+} from '../campaignDayActivity';
 import { journeyAdvance } from '../campaignJourney';
-import { appendContractPaymentActivityEntries } from '../contractPaymentActivity';
 
 const DATE = new Date('3025-02-01T00:00:00.000Z');
 const campaign = {
@@ -76,7 +78,6 @@ const BATTLE: readonly IDayEvent[] = [
   event('contract_payment', { contractId: 'k1', payoutAmount: 100 }),
   event('faction_standing_changed', { factionId: 'ls', contractId: 'k1' }),
   event('contract_morale_changed', { contractId: 'k1' }),
-  event('prisoners_taken', { matchId: 'other' }),
 ];
 
 it('links what a battle brought to the battle, and the end of its contract onwards', () => {
@@ -115,16 +116,21 @@ it('links a standing change to a contract that ran out, or closed with a payment
   ).toEqual(['faction_standing_changed happened <- contract-payout']);
 });
 
-it('links nothing when the entry that brought it is not written', () => {
+it('links a battle applied from its review page just as a day step does', () => {
   const entries: IActivityLogEntry[] = [];
-  // A battle applied from its review page logs the payment only.
-  appendContractPaymentActivityEntries(
-    (entry) => entries.push(entry),
-    campaign,
-    BATTLE,
-  );
-  expect(entries).toHaveLength(1);
-  expect(entries[0]).not.toHaveProperty('causedBy');
+  emitBattleActivityEntries((entry) => entries.push(entry), campaign, BATTLE);
+  expect(links(entries)).toEqual(links(logDay(BATTLE)));
+});
+
+it('links the repairs of a later day to the battle, and names what each is about', () => {
+  const [battle] = logDay([event('post_battle_applied', { matchId: 'm1' })]);
+  const [repairs, news] = logDay([
+    event('repair-tickets-created', { matchId: 'm1' }),
+    event('personnel_news', { personId: 'p1', matchId: 'm1' }),
+  ]);
+  expect(repairs.causedBy).toBe(battle.id);
+  expect(battle.about).toEqual({ matchId: 'm1' });
+  expect(news.about).toEqual({ pilotId: 'p1', matchId: 'm1' });
 });
 
 it('links the travel fee to the jump it paid for', () => {

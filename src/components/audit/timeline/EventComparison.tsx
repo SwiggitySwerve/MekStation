@@ -1,0 +1,111 @@
+/** Two moments of the timeline side by side: the money, and what lies between. */
+import type { IFinances } from '@/types/campaign/IFinances';
+
+import { formatAuditDay } from '@/components/audit/auditEventFormatters';
+import { eventTypeLabel } from '@/components/audit/timeline/EventTimelineItem';
+import { Button, Card, StatList, StatRow } from '@/components/ui';
+import { campaignDateOf } from '@/hooks/audit/useEventTimeline';
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+import { summarizeFinancePeriod } from '@/lib/campaign/finances/financePeriodSummary';
+import { formatCBills } from '@/types/campaign/Money';
+import { type IBaseEvent } from '@/types/events';
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The two events in the order they happened, and how many of each type lie
+ * between them.
+ */
+export function eventsBetween(
+  a: IBaseEvent,
+  b: IBaseEvent,
+  history: readonly IBaseEvent[],
+): {
+  readonly first: IBaseEvent;
+  readonly last: IBaseEvent;
+  readonly between: ReadonlyMap<string, number>;
+} {
+  const [first, last] = a.sequence <= b.sequence ? [a, b] : [b, a];
+  const between = new Map<string, number>();
+  for (const { sequence, type } of history)
+    if (sequence > first.sequence && sequence < last.sequence)
+      between.set(type, (between.get(type) ?? 0) + 1);
+  return { first, last, between };
+}
+
+export function EventComparison({
+  a,
+  b,
+  history,
+  finances,
+  onClose,
+}: {
+  readonly a: IBaseEvent;
+  readonly b: IBaseEvent;
+  readonly history: readonly IBaseEvent[];
+  /** The ledger of the open campaign. */
+  readonly finances?: Pick<IFinances, 'balance' | 'transactions'>;
+  readonly onClose: () => void;
+}): React.ReactElement {
+  const { first, last, between } = eventsBetween(a, b, history);
+  const [from, to] = [first, last].map((event) => campaignDateOf(event));
+  const day = (event: IBaseEvent) =>
+    formatAuditDay(campaignDateOf(event) ?? event.timestamp);
+  // A campaign keeps its balance by the day: both are read at the day's end.
+  const money =
+    finances &&
+    from &&
+    to &&
+    from <= to &&
+    summarizeFinancePeriod(finances, {
+      from: new Date(Date.parse(from) + DAY_MS),
+      to: new Date(to),
+    });
+  return (
+    <Card className="mb-4" data-testid="event-comparison">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-text-theme-primary font-semibold">
+          {day(first)} to {day(last)}
+        </h2>
+        <Button variant="ghost" onClick={onClose}>
+          Close Comparison
+        </Button>
+      </div>
+      <div className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+        {money && (
+          <StatList>
+            <StatRow
+              label="Days Between"
+              value={campaignDaysBetween(new Date(from!), new Date(to!))}
+            />
+            <StatRow
+              label="Balance Then"
+              value={formatCBills(money.openingBalance.amount)}
+            />
+            <StatRow
+              label="Balance Later"
+              value={formatCBills(money.closingBalance.amount)}
+            />
+            <StatRow
+              label="Money In"
+              value={formatCBills(money.income.add(money.loansReceived).amount)}
+            />
+            <StatRow
+              label="Money Out"
+              value={formatCBills(money.costs.add(money.loanPayments).amount)}
+            />
+          </StatList>
+        )}
+        <StatList>
+          <StatRow
+            label="Events Between"
+            value={[...between.values()].reduce((sum, one) => sum + one, 0)}
+          />
+          {[...between].map(([type, count]) => (
+            <StatRow key={type} label={eventTypeLabel(type)} value={count} />
+          ))}
+        </StatList>
+      </div>
+    </Card>
+  );
+}

@@ -7,6 +7,7 @@ import {
   formatAuditTimestamp,
 } from '@/components/audit/auditEventFormatters';
 import { eventChain } from '@/components/audit/timeline/eventChain';
+import { EventLinks } from '@/components/audit/timeline/EventLinks';
 import { payloadSummary } from '@/components/audit/timeline/payloadSummary';
 import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
 import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
@@ -27,6 +28,8 @@ interface EventTimelineItemProps {
   /** Every event there is, where the open one's chain is looked up. */
   readonly history?: readonly IBaseEvent[];
   readonly onClick?: () => void;
+  /** Buttons for the open event. */
+  readonly actions?: React.ReactNode;
   /** Opens what else was recorded, under the line. */
   readonly isSelected?: boolean;
 }
@@ -148,7 +151,9 @@ function ChainStep({
       />
       {isOpen && (
         <div className="space-y-2 py-2 pl-8">
-          <EventRecord event={event} />
+          <EventRecord event={event}>
+            <EventLinks context={event.context} />
+          </EventRecord>
         </div>
       )}
     </div>
@@ -191,6 +196,7 @@ export function EventTimelineItem({
   event,
   cause,
   history = [],
+  actions,
   onClick,
   isSelected = false,
 }: EventTimelineItemProps): React.ReactElement {
@@ -214,6 +220,8 @@ export function EventTimelineItem({
           data-testid="event-details"
         >
           <EventRecord event={event}>
+            <EventLinks context={event.context} />
+            {actions}
             <EventChain key={event.id} event={event} history={history} />
           </EventRecord>
         </div>
