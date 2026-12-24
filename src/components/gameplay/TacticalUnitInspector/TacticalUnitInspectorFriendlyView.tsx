@@ -222,26 +222,33 @@ function WeaponList({
 
 export function FriendlyView({
   projection,
+  smallUnit,
 }: {
   readonly projection: FriendlyProjection;
+  /** A platoon's or squad's troopers, shown instead of heat and armor. */
+  readonly smallUnit?: React.ReactNode;
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="inspector-friendly">
       <FriendlyHeader projection={projection} />
       <PilotRows projection={projection} />
-      <InfoRow
-        label="Heat"
-        testId="inspector-heat"
-        valueClassName={heatStatusColor(projection.heat)}
-      >
-        {projection.heat}
-      </InfoRow>
-      <InfoRow label="Armor" testId="inspector-armor">
-        {projection.totalArmorRemaining}
-      </InfoRow>
-      <InfoRow label="Structure" testId="inspector-structure">
-        {projection.totalStructureRemaining}
-      </InfoRow>
+      {smallUnit || (
+        <>
+          <InfoRow
+            label="Heat"
+            testId="inspector-heat"
+            valueClassName={heatStatusColor(projection.heat)}
+          >
+            {projection.heat}
+          </InfoRow>
+          <InfoRow label="Armor" testId="inspector-armor">
+            {projection.totalArmorRemaining}
+          </InfoRow>
+          <InfoRow label="Structure" testId="inspector-structure">
+            {projection.totalStructureRemaining}
+          </InfoRow>
+        </>
+      )}
       <FriendlyStatusFlags projection={projection} />
       <CriticalEffects effects={projection.criticalEffects} />
       <MovementRow projection={projection} />

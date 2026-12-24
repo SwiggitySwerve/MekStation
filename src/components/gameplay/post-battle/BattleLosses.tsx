@@ -5,14 +5,22 @@
  */
 import { useId, useMemo } from 'react';
 
-import type { IGameEvent, IGameState } from '@/types/gameplay';
-
+import {
+  GameEventType,
+  type IDamageAppliedPayload,
+  type IGameCreatedPayload,
+  type IGameEvent,
+  type IGameState,
+  type ITrooperKilledPayload,
+} from '@/types/gameplay';
 import {
   type IKillCredit,
   projectHeatFromHits,
   projectKillCredits,
   projectUnitPerformances,
 } from '@/utils/gameplay/combatStatistics';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
+import { PLATOON_LOCATION } from '@/utils/gameplay/infantry/smallUnitLocations';
 import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
 import {
   type IUnitReport,
@@ -52,6 +60,33 @@ function lossText(
     : 'Destroyed. Killer unknown.';
 }
 
+/**
+ * Troopers each platoon and squad lost, by unit id: a platoon's strength less
+ * what its last hit left, a squad's count of troopers killed.
+ */
+function trooperLosses(log: readonly IGameEvent[]): Map<string, number> {
+  const lost = new Map<string, number>();
+  const strength = new Map<string, number>();
+  for (const event of log) {
+    if (event.type === GameEventType.GameCreated) {
+      for (const unit of (event.payload as IGameCreatedPayload).units) {
+        if (!infantryKind(unit)) continue;
+        lost.set(unit.id, 0);
+        strength.set(unit.id, unit.infantryInit?.platoonStrength ?? 0);
+      }
+    } else if (event.type === GameEventType.DamageApplied) {
+      const hit = event.payload as IDamageAppliedPayload;
+      const start = strength.get(hit.unitId);
+      if (hit.location === PLATOON_LOCATION && start !== undefined)
+        lost.set(hit.unitId, start - hit.structureRemaining);
+    } else if (event.type === GameEventType.TrooperKilled) {
+      const { unitId } = event.payload as ITrooperKilledPayload;
+      lost.set(unitId, (lost.get(unitId) ?? 0) + 1);
+    }
+  }
+  return lost;
+}
+
 export function BattleLosses({
   report,
   openingState,
@@ -66,6 +101,7 @@ export function BattleLosses({
       performances: projectUnitPerformances(log),
       losses: projectMaterialLosses(log, openingState),
       heat: projectHeatFromHits(log),
+      troopers: trooperLosses(log),
       kills: new Map(
         projectKillCredits(log).map((kill) => [kill.victimId, kill]),
       ),
@@ -99,14 +135,23 @@ export function BattleLosses({
           const kill = view.kills.get(unitId);
           const loss = view.losses.get(unitId);
           const heat = view.heat.get(unitId);
+          const troopers = view.troopers.get(unitId);
           const figures = [
             [
               'Damage Taken',
               view.performances.get(unitId)?.damageReceived ?? 0,
               'text-red-400',
             ],
-            ['Armor Lost', loss?.armorLost, 'text-cyan-400'],
-            ['Structure Lost', loss?.structureLost, 'text-amber-400'],
+            ...(troopers === undefined
+              ? [
+                  ['Armor Lost', loss?.armorLost, 'text-cyan-400'] as const,
+                  [
+                    'Structure Lost',
+                    loss?.structureLost,
+                    'text-amber-400',
+                  ] as const,
+                ]
+              : [['Troopers Lost', troopers, 'text-red-400'] as const]),
             ['Excess Damage', loss?.excessDamage, 'text-violet-300'],
             ...(heat
               ? [['Heat From Hits', heat, 'text-orange-400'] as const]

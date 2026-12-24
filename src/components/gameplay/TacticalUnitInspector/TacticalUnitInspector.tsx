@@ -27,6 +27,7 @@ import {
 } from '@/hooks/gameplay/useUnitInspectorProjection';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
+import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
 import {
   FriendlyView,
   RedactedView,
@@ -98,15 +99,30 @@ export function TacticalUnitInspector({
     );
   }
 
+  // Only a view that already shows exact state may show the troopers.
+  const state = session.currentState.units[projection.unitId];
+  const smallUnit = smallUnitKind(state) && (
+    <SmallUnitStatus
+      state={state}
+      maxArmor={supplemental?.maxArmor?.[projection.unitId]}
+      armorPerTrooper={
+        session.units.find((unit) => unit.id === projection.unitId)
+          ?.battleArmorInit?.armorPointsPerTrooper
+      }
+    />
+  );
+
   return (
     <div
       className={`bg-surface-base h-full overflow-y-auto ${className}`}
       data-testid="tactical-unit-inspector"
     >
       {projection.kind === 'friendly' && (
-        <FriendlyView projection={projection} />
+        <FriendlyView projection={projection} smallUnit={smallUnit} />
       )}
-      {projection.kind === 'target' && <TargetView projection={projection} />}
+      {projection.kind === 'target' && (
+        <TargetView projection={projection} smallUnit={smallUnit} />
+      )}
       {projection.kind === 'redacted' && <RedactedView />}
       {projection.kind === 'lastKnown' && (
         <FoggedContactPanel
