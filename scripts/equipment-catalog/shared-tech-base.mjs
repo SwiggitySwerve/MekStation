@@ -2,11 +2,16 @@
  * Gives the catalog items that both technologies may use the tech base `BOTH`.
  *
  * `shared-tech-base.json` lists each item with its Java names and its old and new
- * value; MegaMek 48fcb2f64 gives every one `TechBase.ALL`. Where the Clans had the
- * item before the listed year, the row also has their year (`setClanAdvancement`).
- * The script writes `techBase` and `clanIntroductionYear` in the listed items, and
- * their copies and checksums in `baseline.json`, and nothing else. A second run
- * changes nothing.
+ * value; MegaMek 48fcb2f64 gives every one `TechBase.ALL`. `introductionYear` is
+ * `getIntroductionDate(false)`: the prototype date, else the production date, else
+ * the common date, five years earlier when it is approximate
+ * (TechAdvancement.java:691-699,720-735). Where `getIntroductionDate(true)` differs,
+ * the row also has the Clans' year; rocket launchers have no Clan date at all, and
+ * their rows leave it out. The verifier compares a unit with the date of its own
+ * side (TestEntity.java:1500-1503).
+ * The script writes `techBase` and the two years in the listed items, and their
+ * copies and checksums in `baseline.json`, and nothing else. A second run changes
+ * nothing.
  *
  *   node scripts/equipment-catalog/shared-tech-base.mjs
  *   npx oxfmt scripts/equipment-catalog/baseline.json
@@ -25,7 +30,10 @@ const corrections = read(new URL('./shared-tech-base.json', import.meta.url));
 const baseline = read(baselineUrl);
 
 /** Changes the fields in the text of a file, so that no other byte moves. */
-function correct(text, { file, id, from, to, clanIntroductionYear }) {
+function correct(
+  text,
+  { file, id, from, to, introductionYear, clanIntroductionYear },
+) {
   let count = 0;
   const parts = text.split(/(?=^ {6}"id": )/m).map((part) => {
     if (!part.startsWith(`      "id": ${JSON.stringify(id)},`)) return part;
@@ -36,17 +44,15 @@ function correct(text, { file, id, from, to, clanIntroductionYear }) {
       value === from || value === to,
       `${file} ${id} has an unexpected tech base ${value}`,
     );
-    const shared = part
+    const years =
+      /^ {6}"introductionYear": \d+(?:,\n {6}"clanIntroductionYear": \d+)?/m;
+    assert(years.test(part), `${file} ${id} has no introduction year`);
+    const clan = clanIntroductionYear
+      ? `,\n      "clanIntroductionYear": ${clanIntroductionYear}`
+      : '';
+    return part
       .replace(field, `      "techBase": "${to}"`)
-      .replace(/^ {6}"clanIntroductionYear": \d+,\n/m, '');
-    if (!clanIntroductionYear) return shared;
-    const year = /^ {6}"introductionYear": \d+,\n/m;
-    assert(year.test(shared), `${file} ${id} has no introduction year`);
-    return shared.replace(
-      year,
-      (line) =>
-        `${line}      "clanIntroductionYear": ${clanIntroductionYear},\n`,
-    );
+      .replace(years, `      "introductionYear": ${introductionYear}${clan}`);
   });
   assert(count > 0, `${file} does not hold ${id}`);
   return parts.join('');
