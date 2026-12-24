@@ -21,6 +21,7 @@ import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { BattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
+import { MapMenuProvider } from './MapMenu';
 import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
 import { useBattleShots } from './useBattleShots';
 
@@ -172,45 +173,50 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         data-shooting={shots.shooting ? true : undefined}
         data-orbit={controls.view3d.active || undefined}
       >
-        <div className={styles.field}>
-          {board}
-          <div className={styles.automaticSteps}>
-            <AutomaticStepsStrip
-              {...view.automaticSteps}
-              names={view.eventActorLookup}
-              weaponNames={view.eventWeaponLookup}
-            />
-          </div>
-          {(view.serverBattle?.notice || view.serverBattle?.missingProfile) && (
-            <div className={styles.serviceNotice}>
-              {view.serverBattle.notice}
-              {view.serverBattle.missingProfile && (
-                <p
-                  role="status"
-                  className="bg-tactical-surface text-tactical-text rounded-md p-2 text-sm"
-                >
-                  Unit data unavailable. You can pass this activation.
-                </p>
-              )}
+        <MapMenuProvider view={view} show={show}>
+          <div className={styles.field}>
+            {board}
+            <div className={styles.automaticSteps}>
+              <AutomaticStepsStrip
+                {...view.automaticSteps}
+                names={view.eventActorLookup}
+                weaponNames={view.eventWeaponLookup}
+              />
             </div>
+            {(view.serverBattle?.notice ||
+              view.serverBattle?.missingProfile) && (
+              <div className={styles.serviceNotice}>
+                {view.serverBattle.notice}
+                {view.serverBattle.missingProfile && (
+                  <p
+                    role="status"
+                    className="bg-tactical-surface text-tactical-text rounded-md p-2 text-sm"
+                  >
+                    Unit data unavailable. You can pass this activation.
+                  </p>
+                )}
+              </div>
+            )}
+            {choosing && !panel && (
+              <div className={styles.choice}>{turnBar}</div>
+            )}
+          </div>
+          {!compact && panel === 'team' && (
+            <div
+              className={styles.dismissTeam}
+              aria-hidden="true"
+              onClick={panels.dismiss}
+            />
           )}
-          {choosing && !panel && <div className={styles.choice}>{turnBar}</div>}
-        </div>
-        {!compact && panel === 'team' && (
-          <div
-            className={styles.dismissTeam}
-            aria-hidden="true"
-            onClick={panels.dismiss}
+          <BattlePanelContent
+            game={game}
+            panels={panels}
+            direct={direct}
+            moveStep={decision?.nextStep}
+            passReason={passReason}
+            roster={roster}
           />
-        )}
-        <BattlePanelContent
-          game={game}
-          panels={panels}
-          direct={direct}
-          moveStep={decision?.nextStep}
-          passReason={passReason}
-          roster={roster}
-        />
+        </MapMenuProvider>
         <HotkeyHelpOverlay
           open={controls.helpOpen}
           onClose={controls.handleCloseHelp}

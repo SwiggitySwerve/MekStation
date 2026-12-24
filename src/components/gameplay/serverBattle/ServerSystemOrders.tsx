@@ -17,6 +17,7 @@ import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { BattleOutlet } from '../compactBattle/BattleSurface';
+import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import { buildUnitSystemCommands } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
 import {
@@ -73,6 +74,15 @@ export function ServerSystemOrders({
           />
         ))}
       </BattleOutlet>
+      <MapMenuOrders
+        items={commandMenuItems(
+          commands.filter(
+            (command) =>
+              resolveAvailability(command, ctx, commandGate).available,
+          ),
+          dispatchCommand,
+        )}
+      />
       {confirmationDialog}
     </>
   );

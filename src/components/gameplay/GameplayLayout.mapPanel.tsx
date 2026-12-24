@@ -35,6 +35,7 @@ import {
   BattleShotMarkers,
 } from './compactBattle/BattleShotLayers';
 import { useBattleSurface, BattleOutlet } from './compactBattle/BattleSurface';
+import { useMapMenu } from './compactBattle/MapMenu';
 import {
   useMoveOriginWitness,
   withholdUnmarkedFogTokens,
@@ -125,6 +126,7 @@ export function GameplayMapPanel({
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
   const surface = useBattleSurface();
+  const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
   // has no melee command and must not reach legacy deselection.
   const onHexClick =
@@ -306,6 +308,7 @@ export function GameplayMapPanel({
           onHexHover={onHexHover}
           onTokenClick={onTokenClick}
           onTokenDoubleClick={onTokenDoubleClick}
+          onMapMenu={openMapMenu}
           onInteractionReady={onInteractionReady}
           view3dToggle={{
             pressed: view3d.enabled,

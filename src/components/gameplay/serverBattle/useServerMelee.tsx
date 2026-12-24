@@ -28,6 +28,8 @@ interface IMeleeDraft {
 
 interface IServerMelee {
   readonly targetId: string | undefined;
+  /** Ignores a unit that is no melee target of the acting unit. */
+  readonly selectTarget: (unitId: string) => void;
   readonly intent: PhysicalAttackIntent | null;
   readonly render: (
     byTarget: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,
@@ -73,6 +75,7 @@ export function useServerMelee({
       : null;
   return {
     targetId,
+    selectTarget: (id) => setDraft({ key, targetId: id }),
     intent,
     render: (
       byTarget: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,

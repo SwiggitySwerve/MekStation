@@ -116,6 +116,7 @@ function buildCellIdentityAttributes(
   const { hex, isUnreachableHover, movementInfo } = options;
   return {
     'data-testid': `hex-${hex.q}-${hex.r}`,
+    'data-hex': `${hex.q},${hex.r}`,
     'data-unreachable': isUnreachableHover ? 'true' : undefined,
     'data-reachable': movementInfo
       ? movementInfo.reachable

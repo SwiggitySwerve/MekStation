@@ -37,6 +37,7 @@ import { MovementType } from '@/types/gameplay';
 import type { IMovementComposerContext } from './composer.types';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { MapMenuOrders } from '../compactBattle/MapMenu';
 import {
   isOneShotShortcutBlocked,
   postureActionForKey,
@@ -332,6 +333,16 @@ export function MovementIntentComposer({
       role="group"
       aria-label="Movement intent composer"
     >
+      <MapMenuOrders
+        items={postureEntries
+          .filter((entry) => !entry.disabled)
+          .map((entry) => ({
+            id: `posture.${entry.action}`,
+            label: entry.label,
+            detail: `${entry.mpCost} MP`,
+            run: () => handleAddPosture(entry.action, entry.mpCost),
+          }))}
+      />
       <BattleOutlet into="posture">
         <div className="min-w-0 lg:pr-4">
           <PosturePalette
