@@ -5,6 +5,7 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 
 import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
+import elementals from '../../../../../../../public/data/units/battlearmor/Elemental Battle Armor [AP Gauss](Sqd5).json';
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
 import {
@@ -84,6 +85,37 @@ describe('design movement in the limits', () => {
     expect(
       (await load({ ...saved, newPrice: older }))?.newPrice?.upkeep,
     ).toEqual(upkeep);
+    expect(await load(saved)).toBeUndefined();
+  });
+
+  it('gives a squad saved before suits were priced its suit', async () => {
+    const load = async (existing: IUnitMaxState) =>
+      (
+        await reconcileAssignedUnitMaxStates(
+          [
+            {
+              unitId: 'unit-1',
+              unitRef: formatUnitReference(elementals.id, 'battlearmor'),
+              unitSource: 'canonical',
+            },
+          ],
+          { 'unit-1': existing },
+          async () => ({
+            kind: 'bound',
+            unitSource: 'canonical',
+            digest: 'digest-1',
+            design: elementals as never,
+          }),
+        )
+      ).get('unit-1');
+    const saved = (await load(limitsOf(elementals)))!;
+    const { suitPart, partPrices, ...older } = saved.newPrice!;
+    expect(suitPart).toBe('Battle Suit, Elemental Battle Armor [AP Gauss]');
+    expect((await load({ ...saved, newPrice: older }))?.newPrice).toEqual({
+      ...older,
+      suitPart,
+      partPrices,
+    });
     expect(await load(saved)).toBeUndefined();
   });
 });

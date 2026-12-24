@@ -59,16 +59,33 @@ export function selectOpponentUnits({
 }
 
 /**
- * As many stock designs as the player fields, with a total Battle Value as
- * close to theirs as the designs allow. A design may appear more than once.
+ * How many stock 'Mechs answer the player's units one for one. A platoon or a
+ * squad is worth a fraction of any of them, so it brings none of its own, and a
+ * force of nothing else meets one.
+ */
+export function opponentCount(
+  playerUnits: readonly { readonly unitRef: string }[],
+): number {
+  const small = playerUnits.filter(({ unitRef }) =>
+    /^(?:infantry|battlearmor):/.test(unitRef),
+  );
+  return Math.max(1, playerUnits.length - small.length);
+}
+
+/**
+ * As many stock designs as the player fields, or down to `fewest`, with a total
+ * Battle Value as close to theirs as the designs allow. A design may appear
+ * more than once.
  */
 export function selectClosestOpponentUnits({
   battleValueOf,
   count,
+  fewest = count,
   playerBV,
 }: {
   readonly battleValueOf: (unitRef: string) => number;
   readonly count: number;
+  readonly fewest?: number;
   readonly playerBV: number;
 }): readonly AssignedForceUnit[] {
   const designs = WIZARD_REPRESENTATIVE_UNITS.map(({ unitRef }) => ({
@@ -81,10 +98,9 @@ export function selectClosestOpponentUnits({
   };
   // Each choice starts at the last design taken, so no mix is tried twice.
   const extend = (from: number, refs: readonly string[], left: number) => {
-    if (refs.length === count) {
-      if (Math.abs(left) < best.miss) best = { miss: Math.abs(left), refs };
-      return;
-    }
+    if (refs.length >= fewest && Math.abs(left) < best.miss)
+      best = { miss: Math.abs(left), refs };
+    if (refs.length === count) return;
     designs.slice(from).forEach(({ unitRef, bv }, step) => {
       extend(from + step, [...refs, unitRef], left - bv);
     });

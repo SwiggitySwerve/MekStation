@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
  * count, and a drill-down to the unit's Repair Bay detail.
  */
 
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { MechBay } from '@/components/campaign/bays/MechBay';
@@ -29,7 +30,8 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import {
   formatUnitReference,
-  isVehicleReference,
+  parseUnitReference,
+  UNIT_FAMILIES,
 } from '@/types/unit/UnitIndex';
 import { plural } from '@/utils/formatting/plural';
 import { generateUUID } from '@/utils/uuid';
@@ -81,6 +83,7 @@ async function loadCanonicalIndexWithBV(
 export function buildMechBayUnitLoadoutMaps({
   units,
   unitConfigurations,
+  unitMaxStates,
   canonicalIndex,
   savedDesigns = [],
   customBattleValues,
@@ -94,6 +97,7 @@ export function buildMechBayUnitLoadoutMaps({
   readonly unitConfigurations?: Readonly<
     Record<string, { readonly tonnage: number }>
   >;
+  readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
   readonly canonicalIndex: readonly IUnitIndexEntry[];
   readonly savedDesigns?: readonly {
     readonly id: string;
@@ -105,6 +109,7 @@ export function buildMechBayUnitLoadoutMaps({
   return resolveMechBayLoadout({
     units,
     unitConfigurations,
+    unitMaxStates,
     canonicalIndex,
     savedDesigns,
     customBattleValues,
@@ -150,13 +155,23 @@ export default function MechBayPage(): React.ReactElement {
     };
   }, [campaignId, units]);
 
-  const hasVehicles = units.some(({ unitRef }) => isVehicleReference(unitRef));
+  // The families on the roster, as one text that only changes with them.
+  const rosterFamilies = Array.from(
+    new Set(
+      units.map(
+        ({ unitRef }) =>
+          parseUnitReference(unitRef ?? '').family ?? 'battlemechs',
+      ),
+    ),
+  )
+    .sort()
+    .join();
   useEffect(() => {
     let cancelled = false;
     const loadIndexes = async () => {
-      const families: readonly UnitFamily[] = hasVehicles
-        ? ['battlemechs', 'vehicles']
-        : ['battlemechs'];
+      const families = UNIT_FAMILIES.filter((family) =>
+        rosterFamilies.split(',').includes(family),
+      );
       const index = (
         await Promise.all(families.map(loadCanonicalIndexWithBV))
       ).flat();
@@ -179,7 +194,7 @@ export default function MechBayPage(): React.ReactElement {
     return () => {
       cancelled = true;
     };
-  }, [hasVehicles]);
+  }, [rosterFamilies]);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
     shell,
@@ -216,6 +231,7 @@ export default function MechBayPage(): React.ReactElement {
   } = buildMechBayUnitLoadoutMaps({
     units,
     unitConfigurations: campaign.unitConfigurations,
+    unitMaxStates: campaign.unitMaxStates,
     canonicalIndex: canonicalUnitIndex,
     savedDesigns,
     customBattleValues,

@@ -43,6 +43,27 @@ describe('salvage eligibility follows the exit', () => {
     expect(candidateIds(outcome)).toEqual([[STAYER, 'damaged']]);
   });
 
+  it('a platoon with losses is not salvage until it is wiped out', () => {
+    const base = outcomeAfter(retreat(ENEMY));
+    const platoon = (troopers: number): ICombatOutcome => ({
+      ...base,
+      unitDeltas: base.unitDeltas
+        .filter((d) => d.unitId === STAYER)
+        .map((d) => ({
+          ...d,
+          destroyed: troopers === 0,
+          finalStatus:
+            troopers === 0
+              ? UnitFinalStatus.Destroyed
+              : UnitFinalStatus.Damaged,
+          armorRemaining: { platoon: 0 },
+          internalsRemaining: { platoon: troopers },
+        })),
+    });
+    expect(candidateIds(platoon(9))).toEqual([]);
+    expect(candidateIds(platoon(0))).toEqual([[STAYER, 'destroyed']]);
+  });
+
   it('an undamaged enemy whose pilot ejected is salvage', () => {
     expect(candidateIds(outcomeAfter(eject(ENEMY)))).toEqual([
       [ENEMY, 'ejected'],

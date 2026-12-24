@@ -37,7 +37,7 @@ import {
   getQualityDisplayName,
   getQualityLetter,
 } from '@/types/campaign/quality/PartQuality';
-import { isVehicleReference } from '@/types/unit/UnitIndex';
+import { isBattleMechReference } from '@/types/unit/UnitIndex';
 
 // =============================================================================
 // Row
@@ -180,7 +180,7 @@ function MechBayRow({
             statusTestId={`mech-bay-readiness-status-${unit.unitId}`}
           />
           {/* The refit editor opens BattleMechs only. */}
-          {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
+          {onLaunchRefit && isBattleMechReference(unit.unitRef) ? (
             <Button
               variant="secondary"
               onClick={() => onLaunchRefit(unit.unitId)}

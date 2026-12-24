@@ -1,3 +1,5 @@
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
+
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 export interface MechBaySavedDesign {
@@ -23,6 +25,7 @@ type MechBayRosterUnit = {
 export function resolveMechBayLoadout({
   units,
   unitConfigurations,
+  unitMaxStates,
   canonicalIndex,
   savedDesigns = [],
   customBattleValues,
@@ -31,6 +34,8 @@ export function resolveMechBayLoadout({
   readonly unitConfigurations?: Readonly<
     Record<string, { readonly tonnage: number }>
   >;
+  /** Holds what a platoon weighs, which its design does not say. */
+  readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
   readonly canonicalIndex: readonly {
     readonly id: string;
     readonly tonnage?: number;
@@ -50,7 +55,9 @@ export function resolveMechBayLoadout({
   for (const unit of units) {
     const parsed = parseRosterUnitSource(unit.unitSource);
     const cachedTonnage =
-      unitConfigurations?.[unit.unitId]?.tonnage ?? unit.tonnage;
+      unitConfigurations?.[unit.unitId]?.tonnage ||
+      unit.tonnage ||
+      unitMaxStates?.[unit.unitId]?.newPrice?.upkeep?.tons;
     if (parsed.kind !== 'invalid' && parsed.source === 'custom') {
       // Library rows are keyed by bare id; a vehicle ref names its family.
       const saved = unit.unitRef

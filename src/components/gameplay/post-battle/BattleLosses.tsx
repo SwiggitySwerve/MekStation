@@ -20,7 +20,10 @@ import {
   projectUnitPerformances,
 } from '@/utils/gameplay/combatStatistics';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
-import { PLATOON_LOCATION } from '@/utils/gameplay/infantry/smallUnitLocations';
+import {
+  openingTroopers,
+  PLATOON_LOCATION,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
 import {
   type IUnitReport,
@@ -62,8 +65,8 @@ function lossText(
 }
 
 /**
- * Troopers each platoon and squad lost, by unit id: a platoon's strength less
- * what its last hit left, a squad's count of troopers killed.
+ * Troopers each platoon and squad lost, by unit id: the strength a
+ * platoon opened the battle with less what its last hit left, a squad's count of troopers killed.
  */
 function trooperLosses(log: readonly IGameEvent[]): Map<string, number> {
   const lost = new Map<string, number>();
@@ -73,7 +76,7 @@ function trooperLosses(log: readonly IGameEvent[]): Map<string, number> {
       for (const unit of (event.payload as IGameCreatedPayload).units) {
         if (!infantryKind(unit)) continue;
         lost.set(unit.id, 0);
-        strength.set(unit.id, unit.infantryInit?.platoonStrength ?? 0);
+        strength.set(unit.id, openingTroopers(unit) ?? 0);
       }
     } else if (event.type === GameEventType.DamageApplied) {
       const hit = event.payload as IDamageAppliedPayload;

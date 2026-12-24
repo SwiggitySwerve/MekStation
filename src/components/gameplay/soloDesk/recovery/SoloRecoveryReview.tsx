@@ -12,6 +12,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
+import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { formatCBills } from '@/types/campaign/Money';
 
 import {
@@ -98,7 +99,7 @@ export function SoloRecoveryReview({
                   className="flex flex-wrap justify-between gap-x-3"
                 >
                   <span className="text-text-theme-primary min-w-0 break-words">
-                    {stock.partId}
+                    {displayPartNames(stock.partId)}
                   </span>{' '}
                   <span className="text-text-theme-secondary tabular-nums">
                     {stockLine(stock)}

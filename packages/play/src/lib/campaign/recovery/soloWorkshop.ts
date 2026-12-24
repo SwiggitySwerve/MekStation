@@ -26,11 +26,14 @@ import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
+import { plural } from '@/utils/formatting/plural';
+import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
 import {
   duplicateTicketIds,
+  placeName,
   unitTargets,
   type WorkKind,
   type ITarget,
@@ -235,8 +238,10 @@ function stockFor(
 function ticketDetail(ticket: IRepairTicket): string {
   switch (ticket.kind) {
     case 'armor':
-      return `Restore ${ticket.pointsToRestore} armor points on ${ticket.location}`;
+      return `Restore ${ticket.pointsToRestore} armor points on ${placeName(ticket)}`;
     case 'structure':
+      if (isTrooperLocation(ticket.location ?? ''))
+        return `Take in ${plural(ticket.pointsToRestore ?? 0, 'replacement trooper')}`;
       return `Restore ${ticket.pointsToRestore} structure points on ${ticket.location}`;
     case 'component':
       return ticket.partsRequired.length > 0

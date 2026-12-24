@@ -103,7 +103,7 @@ function enrollDesign(
   if (data === null) throw unavailable();
   const design = JSON.parse(data) as {
     readonly id?: unknown;
-    readonly tonnage?: unknown;
+    readonly tonnage?: number;
     readonly family?: unknown;
     readonly unitType?: unknown;
   };
@@ -130,7 +130,10 @@ function enrollDesign(
     if (error instanceof SoloEnrollmentError) throw error;
     throw unavailable();
   }
-  if (design.tonnage !== unit.tonnage)
+  // A platoon's file states no tons; they are what its men and guns weigh.
+  const tonnage =
+    design.tonnage || (maxState.newPrice?.upkeep?.tons ?? unit.tonnage);
+  if (design.tonnage !== undefined && design.tonnage !== unit.tonnage)
     throw new SoloEnrollmentError(
       `"${unit.name}" does not match the tonnage of ${unitRef}.`,
     );
@@ -145,7 +148,7 @@ function enrollDesign(
       sourceVersion,
       chassisVariant: unit.name,
       readiness: 'Ready',
-      tonnage: design.tonnage,
+      tonnage,
     },
   };
 }

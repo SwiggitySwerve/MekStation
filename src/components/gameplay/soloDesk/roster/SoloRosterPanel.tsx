@@ -59,12 +59,9 @@ function repairNotice(
         .join(' '),
     );
   if (wrecks.length === 0 && ticketCount === 0) return undefined;
-  const lead = 'Repairs cannot progress in Solo Operations yet';
   return [
-    wrecks.length > 0
-      ? `${lead}, so ${wrecks.join(', ')} cannot be restored.`
-      : `${lead}.`,
-    ticketCount > 0 ? 'Open tickets keep their status and hours.' : '',
+    wrecks.length > 0 ? `Destroyed: ${wrecks.join(', ')}.` : '',
+    ticketCount > 0 ? 'Order repairs under Between Missions.' : '',
   ]
     .filter(Boolean)
     .join(' ');

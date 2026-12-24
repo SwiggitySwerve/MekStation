@@ -12,6 +12,7 @@ import {
   admitCampaignLaunch,
   readyCanonicalCatalog,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { LOOK_UP_ONLY_REFUSAL } from '@/types/unit/UnitIndex';
 
 import type { IFastForwardDesignSources } from '../fastForwardDesigns';
 
@@ -203,7 +204,7 @@ describe('prepareFastForwardDesigns', () => {
         [
           {
             ...rosterUnit('a'),
-            unitRef: 'infantry:platoon',
+            unitRef: 'gunemplacements:calliope',
             unitSource: 'canonical',
           },
         ],
@@ -213,9 +214,9 @@ describe('prepareFastForwardDesigns', () => {
           kind: 'bound',
           unitSource: 'canonical',
           digest: 'a'.repeat(64),
-          design: { id: 'platoon', unitType: 'Infantry' } as never,
+          design: { id: 'calliope', unitType: 'Gun Emplacement' } as never,
         })),
       ),
-    ).toThrow(/campaign battles cannot use infantry or battle armor yet/);
+    ).toThrow(LOOK_UP_ONLY_REFUSAL);
   });
 });

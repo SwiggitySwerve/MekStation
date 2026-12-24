@@ -20,7 +20,6 @@ import { readSavedDesignEligibility } from '@/services/units/savedDesignEligibil
 import { listServerCustomCombatRefs } from '@/services/units/serverCustomCombatDefinition';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitContract } from '@/types/contracts';
-import { SavedDesignEligibilityReason } from '@/types/unit/SavedDesignEligibility';
 import {
   formatUnitReference,
   parseUnitReference,
@@ -105,10 +104,7 @@ it.each([
     expect(listServerCustomCombatRefs()).toEqual([ref]);
     expect(readSavedDesignEligibility(libraryId)).toMatchObject({
       combat: { eligible: true },
-      solo: {
-        eligible: false,
-        reason: SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
-      },
+      solo: { eligible: true },
     });
 
     const source = catalog(formatUnitReference(id, family));
