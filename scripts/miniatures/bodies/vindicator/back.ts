@@ -37,7 +37,10 @@ export function back(part: AddPart): void {
     part(n + 'back-low', low);
     const port = on(low, [s * 0.15, -1, 0]);
     const x = -s * 0.7;
-    part(n + 'frame-port', port.put(panel(2.5, 2.5, 0.12, 0.3), x, 0.2));
+    part(
+      n + 'frame-port',
+      port.put(extrude(octagon(2.5, 2.5, 0.3), -1.8, 0.12, 0.06), x, 0.2),
+    );
     part(
       n + 'port-rim',
       port.put(rim(octagon(3.4, 3.4, 0.7), 0.5, -0.4, 0.5, 0.15), x, 0.2),
@@ -97,11 +100,11 @@ export function back(part: AddPart): void {
   // The nozzle opens down and back.
   const mouth = on(housing, [0, -0.75, -0.75]);
   part('ct-jet-rim', mouth.put(rim(octagon(8.2, 4.9, 1), 0.7, -0.5, 1.1, 0.2)));
-  part('ct-frame-jet', mouth.put(panel(7, 3.7, 0.15, 0.6)));
   part(
-    'ct-frame-jet-vane',
-    mouth.put(box(-0.3, 0.3, -0.3, 0.8, -1.9, 1.9, 0.12)),
+    'ct-frame-jet',
+    mouth.put(extrude(octagon(7, 3.7, 0.6), -2.2, 0.15, 0.08)),
   );
+  part('ct-jet-vane', mouth.put(box(-0.3, 0.3, -0.3, 0.8, -1.9, 1.9, 0.12)));
   for (const s of [1, -1])
     part(
       'ct-jet-lug' + (s > 0 ? '-right' : '-left'),
@@ -113,15 +116,15 @@ export function back(part: AddPart): void {
 export function pelvis(part: AddPart): void {
   const front = plates(
     sym([
-      [4.6, 5.6, 58.6],
-      [5.4, 7.6, 57],
+      [4.6, 5.6, 60.3],
+      [5.4, 7.6, 58.4],
       [6.1, 8.4, 54.8],
       [5.6, 8, 48.6],
       [3.9, 6.4, 46.2],
-      [6.6, 2, 57.4],
+      [6.6, 2, 58.8],
       [6.6, 2, 49],
       [4.4, 0, 46],
-      [5.8, 0.6, 58],
+      [5.8, 0.6, 60.2],
     ]),
     { bevel: 0.45 },
   );
@@ -149,9 +152,9 @@ export function pelvis(part: AddPart): void {
     'ct-buckle',
     plates(
       sym([
-        [2, 8.8, 56.6],
+        [2, 8.6, 58],
         [2.4, 9.2, 54.8],
-        [2, 6, 58.8],
+        [2, 6, 60.2],
         [2.4, 6, 54.6],
       ]),
       { bevel: 0.3, keep: [at([0, 9.2, 55], [0, 1, 0.2])] },
@@ -159,9 +162,9 @@ export function pelvis(part: AddPart): void {
   );
   const seat = plates(
     sym([
-      [5.4, 0.2, 58],
-      [5.6, -6.2, 58],
-      [6, -7.4, 56],
+      [5.4, 0.2, 60.2],
+      [5.6, -6.2, 60.2],
+      [6, -7.4, 58],
       [5, -6.8, 48.2],
       [5.6, 0.2, 47.6],
     ]),

@@ -11,6 +11,7 @@ import {
   type Side,
   xdrum,
 } from '../shapes';
+import { place } from '../solids';
 import { foot } from './feet';
 import { bolt, limb, octagon, on, panel, pitch, rim, shell } from './forms';
 import { hip } from './hips';
@@ -257,7 +258,10 @@ export function leg(add: AddPart, s: Side): void {
   const { knee: k, ankle } = joint;
   part('frame-hip', xdrum([9.4 * s, 0, 53.6], 4.4, 9, s, 16));
   hip((name, m) => {
-    const leaned = pitch(m, 0, 53.6, s > 0 ? 9 : -3);
+    // Below the level at which the chest turns.
+    const leaned = place(pitch(m, 0, 53.6, s > 0 ? 9 : -3), {
+      at: [0, 0, -1.9],
+    });
     part(name, s > 0 ? leaned : mirrorX(leaned));
   });
   const up = limb(k, joint.hip, s);

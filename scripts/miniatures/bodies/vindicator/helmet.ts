@@ -16,14 +16,10 @@ const fan = (angles: readonly number[]) =>
 export function helmet(part: AddPart): void {
   part(
     'hd-frame-neck',
-    shell(
-      [
-        [79, -6, 6, -7, 5, 2],
-        [82.6, -6.4, 6.4, -8, 5.6, 2],
-        [85.4, -7.4, 7.4, -9, 5.8, 2],
-      ],
-      { cuts: [Z(81.6), Z(83.4)], gap: 0.4 },
-    ),
+    shell([
+      [81.8, -6.2, 6.2, -7.6, 5.4, 2],
+      [85.4, -7.4, 7.4, -9, 5.8, 2],
+    ]),
   );
   part(
     'hd-frame-face',
