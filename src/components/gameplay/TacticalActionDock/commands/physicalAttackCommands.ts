@@ -11,11 +11,14 @@ import type { ITacticalCommandContext } from '@/types/gameplay';
 import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
 import {
   physicalAttackTypeLabel,
-  type IPhysicalAttackOption,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { REASON_COPY } from '../../PhysicalAttackPanel.helpers';
+import {
+  isPhysicalOptionAvailable,
+  requireActiveAndTarget,
+  requireProjectedPhysicalAttack,
+} from './physicalAttackAvailability';
 
 export function buildPhysicalAttackCommands(
   ctx?: ITacticalCommandContext & {
@@ -49,8 +52,39 @@ export function buildPhysicalAttackCommands(
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
     ...(ctx?.activeUnitSmallKind === 'squad' ? [PhysicalLegAttackCommand] : []),
+    ...(ctx?.activeUnitSmallKind === 'platoon' ? gasCommands(ctx) : []),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
+}
+
+/**
+ * The gas orders of a platoon with gas effusers, shown once the rules have
+ * listed them for the selected target.
+ */
+function gasCommands(
+  ctx: ITacticalCommandContext,
+): readonly ITacticalCommand[] {
+  return (['toxin-gas', 'pheromone-gas'] as const)
+    .filter((attackType) =>
+      ctx.targetPhysicalAttackOptions?.some(
+        (option) => option.attackType === attackType,
+      ),
+    )
+    .map((attackType) => ({
+      id: `physical.${attackType}`,
+      category: 'physical',
+      label: physicalAttackTypeLabel(attackType),
+      phaseConstraints: [GamePhase.PhysicalAttack],
+      requiresConfirmation: true,
+      undoable: false,
+      targetsEnemy: true,
+      availability: (current) =>
+        requireProjectedPhysicalAttack(current, [attackType]),
+      commit: () => ({
+        actionId: 'physical-attack',
+        payload: { attackType },
+      }),
+    }));
 }
 
 /** Shown for battle armor squads only. */
@@ -91,78 +125,6 @@ const PhysicalVibroClawCommand: ITacticalCommand = {
     };
   },
 };
-
-function requireActiveAndTarget(ctx: {
-  activeUnitId: string | null;
-  canAct: boolean;
-  targetUnitId: string | null;
-}): { available: true } | { available: false; reason: string } {
-  if (!ctx.activeUnitId)
-    return { available: false, reason: 'No unit is active.' };
-  if (!ctx.canAct) return { available: false, reason: 'Not your turn.' };
-  if (!ctx.targetUnitId) {
-    return { available: false, reason: 'Select an enemy target first.' };
-  }
-  return { available: true };
-}
-
-function requireProjectedPhysicalAttack(
-  ctx: ITacticalCommandContext,
-  attackTypes: readonly PhysicalAttackType[],
-): { available: true } | { available: false; reason: string } {
-  const base = requireActiveAndTarget(ctx);
-  if (!base.available) return base;
-
-  const projectedOption = ctx.targetPhysicalAttackOption;
-  if (projectedOption && attackTypes.includes(projectedOption.attackType)) {
-    return physicalOptionAvailability(projectedOption);
-  }
-
-  const projectedOptions =
-    ctx.targetPhysicalAttackOptions?.filter((option) =>
-      attackTypes.includes(option.attackType),
-    ) ?? [];
-  if (projectedOptions.length === 0) {
-    return { available: true };
-  }
-  if (projectedOptions.some(isPhysicalOptionAvailable)) {
-    return { available: true };
-  }
-
-  const firstBlockedOption = projectedOptions[0];
-  return firstBlockedOption
-    ? physicalOptionAvailability(firstBlockedOption)
-    : { available: true };
-}
-
-function physicalOptionAvailability(
-  option: IPhysicalAttackOption,
-): { available: true } | { available: false; reason: string } {
-  if (isPhysicalOptionAvailable(option)) return { available: true };
-
-  return {
-    available: false,
-    reason: physicalProjectionBlockedReason(option),
-  };
-}
-
-function isPhysicalOptionAvailable(option: IPhysicalAttackOption): boolean {
-  return option.toHit.allowed && option.restrictionsFailed.length === 0;
-}
-
-function physicalProjectionBlockedReason(
-  projectedOption: IPhysicalAttackOption,
-): string {
-  const reasonCode =
-    projectedOption.restrictionsFailed[0] ??
-    projectedOption.toHit.restrictionReasonCode;
-
-  return (
-    projectedOption.toHit.restrictionReason ??
-    (reasonCode ? REASON_COPY[reasonCode] : undefined) ??
-    'Physical attack is blocked by the current projection.'
-  );
-}
 
 const PhysicalPunchCommand: ITacticalCommand = {
   id: 'physical.punch',

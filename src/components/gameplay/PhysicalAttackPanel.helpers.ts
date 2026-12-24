@@ -32,6 +32,7 @@ export const EMPTY_DAMAGE: IComponentDamageState = {
  */
 export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   WeaponFiredThisTurn: 'Arm fired a weapon this turn',
+  AttackerFiredThisTurn: 'Fired weapons or spotted this turn',
   MissingActuator: 'Required actuator is missing',
   HipDestroyed: 'Hip actuator destroyed',
   ShoulderDestroyed: 'Shoulder actuator destroyed',
@@ -129,6 +130,10 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
     'The suits are too heavy, or lack the hands, to attack legs',
   SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
   SquadSwarming: 'The squad is swarming a unit',
+  AttackerHasNoEffuser: 'No gas effuser of that kind',
+  TargetNotPlatoon: 'Gas affects only infantry platoons',
+  TargetProtectedFromGas: 'The target is protected from gas',
+  TargetAlreadyImpaired: 'The target is already impaired by pheromones',
   TargetNotInWater: 'Swimming squads attack legs only in water',
 };
 

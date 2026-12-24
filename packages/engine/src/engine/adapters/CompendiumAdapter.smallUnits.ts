@@ -359,6 +359,10 @@ export function adaptInfantryConstruction(
     squadSize: state.squadSize,
     armorPerTrooper: 0,
     damageDivisor: state.damageDivisor,
+    // ConvInfantry.java:2793-2798: every kit that keeps gas out is a space suit.
+    ...(effective.effectiveArmorFlags.includes('spacesuit') && {
+      sealedSuits: true,
+    }),
     numberOfSquads: state.numberOfSquads,
     platoonStrength: troopers,
     primaryWeapon: state.primaryWeapon,

@@ -80,6 +80,26 @@ describe('buildCommandRegistry', () => {
     expect(ids).not.toContain('physical.punch');
   });
 
+  it('offers a platoon the gas attacks the rules list for its target', () => {
+    const ids = (attackType?: 'toxin-gas') =>
+      buildCommandRegistry(
+        {
+          ...makeCtx({
+            phase: GamePhase.PhysicalAttack,
+            targetPhysicalAttackOptions: attackType
+              ? ([{ attackType }] as never)
+              : [],
+          }),
+          activeUnitSmallKind: 'platoon',
+        } as ITacticalCommandContext,
+        'combat',
+      ).map((command) => command.id);
+    expect(ids('toxin-gas')).toContain('physical.toxin-gas');
+    expect(ids('toxin-gas')).not.toContain('physical.pheromone-gas');
+    expect(ids('toxin-gas')).not.toContain('physical.punch');
+    expect(ids()).not.toContain('physical.toxin-gas');
+  });
+
   it('PhysicalAttack phase surfaces physical attacks + end-phase', () => {
     const commands = buildCommandRegistry(
       makeCtx({ phase: GamePhase.PhysicalAttack }),

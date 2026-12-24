@@ -1,6 +1,7 @@
 import type { IGameState } from '@/types/gameplay';
 
 import { applyEvent } from '@/utils/gameplay/gameState';
+import { applyPheromoneImpairment } from '@/utils/gameplay/gameState/physicalAttackResolution';
 import {
   chargeAttackerHitArc,
   isZweihanderPhysicalAttackType,
@@ -56,6 +57,11 @@ export function applyPhysicalDamageEffects(
   currentState = applyChainWhipSnare({ ...options, state: currentState });
   currentState = applyBrushOffHitEffects({ ...options, state: currentState });
   currentState = applyGrappleHitEffects({ ...options, state: currentState });
+  if (options.result.hit && options.attackType === 'pheromone-gas')
+    currentState = {
+      ...currentState,
+      units: applyPheromoneImpairment(currentState.units, options.target.id),
+    };
   currentState = applyTwoHandedZweihanderCriticals({
     ...options,
     state: currentState,
@@ -128,6 +134,7 @@ function applyTargetPhysicalDamage(
     firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
     lance: options.attackType === 'lance',
+    gas: options.attackType === 'toxin-gas',
     spikes: {
       attackType: options.attackType,
       otherId: options.unitId,

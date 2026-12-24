@@ -4,6 +4,7 @@ import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
 import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
 import { buildOption } from './eligibilityOptionFactory';
+import { canGasAttack } from './gasAttack';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
@@ -221,6 +222,20 @@ export function buildEligibilityAttackOptions(options: {
     targetId,
   } = options;
   const attackOptions: IPhysicalAttackOption[] = [];
+
+  if (baseInput.gasAttack) {
+    // A platoon's only melee attacks are the gases it carries.
+    return (['toxin-gas', 'pheromone-gas'] as const)
+      .filter((type) =>
+        type === 'toxin-gas'
+          ? baseInput.gasAttack?.toxin
+          : baseInput.gasAttack?.pheromone,
+      )
+      .map((attackType) => {
+        const input: IPhysicalAttackInput = { ...baseInput, attackType };
+        return buildOption(attackType, input, canGasAttack(input));
+      });
+  }
 
   if (baseInput.legAttack) {
     const legAttackInput: IPhysicalAttackInput = {

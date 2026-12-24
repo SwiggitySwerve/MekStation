@@ -54,6 +54,10 @@ export interface IInfantryCombatState {
   readonly mechanized: boolean;
   /** Divides the casualties of every hit: armor, implants and mount. */
   readonly damageDivisor: number;
+  /** Space suits, which keep gas out. */
+  readonly sealedSuits?: boolean;
+  /** A pheromone cloud took it: +1 to its fire for the rest of the battle. */
+  readonly pheromoneImpaired?: boolean;
   /** Armor kit (affects Flak ballistic reduction). */
   readonly armorKit: InfantryArmorKit;
   /** Morale status. */
@@ -154,7 +158,7 @@ export function createInfantryCombatStateFromUnit(
   const gun = unit.fieldGuns[0];
   const crew = overrides?.fieldGunCrew ?? gun?.crew ?? 0;
   const ammo = overrides?.fieldGunAmmo ?? (gun !== undefined ? 10 : 0);
-  return createInfantryCombatState({
+  const created = createInfantryCombatState({
     startingTroopers: unit.platoonStrength,
     mechanized: MECHANIZED_MOTION.has(unit.motionType),
     damageDivisor: unit.damageDivisor,
@@ -163,6 +167,7 @@ export function createInfantryCombatStateFromUnit(
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });
+  return unit.sealedSuits ? { ...created, sealedSuits: true } : created;
 }
 
 // ============================================================================

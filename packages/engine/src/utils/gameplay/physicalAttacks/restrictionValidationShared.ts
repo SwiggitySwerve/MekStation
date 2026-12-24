@@ -279,21 +279,21 @@ export function stompsInfantry(input: IPhysicalAttackInput): boolean {
   );
 }
 
+/** Attacks made only inside the attacker's own hex, as their refusals name them. */
+const SAME_HEX_ATTACKS: Readonly<Partial<Record<string, string>>> = {
+  thrash: 'Thrash',
+  'leg-attack': 'Leg',
+  'toxin-gas': 'Gas',
+  'pheromone-gas': 'Gas',
+};
+
 function targetDistanceRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
-  if (
-    input.targetDistance !== undefined &&
-    (input.attackType === 'thrash' || input.attackType === 'leg-attack')
-  ) {
-    if (input.targetDistance !== 0) {
-      return blocked(
-        input.attackType === 'thrash'
-          ? 'Thrash attacks require a target in the same hex'
-          : 'Leg attacks require a target in the same hex',
-        'TargetNotSameHex',
-      );
-    }
+  const sameHex = SAME_HEX_ATTACKS[input.attackType];
+  if (input.targetDistance !== undefined && sameHex) {
+    const refusal = `${sameHex} attacks require a target in the same hex`;
+    if (input.targetDistance !== 0) return blocked(refusal, 'TargetNotSameHex');
   } else if (
     input.targetDistance !== undefined &&
     input.attackType === 'brush-off'

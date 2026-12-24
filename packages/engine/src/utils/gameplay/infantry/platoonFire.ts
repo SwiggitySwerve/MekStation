@@ -3,9 +3,7 @@
  * weapons battle armor carries. MegaMek 48fcb2f64.
  *
  * What a shot adds in the attacker's own hex is in `closeCombat.ts`.
- * Not modelled: extraneous prosthetic limbs, which no unit here records
- * (InfantryWeaponHandler.java:185-214).
- * Also absent: glancing blows (-4 on the cluster roll, :101-107), swarming and
+ * Not modelled: glancing blows (-4 on the cluster roll, :101-107), swarming and
  * point-blank building shots (every trooper hits, :112-119), and
  * non-penetrating weapons (:265-272).
  */

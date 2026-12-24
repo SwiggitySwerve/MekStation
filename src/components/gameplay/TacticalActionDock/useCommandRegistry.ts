@@ -43,11 +43,16 @@ const NOT_FOR_SMALL_UNITS: ReadonlySet<string> = new Set([
   'facing.torso-twist',
 ]);
 
-/** Of the physical attacks, a platoon or squad keeps only the vibro-claw and the
- * leg attack. */
+/** Of the physical attacks, a platoon or squad keeps only the vibro-claw, the
+ * leg attack and the gas attacks. */
 function isForSmallUnit(id: string): boolean {
   if (id.startsWith('physical.'))
-    return id === 'physical.vibro-claw' || id === 'physical.leg-attack';
+    return (
+      id === 'physical.vibro-claw' ||
+      id === 'physical.leg-attack' ||
+      id === 'physical.toxin-gas' ||
+      id === 'physical.pheromone-gas'
+    );
   return !NOT_FOR_SMALL_UNITS.has(id);
 }
 

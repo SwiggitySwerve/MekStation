@@ -19,6 +19,9 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   'break-grapple',
   // A squad's attack on the 'Mech in its hex.
   'leg-attack',
+  // A platoon's gas effusers, on a platoon in its hex.
+  'toxin-gas',
+  'pheromone-gas',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -76,6 +79,8 @@ const PHYSICAL_WEAPON_LABELS: Readonly<
 /** A hand weapon's name, or the attack type itself for most other attacks. */
 export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'leg-attack') return 'Leg Attack';
+  if (attackType === 'toxin-gas') return 'Toxin Gas';
+  if (attackType === 'pheromone-gas') return 'Pheromone Gas';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -176,6 +181,7 @@ export type PhysicalAttackINarcPodSelection = Pick<
  */
 export type PhysicalAttackInvalidReason =
   | 'WeaponFiredThisTurn'
+  | 'AttackerFiredThisTurn'
   | 'MissingActuator'
   | 'HipDestroyed'
   | 'ShoulderDestroyed'
@@ -271,7 +277,11 @@ export type PhysicalAttackInvalidReason =
   | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
-  | 'TargetNotInWater';
+  | 'TargetNotInWater'
+  | 'AttackerHasNoEffuser'
+  | 'TargetNotPlatoon'
+  | 'TargetProtectedFromGas'
+  | 'TargetAlreadyImpaired';
 
 export interface IPhysicalAttackElevationContext {
   readonly attackerBaseElevation: number;

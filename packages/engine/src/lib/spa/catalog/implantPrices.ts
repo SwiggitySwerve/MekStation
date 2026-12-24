@@ -20,6 +20,9 @@ export const IMPLANT_PRICES = {
   pl_enhanced: 50_000, // :710
   pl_ienhanced: 101_000, // :816
   pl_tail: 60_000, // :724
+  pl_extra_limbs: 400_000, // :752
+  gas_effuser_pheromone: 40_000, // :918
+  gas_effuser_toxin: 10_000, // :1154
   // These three need all four limbs done: two arms and two legs.
   dermal_armor: 2 * 450_000 + 2 * 562_500, // :570, :612
   dermal_camo_armor: 2 * 330_000 + 2 * 412_500, // :584, :626

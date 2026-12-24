@@ -85,6 +85,7 @@ function appendNativeMeleeDamage(
       d6Roller: options.d6Roller,
       grid: options.grid,
       lance: options.payload.attackType === 'lance',
+      gas: options.payload.attackType === 'toxin-gas',
     });
     if (events) currentSession = events.reduce(appendEvent, currentSession);
   }
