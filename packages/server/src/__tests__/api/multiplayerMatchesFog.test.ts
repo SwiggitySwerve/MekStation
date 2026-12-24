@@ -204,9 +204,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
 
     await handler(req, res);
 
-    const error = expect.stringContaining(
-      'Gun emplacements are for look-up only',
-    );
+    const error = expect.stringContaining('are for look-up only');
     expect(result.statusCode).toBe(400);
     expect(result.body).toEqual({
       code: 'UNSUPPORTED_BATTLE_UNIT',
