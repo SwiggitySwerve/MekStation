@@ -35,7 +35,7 @@ import {
   DEFAULT_STARMAP_TRAVEL_RULES,
   type IStarmapTravelRules,
 } from './starmapTravelRules';
-import { closedSystemReason } from './systemAccess';
+import { companyRoute } from './systemAccess';
 
 export type { IStarmapTravelPreview } from './starmapTravelTypes';
 
@@ -65,36 +65,43 @@ const estimateProcessors = (
   ].sort((a, b) => a.phase - b.phase);
 
 /**
- * The waits at the stops between start and end in whole days, and the transit
- * buffer (MekHQ JumpPath.java:204-218).
+ * Whole days the journey along `route` takes: from the start's planet out to
+ * its jump point, the waits at the stops between start and end, and from the
+ * end's jump point in, rounded up once (MekHQ e7adc2c6f
+ * JumpPath.java:143-161,204-218,272-277; LocationUtils.java:227). A company
+ * still on its way in to the start has that much less of the way out to fly
+ * (JumpPath.java:143-149).
  */
-const tripDays = (
+function tripDays(
+  campaign: ICampaign,
   route: readonly IRechargeStop[],
-  rules: IStarmapTravelRules,
-): number => {
-  const hours = route
+): number {
+  const toPoint = (stop: IRechargeStop | undefined): number => {
+    const days = starMap().daysToJumpPoint(stop?.systemId ?? '') ?? 0;
+    // A retired world of an endless class O star counts as none.
+    return Number.isFinite(days) ? days : 0;
+  };
+  const waits = route
     .slice(1, -1)
-    .reduce((sum, stop) => sum + stop.rechargeHours, 0);
-  return Math.ceil(hours / 24) + rules.transitBufferDays;
-};
+    .reduce((sum, stop) => sum + stop.rechargeHours / 24, 0);
+  const { arrivesOn, currentDate } = campaign;
+  const inbound = arrivesOn
+    ? Math.max(0, Date.parse(arrivesOn) - currentDate.getTime()) / DAY_MS
+    : 0;
+  const out = Math.max(0, toPoint(route[0]) - inbound);
+  return Math.ceil(out + waits + toPoint(route.at(-1)));
+}
 
 /**
- * Days a travel order leaving on `date` takes between two systems; undefined
- * when there is no way or no trip. Needs the star map (loadStarMap).
+ * Days a travel order to the system takes; undefined when there is no way or
+ * no trip. Needs the star map (loadStarMap).
  */
-export function travelDaysBetween(
-  fromSystemId: string,
-  toSystemId: string,
-  date: Date,
-  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
+export function travelDaysTo(
+  campaign: ICampaign,
+  systemId: string,
 ): number | undefined {
-  const route = starMap().routeBetween(
-    fromSystemId,
-    toSystemId,
-    rules.maxJumpDistanceLy,
-    date,
-  );
-  return route && route.length > 1 ? tripDays(route, rules) : undefined;
+  const { route } = companyRoute(campaign, systemId);
+  return route && route.length > 1 ? tripDays(campaign, route) : undefined;
 }
 
 /** Needs the star map (loadStarMap). */
@@ -146,11 +153,10 @@ export function buildStarmapTravelPreview(
     });
   }
 
-  const route = map.routeBetween(
-    fromSystem.id,
+  const { route, closedReason } = companyRoute(
+    campaign,
     destinationSystem.id,
     rules.maxJumpDistanceLy,
-    campaign.currentDate,
   );
   if (!route) {
     return blockedPreview({
@@ -169,7 +175,7 @@ export function buildStarmapTravelPreview(
   const routeContracts = contractsOnRoute(campaign, route);
   const jumpCount = routeLegs.length;
   const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
-  const elapsedDays = tripDays(route, rules);
+  const elapsedDays = tripDays(campaign, route);
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,
@@ -188,8 +194,9 @@ export function buildStarmapTravelPreview(
     : Money.ZERO;
   const projectionBlockedReasons: string[] = [];
   // Priced like any journey: one already made is finished from this preview.
-  const closed = closedSystemReason(campaign, destinationSystem.id);
-  if (closed) projectionBlockedReasons.push(`system-closed: ${closed}`);
+  if (closedReason) {
+    projectionBlockedReasons.push(`system-closed: ${closedReason}`);
+  }
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
     projectionBlockedReasons.push(
       `Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,

@@ -44,7 +44,18 @@ export interface IPendingWrite {
    * would otherwise take its own save for another writer's.
    */
   readonly save?: ISentWrite;
+  /**
+   * Writes against this base that a later one of their kind replaced above.
+   * Each was sent, and any of them may be what the server row holds.
+   */
+  readonly earlier?: readonly ISentWrite[];
 }
+
+/**
+ * The most replaced writes a marker holds: the first half and the last half.
+ * A write no longer held can only be reported as a conflict.
+ */
+const EARLIER_WRITES_KEPT = 32;
 
 /** The conflict reason a pending write that cannot be pushed reports. */
 export const PENDING_WRITE_CONFLICT_REASON = 'local-edits-predate-server';
@@ -73,9 +84,9 @@ function parseSentWrite(value: unknown): ISentWrite | undefined {
 
 /**
  * Validates a persisted marker. A malformed marker is ABSENT, never repaired
- * (a half-readable claim is not a weaker truth). A malformed `flush` or `save`
- * alone is dropped: with less evidence the decision can only say "conflict", which is
- * the safe direction.
+ * (a half-readable claim is not a weaker truth). A malformed `flush`, `save`
+ * or `earlier` entry alone is dropped: with less evidence the decision can only
+ * say "conflict", which is the safe direction.
  */
 export function parsePendingWrite(value: unknown): IPendingWrite | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -90,12 +101,16 @@ export function parsePendingWrite(value: unknown): IPendingWrite | null {
   }
   const flush = parseSentWrite(marker.flush);
   const save = parseSentWrite(marker.save);
+  const earlier = (Array.isArray(marker.earlier) ? marker.earlier : [])
+    .map(parseSentWrite)
+    .filter((sent): sent is ISentWrite => sent !== undefined);
   return {
     campaignId: marker.campaignId,
     baseVersion: marker.baseVersion,
     editSeq: marker.editSeq,
     ...(flush ? { flush } : {}),
     ...(save ? { save } : {}),
+    ...(earlier.length > 0 ? { earlier } : {}),
   };
 }
 
@@ -117,7 +132,9 @@ export function pendingWritesEqual(
     a.baseVersion === b.baseVersion &&
     a.editSeq === b.editSeq &&
     sentWritesEqual(a.flush, b.flush) &&
-    sentWritesEqual(a.save, b.save)
+    sentWritesEqual(a.save, b.save) &&
+    a.earlier?.length === b.earlier?.length &&
+    (a.earlier ?? []).every((sent, i) => sentWritesEqual(sent, b.earlier?.[i]))
   );
 }
 
@@ -143,8 +160,8 @@ export interface IPendingWriteSource {
  * - `undefined`: LEAVE the stored marker alone before the first read. Preserve
  *   an existing claim; a first edit without a claim may use the persisted cache
  *   base, but never manufacture a base when neither source exists.
- * - a marker otherwise. `flush` and `save` are kept only while they describe the
- *   same base: a base change means a save or a proven flush moved the row past it.
+ * - a marker otherwise. `flush`, `save` and `earlier` are kept only while they
+ *   describe the same base: a base change means the row moved past them.
  */
 export function derivePendingWrite(
   source: IPendingWriteSource,
@@ -167,20 +184,28 @@ export function derivePendingWrite(
   const baseVersion =
     source.baseVersion > 0 ? source.baseVersion : source.cachedBaseVersion;
   if (baseVersion === undefined || baseVersion <= 0) return undefined;
-  const carried = (kind: 'flush' | 'save') =>
-    sent[kind] ??
-    (previous?.campaignId === campaignId &&
-    previous[kind]?.baseVersion === baseVersion
-      ? previous[kind]
-      : undefined);
-  const flush = carried('flush');
-  const save = carried('save');
+  const held = previous?.campaignId === campaignId ? previous : null;
+  const atBase = (write?: ISentWrite) =>
+    write?.baseVersion === baseVersion ? write : undefined;
+  const flush = sent.flush ?? atBase(held?.flush);
+  const save = sent.save ?? atBase(held?.save);
+  const replaced = (['flush', 'save'] as const)
+    .filter((kind) => sent[kind] && !sentWritesEqual(sent[kind], held?.[kind]))
+    .map((kind) => held?.[kind]);
+  let earlier = [...(held?.earlier ?? []), ...replaced].filter(
+    (write): write is ISentWrite => write?.baseVersion === baseVersion,
+  );
+  if (earlier.length > EARLIER_WRITES_KEPT) {
+    const half = EARLIER_WRITES_KEPT / 2;
+    earlier = [...earlier.slice(0, half), ...earlier.slice(-half)];
+  }
   return {
     campaignId,
     baseVersion,
     editSeq: source.editSeq,
     ...(flush ? { flush } : {}),
     ...(save ? { save } : {}),
+    ...(earlier.length > 0 ? { earlier } : {}),
   };
 }
 
@@ -193,12 +218,12 @@ export type PendingWriteConflictCause =
 export type PendingWriteDecision =
   /** Nothing is owed here: existing load behaviour. */
   | { readonly kind: 'none' }
-  /** The server holds our flush or save and nothing newer exists locally. */
+  /** The server holds a write of ours and nothing newer exists locally. */
   | { readonly kind: 'adopt-flushed' }
   /**
    * Keep the local copy, mark it dirty at `record.version` and arm the
-   * ordinary save. `viaFlush` when the row is our own flush or save
-   * and later edits exist.
+   * ordinary save. `viaFlush` when the row is a write of our own (flush or
+   * save) and the copy may hold more than it.
    */
   | { readonly kind: 'keep-local'; readonly viaFlush: boolean }
   /** No push and no replace; the user chooses. */
@@ -253,12 +278,17 @@ export function decidePendingWrite(
       localBaseVersion: marker.baseVersion,
     };
   }
-  const landed = [marker.flush, marker.save].find(
-    (sent) =>
-      sent !== undefined &&
-      record.version === sent.baseVersion + 1 &&
-      input.digestOf() === sent.digest,
+  // Only a write one version behind the row can be it; digest the row once.
+  const possible = [
+    marker.flush,
+    marker.save,
+    ...(marker.earlier ?? []),
+  ].filter(
+    (sent): sent is ISentWrite =>
+      sent !== undefined && record.version === sent.baseVersion + 1,
   );
+  const digest = possible.length > 0 ? input.digestOf() : undefined;
+  const landed = possible.find((sent) => sent.digest === digest);
   if (landed !== undefined) {
     return marker.editSeq === landed.editSeq &&
       !input.editedBeforeLoad &&

@@ -4,9 +4,10 @@ import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackReso
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysicalHelpers';
 
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
-import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { d6RollerFromDice, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSession';
 import { resolveAntiMekOrders } from '@/utils/gameplay/gameSessionPhysical';
+import { lightStrayFires } from '@/utils/gameplay/hexFire';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import {
   appendImplantReactions,
@@ -42,7 +43,10 @@ export function resolveWeaponPhaseAttacks(
   const dice = { d6Roller, grid };
   const detonated = resolveDetonations(session, dice);
   const struck = antiMek(detonated, 'legs');
-  const resolved = resolveAllAttacks(struck, diceRoller, weaponRosters, grid);
+  const fired = resolveAllAttacks(struck, diceRoller, weaponRosters, grid);
+  const resolved = diceRoller
+    ? lightStrayFires(fired, d6RollerFromDice(diceRoller), grid)
+    : fired;
   applyChangedSessionTerrain(grid, session, resolved);
   const swarmed = antiMek(
     resolveSwarmDamage(resolved, d6Roller, grid),

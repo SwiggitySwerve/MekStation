@@ -298,7 +298,11 @@ export function RecordSheetDisplay({
             DamageApplied events. Incrementing the count drives the
             sequential armor → structure flash animation. */}
           <div className="mt-3" data-testid="armor-structure-section">
-            <SheetHeading>Armor / Structure</SheetHeading>
+            <SheetHeading>
+              {locations.status === 'available' && locations.structuralIntegrity
+                ? 'Armor'
+                : 'Armor / Structure'}
+            </SheetHeading>
             <LocationRows
               locations={locations}
               damageHitsByLocation={unitEvents.damageHitsByLocation}

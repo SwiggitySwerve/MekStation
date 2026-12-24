@@ -13,7 +13,6 @@ import type {
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
-import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { isApolloGuided } from './apolloGuidance';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
@@ -21,7 +20,6 @@ import { isStrikeId } from './buildingStrikeOrder';
 import {
   clusterRackSize,
   missSpendsAmmoAndHeat,
-  roundsPerShot,
   weaponClusterModifier,
 } from './clusterWeapons';
 import { damageAtRange } from './damage/rangeDamage';
@@ -37,7 +35,9 @@ import { resolveMissileClusterDamage } from './gameSessionAttackResolution.ams';
 import { appendEvent } from './gameSessionEvents';
 import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
 import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
-import { hexShotAmmoFamily } from './hexAttack';
+import { drawHexShotAmmo, drawsInfernos } from './hexAttack';
+import { ignitionNumber, lightHex, rollIgnition } from './hexFire';
+import { coordToKey } from './hexMath';
 import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
@@ -45,6 +45,7 @@ import {
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { smallUnitDamageGroups } from './smallUnitFire';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -70,6 +71,19 @@ function hexShotDamage(input: {
       holdsCharge(attacker.ppcCapacitors?.[weaponId]),
     ),
   );
+  const small = smallUnitDamageGroups({
+    attacker,
+    // A hex is no unit: neither a platoon's nor a squad's rules apply to it.
+    target: {},
+    facts: attacker.smallUnitWeaponsById?.[weaponId],
+    weapon: { id: weaponId, name: weaponName, damage },
+    shotsFired: 1,
+    clusterRound: false,
+    distance,
+    everyShotHits: input.allShotsHit,
+    d6Roller: d6RollerFromDice(input.diceRoller),
+  });
+  if (small) return small.reduce((sum, group) => sum + group, 0);
   if (input.allShotsHit || !clusterRackSize(weaponId, weaponName, distance))
     return damage;
   return (
@@ -114,16 +128,7 @@ function resolveHexShot(
   const { weaponId, weaponName } = shot;
   const { turn } = start.currentState;
   const attacker = entryAt(start.currentState.units, attackerId);
-  const ammoState = attacker.ammoState ?? {};
-  const drawn = firesWithoutAmmo(ammoState, weaponName, weaponId)
-    ? undefined
-    : consumeShotAmmo(
-        ammoState,
-        attackerId,
-        hexShotAmmoFamily(weaponId, weaponName, ammoState),
-        roundsPerShot(weaponId, weaponName),
-        weaponId,
-      );
+  const drawn = drawHexShotAmmo(attackerId, attacker, weaponId, weaponName);
   // The bin was emptied or destroyed after the declaration: nothing fires.
   if (drawn && !drawn.length) return start;
 
@@ -189,16 +194,42 @@ function resolveHexShot(
       );
     }
   }
-  const damage = hit
-    ? hexShotDamage({
-        shot,
-        attacker,
-        ammoBinId: drawn?.[0]?.event.binId,
-        distance: range,
-        allShotsHit: hexTargetAllShotsHit(targetKind, range),
-        diceRoller,
-      })
-    : 0;
+  const board = effectiveSessionGrid(session, grid);
+  // A shot to light a hex does it no damage, but infernos do 4 a missile to
+  // woods, twice a missile's damage (WeaponHandler.java:1218-1221,
+  // TWGameManager.java:7458-7490).
+  const inferno = drawsInfernos(attacker, drawn);
+  const lights = targetKind === 'ignite';
+  const damage =
+    hit && (!lights || inferno)
+      ? hexShotDamage({
+          shot,
+          attacker,
+          ammoBinId: drawn?.[0]?.event.binId,
+          distance: range,
+          allShotsHit: hexTargetAllShotsHit(
+            targetKind,
+            range,
+            board?.hexes.get(coordToKey(hex)),
+          ),
+          diceRoller,
+        }) * (inferno && targetKind !== 'building' ? 2 : 1)
+      : 0;
+  // Only a shot at the hex to light it, or an inferno, starts a fire
+  // (WeaponHandler.java:1887-1891, TWGameManager.java:7458-7490).
+  const number =
+    hit && (lights || inferno)
+      ? ignitionNumber(
+          weaponId,
+          weaponName,
+          inferno,
+          attacker.smallUnitWeaponsById?.[weaponId],
+        )
+      : undefined;
+  const ignition =
+    number === undefined
+      ? undefined
+      : rollIgnition(session, hex, number, d6, grid);
   session = appendEvent(session, {
     ...createEventBase(
       session.id,
@@ -220,19 +251,20 @@ function resolveHexShot(
       damage,
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
+      ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
+      ...(ignition ? { ignitionNumber: ignition.needed } : {}),
     },
   });
-  const board = effectiveSessionGrid(session, grid);
   const change =
     board &&
     computeHexTargetTerrainChange({
       grid: board,
       hex,
-      kind: targetKind,
+      kind: lights ? 'woods' : targetKind,
       damage,
       attackerId,
     });
-  return change
+  session = change
     ? appendEvent(
         session,
         createTerrainChangedEvent(
@@ -244,6 +276,7 @@ function resolveHexShot(
         ),
       )
     : session;
+  return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 
 /** Every declaration at a hex this turn that has not been resolved yet. */

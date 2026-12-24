@@ -4,9 +4,8 @@
  *
  * What a shot adds in the attacker's own hex is in `closeCombat.ts`, and a
  * swarming platoon's fire in `battlearmor/swarm.ts`.
- * Not modelled: glancing blows (-4 on the cluster roll, :101-107), point-blank
- * building shots (every trooper hits, :112-119), and non-penetrating weapons
- * in ordinary fire (:265-272); a swarm does read them.
+ * Not modelled: glancing blows (-4 on the cluster roll, :101-107) and
+ * non-penetrating weapons in ordinary fire (:265-272); a swarm does read them.
  */
 
 import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';
@@ -76,6 +75,8 @@ interface IPlatoonFireParams {
   /** A burst weapon, or a primary weapon over the damage cap. */
   readonly burst: boolean;
   readonly d6Roller: D6Roller;
+  /** At a building next door every trooper hits (:112-119). */
+  readonly everyShotHits?: boolean;
   /** What the shot adds in the attacker's own hex (`sameHexFire`). */
   readonly sameHex?: {
     readonly perTrooper: number;
@@ -120,9 +121,12 @@ export function resolvePlatoonFire({
   targetIsMechanized,
   burst,
   d6Roller,
+  everyShotHits,
   sameHex,
 }: IPlatoonFireParams): IPlatoonFireResult {
-  const troopersHit = rollClusterHits(survivingTroopers, d6Roller).hits;
+  const troopersHit = everyShotHits
+    ? survivingTroopers
+    : rollClusterHits(survivingTroopers, d6Roller).hits;
   if (troopersHit === 0) return { troopersHit, damage: 0, groups: [] };
   let damage = platoonHitDamage(damagePerTrooper, troopersHit, sameHex);
   // The beast's dice come before the weapon's own burst die.

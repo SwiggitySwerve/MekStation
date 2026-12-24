@@ -3,8 +3,7 @@ import React from 'react';
 import { ArmorPipRail } from './ArmorPipRail';
 import { LOCATION_NAMES, getStatusColor } from './recordSheet.helpers';
 import {
-  LOCATION_GRID,
-  LOCATION_GRID_NO_REAR,
+  locationGrid,
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
   SHEET_TONE,
@@ -20,8 +19,9 @@ interface LocationStatusRowProps {
   label?: string;
   armor: number;
   maxArmor: number;
-  structure: number;
-  maxStructure: number;
+  /** Absent, with `maxStructure`, for a row that keeps armor alone. */
+  structure?: number;
+  maxStructure?: number;
   destroyed: boolean;
   rearArmor?: number;
   maxRearArmor?: number;
@@ -58,7 +58,7 @@ export function LocationStatusRow({
 }: LocationStatusRowProps): React.ReactElement {
   const displayName = label ?? (LOCATION_NAMES[location] || location);
   const armorColor = getStatusColor(armor, maxArmor);
-  const structureColor = getStatusColor(structure, maxStructure);
+  const hasStructure = structure !== undefined && maxStructure !== undefined;
   const rearArmorColor =
     rearArmor !== undefined && maxRearArmor !== undefined
       ? getStatusColor(rearArmor, maxRearArmor)
@@ -71,7 +71,7 @@ export function LocationStatusRow({
       data-testid={`location-row-${location}`}
     >
       <div
-        className={`${noRearColumn ? LOCATION_GRID_NO_REAR : LOCATION_GRID} ${destroyed ? 'line-through opacity-60' : ''}`}
+        className={`${locationGrid(!noRearColumn, hasStructure)} ${destroyed ? 'line-through opacity-60' : ''}`}
       >
         <span
           role="rowheader"
@@ -111,13 +111,15 @@ export function LocationStatusRow({
             –
           </span>
         )}
-        <span
-          role="cell"
-          className={`text-right text-[13px] ${SHEET_NUMBER} ${structureColor}`}
-          data-testid={`location-structure-${location}`}
-        >
-          {structure}/{maxStructure}
-        </span>
+        {hasStructure && (
+          <span
+            role="cell"
+            className={`text-right text-[13px] ${SHEET_NUMBER} ${getStatusColor(structure, maxStructure)}`}
+            data-testid={`location-structure-${location}`}
+          >
+            {structure}/{maxStructure}
+          </span>
+        )}
       </div>
 
       {/*
@@ -162,16 +164,18 @@ export function LocationStatusRow({
             flashDelayMs={0}
           />
         )}
-        <ArmorPipRail
-          label="IS"
-          current={structure}
-          max={maxStructure}
-          destroyed={destroyed}
-          kind="structure"
-          testId={`structure-pips-${location}`}
-          flashCount={damageHitCount}
-          flashDelayMs={400}
-        />
+        {hasStructure && (
+          <ArmorPipRail
+            label="IS"
+            current={structure}
+            max={maxStructure}
+            destroyed={destroyed}
+            kind="structure"
+            testId={`structure-pips-${location}`}
+            flashCount={damageHitCount}
+            flashDelayMs={400}
+          />
+        )}
       </div>
     </div>
   );

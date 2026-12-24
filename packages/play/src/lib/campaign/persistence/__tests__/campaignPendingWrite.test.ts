@@ -381,3 +381,97 @@ describe('an ordinary save whose answer the document never read', () => {
     expect(parsePendingWrite(stored)).toEqual({ ...marker, save });
   });
 });
+
+describe('every unanswered write against the base', () => {
+  const source: IPendingWriteSource = {
+    dirty: true,
+    campaignId: CAMPAIGN,
+    baseVersion: 7,
+    editSeq: 3,
+    legacyUnadopted: false,
+    liveCampaignId: CAMPAIGN,
+    liveIsCoop: false,
+  };
+  const sent = (n: number) => ({
+    baseVersion: 7,
+    editSeq: 3,
+    digest: `write-${n}`,
+  });
+  const afterWrites = (count: number, kind: 'save' | 'flush' = 'save') => {
+    let claim: IPendingWrite | null = null;
+    for (let n = 1; n <= count; n += 1) {
+      claim = derivePendingWrite(source, claim, { [kind]: sent(n) }) ?? null;
+    }
+    return claim!;
+  };
+
+  it.each(['save', 'flush'] as const)(
+    'recognises a %s that a later one replaced',
+    (kind) => {
+      const claim = afterWrites(3, kind);
+      expect(claim.earlier).toEqual([sent(1), sent(2)]);
+      for (const n of [1, 2, 3]) {
+        const digestOf = jest.fn(() => `write-${n}`);
+        expect(
+          decide({ marker: claim, version: 8, digestOf }).decision,
+        ).toEqual({ kind: 'adopt-flushed' });
+        expect(digestOf).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+
+  it("is still a conflict for another writer's row or a later version", () => {
+    const claim = afterWrites(3);
+    expect(
+      decide({ marker: claim, version: 8, digestOf: () => 'another' }).decision,
+    ).toMatchObject({ kind: 'conflict' });
+    expect(
+      decide({ marker: claim, version: 9, digestOf: () => 'write-1' }).decision,
+    ).toMatchObject({ kind: 'conflict' });
+  });
+
+  it('keeps it across later edits and drops it when the base moves', () => {
+    const claim = afterWrites(3);
+    expect(derivePendingWrite({ ...source, editSeq: 4 }, claim)).toEqual({
+      ...claim,
+      editSeq: 4,
+    });
+    expect(derivePendingWrite({ ...source, baseVersion: 8 }, claim)).toEqual({
+      ...marker,
+      baseVersion: 8,
+    });
+  });
+
+  it('holds 32 replaced writes: the first 16 and the last 16', () => {
+    const claim = afterWrites(100);
+    const digests = claim.earlier!.map((write) => write.digest);
+    expect(digests).toHaveLength(32);
+    expect(digests[0]).toBe('write-1');
+    expect(digests[15]).toBe('write-16');
+    expect(digests[16]).toBe('write-84');
+    expect(digests[31]).toBe('write-99');
+    expect(claim.save).toEqual(sent(100));
+  });
+
+  it('survives storage, and counts in equality', () => {
+    const claim = afterWrites(3);
+    const stored = parsePendingWrite(JSON.parse(JSON.stringify(claim)));
+    expect(stored).toEqual(claim);
+    expect(pendingWritesEqual(claim, stored)).toBe(true);
+    expect(pendingWritesEqual(claim, { ...claim, earlier: [sent(1)] })).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['not a list', 'x', marker],
+    ['a list of nothing readable', [null, { baseVersion: 7 }], marker],
+    [
+      'a list with one readable write',
+      [{ ...sent(1), digest: '' }, sent(2)],
+      { ...marker, earlier: [sent(2)] },
+    ],
+  ])('drops what is malformed in %s', (_name, earlier, expected) => {
+    expect(parsePendingWrite({ ...marker, earlier })).toStrictEqual(expected);
+  });
+});

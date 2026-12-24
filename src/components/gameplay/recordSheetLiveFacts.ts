@@ -41,6 +41,11 @@ import {
   effectLocationLabel,
 } from './effects/damageEffectHelpers';
 import { quadLegAtLocation } from './quadLegLocation';
+import {
+  AIRCRAFT_WEAPON_LOCATION_LABELS,
+  aerospaceLocations,
+  protoMechLocations,
+} from './recordSheetFamilyRows';
 
 export function projectRecordSheetWeapons(
   weapons: readonly IWeaponStatus[],
@@ -125,8 +130,9 @@ export interface IRecordSheetLocationRow {
   readonly label: string;
   readonly armor: number;
   readonly maxArmor: number;
-  readonly structure: number;
-  readonly maxStructure: number;
+  /** Absent where structure is not kept by location (aircraft). */
+  readonly structure?: number;
+  readonly maxStructure?: number;
   readonly destroyed: boolean;
   readonly rearArmor?: number;
   readonly maxRearArmor?: number;
@@ -136,6 +142,11 @@ export type RecordSheetLocationProjection =
   | {
       readonly status: 'available';
       readonly rows: readonly IRecordSheetLocationRow[];
+      /** An aircraft's one Structural Integrity, for the whole craft. */
+      readonly structuralIntegrity?: {
+        readonly current: number;
+        readonly max: number;
+      };
     }
   | {
       /** The sheet has no rows for this family's `combatState`. */
@@ -239,16 +250,18 @@ export interface IRecordSheetWeaponLocationLabels {
 
 /**
  * Labels for a weapon's mount location on the live sheet, from the same
- * owners as the armor rows. A location outside the mech set (vehicle and
- * other families) keeps its source string, so nothing is guessed. A vehicle
+ * owners as the armor rows. A location outside the mech, vehicle and aircraft
+ * sets keeps its source string, so nothing is guessed. A vehicle
  * location an attack can aim at is named; its second turret is its front one.
  */
 export function recordSheetWeaponLocationLabels(
   location: string,
   isQuad = false,
 ): IRecordSheetWeaponLocationLabels {
-  const vehicle = VEHICLE_LOCATION_LABELS.get(location);
-  if (vehicle) return { short: vehicle, full: vehicle };
+  const named =
+    VEHICLE_LOCATION_LABELS.get(location) ??
+    AIRCRAFT_WEAPON_LOCATION_LABELS.get(location);
+  if (named) return { short: named, full: named };
   if (!isSheetLocation(location)) return { short: location, full: location };
   const full = locationLabel(location, { isQuad });
   const quadLeg = isQuad ? quadLegAtLocation(location) : undefined;
@@ -300,6 +313,8 @@ export function projectRecordSheetLocations(
   maxStructure: Record<string, number> | undefined,
 ): RecordSheetLocationProjection {
   const combat = state.combatState;
+  if (combat?.kind === 'aero') return aerospaceLocations(combat.state);
+  if (combat?.kind === 'proto') return protoMechLocations(state, combat.state);
   if (combat && combat.kind !== 'vehicle') {
     return { status: 'unavailable', reason: 'family', family: combat.kind };
   }

@@ -1,5 +1,6 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { nextTurnImpHits } from './damage/improvedMagneticPulse';
 import { attachPendingPods } from './designatorMarkers';
 import {
   markSwitchedGear,
@@ -76,6 +77,7 @@ export function resetPerTurnUnitFields(
         }
       : {}),
     ...nextTurnSwitchedGear(unit),
+    ...nextTurnImpHits(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }

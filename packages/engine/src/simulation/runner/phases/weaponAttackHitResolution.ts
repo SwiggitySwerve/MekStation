@@ -14,6 +14,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
+import { iatmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
@@ -27,6 +28,7 @@ import {
   resolveDamage,
   takeOffLocation,
 } from '@/utils/gameplay/damage';
+import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
@@ -431,6 +433,7 @@ export function resolveWeaponHit(options: {
   };
 
   currentState = withTargetHeat(currentState, targetId, targetHeat);
+  currentState = withImpHits(currentState, targetId, options.roundBin, damage);
 
   // Per `combat-resolution` delta: emit `AttackResolved` AFTER the
   // roll resolves. Hit-location is included only on hits per the
@@ -447,6 +450,11 @@ export function resolveWeaponHit(options: {
     location,
     damage,
     targetHeat,
+    // A replayed pulse hit is known by the bin its round came from.
+    impBinId:
+      options.roundBin && iatmRound(options.roundBin) === 'imp'
+        ? options.roundBin.binId
+        : undefined,
     heat: weapon.heat,
     projectileCount,
     firingArc,
@@ -595,6 +603,7 @@ interface IAppendWeaponHitResolvedEventInput {
   readonly location: string;
   readonly damage: number;
   readonly targetHeat: number | undefined;
+  readonly impBinId?: string;
   readonly heat: number;
   readonly projectileCount: number | undefined;
   readonly firingArc: 'front' | 'left' | 'right' | 'rear';
@@ -628,6 +637,7 @@ function buildWeaponHitResolvedPayload(
     heat: options.heat,
     attackerArc: options.firingArc,
     ...optionalAttackResolvedField('targetHeat', options.targetHeat),
+    ...optionalAttackResolvedField('ammoBinId', options.impBinId),
     ...optionalAttackResolvedField('projectileCount', options.projectileCount),
     ...buildWeaponHitEdgePayload(options.hitLocationResult),
   };

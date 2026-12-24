@@ -43,6 +43,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
@@ -51,6 +52,7 @@ import {
   chooseFirstMover,
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
+import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { entryAt } from '@/utils/indexed';
 
 import { missingDiceRoller } from './InteractiveSession.resolvers';
@@ -173,6 +175,11 @@ export function advanceInteractiveSessionPhase(
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });
+    session = burnUnitsInFire(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
+    );
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = checkCoolingAtPhaseEnd(context, session);
@@ -252,6 +259,7 @@ export function advanceInteractiveSessionPhase(
       getWaterDepth: (_unitId, position) => context.waterDepthAt(position),
       getEnvironmentHeatEffect: (_unitId, position) =>
         context.environmentHeatEffectAt(position),
+      board: context.grid?.(),
       maxTechCriticalLocationRoller: heatD6Roller
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
@@ -302,6 +310,14 @@ export function advanceInteractiveSessionPhase(
     // trip the win condition, so the post-drain session MUST be
     // committed before the guard runs — matching the pre-extraction
     // behaviour where `this.session` was reassigned in place.
+    const board = context.grid?.();
+    const burned = endTurnFires(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+      board,
+    );
+    applyChangedSessionTerrain(board, session, burned);
+    session = burned;
     context.setSession(session);
     if (!context.isGameOver()) {
       session = advancePhase(session);

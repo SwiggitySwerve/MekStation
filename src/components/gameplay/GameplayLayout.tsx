@@ -33,6 +33,8 @@ import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
+import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
@@ -369,8 +371,18 @@ export function GameplayLayout({
     ],
   );
   const hexTerrain = useMemo(
-    () => (combatGrid ? hexTerrainFromGrid(combatGrid) : []),
-    [combatGrid],
+    // A local battle changes its grid in place, so its changed hexes (fires,
+    // wrecks, fallen walls) are read from the battle's state.
+    () =>
+      combatGrid
+        ? hexTerrainFromGrid(
+            applyTerrainOverridesToGrid(
+              copySessionGrid(combatGrid),
+              currentState.terrainOverrides,
+            ),
+          )
+        : [],
+    [combatGrid, currentState.terrainOverrides],
   );
   const { tacticalProjectionFrame, movementProjectionByHex } =
     useGameplayTacticalProjection({

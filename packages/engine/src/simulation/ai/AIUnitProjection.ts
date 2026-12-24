@@ -34,6 +34,7 @@ import {
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { canBurn } from '@/utils/gameplay/unitsInFire';
 import { frontTurretFacingOf } from '@/utils/gameplay/vehicleFiringArc';
 import { turretMayTurn } from '@/utils/gameplay/vehicleTurretLifecycle';
 import {
@@ -195,6 +196,7 @@ export function projectAIUnit(
       ? { destroyedLocations: [...unit.destroyedLocations] }
       : {}),
     unitType: unit.unitType,
+    ...(canBurn(unit) ? { canBurn: true as const } : {}),
     ...(unit.combatState?.kind !== undefined
       ? { combatStateKind: unit.combatState.kind }
       : {}),

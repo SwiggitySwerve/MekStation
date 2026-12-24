@@ -80,6 +80,8 @@ export interface IInfantryCombatState {
   readonly hasAntiMechTraining: boolean;
   /** Leg infantry with prosthetic MASC, which is harder to hit. */
   readonly legMasc?: boolean;
+  /** What the size of the beast it rides adds to hit it; absent when nothing. */
+  readonly mountSizeToHit?: number;
   /** Set at the start for a platoon that may never attack legs. */
   readonly cannotLegAttack?: true;
   /** Set at the start for a platoon barred from swarming: very large beasts. */
