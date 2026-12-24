@@ -18,118 +18,12 @@ import {
   type IQuickGameScenario,
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import {
-  type IQuickGameInstance,
-  type IQuickGameUnit,
-} from '@/types/quickgame';
+import { type IQuickGameInstance } from '@/types/quickgame';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { QuickGameForceBalance } from './QuickGameForceBalance';
-
-// =============================================================================
-// Force Display Component
-// =============================================================================
-
-interface ForceDisplayProps {
-  title: string;
-  force: {
-    name: string;
-    units: readonly {
-      instanceId: string;
-      name: string;
-      chassis: string;
-      variant: string;
-      bv: number;
-      tonnage: number;
-      gunnery: number;
-      piloting: number;
-      pilotName?: string;
-    }[];
-    totalBV: number;
-    totalTonnage: number;
-  };
-  isOpponent?: boolean;
-  /** This side also brings the trucks the launch adds. */
-  hasConvoy?: boolean;
-  /** Units that join this side during the battle. */
-  reinforcements: readonly IQuickGameUnit[];
-}
-
-function ForceDisplay({
-  title,
-  force,
-  isOpponent,
-  hasConvoy,
-  reinforcements,
-}: ForceDisplayProps): React.ReactElement {
-  return (
-    <Card className={isOpponent ? 'border-red-500/30' : 'border-cyan-500/30'}>
-      <div className="border-border-theme border-b p-4">
-        <div className="flex items-center justify-between">
-          <h3
-            className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-          >
-            {title}
-          </h3>
-          <div className="text-text-theme-muted text-sm">
-            <span
-              className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
-            >
-              {force.totalBV.toLocaleString()}
-            </span>{' '}
-            BV / {force.totalTonnage} tons
-          </div>
-        </div>
-      </div>
-
-      <div className="p-4">
-        <div className="space-y-2">
-          {force.units.map((unit) => (
-            <div
-              key={unit.instanceId}
-              className="bg-surface-base flex items-center justify-between rounded p-2"
-            >
-              <div>
-                <p className="text-text-theme-primary text-sm">{unit.name}</p>
-                <p className="text-text-theme-muted text-xs">
-                  {unit.pilotName && `${unit.pilotName} - `}
-                  {unit.gunnery}/{unit.piloting}
-                </p>
-              </div>
-              <div className="text-text-theme-muted text-right text-xs">
-                <p>{unit.tonnage}t</p>
-                <p>{unit.bv.toLocaleString()} BV</p>
-              </div>
-            </div>
-          ))}
-          {reinforcements.map((unit) => (
-            <div
-              key={unit.instanceId}
-              className="bg-surface-base rounded p-2"
-              data-testid="reinforcement-row"
-            >
-              <p className="text-text-theme-primary text-sm">{unit.name}</p>
-              <p className="text-text-theme-muted text-xs">
-                Arrives on turn {unit.arrivesOnTurn}. {unit.gunnery}/
-                {unit.piloting}, {unit.bv.toLocaleString()} BV, not counted
-                above.
-              </p>
-            </div>
-          ))}
-          {hasConvoy && (
-            <div className="bg-surface-base rounded p-2">
-              <p className="text-text-theme-primary text-sm">4 Convoy Trucks</p>
-              <p className="text-text-theme-muted text-xs">
-                Flatbed Truck, 4/5. Not counted in Battle Value.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-    </Card>
-  );
-}
+import { ForceDisplay } from './QuickGameForceDisplay';
 
 // =============================================================================
 // Modifier Display
