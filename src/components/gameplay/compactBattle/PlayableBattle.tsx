@@ -2,10 +2,11 @@
  * One live board stays mounted as the space for controls changes. Only the
  * HUD and the floating controls adapt to the available width and height.
  */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
@@ -90,6 +91,21 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const panels = useBattlePanels(view, choosing);
   const shots = useBattleShots(view);
   const summaryId = useId();
+  const centerOnActive = useTacticalSettingsStore(
+    (settings) => settings.centerOnActiveUnit,
+  );
+  const { centerOnUnit, locatedUnitIds } = controls;
+  const located = queue.activeUnitId && locatedUnitIds.has(queue.activeUnitId);
+  const activation = [
+    session.currentState.turn,
+    session.currentState.phase,
+    queue.activeUnitId,
+  ].join('/');
+  useEffect(() => {
+    if (centerOnActive && located && queue.activeUnitId)
+      centerOnUnit(queue.activeUnitId);
+    // Once for each activation, not again as the unit moves.
+  }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const { surface, show, setCommit } = panels;

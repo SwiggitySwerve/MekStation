@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
@@ -33,6 +33,10 @@ export interface GameplayLayoutControls {
   readonly camera: ReturnType<typeof useCameraControls>;
   /** Opt-in 3D view state; while active the SVG board is hidden. */
   readonly view3d: BattleView3dMode;
+  /** Units `centerOnUnit` can show; none before the map is ready or in 3D. */
+  readonly locatedUnitIds: ReadonlySet<string>;
+  /** Centers the map on the hex the viewer knows this unit at. */
+  readonly centerOnUnit: (unitId: string) => void;
   readonly minimapVisible: boolean;
   readonly handleToggleMinimap: () => void;
   readonly helpOpen: boolean;
@@ -99,20 +103,41 @@ export function useGameplayLayoutControls({
     },
     [onHexClick],
   );
-  const handleTokenDoubleClick = useCallback(
-    (unitId: string) => {
-      const token = tokens.find((candidate) => candidate.unitId === unitId);
-      if (!token) return;
-      onUnitSelect(unitId);
-      if (!svgBoardVisible) return;
-      const knownHex = viewerKnownTokenPosition(token);
-      if (!knownHex) return;
-      mapInteraction?.centerOn(knownHex, {
+  const canCenter = svgBoardVisible && mapInteraction !== null;
+  const knownHexes = useMemo(
+    () =>
+      new Map(
+        canCenter
+          ? tokens.flatMap((token) => {
+              const hex = viewerKnownTokenPosition(token);
+              return hex ? [[token.unitId, hex] as const] : [];
+            })
+          : [],
+      ),
+    [tokens, canCenter],
+  );
+  const locatedUnitIds = useMemo(
+    () => new Set(knownHexes.keys()),
+    [knownHexes],
+  );
+  // A stable callback: the event log renders again when it changes.
+  const board = useRef({ knownHexes, mapInteraction });
+  board.current = { knownHexes, mapInteraction };
+  const centerOnUnit = useCallback((unitId: string) => {
+    const hex = board.current.knownHexes.get(unitId);
+    if (hex)
+      board.current.mapInteraction?.centerOn(hex, {
         animate: true,
         bumpLowZoom: true,
       });
+  }, []);
+  const handleTokenDoubleClick = useCallback(
+    (unitId: string) => {
+      if (!tokens.some((candidate) => candidate.unitId === unitId)) return;
+      onUnitSelect(unitId);
+      centerOnUnit(unitId);
     },
-    [tokens, onUnitSelect, mapInteraction, svgBoardVisible],
+    [tokens, onUnitSelect, centerOnUnit],
   );
   const selectedToken = tokens.find((token) => token.unitId === selectedUnitId);
 
@@ -146,6 +171,8 @@ export function useGameplayLayoutControls({
     camera,
     battleLayout,
     view3d,
+    locatedUnitIds,
+    centerOnUnit,
     minimapVisible,
     handleToggleMinimap,
     helpOpen,

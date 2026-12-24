@@ -17,6 +17,8 @@ interface EventRowProps {
    * relevant unit or hex.
    */
   readonly onRowFocus?: (eventId: string, unitId?: string) => void;
+  /** False when the map cannot show this row's unit: no button then. */
+  readonly located?: boolean;
 }
 
 export const EVENT_ICON_NAMES: Readonly<
@@ -35,18 +37,22 @@ export const EVENT_ICON_NAMES: Readonly<
 
 function eventRowInteractionProps(
   event: IFormattedEventWithGrouping,
-  onRowFocus?: (eventId: string, unitId?: string) => void,
+  onRowFocus: EventRowProps['onRowFocus'],
+  located: boolean,
 ): Pick<
   React.HTMLAttributes<HTMLDivElement>,
-  'onClick' | 'onKeyDown' | 'role' | 'tabIndex'
+  'onClick' | 'onKeyDown' | 'role' | 'tabIndex' | 'title'
 > {
   if (!onRowFocus) {
     return {};
   }
+  // The arrow keys still step through it to the next button.
+  if (!located) return { tabIndex: -1 };
 
   return {
     onClick: () => onRowFocus(event.id, event.unitId),
     role: 'button',
+    title: 'Show on the Map',
     tabIndex: 0,
     onKeyDown: (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') {
@@ -150,6 +156,7 @@ function sameRow(prev: EventRowProps, next: EventRowProps): boolean {
   return (
     prev.highlight === next.highlight &&
     prev.onRowFocus === next.onRowFocus &&
+    prev.located === next.located &&
     rowActor(prev) === rowActor(next) &&
     sameRowEvent(prev.event, next.event)
   );
@@ -160,6 +167,7 @@ export const EventRow = React.memo(function EventRow({
   actorLookup,
   highlight,
   onRowFocus,
+  located = true,
 }: EventRowProps): React.ReactElement {
   const iconColor = getIconColor(event.icon);
   const fields = eventRowFields(event, actorLookup);
@@ -172,11 +180,11 @@ export const EventRow = React.memo(function EventRow({
     <div
       className={`hover:bg-surface-base flex items-start gap-2 px-2 py-1 text-sm ${
         isNested ? 'text-text-theme-muted pl-8 italic' : ''
-      } ${onRowFocus ? 'cursor-pointer' : ''}`}
+      } ${onRowFocus && located ? 'cursor-pointer' : ''}`}
       data-testid="event-row"
       data-event-id={event.id}
       data-indent-level={event.indentLevel ?? 0}
-      {...eventRowInteractionProps(event, onRowFocus)}
+      {...eventRowInteractionProps(event, onRowFocus, located)}
     >
       <span
         className={`${iconColor} w-4 font-bold`}

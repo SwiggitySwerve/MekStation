@@ -42,6 +42,35 @@ const trigger = () => screen.getByRole('button', { name: 'Event log' });
 const search = () =>
   screen.getByRole('searchbox', { name: 'Search Event Log' });
 
+describe('showing a row on the map', () => {
+  it('centers on the unit of the row and closes the drawer over the map', () => {
+    const onRowFocus = jest.fn();
+    renderFloating(12, { onRowFocus });
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getAllByTitle('Show on the Map')[0]);
+    expect(onRowFocus).toHaveBeenCalledTimes(1);
+    expect(Object.keys(ACTORS)).toContain(onRowFocus.mock.calls[0][1]);
+    expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('offers no button for a unit the map cannot show, and arrow keys pass it', () => {
+    const onRowFocus = jest.fn();
+    renderFloating(60, { onRowFocus, locatedUnitIds: new Set(['locust']) });
+    fireEvent.click(trigger());
+    const rows = screen.getAllByTestId('event-row');
+    const plain = rows.findIndex((row) => row.getAttribute('role') === null);
+    expect(plain).toBeGreaterThanOrEqual(0);
+    fireEvent.click(rows[plain]);
+    fireEvent.keyDown(rows[plain], { key: 'Enter' });
+    expect(onRowFocus).not.toHaveBeenCalled();
+    act(() => rows[plain].focus());
+    fireEvent.keyDown(rows[plain], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(
+      screen.getAllByTestId('event-row')[plain + 1],
+    );
+  });
+});
+
 describe('EventLogDisplay floating drawer', () => {
   it('shows an icon-only trigger whose count lives only in its title', () => {
     renderFloating(12);
