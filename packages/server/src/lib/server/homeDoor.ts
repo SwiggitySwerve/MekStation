@@ -1,7 +1,7 @@
 /**
  * The home door: a second listener, closed until the host opens it for one
- * battle or co-op campaign, that lets a friend on the same home network play it. The
- * app's own loopback listener and its same-host rule are not changed by it.
+ * battle or co-op campaign, that lets a friend on the same home network play it,
+ * or shares a design with a link (homeDoorDesignPage.ts). The app's own loopback listener and its same-host rule are not changed by it.
  *
  * It binds one private IPv4 address of this computer. Without a session it
  * answers only the code form; with one, only what homeDoorPolicy.ts lists.
@@ -25,8 +25,15 @@ import { logger } from '@/utils/logger';
 
 import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { seatCookies, sessionOf } from './homeDoorCookies';
+import { answerDesign } from './homeDoorDesignPage';
+import { createDesignShelf } from './homeDoorDesigns';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
-import { writeEntryPage, writeRefusal, writeWayIn } from './homeDoorPages';
+import {
+  writeEntryPage,
+  writeNoGame,
+  writeRefusal,
+  writeWayIn,
+} from './homeDoorPages';
 import {
   allowedDoorRoute,
   doorGamePage,
@@ -71,12 +78,17 @@ export interface IHomeDoorOptions {
   readonly peerAddress?: (req: IncomingMessage) => string | undefined;
 }
 
+interface IDoorSeats {
+  readonly game: IDoorGame;
+  readonly guests: IDoorGuests;
+}
+
 interface IOpenDoor {
   readonly server: Server;
   readonly bound: IHomeAddress;
   readonly port: number;
-  readonly game: IDoorGame;
-  readonly guests: IDoorGuests;
+  /** Absent while the door is open only for designs. */
+  readonly seats?: IDoorSeats;
   readonly sockets: Set<Socket>;
   /** Player ids with a live match socket, one entry for each socket. */
   readonly playing: Map<Duplex, string>;
@@ -180,6 +192,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
   let door: IOpenDoor | null = null;
   let closedBecause: string | undefined;
   let opening = false;
+  let shelf = createDesignShelf();
 
   /** Peer, Host, Origin and fetch site: the checks before anything is read. */
   function fromHome(at: IOpenDoor, req: IncomingMessage): boolean {
@@ -189,8 +202,21 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     );
   }
 
+  /**
+   * As `fromHome`, for a link opened from another site: a pass or a design's
+   * token is a secret of the same worth as the code.
+   */
+  function linkFromHome(at: IOpenDoor, req: IncomingMessage): boolean {
+    const headers = { ...req.headers, 'sec-fetch-site': undefined };
+    const { rawHeaders, socket } = req;
+    return (
+      sameSubnet(socket.remoteAddress, at.bound) &&
+      doorHeadersOk({ headers, rawHeaders }, `${at.bound.address}:${at.port}`)
+    );
+  }
+
   async function join(
-    at: IOpenDoor,
+    { game, guests }: IDoorSeats,
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<void> {
@@ -208,7 +234,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     );
     if (!name.success || name.data === undefined)
       return writeEntryPage(res, 400, 'Type a name of up to 64 characters.');
-    const verdict = at.guests.tryCode(
+    const verdict = guests.tryCode(
       form.get('code') ?? '',
       peerAddress(req) ?? '',
     );
@@ -221,42 +247,26 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return writeEntryPage(res, 429, 'Too many wrong codes from here.');
     if (verdict === 'wrong')
       return writeEntryPage(res, 401, 'That code is not right.');
-    const admitted = await at.guests.admit(name.data, sessionOf(req, at.game));
+    const admitted = await guests.admit(name.data, sessionOf(req, game));
     if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
-    redirect(
-      res,
-      doorGamePage(at.game),
-      seatCookies(at.game, admitted.session),
-    );
+    redirect(res, doorGamePage(game), seatCookies(game, admitted.session));
   }
 
-  /**
-   * A friend's own MekStation joined and sends their browser on. That link
-   * comes from another site, so only peer and Host are checked: the pass is a
-   * secret of the same worth as the code, and works once.
-   */
+  /** A friend's own MekStation joined and sends their browser on, once. */
   function enter(
-    at: IOpenDoor,
-    req: IncomingMessage,
+    { game, guests }: IDoorSeats,
     res: ServerResponse,
     query: string,
   ): void {
-    const headers = { ...req.headers, 'sec-fetch-site': undefined };
-    const { rawHeaders, socket } = req;
-    if (
-      !sameSubnet(socket.remoteAddress, at.bound) ||
-      !doorHeadersOk({ headers, rawHeaders }, `${at.bound.address}:${at.port}`)
-    )
-      return writeRefusal(res);
     const pass = /^\?pass=([\w-]{43})$/.exec(query)?.[1];
-    const session = pass && at.guests.redeem(pass);
+    const session = pass && guests.redeem(pass);
     if (!session)
       return writeEntryPage(
         res,
         403,
         'That link does not work any more. Open the game from your MekStation again, or type the code.',
       );
-    res.setHeader('Set-Cookie', seatCookies(at.game, session));
+    res.setHeader('Set-Cookie', seatCookies(game, session));
     writeWayIn(res);
   }
 
@@ -266,50 +276,53 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     res: ServerResponse,
   ): Promise<void> {
     const target = plainTarget(req.url);
-    if (target?.path === '/door/enter' && req.method === 'GET')
-      return enter(at, req, res, target.query);
+    const { seats } = at;
+    const isGet = req.method === 'GET';
+    if (isGet && target && linkFromHome(at, req)) {
+      if (target.path.startsWith('/design/'))
+        return answerDesign(shelf, res, target);
+      if (seats && target.path === '/door/enter')
+        return enter(seats, res, target.query);
+    }
     if (!fromHome(at, req)) return writeRefusal(res);
-    const session = sessionOf(req, at.game);
-    const guest = at.guests.guestOf(session);
+    if (!seats)
+      return isGet && target?.path === '/'
+        ? writeNoGame(res)
+        : writeRefusal(res);
+    const { game, guests } = seats;
+    const session = sessionOf(req, game);
+    const guest = guests.guestOf(session);
     if (target?.path === '/door' && req.method === 'POST')
-      return join(at, req, res);
+      return join(seats, req, res);
     if (!guest || !session) {
-      return target?.path === '/' && req.method === 'GET'
+      return target?.path === '/' && isGet
         ? writeEntryPage(res, 200)
         : writeRefusal(res);
     }
-    const route = allowedDoorRoute(
-      req.method,
-      req.url,
-      at.game,
-      guest.playerId,
-    );
-    if (route === 'home') return redirect(res, doorGamePage(at.game));
+    const route = allowedDoorRoute(req.method, req.url, game, guest.playerId);
+    if (route === 'home') return redirect(res, doorGamePage(game));
     if (route === 'identity') {
-      const { token, expiresAt } = at.guests.token(guest, tokenScope(at.game));
+      const { token, expiresAt } = guests.token(guest, tokenScope(game));
       return writeJson(res, 200, {
         token,
         expiresAt,
         playerId: guest.playerId,
         displayName: guest.displayName,
         publicKey: guest.publicKey,
-        ...at.game,
+        ...game,
       });
     }
     if (route === 'pass')
-      return writeJson(res, 200, { pass: at.guests.pass(session) });
-    if (route === 'game')
-      return writeJson(res, 200, await doorGameInfo(at.game));
+      return writeJson(res, 200, { pass: guests.pass(session) });
+    if (route === 'game') return writeJson(res, 200, await doorGameInfo(game));
     const record =
-      route === 'record' && target
-        ? await doorRecord(target.path, at.game)
-        : null;
+      route === 'record' && target ? await doorRecord(target.path, game) : null;
     if (record) return writeJson(res, 200, record);
     if (route !== 'app') {
       logger.warn(`[home-door] refused ${req.method} ${req.url}`);
       return writeRefusal(res);
     }
-    askAsThisComputer(req, at.game);
+    askAsThisComputer(req, game);
     await options.handleRequest(req, res);
   }
 
@@ -320,16 +333,18 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     head: Buffer,
   ): Promise<void> {
     socket.on('error', () => socket.destroy());
-    const guest = at.guests.guestOf(sessionOf(req, at.game));
+    const { seats } = at;
+    const guest = seats?.guests.guestOf(sessionOf(req, seats.game));
     const matchId =
-      fromHome(at, req) && guest
-        ? await socketMatch(req.url, at.game, guest)
+      seats && guest && fromHome(at, req)
+        ? await socketMatch(req.url, seats.game, guest)
         : null;
-    if (!guest || !matchId) return refuseUpgrade(socket, '403 Forbidden');
+    if (!seats || !guest || !matchId)
+      return refuseUpgrade(socket, '403 Forbidden');
     const wire = readCredentialProtocol(req.headers['sec-websocket-protocol']);
     const token = wire ? decodeTokenFromWire(wire) : null;
     const verdict = token
-      ? await verifyPlayerToken(token, Date.now(), tokenScope(at.game))
+      ? await verifyPlayerToken(token, Date.now(), tokenScope(seats.game))
       : null;
     // A valid token of anyone else, the host included, is not this session's.
     if (!wire || !verdict?.ok || verdict.playerId !== guest.playerId)
@@ -368,7 +383,8 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     });
   }
 
-  async function close(reason?: string): Promise<void> {
+  /** Stop listening and drop everyone. */
+  async function shut(reason?: string): Promise<void> {
     const at = door;
     if (!at) return;
     door = null;
@@ -377,6 +393,55 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     at.sockets.forEach((socket) => socket.destroy());
     await closed;
     logger.info(`[home-door] closed${reason ? `: ${reason}` : ''}`);
+  }
+
+  /** Turned off: the links end too. */
+  async function close(reason?: string): Promise<void> {
+    shelf = createDesignShelf();
+    await shut(reason);
+  }
+
+  /** Listen at `address`, for a game or only for designs. */
+  async function openAt(
+    address: string,
+    game?: IDoorGame,
+  ): ReturnType<IHomeDoor['open']> {
+    const bound = listAddresses().find((entry) => entry.address === address);
+    if (!bound)
+      return { ok: false, error: 'That is not a home network address.' };
+    if (opening) return { ok: false, error: 'The door is being opened.' };
+    opening = true;
+    try {
+      await shut();
+      const book =
+        getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook();
+      const at: IOpenDoor = {
+        server: createServer({
+          headersTimeout: 10_000,
+          requestTimeout: 30_000,
+        }),
+        bound,
+        port: options.port,
+        seats: game && {
+          game,
+          guests: createDoorGuests({ matchId: game.matchId, book }),
+        },
+        sockets: new Set(),
+        playing: new Map(),
+      };
+      at.server.maxConnections = 128;
+      const port = await listen(at);
+      door = Object.assign(at, { port });
+      closedBecause = undefined;
+      logger.info(`[home-door] open on ${bound.name} ${address}:${port}`);
+      return { ok: true };
+    } catch (error) {
+      logger.error('[home-door] could not listen', error);
+      shelf = createDesignShelf();
+      return { ok: false, error: `Port ${options.port} is not free.` };
+    } finally {
+      opening = false;
+    }
   }
 
   return {
@@ -388,57 +453,42 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         return { open: false, ...(closedBecause ? { closedBecause } : {}) };
       }
       const playing = new Set(door.playing.values());
+      const url = `http://${door.bound.address}:${door.port}`;
+      const { game, guests } = door.seats ?? {};
       return {
         open: true,
         address: door.bound.address,
         port: door.port,
-        url: `http://${door.bound.address}:${door.port}`,
-        code: door.guests.code,
-        matchId: door.game.matchId,
-        roomCode: door.game.roomCode,
-        guests: door.guests.all().map(({ displayName, playerId }) => ({
+        url,
+        code: guests?.code ?? '',
+        matchId: game?.matchId ?? '',
+        roomCode: game?.roomCode ?? '',
+        guests: (guests?.all() ?? []).map(({ displayName, playerId }) => ({
           displayName,
           connected: playing.has(playerId),
+        })),
+        designs: shelf.list().map(({ token, ...design }) => ({
+          ...design,
+          url: `${url}/design/${token}`,
         })),
       };
     },
 
-    async open({ address, ...game }) {
-      const bound = listAddresses().find((entry) => entry.address === address);
-      if (!bound)
-        return { ok: false, error: 'That is not a home network address.' };
-      if (opening) return { ok: false, error: 'The door is being opened.' };
-      opening = true;
-      try {
-        await close();
-        const at: IOpenDoor = {
-          server: createServer({
-            headersTimeout: 10_000,
-            requestTimeout: 30_000,
-          }),
-          bound,
-          port: options.port,
-          game,
-          guests: createDoorGuests({
-            matchId: game.matchId,
-            book:
-              getDefaultMatchStore().homeGuests ?? new InMemoryHomeGuestBook(),
-          }),
-          sockets: new Set(),
-          playing: new Map(),
-        };
-        at.server.maxConnections = 128;
-        const port = await listen(at);
-        door = Object.assign(at, { port });
-        closedBecause = undefined;
-        logger.info(`[home-door] open on ${bound.name} ${address}:${port}`);
-        return { ok: true };
-      } catch (error) {
-        logger.error('[home-door] could not listen', error);
-        return { ok: false, error: `Port ${options.port} is not free.` };
-      } finally {
-        opening = false;
+    open: ({ address, ...game }) => openAt(address, game),
+
+    async share(design, address) {
+      if (!door) {
+        const opened = await openAt(address);
+        if (!opened.ok) return opened;
       }
+      return shelf.put(design)
+        ? { ok: true }
+        : { ok: false, error: 'Stop sharing another design first.' };
+    },
+
+    async unshare(unitId) {
+      shelf.remove(unitId);
+      if (door && !door.seats && shelf.list().length === 0) await close();
     },
 
     close: () => close(),

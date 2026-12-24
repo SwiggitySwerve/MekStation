@@ -65,6 +65,15 @@ export function writeWayIn(res: ServerResponse): void {
   );
 }
 
+/** The first page while only designs are shared. */
+export function writeNoGame(res: ServerResponse): void {
+  writePage(
+    res,
+    200,
+    '<h1>No Game to Join</h1><p>Ask the host to let you join a game, then load this page again.</p>',
+  );
+}
+
 export function writeRefusal(res: ServerResponse): void {
   writePage(
     res,

@@ -19,6 +19,8 @@ const door = {
   addresses: jest.fn(() => [{ name: 'eno1', address: '192.168.1.20' }]),
   status: jest.fn(() => ({ open: false as const })),
   open: jest.fn(async () => ({ ok: true as const })),
+  share: jest.fn(async () => ({ ok: true as const })),
+  unshare: jest.fn(async () => undefined),
   close: jest.fn(async () => undefined),
 };
 const meta = { matchId: 'match-1', hostPlayerId: 'pid_host' };

@@ -594,16 +594,20 @@
         "packages/server/src/lib/server/awayGame/**",
         "src/components/multiplayer/AwayGames.tsx",
         "src/components/multiplayer/HomeDoorControl.tsx",
+        "src/components/multiplayer/useHomeDoor.ts",
+        "src/components/units/ShareDesignLink.tsx",
         "src/components/campaign/coop/CampaignHomeDoor.tsx",
         "src/pages-modules/gameplay/campaigns/joinCoopCampaign.ts",
         "src/pages-modules/multiplayer/HomeDoor*.tsx",
         "src/pages/api/multiplayer/away-games.ts",
+        "src/pages/api/multiplayer/home-door-designs.ts",
         "src/pages/api/multiplayer/home-door.ts",
         "src/pages/multiplayer/lobby/**"
       ],
       "specs": [
         "e2e/home-door.spec.ts",
         "e2e/home-door-campaign.spec.ts",
+        "e2e/home-door-design.spec.ts",
         "e2e/home-door-own-mekstation.spec.ts"
       ],
       "tier": "pr",

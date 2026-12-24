@@ -538,3 +538,93 @@ describe('home door session', () => {
 });
 
 export {};
+
+describe('designs shared with a link', () => {
+  const design = (unitId: string) => ({
+    unitId,
+    version: 3,
+    name: `Archer ${unitId}`,
+    filename: `Archer ${unitId}.mtf`,
+    text: `chassis:Archer ${unitId}\n`,
+  });
+  const shared = () => {
+    const status = door.status();
+    if (!status.open) throw new Error('not open');
+    return status;
+  };
+  const linkPath = (index = 0) =>
+    new URL(shared().designs[index]!.url).pathname;
+
+  it('open the door for the file alone, with nothing to join', async () => {
+    expect(await door.share(design('a'), '192.168.7.7')).toEqual({
+      ok: false,
+      error: 'That is not a home network address.',
+    });
+    expect(door.status().open).toBe(false);
+    expect(await door.share(design('a'), LOOPBACK.address)).toEqual({
+      ok: true,
+    });
+    const { port } = shared();
+    expect(shared()).toMatchObject({ code: '', roomCode: '', guests: [] });
+
+    // A link opened from a chat page comes from another site.
+    const page = await send(port, 'GET', linkPath(), {
+      'Sec-Fetch-Site': 'cross-site',
+    });
+    expect(page.status).toBe(200);
+    expect(page.body).toContain('Archer a');
+    const file = await send(port, 'GET', `${linkPath()}?file=1`);
+    expect(file.body).toBe('chassis:Archer a\n');
+
+    expect((await send(port, 'GET', '/')).body).toContain('No Game to Join');
+    expect((await join(port, '')).status).toBe(403);
+    expect((await send(port, 'GET', '/api/units/custom')).status).toBe(403);
+    expect((await send(port, 'GET', `/design/${'x'.repeat(43)}`)).status).toBe(
+      404,
+    );
+    expect((await send(port, 'GET', `${linkPath()}?file=2`)).status).toBe(403);
+    expect((await send(port, 'POST', linkPath())).status).toBe(403);
+    expect(
+      (await send(port, 'GET', linkPath(), { Host: 'evil.example' })).status,
+    ).toBe(403);
+    expect(served).toEqual([]);
+  });
+
+  it('refuse a match socket while there is no game', async () => {
+    await door.share(design('a'), LOOPBACK.address);
+    const socket = new WebSocket(
+      `ws://127.0.0.1:${shared().port}/api/multiplayer/socket?matchId=match-1`,
+    );
+    const [error] = await new Promise<Error[]>((resolve) =>
+      socket.on('error', (problem) => resolve([problem])),
+    );
+    expect(error?.message).toContain('403');
+    expect(accepted).toEqual([]);
+  });
+
+  it('keep their link when a game opens, and end when turned off', async () => {
+    await door.share(design('a'), LOOPBACK.address);
+    const link = linkPath();
+    const { port } = await open();
+    expect(linkPath()).toBe(link);
+    expect((await send(port, 'GET', link)).status).toBe(200);
+    await door.close();
+    await open();
+    expect(shared().designs).toEqual([]);
+  });
+
+  it('close the door with the last one, but never a game', async () => {
+    await door.share(design('a'), LOOPBACK.address);
+    await door.share(design('b'), '');
+    const link = linkPath();
+    await door.unshare('a');
+    expect((await send(shared().port, 'GET', link)).status).toBe(404);
+    await door.unshare('b');
+    expect(door.status()).toEqual({ open: false });
+
+    await open();
+    await door.share(design('a'), '');
+    await door.unshare('a');
+    expect(door.status().open).toBe(true);
+  });
+});

@@ -4,19 +4,12 @@
  * Off. It talks to `/api/multiplayer/home-door`, which only answers this
  * computer.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import type { IHomeDoorStatus } from '@/lib/multiplayer/homeDoorStatus';
+import { Button, Notice } from '@/components/ui';
 
-import { Button, Notice, Select } from '@/components/ui';
-
-const URL_PATH = '/api/multiplayer/home-door';
-const REFRESH_MS = 2000;
-
-interface IDoorState {
-  readonly addresses: readonly { name: string; address: string }[];
-  readonly status: IHomeDoorStatus;
-}
+import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
+import { useHomeDoor } from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
   /** The lobby's room code. */
@@ -35,34 +28,6 @@ export interface IHomeDoorControlProps {
   };
 }
 
-function useHomeDoor() {
-  const [state, setState] = useState<IDoorState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const ask = useCallback(async (init?: RequestInit): Promise<void> => {
-    try {
-      const res = await fetch(URL_PATH, { cache: 'no-store', ...init });
-      const data = (await res.json()) as IDoorState & { error?: string };
-      if (!res.ok) {
-        if (init) setError(data.error ?? 'That did not work.');
-        return;
-      }
-      setState(data);
-      if (init) setError(null);
-    } catch {
-      if (init) setError('The server did not answer.');
-    }
-  }, []);
-
-  useEffect(() => {
-    void ask();
-    const timer = setInterval(() => void ask(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [ask]);
-
-  return { state, error, ask };
-}
-
 export function HomeDoorPanel({
   room,
   auth,
@@ -77,17 +42,19 @@ export function HomeDoorPanel({
   const [picked, setPicked] = useState('');
   if (!state) return null;
   const { addresses, status } = state;
-  if (inBattle && !status.open) {
+  // Open for designs only is shut as far as a game goes.
+  const isOpen = status.open && status.roomCode !== '';
+  const designs = status.open ? status.designs.length : 0;
+  if (inBattle && !isOpen) {
     // Nothing to offer here, but a door that closed itself still says why.
-    return status.closedBecause ? (
+    return !status.open && status.closedBecause ? (
       <Notice tone="warning" className="shrink-0">
         {status.closedBecause}
       </Notice>
     ) : null;
   }
   const turnOff = () => void ask({ method: 'DELETE' });
-  const address =
-    addresses.length === 1 ? (addresses[0]?.address ?? '') : picked;
+  const address = homeAddress(addresses, picked);
 
   return (
     <section
@@ -105,7 +72,7 @@ export function HomeDoorPanel({
           </p>
         </>
       )}
-      {status.open ? (
+      {isOpen ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {status.roomCode !== room && <span>Open for another game.</span>}
           <span>
@@ -130,22 +97,20 @@ export function HomeDoorPanel({
                   )
                   .join(', ')}
           </span>
+          {designs > 0 && (
+            <span>
+              {`Turning off also ends ${designs === 1 ? 'the link' : 'the links'} to ${designs} shared ${designs === 1 ? 'design' : 'designs'}.`}
+            </span>
+          )}
           <Button onClick={turnOff}>Turn Off</Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
-          {addresses.length > 1 && (
-            <Select
-              label="Network"
-              value={picked}
-              onChange={(event) => setPicked(event.target.value)}
-              placeholder="Choose Your Home Network"
-              options={addresses.map((entry) => ({
-                value: entry.address,
-                label: `${entry.name}: ${entry.address}`,
-              }))}
-            />
-          )}
+          <HomeNetworkSelect
+            addresses={addresses}
+            picked={picked}
+            onPick={setPicked}
+          />
           <Button
             disabled={address === ''}
             onClick={() =>
@@ -161,9 +126,6 @@ export function HomeDoorPanel({
           >
             Let a Friend Join
           </Button>
-          {addresses.length === 0 && (
-            <span>This computer has no home network address.</span>
-          )}
         </div>
       )}
       <Notice className="mt-2">
