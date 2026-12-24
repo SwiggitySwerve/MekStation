@@ -1,7 +1,6 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -21,6 +20,7 @@ import {
   isEligibleForSalary,
   type SalaryOptions,
 } from '../salaryService';
+import { oldCampaignOptions } from './oldCampaignOptions.test-support';
 
 // =============================================================================
 // Test Fixtures
@@ -444,7 +444,7 @@ describe('calculatePersonSalary', () => {
     const { total } = calculateTotalMonthlySalary(
       [entry],
       new Map([[entry.pilotId, makeVaultPilot(500)]]),
-      { ...createDefaultCampaignOptions(), rankSystemCode },
+      { ...oldCampaignOptions(), rankSystemCode },
     );
     expect(total.amount).toBe(expected);
   });
@@ -496,20 +496,20 @@ describe('isEligibleForSalary', () => {
 
 describe('createSalaryOptions', () => {
   it('extracts salaryMultiplier from campaign options', () => {
-    const campaignOptions = createDefaultCampaignOptions();
+    const campaignOptions = oldCampaignOptions();
     const salaryOptions = createSalaryOptions(campaignOptions);
     expect(salaryOptions.salaryMultiplier).toBe(1.0);
   });
 
   it('defaults payForSecondaryRole to true', () => {
-    const campaignOptions = createDefaultCampaignOptions();
+    const campaignOptions = oldCampaignOptions();
     const salaryOptions = createSalaryOptions(campaignOptions);
     expect(salaryOptions.payForSecondaryRole).toBe(true);
   });
 
   it('respects custom salaryMultiplier', () => {
     const campaignOptions = {
-      ...createDefaultCampaignOptions(),
+      ...oldCampaignOptions(),
       salaryMultiplier: 2.5,
     };
     const salaryOptions = createSalaryOptions(campaignOptions);
@@ -523,7 +523,7 @@ describe('createSalaryOptions', () => {
 
 describe('calculateTotalMonthlySalary', () => {
   it('returns zero for empty roster', () => {
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary([], new Map(), options);
     expect(breakdown.total.amount).toBe(0);
     expect(breakdown.personnelCount).toBe(0);
@@ -553,7 +553,7 @@ describe('calculateTotalMonthlySalary', () => {
       ['p3', makeVaultPilot(500, { id: 'p3' })],
     ]);
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary(
       [entry1, entry2, entry3],
       pilotsMap,
@@ -581,7 +581,7 @@ describe('calculateTotalMonthlySalary', () => {
       ['p2', makeVaultPilot(500, { id: 'p2' })],
     ]);
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary(
       [entry1, entry2],
       pilotsMap,
@@ -607,7 +607,7 @@ describe('calculateTotalMonthlySalary', () => {
       ['p3', makeVaultPilot(500, { id: 'p3' })],
     ]);
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary(entries, pilotsMap, options);
 
     expect(breakdown.personnelCount).toBe(3);
@@ -637,7 +637,7 @@ describe('calculateTotalMonthlySalary', () => {
       ['p3', makeVaultPilot(500, { id: 'p3' })],
     ]);
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary(
       [entry1, entry2, entry3],
       pilotsMap,
@@ -665,7 +665,7 @@ describe('calculateTotalMonthlySalary', () => {
       ['p2', makeVaultPilot(500, { id: 'p2' })],
     ]);
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary(
       [entry1, entry2],
       pilotsMap,
@@ -686,7 +686,7 @@ describe('calculateTotalMonthlySalary', () => {
     const pilotsMap = new Map([['p1', makeVaultPilot(500, { id: 'p1' })]]);
 
     const options = {
-      ...createDefaultCampaignOptions(),
+      ...oldCampaignOptions(),
       payForSalaries: false,
     };
     const breakdown = calculateTotalMonthlySalary([entry1], pilotsMap, options);
@@ -704,7 +704,7 @@ describe('calculateTotalMonthlySalary', () => {
     const pilotsMap = new Map([['p1', makeVaultPilot(500, { id: 'p1' })]]);
 
     const options = {
-      ...createDefaultCampaignOptions(),
+      ...oldCampaignOptions(),
       salaryMultiplier: 2.0,
     };
     const breakdown = calculateTotalMonthlySalary([entry1], pilotsMap, options);
@@ -729,7 +729,7 @@ describe('calculateTotalMonthlySalary', () => {
       ['p2', makeVaultPilot(100, { id: 'p2' })],
     ]);
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary(
       [entry1, entry2],
       pilotsMap,
@@ -750,7 +750,7 @@ describe('calculateTotalMonthlySalary', () => {
     // Empty pilots map — NPC has no vault counterpart
     const pilotsMap = new Map<string, IPilot>();
 
-    const options = createDefaultCampaignOptions();
+    const options = oldCampaignOptions();
     const breakdown = calculateTotalMonthlySalary([entry], pilotsMap, options);
 
     expect(breakdown.personnelCount).toBe(1);
@@ -810,7 +810,7 @@ describe('departed payroll exclusion', () => {
       const breakdown = calculateTotalMonthlySalary(
         [entry],
         new Map(),
-        createDefaultCampaignOptions(),
+        oldCampaignOptions(),
       );
       expect(breakdown.personnelCount).toBe(0);
       expect(breakdown.total.amount).toBe(0);
@@ -823,7 +823,7 @@ describe('departed payroll exclusion', () => {
       const breakdown = calculateTotalMonthlySalary(
         [makeRosterEntry({ status })],
         new Map(),
-        createDefaultCampaignOptions(),
+        oldCampaignOptions(),
       );
       expect(breakdown.personnelCount).toBe(0);
       expect(breakdown.total.amount).toBe(0);

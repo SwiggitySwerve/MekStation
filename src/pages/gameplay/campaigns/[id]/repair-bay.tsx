@@ -68,6 +68,7 @@ export default function RepairBayPage(): React.ReactElement {
           inStores={ticketsFilledFromStores(
             campaign.repairQueue,
             campaign.partsInventory,
+            campaign.options.compatibleAmmunition,
           )}
           onReorder={handleReorder}
           campaignId={campaign.id}

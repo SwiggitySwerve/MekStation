@@ -33,8 +33,8 @@ const SELLER: Readonly<Record<UnitMarketType, string>> = {
 };
 
 const cbills = (amount: number): string => new Money(amount).format();
-const quality = (grade: string): string =>
-  getQualityDisplayName(grade as PartQuality);
+const quality = (grade: string, reversed?: boolean): string =>
+  getQualityDisplayName(grade as PartQuality, reversed);
 
 /** A unit the player asked the price of. */
 export interface IUnitSaleOffer {
@@ -58,6 +58,8 @@ export interface UnitMarketPanelProps {
   /** False while the campaign's unit market is off. */
   readonly marketOpen: boolean;
   readonly balance: number;
+  /** The campaign shows quality letters turned around. */
+  readonly qualityNamesReversed?: boolean;
   readonly units: readonly IRosterUnitProjection[];
   readonly sale: IUnitSaleOffer | null;
   /** True while a purchase, a valuation or a sale runs. */
@@ -92,6 +94,7 @@ export function UnitMarketPanel({
   onSell,
   onKeep,
   campaignHref,
+  qualityNamesReversed,
 }: UnitMarketPanelProps): React.ReactElement {
   const held = busy || !!blockedReason;
   return (
@@ -135,7 +138,9 @@ export function UnitMarketPanel({
                       <CampaignFact icon="players" word="Seller">
                         {SELLER[offer.marketType]}
                       </CampaignFact>
-                      <span>Quality: {quality(offer.quality)}</span>
+                      <span>
+                        Quality: {quality(offer.quality, qualityNamesReversed)}
+                      </span>
                       <CampaignFact icon="calendar" word="Until">
                         {offer.expirationDate}
                       </CampaignFact>
@@ -289,7 +294,7 @@ export function UnitMarketPanel({
                     <div data-testid={`unit-price-${unit.unitId}`}>
                       <p className={line}>
                         {cbills(quote.newPrice)} new | Quality:{' '}
-                        {quality(quote.quality)}
+                        {quality(quote.quality, qualityNamesReversed)}
                       </p>
                       {quote.quirks.length > 0 ? (
                         <p className={line}>

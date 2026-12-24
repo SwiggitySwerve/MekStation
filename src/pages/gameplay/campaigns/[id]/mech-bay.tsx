@@ -237,6 +237,7 @@ export default function MechBayPage(): React.ReactElement {
                 ? (campaign.unitMaintenance ?? {})
                 : undefined
             }
+            qualityNamesReversed={campaign.options.qualityNamesReversed}
             repairBay={repairBay}
             campaignId={campaign.id}
             onLaunchRefit={(unitId) => {

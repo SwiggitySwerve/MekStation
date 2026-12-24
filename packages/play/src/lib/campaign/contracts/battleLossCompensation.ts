@@ -9,6 +9,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { unitPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { isContract } from '@/types/campaign/Mission';
@@ -39,9 +40,11 @@ function isLost(campaign: ICampaign, unitId: string): boolean {
  * repair (`isBeyondRepair`), once per match and unit: a unit left on a lost
  * field, or without its frame (ResolveScenarioTracker.java:2376-2399 at
  * e7adc2c). A recovered wreck is repaired instead. The price is the purchase
- * price (CampaignOption.java:939-940, sale value is off by default). The open
- * repair orders of an offered wreck are cancelled, because finishing a center
- * torso order would bring the unit back.
+ * price, or with `battleLossPaysSaleValue` what the unit would have sold for
+ * in the quality and condition it took into the battle
+ * (ResolveScenarioTracker.java:2369-2372). The open repair orders of an offered
+ * wreck are cancelled, because finishing a center torso order would bring the
+ * unit back.
  *
  * Returns `after` itself when nothing is offered, with the day events that
  * tell the player.
@@ -98,10 +101,11 @@ export function offerBattleLosses<T extends ICampaign>({
       });
       continue;
     }
-    const amount = Math.round(
-      Math.round(price.cBills * unitPriceMultiplier(before.options, price)) *
-        share,
-    );
+    const bySale = !!before.options.battleLossPaysSaleValue;
+    const value = bySale
+      ? unitSaleValue(before, unitId, price, price.cBills).price
+      : Math.round(price.cBills * unitPriceMultiplier(before.options, price));
+    const amount = Math.round(value * share);
     offers.push({ ...data, unitName, amount });
     repairQueue = repairQueue?.map((ticket) =>
       ticket.unitId === unitId && isActiveRepairTicket(ticket)
@@ -110,7 +114,7 @@ export function offerBattleLosses<T extends ICampaign>({
     );
     events.push({
       type: 'battle_loss_offer',
-      description: `${unitName} was lost in battle. The employer offers ${formatCBills(amount)} for the wreck, ${Math.round(share * 100)}% of its price.`,
+      description: `${unitName} was lost in battle. The employer offers ${formatCBills(amount)} for the wreck, ${Math.round(share * 100)}% of its ${bySale ? 'selling ' : ''}price.`,
       severity: 'warning',
       data: { ...data, amount },
     });

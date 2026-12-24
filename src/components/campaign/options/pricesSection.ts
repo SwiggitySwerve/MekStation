@@ -13,11 +13,42 @@ import {
   type PriceGroupTree,
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
+import {
+  getQualityLetter,
+  PartQuality,
+} from '@/types/campaign/quality/PartQuality';
 
 import { matchesSearch, type IOptionFilters } from './optionFilters';
 import { priceGroupRows } from './PriceGroupRows';
 
 export const PRICES_TITLE = 'Prices';
+
+/**
+ * A setting with the quality letters in its words turned around when the
+ * campaign shows them so ("Used Price, Quality A" reads "... F"). Its id and
+ * value stay with the same quality.
+ */
+export function withShownQuality(
+  field: ICampaignOptionState,
+  reversed?: boolean,
+): ICampaignOptionState {
+  if (!reversed) return field;
+  const turn = (text: string): string =>
+    text.replace(
+      /\b([Qq]uality) ([A-F])\b/g,
+      (_, word: string, letter: PartQuality) =>
+        `${word} ${getQualityLetter(letter, true)}`,
+    );
+  const { label, description } = field.meta;
+  return {
+    ...field,
+    meta: {
+      ...field.meta,
+      label: turn(label),
+      description: turn(description),
+    },
+  };
+}
 
 /** The six prices the table shows as the rows All Units and All Equipment. */
 const ROOT_IDS: ReadonlySet<string> = new Set(

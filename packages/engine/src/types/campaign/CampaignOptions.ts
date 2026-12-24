@@ -1,6 +1,8 @@
 import type { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import type { IAutoAwardConfig } from './awards/autoAwardTypes';
 import type { PersonnelMarketStyle } from './markets/marketTypes';
+import type { PayRole } from './options/payRoles';
+import type { PlanetRatingId } from './options/planetRatings';
 import type { PriceGroupSettings } from './options/priceGroups';
 
 export type TurnoverFrequency =
@@ -31,7 +33,18 @@ type StockLevels = Readonly<
   Partial<Record<`restock${StockKind}Percent`, number>>
 >;
 
-export interface ICampaignOptions extends StockLevels {
+/** A month's base salary of each group of roles, in C-bills. */
+type BaseSalaries = {
+  readonly [Role in PayRole as `baseSalary${Role}`]?: number;
+};
+
+/** Added to the roll to find a part, for each rating of the planet. */
+type PlanetRatingModifiers = {
+  readonly [Rating in PlanetRatingId as `partSearch${Rating}`]?: number;
+};
+
+export interface ICampaignOptions
+  extends StockLevels, BaseSalaries, PlanetRatingModifiers {
   readonly healingRateMultiplier: number;
   readonly salaryMultiplier: number;
   readonly healingWaitingPeriod: number;
@@ -138,12 +151,65 @@ export interface ICampaignOptions extends StockLevels {
   readonly instantUnitMarketDelivery?: boolean;
   readonly payForUnits?: boolean;
   readonly payForRecruitment?: boolean;
+  /** Absent means the market's own fixed prices. */
+  readonly hirePriceRule?: 'table' | 'salary' | 'training';
+  readonly hireTrainingMultiplier?: number;
+  readonly trainingCostsMoney?: boolean;
+  readonly trainingCostMultiplier?: number;
   readonly payForTransport?: boolean;
   readonly contractBasePayMultiplier?: number;
   readonly contractSupportMultiplier?: number;
   readonly contractBattleLossMultiplier?: number;
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
+  /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
+  readonly partSearchSkill?:
+    | 'anyTech'
+    | 'administration'
+    | 'negotiation'
+    | 'nobody';
+  readonly partSearchPeople?: 'support' | 'everyone' | 'administrators';
+  readonly partSearchWaitDays?: number;
+  readonly compatibleAmmunition?: boolean;
+  readonly noExtinctParts?: boolean;
+  readonly partSearchJumps?: number;
+  readonly noClanTradeWithOthers?: boolean;
+  readonly reportEveryPlanetSearched?: boolean;
+  readonly holdDeliveriesInTransit?: boolean;
+  readonly techniciansMaintainInfantry?: boolean;
+  readonly maintenanceCheckModifier?: number;
+  readonly maintenanceByQuality?: boolean;
+  readonly gentleMaintenanceDamage?: boolean;
+  readonly logMaintenance?: boolean;
+  readonly qualityNamesReversed?: boolean;
+  readonly randomUnitQuality?: boolean;
+  readonly reportMarketRestock?: boolean;
+  /** Pay by the person's skill, or by the experience points they earned. */
+  readonly salaryExperienceRule?: 'skill' | 'earned';
+  readonly salaryGreenMultiplier?: number;
+  readonly salaryRegularMultiplier?: number;
+  readonly salaryVeteranMultiplier?: number;
+  readonly salaryEliteMultiplier?: number;
+  readonly payoutMonthsOfficer?: number;
+  readonly payoutMonthsOthers?: number;
+  readonly payoutServiceBonus?: boolean;
+  readonly payoutServiceBonusPercent?: number;
+  readonly sharesForAll?: boolean;
+  readonly peacetimeCosts?: boolean;
+  readonly peacetimeCostsShown?: boolean;
+  readonly runningCostsByTechnology?: boolean;
+  readonly contractPayBasis?: 'work' | 'payroll' | 'equipment';
+  readonly contractEquipmentPercent?: number;
+  readonly contractDropShipPercent?: number;
+  readonly contractJumpShipPercent?: number;
+  readonly contractWarShipPercent?: number;
+  readonly contractPayBySaleValue?: boolean;
+  readonly contractPayDiminishing?: boolean;
+  readonly contractPayWithoutInfantry?: boolean;
+  readonly battleLossPaysSaleValue?: boolean;
+  readonly standingChangesHousing?: boolean;
+  readonly standingChangesUnitMarket?: boolean;
+  readonly standingChangesContractPay?: boolean;
   readonly damagedEquipmentMultiplier: number;
 
   readonly allowPilotCapture: boolean;

@@ -3,41 +3,10 @@
  * (e7adc2c6f campaignOptions/CampaignOption.java, lines in the comments)
  * unless it says otherwise.
  */
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
 import { defaults, OptionGroupId } from './campaignOptionMeta';
-
-type Limits = Pick<ICampaignOptionMeta, 'min' | 'max' | 'step'>;
-
-const number = (
-  key: keyof ICampaignOptions,
-  label: string,
-  description: string,
-  limits: Limits,
-): ICampaignOptionMeta => ({
-  key,
-  group: OptionGroupId.Financial,
-  label,
-  description,
-  type: 'number',
-  ...limits,
-  defaultValue: defaults[key],
-});
-
-const toggle = (
-  key: keyof ICampaignOptions,
-  label: string,
-  description: string,
-): ICampaignOptionMeta => ({
-  key,
-  group: OptionGroupId.Financial,
-  label,
-  description,
-  type: 'boolean',
-  defaultValue: defaults[key],
-});
+import { byKey, type Limits, number, toggle } from './optionMetaBuilders';
 
 const TIMES: Limits = { min: 0, max: 100, step: 0.1 };
 const SHARE: Limits = { min: 0, max: 10, step: 0.01 };
@@ -282,5 +251,4 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
   ),
 ];
 
-export const ECONOMY_OPTIONS: Record<string, ICampaignOptionMeta> =
-  Object.fromEntries(ECONOMY.map((one) => [one.key, one]));
+export const ECONOMY_OPTIONS = byKey(ECONOMY);

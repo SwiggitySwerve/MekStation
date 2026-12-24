@@ -47,7 +47,12 @@ function searched(
   const start: ICampaign = {
     ...base,
     currentDate: DAY,
-    options: { ...base.options, useAcquisitionSystem: true, maxAcquisitions },
+    options: {
+      ...base.options,
+      useAcquisitionSystem: true,
+      partSearchSkill: 'nobody' as const,
+      maxAcquisitions,
+    },
     shoppingList: { items: [order('a'), order('b'), order('c')] },
   };
   const first = step.process(start, DAY, () => 0.99);

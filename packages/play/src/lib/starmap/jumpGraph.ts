@@ -18,6 +18,37 @@ function rechargeHours(star: StarMapStar, hasStation: boolean): number {
   return Math.ceil(hasStation ? Math.min(176, solar) : solar);
 }
 
+/**
+ * Kilometres from a star to its jump point, ten to a spectral class from B0 to
+ * M9 (MekHQ e7adc2c6f StarUtil.java:146-162). Class O has none: it is endless.
+ */
+// prettier-ignore
+const JUMP_POINT_KM = [
+  347840509855, 282065439915, 229404075188, 187117766777, 153063985045,
+  125563499718, 103287722257, 85198295036, 70467069133, 58438309136,
+  48590182199, 40506291619, 33853487850, 28364525294, 23824470101,
+  20060019532, 16931086050, 14324152109, 12147004515, 10324556364,
+  8795520975, 7509758447, 6426154651, 5510915132, 4736208289,
+  4079054583, 3520442982, 3044611112, 2638462416, 2291092549,
+  1993403717, 1737789950, 1517879732, 1328325100, 1164628460,
+  1023000099, 900240718, 793644393, 700918272, 620115976,
+  549582283, 487907078, 433886958, 386493164, 344844735,
+  308186014, 275867748, 247331200, 222094749, 199742590,
+  179915179, 162301133, 146630374, 132668292, 120210786,
+  109080037, 99120895, 90197803, 82192147, 75000000,
+];
+const STANDARD_GRAVITY = 9.80665;
+
+/**
+ * Days from orbit to the jump point at 1 g, turning over half way (MekHQ
+ * Planet.java:823-826). The map has no orbit radius, so only the star's
+ * distance counts (Planet.java:829-836 adds the orbit, about 1% near a G star).
+ */
+function daysFromStar(star: StarMapStar): number {
+  const km = JUMP_POINT_KM[star - 10] ?? Infinity;
+  return Math.sqrt((km * 1000) / STANDARD_GRAVITY) / 43_200;
+}
+
 export interface IRouteStop {
   /** Absent at an empty point between systems. */
   readonly systemId?: string;
@@ -33,6 +64,8 @@ export interface IRechargeStop extends IRouteStop {
 }
 
 export interface IJumpGraph {
+  /** Days from the system's planet to its jump point at 1 g. */
+  daysToJumpPoint(id: string): number | undefined;
   /**
    * Jumps from `fromId` to `toId` along `routeBetween`; undefined when there
    * is no way.
@@ -192,6 +225,12 @@ export function createJumpGraph({
   }
 
   return {
+    daysToJumpPoint(id) {
+      const index = indexById.get(id);
+      return index === undefined
+        ? undefined
+        : daysFromStar(itemAt(stars, index));
+    },
     jumpsBetween(fromId, toId, rangeLy, date) {
       const to = indexById.get(toId);
       const jumps =

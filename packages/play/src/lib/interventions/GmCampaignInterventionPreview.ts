@@ -179,6 +179,7 @@ function buildRepairTicketEffect(
       unitState,
       state.unitMaxStates?.[ticketAfter.unitId],
       state.currentDate.toISOString(),
+      state.options?.compatibleAmmunition,
     );
     if (completion.kind === 'blocked') {
       return failure(

@@ -234,9 +234,9 @@ export async function readUnitDesign(
 }
 
 /**
- * A saved entry given the price, 'Mech engine part or crew trade it lacks, else
- * null. Limits and a saved price are kept; a saved custom version is read at
- * that version.
+ * A saved entry given the price, upkeep facts, 'Mech engine part or crew trade
+ * it lacks, else null. Limits and a saved price are kept; a saved custom version
+ * is read at that version.
  */
 async function withMissingFacts(
   unit: IMaxStateRosterUnit,
@@ -246,16 +246,25 @@ async function withMissingFacts(
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
-  const priced = saved && (saved.enginePart || !mech);
+  const priced = saved?.upkeep && (saved.enginePart || !mech);
   if (!unitRef || (priced && limits.crewRole)) return null;
   try {
     const { newPrice, crewRole } = designFacts(
       await readUnitDesign({ unitRef, sourceVersion }, readCustom),
     );
-    const enginePart = newPrice?.enginePart;
-    const price = saved
-      ? !priced && enginePart && { ...saved, enginePart }
-      : newPrice;
+    const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
+      newPrice ?? {};
+    // Nothing new to add when neither can be read from the design.
+    const same = enginePart === saved?.enginePart && upkeep === saved?.upkeep;
+    const price = !saved
+      ? newPrice
+      : same || priced
+        ? undefined
+        : {
+            ...saved,
+            ...(enginePart && { enginePart }),
+            ...(upkeep && { upkeep }),
+          };
     const trade = limits.crewRole ? undefined : crewRole;
     return price || trade
       ? {
@@ -401,7 +410,9 @@ async function nextAssignedLimits(
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&
-      next.newPrice?.enginePart === limits.newPrice?.enginePart
+      next.newPrice?.enginePart === limits.newPrice?.enginePart &&
+      // A price saved without the facts of upkeep takes them on this load.
+      !next.newPrice?.upkeep === !limits.newPrice?.upkeep
       ? KEEP
       : next;
   }

@@ -283,11 +283,16 @@ export function selectUnitReadiness({
     });
   }
 
+  // "Launch is allowed" is untrue while anything blocks the unit.
+  const blocked = reasons.some(({ severity }) => severity === 'blocker');
+  const shown = blocked
+    ? reasons.filter(({ code }) => code !== 'unit_damaged')
+    : reasons;
   return {
     unit: readiness === unit.readiness ? unit : { ...unit, readiness },
     readiness,
-    status: readinessStatusFromReasons(reasons),
-    reasons,
+    status: readinessStatusFromReasons(shown),
+    reasons: shown,
     repairTicketCount: repairTickets.length,
     blockingRepairTicketCount: blockingRepairTickets.length,
   };

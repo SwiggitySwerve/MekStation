@@ -20,8 +20,7 @@ import { partIdFor } from '../partIdentity';
 import {
   consumeRequiredParts,
   countParts,
-  exactNeedsFirst,
-  takeFromCounts,
+  coverNeeds,
 } from '../partsInventory';
 import { partsNeeded } from '../repair/partsNeeded';
 import { orderedPartPrice } from '../repair/supplyPrice';
@@ -39,10 +38,11 @@ export interface IStoredPart {
 export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
   // What is left of each part once the open repairs have taken theirs.
   const left = new Map(countParts(campaign.partsInventory));
-  for (const { partId, quantity } of exactNeedsFirst(
+  coverNeeds(
+    left,
     partsNeeded(campaign.repairQueue, [], undefined),
-  ))
-    takeFromCounts(left, partId, quantity);
+    campaign.options.compatibleAmmunition,
+  );
   const names = new Map(
     (campaign.partsInventory ?? []).map((lot) => [
       partIdFor(lot.partId),
@@ -55,7 +55,8 @@ export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
       partId,
       partName: names.get(partId) ?? partId,
       inStores,
-      forSale: left.get(partId) ?? 0,
+      // A conversion can leave more rounds under a part than stores hold.
+      forSale: Math.min(inStores, left.get(partId) ?? 0),
     }))
     .sort((a, b) => a.partName.localeCompare(b.partName));
 }

@@ -1,20 +1,20 @@
 /**
  * Salary Service - Role-based salary calculation for campaign personnel
  *
- * Provides salary lookup tables and calculation functions:
- * - BASE_MONTHLY_SALARY: Monthly base salary by role (10 canonical roles)
- * - XP_SALARY_MULTIPLIER: Salary multiplier by experience level
+ * Provides salary calculation:
+ * - salaryRoles.ts: monthly base salary by role
+ * - XP_SALARY_MULTIPLIER: Salary multiplier by earned experience points
  * - SPECIAL_MULTIPLIERS: Special case multipliers
  * - calculatePersonSalary: Calculate individual salary from roster entry + vault pilot
  * - calculateTotalMonthlySalary: Calculate total monthly salary for all campaign personnel
  *
  * Salary formula (a second job counts only with payForSecondaryRole):
- *   (baseSalary + secondJobBaseSalary × 0.5) × xpMultiplier × rankMultiplier
- *   × salaryMultiplier
+ *   (baseSalary × experience + secondJobBaseSalary × 0.5 × experience)
+ *   × rankMultiplier × salaryMultiplier
  *
  * NPC domain matrix (finance = PROCESS): NPC roster entries (pilot === null) still
- * incur salary costs — NPCs cost money regardless of vault pilot presence. XP level
- * defaults to 0 for NPCs (no vault XP record available).
+ * incur salary costs — NPCs cost money regardless of vault pilot presence. Under
+ * the 'earned' rule an NPC's points are those earned in this campaign.
  *
  * @module lib/finances/salaryService
  */
@@ -24,12 +24,24 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { experienceRank } from '@/lib/campaign/personnel/supportSkills';
+import {
+  isCombatRole,
+  isSupportRole,
+} from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
 import { getRankPayMultiplier } from '../campaign/ranks/rankPay';
 import { campaignRankSystem } from '../campaign/ranks/rankSystems';
 import { DEFAULT_DAILY_SALARY } from './FinanceService';
+import { getBaseSalaryForRole, type RoleSalaries } from './salaryRoles';
+
+export {
+  BASE_MONTHLY_SALARY,
+  getBaseSalaryForRole,
+  PAY_ROLE_OF,
+  ROLE_SALARY_MAPPING,
+} from './salaryRoles';
 
 // =============================================================================
 // Experience Level Types
@@ -57,99 +69,6 @@ export type ExperienceLevel =
 // =============================================================================
 // Salary Lookup Tables
 // =============================================================================
-
-/** The base monthly salary of a role that has no entry of its own. */
-const UNASSIGNED_MONTHLY_SALARY = 400;
-
-/**
- * Base monthly salary in C-bills for each canonical campaign role.
- *
- * Maps the 10 core CampaignPersonnelRole values used in salary calculation.
- * Roles not in this table (e.g., LAM_PILOT, VESSEL_CREW) are mapped
- * to their closest canonical role via ROLE_SALARY_MAPPING.
- */
-export const BASE_MONTHLY_SALARY: Record<string, number> = {
-  [CampaignPersonnelRole.PILOT]: 1500,
-  [CampaignPersonnelRole.AEROSPACE_PILOT]: 1800,
-  [CampaignPersonnelRole.VEHICLE_DRIVER]: 1200,
-  [CampaignPersonnelRole.TECH]: 1000,
-  [CampaignPersonnelRole.DOCTOR]: 2000,
-  [CampaignPersonnelRole.ADMIN]: 800,
-  [CampaignPersonnelRole.MEDIC]: 900,
-  [CampaignPersonnelRole.SUPPORT]: 600,
-  [CampaignPersonnelRole.SOLDIER]: 1000,
-  [CampaignPersonnelRole.UNASSIGNED]: UNASSIGNED_MONTHLY_SALARY,
-};
-
-/**
- * Maps all CampaignPersonnelRole values to one of the 10 canonical salary roles.
- * Roles already in BASE_MONTHLY_SALARY map to themselves.
- */
-export const ROLE_SALARY_MAPPING: Record<
-  CampaignPersonnelRole,
-  CampaignPersonnelRole
-> = {
-  // Combat roles → closest canonical
-  [CampaignPersonnelRole.PILOT]: CampaignPersonnelRole.PILOT,
-  [CampaignPersonnelRole.LAM_PILOT]: CampaignPersonnelRole.AEROSPACE_PILOT,
-  [CampaignPersonnelRole.AEROSPACE_PILOT]:
-    CampaignPersonnelRole.AEROSPACE_PILOT,
-  [CampaignPersonnelRole.VEHICLE_DRIVER]: CampaignPersonnelRole.VEHICLE_DRIVER,
-  [CampaignPersonnelRole.VEHICLE_CREW_NAVAL]:
-    CampaignPersonnelRole.VEHICLE_DRIVER,
-  [CampaignPersonnelRole.VEHICLE_CREW_VTOL]:
-    CampaignPersonnelRole.VEHICLE_DRIVER,
-  [CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT]:
-    CampaignPersonnelRole.AEROSPACE_PILOT,
-  [CampaignPersonnelRole.PROTOMEK_PILOT]: CampaignPersonnelRole.PILOT,
-  [CampaignPersonnelRole.BATTLE_ARMOUR]: CampaignPersonnelRole.SOLDIER,
-  [CampaignPersonnelRole.SOLDIER]: CampaignPersonnelRole.SOLDIER,
-  [CampaignPersonnelRole.VESSEL_PILOT]: CampaignPersonnelRole.AEROSPACE_PILOT,
-  [CampaignPersonnelRole.VESSEL_GUNNER]: CampaignPersonnelRole.SOLDIER,
-  [CampaignPersonnelRole.VESSEL_CREW]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.VESSEL_NAVIGATOR]:
-    CampaignPersonnelRole.AEROSPACE_PILOT,
-
-  // Support roles → closest canonical
-  [CampaignPersonnelRole.TECH]: CampaignPersonnelRole.TECH,
-  [CampaignPersonnelRole.MEK_TECH]: CampaignPersonnelRole.TECH,
-  [CampaignPersonnelRole.MECHANIC]: CampaignPersonnelRole.TECH,
-  [CampaignPersonnelRole.AERO_TEK]: CampaignPersonnelRole.TECH,
-  [CampaignPersonnelRole.BA_TECH]: CampaignPersonnelRole.TECH,
-  [CampaignPersonnelRole.ASTECH]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.DOCTOR]: CampaignPersonnelRole.DOCTOR,
-  [CampaignPersonnelRole.MEDIC]: CampaignPersonnelRole.MEDIC,
-  [CampaignPersonnelRole.ADMIN_COMMAND]: CampaignPersonnelRole.ADMIN,
-  [CampaignPersonnelRole.ADMIN_LOGISTICS]: CampaignPersonnelRole.ADMIN,
-  [CampaignPersonnelRole.ADMIN_TRANSPORT]: CampaignPersonnelRole.ADMIN,
-  [CampaignPersonnelRole.ADMIN_HR]: CampaignPersonnelRole.ADMIN,
-
-  // Civilian roles → SUPPORT or UNASSIGNED
-  [CampaignPersonnelRole.DEPENDENT]: CampaignPersonnelRole.UNASSIGNED,
-  [CampaignPersonnelRole.CIVILIAN_OTHER]: CampaignPersonnelRole.UNASSIGNED,
-  [CampaignPersonnelRole.MERCHANT]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.TEACHER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.LAWYER]: CampaignPersonnelRole.ADMIN,
-  [CampaignPersonnelRole.MUSICIAN]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.CHEF]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.BARTENDER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.FIREFIGHTER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.FARMER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.MINER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.FACTORY_WORKER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.COURIER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.GAMBLER]: CampaignPersonnelRole.UNASSIGNED,
-  [CampaignPersonnelRole.HISTORIAN]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.PAINTER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.RELIGIOUS_LEADER]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.PSYCHOLOGIST]: CampaignPersonnelRole.DOCTOR,
-  [CampaignPersonnelRole.NOBLE]: CampaignPersonnelRole.ADMIN,
-
-  // Legacy roles
-  [CampaignPersonnelRole.ADMIN]: CampaignPersonnelRole.ADMIN,
-  [CampaignPersonnelRole.SUPPORT]: CampaignPersonnelRole.SUPPORT,
-  [CampaignPersonnelRole.UNASSIGNED]: CampaignPersonnelRole.UNASSIGNED,
-};
 
 /**
  * Salary multiplier by experience level.
@@ -235,7 +154,17 @@ export function getExperienceLevel(
  * Options that affect salary calculation.
  * Extracted from ICampaignOptions plus salary-specific options.
  */
-export interface SalaryOptions {
+export interface SalaryOptions
+  extends
+    RoleSalaries,
+    Pick<
+      ICampaignOptions,
+      | 'salaryExperienceRule'
+      | 'salaryGreenMultiplier'
+      | 'salaryRegularMultiplier'
+      | 'salaryVeteranMultiplier'
+      | 'salaryEliteMultiplier'
+    > {
   /** Global salary multiplier (from ICampaignOptions.salaryMultiplier) */
   readonly salaryMultiplier: number;
   /** Whether to pay for secondary roles */
@@ -249,6 +178,7 @@ export function createSalaryOptions(
   campaignOptions: ICampaignOptions,
 ): SalaryOptions {
   return {
+    ...campaignOptions,
     salaryMultiplier: campaignOptions.salaryMultiplier,
     payForSecondaryRole: campaignOptions.payForSecondaryRole ?? true,
     rankSystemCode: campaignOptions.rankSystemCode,
@@ -260,26 +190,28 @@ export function createSalaryOptions(
 // =============================================================================
 
 /**
- * Gets the base monthly salary for a role, mapping through ROLE_SALARY_MAPPING.
- *
- * @param role - The campaign personnel role
- * @returns Base monthly salary in C-bills
+ * The multiplier of a skill level, Green 1 to Elite 4; MekHQ's numbers where
+ * the campaign sets none (CampaignOptions.java:138-141, e7adc2c).
  */
-export function getBaseSalaryForRole(role: CampaignPersonnelRole): number {
-  const canonicalRole =
-    ROLE_SALARY_MAPPING[role] ?? CampaignPersonnelRole.UNASSIGNED;
-  return BASE_MONTHLY_SALARY[canonicalRole] ?? UNASSIGNED_MONTHLY_SALARY;
+function skillMultiplier(rank: number, options: SalaryOptions): number {
+  if (rank >= 4) return options.salaryEliteMultiplier ?? 3.2;
+  if (rank === 3) return options.salaryVeteranMultiplier ?? 1.6;
+  if (rank === 2) return options.salaryRegularMultiplier ?? 1;
+  return options.salaryGreenMultiplier ?? 0.6;
 }
 
 /**
  * Calculates the monthly salary for a single roster entry.
  *
  * Formula:
- *   (baseSalary + second job) × xpMultiplier × rankMultiplier × salaryMultiplier
+ *   (base + second job) × rankMultiplier × salaryMultiplier
  *   A second job adds half its base salary: MekHQ Person.getSalary (e7adc2c).
+ *   With salaryExperienceRule 'skill' the base is multiplied by the level of
+ *   the person's skills and the second job by Green, the level a second job is
+ *   worked at here. Otherwise both take the multiplier of the points earned.
  *
  * NPC domain matrix (finance = PROCESS): NPC entries (pilot === null) still
- * incur salary costs. XP defaults to 0 when no vault pilot is present.
+ * incur salary costs.
  *
  * @param entry - The roster entry (provides primaryRole and employment context)
  * @param pilot - The vault pilot for XP lookup, or null for NPC entries
@@ -302,18 +234,22 @@ export function calculatePersonSalary(
 ): Money {
   const secondJob =
     entry.secondaryRole && options.payForSecondaryRole
-      ? getBaseSalaryForRole(entry.secondaryRole) *
+      ? getBaseSalaryForRole(entry.secondaryRole, options) *
         SPECIAL_MULTIPLIERS.secondaryRoleRatio
       : 0;
-  const baseSalary = getBaseSalaryForRole(entry.primaryRole) + secondJob;
-  const xpLevel = getExperienceLevel(entry, pilot);
-  const xpMult = XP_SALARY_MULTIPLIER[xpLevel] ?? 1.0;
+  const baseSalary = getBaseSalaryForRole(entry.primaryRole, options);
+  const experienced =
+    options.salaryExperienceRule === 'skill'
+      ? baseSalary * skillMultiplier(experienceRank(entry, pilot), options) +
+        secondJob * skillMultiplier(1, options)
+      : (baseSalary + secondJob) *
+        XP_SALARY_MULTIPLIER[getExperienceLevel(entry, pilot)];
   const rankMult = getRankPayMultiplier(
     entry,
     campaignRankSystem(options.rankSystemCode),
   );
 
-  const salary = baseSalary * xpMult * rankMult * options.salaryMultiplier;
+  const salary = experienced * rankMult * options.salaryMultiplier;
 
   return new Money(salary);
 }
@@ -366,40 +302,6 @@ export interface SalaryBreakdown {
 export function isEligibleForSalary(entry: ICampaignRosterEntry): boolean {
   return isRosterPilotPaid(entry);
 }
-
-/** Combat role set for categorization */
-const COMBAT_ROLES = new Set<CampaignPersonnelRole>([
-  CampaignPersonnelRole.PILOT,
-  CampaignPersonnelRole.LAM_PILOT,
-  CampaignPersonnelRole.AEROSPACE_PILOT,
-  CampaignPersonnelRole.VEHICLE_DRIVER,
-  CampaignPersonnelRole.VEHICLE_CREW_NAVAL,
-  CampaignPersonnelRole.VEHICLE_CREW_VTOL,
-  CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
-  CampaignPersonnelRole.PROTOMEK_PILOT,
-  CampaignPersonnelRole.BATTLE_ARMOUR,
-  CampaignPersonnelRole.SOLDIER,
-  CampaignPersonnelRole.VESSEL_PILOT,
-  CampaignPersonnelRole.VESSEL_GUNNER,
-  CampaignPersonnelRole.VESSEL_CREW,
-  CampaignPersonnelRole.VESSEL_NAVIGATOR,
-]);
-
-/** Support role set for categorization */
-const SUPPORT_ROLES = new Set<CampaignPersonnelRole>([
-  CampaignPersonnelRole.TECH,
-  CampaignPersonnelRole.MEK_TECH,
-  CampaignPersonnelRole.MECHANIC,
-  CampaignPersonnelRole.AERO_TEK,
-  CampaignPersonnelRole.BA_TECH,
-  CampaignPersonnelRole.ASTECH,
-  CampaignPersonnelRole.DOCTOR,
-  CampaignPersonnelRole.MEDIC,
-  CampaignPersonnelRole.ADMIN_COMMAND,
-  CampaignPersonnelRole.ADMIN_LOGISTICS,
-  CampaignPersonnelRole.ADMIN_TRANSPORT,
-  CampaignPersonnelRole.ADMIN_HR,
-]);
 
 /**
  * Calculates the total monthly salary for all eligible campaign personnel.
@@ -460,9 +362,9 @@ export function calculateTotalMonthlySalary(
     personnelCount++;
 
     // Categorize by role
-    if (COMBAT_ROLES.has(entry.primaryRole)) {
+    if (isCombatRole(entry.primaryRole)) {
       combatSalaries = combatSalaries.add(salary);
-    } else if (SUPPORT_ROLES.has(entry.primaryRole)) {
+    } else if (isSupportRole(entry.primaryRole)) {
       supportSalaries = supportSalaries.add(salary);
     } else {
       civilianSalaries = civilianSalaries.add(salary);

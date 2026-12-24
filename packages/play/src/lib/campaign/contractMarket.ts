@@ -33,6 +33,11 @@ import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
 
 import {
+  type IContractCrew,
+  monthlyContractBase,
+  NO_CREW,
+} from './contracts/contractBase';
+import {
   calculateContractLength,
   contractLengthToDays,
 } from './contracts/contractLength';
@@ -213,6 +218,7 @@ export function generateContracts(
  * @param factionStandingMod - Added to every offer's clause rolls (default 0),
  * on top of what each employer's own standing adds
  * @param random - Random function for testability
+ * @param crew - The paid people, for a campaign whose pay rests on them
  * @returns Array of generated contracts with AtB types and clauses
  */
 export function generateAtBContracts(
@@ -222,8 +228,11 @@ export function generateAtBContracts(
   factionStandingMod: number = 0,
   random: RandomFn = defaultRandom,
   idForOffer: (index: number) => string = generateContractId,
+  crew: IContractCrew = NO_CREW,
 ): IContract[] {
   const contracts: IContract[] = [];
+  // Undefined keeps the monthly rate of the kind of work.
+  const monthly = monthlyContractBase(campaign, crew);
 
   for (let i = 0; i < count; i++) {
     const atbType = selectAtBContractType(random);
@@ -240,9 +249,11 @@ export function generateAtBContracts(
     const lengthMonths = calculateContractLength(atbType, random);
     const durationDays = contractLengthToDays(lengthMonths);
 
-    const basePayment = calculateAtBBasePayment(atbType, durationDays).multiply(
-      getContractPayMultiplier(campaign, employer),
-    );
+    const basePayment = (
+      monthly === undefined
+        ? calculateAtBBasePayment(atbType, durationDays)
+        : new Money(Math.round((monthly * durationDays) / 30))
+    ).multiply(getContractPayMultiplier(campaign, employer));
     const rolled = rollContractTerms(
       atbType,
       basePayment,

@@ -17,6 +17,7 @@ import { partIdFor } from '@/lib/campaign/partIdentity';
 import {
   countFitting,
   countParts,
+  coverNeeds,
   exactNeedsFirst,
   takeFromCounts,
 } from '@/lib/campaign/partsInventory';
@@ -208,12 +209,24 @@ function stockFor(
   }
   const onHand = new Map(countParts(campaign.partsInventory));
   const needs = [...needed].map(([partId, need]) => ({ partId, ...need }));
-  return exactNeedsFirst(needs).map(({ partId, kind, quantity }) => {
-    // Two ticket names can mean one part; its stock is used once.
-    const stocked = partIdFor(partId);
-    const available = countFitting(onHand, stocked);
-    const buy = takeFromCounts(onHand, stocked, quantity);
+  const compatibleAmmo = campaign.options.compatibleAmmunition ?? false;
+  // Two ticket names can mean one part; its stock is used once.
+  const wanted = exactNeedsFirst(needs).map((need) => ({
+    ...need,
+    stocked: partIdFor(need.partId),
+  }));
+  const short = coverNeeds(
+    new Map(onHand),
+    wanted.map(({ stocked, quantity }) => ({ partId: stocked, quantity })),
+    compatibleAmmo,
+  );
+  return wanted.map(({ partId, stocked, kind, quantity }, index) => {
+    const buy = short[index] ?? 0;
     const use = quantity - buy;
+    // Compatible ammunition on hand counts as available to the bin.
+    const exact = countFitting(onHand, stocked);
+    const available = compatibleAmmo ? Math.max(exact, use) : exact;
+    takeFromCounts(onHand, stocked, quantity);
     const cost = supplyPrice(campaign.options, kind, partId, buy, design);
     return { partId, available, use, buy, cost };
   });

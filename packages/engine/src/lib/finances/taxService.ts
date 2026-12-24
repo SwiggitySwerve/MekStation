@@ -204,6 +204,8 @@ export function calculateMonthlyOverhead(
  * incur food/housing costs at the enlisted tier unless they hold ADMIN_COMMAND.
  *
  * @param rosterEntries - The campaign roster entries
+ * @param standingMultiplier - What standing on the planet multiplies the bill
+ *   by, food included (MekHQ e7adc2c6f Accountant.java:609)
  * @returns Total food and housing cost as Money
  *
  * @example
@@ -212,6 +214,7 @@ export function calculateMonthlyOverhead(
  */
 export function calculateFoodAndHousing(
   rosterEntries: readonly ICampaignRosterEntry[],
+  standingMultiplier = 1,
 ): Money {
   let total = 0;
 
@@ -221,12 +224,8 @@ export function calculateFoodAndHousing(
     }
 
     // Determine cost tier: officer or enlisted (no prisoner tier — no POW status)
-    if (isOfficer(entry)) {
-      total += FOOD_AND_HOUSING_COSTS.officer;
-    } else {
-      total += FOOD_AND_HOUSING_COSTS.enlisted;
-    }
+    total += FOOD_AND_HOUSING_COSTS[isOfficer(entry) ? 'officer' : 'enlisted'];
   }
 
-  return new Money(total);
+  return new Money(total * standingMultiplier);
 }

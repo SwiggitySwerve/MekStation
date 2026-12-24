@@ -58,4 +58,32 @@ describe('design movement in the limits', () => {
       expect((await load(bound)).size).toBe(0);
     },
   );
+
+  it('fills the facts of upkeep on a load of a price saved without them', async () => {
+    const unit = {
+      unitId: 'unit-1',
+      unitRef: formatUnitReference(scorpion.id, 'vehicles'),
+      unitSource: 'canonical',
+    };
+    const load = async (existing: IUnitMaxState) =>
+      (
+        await reconcileAssignedUnitMaxStates(
+          [unit],
+          { 'unit-1': existing },
+          async () => ({
+            kind: 'bound',
+            unitSource: 'canonical',
+            digest: 'digest-1',
+            design: scorpion as never,
+          }),
+        )
+      ).get('unit-1');
+    const saved = (await load(limitsOf(scorpion)))!;
+    expect(saved.newPrice?.upkeep?.tons).toBe(25);
+    const { upkeep, ...older } = saved.newPrice!;
+    expect(
+      (await load({ ...saved, newPrice: older }))?.newPrice?.upkeep,
+    ).toEqual(upkeep);
+    expect(await load(saved)).toBeUndefined();
+  });
 });

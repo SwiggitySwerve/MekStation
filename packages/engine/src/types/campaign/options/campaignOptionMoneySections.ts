@@ -13,6 +13,8 @@ import type {
 } from './workingOption';
 
 import * as on from './campaignOptionConditions';
+import { PAY_ROLES } from './payRoles';
+import { PLANET_RATINGS } from './planetRatings';
 import { LEGACY_QUALITY_PRICE, type UsedPriceQuality } from './usedPrices';
 
 const UNITS: readonly OptionSubject[] = ['units'];
@@ -146,8 +148,47 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
           { value: 'month', label: 'Months' },
         ],
       },
+      {
+        key: 'partSearchSkill',
+        // An older save rolls at fixed odds, whoever is hired.
+        whenAbsent: 'nobody',
+        about: PARTS,
+        ...on.searches,
+        choices: [
+          { value: 'anyTech', label: 'Technicians' },
+          { value: 'administration', label: 'Administrators' },
+          { value: 'negotiation', label: 'Negotiators' },
+          { value: 'nobody', label: 'Nobody, At Fixed Odds' },
+        ],
+      },
+      {
+        key: 'partSearchPeople',
+        about: PARTS,
+        ...on.someoneSearches,
+        choices: [
+          { value: 'support', label: 'Support Staff' },
+          { value: 'everyone', label: 'Everyone With The Skill' },
+          { value: 'administrators', label: 'Only Administrators' },
+        ],
+      },
       { key: 'maxAcquisitions', about: PARTS, ...on.searches },
+      { key: 'partSearchWaitDays', about: PARTS, ...on.searches },
+      { key: 'holdDeliveriesInTransit', about: BOTH },
+      { key: 'compatibleAmmunition', about: PARTS },
       { key: 'planetAffectsParts', about: PARTS, ...on.searches },
+      {
+        key: 'partSearchJumps',
+        whenAbsent: 0,
+        about: PARTS,
+        ...on.planetCounts,
+      },
+      {
+        key: 'noClanTradeWithOthers',
+        whenAbsent: false,
+        about: CLAN_PARTS,
+        ...on.planetCounts,
+      },
+      { key: 'reportEveryPlanetSearched', about: PARTS, ...on.planetCounts },
       { key: 'clanPartsPenalty', about: CLAN_PARTS, ...on.planetCounts },
       {
         key: 'noClanPartsFromInnerSphere',
@@ -176,6 +217,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         })),
       },
       { key: 'limitByYear', about: PARTS, ...on.searches },
+      { key: 'noExtinctParts', about: PARTS, ...on.searches },
       {
         key: 'allowClanEquipment',
         about: ['clan', 'equipment', 'units'],
@@ -189,6 +231,14 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
     ],
   },
   {
+    title: 'Planet Ratings',
+    options: PLANET_RATINGS.map(({ id }) => ({
+      key: `partSearch${id}` as const,
+      about: PARTS,
+      ...on.planetCounts,
+    })),
+  },
+  {
     title: 'Unit Market',
     options: [
       {
@@ -200,7 +250,14 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ],
       },
       { key: 'unitMarketRarityModifier', about: UNITS, ...on.unitsOffered },
+      { key: 'randomUnitQuality', about: UNITS, ...on.unitsOffered },
       { key: 'payForUnits', about: UNITS, ...on.unitsOffered },
+      {
+        key: 'reportMarketRestock',
+        whenAbsent: false,
+        about: UNITS,
+        ...on.unitsOffered,
+      },
       {
         key: 'instantUnitMarketDelivery',
         whenAbsent: true,
@@ -238,11 +295,21 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         about: UNITS,
         ...on.maintained,
       },
+      {
+        key: 'techniciansMaintainInfantry',
+        whenAbsent: true,
+        about: UNITS,
+      },
       { key: 'maintenanceOnContract', about: UNITS },
       { key: 'maintenanceOffContract', about: UNITS },
       { key: 'maintenanceInTransit', about: UNITS },
       { key: 'checkMaintenance', about: UNITS },
       { key: 'maintenanceCycleDays', about: UNITS, ...on.checked },
+      { key: 'maintenanceCheckModifier', about: UNITS, ...on.checked },
+      { key: 'maintenanceByQuality', about: UNITS, ...on.checked },
+      { key: 'gentleMaintenanceDamage', about: UNITS, ...on.checked },
+      { key: 'logMaintenance', about: UNITS, ...on.checked },
+      { key: 'qualityNamesReversed', about: UNITS },
     ],
   },
   {
@@ -254,6 +321,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       { key: 'payForSecondaryRole', ...on.paidByRole },
       { key: 'overheadPercent', ...on.overheads },
       { key: 'useFoodAndHousing', ...on.paidByRole },
+      { key: 'standingChangesHousing', whenAbsent: false, ...on.housed },
       { key: 'useTaxes', ...on.paidByRole },
       { key: 'taxRate', ...on.taxed },
       {
@@ -265,12 +333,52 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
           { value: 'annually', label: 'Yearly' },
         ],
       },
+      { key: 'peacetimeCosts' },
+      { key: 'peacetimeCostsShown', ...on.runningCosts },
+      { key: 'runningCostsByTechnology', ...on.runningCosts },
       { key: 'payForRecruitment' },
+      {
+        key: 'hirePriceRule',
+        whenAbsent: 'table',
+        ...on.paidHires,
+        choices: [
+          { value: 'salary', label: 'Two Monthly Salaries' },
+          { value: 'training', label: 'Training' },
+          { value: 'table', label: 'Fixed Prices' },
+        ],
+      },
+      { key: 'hireTrainingMultiplier', ...on.hiredByTraining },
+      { key: 'trainingCostsMoney' },
+      { key: 'trainingCostMultiplier', ...on.paidTraining },
       { key: 'payForTransport' },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', ...on.lends },
       { key: 'useShareSystem', whenAbsent: false },
       { key: 'sharesPercent', ...on.shares },
+      { key: 'sharesForAll', ...on.shares },
+    ],
+  },
+  {
+    title: 'Base Salaries',
+    options: [
+      ...PAY_ROLES.map(({ id, before }) => ({
+        key: `baseSalary${id}` as const,
+        whenAbsent: before,
+        ...on.paidByRole,
+      })),
+      {
+        key: 'salaryExperienceRule',
+        whenAbsent: 'earned',
+        ...on.paidByRole,
+        choices: [
+          { value: 'skill', label: 'Skill' },
+          { value: 'earned', label: 'Experience Points Earned' },
+        ],
+      },
+      { key: 'salaryGreenMultiplier', ...on.paidBySkill },
+      { key: 'salaryRegularMultiplier', ...on.paidBySkill },
+      { key: 'salaryVeteranMultiplier', ...on.paidBySkill },
+      { key: 'salaryEliteMultiplier', ...on.paidBySkill },
     ],
   },
 ];

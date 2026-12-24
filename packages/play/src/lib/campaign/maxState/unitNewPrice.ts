@@ -13,6 +13,7 @@ import { logger } from '@/utils/logger';
 
 import { partIdFor } from '../partIdentity';
 import { isStandInPrice, listPrice, supplyKindOf } from '../repair/supplyPrice';
+import { unitUpkeepFacts } from './unitUpkeepFacts';
 
 /** Parts repairs ask for that the critical slots may not spell out. */
 const SYSTEM_PARTS = [
@@ -78,9 +79,11 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     const enginePart = priceGroup.startsWith('mech')
       ? ratedEngineName(design)
       : undefined;
+    const upkeep = unitUpkeepFacts(design);
     return {
       cBills: total,
       ...(enginePart && { enginePart }),
+      ...(upkeep && { upkeep }),
       ...(Object.keys(partPrices).length > 0 && { partPrices }),
       priceGroup,
       ...(typeof techBase === 'string' && { techBase }),

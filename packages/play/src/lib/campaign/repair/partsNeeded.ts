@@ -9,9 +9,8 @@ import { partIdFor } from '../partIdentity';
 import {
   consumeRequiredParts,
   countParts,
-  exactNeedsFirst,
+  coverNeeds,
   hasRequiredParts,
-  takeFromCounts,
 } from '../partsInventory';
 import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -47,11 +46,15 @@ export function partsNeeded(
   orders: IShoppingList | undefined,
   /** Spare parts to hold on top of the open repairs. */
   spares: readonly IPartNeed[] = [],
+  /** The campaign's `compatibleAmmunition` option. */
+  compatibleAmmo = false,
 ): readonly IPartNeed[] {
   const needs = new Map<string, IPartNeed>();
+  const levels = new Map<string, number>();
   for (const spare of spares) {
     const known = needs.get(spare.partId)?.quantity ?? 0;
     needs.set(spare.partId, { ...spare, quantity: known + spare.quantity });
+    levels.set(spare.partId, known + spare.quantity);
   }
   for (const ticket of (queue ?? []).filter(isActiveRepairTicket)) {
     for (const part of ticket.partsRequired) {
@@ -72,14 +75,14 @@ export function partsNeeded(
     const partId = partIdFor(order.partId);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
   }
-  const short = new Map(
-    exactNeedsFirst(Array.from(needs.values())).map((need) => [
-      need.partId,
-      takeFromCounts(covered, need.partId, need.quantity),
-    ]),
+  const wanted = Array.from(needs.values());
+  const short = coverNeeds(
+    covered,
+    wanted.map((need) => ({ ...need, spares: levels.get(need.partId) })),
+    compatibleAmmo,
   );
-  return Array.from(needs.values())
-    .map((need) => ({ ...need, quantity: short.get(need.partId) ?? 0 }))
+  return wanted
+    .map((need, index) => ({ ...need, quantity: short[index] ?? 0 }))
     .filter((need) => need.quantity > 0);
 }
 
@@ -90,14 +93,16 @@ export function partsNeeded(
 export function ticketsFilledFromStores(
   queue: readonly IRepairTicket[] | undefined,
   inventory: IPartsInventory | undefined,
+  compatibleAmmo = false,
 ): ReadonlySet<string> {
   let stock = inventory ?? [];
   const filled = new Set<string>();
   for (const ticket of inWorkOrder(
     (queue ?? []).filter(isActiveRepairTicket),
   )) {
-    if (!hasRequiredParts(stock, ticket.partsRequired)) continue;
-    stock = consumeRequiredParts(stock, ticket.partsRequired);
+    if (!hasRequiredParts(stock, ticket.partsRequired, compatibleAmmo))
+      continue;
+    stock = consumeRequiredParts(stock, ticket.partsRequired, compatibleAmmo);
     filled.add(ticket.ticketId);
   }
   return filled;

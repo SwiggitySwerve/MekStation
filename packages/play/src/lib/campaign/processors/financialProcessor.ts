@@ -6,6 +6,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { makePayment, isLoanPaidOff } from '@/lib/finances/loanService';
+import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
 import {
   calculateTaxes,
@@ -27,6 +28,7 @@ import {
   isFirstOfQuarter,
   isFirstOfYear,
 } from '../dayPipeline';
+import { housingStandingMultiplier } from '../factionStanding/housingStanding';
 
 interface FinancialStepResult {
   readonly events: IDayEvent[];
@@ -151,7 +153,10 @@ function processFoodAndHousing(
     return { events: [], campaign };
   }
 
-  const foodCost = calculateFoodAndHousing(entries);
+  const foodCost = calculateFoodAndHousing(
+    entries,
+    housingStandingMultiplier(campaign, date),
+  );
 
   if (foodCost.isZero()) {
     return { events: [], campaign };
@@ -307,7 +312,9 @@ function processDailyMaintenance(
     return { events: [], campaign };
   }
 
-  const allUnitIds = getAllUnits(rootForce, campaign.forces);
+  const allUnitIds = getAllUnits(rootForce, campaign.forces).filter(
+    (id) => !isSelfMaintained(campaign, id),
+  );
   const unitCount = allUnitIds.length;
   const today = maintenanceToday(campaign, date);
   if (unitCount === 0 || !today.charged) {

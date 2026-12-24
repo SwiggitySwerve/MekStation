@@ -110,33 +110,35 @@ const RECRUITMENT_MODIFIER: Record<
 };
 
 /**
- * Barracks cost multiplier: 0.75 to 3.0
- * Affects daily housing/food costs
+ * Barracks cost multiplier: 0.75 to 3.0 (MekHQ e7adc2c6f
+ * FactionStandingLevel.java, the constructor rows)
+ * Affects monthly food and housing costs
  */
 const BARRACKS_COST_MULTIPLIER: Record<FactionStandingLevel, number> = {
   [FactionStandingLevel.LEVEL_0]: 3.0,
-  [FactionStandingLevel.LEVEL_1]: 2.5,
-  [FactionStandingLevel.LEVEL_2]: 2.0,
+  [FactionStandingLevel.LEVEL_1]: 2.0,
+  [FactionStandingLevel.LEVEL_2]: 1.75,
   [FactionStandingLevel.LEVEL_3]: 1.5,
   [FactionStandingLevel.LEVEL_4]: 1.0,
-  [FactionStandingLevel.LEVEL_5]: 0.9,
+  [FactionStandingLevel.LEVEL_5]: 1.0,
   [FactionStandingLevel.LEVEL_6]: 0.85,
   [FactionStandingLevel.LEVEL_7]: 0.8,
   [FactionStandingLevel.LEVEL_8]: 0.75,
 };
 
 /**
- * Unit market rarity modifier: -2 to +3
+ * Unit market rarity modifier: -3 to +3 (MekHQ e7adc2c6f
+ * FactionStandingLevel.java, the constructor rows)
  * Affects unit availability in market
  */
 const UNIT_MARKET_RARITY_MODIFIER: Record<FactionStandingLevel, number> = {
-  [FactionStandingLevel.LEVEL_0]: -2,
-  [FactionStandingLevel.LEVEL_1]: -1,
+  [FactionStandingLevel.LEVEL_0]: -3,
+  [FactionStandingLevel.LEVEL_1]: -2,
   [FactionStandingLevel.LEVEL_2]: -1,
   [FactionStandingLevel.LEVEL_3]: 0,
   [FactionStandingLevel.LEVEL_4]: 0,
-  [FactionStandingLevel.LEVEL_5]: 1,
-  [FactionStandingLevel.LEVEL_6]: 2,
+  [FactionStandingLevel.LEVEL_5]: 0,
+  [FactionStandingLevel.LEVEL_6]: 1,
   [FactionStandingLevel.LEVEL_7]: 2,
   [FactionStandingLevel.LEVEL_8]: 3,
 };
@@ -258,7 +260,7 @@ export function getBarracksCostMultiplier(level: FactionStandingLevel): number {
 /**
  * Get unit market rarity modifier for a faction standing level
  * @param level The faction standing level
- * @returns Modifier value from -2 to +3
+ * @returns Modifier value from -3 to +3
  */
 export function getUnitMarketRarityModifier(
   level: FactionStandingLevel,

@@ -42,6 +42,8 @@ export interface ICampaignOptionState extends ICampaignOptionField {
   readonly about: readonly OptionSubject[];
   /** What to do first, while the option changes nothing. */
   readonly unavailable?: string;
+  /** The ids of the options that have to be set for that. */
+  readonly waitsFor: readonly string[];
 }
 
 export interface ICampaignOptionSection {
@@ -122,6 +124,7 @@ export function allCampaignOptionSections(
         defaultValue,
         isDefault: field.value === defaultValue,
         about: option.about ?? [],
+        waitsFor: option.waitsFor ?? [],
         unavailable:
           (option.appliesWhen?.(current) ?? true)
             ? undefined

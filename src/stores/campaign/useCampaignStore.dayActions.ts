@@ -5,6 +5,7 @@ import { toast } from '@/components/shared/Toast';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
+import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { refreshesContractMarket } from '@/lib/campaign/processors/marketProcessors';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
@@ -114,7 +115,8 @@ function advanceDayAction(
  * campaign runs the day locally and saves it; a co-op host whose socket is
  * not up then warns that guests may need to refetch once the save committed.
  * Finding parts by the planet the company is on needs the star map first, and
- * so does a contract battle, for its gravity. A campaign opened while the map
+ * so does a contract battle, for its gravity, and a housing bill that
+ * standing changes. A campaign opened while the map
  * or the vault loads is left alone.
  */
 function advanceOneDay(
@@ -136,6 +138,7 @@ function advanceOneDay(
   }
   if (
     (campaign.options.planetAffectsParts ||
+      standingChangesHousingCost(campaign) ||
       mayOfferContractBattle(campaign) ||
       refreshesContractMarket(campaign, campaign.currentDate)) &&
     !isStarMapLoaded()

@@ -192,6 +192,33 @@ describe('the page', () => {
     expect(row('salaryMultiplier')).toBeInTheDocument();
   });
 
+  it('says once what a run of options waits for, and leads there', () => {
+    render(<CampaignOptionsPage />);
+    open('Stock Levels');
+    const line = screen.getByText('Turn on Restock Stores first.');
+    for (const name of ['Stock Of Armor (%)', 'Stock Of Gyros (%)'])
+      expect(
+        screen.getByLabelText(name).getAttribute('aria-describedby'),
+      ).toContain(line.id);
+    // The switch is in Buying Parts, which is closed.
+    expect(row('restockParts')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Go To Restock Stores' }),
+    );
+    expect(screen.getByLabelText('Restock Stores')).toHaveFocus();
+  });
+
+  it('leads to a switch that the search hides', () => {
+    render(<CampaignOptionsPage />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search options' }), {
+      target: { value: 'spare' },
+    });
+    const go = screen.getAllByRole('button', { name: /^Go To / })[0];
+    const label = go.textContent.replace('Go To ', '');
+    fireEvent.click(go);
+    expect(screen.getByLabelText(label)).toHaveFocus();
+  });
+
   it('puts a section on the page only once it is opened', () => {
     render(<CampaignOptionsPage />);
     expect(row('salaryMultiplier')).toBeNull();

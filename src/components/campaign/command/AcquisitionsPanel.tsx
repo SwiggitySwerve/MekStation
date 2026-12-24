@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 
 import type { IOrderablePart } from '@/lib/campaign/acquisition/orderableParts';
+import type { ISearchOdds } from '@/lib/campaign/acquisition/searchOdds';
 import type { IPartNeed } from '@/lib/campaign/repair/partsNeeded';
 import type {
   IAcquisitionRequest,
@@ -48,8 +49,11 @@ interface AcquisitionsPanelProps {
   readonly refundOf: (paid: number) => number;
   /** C-bills the campaign can spend. */
   readonly funds: number;
-  /** What a pending order must roll to be found, where orders are rolled for. */
-  readonly rollNeeded?: (request: IAcquisitionRequest) => number;
+  /**
+   * The best chance of a pending order, where orders are rolled for; a string
+   * says why nobody can look.
+   */
+  readonly odds?: string | ((request: IAcquisitionRequest) => ISearchOdds);
   readonly onAddRequest: (values: AcquisitionFormValues) => void;
   readonly onRemoveRequest: (requestId: string) => void;
   readonly onAdvanceDay: () => void;
@@ -98,14 +102,24 @@ function OrderPrice({
   );
 }
 
+function oddsText({ needed, who, where }: ISearchOdds): string {
+  if (needed > 12)
+    return where
+      ? 'This part cannot be found on any planet in reach.'
+      : 'This part cannot be found on this planet.';
+  const roll = `on a roll of ${Math.max(2, needed)} or more on two dice`;
+  const best = [who, where].filter(Boolean).join(' on ');
+  return best ? `Best chance: ${best}, ${roll}.` : `Found ${roll}.`;
+}
+
 function AcquisitionRequestRow({
   onRemove,
   refundOf,
   request,
-  rollNeeded,
+  odds,
 }: {
   readonly refundOf: (paid: number) => number;
-  readonly rollNeeded?: number;
+  readonly odds?: ISearchOdds;
   readonly request: IAcquisitionRequest;
   readonly onRemove: (requestId: string) => void;
 }): React.ReactElement {
@@ -164,14 +178,12 @@ function AcquisitionRequestRow({
         </>
       }
     >
-      {rollNeeded !== undefined && request.status === 'pending' ? (
+      {odds && request.status === 'pending' ? (
         <p
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`acquisition-roll-${request.id}`}
         >
-          {rollNeeded > 12
-            ? 'This part cannot be found on this planet.'
-            : `Found on a roll of ${Math.max(2, rollNeeded)} or more on two dice.`}
+          {oddsText(odds)}
         </p>
       ) : null}
     </CampaignRow>
@@ -220,7 +232,7 @@ export function AcquisitionsPanel({
   priceOf,
   refundOf,
   repairNeeds = [],
-  rollNeeded,
+  odds,
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
   const [partId, setPartId] = useState('medium-laser');
@@ -454,6 +466,13 @@ export function AcquisitionsPanel({
             The day is being processed.
           </p>
         ) : null}
+        <Notice
+          tone="warning"
+          className="mb-3"
+          data-testid="acquisition-no-searcher"
+        >
+          {typeof odds === 'string' && pending.length > 0 ? odds : null}
+        </Notice>
         <div data-testid="acquisition-request-list">
           {shoppingList.items.length === 0 ? (
             <EmptyState
@@ -468,7 +487,7 @@ export function AcquisitionsPanel({
                   key={request.id}
                   request={request}
                   refundOf={refundOf}
-                  rollNeeded={rollNeeded?.(request)}
+                  odds={typeof odds === 'function' ? odds(request) : undefined}
                   onRemove={onRemoveRequest}
                 />
               ))}

@@ -24,6 +24,8 @@ export interface IWorkingOption {
   ) => CampaignOptionValue | undefined;
   /** What to do first while `appliesWhen` is false, as a sentence. */
   readonly needs?: string;
+  /** The options that sentence names, so the page can lead to them. */
+  readonly waitsFor?: readonly (keyof ICampaignOptions)[];
   /** What the option is about, for the filters of the Options page. */
   readonly about?: readonly OptionSubject[];
   /** One switch inside an option that holds several. */

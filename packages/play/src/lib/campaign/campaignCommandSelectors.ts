@@ -30,6 +30,10 @@ import { DEFAULT_DAILY_SALARY } from '@/lib/campaign/dayReportTypes';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { maintenanceToday } from '@/lib/finances/FinanceService';
+import {
+  monthlyPeacetimeCosts,
+  type IPeacetimeCosts,
+} from '@/lib/finances/peacetimeCost';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getAllUnits } from '@/types/campaign/Force';
@@ -119,6 +123,11 @@ export interface IDailyCostProjection {
   readonly loanRepayment: number;
   /** Total daily cost in C-bills. */
   readonly total: number;
+  /**
+   * A month of peacetime running costs, charged on the first and not part of
+   * `total`; absent while that option is off.
+   */
+  readonly peacetime?: IPeacetimeCosts;
 }
 
 /**
@@ -179,6 +188,9 @@ export function selectDailyCostProjection(
     maintenance,
     loanRepayment,
     total: salaries + maintenance + loanRepayment,
+    ...(options.peacetimeCosts === true && {
+      peacetime: monthlyPeacetimeCosts(campaign),
+    }),
   };
 }
 

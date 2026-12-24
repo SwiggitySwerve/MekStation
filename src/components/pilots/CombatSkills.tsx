@@ -2,6 +2,8 @@ import { useId } from 'react';
 
 import { Button, Card, CardSection } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { skillTrainingRefusal } from '@/lib/campaign/progression/skillTrainingCost';
+import { formatCBills } from '@/types/campaign/Money';
 import { IPilotSkills, MIN_SKILL_VALUE } from '@/types/pilot';
 
 import { SkillLevelBadge, skillTextClass } from './SkillLevel';
@@ -12,6 +14,9 @@ export type SkillName = keyof IPilotSkills;
 export interface ISkillUpgrades {
   readonly costs: Readonly<Record<SkillName, number | null>>;
   readonly availableXp: number;
+  /** C-bills the campaign charges for the next level, and what it has. */
+  readonly training?: Readonly<Record<SkillName, number>>;
+  readonly funds?: number;
   readonly upgrading: SkillName | null;
   readonly onUpgrade: (skill: SkillName) => void;
 }
@@ -46,6 +51,8 @@ function SkillRow({
   const costId = useId();
   const cost = upgrades?.costs[skill] ?? null;
   const isMaxed = value <= MIN_SKILL_VALUE;
+  const fee = upgrades?.training?.[skill] ?? 0;
+  const shortOfFunds = skillTrainingRefusal(fee, upgrades?.funds ?? 0);
 
   return (
     <li
@@ -69,6 +76,9 @@ function SkillRow({
             {isMaxed
               ? 'Maximum level reached.'
               : costText(value, cost, upgrades.availableXp)}
+            {!isMaxed && cost !== null && fee > 0 && (
+              <> {shortOfFunds ?? `Training costs ${formatCBills(fee)}.`}</>
+            )}
           </p>
         )}
       </div>
@@ -78,6 +88,7 @@ function SkillRow({
           disabled={
             cost === null ||
             upgrades.availableXp < cost ||
+            shortOfFunds !== undefined ||
             upgrades.upgrading !== null
           }
           isLoading={upgrades.upgrading === skill}
