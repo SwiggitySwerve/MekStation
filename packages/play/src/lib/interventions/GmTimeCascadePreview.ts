@@ -18,7 +18,7 @@ import {
   personnelMarketProcessor,
   contractMarketProcessor,
 } from '@/lib/campaign/processors';
-import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
+import { starMap } from '@/lib/starmap/starMap';
 
 import type { CampaignAffectedFamily } from './GmCampaignAffectedFamilies';
 
@@ -114,7 +114,7 @@ export function buildGmTimeCascadeProjectedEffect(
 
   if (
     correction.destinationSystemId &&
-    !findSystemById(correction.destinationSystemId)
+    !starMap().resolveId(correction.destinationSystemId)
   ) {
     return failure(
       'time-cascade-destination-unknown',

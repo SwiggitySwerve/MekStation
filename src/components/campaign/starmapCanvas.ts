@@ -74,15 +74,11 @@ export function drawStarmap(
 
   const territory = TERRITORY_LY * view.zoom;
   const shown = visibleSystems(scene.systems, view, size, territory);
-  const byColor = new Map<string, IStarmapDisplaySystem[]>();
-  for (const system of shown) {
-    const same = byColor.get(system.color);
-    if (same) same.push(system);
-    else byColor.set(system.color, [system]);
-  }
+  const byColor = groupByColor(shown);
+  const realms = groupByColor(shown.filter(({ isAbandoned }) => !isAbandoned));
 
   ctx.globalAlpha = 0.16;
-  fillCircles(ctx, byColor, view, territory);
+  fillCircles(ctx, realms, view, territory);
   ctx.globalAlpha = 1;
   drawJumpRange(ctx, scene, view);
   drawRoute(ctx, scene.route, view);
@@ -90,6 +86,18 @@ export function drawStarmap(
   fillCircles(ctx, byColor, view, radius);
   drawMarks(ctx, scene, view, radius);
   drawNames(ctx, scene, shown, view, radius);
+}
+
+function groupByColor(
+  systems: readonly IStarmapDisplaySystem[],
+): ReadonlyMap<string, readonly IStarmapDisplaySystem[]> {
+  const groups = new Map<string, IStarmapDisplaySystem[]>();
+  for (const system of systems) {
+    const same = groups.get(system.color);
+    if (same) same.push(system);
+    else groups.set(system.color, [system]);
+  }
+  return groups;
 }
 
 /** One path for each colour: thousands of circles cost a few calls. */

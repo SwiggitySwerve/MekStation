@@ -8,7 +8,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { resolveSystemId } from '@/lib/starmap/loadInnerSphereSeed';
+import { starMap } from '@/lib/starmap/starMap';
 
 import { selectActiveContracts } from '../campaignCommandSelectors';
 import { partIdFor } from '../partIdentity';
@@ -55,14 +55,17 @@ export function companyPartPrice(
   return Math.round(price * (1 - share * covered));
 }
 
-/** The share of a journey to `systemId` paid by an employer there, 0 to 1. */
+/**
+ * The share of a journey to `systemId` paid by an employer there, 0 to 1.
+ * Needs the star map (loadStarMap).
+ */
 export function transportShareTo(
   campaign: ICampaign,
   systemId: string,
 ): number {
   return bestShare(
     selectActiveContracts(campaign).filter(
-      (contract) => resolveSystemId(contract.systemId) === systemId,
+      (contract) => starMap().resolveId(contract.systemId) === systemId,
     ),
     'transport',
   );
