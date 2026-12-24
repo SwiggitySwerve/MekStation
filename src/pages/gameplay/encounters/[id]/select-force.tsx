@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   Button,
@@ -66,7 +66,8 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
   }, [loadEncounters, loadForces, router.isReady]);
 
   const encounter = encounterId ? getEncounter(encounterId) : undefined;
-  const forces = useMemo(() => getForceSummaries(), [getForceSummaries]);
+  // Read on every render: the list is empty until `loadForces` is done.
+  const forces = getForceSummaries();
   const encounterHref = encounterId
     ? buildEncounterDetailHref(encounterId, routeIdentity)
     : '/gameplay/encounters';

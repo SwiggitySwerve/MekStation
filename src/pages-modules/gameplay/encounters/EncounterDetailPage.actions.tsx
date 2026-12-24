@@ -14,7 +14,7 @@ export function EncounterScenarioGeneratorSection({
     <Card className="mt-6" data-testid="scenario-generator-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-text-theme-primary text-lg font-medium">
+          <h2 className="text-text-theme-primary text-lg font-semibold">
             Auto-Generate Scenario
           </h2>
           <p className="text-text-theme-muted mt-1 text-sm">
