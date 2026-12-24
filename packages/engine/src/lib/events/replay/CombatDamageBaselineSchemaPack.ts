@@ -169,6 +169,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
         'fall',
         'heat',
         'neural_feedback',
+        'ejection',
       ]),
       consciousnessCheckRequired: z.boolean(),
       consciousnessCheckPassed: z.boolean().optional(),

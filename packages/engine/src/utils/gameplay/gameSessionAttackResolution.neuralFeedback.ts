@@ -25,6 +25,7 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
   readonly phase?: GamePhase;
 }): Log {
   let session = input.session;
+  if (session.currentState.units[input.targetId]?.hasEjected) return session;
   for (const feedback of [
     ...(input.damageResult.neuralFeedbackPilotDamage ?? []),
     input.damageResult.eiFeedbackPilotDamage,

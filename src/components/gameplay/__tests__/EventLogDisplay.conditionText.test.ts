@@ -116,6 +116,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Stood up (rolled 9, needed 5+)',
   ],
   [
+    GameEventType.UnitEjected,
+    {
+      unitId: 'a',
+      turn: 3,
+      reason: 'player_declared',
+      roll: 4,
+      targetNumber: 6,
+    },
+    'Pilot ejected (rolled 4, needed 6+)',
+  ],
+  [
     GameEventType.PilotWakeUpRolled,
     { unitId: 'a', roll: 6, targetNumber: 5, awake: true },
     'Pilot came to (rolled 6, needed 5+)',

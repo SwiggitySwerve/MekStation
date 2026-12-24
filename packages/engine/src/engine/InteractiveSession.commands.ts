@@ -18,8 +18,7 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
-import { hasEjectionSystem } from '@/utils/gameplay/ejection';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
   declarePhysicalAttack,
@@ -47,7 +46,6 @@ import {
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
 import type { IApplyMovementInput } from './InteractiveSession.actions.movement';
@@ -417,20 +415,12 @@ export function ejectInteractiveSessionUnit(
   const session = context.getSession();
   if (session.currentState.status !== GameStatus.Active) return;
 
-  const unit = session.currentState.units[unitId];
-  if (!unit || !getUnitOperability(unit).onField || !hasEjectionSystem(unit))
-    return;
-
-  appendAndPersistInteractiveSessionEvent(
-    context,
-    createUnitEjectedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
-      unitId,
-      'player_declared',
-    ),
-  );
+  const events = ejectionEvents(session, unitId, {
+    reason: 'player_declared',
+    d6Roller: d6RollerForInteractiveSessionResolvers(context),
+  });
+  if (events.length === 0) return;
+  for (const event of events)
+    appendAndPersistInteractiveSessionEvent(context, event);
   tryFinalizeAndPublishInteractiveSession(context);
 }

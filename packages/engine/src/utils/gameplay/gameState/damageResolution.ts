@@ -210,7 +210,8 @@ export function applyPilotHit(
           pilotConscious: pilotDead ? false : conscious,
           edgePointsRemaining:
             payload.edgePointsRemaining ?? unit.edgePointsRemaining,
-          ...(pilotDead
+          // A pilot killed on the way out leaves the unit as it stood.
+          ...(pilotDead && payload.source !== 'ejection'
             ? {
                 destroyed: true as const,
                 destructionCause: 'pilot_death' as const,

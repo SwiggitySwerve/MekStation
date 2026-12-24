@@ -11,6 +11,7 @@ export const CONSTRUCTION_FIELDS = [
   'activeProbes',
   'apolloWeaponIds',
   'armorTypeByLocation',
+  'autoEject',
   'capacitorWeaponIds',
   'c3Equipment',
   'caseProtection',

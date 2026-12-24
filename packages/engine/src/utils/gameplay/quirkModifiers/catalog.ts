@@ -39,6 +39,7 @@ export const UNIT_QUIRK_IDS = {
   ATMOSPHERIC_FLYER: 'atmo_flyer',
   ATMOSPHERIC_INSTABILITY: 'atmo_instability',
   NO_EJECTION: 'no_eject',
+  DIFFICULT_EJECT: 'difficult_eject',
 
   // Physical quirks
   BATTLE_FISTS_LA: 'battle_fists_la',
@@ -125,7 +126,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['vtol_rotor_dual', 'Dual VTOL Rotor', true],
   ['bad_rep_is', 'Bad Reputation (Inner Sphere)', false, 'campaign'],
   ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
-  ['difficult_eject', 'Difficult Ejection', false],
   ['em_inter_whole', 'EM Interference (Whole Unit)', false],
   ['gas_hog', 'Gas Hog', false],
   ['illegal_design', 'Illegal Design', false],
@@ -463,6 +463,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'piloting',
     pipelines: ['psr'],
     combatEffect: '+1 to control rolls of an aircraft',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.DIFFICULT_EJECT]: {
+    id: UNIT_QUIRK_IDS.DIFFICULT_EJECT,
+    name: 'Difficult Ejection',
+    category: 'combat',
+    pipelines: ['ejection'],
+    combatEffect: 'One more hit to the pilot after a badly failed ejection',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.NO_EJECTION]: {

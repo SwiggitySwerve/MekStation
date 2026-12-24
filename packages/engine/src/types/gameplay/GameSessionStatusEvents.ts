@@ -404,7 +404,14 @@ export interface IUnitRetreatedPayload {
 export interface IUnitEjectedPayload {
   readonly unitId: string;
   readonly turn: number;
-  readonly reason: 'player_declared' | 'forced' | 'pilot_survival';
+  readonly reason:
+    | 'player_declared'
+    | 'automatic'
+    | 'forced'
+    | 'pilot_survival';
+  /** The piloting roll to leave unhurt; absent for a crew that climbs out. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
 }
 
 export interface INeuralInterfaceStateChangedPayload {

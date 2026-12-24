@@ -376,6 +376,7 @@ export interface IGameUnit {
    * into interactive game sessions. Missing keys mean no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  readonly autoEject?: IUnitGameState['autoEject'];
   /**
    * Construction-side `UnitType` (BattleMech / Aerospace / Infantry / Battle
    * Armor / ProtoMech / Vehicle / etc.). Per `wire-combat-behavior-dispatch`
