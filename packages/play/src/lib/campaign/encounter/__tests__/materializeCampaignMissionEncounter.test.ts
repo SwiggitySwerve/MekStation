@@ -244,6 +244,12 @@ describe('materializeCampaignMissionEncounter', () => {
       ['capped_ammo_explosions'],
       ['narc_to_hit'],
     ],
+    [
+      'groups ATM hits by six in',
+      { atmGroupsOfSix: true },
+      [],
+      ['atm_groups_of_six'],
+    ],
   ])(
     '%s an encounter the mission already has',
     async (_, options, held, wanted) => {

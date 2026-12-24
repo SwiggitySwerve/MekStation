@@ -3,6 +3,7 @@
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
+import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
@@ -29,12 +30,23 @@ export const NARC_HELPS_TO_HIT = {
     "Missiles fired directly at a target with your side's Narc pod also get -1 to hit, unless ECM covers the target.",
 } as const;
 
+export const ATM_GROUPS = {
+  id: ATM_GROUPS_OF_SIX,
+  label: 'ATM Hits in Groups of 6',
+  description:
+    'Missiles from an ATM strike in groups of 6 damage points instead of 5, for the same total damage.',
+} as const;
+
 /**
  * Rules of the Core rulebook that a player can choose over Total Warfare's.
  * Every place that offers battle rules lists them under this heading.
  */
 export const CORE_RULES_HEADING = 'Core Rules';
-export const CORE_RULES = [CAPPED_EXPLOSIONS, NARC_HELPS_TO_HIT] as const;
+export const CORE_RULES = [
+  CAPPED_EXPLOSIONS,
+  NARC_HELPS_TO_HIT,
+  ATM_GROUPS,
+] as const;
 
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES = [PLAY_WITHOUT_QUIRKS] as const;

@@ -21,6 +21,7 @@ import {
   type IGameState,
   GameEventType,
 } from '@/types/gameplay';
+import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 
 import { resolveSpecialProjectileHit } from '../phases/weaponAttackFiringModes';
@@ -172,6 +173,29 @@ it.each([
     });
 
     expect(narced.toHitNumber - clean.toHitNumber).toBe(change);
+  },
+);
+
+// TWRulesWeapons.java:65 and CoreRulesWeapons.java:62; an improved ATM's
+// handler is an ATM's (CLIATMHandler.java).
+it.each([
+  ['ATM 6', undefined, [5, 5]],
+  ['ATM 6', [ATM_GROUPS_OF_SIX], [6, 4]],
+  ['Improved ATM 6', undefined, [5, 3]],
+  ['Improved ATM 6', [ATM_GROUPS_OF_SIX], [6, 2]],
+])(
+  '%s with the rules %j lands its hits as %j',
+  (name, optionalRules, groups) => {
+    const atm = { ...createLRM10(), id: 'atm', name, damage: 12 };
+    const { damageGroups } = resolveSpecialProjectileHit({
+      baseWeapon: atm,
+      shotWeapon: atm,
+      selectedMode: undefined,
+      d6Roller: sequenceD6Roller(3, 4),
+      clusterContext: { optionalRules, streakLockBroken: true },
+    });
+
+    expect(damageGroups).toEqual(groups);
   },
 );
 

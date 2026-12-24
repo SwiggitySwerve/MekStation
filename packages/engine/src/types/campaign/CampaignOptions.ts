@@ -82,6 +82,8 @@ export interface ICampaignOptions {
   readonly cappedAmmoExplosions?: boolean;
   /** Set to give missiles at a target with a Narc pod -1 to hit. */
   readonly narcImprovesToHit?: boolean;
+  /** Set to land ATM hits in groups of 6 points instead of 5. */
+  readonly atmGroupsOfSix?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

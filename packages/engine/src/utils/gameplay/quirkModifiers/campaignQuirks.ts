@@ -8,6 +8,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import { itemAt } from '@/utils/indexed';
 
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
 import { NARC_TO_HIT } from '../narcToHitId';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
@@ -20,6 +21,7 @@ const RULE_OF_OPTION = {
   playWithoutQuirks: QUIRKS_OFF,
   cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
   narcImprovesToHit: NARC_TO_HIT,
+  atmGroupsOfSix: ATM_GROUPS_OF_SIX,
 } as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
 
 type RuleOption = keyof typeof RULE_OF_OPTION;

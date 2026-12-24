@@ -69,6 +69,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     playWithoutQuirks: false,
     cappedAmmoExplosions: false,
     narcImprovesToHit: false,
+    atmGroupsOfSix: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

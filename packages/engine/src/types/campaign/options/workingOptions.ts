@@ -235,7 +235,11 @@ const SECTIONS: readonly {
   },
   {
     title: CORE_RULES_HEADING,
-    options: [{ key: 'cappedAmmoExplosions' }, { key: 'narcImprovesToHit' }],
+    options: [
+      { key: 'cappedAmmoExplosions' },
+      { key: 'narcImprovesToHit' },
+      { key: 'atmGroupsOfSix' },
+    ],
   },
   {
     title: 'Contracts',

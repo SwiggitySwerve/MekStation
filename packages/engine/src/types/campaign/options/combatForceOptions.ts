@@ -1,4 +1,5 @@
 import {
+  ATM_GROUPS,
   CAPPED_EXPLOSIONS,
   NARC_HELPS_TO_HIT,
 } from '@/constants/scenario/battleSetupRules';
@@ -95,6 +96,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: NARC_HELPS_TO_HIT.description,
     type: 'boolean',
     defaultValue: defaults.narcImprovesToHit ?? false,
+  },
+  atmGroupsOfSix: {
+    key: 'atmGroupsOfSix',
+    group: OptionGroupId.Combat,
+    label: ATM_GROUPS.label,
+    description: ATM_GROUPS.description,
+    type: 'boolean',
+    defaultValue: defaults.atmGroupsOfSix ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

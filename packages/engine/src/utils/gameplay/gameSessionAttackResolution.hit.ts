@@ -288,6 +288,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
               weaponName: input.weaponName,
               perProjectile: weaponDamage / rackSize,
               landedDamage: damage,
+              optionalRules: currentSession.config.optionalRules,
             })
           : [damage],
       isClusterRack: rackSize !== undefined,
