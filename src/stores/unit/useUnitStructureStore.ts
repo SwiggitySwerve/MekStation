@@ -44,8 +44,7 @@ import {
   applyEngineRatingChange,
   applyGyroTypeChange,
   applyInternalStructureTypeChange,
-  applyHeatSinkTypeChange,
-  applyHeatSinkCountChange,
+  fitHeatSinks,
   applyArmorTypeChange,
   applyEnhancementChange,
   applyJumpMPChange,
@@ -238,7 +237,7 @@ export function createStructureSlice(
 
     setHeatSinkType: (type) =>
       set((state) => {
-        const equipment = applyHeatSinkTypeChange(
+        const equipment = fitHeatSinks(
           state.equipment,
           state.engineRating,
           state.engineType,
@@ -254,7 +253,7 @@ export function createStructureSlice(
 
     setHeatSinkCount: (count) =>
       set((state) => {
-        const equipment = applyHeatSinkCountChange(
+        const equipment = fitHeatSinks(
           state.equipment,
           state.engineRating,
           state.engineType,

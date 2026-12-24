@@ -31,6 +31,7 @@ export {
   getHeatSinkEquipment,
   createHeatSinkEquipmentList,
   filterOutHeatSinks,
+  resizeHeatSinkEquipment,
 } from './heatSinkEquipmentUtils';
 
 export {

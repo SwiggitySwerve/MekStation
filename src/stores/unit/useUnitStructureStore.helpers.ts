@@ -40,8 +40,7 @@ import {
   filterOutInternalStructure,
   createArmorEquipmentList,
   filterOutArmorSlots,
-  createHeatSinkEquipmentList,
-  filterOutHeatSinks,
+  resizeHeatSinkEquipment,
   createEnhancementEquipmentList,
   filterOutEnhancementEquipment,
 } from '@/utils/equipment/equipmentListUtils';
@@ -100,17 +99,13 @@ export function applyEngineTypeChange({
   );
 
   // Re-sync heat sinks (integral capacity may change)
-  const integralHeatSinks = calculateIntegralHeatSinks(
+  updatedEquipment = fitHeatSinks(
+    updatedEquipment,
     engineRating,
     newEngineType,
-  );
-  const externalHeatSinks = Math.max(0, heatSinkCount - integralHeatSinks);
-  const nonHeatSinkEquipment = filterOutHeatSinks(updatedEquipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
     heatSinkType,
-    externalHeatSinks,
+    heatSinkCount,
   );
-  updatedEquipment = [...nonHeatSinkEquipment, ...heatSinkEquipment];
 
   // Re-sync enhancement equipment (Supercharger depends on engine weight)
   const engineWeight = calculateEngineWeight(engineRating, newEngineType);
@@ -137,24 +132,17 @@ export function applyEngineRatingChange({
   tonnage,
   techBase,
 }: EngineRatingChangeInput): readonly IMountedEquipmentInstance[] {
-  // Re-sync heat sinks
-  const integralHeatSinks = calculateIntegralHeatSinks(
-    engineRating,
-    engineType,
-  );
-  const externalHeatSinks = Math.max(0, heatSinkCount - integralHeatSinks);
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
-    heatSinkType,
-    externalHeatSinks,
-  );
-
   // Re-sync enhancement equipment
   const engineWeight = calculateEngineWeight(engineRating, engineType);
-  const nonEnhancementEquipment = filterOutEnhancementEquipment([
-    ...nonHeatSinkEquipment,
-    ...heatSinkEquipment,
-  ]);
+  const nonEnhancementEquipment = filterOutEnhancementEquipment(
+    fitHeatSinks(
+      equipment,
+      engineRating,
+      engineType,
+      heatSinkType,
+      heatSinkCount,
+    ),
+  );
   const enhancementEquipment = createEnhancementEquipmentList(
     enhancement,
     tonnage,
@@ -201,48 +189,20 @@ export function applyInternalStructureTypeChange(
 // Heat Sink Logic
 // =============================================================================
 
-export function applyHeatSinkTypeChange(
-  equipment: readonly IMountedEquipmentInstance[],
-  engineRating: number,
-  engineType: EngineType,
-  newHeatSinkType: HeatSinkType,
-  heatSinkCount: number,
-): readonly IMountedEquipmentInstance[] {
-  const integralHeatSinks = calculateIntegralHeatSinks(
-    engineRating,
-    engineType,
-  );
-  const externalHeatSinks = Math.max(0, heatSinkCount - integralHeatSinks);
-
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
-    newHeatSinkType,
-    externalHeatSinks,
-  );
-
-  return [...nonHeatSinkEquipment, ...heatSinkEquipment];
-}
-
-export function applyHeatSinkCountChange(
+/** Mounts the heat sinks the engine does not hold; see resizeHeatSinkEquipment. */
+export function fitHeatSinks(
   equipment: readonly IMountedEquipmentInstance[],
   engineRating: number,
   engineType: EngineType,
   heatSinkType: HeatSinkType,
-  newHeatSinkCount: number,
-): readonly IMountedEquipmentInstance[] {
-  const integralHeatSinks = calculateIntegralHeatSinks(
-    engineRating,
-    engineType,
-  );
-  const externalHeatSinks = Math.max(0, newHeatSinkCount - integralHeatSinks);
-
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
+  heatSinkCount: number,
+): IMountedEquipmentInstance[] {
+  const integral = calculateIntegralHeatSinks(engineRating, engineType);
+  return resizeHeatSinkEquipment(
+    equipment,
     heatSinkType,
-    externalHeatSinks,
+    Math.max(0, heatSinkCount - integral),
   );
-
-  return [...nonHeatSinkEquipment, ...heatSinkEquipment];
 }
 
 // =============================================================================
