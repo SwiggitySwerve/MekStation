@@ -26,12 +26,12 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { mayOrderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
-import { spotRefusal } from '@/utils/gameplay/gameSession';
 import {
   getActivePhaseUnitId,
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,

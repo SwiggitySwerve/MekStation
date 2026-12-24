@@ -34,7 +34,6 @@ import {
   goProne,
   lockMovement,
   requestSpot,
-  spotRefusal,
   replayToSequence,
   rollInitiative,
   lockAttack,
@@ -43,6 +42,7 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   orderedStealthArmorOn,
   orderStealthArmor,

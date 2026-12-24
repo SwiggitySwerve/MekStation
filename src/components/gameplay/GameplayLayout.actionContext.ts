@@ -10,11 +10,11 @@ import type {
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
-import { spotRefusal } from '@/utils/gameplay/gameSession';
 import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from '@/utils/gameplay/movement/movementBoosterState';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';

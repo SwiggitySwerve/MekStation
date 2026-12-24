@@ -315,10 +315,12 @@ async function journey(page: Page, desk: IDesk) {
   expect(replay.battle).toEqual({ ...final, receipt });
   await reviewReplay(next, replay.battle);
   await command(next, 'Desk', 'Return to campaign');
-  await stage(next, updated, unitId);
+  // The dice decide whether the first unit comes home fit for another mission.
+  const ready = updated.units.find(({ status }) => status !== 'blocked')!;
+  await stage(next, updated, ready.unit.unitId);
   const second = await launch(next);
   expect(second.session.id).not.toBe(start.session.id);
-  checkOpening(updated, unitId, second);
+  checkOpening(updated, ready.unit.unitId, second);
   expect(second.session.config.houseRules.values).toMatchObject({
     rangedPenaltyPerWound: 1,
     hullDownCover: 'replace',
