@@ -93,7 +93,7 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.HexAttackResolved,
     { ...hexShot, hit: true, damage: 12 },
-    '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ 12 damage',
+    '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ <impact> 12',
   ],
   [
     T.HexAttackResolved,

@@ -171,7 +171,7 @@ function buildRow(
         text: p.weaponName,
         target: ground(p.targetKind, p.hex),
         roll: rolled(p.roll, p.toHitNumber),
-        result: p.hit ? `${p.damage} damage` : 'Miss',
+        result: p.hit ? `Damage ${p.damage}` : 'Miss',
         muted: !p.hit,
       };
     }
