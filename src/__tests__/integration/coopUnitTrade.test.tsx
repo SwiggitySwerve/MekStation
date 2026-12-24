@@ -7,7 +7,13 @@
  * campaign, roster and persistence stores. Only `fetch` is routed to the route
  * in process, and the design a sale is valued from is supplied.
  */
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -38,11 +44,15 @@ import {
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
-import { SAMPLE_CANDIDATES } from '@/stores/campaign/__fixtures__/commandFixtures';
+import {
+  SAMPLE_CANDIDATES,
+  SAMPLE_OFFERS,
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import {
   buyUnit,
   quoteUnitSale,
@@ -386,6 +396,23 @@ describe('co-op unit trade', () => {
     expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
     expect(roster().units).toHaveLength(1);
     expect(live().finances.balance.amount).toBe(START - PRICE);
+  });
+
+  it('saves a contract offer the host declines, for the guests too', async () => {
+    const [offer] = SAMPLE_OFFERS;
+    await hostSession();
+    void campaignStore()
+      .getState()
+      .updateCampaign({
+        contractMarket: { offers: SAMPLE_OFFERS, declinedOfferIds: [] },
+      } as Partial<ICampaignWithCommand>);
+    useCampaignPersistenceStore.getState().markDirty();
+    render(<ContractMarketPage />);
+    fireEvent.click(screen.getByTestId(`offer-decline-${offer.id}`));
+    await waitFor(() =>
+      expect(row().body.contractMarket?.declinedOfferIds).toEqual([offer.id]),
+    );
+    expect(screen.queryByTestId(`offer-card-${offer.id}`)).toBeNull();
   });
 
   it("refuses a guest's own save of a purchase", async () => {

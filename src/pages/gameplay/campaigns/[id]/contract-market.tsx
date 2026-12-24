@@ -32,6 +32,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import {
   acceptContractOffer,
   declineContractOffer,
@@ -48,12 +49,9 @@ export default function ContractMarketPage(): React.ReactElement {
   const { campaign: shellCampaign, store, isClient } = shell;
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   const blockedReason = shellCampaign
-    ? coopMarketActionRefusal(shellCampaign, 'accept', dayAdvanceInFlight)
+    ? coopMarketActionRefusal(shellCampaign, dayAdvanceInFlight)
     : undefined;
-  // Decline has its own co-op reason: no host-authoritative decline exists.
-  const declineBlockedReason = shellCampaign
-    ? coopMarketActionRefusal(shellCampaign, 'decline', dayAdvanceInFlight)
-    : undefined;
+  useGuestMarketRefresh(shellCampaign);
   const loadStatus = useCampaignLoadStatus();
   const [, setActionTick] = useState(0);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
@@ -136,10 +134,14 @@ export default function ContractMarketPage(): React.ReactElement {
     setActionTick((tick) => tick + 1);
   };
 
-  const handleDecline = (offerId: string): void => {
+  const handleDecline = async (offerId: string): Promise<void> => {
+    if (busyOfferId !== null) return;
     setActionError(null);
     setBusyOfferId(offerId);
     const result = declineContractOffer(offerId);
+    // Saved before the next command, which the campaign host commits itself.
+    if (result.applied && campaign.coopSession)
+      await useCampaignPersistenceStore.getState().saveCampaign();
     setBusyOfferId(null);
     if (!result.applied) {
       setActionError(result.reason ?? 'The contract is no longer available.');
@@ -158,18 +160,14 @@ export default function ContractMarketPage(): React.ReactElement {
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
       {blockedReason && <p role="status">{blockedReason}</p>}
-      {declineBlockedReason && declineBlockedReason !== blockedReason && (
-        <p role="status">{declineBlockedReason}</p>
-      )}
       {feedback ?? (
         <ContractMarketPanel
           offers={offers}
           onAccept={handleAccept}
-          onDecline={handleDecline}
+          onDecline={(offerId) => void handleDecline(offerId)}
           onNegotiate={campaign.coopSession ? undefined : setNegotiatingId}
           busyOfferId={busyOfferId}
           blockedReason={blockedReason}
-          declineBlockedReason={declineBlockedReason}
           marketOff={campaign.options.contractMarketMethod === 'none'}
         />
       )}

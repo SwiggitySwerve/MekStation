@@ -31,7 +31,6 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Play ten co-op scenarios in a row with drops, restarts and corrections.** The 80 acceptance scenarios are listed, but not all pass, and nobody has played the long run. _Where:_ `scripts/qc/gm-two-player-acceptance-gates.cjs`.
 - **Go back to an older version after a history correction.** Nothing proves that an older build keeps, or refuses to touch, a match with corrected history. _Where:_ `packages/server/src/lib/events/journal/`.
 - **Player profiles survive a restart.** Local seats are saved but profiles live only in memory. _Where:_ `packages/play/src/lib/multiplayer/server/InMemoryPlayerStore.ts`. _Source:_ roadmap `PROGRESS.md`, `CF-SMOKEA1`.
-- **Decline an offer in a co-op campaign.** Guests see the hiring and unit markets and the host trades, but the campaign server has no command to decline an offer.
 - **Several windows showing the same campaign.** The owner asked for this and said it blocks nothing; see [Owner decisions](OWNER-DECISIONS.md#desktop-app-and-windows). Today only the window holding the session token can save.
 - **Host controls still follow the saved campaign.** A profile that does not host a co-op campaign no longer reads "Host", but it still gets the GM Ledger link, End Session and the host review surface from the record's `coopSession.mode`. _Where:_ `canUseCampaignGmControls`, `CoopSessionControls.tsx`, `CampaignCoopRouteSurface.tsx`; `useHostsCoopSession` already answers who hosts.
 - **Clear out expired lobbies and old matches.** Nothing removes them. Removing a match removes its replay, so choose how long to keep them first. _Where:_ `pruneExpiredMatches` in `packages/server/src/lib/multiplayer/server/DurableMatchStore.ts` has no caller.
@@ -42,16 +41,16 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Campaign options not on the Options page.** Twenty-three saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
-  - Injuries, doctors and pilot death: `medicalSystem`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`, `allowPilotCapture`.
+- **Campaign options not on the Options page.** Twenty-two saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
+  - Injuries, doctors and pilot death: `medicalSystem`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`.
   - Birth dates, service time and secondary roles: `retirementAge`, `trackTimeInService`.
-  - Experience awards and edge: `xpPerMission`, `xpPerKill`, `useEdge`.
+  - Edge: `useEdge`. A battle does not read the option.
   - Force commanders: `requireForceCommanders`. A campaign commander can be named, a force has none.
   - Contract battles: `useCombatTeams`.
   - Companies: `maxLancesPerCompany`. A campaign can only make lances.
   - A parts list to order from, in place of a typed name: `techLevel`, `limitByYear`, `allowClanEquipment`, `useFactionRules`.
   - Campaign rules inside a battle: `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.
-  - Nothing to build: `startingFunds` is spent when the campaign starts, `maxLoanPercent` has no rule in MekHQ, and dates already follow the reader's own format (`dateFormat`).
+  - Nothing to build: `xpPerMission` and `xpPerKill` are older names of two options that are on the page (`scenarioXP`, `killXPAward`), `startingFunds` is spent when the campaign starts, `maxLoanPercent` has no rule in MekHQ, and dates already follow the reader's own format (`dateFormat`).
 - **Planet ratings.** Finding parts counts the planet where the campaign turns it on, but the star map has no technology, industry or output ratings, so every planet takes MekHQ's rating for one nobody has rated. _Where:_ `packages/play/src/lib/campaign/acquisition/planetaryModifiers.ts`, the starmap seed.
 - **The other medical systems.** Only the standard medical rules can be used. The advanced and alternate ones are unfinished (every doctor counts as Medicine 70, nobody has a Body score), so the Options page does not offer them. _Where:_ `advancedMedical.ts` and `alternateMedical.ts` in `packages/play/src/lib/campaign/medical/`.
 - **Turnover without five of MekHQ's reasons.** Fatigue, management skill, unit rating, origin and family do not count, because no such systems exist here. _Where:_ `packages/play/src/lib/campaign/turnover/modifierRegistry.ts`.

@@ -48,7 +48,7 @@ export default function HiringPage(): React.ReactElement {
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   // A co-op host hires through the campaign host; a guest cannot hire.
   const blockedReason = shellCampaign
-    ? coopMarketActionRefusal(shellCampaign, 'hire', dayAdvanceInFlight)
+    ? coopMarketActionRefusal(shellCampaign, dayAdvanceInFlight)
     : undefined;
   const loadStatus = useCampaignLoadStatus();
   // Re-render tick — bumped after a hire so the page re-reads the market.

@@ -14,9 +14,9 @@ rolls. Stored identities and explicit empty pools are never regenerated.
 Disabled markets retain their absence so enabling a local market later can
 still initialize it on first open.
 
-- Local hire, accept, decline and legacy first-open seeding refuse any
-  `coopSession` and an active day-advance lock. Unit trade refuses a co-op
-  guest only (`unitTradeRefusal`) and the same lock.
+- Local hire, accept and legacy first-open seeding refuse any `coopSession`
+  and an active day-advance lock. Unit trade (`unitTradeRefusal`) and decline
+  refuse a co-op guest only and the same lock.
 - A declined contract stays declined until replaced by a new market cycle.
   Accepted mission evidence wins over stale offer/decline records on reload.
   Accepting consumes the offer and its decline marker.
@@ -100,6 +100,7 @@ live campaign. Declined, ended, consumed and unaffordable offers are refused.
 - A guest reads the offers and the units from the saved record, re-read when
   the host's state changes (`useGuestMarketRefresh`). Hire, Accept, Buy and
   Sell are disabled with the reason, and the server takes no guest save.
-- Co-op Decline is disabled: there is no host-authoritative decline command.
+- The co-op host's Decline of a contract is a save of its own, made at once so
+  that the campaign host refuses the offer from then on (`offer-declined`).
 - An enabled co-op host market exists before the first save. First-open
   recovery remains local-only.

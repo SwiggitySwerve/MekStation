@@ -40,40 +40,21 @@ export function localMarketRefusal(
   return undefined;
 }
 
-/** Co-op has no host-authoritative decline command (K14b). */
-export const COOP_DECLINE_REFUSAL =
-  "Declining isn't available in co-op yet — there is no host-authoritative decline.";
-
 /** A co-op guest reads the host's offers and cannot act on them. */
 export const COOP_GUEST_MARKET_REFUSAL =
   'Only the host hires pilots and accepts contracts. You can look at the offers.';
 
 /**
- * Why a market page control is unavailable, per action (K14b). A solo
- * campaign keeps `localMarketRefusal`. In co-op, decline has no authority
- * at all and a guest cannot act on the host's offers. The host's Hire and Accept go to
- * the campaign host as `HireOffer` / `AcceptContract`, so they are available
- * unless the clock is moving.
+ * Why Hire, Accept and Decline are unavailable. The co-op host's Hire and
+ * Accept go to the campaign host as `HireOffer` / `AcceptContract`, and its
+ * Decline is a save of its own, like a unit trade. A guest only looks on.
  */
 export function coopMarketActionRefusal(
   campaign: Pick<ICampaign, 'coopSession'>,
-  action: 'hire' | 'accept' | 'decline',
   dayAdvanceInFlight = false,
 ): string | undefined {
-  const session = campaign.coopSession;
-  if (!session) return localMarketRefusal(campaign, dayAdvanceInFlight);
-  switch (action) {
-    case 'decline':
-      return COOP_DECLINE_REFUSAL;
-    case 'hire':
-    case 'accept':
-      if (session.mode === 'guest') return COOP_GUEST_MARKET_REFUSAL;
-      return localMarketRefusal({}, dayAdvanceInFlight);
-    default: {
-      const unreachable: never = action;
-      throw new Error(`Unhandled market action: ${String(unreachable)}`);
-    }
-  }
+  if (campaign.coopSession?.mode === 'guest') return COOP_GUEST_MARKET_REFUSAL;
+  return localMarketRefusal({}, dayAdvanceInFlight);
 }
 
 export function hiredPilotId(offerId: string): string {
