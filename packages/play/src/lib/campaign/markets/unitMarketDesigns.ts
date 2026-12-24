@@ -1,8 +1,14 @@
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 
+import {
+  CIVILIAN_MARKET_DESIGNS,
+  FIGHTER_MARKET_DESIGNS,
+} from './unitMarketCraftDesigns';
+
 /**
- * The 'Mechs and vehicles the unit market sells, each from the year it was
- * introduced. Its general lists are well known designs, the Clan ones only for
+ * The units the unit market sells, each from the year it was introduced:
+ * 'Mechs and combat vehicles here, aircraft and civilian support vehicles in
+ * `unitMarketCraftDesigns`. Its general lists are well known designs, the Clan ones only for
  * a Clan company.
  * An employer or salvage roll for a faction with a unit table of its own draws
  * from that table instead (`factionUnitTables`), and every design a table names
@@ -18,14 +24,14 @@ export interface IUnitMarketDesign {
   readonly baseCost: number;
   readonly clan: boolean;
   /** What the price settings read (`unitPriceGroup`, `unitPriceTech`). */
-  readonly unitType: 'BattleMech' | 'Vehicle';
+  readonly unitType: 'BattleMech' | 'Vehicle' | 'Aerospace' | 'Support Vehicle';
   readonly techBase: 'CLAN' | 'INNER_SPHERE';
   /** 'Mechs only: their price group goes by size. */
   readonly tonnage?: number;
   /** Sold only through a faction's table, never from a general list. */
   readonly tableOnly?: boolean;
-  /** A combat vehicle, sold by the vehicle rolls instead of the 'Mech ones. */
-  readonly vehicle?: boolean;
+  /** Which of a market's rolls sells it. */
+  readonly kind: 'mech' | 'vehicle' | 'fighter' | 'civilian';
 }
 
 const design = (
@@ -38,6 +44,7 @@ const design = (
   clan = false,
 ): IUnitMarketDesign => ({
   id,
+  kind: 'mech',
   unitType: 'BattleMech',
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
   tonnage,
@@ -65,7 +72,7 @@ const vehicle = (
   year,
   baseCost,
   clan,
-  vehicle: true,
+  kind: 'vehicle',
 });
 
 export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
@@ -593,4 +600,6 @@ export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
     1033600,
     true,
   ),
+  ...FIGHTER_MARKET_DESIGNS,
+  ...CIVILIAN_MARKET_DESIGNS,
 ];

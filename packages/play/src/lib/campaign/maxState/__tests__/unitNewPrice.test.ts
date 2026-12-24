@@ -19,13 +19,13 @@ const index = (family: string) =>
 const units = {
   battlemechs: index('battlemechs'),
   vehicles: index('vehicles'),
+  aerospace: index('aerospace'),
 };
 
-it.each(UNIT_MARKET_DESIGNS)('prices $name', ({ id, baseCost, vehicle }) => {
-  const family = vehicle ? 'vehicles' : 'battlemechs';
-  const file = units[family].find(
-    (unit) => unit.id === parseUnitReference(id).id,
-  )!.path;
+it.each(UNIT_MARKET_DESIGNS)('prices $name', ({ id, baseCost }) => {
+  const reference = parseUnitReference(id);
+  const family = (reference.family ?? 'battlemechs') as keyof typeof units;
+  const file = units[family].find((unit) => unit.id === reference.id)!.path;
   expect(unitNewPrice(read(`${family}/${file}`))?.cBills).toBe(baseCost);
 });
 

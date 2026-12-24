@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
 import {
   CW_CLAN_INVASION_RAT,
   FS_CLAN_INVASION_RAT,
@@ -10,16 +12,25 @@ import {
   DC_SUCCESSION_WARS_RAT,
   LC_SUCCESSION_WARS_RAT,
 } from '@/constants/scenario/rats/successionWarsRats';
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import {
   createEquipmentPriceLookup,
   type IPricedEquipment,
 } from '@/lib/unit-cost/priceLookup';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
+import {
+  formatUnitReference,
+  parseUnitReference,
+} from '@/types/unit/UnitIndex';
 
-import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
+import { crewTradeOf } from '../../personnel/crewTrade';
+import {
+  UNIT_MARKET_DESIGNS,
+  type IUnitMarketDesign,
+} from '../unitMarketDesigns';
 
 const DATA = path.join(process.cwd(), 'public/data');
 const read = <T>(file: string): T =>
@@ -50,21 +61,27 @@ const index = (family: string) =>
 const units = {
   battlemechs: index('battlemechs'),
   vehicles: index('vehicles'),
+  aerospace: index('aerospace'),
 };
+/** The catalog family and file a row's design is kept in. */
+function catalogEntry(design: IUnitMarketDesign) {
+  const { id, family = 'battlemechs' } = parseUnitReference(design.id);
+  const rows = units[family as keyof typeof units];
+  const entry = rows.find((one) => one.id === id)!;
+  const file = read<Record<string, unknown>>(`units/${family}/${entry.path}`);
+  return { family, entry, file };
+}
 
 it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
-  const { id } = parseUnitReference(design.id);
-  const family = design.vehicle ? 'vehicles' : 'battlemechs';
-  const entry = units[family].find((one) => one.id === id)!;
+  const { family, entry, file } = catalogEntry(design);
   const standard = entry.model === 'Unknown' || !entry.model;
-  const file = read<Record<string, unknown>>(`units/${family}/${entry.path}`);
   // The price settings read the same from the row as from the unit file.
   expect([unitPriceGroup(design), unitPriceTech(design)]).toEqual([
     unitPriceGroup(file),
     unitPriceTech(file),
   ]);
   expect({
-    id: design.vehicle ? `vehicles:${entry.id}` : entry.id,
+    id: formatUnitReference(entry.id, family),
     name: standard ? entry.chassis : `${entry.chassis} ${entry.model}`,
     variant: standard ? 'Standard' : entry.model,
     year: entry.year,
@@ -79,6 +96,21 @@ it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
     total: design.baseCost,
     unpriced: [],
   });
+});
+
+// A campaign crews one with a trade its personnel market hires, and fields it.
+it.each(
+  UNIT_MARKET_DESIGNS.filter(
+    ({ kind }) => kind === 'fighter' || kind === 'civilian',
+  ),
+)('a bought $name can be crewed and fielded', (design) => {
+  const { file } = catalogEntry(design);
+  expect(crewTradeOf(file)).toBe(
+    design.kind === 'fighter'
+      ? CampaignPersonnelRole.AEROSPACE_PILOT
+      : CampaignPersonnelRole.VEHICLE_DRIVER,
+  );
+  expect(() => adaptUnitFromData(file as unknown as IFullUnit)).not.toThrow();
 });
 
 it('has a row for every design a faction table names', () => {

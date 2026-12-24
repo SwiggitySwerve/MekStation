@@ -106,7 +106,13 @@ function createTestCampaign(
 // Tests
 // =============================================================================
 
-const isVehicle = (unitId: string): boolean => unitId.startsWith('vehicles:');
+const kindOf = (unitId: string) =>
+  UNIT_MARKET_DESIGNS.find(({ id }) => id === unitId)!.kind;
+const isVehicle = (unitId: string): boolean => kindOf(unitId) === 'vehicle';
+const isMech = (unitId: string): boolean => kindOf(unitId) === 'mech';
+/** 'Mechs and combat vehicles: what the market's own dice roll. */
+const isMainDraw = ({ unitId }: IUnitMarketOffer): boolean =>
+  isMech(unitId) || isVehicle(unitId);
 
 describe('Unit Market', () => {
   // ===========================================================================
@@ -409,7 +415,10 @@ describe('Unit Market', () => {
           [UnitMarketType.OPEN]: 5,
           [UnitMarketType.MERCENARY]: -5,
           [UnitMarketType.BLACK_MARKET]: -40,
-        }[offer.marketType as 'open' | 'mercenary' | 'black_market'];
+          [UnitMarketType.CIVILIAN]: 10,
+        }[
+          offer.marketType as 'open' | 'mercenary' | 'black_market' | 'civilian'
+        ];
         expect(offer.pricePercent).toBeGreaterThanOrEqual(85 + market);
         expect(offer.pricePercent).toBeLessThanOrEqual(115 + market);
         expect(typeof offer.baseCost).toBe('number');
@@ -441,6 +450,7 @@ describe('Unit Market', () => {
       const idle = createTestCampaign();
       expect(markets(idle)).toEqual([
         UnitMarketType.BLACK_MARKET,
+        UnitMarketType.CIVILIAN,
         UnitMarketType.MERCENARY,
         UnitMarketType.OPEN,
       ]);
@@ -456,6 +466,7 @@ describe('Unit Market', () => {
         markets({ ...idle, missions: new Map([[contract.id, contract]]) }),
       ).toEqual([
         UnitMarketType.BLACK_MARKET,
+        UnitMarketType.CIVILIAN,
         UnitMarketType.EMPLOYER,
         UnitMarketType.MERCENARY,
         UnitMarketType.OPEN,
@@ -468,7 +479,9 @@ describe('Unit Market', () => {
     it('counts a single offer as none', () => {
       // Every die shows two: uncommon 'Mechs roll 2 + 2 - 3 = 1 and very common
       // vehicles 2 + 4 - 3 = 3, in the open and in the mercenary market.
-      const offers = generateUnitOffers(createTestCampaign(), () => 0.2);
+      const offers = generateUnitOffers(createTestCampaign(), () => 0.2).filter(
+        isMainDraw,
+      );
       expect(offers.map(({ unitId }) => isVehicle(unitId))).toEqual(
         Array(6).fill(true),
       );
@@ -481,7 +494,8 @@ describe('Unit Market', () => {
         );
       const sold = (clan: boolean) =>
         UNIT_MARKET_DESIGNS.filter(
-          (one) => one.vehicle && one.clan === clan && one.year <= 3025,
+          (one) =>
+            one.kind === 'vehicle' && one.clan === clan && one.year <= 3025,
         ).map(({ id }) => id);
       const campaign = createTestCampaign();
       for (const [months, designs] of [
@@ -496,6 +510,7 @@ describe('Unit Market', () => {
         for (const month of months) {
           // The black market rolls after all of this, 'Mechs first again.
           const kinds = month
+            .filter(isMainDraw)
             .filter((one) => one.marketType !== UnitMarketType.BLACK_MARKET)
             .map((one) => isVehicle(one.unitId));
           expect(kinds).toEqual(kinds.toSorted((a, b) => +a - +b));
@@ -509,6 +524,7 @@ describe('Unit Market', () => {
         generateUnitOffers(early, createSeededRandom(seed + 1)),
       )
         .flat()
+        .filter(isMainDraw)
         .map(({ unitId }) => unitId);
       expect(new Set(names)).toEqual(
         new Set([
@@ -572,7 +588,7 @@ describe('Unit Market', () => {
         const random = createSeededRandom(seed * 7919 + 1);
         for (const offer of generateUnitOffers(campaign, random)) {
           if (offer.marketType !== UnitMarketType.EMPLOYER) continue;
-          if (isVehicle(offer.unitId)) continue;
+          if (!isMech(offer.unitId)) continue;
           // The dice move a price at most 15 from 95 (employer) or 110 (salvage).
           if (offer.pricePercent < 95) employer.add(offer.unitId);
           if (offer.pricePercent > 110) salvage.add(offer.unitId);
@@ -726,11 +742,82 @@ describe('Unit Market', () => {
       expect(
         run().filter(
           (one) =>
-            one.marketType === UnitMarketType.EMPLOYER &&
-            !isVehicle(one.unitId),
+            one.marketType === UnitMarketType.EMPLOYER && isMech(one.unitId),
         ),
       ).toHaveLength(8);
       expect(run()).toEqual(run());
+    });
+  });
+
+  describe('fighters and civilian vehicles', () => {
+    const kind = (one: IUnitMarketOffer) => kindOf(one.unitId);
+    /** The offers of one kind over many months of different dice. */
+    const months = (
+      wanted: 'fighter' | 'civilian',
+      campaign: ICampaign = createTestCampaign(),
+    ) =>
+      Array.from({ length: 60 }, (_, rngSeed) =>
+        generateUnitOffers(
+          { ...campaign, rngSeed },
+          createSeededRandom(rngSeed + 1),
+        ).filter((one) => kind(one) === wanted),
+      );
+
+    it('follow every other offer and leave the market dice alone', () => {
+      const campaign = createTestCampaign();
+      const rolled = (die: number) => {
+        let dice = 0;
+        const offers = generateUnitOffers(campaign, () => {
+          dice += 1;
+          return die;
+        });
+        const later = offers.filter((one) => !isMainDraw(one));
+        expect(offers.slice(offers.length - later.length)).toEqual(later);
+        return { dice, later: later.map(({ unitId }) => unitId) };
+      };
+      const [low, high] = [rolled(0.2), rolled(0.99)];
+      expect(low.later).not.toEqual([]);
+      expect(low.later).toEqual(high.later);
+    });
+
+    it("sells fighters as often as 'Mechs, at each market's price", () => {
+      const offers = months('fighter').flat();
+      const rarities = new Map(
+        offers.map(({ marketType, rarity }) => [marketType, rarity]),
+      );
+      expect(Object.fromEntries(rarities)).toEqual({
+        [UnitMarketType.OPEN]: UnitMarketRarity.UNCOMMON,
+        [UnitMarketType.MERCENARY]: UnitMarketRarity.UNCOMMON,
+        [UnitMarketType.BLACK_MARKET]: UnitMarketRarity.VERY_RARE,
+      });
+      for (const { unitId, marketType, pricePercent } of offers) {
+        expect(unitId.startsWith('aerospace:')).toBe(true);
+        if (marketType !== UnitMarketType.BLACK_MARKET) continue;
+        expect(pricePercent).toBeLessThanOrEqual(75);
+      }
+      const clan = months('fighter', {
+        ...createTestCampaign(),
+        campaignType: CampaignType.CLAN,
+      }).flat();
+      expect(clan.length).toBeGreaterThan(20);
+      expect(
+        clan.filter(({ unitName }) => !unitName.endsWith(' Prime')),
+      ).toEqual([]);
+    });
+
+    it('sells civilian vehicles in quantity, new and dear', () => {
+      for (const month of months('civilian')) {
+        // d6 + 10 - 3 of them (AtBMonthlyUnitMarket.java:115-117).
+        expect(month.length).toBeGreaterThanOrEqual(8);
+        expect(month.length).toBeLessThanOrEqual(13);
+        for (const offer of month) {
+          expect(offer.marketType).toBe(UnitMarketType.CIVILIAN);
+          expect(offer.quality).toBe('F');
+          // 2d6 moves 100 by 15; the market adds 10.
+          expect(offer.pricePercent).toBeGreaterThanOrEqual(95);
+          expect(offer.pricePercent).toBeLessThanOrEqual(125);
+        }
+      }
     });
   });
 
@@ -743,7 +830,10 @@ describe('Unit Market', () => {
 
     it('sells after every other market, cheap, to a company that is not Clan', () => {
       // Every die shows six: three 'Mechs (very rare), four vehicles (rare).
-      const offers = generateUnitOffers(createTestCampaign(), () => 0.99);
+      const offers = generateUnitOffers(
+        createTestCampaign(),
+        () => 0.99,
+      ).filter(isMainDraw);
       const black = offers.filter(isBlack);
       expect(offers.slice(-black.length)).toEqual(black);
       expect(black.map(({ rarity }) => rarity)).toEqual([
