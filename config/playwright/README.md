@@ -16,11 +16,18 @@ invalid weights fail.
 
 The planner assigns the longest groups first to the lightest of the PR
 shards (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
-PR Checks uses three shards on ready PRs, pushes to main, scheduled runs and
+PR Checks uses two shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
-split by test, with one worker for gates and four for library-smoke. Data
-and shared-flow specs stay together by file on one worker, except a file listed
-in the suite's `splitFiles`.
+split by test; library-smoke runs on four workers. Data and shared-flow specs
+stay together by file, except a file listed in the suite's `splitFiles`.
+
+Gates and data specs run in lanes (`lanes` in the suite): a shard's part of the
+suite is split again by the same planner, and each lane is its own Playwright run
+with one worker, its own server, port (3600, 3700, 3800) and database. Do not
+raise `workers` instead: the multiplayer and solo campaign specs fail when they
+share one server. Each lane must execute exactly its planned tests, one failed
+lane fails the step, and the lanes' reports are joined into
+`e2e-timings/SUITE.json`. Traces and HTML reports are in `lane-N` folders.
 
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
@@ -92,7 +99,7 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
 `scripts/playwright/shared-flows.mjs`):
 
 - A changed file hits a `pr`-tier flow when it matches one of the flow's
-  `paths`; the flow's `specs` join the data suite, which runs them on one worker,
+  `paths`; the flow's `specs` join the data suite, which runs them in lanes,
   whole files, spread over the E2E shards by `ci-durations.json`
   `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`) and Markdown
   never hit a flow. An edited `pr`-tier spec selects itself.

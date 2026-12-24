@@ -37,7 +37,7 @@ const GATE_COMMAND =
   'e2e/customizer-mech-crew-roster.spec.ts ' +
   'e2e/gm-campaign-ledger-control-plane.spec.ts ' +
   '--project=chromium --retries=0 --trace=retain-on-failure ' +
-  '--workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/gates';
+  '--workers=1 --shard=${{ matrix.shard }}/2 --output=test-results/gates';
 
 interface ValidatorManifest {
   status: string;
@@ -379,8 +379,8 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/3)',
-            '    name: E2E Gate (${{ matrix.shard }}/3)',
+            '    name: E2E (${{ matrix.shard }}/2)',
+            '    name: E2E Gate (${{ matrix.shard }}/2)',
           ),
         'workflow-job-token-missing',
       ],
@@ -488,7 +488,7 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3]',
+            '        shard: [1, 2]',
             '        shard: [1, 2, 3, 4, 5, 6, 7]',
           ),
         'workflow-job-condition-invalid',
@@ -498,8 +498,8 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '        shard: [1, 2, 3]',
-            '        shard: [1, 2, 3]\n        exclude:\n          - shard: 3',
+            '        shard: [1, 2]',
+            '        shard: [1, 2]\n        exclude:\n          - shard: 2',
           ),
         'workflow-job-condition-invalid',
       ],
@@ -582,8 +582,8 @@ describe('required CI jobs and checks', () => {
         GATE_JOB,
         (block: string) =>
           block.replace(
-            '    name: E2E (${{ matrix.shard }}/3)',
-            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/3)',
+            '    name: E2E (${{ matrix.shard }}/2)',
+            '    continue-on-error: ${{ true }}\n    name: E2E (${{ matrix.shard }}/2)',
           ),
       ],
       [
@@ -741,7 +741,7 @@ describe('required CI jobs and checks', () => {
         'runs one shard for every matrix leg',
         (block: string) =>
           mutateGateStep(block, (step) =>
-            step.replace(' --shard=${{ matrix.shard }}/3', ' --shard=1/3'),
+            step.replace(' --shard=${{ matrix.shard }}/2', ' --shard=1/2'),
           ),
       ],
     ] as const)('rejects a browser gate that %s', (_label, mutate) => {
