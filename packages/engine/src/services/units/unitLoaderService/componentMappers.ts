@@ -422,7 +422,9 @@ export function mapRulesLevel(levelStr: string): RulesLevel {
   if (normalized === 'ADVANCED') {
     return RulesLevel.ADVANCED;
   }
-  if (normalized === 'EXPERIMENTAL') {
+  // Unofficial has no level of its own here; the loaded tag keeps it for
+  // saving and export (EnumParserRegistry reads it the same way).
+  if (normalized === 'EXPERIMENTAL' || normalized === 'UNOFFICIAL') {
     return RulesLevel.EXPERIMENTAL;
   }
   // ERA is mapped to ADVANCED for now

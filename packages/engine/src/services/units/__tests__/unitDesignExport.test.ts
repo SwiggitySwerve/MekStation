@@ -171,6 +171,37 @@ describe('supported families download and read back', () => {
       expect(result.file.content).not.toContain('saved-design-1');
     },
   );
+
+  // A support vehicle, a combat vehicle's fuel and a Clan platoon.
+  it.each([
+    ['vehicles/Dune Buggy.json', 'IS Level 5', 'PETROCHEMICALS'],
+    [
+      'vehicles/Hesiod Utility Vehicle A (Harvester).json',
+      undefined,
+      'ALCOHOL',
+    ],
+    ['infantry/clan-foot-point-lrm.json', 'Clan Level 5', undefined],
+  ])('keeps the level and fuel type of %s', async (file, level, fuelType) => {
+    const result = expectReady(await exportSavedUnitDesign(savedDesign(file)));
+    expect(result.caveats).toEqual([]);
+    const parsed = new BlkParserService().parse(result.file.content);
+    if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
+    const { type, rawTags } = parsed.data.document;
+    if (level) expect(type).toBe(level);
+    else expect(type).not.toMatch(/Level 5/);
+    expect(rawTags.fuelType).toBe(fuelType);
+  });
+
+  it('writes the level of an Unofficial design changed to Advanced', async () => {
+    const result = expectReady(
+      await exportSavedUnitDesign(
+        savedDesign('vehicles/Dune Buggy.json', (definition) => {
+          definition.rulesLevel = 'ADVANCED';
+        }),
+      ),
+    );
+    expect(result.file.content).toContain('IS Level 3');
+  });
 });
 
 describe('caveats name what does not survive', () => {
