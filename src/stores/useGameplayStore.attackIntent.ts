@@ -11,7 +11,7 @@ import type {
   IGameplayUIState,
   IGameSession,
 } from '@/types/gameplay';
-import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
@@ -206,6 +206,25 @@ export function holdFireLogic(get: GetFn, set: SetFn): void {
     interactiveSession.getSession(),
     set,
   );
+}
+
+/** Give the selected infantry's leg or swarm order and release it. */
+export function commitAntiMekOrderLogic(
+  get: GetFn,
+  set: SetFn,
+  targetId: string,
+  attackType: PhysicalAttackType,
+): void {
+  const { interactiveSession, ui } = get();
+  const attackerId = ui.selectedUnitId;
+  if (!interactiveSession || !attackerId) return;
+  const before = interactiveSession.getSession();
+  interactiveSession.applyPhysicalAttack(attackerId, targetId, attackType);
+  if (isVolleySettled(before, interactiveSession.getSession(), attackerId)) {
+    finishCommit(interactiveSession, set);
+  } else {
+    set({ session: interactiveSession.getSession() });
+  }
 }
 
 /** Give an order to fire that is no volley, and release the unit. */

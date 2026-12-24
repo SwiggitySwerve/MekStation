@@ -18,6 +18,7 @@ import type {
   IGameSession,
   IHexCoordinate,
   IMovementCapability,
+  IMovementRangeHex,
   ITacticalCommandContext,
   IUnitGameState,
   MovementHeatProfile,
@@ -35,6 +36,8 @@ import type {
 export interface IMovementComposerContext {
   /** Includes blocked modes so the ledger can explain the map's verdict. */
   readonly budgetOptions?: readonly IBudgetOption[];
+  /** The reach the map draws for this draft. */
+  readonly reach?: readonly IMovementRangeHex[];
   /** Same absolute direction the map shows at the last waypoint. */
   readonly finalFacing?: Facing | null;
   /** The map and mode picker share this pending choice. */

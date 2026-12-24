@@ -13,6 +13,7 @@ import {
 import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
 import {
   buildEnemyAIUnits,
+  chooseInteractiveAntiMekOrder,
   chooseInteractiveGearOrders,
   chooseInteractiveWeaponAttack,
 } from '@/engine/InteractiveSession.ai';
@@ -129,6 +130,8 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     const proposal = chooseInteractiveWeaponAttack(context, unit, {
       canTwist: composed,
     });
+    const antiMek = chooseInteractiveAntiMekOrder(context, unit, proposal);
+    if (antiMek) return { kind: 'Physical', attackerId: unitId, ...antiMek };
     // One order to a step; the shots are chosen anew after each.
     const order = chooseInteractiveGearOrders(context, unit, proposal).find(
       (gear) => giveGearOrder(session, unitId, gear) !== session,

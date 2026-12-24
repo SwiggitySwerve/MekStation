@@ -36,6 +36,7 @@ import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameS
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -95,6 +96,7 @@ import { logger } from '@/utils/logger';
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
+  commitAntiMekOrderLogic,
   commitFireLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
@@ -389,8 +391,15 @@ interface GameplayActions {
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** Infantry's leg attack, swarm or letting go, in place of its volley. */
+  commitAntiMekOrder: (
+    targetId: string,
+    attackType: PhysicalAttackType,
+  ) => void;
   /** The weapons of a unit this screen may order to shoot at a hex. */
   hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** The unit's weight, for the strikes at a building. */
+  hexAttackTonnage: (unitId: string) => number | undefined;
   /** Declare the unit's fire at a hex. */
   commitHexAttack: (order: IHexAttackOrder) => void;
   /** Fly a strafing run with the aircraft's energy weapons. */
@@ -838,8 +847,12 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  commitAntiMekOrder: (targetId, attackType) =>
+    commitAntiMekOrderLogic(get, set, targetId, attackType),
   hexAttackWeapons: (unitId) =>
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
+  hexAttackTonnage: (unitId) =>
+    get().interactiveSession?.getUnitTonnage(unitId),
   commitHexAttack: (order) =>
     commitFireLogic(get, set, (battle) => battle.applyHexAttack(order)),
   commitStrafe: (order) =>

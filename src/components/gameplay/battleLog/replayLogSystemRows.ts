@@ -31,9 +31,21 @@ import {
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
 import { isBombing } from '@/utils/gameplay/aerospace/bombs';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
+
+/** What a unit aims at a hex. */
+function aimedNoun({
+  targetKind,
+  weaponAttacks,
+}: IHexAttackDeclaredPayload): string {
+  if (isBombing(targetKind)) return 'bomb';
+  return weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
+    ? 'attack'
+    : 'weapon';
+}
 
 type SystemRow = Pick<
   IReplayLogRow,
@@ -55,6 +67,14 @@ const ORDER_ROWS: Readonly<
   'start-up': { sign: 'power', text: 'Started up' },
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
+  detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'lay-charges': { text: 'Laying charges' },
+  'set-charges': { text: 'Charges set' },
+  'detonate-charges': {
+    sign: 'ammo-explosion',
+    text: 'Charges',
+    result: 'end of turn',
+  },
 };
 
 const EMP_RESULT: Readonly<
@@ -181,7 +201,7 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(p.weaponAttacks.length, isBombing(p.targetKind) ? 'bomb' : 'weapon')}`,
+        text: `Aimed ${plural(p.weaponAttacks.length, aimedNoun(p))}`,
         target: ground(p.targetKind, p.hex),
       };
     }
@@ -192,7 +212,8 @@ function buildRow(
         actor: unit(p.attackerId),
         text: p.weaponName,
         target: ground(p.targetKind, p.hex),
-        roll: rolled(p.roll, p.toHitNumber),
+        // A demolition charge explodes without a roll.
+        ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
         result: hexShotResult(p),
         muted: !p.hit,
       };

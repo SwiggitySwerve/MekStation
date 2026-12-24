@@ -12,12 +12,14 @@ import type {
 
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { indirectTrajectoryBlockedReason } from './attackLegality';
+import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import {
   formatMinimumRangeReason,
   minimumRangePenaltyForWeapon,
   type targetIdsAtHex,
 } from './combatProjection.targeting';
 import { weaponImpactForStatus } from './combatProjection.weaponOptions';
+import { demolitionBlockedReason } from './demolitionState';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { coordToKey } from './hexMath';
 import {
@@ -151,14 +153,16 @@ function obscuredTargetIds(
     .map((contact) => contact.unitId);
 }
 
-/** What stops every weapon: the shooter is blind or the target takes no hit. */
+/** What stops every weapon: the shooter is busy or blind, or the target takes no hit. */
 function shotBlockedReason(
   attacker: IGameState['units'][string] | undefined,
   target: IGameState['units'][string] | undefined,
   primaryTargetId: string | undefined,
 ): string | undefined {
   return (
+    (attacker && demolitionBlockedReason(attacker)) ??
     (attacker && sensorsDestroyedReason(attacker)) ??
+    (attacker && target && chainWhipTargetBlockedReason(attacker, target.id)) ??
     nativeDamageTargetBlockedReason(target) ??
     (attacker && target && flightAttackBlockedReason(attacker, target)) ??
     (target &&

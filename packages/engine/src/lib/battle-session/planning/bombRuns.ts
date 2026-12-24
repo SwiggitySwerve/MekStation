@@ -29,6 +29,7 @@ export function bombTargets(
     attacker.combatState?.kind === 'aero'
       ? (attacker.combatState.state.flight?.path ?? [])
       : [];
+  if (path.length === 0) return [];
   const viewer = buildViewerVisibility(session, grid, attacker.side);
   const seen = Object.values(session.currentState.units).filter(
     (unit) =>

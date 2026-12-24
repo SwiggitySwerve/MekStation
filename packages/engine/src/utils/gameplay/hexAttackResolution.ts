@@ -19,6 +19,7 @@ import { isApolloGuided } from './apolloGuidance';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
 import { resolveBomb } from './bombAttack';
+import { isStrikeId } from './buildingStrikeOrder';
 import {
   clusterRackSize,
   missSpendsAmmoAndHeat,
@@ -303,24 +304,27 @@ export function resolveHexAttacks(
     .reduce((board, event) => {
       const declared = event.payload as IHexAttackDeclaredPayload;
       const { targetKind } = declared;
-      return declared.weaponAttacks.reduce(
-        (next, shot) =>
-          isBombing(targetKind)
-            ? resolveBomb(
-                next,
-                { ...declared, targetKind },
-                shot,
-                diceRoller,
-                grid,
-              )
-            : resolveHexShot(
-                next,
-                { ...declared, targetKind },
-                shot,
-                diceRoller,
-                grid,
-              ),
-        board,
-      );
+      // A strike waits for the melee phase (resolveBuildingStrikes).
+      return declared.weaponAttacks
+        .filter(({ weaponId }) => !isStrikeId(weaponId))
+        .reduce(
+          (next, shot) =>
+            isBombing(targetKind)
+              ? resolveBomb(
+                  next,
+                  { ...declared, targetKind },
+                  shot,
+                  diceRoller,
+                  grid,
+                )
+              : resolveHexShot(
+                  next,
+                  { ...declared, targetKind },
+                  shot,
+                  diceRoller,
+                  grid,
+                ),
+          board,
+        );
     }, session);
 }

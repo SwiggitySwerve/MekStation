@@ -25,10 +25,8 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import {
   advancePhase,
@@ -197,18 +195,13 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.WeaponAttack) {
     // Lock any units that haven't been locked yet
     if (!sequencedTurns) session = lockStragglers(session, lockAttack);
-    session = resolveWeaponPhaseAttacks(
-      session,
-      context.diceRollerForResolvers(),
-      context.weaponRosters,
-      context.grid?.(),
-    );
-    // Squads already attached hit their hosts in this phase.
-    session = resolveSwarmDamage(
-      session,
-      context.d6RollerForResolvers() ?? missingDiceRoller,
-      context.grid?.(),
-    );
+    session = resolveWeaponPhaseAttacks(session, {
+      diceRoller: context.diceRollerForResolvers(),
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      weaponRosters: context.weaponRosters,
+      physicalContexts: context.physicalContextByUnit,
+      grid: context.grid?.(),
+    });
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.
@@ -229,12 +222,15 @@ export function advanceInteractiveSessionPhase(
     // PhysicalAttackDeclared events for the current turn before
     // advancing — without this, declarations made by `runAITurn`
     // would silently expire when the phase rolls over.
-    session = resolveAllPhysicalAttacks(
+    const grid = context.grid?.();
+    const struck = resolveAllPhysicalAttacks(
       session,
       context.physicalContextByUnit(),
       context.diceRollerForResolvers(),
-      context.grid?.(),
+      grid,
     );
+    applyChangedSessionTerrain(grid, session, struck);
+    session = struck;
     // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
@@ -284,6 +280,10 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (session.currentState.phase === GamePhase.End) {
+    const grid = context.grid?.();
+    const blown = resolveDemolition(session, grid);
+    applyChangedSessionTerrain(grid, session, blown);
+    session = blown;
     // Per `wire-piloting-skill-rolls` § 7: drain the PSR queue for
     // every unit. Failures invoke `applyFall` (→ `UnitFell` +
     // `PilotHit`) and clear the remaining queue on that unit.

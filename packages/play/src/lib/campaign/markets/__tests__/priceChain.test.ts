@@ -250,7 +250,7 @@ it('the market, order, repair and sales of a group with its own price', () => {
 
 it('refit has no price group, and maintenance by price has its unit one', () => {
   for (const set of [options, grouped])
-    expect(refitPrice({ ...set, repairCostMultiplier: 1.5 }, 10_000)).toBe(
+    expect(refitPrice({ ...set, repairCostMultiplier: 1.5 }, 10_000, 1)).toBe(
       15_000,
     );
   const day = (set: ICampaign['options']) =>
@@ -263,7 +263,7 @@ it('refit has no price group, and maintenance by price has its unit one', () => 
         maintenanceCostMethod: 'byPrice',
       },
       unitMaxStates: { 'unit-1': { ...maxStates['unit-1'], newPrice } },
-    }).costOf(['unit-1']);
+    }).costOf(['unit-1'], 1);
   // 2% of 1,663,640 (or 3,024,800 in its group) a year, over 52 weeks of 28.
   expect([day(options), day(grouped)]).toEqual([22.85, 41.55]);
 });

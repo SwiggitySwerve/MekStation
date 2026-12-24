@@ -19,6 +19,7 @@ export function applyInteractiveSessionHexAttackCommand(
       order,
       context.weaponsByUnit.get(order.attackerId) ?? [],
       context.grid,
+      context.tonnageByUnit.get(order.attackerId),
     ),
   );
   tryFinalizeAndPublishInteractiveSession(context);

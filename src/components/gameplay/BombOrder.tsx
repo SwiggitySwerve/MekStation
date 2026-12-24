@@ -239,11 +239,12 @@ export function BombOrder({
   readonly disabled: boolean;
 }): React.ReactElement | null {
   const own = attackerId ? session?.currentState.units[attackerId] : undefined;
-  const targets = useMemo(
-    () => (session && grid && own ? bombTargets(session, grid, own) : []),
-    [session, grid, own],
-  );
   const carried = carriedBombs(own);
+  const targets = useMemo(
+    () =>
+      session && grid && own && carried ? bombTargets(session, grid, own) : [],
+    [session, grid, own, carried],
+  );
   if (!session || !attackerId || !carried || targets.length === 0) return null;
   return (
     <BoardOrder

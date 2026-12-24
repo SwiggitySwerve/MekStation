@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { isBombing, withBombDropped, withBombingRun } from '../aerospace/bombs';
+import { chargesAfterBlast } from '../demolitionState';
 import { spendPpcCharge } from './switchedEquipmentState';
 import { updateUnitState } from './unitStatePatch';
 
@@ -38,20 +39,30 @@ export function applyShotsFired(
 
 /**
  * A shot at a hex marks its weapon fired and spends a charged capacitor; a
- * bomb is gone.
+ * bomb or a demolition charge that went off is gone.
  */
 export function applyHexAttackResolved(
   state: IGameState,
-  { attackerId, weaponId, shotsFired, targetKind }: IHexAttackResolvedPayload,
+  {
+    attackerId,
+    weaponId,
+    shotsFired,
+    targetKind,
+    hex,
+  }: IHexAttackResolvedPayload,
 ): IGameState {
   if (isBombing(targetKind))
     return updateUnitState(state, attackerId, (unit) =>
       withBombDropped(unit, weaponId),
     );
-  return spendPpcCharge(
-    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-    attackerId,
+  return chargesAfterBlast(
+    spendPpcCharge(
+      applyShotsFired(state, { attackerId, weaponId, shotsFired }),
+      attackerId,
+      weaponId,
+    ),
     weaponId,
+    hex,
   );
 }
 

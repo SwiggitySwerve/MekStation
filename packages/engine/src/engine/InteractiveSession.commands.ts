@@ -1,4 +1,5 @@
 import type {
+  IGameSession,
   MovementEnhancementActivationKind,
   StandUpMode,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -32,6 +33,7 @@ import {
 import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
+  passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
 import { declarePlayerWithdrawal } from '@/utils/gameplay/morale';
 import {
@@ -41,12 +43,16 @@ import {
 } from '@/utils/gameplay/movement';
 import {
   physicalAttackDeclarationsForTurn,
+  physicalAttacksSpent,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
-import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import {
+  isAntiMekOrder,
+  physicalAttackLimit,
+} from '@/utils/gameplay/physicalTiming';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
@@ -146,7 +152,7 @@ export function attemptInteractiveSessionStandUp(
     unit.isStuck === true ||
     unit.lockState === LockState.Locked ||
     unit.lockState === LockState.Revealed ||
-    representedUnitImmobileReason(unit) !== null
+    representedUnitMoveRefusal(unit) !== null
   ) {
     return;
   }
@@ -303,7 +309,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   options: IInteractiveSessionPhysicalAttackOptions = {},
 ): void {
   const session = context.getSession();
-  if (!canActInPhysicalAttack(session, attackerId)) return;
+  if (!canActInPhysicalAttack(session, attackerId, attackType)) return;
 
   const baseContext =
     physicalContextByInteractiveSessionUnit(context).get(attackerId);
@@ -344,18 +350,20 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     targetMovementComplete: true,
   };
 
-  const allowedPhysicalAttacks = physicalAttackLimit(
-    session.currentState,
-    attacker,
-    attackContext.pilotAbilities ?? attacker.abilities,
-  );
-  const priorDeclarations = physicalAttackDeclarationsForTurn(
-    session.events,
-    session.currentState.turn,
-    attackerId,
-  ).length;
-  if (priorDeclarations >= allowedPhysicalAttacks) {
-    context.setSession(lockPhysicalAttack(session, attackerId));
+  const allowedPhysicalAttacks = isAntiMekOrder(attackType)
+    ? 1
+    : physicalAttackLimit(
+        session.currentState,
+        attacker,
+        attackContext.pilotAbilities ?? attacker.abilities,
+      );
+  const spent = ({ events, currentState }: IGameSession) =>
+    physicalAttacksSpent(
+      physicalAttackDeclarationsForTurn(events, currentState.turn, attackerId),
+      allowedPhysicalAttacks,
+    );
+  if (spent(session)) {
+    context.setSession(passPhaseActivation(session, attackerId));
     tryFinalizeAndPublishInteractiveSession(context);
     return;
   }
@@ -367,15 +375,8 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attackType,
     attackContext,
   );
-  const declarationCount = physicalAttackDeclarationsForTurn(
-    declared.events,
-    declared.currentState.turn,
-    attackerId,
-  ).length;
   context.setSession(
-    declarationCount >= allowedPhysicalAttacks
-      ? lockPhysicalAttack(declared, attackerId)
-      : declared,
+    spent(declared) ? passPhaseActivation(declared, attackerId) : declared,
   );
   tryFinalizeAndPublishInteractiveSession(context);
 }

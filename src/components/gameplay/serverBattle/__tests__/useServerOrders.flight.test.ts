@@ -6,12 +6,13 @@ import { useServerOrders } from '../useServerOrders';
 
 const session = flightBattle();
 const weaponsOf = () => [];
+const tonnageOf = () => 0;
 const orders = { velocity: 2, altitude: 5, turns: [] };
 
 function draftFor(actor: string | null) {
   const send = jest.fn();
   const { result } = renderHook(() =>
-    useServerOrders(session, actor, 'turn-1', send, weaponsOf),
+    useServerOrders(session, actor, 'turn-1', send, weaponsOf, tonnageOf),
   );
   return { send, store: result.current };
 }

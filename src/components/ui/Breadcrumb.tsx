@@ -71,7 +71,7 @@ export function Breadcrumb({
                 <Link
                   prefetch={false}
                   href={item.href!}
-                  className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none"
+                  className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none pointer-coarse:py-2"
                   title={item.label}
                 >
                   {item.label}

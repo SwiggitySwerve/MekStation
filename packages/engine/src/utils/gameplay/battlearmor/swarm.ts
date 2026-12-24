@@ -4,12 +4,17 @@
  * `physicalAttacks/swarmAttack.ts`, the battle's events in `swarmSession.ts`.
  */
 
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
+
 import {
   GamePhase,
   type CombatLocation,
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { chainWhipPartnerId, isHeldByChainWhip } from '../chainWhipHold';
+import { platoonLine, sameHexFire } from '../infantry/closeCombat';
+import { platoonHitDamage } from '../infantry/platoonFire';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { getSurvivingTroopers } from './state';
 
@@ -24,22 +29,30 @@ export function swarmHostId(
 }
 
 /**
- * Whether an attached squad has no turn in this phase: it moves with its host
- * and cannot fire elsewhere. Its one order, letting go, is a melee order.
+ * Whether an attached squad has no turn in this phase: it moves with its host.
+ * Its one order, letting go, is given in the weapon phase, where it cannot
+ * fire at anything else.
  */
 export function swarmSitsOutPhase(
   unit: Pick<IUnitGameState, 'combatState'>,
   phase: GamePhase | undefined,
 ): boolean {
   return (
-    (phase === GamePhase.Movement || phase === GamePhase.WeaponAttack) &&
+    (phase === GamePhase.Movement || phase === GamePhase.PhysicalAttack) &&
     swarmHostId(unit) !== undefined
   );
 }
 
-/** Who swarms whom, for a unit's details. */
-export function swarmStatusLines(
-  unit: Pick<IUnitGameState, 'combatState' | 'swarmedByUnitId'>,
+/** Who swarms whom and who holds whom in a chain whip, for a unit's details. */
+export function holdStatusLines(
+  unit: Pick<
+    IUnitGameState,
+    | 'combatState'
+    | 'swarmedByUnitId'
+    | 'grappledUnitId'
+    | 'isGrappleAttacker'
+    | 'isChainWhipGrappled'
+  >,
   roster: readonly { readonly id: string; readonly name: string }[],
 ): readonly string[] {
   // `roster` holds the units the viewer may be told of; others stay unsaid.
@@ -50,6 +63,12 @@ export function swarmStatusLines(
   return [
     ...line('Swarming', swarmHostId(unit)),
     ...line('Swarmed by', unit.swarmedByUnitId),
+    ...line(
+      isHeldByChainWhip(unit)
+        ? 'Held by the chain whip of'
+        : 'Chain whip holds',
+      chainWhipPartnerId(unit),
+    ),
   ];
 }
 
@@ -61,10 +80,21 @@ export function swarmStatusLines(
  * SwarmWeaponAttackHandler.java:65-74). A platoon does its weapons' fire.
  */
 export function swarmDamage(unit: IUnitGameState): number {
-  // Every trooper of a platoon hits (InfantryWeaponHandler.java:110-119).
+  // A platoon swarms with its own fire: every trooper hits
+  // (InfantryWeaponHandler.java:110-123), with what implants, prosthetics and
+  // the beast add in the same hex (:129-244). A weapon that cannot pierce
+  // armor does nothing to a 'Mech or vehicle (:270-275, 415).
   if (unit.combatState?.kind === 'platoon') {
     const { damagePerTrooper = 0, survivingTroopers } = unit.combatState.state;
-    return Math.round(damagePerTrooper * survivingTroopers);
+    const line: ISmallUnitWeaponFacts = platoonLine(unit) ?? {
+      carriedBy: 'platoon',
+    };
+    if (line.nonPenetrating || survivingTroopers === 0) return 0;
+    return platoonHitDamage(
+      damagePerTrooper,
+      survivingTroopers,
+      sameHexFire(line, unit.abilities ?? [], false),
+    );
   }
   if (unit.combatState?.kind !== 'squad') return 0;
   const squad = unit.combatState.state;

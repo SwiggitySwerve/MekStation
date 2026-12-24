@@ -153,7 +153,15 @@ describe('campaignSyncTransport', () => {
       sockets.lastSocket().fireOpen();
       const before = sockets.lastSocket().sentRaw.length;
 
-      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 3 + 5);
+      // The server beats back; without that the socket counts as dead.
+      for (let beat = 0; beat < 3; beat += 1) {
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        sockets.lastSocket().inject({
+          kind: 'Heartbeat',
+          matchId: 'match-hb',
+          ts: '2026-12-24T00:00:00.000Z',
+        });
+      }
 
       const beats = sockets
         .lastSocket()
