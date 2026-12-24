@@ -3148,6 +3148,7 @@
   "scripts/miniatures/__tests__/galleryWarhammerHardware.test.ts",
   "scripts/miniatures/__tests__/galleryWarhammerLegCuts.test.ts",
   "scripts/miniatures/__tests__/galleryWarhammerShoulderCuts.test.ts",
+  "scripts/miniatures/__tests__/galleryWaspGuns.test.ts",
   "scripts/miniatures/__tests__/galleryWaspTorso.test.ts",
   "scripts/miniatures/__tests__/galleryWeldedReach.test.ts",
   "scripts/miniatures/__tests__/galleryWeldedSocket.test.ts",

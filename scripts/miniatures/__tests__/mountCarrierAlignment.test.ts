@@ -1,4 +1,6 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import { join } from 'node:path';
+
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
   customMountSeats,
@@ -71,6 +73,14 @@ const wasp = 'wasp-wsp-1l',
 function recipeSizing(base: string) {
   return { tonnage: recipes.find((r) => r.body.id === base)!.body.tonnage };
 }
+// Keep checking the original carriers against their recipes. The prepared
+// Wasp now splits the elbow, shin and right chest pairs onto extra points.
+const originalWasp = buildPreparedHardpointTables(
+  recipes,
+  readSeatSections(),
+  cuts,
+  join(__dirname, 'no-points-files'),
+).find((t) => t.chassisId === wasp)!;
 const WASP = recipeSizing(wasp);
 const PANTHER = recipeSizing(panther);
 const CATAPULT = {
@@ -369,9 +379,15 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         recipe.assemblies.find((a) => a.id === assembly)!,
       ).filter((p) => p.mountIds.length && p.path.startsWith(id + '/'));
       expect(layout).toHaveLength(styles.length);
-      // The committed table players load. A table built here would follow
-      // any edit of the clearance entry that the expectation also follows.
-      const seat = fixture(base, id, PREPARED_HARDPOINTS.table(base)!);
+      // Compare single poses with the committed table players load. The
+      // original twin carriers survive only in the Wasp recipe.
+      const seat = fixture(
+        base,
+        id,
+        base === wasp && styles.length === 2
+          ? originalWasp
+          : PREPARED_HARDPOINTS.table(base)!,
+      );
       const sizing = base === wasp ? WASP : PANTHER;
       const actual = seatHardware(seat, styles, level, sizing);
       expect(actual.weapons).toHaveLength(styles.length);
@@ -558,14 +574,14 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     expect(plate.lo[2]).toBeCloseTo(0.35, 3);
   });
   it('bridges twin elbow guns to the bearing and separates every Wasp pair while preserving stock depth', () => {
-    const row = tables.find((t) => t.chassisId === wasp)!;
+    const row = originalWasp;
     let tested = 0;
     const problems: string[] = [];
     const collided: string[] = [];
     for (const hp of row.hardpoints) {
       for (const layout of hp.weaponLayouts ?? []) {
         if (layout.slots.length !== 2) continue;
-        const seat = fixture(wasp, hp.id);
+        const seat = fixture(wasp, hp.id, row);
         const styles = layout.slots.map((s) => s.style);
         const { supports, weapons } = seatHardware(seat, styles, level, WASP);
         const pair = weapons.map((w) => meshTree(w));
@@ -577,7 +593,23 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           const built = onPoint(wasp, seat, [name, name], level, WASP.tonnage);
           expect(built.placements).toHaveLength(1);
           expect(built.leftOff).toEqual(['1']);
-          expectListed(wasp, name, seat.location);
+          const live = assembleCustomMount({
+            assetId: wasp,
+            table: PREPARED_HARDPOINTS.table(wasp)!,
+            level,
+            tonnage: WASP.tonnage,
+            bodySurfaces: [],
+            loadout: ['0', '1'].map((instanceId) => ({
+              instanceId,
+              name,
+              equipmentId: name,
+              location: seat.location,
+            })),
+          });
+          expect(live.leftOff).toEqual([]);
+          expect(new Set(live.placements.map((p) => p.hardpointId)).size).toBe(
+            2,
+          );
           collided.push(key);
         }
         for (const [i, slot] of layout.slots.entries()) {
