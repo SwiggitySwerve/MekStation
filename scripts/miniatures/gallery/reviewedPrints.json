@@ -33,6 +33,18 @@
     ],
     "why": "The print names no version and has no torso lasers to remove, and its four arm barrels come off leaving closed sleeves."
   },
+  "javelin-jvn-10n": {
+    "sourceHash": "d5e905264386577e44e35ff31781836ee5f9d854e96ef9e7c4ccc9c129f5d036",
+    "notes": [
+      "strip-unlabeled:javelin-jvn-10n",
+      "strip-paired:0/2",
+      "board:strip-launcher:Left Torso:front:0/1",
+      "board:strip-launcher:Right Torso:front:0/1",
+      "studio:strip-launcher:Left Torso:front:0/1",
+      "studio:strip-launcher:Right Torso:front:0/1"
+    ],
+    "why": "The V2 Posed print names no variant. The body builder replaces the chest and both molded launchers before conversion. Both levels show closed, flat mounting plates with no tubes or holes."
+  },
   "locust-lct-1v": {
     "sourceHash": "d2f3ecbe750705753b9a8f63237a43df9cceccca7d7bc419cfbd8718d672eee7",
     "notes": ["strip-unlabeled:locust-primitive"],

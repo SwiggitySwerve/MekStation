@@ -2920,6 +2920,7 @@
   "scripts/miniatures/__tests__/galleryJagermechGuns.test.ts",
   "scripts/miniatures/__tests__/galleryJagermechTorsoCuts.test.ts",
   "scripts/miniatures/__tests__/galleryJagermechWaistTrim.test.ts",
+  "scripts/miniatures/__tests__/galleryJavelinGuns.test.ts",
   "scripts/miniatures/__tests__/galleryJennerArmCuts.test.ts",
   "scripts/miniatures/__tests__/galleryJennerBackRack.test.ts",
   "scripts/miniatures/__tests__/galleryJennerGuns.test.ts",

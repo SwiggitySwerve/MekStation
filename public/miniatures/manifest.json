@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "javelin-jvn-10n": {
+      "title": "Jorvalin - American Mecha",
+      "author": "theFriskyWizard",
+      "listing": "https://www.thingiverse.com/thing:5386911",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "note": "Heavily adapted for MekStation from the V2 Posed print. The new torso replaces both molded missile racks with flat mounting plates. New shoulders, forearms, hands, waist bearing, jump pack, framed visor, shin guards and toes build on the original dome, pelvis and standing legs."
     }
   },
   "bodies": [
@@ -8555,6 +8562,50 @@
           "thumbnail": {
             "sha256": "3258c8540c626b94e9843d13d22c8e841130737b9c92efbb9017cb830b82ac51",
             "bytes": 19926
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "javelin-jvn-10n",
+      "chassis": "Javelin",
+      "tonnage": 30,
+      "variantIds": [
+        "javelin-jvn-10a",
+        "javelin-jvn-10f-fire-javelin",
+        "javelin-jvn-10f-shinto",
+        "javelin-jvn-10n",
+        "javelin-jvn-10p",
+        "javelin-jvn-10u",
+        "javelin-jvn-11a-fire-javelin",
+        "javelin-jvn-11b",
+        "javelin-jvn-11d",
+        "javelin-jvn-11d-farrell",
+        "javelin-jvn-11f",
+        "javelin-jvn-11p",
+        "javelin-jvn-12n"
+      ],
+      "defaultModel": "javelin-jvn-10n",
+      "models": [
+        {
+          "id": "javelin-jvn-10n",
+          "name": "Posed",
+          "source": "javelin-jvn-10n",
+          "original": "Javelin-JVN-10N.stl",
+          "sourceHash": "d5e905264386577e44e35ff31781836ee5f9d854e96ef9e7c4ccc9c129f5d036",
+          "board": {
+            "sha256": "ff1b6c06e84c38713d78066824c93174188ec7c376149a5a9dd273911191ef80",
+            "bytes": 691096,
+            "triangles": 16292
+          },
+          "studio": {
+            "sha256": "3aa10f1f26e7a0ddc08281499494d7d0f6d4ca47a1a77a7d07e91ece033bc0b8",
+            "bytes": 1649176,
+            "triangles": 54314
+          },
+          "thumbnail": {
+            "sha256": "cb8f71cb50a33623d776bcb1f9682aa5fb9dd0f09c29b4a983023b881bc2a7f7",
+            "bytes": 14866
           }
         }
       ]

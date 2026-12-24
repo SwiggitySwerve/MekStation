@@ -10492,5 +10492,47 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "javelin-jvn-10n",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:5386911",
+      "title": "Jorvalin - American Mecha",
+      "author": "theFriskyWizard",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "note": "Heavily adapted for MekStation from the V2 Posed print. The new torso replaces both molded missile racks with flat mounting plates. New shoulders, forearms, hands, waist bearing, jump pack, framed visor, shin guards and toes build on the original dome, pelvis and standing legs."
+    },
+    "treatment": {
+      "forward": "+y",
+      "waist": 61,
+      "arms": [24, 30],
+      "pivot": [0, -0.734],
+      "cockpit": [0, 8, 92.3, 10.9, -2.2],
+      "panels": [
+        ["frame", 0, 8.4, 13, 18, 62, 68.1],
+        ["frame", 9.5, 12.3, 12.5, 16, 66, 83],
+        ["trim", 26, 38, 10.5, 13, 61.3, 64],
+        ["frame", 0, 9, -8, 8, 84.8, 87.5],
+        ["frame", 0, 12, 7, 14, 88, 94],
+        ["frame", 22, 26, -7, 7, 71, 84],
+        ["frame", 26, 38, -10, 1, 60, 70],
+        ["frame", 12.6, 23.6, 15, 17, 73.4, 74.6],
+        ["armor", 12.6, 23.6, 8, 17, 65, 83],
+        ["trim", 12.6, 23.6, 8, 17, 83, 86],
+        ["frame", 2, 12, -20, -16, 70, 82],
+        ["frame", 25, 38, -2, 12, 32, 44],
+        ["frame", 5, 16, -9, 8, 48, 56],
+        ["armor", 8, 26, -2, 18, 13, 34]
+      ]
+    },
+    "models": [
+      {
+        "id": "javelin-jvn-10n",
+        "name": "Posed",
+        "original": "Javelin-JVN-10N.stl",
+        "sha256": "d5e905264386577e44e35ff31781836ee5f9d854e96ef9e7c4ccc9c129f5d036"
+      }
+    ],
+    "default": "javelin-jvn-10n"
   }
 ]
