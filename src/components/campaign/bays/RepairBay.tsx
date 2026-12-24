@@ -21,8 +21,8 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import {
-  repairKindDisplayLabel,
   repairStatusDisplayLabel,
+  repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import {
@@ -93,10 +93,13 @@ function RepairTicketRow({
     <CampaignRow
       level={4}
       data-testid={`repair-ticket-${ticket.ticketId}`}
-      title={repairKindDisplayLabel(ticket.kind)}
+      title={repairWorkLabel(ticket)}
       facts={
         <>
           {ticket.componentName && <span>{ticket.componentName}</span>}
+          {ticket.replacements !== undefined && (
+            <span>{plural(ticket.replacements, 'trooper')}</span>
+          )}
           {ticket.location && (
             <CampaignFact icon="location" word="Location">
               {unitLocationDisplayLabel(ticket.location)}

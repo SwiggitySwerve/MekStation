@@ -350,6 +350,9 @@ function LegacySoloBoard({
   };
   const handleTokenClick = (unitId: string) => {
     setInspected(unitId);
+    // Its token covers the hex, which may still take the move.
+    const position = units[unitId]?.position;
+    if (position && unitId !== moverId) handleHexClick(position);
     if (busy || !playerUnitId || !validTargetIds.has(unitId)) return;
     if (phase === GamePhase.WeaponAttack) aimWeapons(unitId);
     if (phase === GamePhase.PhysicalAttack) aimPhysical(unitId);

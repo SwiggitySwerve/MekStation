@@ -4,7 +4,11 @@ import type {
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
-import { REPAIR_KIND_LABEL } from '@/components/campaign/campaignStatusLabels';
+import {
+  REPAIR_KIND_LABEL,
+  repairWorkLabel,
+  unitLocationDisplayLabel,
+} from '@/components/campaign/campaignStatusLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 
 /** Corrections that act on one campaign record the GM picks. */
@@ -29,8 +33,10 @@ export function gmFixTargets(
         id: ticket.ticketId,
         label: [
           unitName(ticket.unitId),
-          REPAIR_KIND_LABEL[ticket.kind],
-          ticket.location ?? ticket.componentName,
+          repairWorkLabel(ticket, (kind) => REPAIR_KIND_LABEL[kind]),
+          ticket.location
+            ? unitLocationDisplayLabel(ticket.location)
+            : ticket.componentName,
         ]
           .filter(Boolean)
           .join(' - '),

@@ -14,6 +14,15 @@ The [wizard](soloEnrollment.ts) resolves every chosen design on the server and v
 
 Whole-record writes discard a submitted initial selection and carry the saved selection forward. A journal checkpoint uses the journal's selection even if the envelope cache differs. A shared campaign cannot use solo access. Shared edits require a live, unpaused source host, its active GM seat and agreement between saved and journal state. Guest approval and direct writes cannot perform this command. The host rechecks every current participant's review under the launch guard.
 
-The credential authorizes the local operations flow, including staging a generated offer. It grants no shared seat or co-op command rights. The headless caller retains the secret returned by creation. There is no credential recovery flow.
+The credential authorizes the local operations flow, including staging a generated offer. It grants no shared seat or co-op command rights. The headless caller retains the secret returned by creation. There is no credential recovery flow, with one exception below.
+
+The desktop app's [Import Data](../../../../../../desktop/services/local/soloOwnership.ts) gives the importing computer a new credential for the solo campaigns of an export, which never holds one. Wes allowed this on 24 December 2026. It works on the imported file while no server runs, after the player confirmed the import; no web request can ask for it. The campaign keeps its principal, host instance and history, so battles under way go on. It leaves these alone:
+
+- a campaign with a shared session, a co-op record or a replica role, or one bound to another host instance;
+- a binding without a workspace;
+- a campaign whose sign-in this computer already has: that one is carried over;
+- a campaign ID that this computer knows under another owner, or without a solo owner.
+
+The computer the export came from keeps its credential and its copy. The two copies are not merged or compared afterwards. [The test](../../../__tests__/api/campaigns/desktopSoloImport.test.ts) opens an imported campaign through the real route.
 
 See [enrollment](__tests__/soloEnrollment.test.ts), [assignment](__tests__/soloAssignment.test.ts), [legacy route isolation](../../../../../../packages/server/src/__tests__/api/campaigns/soloWorkspaceLegacyIsolation.test.ts), [proof reuse](__tests__/soloJournal.proofCache.test.ts), [authority and restart checks](__tests__/soloHouseRules.test.ts) and [launch races](../battle/__tests__/soloEncounterAuthority.test.ts).

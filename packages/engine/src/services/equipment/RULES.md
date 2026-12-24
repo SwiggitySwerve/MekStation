@@ -35,6 +35,29 @@ from binding to a one-shot launcher; Java compatibility sets stay unchanged.
 `protected-aliases.json` freezes existing resolver results and explicit alias
 owner targets; generation preserves them alongside the unchanged alias map.
 
+One record stands for each piece of equipment. When a legacy record and a
+generated one describe the same Java type, the legacy id stays with MegaMek's
+values, and the generated id is listed under `retiredIds` in
+`registry-routing.json` as another name for it. `sourceLookupAliases.ts` is the
+only reader of that list: `retiredEquipment` and `currentEquipmentId` answer
+for an old id, and the loader, lookup, registry, BV, bin matching, campaign
+parts and stored drafts ask it. The list is split into weapons and ammunition
+because four ids, such as `clan-streak-srm-2`, name both a launcher and its
+bin; an old bin id must reach the bin. `answersForTwin` in
+`equipmentBVCatalogData.ts` gives the remaining record the exact Java names of
+the retired one. An old id is never deleted from the list, because saved
+designs, campaigns and recorded battles may name it. To retire another record,
+correct the remaining one, delete the generated one, add its id to the list,
+and point its names in `name-mappings.json` at the remaining id. The generator
+then leaves the retired record out.
+
+Ten remaining bin ids, such as `apgaussrifle`, do not say that they are
+ammunition. 'Mech and vehicle mounts carry a category beside the id, and the
+battle reads it. Aerospace, ProtoMech and battle armor mounts have only the id,
+so `bareMountId` gives them the retired one, which says "ammo". The one-shot
+bins of battle armor rocket launchers also keep their old names
+(`UnitHydrationAmmo.ts`): a stored campaign finds a bin by its name.
+
 `EquipmentParsers` owns conversion of catalog category strings to equipment
 enums. The miscellaneous parser explicitly maps Heat Sink, Jump Jet, Movement
 Enhancement, Defensive, Myomer, Industrial and Miscellaneous. Unrecognized

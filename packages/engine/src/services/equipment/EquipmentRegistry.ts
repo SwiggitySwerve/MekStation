@@ -350,7 +350,7 @@ export class EquipmentRegistry {
       return {
         found: true,
         equipment: byId,
-        category: this.idToTypeMap.get(idOrName) || null,
+        category: this.idToTypeMap.get(byId.id) || null,
       };
     }
 

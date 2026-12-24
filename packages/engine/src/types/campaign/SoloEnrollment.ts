@@ -31,7 +31,8 @@ const soloEnrollmentUnitSchema = z.strictObject({
   unitSource: z.enum(['canonical', 'custom']).optional(),
   sourceVersion: z.int().positive().optional(),
   name: label(120),
-  tonnage: z.number().positive(),
+  /** 0 for a platoon: its design states no tons and enrollment weighs it. */
+  tonnage: z.number().nonnegative(),
 });
 
 const soloEnrollmentPilotSchema = z.strictObject({

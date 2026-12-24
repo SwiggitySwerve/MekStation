@@ -2,7 +2,7 @@
  * The price of one part that depends on the unit it goes in: its armor,
  * structure, engine, gyro, cockpit, sensors, life support, actuators, jump
  * jets and the items MegaMek prices by the unit. Only BattleMechs are priced,
- * and combat vehicles for armor and engine. MekHQ is at e7adc2c6f; "parts"
+ * combat vehicles for armor and engine, and battle armor for suit and armor. MekHQ is at e7adc2c6f; "parts"
  * below is mekhq/campaign/parts.
  */
 import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
@@ -33,6 +33,7 @@ import {
 } from '@/types/construction/InternalStructureType';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
 
+import { battleArmorPartCost } from './battleArmorCost';
 import { catalogPrice } from './catalogPrice';
 import { mechCostSlots, type IMechCostUnit } from './mechCostSlots';
 import { catalogItem, mechEquipmentCost } from './mechEquipmentCost';
@@ -44,6 +45,7 @@ import {
   STRUCTURE_COST,
 } from './mechSystemCost';
 import { VARIABLE_PRICES } from './mechVariablePrices';
+import { isSuit, isSuitArmor } from './smallUnitParts';
 
 /** A unit file or saved design; a field it lacks leaves its parts unpriced. */
 export type IPartDesign = IDesignTechnology &
@@ -186,6 +188,11 @@ export function systemPartCost(
   part: string,
   design: IPartDesign,
 ): number | undefined {
+  if (isSuit(part) || isSuitArmor(part)) {
+    if (unitPriceGroup(design) !== 'battleArmor') return undefined;
+    const cost = battleArmorPartCost(design, catalogPrice);
+    return isSuit(part) ? cost?.suit : cost?.armorPoint;
+  }
   const tonnage = Number(design.tonnage);
   if (!(tonnage > 0)) return undefined;
   const unit = {

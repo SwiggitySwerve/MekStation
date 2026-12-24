@@ -41,9 +41,9 @@ it('classifies every official special combat family in the catalog', () => {
     lbxACs.find((item) => item.id === 'battle-armor-lb-x-ac-registry'),
   );
   expect(lbxACs).toHaveLength(9);
-  expect(streakLaunchers).toHaveLength(75);
+  expect(streakLaunchers).toHaveLength(67);
   expect(mmlLaunchers).toHaveLength(4);
-  expect(narcLaunchers).toHaveLength(15);
+  expect(narcLaunchers).toHaveLength(12);
   expect(amsSystems).toHaveLength(4);
   expect(plasmaCannons).toHaveLength(1);
   expect(tagDesignators).toHaveLength(4);

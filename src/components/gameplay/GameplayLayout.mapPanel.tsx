@@ -160,13 +160,13 @@ export function GameplayMapPanel({
     const cell = movementRange.find((each) => hexEquals(each.hex, hex));
     return cell !== undefined && resolveMovementBandMode(cell) !== null;
   };
-  // A squad may end its move in an enemy's hex. The enemy's token covers that
+  // A unit may end its move in another one's hex. That unit's token covers the
   // hex, so a click on it goes to the hex while the route can use it.
   const onTokenClick = (id: string): void => {
     const token = mapTokens.find((each) => each.unitId === id);
     if (
       token &&
-      token.side !== playerSide &&
+      token.unitId !== selectedUnit?.id &&
       intentComposer?.composerActive &&
       hexTakesMove(token.position)
     )

@@ -12,6 +12,10 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
+import {
+  isTrooperLocation,
+  trooperLocationName,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 import { itemAt } from '@/utils/indexed';
 
 import {
@@ -39,12 +43,18 @@ function key(ticket: IRepairTicket): string {
   ]);
 }
 
+/** A platoon or trooper in words; any other location as it is recorded. */
+export const placeName = ({ location = '' }: IRepairTicket): string =>
+  trooperLocationName(location) ?? location;
+
 function label(ticket: IRepairTicket, kind: WorkKind): string {
   switch (kind) {
     case 'armor':
-      return `Armor ${ticket.location}`;
+      return `Armor ${placeName(ticket)}`;
     case 'structure':
-      return `Structure ${ticket.location}`;
+      return isTrooperLocation(ticket.location ?? '')
+        ? `Replace ${placeName(ticket)}`
+        : `Structure ${ticket.location}`;
     case 'component':
       return `${ticket.componentName} ${ticket.location}`;
     case 'ammo':

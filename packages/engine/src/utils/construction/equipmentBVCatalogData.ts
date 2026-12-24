@@ -106,9 +106,19 @@ const registryIds = new Set(
     (item) => item.id,
   ),
 );
+// A record whose generated twin was retired answers to the twin's Java names. A
+// bin can share its id with a launcher, which keeps the names without "ammo".
+const { weapons, ammunition } = registryRouting.retiredIds;
+const twinWeapons = new Set<string>(Object.values(weapons));
+const twinAmmunition = new Set<string>(Object.values(ammunition));
+const answersForTwin = (name: string, id: string): boolean =>
+  /ammo/i.test(name) ? twinAmmunition.has(id) : twinWeapons.has(id);
 const registryNames = new Map<string, string>();
 for (const [name, id] of Object.entries(NAME_MAPPINGS_DATA))
-  if (typeof id === 'string' && registryIds.has(id))
+  if (
+    typeof id === 'string' &&
+    (registryIds.has(id) || answersForTwin(name, id))
+  )
     registryNames.set(name.toLowerCase(), id);
 // Saved BLK equipment slugs retain their native type. MegaMek 48fcb2f64
 // AmmoType.java:15410-15423 registers Coolant Pod as a bin, although the

@@ -45,6 +45,8 @@ export interface ISlideInput {
   readonly direction: Facing;
   readonly distance: number;
   readonly obstacles: readonly ISlideObstacle[];
+  /** Who must leave the hex the unit ends in, by the stacking limits. */
+  readonly mustLeave: (end: IHexCoordinate) => readonly string[];
   /** Target number to get out of the way; null when the unit cannot. */
   readonly avoidTarget: (unitId: string) => number | null;
   /** Target number of the unintended charge; null when it is impossible. */
@@ -100,7 +102,7 @@ export type SlideConsequence =
       readonly sinks: boolean;
     }
   | { readonly type: 'bogged_down'; readonly hex: IHexCoordinate }
-  /** A unit left in the final hex is pushed on. */
+  /** A unit there is no room for in the final hex is pushed on. */
   | {
       readonly type: 'displace';
       readonly unitId: string;
@@ -237,19 +239,9 @@ export function planSlide(input: ISlideInput): ISlidePlan {
   }
 
   const end = current.coord;
-  for (const other of input.obstacles) {
-    if (
-      !flying &&
-      other.kind !== 'infantry' &&
-      isAt(other, end) &&
-      !(other.altitude ?? 0)
-    ) {
-      consequences.push({
-        type: 'displace',
-        unitId: other.unitId,
-        hex: end,
-        direction,
-      });
+  if (!flying && entered.length > 0) {
+    for (const unitId of input.mustLeave(end)) {
+      consequences.push({ type: 'displace', unitId, hex: end, direction });
     }
   }
   // Half the falling damage for every hex slid (processSkid :5466-5495).

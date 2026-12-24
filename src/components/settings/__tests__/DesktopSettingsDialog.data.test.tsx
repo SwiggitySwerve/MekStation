@@ -107,6 +107,7 @@ describe('Import Data', () => {
     browserData: '{}',
     incoming: counts,
     current: { ...counts, campaigns: 5 },
+    soloCampaigns: 0,
   };
 
   it('shows both sides and replaces only when told to', async () => {
@@ -118,6 +119,22 @@ describe('Import Data', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Replace Everything' }));
     expect(api.applyImport).toHaveBeenCalledWith('{"now":true}');
+  });
+
+  it('says before the import that solo campaigns go separate ways', async () => {
+    const api = open({ ...ready, soloCampaigns: 2 });
+    expect(
+      await screen.findByText(/play on this computer after the import: 2/),
+    ).toHaveTextContent(
+      'both computers keep a copy. From then on the copies go separate ways',
+    );
+    expect(api.applyImport).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about solo campaigns when the file has none', async () => {
+    open(ready);
+    await screen.findByRole('table');
+    expect(screen.queryByText(/separate ways/)).not.toBeInTheDocument();
   });
 
   it('drops the file when the player cancels', async () => {

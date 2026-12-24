@@ -45,6 +45,7 @@ function vehicle(
   side: GameSide,
   motionType: GroundMotionType,
   altitude?: number,
+  unitType: string = UnitType.VEHICLE,
 ): IGameUnit {
   const points = (value: number) => ({
     [VehicleLocation.FRONT]: value,
@@ -64,8 +65,8 @@ function vehicle(
     pilotRef: `${id}-pilot`,
     gunnery: 4,
     piloting: 5,
-    unitType: UnitType.VEHICLE,
-    tonnage: 40,
+    unitType,
+    tonnage: unitType === UnitType.VEHICLE ? 40 : 350,
     vehicleInit: {
       motionType,
       originalCruiseMP: 8,
@@ -100,6 +101,8 @@ interface IScene {
   readonly other?: boolean;
   /** That vehicle has not moved: another slide pushed it there this turn. */
   readonly pushedThere?: boolean;
+  /** The others are large support tanks, which share a hex with no vehicle. */
+  readonly large?: boolean;
   /** Put a third vehicle in the second hex straight on past the turn. */
   readonly third?: boolean;
 }
@@ -113,6 +116,7 @@ function drive({
   altitude,
   other = false,
   pushedThere = false,
+  large = false,
   third = false,
 }: IScene) {
   let session = createGameSession(
@@ -124,8 +128,15 @@ function drive({
     },
     [
       vehicle('v1', GameSide.Player, motionType, altitude),
-      vehicle('v2', GameSide.Opponent, GroundMotionType.TRACKED),
-      vehicle('v3', GameSide.Opponent, GroundMotionType.TRACKED),
+      ...['v2', 'v3'].map((id) =>
+        vehicle(
+          id,
+          GameSide.Opponent,
+          GroundMotionType.TRACKED,
+          undefined,
+          large ? UnitType.SUPPORT_VEHICLE : UnitType.VEHICLE,
+        ),
+      ),
     ],
   );
   session = advancePhase(startGame(session, GameSide.Player));
@@ -305,11 +316,27 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
     expectReplay(session, ['v1']);
   });
 
+  // TWGameManager.java:4674: only a unit that breaks the limits is pushed on.
+  it('stays in the hex of a vehicle its charge hits', () => {
+    const { session, past } = drive({
+      dice: [1, 1, 1, 1, 6, 6],
+      other: true,
+    });
+
+    expect(session.currentState.units.v1!.position).toEqual(past);
+    expect(session.currentState.units.v2!.position).toEqual(past);
+    // 40 tons charging after 4 hexes: 12 to the target, 4 back.
+    expect(armor(session, 'v2')).toBe(138);
+    expect(armor(session, 'v1')).toBe(146);
+    expectReplay(session, ['v1', 'v2']);
+  });
+
   it('charges a unit in the way and pushes it on when it hits', () => {
     // Skid roll 2, motive roll 2, charge roll 12.
     const { session, past, far } = drive({
       dice: [1, 1, 1, 1, 6, 6],
       other: true,
+      large: true,
     });
 
     expect(session.currentState.units.v1!.position).toEqual(past);
@@ -317,9 +344,7 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
     expect(
       of(session, GameEventType.PhysicalAttackResolved)[0]?.payload,
     ).toEqual(expect.objectContaining({ targetId: 'v2', hit: true }));
-    // 40 tons charging after 4 hexes: 12 to the target, 4 back.
     expect(armor(session, 'v2')).toBe(138);
-    expect(armor(session, 'v1')).toBe(146);
     expectReplay(session, ['v1', 'v2']);
   });
 
@@ -340,6 +365,7 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
     const { session, past } = drive({
       dice: [1, 1, 1, 1, 6, 6],
       pushedThere: true,
+      large: true,
       rise: 1,
     });
 
@@ -355,6 +381,7 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
       dice: [1, 1, 1, 1, 1, 1],
       other: true,
       third: true,
+      large: true,
       rise: -3,
     });
 

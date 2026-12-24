@@ -8,7 +8,8 @@
  *
  * Hour estimates come from a simple table that mirrors MekHQ's defaults:
  * - 0.1 hours per armor point (fast patch work)
- * - 0.5 hours per structure point (welding internal struts)
+ * - 0.5 hours per structure point (welding internal struts), which is also the
+ *   time to take in one replacement trooper
  * - 4 hours per component swap (mount + calibrate)
  * - 0.5 hours per ammo bin restock
  * - 0 hours for heat recovery (passive cooldown)
@@ -31,6 +32,7 @@ import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
 import { partIdFor } from '../partIdentity';
 import { isBeyondRepair } from './beyondRepair';
+import { armorPartOf, structurePartOf } from './locationParts';
 
 /**
  * Damage that is put right without a spare part. MekHQ e7adc2c6f
@@ -213,7 +215,7 @@ export function buildTicketsFromUnitState(
         expectedHours: estimateRepairHours('armor', lost),
         partsRequired: [
           {
-            partId: 'standard-armor-pt',
+            partId: armorPartOf(location),
             quantity: lost,
             matched: false,
           },
@@ -244,7 +246,7 @@ export function buildTicketsFromUnitState(
         expectedHours: estimateRepairHours('structure', lost),
         partsRequired: [
           {
-            partId: `internal-structure-${location.toLowerCase()}`,
+            partId: structurePartOf(location, maxState.newPrice),
             quantity: lost,
             matched: false,
           },

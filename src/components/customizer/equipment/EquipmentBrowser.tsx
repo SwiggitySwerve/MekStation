@@ -12,6 +12,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   equipmentRowName,
   techTwinIds,
+  troopTwinLabels,
 } from '@/utils/equipment/equipmentTechSide';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
@@ -72,10 +73,15 @@ function EquipmentBrowserContent({
     () => techTwinIds(browser.candidates),
     [browser.candidates],
   );
+  const troops = useMemo(
+    () => troopTwinLabels(browser.candidates),
+    [browser.candidates],
+  );
   const rowName = (equipment: IEquipmentItem): string =>
     equipmentRowName(
       equipment.name,
       twins.has(equipment.id) ? equipment : undefined,
+      troops.get(equipment.id),
     );
   const capacity = unit ? getCatalogCapacityNotice(unit) : undefined;
   // At the limit every Add names the notice as its description.
@@ -268,6 +274,7 @@ function EquipmentBrowserContent({
                     key={entryKey}
                     equipment={equipment}
                     techTwin={twins.has(equipment.id)}
+                    troop={troops.get(equipment.id)}
                     mountedCount={unit?.mountedCounts.get(equipment.id)}
                     remainingWeight={unit?.remainingWeight}
                     expanded={selectedId === entryKey}

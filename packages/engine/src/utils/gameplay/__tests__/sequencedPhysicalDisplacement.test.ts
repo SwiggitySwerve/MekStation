@@ -4,8 +4,8 @@
  * null occupant ids. Domino chains follow MegaMek 48fcb2f64
  * Compute.java:972-1031 (isValidDisplacement recurses into the unit returned
  * by stackingViolation, Compute.java:1023-1028, which scans the live entities
- * in the hex, Compute.java:638). A sequenced match never ends a displacement
- * with two independent ground units in one hex.
+ * in the hex, Compute.java:638). Everyone here is a 'Mech, and two 'Mechs
+ * never share a hex; `stackedHexes.test.ts` covers those that may.
  */
 import {
   Facing,
@@ -274,7 +274,7 @@ describe('sequenced physical displacement reads live occupancy', () => {
     expectNoSharedHexes(s);
   });
 
-  it('holds a charger in place when another unit remains in the target hex', () => {
+  it('pushes on another unit that remains in the target hex', () => {
     const s = resolve(
       earlyStrike(
         [
@@ -285,9 +285,11 @@ describe('sequenced physical displacement reads live occupancy', () => {
         [['p', 'o', 'charge']],
       ),
     );
-    expect(at(s, 'o')).toEqual(north(0, -2));
-    expect(at(s, 'o3')).toEqual(north(0, -1));
-    expect(at(s, 'p')).toEqual(north(0, 0));
+    // TWGameManager.java:9785: o3 goes the way o went, and so pushes o on.
+    expect(at(s, 'o')).toEqual(north(0, -3));
+    expect(at(s, 'o3')).toEqual(north(0, -2));
+    expect(at(s, 'p')).toEqual(north(0, -1));
+    expectNoSharedHexes(s);
   });
 
   it('reprojects occupancy before each resolution in one window', () => {

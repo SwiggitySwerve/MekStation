@@ -39,6 +39,7 @@ import {
 } from './materializeCampaignMissionEncounter.api';
 import {
   rosterUnitsToForceUnits,
+  opponentCount,
   selectOpponentUnits,
 } from './materializeCampaignMissionEncounter.forceUnits';
 import {
@@ -324,7 +325,7 @@ export async function materializeCampaignMissionEncounter({
             units: selectOpponentUnits({
               // Sized off the units actually fielded, not the caller roster -
               // two slots' union is what the OpFor has to answer.
-              count: playerUnits.length,
+              count: opponentCount(playerUnits),
               // A contract's later battles meet other units.
               seed: [
                 campaign.id,

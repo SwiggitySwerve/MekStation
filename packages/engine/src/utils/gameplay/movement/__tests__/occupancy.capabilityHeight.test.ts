@@ -4,8 +4,8 @@
  * capability (`unitHeight` / `infantry_mount` profile) before any mount
  * command writes `infantryMounted` or `infantryMountHeight` onto the unit.
  * The map (`gridWithUnitOccupants` with the capability lookup) then sees a
- * [0,1] band that overlaps an elevation-1 VTOL's [1,1] band, so a sequenced
- * stop is refused. The guard must reach the same verdict from the same map of
+ * [0,1] band that overlaps an elevation-1 VTOL's [1,1] band, so a stop with a
+ * second such VTOL is one unit too many. The guard must reach the same verdict from the same map of
  * capabilities, in both directions.
  *
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 (goalPins.megamek):
@@ -14,12 +14,14 @@
  */
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
   declareMovement,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import {
   SAMPLE_VEHICLE_INIT,
   makeInfantryUnit,
@@ -56,7 +58,8 @@ const vtolCap: IMovementCapability = {
   movementMode: 'vtol',
 };
 
-function deployment(infantryMoves: boolean, altitude: number, legacy: boolean) {
+/** One of the pair is to join the other and a second VTOL in its hex. */
+function deployment(infantryMoves: boolean, altitude: number) {
   const infantry = turnUnit('p-inf', {
     unitType: UnitType.INFANTRY,
     infantryInit: makeInfantryUnit(),
@@ -72,6 +75,7 @@ function deployment(infantryMoves: boolean, altitude: number, legacy: boolean) {
       altitude,
     },
   });
+  const second = { ...vtol, id: 'p-second', unitRef: 'p-second' };
   const pair = infantryMoves ? [infantry, vtol] : [vtol, infantry];
   const initial = createGameSession(
     {
@@ -80,8 +84,8 @@ function deployment(infantryMoves: boolean, altitude: number, legacy: boolean) {
       optionalRules: [],
       victoryConditions: ['elimination'],
     },
-    [...pair, turnUnit('enemy')],
-    { id: 'height', sequencedTurns: !legacy },
+    [...pair, second, turnUnit('enemy')],
+    { id: 'height', sequencedTurns: true },
   );
   const rolled = rollInitiative(
     startGame(initial, GameSide.Player),
@@ -89,15 +93,28 @@ function deployment(infantryMoves: boolean, altitude: number, legacy: boolean) {
     () => 4,
   );
   const session = advancePhase(
-    legacy
-      ? rolled
-      : chooseFirstMover(rolled, GameSide.Player, GameSide.Player),
+    chooseFirstMover(rolled, GameSide.Player, GameSide.Player),
   );
-  const units = session.currentState.units;
+  const { units } = session.currentState;
+  const near = units[pair[1].id].position;
   return {
-    session,
+    session: appendEvent(
+      session,
+      createMovementDeclaredEvent(
+        session.id,
+        session.events.length,
+        session.currentState.turn,
+        second.id,
+        units[second.id].position,
+        near,
+        Facing.North,
+        MovementType.Walk,
+        1,
+        0,
+      ),
+    ),
     mover: units[pair[0].id],
-    near: units[pair[1].id].position,
+    near,
   };
 }
 // Intersecting bands forbid a stop. An unhindered second level, unmounted
@@ -106,11 +123,10 @@ it.each([
   { name: 'mounted', cap: mountedCap, altitude: 1, allowed: false },
   { name: 'foot', cap: footCap, altitude: 1, allowed: true },
   { name: 'above mount', cap: mountedCap, altitude: 2, allowed: true },
-  { name: 'legacy', cap: mountedCap, altitude: 1, allowed: true, legacy: true },
   { name: 'no capability', altitude: 1, allowed: true },
 ])(
   'agrees at preview and declaration in both directions ($name)',
-  ({ cap, altitude, allowed, legacy }) => {
+  ({ cap, altitude, allowed }) => {
     const capabilities = cap
       ? new Map([
           ['p-inf', cap],
@@ -118,11 +134,7 @@ it.each([
         ])
       : undefined;
     for (const infantryMoves of [true, false]) {
-      const { session, mover, near } = deployment(
-        infantryMoves,
-        altitude,
-        !!legacy,
-      );
+      const { session, mover, near } = deployment(infantryMoves, altitude);
       const state = session.currentState;
       const origin = mover.position;
       const path = [origin, near];

@@ -25,6 +25,22 @@ const mediumLaser: EquipmentEntry = {
   ranges: { minimum: 0, short: 3, medium: 6, long: 9 },
 };
 
+it('says in every view that only battle armor carries an item', () => {
+  const equipment = [
+    { ...mediumLaser, allowedUnitTypes: ['Battle Armor'] },
+    { ...mediumLaser, id: 'other' },
+  ];
+  for (const View of [
+    EquipmentGridView,
+    EquipmentListView,
+    EquipmentTableView,
+  ]) {
+    const { unmount } = render(<View equipment={equipment} />);
+    expect(screen.getAllByText('Battle Armor')).toHaveLength(1);
+    unmount();
+  }
+});
+
 describe('EquipmentViews links', () => {
   it('renders the table name cell as a detail anchor', () => {
     render(<EquipmentTableView equipment={[mediumLaser]} />);

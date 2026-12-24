@@ -19,6 +19,7 @@ import {
   type IAmmunition,
 } from '@/types/equipment';
 import { MiscEquipmentCategory } from '@/types/equipment/MiscEquipmentTypes';
+import { retiredEquipment } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
 import {
   getAllAmmunition as getAllAmmunitionFallback,
@@ -328,7 +329,10 @@ export class EquipmentLookupService implements IEquipmentLookupService {
    * Get equipment by unique identifier
    */
   getById = (id: string): IEquipmentItem | undefined => {
-    return this.getEquipment().find((e) => e.id === id);
+    const retired = retiredEquipment(id);
+    return retired
+      ? this.getMountedById(retired.id, retired.isAmmo)
+      : this.getEquipment().find((e) => e.id === id);
   };
 
   /**

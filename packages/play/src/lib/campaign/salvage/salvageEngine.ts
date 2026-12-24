@@ -39,6 +39,7 @@ import {
 } from '@/types/campaign/Salvage';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { isSmallUnitRecord } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import {
   applyHostileTerritoryModifier,
@@ -256,9 +257,12 @@ export function aggregateSalvageCandidates(
   for (const delta of outcome.unitDeltas) {
     if (delta.side !== GameSide.Opponent) continue;
     const exitReason = readDeltaExitReason(outcome, delta);
-    const stayedEligible =
-      delta.finalStatus !== UnitFinalStatus.Intact &&
-      delta.finalStatus !== UnitFinalStatus.Ejected;
+    // A platoon or squad that lost troopers and still stands is people, not a
+    // wreck, so only a wiped-out one is left behind.
+    const stayedEligible = isSmallUnitRecord(delta.internalsRemaining)
+      ? delta.destroyed
+      : delta.finalStatus !== UnitFinalStatus.Intact &&
+        delta.finalStatus !== UnitFinalStatus.Ejected;
     if (!isSalvageEligibleAfterExit(exitReason, stayedEligible)) continue;
     const baseline = options?.initialStructure?.get(delta.unitId) ?? null;
     const damageLevel = classifyDamageLevel(delta, baseline);

@@ -28,6 +28,7 @@ import {
   RaisedArtYield,
   useRaisedArtCoverage,
 } from './HexMapDisplay.raisedArtHitPriority';
+import { HexStackBadges } from './HexStackBadges';
 import { MovementCostOverlay, CoverOverlay } from './Overlays';
 import {
   OverlayUpright,
@@ -372,6 +373,7 @@ export function UnitTokensLayer({
           </RaisedArtYield>
         );
       })}
+      <HexStackBadges />
     </g>
   );
 }
