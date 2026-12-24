@@ -66,6 +66,10 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'components/campaign/coop/sharedBattleRulesClient.ts': [
     '/battle-rules?sessionId=',
   ],
+  // The home door's list of paths a guest may ask for; it calls nothing.
+  'lib/server/homeDoorCampaign.ts': [
+    'const own = `/api/campaigns/${campaign.campaignId}`',
+  ],
   // soloClient exchanges commands, desk or battle views and receipts.
   'lib/campaign/soloRoutes.ts': [
     "'/api/campaigns/' + encodeURIComponent(campaignId) + '/solo'",

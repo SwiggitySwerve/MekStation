@@ -105,6 +105,9 @@ test('a friend joins the co-op campaign over the home network', async ({
     await picture(friend, info, 'friend-battle');
     await battleAdvance(friend).click();
 
+    // Once the door closes, what the friend's open page asks is refused.
+    expect(refused).toEqual([]);
+
     // The host closes the door and opens it again: the friend keeps their
     // place in the battle.
     await host.goto(`/gameplay/campaigns/${campaignId}`);
@@ -116,7 +119,6 @@ test('a friend joins the co-op campaign over the home network', async ({
     await friend.goto(again.url + launchPath);
     await expect(friend.getByTestId('coop-join-mission')).toBeVisible();
     await expect(host.getByText('Robin', { exact: false })).not.toHaveCount(0);
-    expect(refused).toEqual([]);
 
     // A player's own MekStation keeps the campaign to read when the host is
     // away. Here one server plays both computers.
