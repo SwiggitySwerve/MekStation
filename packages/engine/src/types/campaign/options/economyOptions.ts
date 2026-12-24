@@ -43,7 +43,46 @@ const TIMES: Limits = { min: 0, max: 100, step: 0.1 };
 const SHARE: Limits = { min: 0, max: 10, step: 0.01 };
 const PENALTY: Limits = { min: 0, max: 12, step: 1 };
 
+const STOCK: Limits = { min: 0, max: 1000, step: 5 };
+
 const ECONOMY: readonly ICampaignOptionMeta[] = [
+  // 238-263. Equipment kits and bombs have no part here.
+  ...(
+    [
+      ['Armor', 'Armor', 'armor points'],
+      ['Ammunition', 'Ammunition', 'rounds'],
+      ['HeatSink', 'Heat Sinks', 'heat sinks'],
+      ['Weapon', 'Weapons', 'weapons'],
+      ['JumpJet', 'Jump Jets', 'jump jets'],
+      ['Actuator', 'Actuators', 'actuators'],
+      [
+        'HeadComponent',
+        'Head Components',
+        'cockpits, sensors and life support',
+      ],
+      ['Engine', 'Engines', 'engines'],
+      ['Gyro', 'Gyros', 'gyros'],
+      ['MekHead', "'Mech Heads", "structure points of 'Mech heads"],
+      [
+        'MekLocation',
+        "Other 'Mech Locations",
+        "structure points of 'Mech arms, legs and side torsos",
+      ],
+      [
+        'NonRepairableLocation',
+        'Center Torsos And Vehicles',
+        'structure points of center torsos and vehicles',
+      ],
+      ['Other', 'Other Equipment', 'other equipment'],
+    ] as const
+  ).map(([kind, label, parts]) =>
+    number(
+      `restock${kind}Percent`,
+      `Stock Of ${label} (%)`,
+      `Spare ${parts} to keep, as a percentage of what the units have. 0 keeps none.`,
+      STOCK,
+    ),
+  ),
   // 849-860. The group price table shows these six as its first rows.
   number(
     'innerSphereUnitPriceMultiplier',
@@ -199,6 +238,47 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Units On Offer',
     'Adds to how many units each market has every month. Below 0 there are fewer.',
     { min: -10, max: 10, step: 1 },
+  ),
+  // 1017.
+  toggle(
+    'instantUnitMarketDelivery',
+    'Units Arrive At Once',
+    'A bought unit joins the force the same day. Turned off, it is on its way for a while first.',
+  ),
+  // 785, 811 and 805; on by default here, as the game always charged.
+  toggle('payForUnits', 'Pay For Units', 'Buying a unit costs money.'),
+  toggle('payForRecruitment', 'Pay For Hiring', 'Hiring a person costs money.'),
+  toggle('payForTransport', 'Pay For Travel', 'A journey costs money.'),
+  // 917-925.
+  number(
+    'contractBasePayMultiplier',
+    'Contract Pay',
+    'Multiplies the base pay of every new contract offer. 1 is normal.',
+    SHARE,
+  ),
+  number(
+    'contractSupportMultiplier',
+    'Contract Repair Support',
+    'Multiplies the share of repair parts the employer pays. 1 is normal.',
+    SHARE,
+  ),
+  number(
+    'contractBattleLossMultiplier',
+    'Contract Battle Loss Pay',
+    'Multiplies the share of battle losses the employer pays. 1 is normal.',
+    SHARE,
+  ),
+  number(
+    'contractTransportMultiplier',
+    'Contract Transport Pay',
+    'Multiplies the share of travel costs the employer pays. 1 is normal.',
+    SHARE,
+  ),
+  number(
+    'contractSalvageMultiplier',
+    'Contract Salvage Rights',
+    'Multiplies the share of the salvage the company keeps. 1 is normal.',
+    SHARE,
   ),
 ];
 

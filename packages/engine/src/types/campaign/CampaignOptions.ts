@@ -10,7 +10,28 @@ export type TurnoverFrequency =
   | 'annually'
   | 'never';
 
-export interface ICampaignOptions {
+/** A kind of part the stores keep a share of (`restock<Kind>Percent`). */
+export type StockKind =
+  | 'HeatSink'
+  | 'MekHead'
+  | 'MekLocation'
+  | 'NonRepairableLocation'
+  | 'Armor'
+  | 'Ammunition'
+  | 'Actuator'
+  | 'JumpJet'
+  | 'Engine'
+  | 'Weapon'
+  | 'Gyro'
+  | 'HeadComponent'
+  | 'Other';
+
+/** Percent of what the units carry; absent in older saves. */
+type StockLevels = Readonly<
+  Partial<Record<`restock${StockKind}Percent`, number>>
+>;
+
+export interface ICampaignOptions extends StockLevels {
   readonly healingRateMultiplier: number;
   readonly salaryMultiplier: number;
   readonly healingWaitingPeriod: number;
@@ -109,6 +130,16 @@ export interface ICampaignOptions {
   readonly combatMaintenanceCostMultiplier?: number;
   readonly transitMaintenanceCostMultiplier?: number;
   readonly unitMarketRarityModifier?: number;
+  /** A bought unit joins at once; an older save without it has it on. */
+  readonly instantUnitMarketDelivery?: boolean;
+  readonly payForUnits?: boolean;
+  readonly payForRecruitment?: boolean;
+  readonly payForTransport?: boolean;
+  readonly contractBasePayMultiplier?: number;
+  readonly contractSupportMultiplier?: number;
+  readonly contractBattleLossMultiplier?: number;
+  readonly contractTransportMultiplier?: number;
+  readonly contractSalvageMultiplier?: number;
   readonly damagedEquipmentMultiplier: number;
 
   readonly useAutoResolve: boolean;

@@ -71,7 +71,11 @@ afterEach(() => {
 
 describe('restocking', () => {
   it('tops up armor and ammunition on Monday and pays once', async () => {
-    seed({ restockParts: true, restockLevelPercent: 50 });
+    seed({
+      restockParts: true,
+      restockArmorPercent: 50,
+      restockAmmunitionPercent: 50,
+    });
     expect(live().currentDate.getUTCDay()).toBe(0);
     for (let day = 0; day < 9; day += 1)
       await campaignStore().getState().advanceDay();

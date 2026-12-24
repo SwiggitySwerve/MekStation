@@ -90,6 +90,10 @@ export const unitsOffered = turnedOn(
   (o) => o.unitMarketMethod === 'atb_monthly',
   'unitMarketMethod',
 );
+export const contractsOffered = turnedOn(
+  (o) => o.contractMarketMethod === 'atb_monthly',
+  'contractMarketMethod',
+);
 /** The two technology limits hold for searched parts and for offered units. */
 export const buysByTechnology = when(
   (o) => searching(o) || o.unitMarketMethod === 'atb_monthly',
