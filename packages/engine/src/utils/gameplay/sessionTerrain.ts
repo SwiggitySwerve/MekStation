@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { TerrainPreset } from '@/types/encounter';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
 import {
   TerrainType,
@@ -104,6 +104,21 @@ export function createGridFromHexTerrain(
     });
   }
   return grid;
+}
+
+/** The grid an encounter is fought on: its loaded board, else its preset. */
+export function createEncounterGrid({
+  radius,
+  terrain,
+  board,
+}: {
+  readonly radius: number;
+  readonly terrain?: string | TerrainPreset;
+  readonly board?: IImportedBoard | null;
+}): IHexGrid {
+  return board
+    ? createGridFromHexTerrain(radius, board.hexes)
+    : createGridFromTerrainPreset(radius, terrain);
 }
 
 export function initialSessionTerrain(
