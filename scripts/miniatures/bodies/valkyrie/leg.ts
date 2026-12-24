@@ -165,7 +165,16 @@ export function leg(add: AddPart, s: Side): void {
     ['low', 7.7, -6.9],
     ['high', 13.3, -8.55],
   ] as const)
-    exhaust(outlet, '-' + tag, [0, y, z], axis, 2.42, s > 0 ? 3.6 : 2.35);
+    exhaust(
+      outlet,
+      '-' + tag,
+      [0, y, z],
+      axis,
+      2.42,
+      // The well converges more slowly than the lower bell. Keep the
+      // full recessed throat beyond the well, including its bottom edge.
+      (s > 0 ? 3.6 : 2.35) + (tag === 'low' ? 0.55 : 0),
+    );
   part('frame-ankle', xdrum(ankle, 4.1, 9.2));
   const foot: AddPart = (name, m) =>
     part(

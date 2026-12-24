@@ -1,10 +1,26 @@
+import {
+  MechPartGroup,
+  MechPartMaterial,
+} from '@/components/gameplay/tabletop/mechKitParts';
+
 /** @spec docs/miniature-weapon-mounts.md */
 import { attachedGroups } from '../bodies/attach';
 import { BODIES, brokenParts, repeatedParts } from '../bodies/build';
 import { bounds, check } from '../bodies/measure';
-import { cross, dot, sub, unit, type IPart } from '../bodies/mesh';
+import {
+  add,
+  cross,
+  dot,
+  lerp,
+  mul,
+  sub,
+  toIndexed,
+  unit,
+  type IPart,
+} from '../bodies/mesh';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
 import { valkyrie } from '../bodies/valkyrie';
+import { rayHits } from '../gallery/rayHits';
 
 const parts = valkyrie();
 const mesh = parts.flatMap((p) => p.mesh);
@@ -74,11 +90,37 @@ describe('Valkyrie body', () => {
       expect(lip - floor).toBeGreaterThan(0.45);
     }
   });
+  it('leaves all five jet throats open out to the inside of the rim', () => {
+    const blocked: string[] = [];
+    for (const { name, mesh: throat } of matching(/frame-throat/)) {
+      const [a, b, c] = throat[throat.length - 1];
+      const axis = unit(cross(sub(b, a), sub(c, a)));
+      const top = dot(a, axis);
+      const disk = throat
+        .filter((t) => t.every((p) => Math.abs(dot(p, axis) - top) < 1e-6))
+        .flat();
+      const center = mul(disk.reduce(add), 1 / disk.length);
+      const housing = parts
+        .filter((p) => p.name !== name && p.name.startsWith(name.slice(0, 3)))
+        .flatMap((p) => p.mesh);
+      const surface = {
+        group: MechPartGroup.Upper,
+        material: MechPartMaterial.Armor,
+        normals: new Float32Array(),
+        ...toIndexed(housing),
+      };
+      if (
+        disk.some((p) => rayHits([surface], lerp(center, p, 0.92), axis).length)
+      )
+        blocked.push(name);
+    }
+    expect(blocked).toEqual([]);
+  });
   it('reproduces the registered body without any input files', () => {
     expect(BODIES.valkyrie?.inputs).toEqual([]);
     const fresh = BODIES.valkyrie.make(new Map());
     expect(encodeStl(fresh.flatMap((p) => p.mesh)).sha256).toBe(
-      '02c1205851496d8f00ed3d3b15253c01a6baa698eb6445cffee8f73b8ae073f6',
+      '1692bd6028b4c28cda71fde915ec03221eab86d8cdf0aac6095d2daf508f1b3e',
     );
   });
 });
