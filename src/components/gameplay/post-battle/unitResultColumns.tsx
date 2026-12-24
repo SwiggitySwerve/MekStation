@@ -29,6 +29,8 @@ export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
     header: 'Damage Taken',
     cell: (unit) => unit.damageReceived,
     numeric: true,
+    // A phone has no room for it. Damage and Losses below shows it.
+    className: 'max-sm:hidden',
   },
   { key: 'kills', header: 'Kills', cell: (unit) => unit.kills, numeric: true },
 ];
