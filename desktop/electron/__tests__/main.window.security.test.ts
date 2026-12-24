@@ -62,6 +62,7 @@ jest.mock('electron', () => ({
 }));
 
 import { createMainWindow } from '../main.window';
+import { AppWindows } from '../main.windows';
 
 function context() {
   return {
@@ -80,9 +81,8 @@ function context() {
       },
     },
     getAppIcon: () => 'icon.png',
-    onClosed: jest.fn(),
+    windows: new AppWindows(jest.fn()),
     recentFilesService: null,
-    sendToRenderer: jest.fn(),
     settingsService: null,
     shouldHideToTray: jest.fn(() => false),
     userDataPath: 'E:/tmp/mekstation-user-data',

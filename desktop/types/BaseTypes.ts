@@ -236,6 +236,7 @@ export type AppMenuCommand =
   | 'file:preferences'
   | 'file:clear-recent'
   | 'file:quit'
+  | 'window:new'
   | 'view:fullscreen'
   | 'view:dev-tools'
   | 'help:about'

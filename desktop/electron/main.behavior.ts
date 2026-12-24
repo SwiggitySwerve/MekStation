@@ -20,6 +20,7 @@ interface IMenuCommandContext {
   readonly command: MenuCommand;
   readonly mainWindow: BrowserWindow | null;
   readonly menuManager: MenuManager | null;
+  readonly openNewWindow: () => void;
   readonly recentFilesService: RecentFilesService | null;
   readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
   readonly showAboutDialog: () => void;
@@ -29,6 +30,7 @@ type MenuCommandAction = (context: IMenuCommandContext) => void;
 
 const menuCommandActions: Record<AppMenuCommand, MenuCommandAction> = {
   'file:quit': () => app.quit(),
+  'window:new': ({ openNewWindow }) => openNewWindow(),
   'file:preferences': ({ sendToRenderer }) => {
     sendToRenderer(APP_IPC_CHANNELS.OPEN_SETTINGS);
   },
@@ -78,6 +80,7 @@ interface ISettingsChangeContext {
     newValue: unknown;
   };
   readonly recentFilesService: RecentFilesService | null;
+  /** Every window hears of a settings change. */
   readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
   readonly settingsService: SettingsService | null;
 }
