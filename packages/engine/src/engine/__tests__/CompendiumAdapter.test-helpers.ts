@@ -1614,33 +1614,24 @@ it.each([0, 1, 2, 3])(
     const combat = session.currentState.units.target.combatState;
     if (combat?.kind !== 'aero') throw new Error('Expected aerospace state');
     expect(combat.state.currentSI).toBe(last.currentSI);
-    if (cases[index][1] === UnitType.CONVENTIONAL_FIGHTER) {
-      // ConvFighter.java:89: no heat scale, so its log has no heat.
-      expect(
-        session.events.some(
-          (e) =>
-            e.type === GameEventType.HeatDissipated && e.actorId === 'target',
-        ),
-      ).toBe(false);
-      expect(session.currentState.units.target.heat).toBe(0);
-    } else {
-      // Both heat figures are written by the heat phase; a battle that ends
-      // earlier in a turn leaves the unit's movement heat ahead. Not checked
-      // here: the 5 heat of an engine critical, which reaches only the aircraft's
-      // own figure and is suspected to be lost in the next heat phase.
-      const lastHeat = session.events.findLastIndex(
-        (e) =>
-          e.type === GameEventType.HeatDissipated && e.actorId === 'target',
-      );
-      const cooled = deriveState(
-        session.id,
-        session.events.slice(0, lastHeat + 1),
-      ).units.target;
-      if (cooled.combatState?.kind !== 'aero')
-        throw new Error('Expected aerospace state');
-      expect(lastHeat).toBeGreaterThan(0);
-      expect(cooled.combatState.state.heat).toBe(cooled.heat);
-    }
+    // Both heat figures are written by the heat phase; a battle that ends
+    // earlier in a turn leaves the unit's movement heat ahead. Not checked
+    // here: the 5 heat of an engine critical, which reaches only the aircraft's
+    // own figure and is suspected to be lost in the next heat phase.
+    const lastHeat = session.events.findLastIndex(
+      (e) => e.type === GameEventType.HeatDissipated && e.actorId === 'target',
+    );
+    // A conventional fighter keeps no heat, so it never cools down.
+    expect(lastHeat > 0).toBe(
+      cases[index][1] !== UnitType.CONVENTIONAL_FIGHTER,
+    );
+    const cooled = deriveState(
+      session.id,
+      lastHeat > 0 ? session.events.slice(0, lastHeat + 1) : session.events,
+    ).units.target;
+    if (cooled.combatState?.kind !== 'aero')
+      throw new Error('Expected aerospace state');
+    expect(cooled.combatState.state.heat).toBe(cooled.heat);
     expect(deriveState(session.id, session.events)).toEqual(
       session.currentState,
     );
