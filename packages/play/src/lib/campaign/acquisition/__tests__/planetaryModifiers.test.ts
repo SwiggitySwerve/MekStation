@@ -13,19 +13,49 @@ import {
 const total = (mods: readonly { value: number }[]) =>
   mods.reduce((sum, { value }) => sum + value, 0);
 
+const DEFAULTS = createDefaultCampaignOptions();
+
 describe('getPlanetaryModifiers', () => {
+  it('takes the numbers of the campaign, for industry too', () => {
+    const options = {
+      ...DEFAULTS,
+      partSearchTechC: 4,
+      partSearchIndustryD: 3,
+      partSearchOutputC: -2,
+    };
+    expect(getPlanetaryModifiers(DEFAULT_RATINGS, options)).toEqual([
+      { name: 'Planet Technology', value: 4 },
+      { name: 'Planet Industry', value: 3 },
+      { name: 'Planet Output', value: -2 },
+    ]);
+  });
+
+  it("uses MekHQ's numbers for a save without them", () => {
+    const old = Object.fromEntries(
+      Object.entries(DEFAULTS).filter(
+        ([key]) => !/^partSearch(Tech|Industry|Output)/.test(key),
+      ),
+    ) as unknown as typeof DEFAULTS;
+    expect(getPlanetaryModifiers(DEFAULT_RATINGS, old)).toEqual(
+      getPlanetaryModifiers(DEFAULT_RATINGS, DEFAULTS),
+    );
+  });
+
   it('makes a planet nobody has rated 2 harder, as MekHQ does', () => {
-    expect(total(getPlanetaryModifiers(DEFAULT_RATINGS))).toBe(2);
+    expect(total(getPlanetaryModifiers(DEFAULT_RATINGS, DEFAULTS))).toBe(2);
   });
 
   it('is easiest on an advanced planet with the best output', () => {
     expect(
       total(
-        getPlanetaryModifiers({
-          tech: 'Advanced',
-          industry: 'A',
-          output: 'A',
-        }),
+        getPlanetaryModifiers(
+          {
+            tech: 'Advanced',
+            industry: 'A',
+            output: 'A',
+          },
+          DEFAULTS,
+        ),
       ),
     ).toBe(-3);
   });
@@ -36,7 +66,7 @@ describe('getPlanetaryModifiers', () => {
     { tech: 'A', industry: 'A', output: 'F' },
   ] as const)('finds nothing on a planet without industry: %o', (ratings) => {
     // The easiest part needs a 2 and two dice never pass 12.
-    expect(total(getPlanetaryModifiers(ratings))).toBeGreaterThan(12);
+    expect(total(getPlanetaryModifiers(ratings, DEFAULTS))).toBeGreaterThan(12);
   });
 });
 

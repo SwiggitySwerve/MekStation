@@ -29,6 +29,7 @@ import {
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBV/catalogData';
 
+import { BIN_PART } from '../compatibleAmmunition';
 import { partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -58,9 +59,6 @@ const SHOTS_PER_BIN = new Map(
     shotsPerTon ? [[id, shotsPerTon] as const] : [],
   ),
 );
-
-/** A repair's ammunition part: `ammo-<location>-<index>-<catalog ammo id>`. */
-const BIN_PART = /^ammo-[a-z-]+?-\d+-(.+)$/;
 
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 

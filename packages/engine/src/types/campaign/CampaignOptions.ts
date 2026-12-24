@@ -2,6 +2,7 @@ import type { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import type { IAutoAwardConfig } from './awards/autoAwardTypes';
 import type { PersonnelMarketStyle } from './markets/marketTypes';
 import type { PayRole } from './options/payRoles';
+import type { PlanetRatingId } from './options/planetRatings';
 import type { PriceGroupSettings } from './options/priceGroups';
 
 export type TurnoverFrequency =
@@ -37,7 +38,13 @@ type BaseSalaries = {
   readonly [Role in PayRole as `baseSalary${Role}`]?: number;
 };
 
-export interface ICampaignOptions extends StockLevels, BaseSalaries {
+/** Added to the roll to find a part, for each rating of the planet. */
+type PlanetRatingModifiers = {
+  readonly [Rating in PlanetRatingId as `partSearch${Rating}`]?: number;
+};
+
+export interface ICampaignOptions
+  extends StockLevels, BaseSalaries, PlanetRatingModifiers {
   readonly healingRateMultiplier: number;
   readonly salaryMultiplier: number;
   readonly healingWaitingPeriod: number;
@@ -163,6 +170,7 @@ export interface ICampaignOptions extends StockLevels, BaseSalaries {
     | 'nobody';
   readonly partSearchPeople?: 'support' | 'everyone' | 'administrators';
   readonly partSearchWaitDays?: number;
+  readonly compatibleAmmunition?: boolean;
   readonly noExtinctParts?: boolean;
   readonly partSearchJumps?: number;
   readonly noClanTradeWithOthers?: boolean;

@@ -14,6 +14,7 @@ import type {
 
 import * as on from './campaignOptionConditions';
 import { PAY_ROLES } from './payRoles';
+import { PLANET_RATINGS } from './planetRatings';
 import { LEGACY_QUALITY_PRICE, type UsedPriceQuality } from './usedPrices';
 
 const UNITS: readonly OptionSubject[] = ['units'];
@@ -173,6 +174,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       { key: 'maxAcquisitions', about: PARTS, ...on.searches },
       { key: 'partSearchWaitDays', about: PARTS, ...on.searches },
       { key: 'holdDeliveriesInTransit', about: BOTH },
+      { key: 'compatibleAmmunition', about: PARTS },
       { key: 'planetAffectsParts', about: PARTS, ...on.searches },
       {
         key: 'partSearchJumps',
@@ -227,6 +229,14 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ...on.buysByTechnology,
       },
     ],
+  },
+  {
+    title: 'Planet Ratings',
+    options: PLANET_RATINGS.map(({ id }) => ({
+      key: `partSearch${id}` as const,
+      about: PARTS,
+      ...on.planetCounts,
+    })),
   },
   {
     title: 'Unit Market',

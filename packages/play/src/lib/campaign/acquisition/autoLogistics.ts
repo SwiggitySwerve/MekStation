@@ -250,6 +250,7 @@ export const restockProcessor: IDayProcessor = {
       campaign.partsInventory,
       shoppingList,
       levels,
+      campaign.options.compatibleAmmunition,
     )) {
       // The same day run again finds its own order and does not pay twice.
       const id = `req-restock-${date.toISOString().slice(0, 10)}-${need.partId}`;

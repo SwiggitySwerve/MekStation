@@ -4,6 +4,7 @@
  * comments).
  */
 import { byKey, number, oneOf, toggle } from './optionMetaBuilders';
+import { PLANET_RATINGS } from './planetRatings';
 
 export const SUPPLY_OPTIONS = byKey([
   // 226-232.
@@ -48,6 +49,21 @@ export const SUPPLY_OPTIONS = byKey([
     'reportEveryPlanetSearched',
     'Report Every Planet Searched',
     'The day report lists each planet a part was looked for on, with the roll it needed.',
+  ),
+  // 1221-1225.
+  ...PLANET_RATINGS.map(({ id, label }) =>
+    number(
+      `partSearch${id}`,
+      `Planets With ${label}`,
+      'Added to what a part search needs there. Below 0 parts are easier to find.',
+      { min: -20, max: 20, step: 1 },
+    ),
+  ),
+  // 1189.
+  toggle(
+    'compatibleAmmunition',
+    'Use Compatible Ammunition',
+    'A reload that lacks its own ammunition takes other ammunition from the stores that fits the weapon.',
   ),
   // 270.
   toggle(

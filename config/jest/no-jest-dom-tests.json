@@ -1851,6 +1851,7 @@
   "packages/play/src/lib/campaign/__tests__/campaignDayCalendar.test.ts",
   "packages/play/src/lib/campaign/__tests__/campaignForces.commanders.test.ts",
   "packages/play/src/lib/campaign/__tests__/capturedAtOwner.test.ts",
+  "packages/play/src/lib/campaign/__tests__/compatibleAmmunition.test.ts",
   "packages/play/src/lib/campaign/__tests__/contractFulfillmentBus.test.ts",
   "packages/play/src/lib/campaign/__tests__/contractInert.readers.test.ts",
   "packages/play/src/lib/campaign/__tests__/contractMarket.test.ts",

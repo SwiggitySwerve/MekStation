@@ -144,6 +144,8 @@ export default function AcquisitionsPage(): React.ReactElement {
             campaign.repairQueue,
             partsInventory,
             shoppingList,
+            [],
+            campaign.options.compatibleAmmunition,
           )}
           currentDate={campaign.currentDate}
           priceOf={(part, quantity) =>

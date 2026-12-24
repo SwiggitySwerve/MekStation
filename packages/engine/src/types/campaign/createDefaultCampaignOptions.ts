@@ -3,6 +3,7 @@ import type { ICampaignOptions } from './CampaignOptions';
 import { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import { PersonnelMarketStyle } from './markets/marketTypes';
 import { PAY_ROLES, type PayRole } from './options/payRoles';
+import { PLANET_RATINGS, type PlanetRatingId } from './options/planetRatings';
 
 export function createDefaultCampaignOptions(): ICampaignOptions {
   return {
@@ -118,6 +119,10 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     qualityNamesReversed: false,
     randomUnitQuality: true,
     reportMarketRestock: true,
+    ...(Object.fromEntries(
+      PLANET_RATINGS.map(({ id, adds }) => [`partSearch${id}`, adds]),
+    ) as Record<`partSearch${PlanetRatingId}`, number>),
+    compatibleAmmunition: false,
     ...(Object.fromEntries(
       PAY_ROLES.map(({ id, monthly }) => [`baseSalary${id}`, monthly]),
     ) as Record<`baseSalary${PayRole}`, number>),
