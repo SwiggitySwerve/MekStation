@@ -567,7 +567,7 @@ test('unmapped, test-only and docs-only changes select nothing', () => {
     ['src/components/customizer/__tests__/SaveUnitDialog.test.tsx'],
     ['src/utils/construction/engineCalculations.test.ts'],
     ['src/lib/multiplayer/MODE_AVAILABILITY.md'],
-    ['e2e/visual-regression.spec.ts'],
+    ['e2e/ux-walkthrough-audit.spec.ts'],
   ])
     assert.deepEqual(flowSpecsForChanges(map, changed), {
       flows: [],

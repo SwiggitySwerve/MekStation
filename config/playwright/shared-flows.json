@@ -857,10 +857,6 @@
     {
       "spec": "e2e/ux-walkthrough-audit.spec.ts",
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
-    },
-    {
-      "spec": "e2e/visual-regression.spec.ts",
-      "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     }
   ]
 }

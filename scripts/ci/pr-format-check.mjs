@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 export const FORMAT_CONFIG_FILES = new Set([
   '.oxfmtrc.json',
   '.oxfmtrc.jsonc',
-  '.oxfmtignore',
   '.prettierignore',
   '.gitignore',
   '.editorconfig',

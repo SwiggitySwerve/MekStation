@@ -943,12 +943,6 @@
     "[chromium] › ux-walkthrough-audit.spec.ts › ux walkthrough audit — desktop › journey: first visit and global navigation": 6112,
     "[chromium] › ux-walkthrough-audit.spec.ts › ux walkthrough audit — desktop › journey: fresh-profile empty states": 4246,
     "[chromium] › ux-walkthrough-audit.spec.ts › ux walkthrough audit — desktop › journey: quick game to auto-resolve results": 9419,
-    "[chromium] › ux-walkthrough-audit.spec.ts › ux walkthrough audit — mobile › journey: mobile navigation": 5000,
-    "[chromium] › visual-regression.spec.ts › Component Screenshots › capture touch targets for review": 1160,
-    "[chromium] › visual-regression.spec.ts › Visual Regression - Desktop › homepage dark mode desktop": 1605,
-    "[chromium] › visual-regression.spec.ts › Visual Regression - Desktop › homepage desktop view": 1568,
-    "[chromium] › visual-regression.spec.ts › Visual Regression - Mobile › homepage dark mode mobile": 1149,
-    "[chromium] › visual-regression.spec.ts › Visual Regression - Mobile › homepage mobile view": 1135,
-    "[chromium] › visual-regression.spec.ts › Visual Regression - Tablet › homepage tablet view": 1610
+    "[chromium] › ux-walkthrough-audit.spec.ts › ux walkthrough audit — mobile › journey: mobile navigation": 5000
   }
 }

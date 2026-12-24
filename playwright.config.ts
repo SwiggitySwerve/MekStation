@@ -24,7 +24,6 @@ const e2eReadyURL = `${e2eBaseURL}/__playwright_e2e_ready__?runId=${encodeURICom
 const jsonCollection = Boolean(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE);
 const playwrightResults = 'test-results';
 const playwrightHtml = 'playwright-report';
-const playwrightSnapshots = '.sisyphus/evidence/screenshots';
 // Absolute on purpose: the standalone server (server.js) chdirs into
 // .next/standalone, so a relative path would put the databases there while
 // the specs read them from the repo root.
@@ -108,9 +107,6 @@ export default defineConfig({
       ],
 
   outputDir: playwrightResults,
-
-  /* Screenshot directory for audit capture suite */
-  snapshotDir: playwrightSnapshots,
 
   /* Shared settings for all the projects below */
   use: {

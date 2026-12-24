@@ -3,10 +3,7 @@
  *
  * Why inline (not <image href>): jsdom tests cannot load external SVGs, and
  * inline sprites let callers retint via `currentColor` + CSS filter without
- * an extra network round-trip. The file-based assets under
- * `public/sprites/mechs/*.svg` mirror these exactly and exist to satisfy
- * the spec's "file SHALL live under public/sprites/mechs/" scenario plus
- * any caller that prefers URL-based loading.
+ * an extra network round-trip.
  *
  * Design notes:
  *   - viewBox is 200×200 for all sprites. Anchor is center (100,100).

@@ -129,12 +129,8 @@ jobs:
   # budget; this lane runs the entire e2e/ directory against the
   # self-booted Next dev server (playwright.config.ts webServer).
   #
-  # --ignore-snapshots: the committed screenshot baselines are
-  # win32-only (e.g. *-chromium-win32.png), so pixel comparisons on a
-  # linux runner would fail with "snapshot doesn't exist" rather than
-  # catching regressions. The lane proves the functional flows in
-  # every spec; pixel-level visual regression remains a local
-  # (win32) concern.
+  # --ignore-snapshots: no screenshot baselines are committed. The lane
+  # proves the functional flows in every spec.
   #
   # Three duration-balanced shards, each one worker with its own server
   # and database, as the single job had. run-ci-e2e plans the live census

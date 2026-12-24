@@ -163,8 +163,7 @@ The manifest pins both compressed and decompressed SHA-256 values.
 The sidecar retains its original CRLF bytes. Its exact path is marked `binary`
 in `.gitattributes`, and an exact-path `endOfLine: crlf` override in
 `.oxfmtrc.json` preserves it both for `oxfmt --check .` and when the commit hook
-passes the file explicitly to oxfmt. (It was also listed in `.oxfmtignore`, but
-oxfmt doesn't read that file; it reads `.gitignore` and `.prettierignore`.) The
+passes the file explicitly to oxfmt. The
 co-located test checks the original SHA-256 and CRLF bytes. Git detects the gzip
 as binary automatically.
 

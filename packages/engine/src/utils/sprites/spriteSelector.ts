@@ -62,11 +62,6 @@ function resolveArchetype(input: SpriteSelectorInput): ChassisArchetype {
 
 /**
  * Resolve the sprite bundle for a token.
- *
- * The returned `assetUrl` points to the real file under
- * `public/sprites/mechs/` so URL-based consumers (future Storybook art
- * reviews, CDN workflows) keep working. The runtime React renderer uses
- * the inline SVG from `spriteCatalog`, but the URL is stable contract.
  */
 export function selectSprite(input: SpriteSelectorInput): ISpriteBundle {
   const archetype = resolveArchetype(input);
@@ -74,7 +69,6 @@ export function selectSprite(input: SpriteSelectorInput): ISpriteBundle {
   const id = spriteId(archetype, weight);
   return {
     spriteId: id,
-    assetUrl: `/sprites/mechs/${id}.svg`,
     viewBox: SPRITE_VIEWBOX,
     anchor: { x: SPRITE_ANCHOR_X, y: SPRITE_ANCHOR_Y },
     weight,
