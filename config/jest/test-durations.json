@@ -110,6 +110,7 @@
   "scripts/miniatures/__tests__/bodyPrintCut.test.ts": 1000,
   "scripts/miniatures/__tests__/bodyShadowHawk.test.ts": 1860,
   "scripts/miniatures/__tests__/bodyStinger.test.ts": 7500,
+  "scripts/miniatures/__tests__/bodyWolverine.test.ts": 2000,
   "scripts/miniatures/__tests__/convert.test.ts": 1150,
   "scripts/miniatures/__tests__/fetchPack.test.ts": 2210,
   "scripts/miniatures/__tests__/fetchPlan.test.ts": 510,

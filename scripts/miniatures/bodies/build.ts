@@ -16,6 +16,7 @@ import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
+import { wolverine, WOLVERINE_PRINT } from './wolverine';
 
 export interface IBodyEntry {
   /** Downloaded files the body is built from. */
@@ -36,6 +37,7 @@ export const fromPrint = (
 export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
+  wolverine: fromPrint(WOLVERINE_PRINT, wolverine),
 };
 
 /** Names of parts that are not closed solids facing outward once they are
