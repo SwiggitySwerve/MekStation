@@ -751,6 +751,12 @@ export const UnitContract = z
             'BattleMech RISC Heat Sink Override Kit installed (MegaMek 48fcb2f64 MtfFile.java:152,277-282,313,1645-1648; Mek.java:233,5326-5330,6619-6625). Optional top-level flag emitted only when true; absence means no kit and is never defaulted to false.',
           )
           .optional(),
+        fullHeadEjection: z
+          .boolean()
+          .describe(
+            'BattleMech Full Head Ejection System installed (MegaMek 48fcb2f64 MtfFile.java:273; Mek.java:231). Optional top-level flag emitted only when true.',
+          )
+          .optional(),
         movement: z
           .object({
             walk: z.number().int().gte(0).describe('Walking MP'),
@@ -1339,6 +1345,12 @@ export const UnitContract = z
           .boolean()
           .describe(
             'BattleMech RISC Heat Sink Override Kit installed (MegaMek 48fcb2f64 MtfFile.java:152,277-282,313,1645-1648; Mek.java:233,5326-5330,6619-6625). Optional top-level flag emitted only when true; absence means no kit and is never defaulted to false.',
+          )
+          .optional(),
+        fullHeadEjection: z
+          .boolean()
+          .describe(
+            'BattleMech Full Head Ejection System installed (MegaMek 48fcb2f64 MtfFile.java:273; Mek.java:231). Optional top-level flag emitted only when true.',
           )
           .optional(),
         movement: z
