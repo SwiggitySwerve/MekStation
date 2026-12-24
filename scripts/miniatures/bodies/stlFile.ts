@@ -4,7 +4,7 @@
  */
 import { Vector3 } from 'three';
 
-import { hash } from '../preview';
+import { hash } from '../digest';
 import { readStl } from '../stl';
 import { fromIndexed, stored, weldKey, type Mesh } from './mesh';
 

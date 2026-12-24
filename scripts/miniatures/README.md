@@ -196,6 +196,8 @@ node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Haw
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 ```
 
+The Stinger uses `B-StinJaRest.stl` from UnrestedGuy’s [Stinger Battlemech](https://www.thingiverse.com/thing:7310347), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Download the print separately and pass its folder to the builder.
+
 The same source writes the same bytes. Before it writes anything, the build reads the parts back as the gallery will and refuses the body when:
 
 - a part is not made of closed solids facing outward. This also holds for a downloaded print: close its gaps in the chassis's own build step, before the parts are returned. A gap of no visible width counts, and so does an inside-out piece that only touches a sound one, or pokes out of it. So does a hollow that lies free inside. Inside-out pieces too small to see can pass: films thinner than 0.01, and specks where a print's surface crosses itself, up to about 0.25 square units and 1% of each connected surface.
