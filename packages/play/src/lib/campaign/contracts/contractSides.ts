@@ -20,7 +20,7 @@ import {
   homeOf,
   type ICompany,
   type IContractWork,
-  SEARCH_RADIUS_LY,
+  searchRadius,
 } from './contractLocation';
 import {
   EMPLOYER_FACTIONS,
@@ -58,7 +58,7 @@ function regionOf(campaign: ICompany): IRegion {
   const near = new Map<string, number>();
   const holders = new Set<string>();
   for (const system of known) {
-    const inReach = apart(system, home) <= SEARCH_RADIUS_LY ** 2;
+    const inReach = apart(system, home) <= searchRadius(campaign) ** 2;
     for (const code of system.factionCodes) {
       holders.add(code);
       if (inReach) near.set(code, (near.get(code) ?? 0) + 1);
@@ -245,7 +245,7 @@ export function contractTarget(
       const past = factionCodesOf(employer);
       const conquered = heldBy(map.systemsOn(date), belligerents).filter(
         (system) =>
-          apart(system, home) <= SEARCH_RADIUS_LY ** 2 &&
+          apart(system, home) <= searchRadius(campaign) ** 2 &&
           map
             .findSystem(system.id, before)
             ?.factionCodes.some((code) => past.includes(code)),

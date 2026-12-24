@@ -7,6 +7,47 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { RosterStep } from '../CreateCampaignPage.RosterStep';
 
+const CATALOG: Record<string, readonly object[]> = {
+  infantry: [
+    {
+      id: 'foot-rifle',
+      family: 'infantry',
+      chassis: 'Foot Platoon',
+      variant: 'Rifle',
+      name: 'Foot Platoon Rifle',
+      tonnage: 0,
+      year: 2400,
+    },
+  ],
+  battlearmor: [
+    {
+      id: 'elemental-sqd5',
+      family: 'battlearmor',
+      chassis: 'Elemental',
+      variant: '(Sqd5)',
+      name: 'Elemental (Sqd5)',
+      tonnage: 5,
+      year: 2868,
+    },
+    {
+      id: 'elemental-later',
+      family: 'battlearmor',
+      chassis: 'Elemental',
+      variant: 'Later',
+      name: 'Elemental Later',
+      tonnage: 5,
+      year: 3069,
+    },
+  ],
+};
+jest.mock('@/services/units/CanonicalUnitService', () => ({
+  getCanonicalUnitService: () => ({
+    getIndex: async (options?: { family: string }) =>
+      CATALOG[options?.family ?? 'battlemechs'] ?? [],
+    getById: async () => null,
+  }),
+}));
+
 jest.mock('@/services/units/listCampaignSavedDesigns', () => ({
   listCampaignSavedDesigns: jest.fn(),
 }));
@@ -180,7 +221,69 @@ describe('CreateCampaignPage RosterStep', () => {
         expect.any(Number),
       );
     }
-    await screen.findByRole('status');
+    await screen.findByText('No saved designs');
+  });
+
+  it('searches the catalog and adds published platoons and squads', async () => {
+    const onAddTemplateUnit = jest.fn();
+    render(
+      <RosterStep
+        startDate="3025-01-01"
+        selectedUnits={[]}
+        selectedPilots={[]}
+        pilotAssignments={{}}
+        onAddTemplateUnit={onAddTemplateUnit}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+        loadSavedDesignIndex={async () => []}
+      />,
+    );
+    const family = screen.getByRole('combobox', {
+      name: 'Unit family for Campaign Roster',
+    });
+
+    for (const [value, search, unit] of [
+      ['infantry', 'foot', 'Foot Platoon Rifle'],
+      ['battlearmor', 'elem', 'Elemental (Sqd5)'],
+    ] as const) {
+      fireEvent.change(family, { target: { value } });
+      fireEvent.change(screen.getByTestId('player-search-input'), {
+        target: { value: search },
+      });
+      const add = await screen.findByRole('button', { name: `Add ${unit}` });
+      // A second press adds another copy.
+      fireEvent.click(add);
+      fireEvent.click(add);
+    }
+    // Not built until 3069.
+    expect(
+      screen.queryByRole('button', { name: 'Add Elemental Later' }),
+    ).toBeNull();
+
+    const platoon = [
+      'Foot Platoon Rifle',
+      0,
+      'infantry:foot-rifle',
+      'canonical',
+      1,
+      2400,
+    ];
+    const squad = [
+      'Elemental (Sqd5)',
+      5,
+      'battlearmor:elemental-sqd5',
+      'canonical',
+      1,
+      2868,
+    ];
+    expect(onAddTemplateUnit.mock.calls).toEqual([
+      platoon,
+      platoon,
+      squad,
+      squad,
+    ]);
   });
 
   it('loads saved designs with custom source, status, retry, and named groups', async () => {

@@ -113,6 +113,50 @@ function makeCampaign(
   return { ...base, ...overrides };
 }
 
+describe('a wiped-out battle armor squad', () => {
+  const dead = (unitId: string, internalsRemaining: Record<string, number>) =>
+    makeDelta({
+      unitId,
+      destroyed: true,
+      finalStatus: UnitFinalStatus.Destroyed,
+      armorRemaining: {},
+      internalsRemaining,
+    });
+  const outcome = makeOutcome({
+    contractId: null,
+    unitDeltas: [
+      dead('squad', { trooper_1: 0, trooper_2: 0 }),
+      dead('platoon', { platoon: 0 }),
+    ],
+  });
+  const wrecks = (rngSeed: number) =>
+    applySalvage(
+      outcome,
+      makeCampaign(undefined, { rngSeed }),
+    ).campaign.salvageAllocations![outcome.matchId]!.pool.candidates.map(
+      ({ unitId }) => unitId,
+    );
+
+  it('is salvaged only on a 10 or more on 2d6, a platoon always', () => {
+    const rolled = Array.from({ length: 600 }, (_, seed) => wrecks(seed));
+    expect(rolled.every((ids) => ids.includes('platoon'))).toBe(true);
+    // 6 of the 36 rolls (ResolveScenarioTracker.java:478-482).
+    const squads = rolled.filter((ids) => ids.includes('squad')).length;
+    expect(squads).toBeGreaterThan(60);
+    expect(squads).toBeLessThan(140);
+  });
+
+  it('rolls the same in the same campaign, and not again once settled', () => {
+    expect(wrecks(7)).toEqual(wrecks(7));
+    // Settled before the roll existed, with the wreck.
+    const earlier = applySalvage(
+      makeOutcome({ contractId: null, unitDeltas: [] }),
+      makeCampaign(),
+    ).campaign;
+    expect(applySalvage(outcome, earlier).summary.skippedDuplicate).toBe(true);
+  });
+});
+
 // =============================================================================
 // applySalvage (direct API)
 // =============================================================================

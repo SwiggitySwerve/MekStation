@@ -27,6 +27,8 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { ForceRole } from '@/types/campaign/enums/ForceRole';
 import { getAllSubForces, getAllUnits } from '@/types/campaign/Force';
 
+import { unitTypeContractValue } from './unitTypeValues';
+
 /** The people a company pays; a campaign record does not hold them itself. */
 export interface IContractCrew {
   readonly entries: readonly ICampaignRosterEntry[];
@@ -90,6 +92,11 @@ function forceValue(campaign: ICampaign, unitIds: readonly string[]): number {
       : price.cBills * unitPriceMultiplier(options, price);
     return [(value * percent) / 100];
   });
+  return totalValue(campaign, values);
+}
+
+/** The sum of unit values, the diminishing pay taken off the cheapest. */
+function totalValue({ options }: ICampaign, values: number[]): number {
   values.sort((a, b) => b - a);
   return values.reduce((total, value, index) => {
     const past = index - FULL_VALUE_UNITS + 1;
@@ -97,6 +104,18 @@ function forceValue(campaign: ICampaign, unitIds: readonly string[]): number {
     const divisor = 1 + SLOPE * past;
     return total + value * Math.max(LEAST_SHARE, 1 / (divisor * divisor));
   }, 0);
+}
+
+/**
+ * MekHQ's set values in place of prices (Accountant.java:1052-1068); selling
+ * prices halve them.
+ */
+function typeValue(campaign: ICampaign, unitIds: readonly string[]): number {
+  const total = totalValue(
+    campaign,
+    unitIds.map((unitId) => unitTypeContractValue(campaign, unitId)),
+  );
+  return campaign.options.contractPayBySaleValue ? total / 2 : total;
 }
 
 /** A month of these people's salaries (getSalaryTotal, Accountant.java:279). */
@@ -146,13 +165,16 @@ function peacetimeBase(
 /**
  * C-bills a month the campaign's basis pays before multipliers, 0 for a force
  * worth nothing; undefined under the old rule (absent or 'work'), and for pay
- * by payroll when the caller does not know the people.
+ * by payroll when the caller does not know the people. Pay by unit type takes
+ * the place of every basis.
  */
 export function monthlyContractBase(
   campaign: ICampaign,
   crew?: IContractCrew,
 ): number | undefined {
   const basis = campaign.options.contractPayBasis ?? 'work';
+  if (campaign.options.contractPayByUnitType)
+    return typeValue(campaign, combatUnitIds(campaign));
   if (basis === 'work') return;
   if (campaign.options.peacetimeCosts)
     return peacetimeBase(campaign, crew ?? NO_CREW);

@@ -239,6 +239,145 @@ describe('the monthly base', () => {
   });
 });
 
+/** MekHQ's set values (AlternatePaymentModelValues.java:66-95). */
+describe('pay by unit type', () => {
+  type Kind = readonly [
+    group: string,
+    value: number,
+    upkeep?: Record<string, unknown>,
+  ];
+  const KINDS: readonly Kind[] = [
+    ['mech/ultralight', 3_000_000],
+    ['mech/light', 3_000_000],
+    ['mech/medium', 6_000_000],
+    ['mech/heavy', 9_000_000],
+    ['mech/assault', 12_000_000],
+    ['mech/superheavy', 50_000_000],
+    ['mech/medium', 12_000_000, { tons: 55, lam: true }],
+    ['vehicle', 500_000, { tons: 39 }],
+    ['vehicle', 1_000_000, { tons: 59 }],
+    ['vehicle', 1_500_000, { tons: 79 }],
+    ['vehicle', 2_000_000, { tons: 100 }],
+    ['vehicle', 50_000_000, { tons: 120 }],
+    ['fighter', 3_000_000, { tons: 45 }],
+    ['fighter', 6_000_000, { tons: 70 }],
+    ['fighter', 9_000_000, { tons: 75 }],
+    ['fighter', 1_000_000, { tons: 45, conventionalFighter: true }],
+    ['battleArmor', 3_000_000, { tons: 4, suits: 4 }],
+    ['infantry', 1_200_000, { tons: 3, infantryMotion: 'FOOT' }],
+    ['infantry', 2_000_000, { tons: 3, infantryMotion: 'MOTORIZED' }],
+    ['infantry', 2_800_000, { tons: 3, infantryMotion: 'JUMP' }],
+    ['infantry', 2_800_000, { tons: 3, infantryMotion: 'TRACKED' }],
+    ['protoMech', 1_000_000],
+    ['smallCraft', 12_000_000],
+    ['supportVehicle', 250_000, { tons: 4.5 }],
+    ['supportVehicle', 750_000, { tons: 100 }],
+    ['supportVehicle', 2_250_000, { tons: 1_000 }],
+    ['supportVehicle', 20_000_000, { tons: 1_001 }],
+    ['dropShip/spheroid/small', 50_000_000],
+  ];
+
+  const byType = (
+    kinds: readonly Kind[],
+    options: Partial<ICampaignOptions> = {},
+  ) => {
+    const from = campaign(
+      {
+        contractPayByUnitType: true,
+        contractEquipmentPercent: 100,
+        contractDropShipPercent: 100,
+        ...options,
+      },
+      kinds.map(([group], i) => [`u${i}`, group, 1] as const),
+    );
+    kinds.forEach(([, , upkeep], i) => {
+      const price = from.unitMaxStates![`u${i}`].newPrice!;
+      Object.assign(price, { upkeep });
+    });
+    return monthlyContractBase(from);
+  };
+
+  it.each(KINDS.map((kind) => [kind[0], kind[1], kind] as const))(
+    'values a %s at %d',
+    (_group, value, kind) => {
+      expect(byType([kind])).toBe(value);
+    },
+  );
+
+  it('takes the place of any basis, at the same shares of value', () => {
+    for (const contractPayBasis of ['work', 'payroll', 'equipment'] as const)
+      expect(
+        byType([['mech/medium', 0]], {
+          contractPayBasis,
+          contractEquipmentPercent: 5,
+          peacetimeCosts: true,
+        }),
+      ).toBe(300_000);
+    expect(
+      byType([['dropShip/spheroid/small', 0]], { contractDropShipPercent: 1 }),
+    ).toBe(500_000);
+    // A small craft counts at the share of other units, with no DropShips.
+    expect(
+      byType([['smallCraft', 0]], {
+        contractEquipmentPercent: 5,
+        contractDropShipPercent: 0,
+      }),
+    ).toBe(600_000);
+  });
+
+  it('halves the value for selling prices and leaves all infantry out', () => {
+    const kinds: readonly Kind[] = [
+      ['mech/medium', 0],
+      ['battleArmor', 0, { tons: 4, suits: 4 }],
+      ['infantry', 0, { tons: 3, infantryMotion: 'FOOT' }],
+    ];
+    expect(byType(kinds)).toBe(10_200_000);
+    expect(byType(kinds, { contractPayBySaleValue: true })).toBe(5_100_000);
+    expect(byType(kinds, { contractPayWithoutInfantry: true })).toBe(6_000_000);
+  });
+
+  it('pays nothing for an IndustrialMech and only for the suits standing', () => {
+    expect(
+      byType([
+        ['mech/medium', 0, { tons: 55, industrial: true }],
+        ['vehicle', 0, { tons: 30 }],
+      ]),
+    ).toBe(500_000);
+    const squad = campaign(
+      { contractPayByUnitType: true, contractEquipmentPercent: 100 },
+      [['suits', 'battleArmor', 1]],
+    );
+    Object.assign(squad.unitMaxStates!.suits.newPrice!, {
+      upkeep: { tons: 4, suits: 4 },
+    });
+    const hurt = {
+      ...squad,
+      unitCombatStates: {
+        suits: {
+          currentStructurePerLocation: {
+            trooper_1: 1,
+            trooper_2: 0,
+            trooper_3: 1,
+            trooper_4: 1,
+          },
+        },
+      },
+    } as unknown as ICampaign;
+    expect(monthlyContractBase(hurt)).toBe(2_250_000);
+  });
+
+  it('pays less past 72 units as unit prices do', () => {
+    const many: readonly Kind[] = Array.from({ length: 73 }, () => [
+      'mech/medium',
+      0,
+    ]);
+    expect(byType(many, { contractPayDiminishing: true })).toBeCloseTo(
+      72 * 6_000_000 + 6_000_000 / 1.1233 ** 2,
+      2,
+    );
+  });
+});
+
 describe('market offers', () => {
   beforeAll(loadStarMap);
 

@@ -19,6 +19,8 @@ import {
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import { MapBoardControl } from './MapBoardControl';
+
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
   unitId: string | null,
@@ -277,9 +279,15 @@ export function BattlefieldCard({
           </div>
           <div>
             <p className="text-text-theme-muted">Terrain</p>
-            <p className="text-text-theme-primary capitalize">
-              {mapConfig.terrain.replace('_', ' ')}
-            </p>
+            {mapConfig.board ? (
+              <p className="text-text-theme-primary">
+                MegaMek board: {mapConfig.board.name}
+              </p>
+            ) : (
+              <p className="text-text-theme-primary capitalize">
+                {mapConfig.terrain.replace('_', ' ')}
+              </p>
+            )}
           </div>
           <div>
             <p className="text-text-theme-muted">Deployment</p>
@@ -330,34 +338,47 @@ export function MapConfigEditor({
         <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
           Battlefield Configuration
         </h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Select
-            label="Hex Radius"
-            id="map-radius-select"
-            data-testid="map-radius-select"
-            value={mapConfig.radius}
+        {/* A loaded board decides the size and the terrain. */}
+        {!mapConfig.board && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Select
+              label="Hex Radius"
+              id="map-radius-select"
+              data-testid="map-radius-select"
+              value={mapConfig.radius}
+              disabled={disabled}
+              onChange={(e) => onChange({ radius: Number(e.target.value) })}
+              options={MAP_RADIUS_OPTIONS.map((r) => ({
+                value: String(r),
+                label: `${r} (${hexCount(r)} hexes)`,
+              }))}
+            />
+            <Select
+              label="Terrain Preset"
+              id="terrain-preset-select"
+              data-testid="terrain-preset-select"
+              value={mapConfig.terrain}
+              disabled={disabled}
+              onChange={(e) =>
+                onChange({ terrain: e.target.value as TerrainPreset })
+              }
+              options={Object.values(TerrainPreset).map((preset) => ({
+                value: preset,
+                label: preset
+                  .replace('_', ' ')
+                  .replace(/\b\w/g, (c) => c.toUpperCase()),
+              }))}
+            />
+          </div>
+        )}
+        <div className="mt-4">
+          <MapBoardControl
+            board={mapConfig.board}
             disabled={disabled}
-            onChange={(e) => onChange({ radius: Number(e.target.value) })}
-            options={MAP_RADIUS_OPTIONS.map((r) => ({
-              value: String(r),
-              label: `${r} (${hexCount(r)} hexes)`,
-            }))}
-          />
-          <Select
-            label="Terrain Preset"
-            id="terrain-preset-select"
-            data-testid="terrain-preset-select"
-            value={mapConfig.terrain}
-            disabled={disabled}
-            onChange={(e) =>
-              onChange({ terrain: e.target.value as TerrainPreset })
+            // `null`, not absent: an update keeps every key it does not name.
+            onChange={(board) =>
+              onChange(board ? { board, radius: board.radius } : { board })
             }
-            options={Object.values(TerrainPreset).map((preset) => ({
-              value: preset,
-              label: preset
-                .replace('_', ' ')
-                .replace(/\b\w/g, (c) => c.toUpperCase()),
-            }))}
           />
         </div>
         <div className="mt-4">

@@ -7,6 +7,8 @@ import type {
   StarMapWorldRow,
 } from '../../packages/play/src/lib/starmap/starMapFile';
 
+import { HiringHallLevel } from '../../packages/engine/src/types/starmap/StarSystem';
+
 /** Many fields are either a value or a value with the book it comes from. */
 type Sourced<T> = T | { readonly source?: string; readonly value: T };
 
@@ -15,6 +17,9 @@ interface ISourceEvent {
   readonly faction?: Sourced<string | readonly string[]>;
   readonly population?: Sourced<number>;
   readonly socioIndustrial?: Sourced<string>;
+  readonly hpg?: Sourced<string>;
+  /** A hall the source names, which the score below does not overrule. */
+  readonly hiringHall?: Sourced<string>;
 }
 
 interface ISourcePlanet {
@@ -284,6 +289,83 @@ function populationChanges(
   return kept;
 }
 
+/** What HPG stations and technology score (Planet.java:787-808). */
+const HPG_SCORE: Readonly<Record<string, number>> = { A: 5, B: 3, C: 1, D: 1 };
+const TECH_SCORE: Readonly<Record<string, number>> = {
+  V: 5,
+  A: 3,
+  B: 3,
+  C: 1,
+  D: 1,
+};
+
+/**
+ * A planet's hiring hall on the day its events have reached `now`
+ * (Planet.java:740-785): the one the source names, else by who holds the planet
+ * and what it scores.
+ */
+function hallOn(
+  now: ISourceEvent,
+  tagsOf: (code: string) => readonly string[],
+): HiringHallLevel {
+  const named = valueOf(now.hiringHall);
+  const stated = named ? HiringHallLevel[named as HallName] : undefined;
+  if (stated) return stated;
+  if (!valueOf(now.population)) return HiringHallLevel.NONE;
+  const owners = valueOf(now.faction) ?? [];
+  const tags = (typeof owners === 'string' ? [owners] : owners).flatMap(tagsOf);
+  if (tags.includes('PIRATE') || tags.includes('CHAOS'))
+    return HiringHallLevel.QUESTIONABLE;
+  if (tags.includes('CLAN') || tags.includes('INACTIVE'))
+    return HiringHallLevel.NONE;
+  const ratings = ratingsOf(valueOf(now.socioIndustrial) ?? '');
+  const score =
+    (HPG_SCORE[valueOf(now.hpg) ?? ''] ?? 0) +
+    (TECH_SCORE[ratings?.charAt(0) ?? ''] ?? 0);
+  // Planet.java:776-785.
+  return score > 9
+    ? HiringHallLevel.GREAT
+    : score > 6
+      ? HiringHallLevel.STANDARD
+      : score > 4
+        ? HiringHallLevel.MINOR
+        : HiringHallLevel.NONE;
+}
+
+type HallName = keyof typeof HiringHallLevel;
+
+/** The best hall of any of the system's planets (PlanetarySystem.java:605-613). */
+function hallChanges(
+  system: ISourceSystem,
+  tagsOf: (code: string) => readonly string[],
+): number[] {
+  const planets = (system.planet ?? []).map((planet) => {
+    let now: ISourceEvent = { date: '' };
+    return sortedEvents(planet).map((event) => {
+      now = { ...now, ...event };
+      return { day: dayNumber(event.date), hall: hallOn(now, tagsOf) };
+    });
+  });
+  const days = [...new Set(planets.flat().map(({ day }) => day))].sort(
+    (a, b) => a - b,
+  );
+  const changes = timeline(
+    days.map((day) => [
+      day,
+      Math.max(
+        HiringHallLevel.NONE,
+        ...planets.map(
+          (of) =>
+            of.findLast((change) => change.day <= day)?.hall ??
+            HiringHallLevel.NONE,
+        ),
+      ),
+    ]),
+  );
+  // "None" at the start needs no entry.
+  return changes[1] === HiringHallLevel.NONE ? changes.slice(2) : changes;
+}
+
 const systemId = (sourceId: string): string =>
   KEPT_NAMES[sourceId]?.id ?? systemSlug(sourceId);
 
@@ -411,13 +493,17 @@ export function buildStarMap(source: {
   const owners = new Table<readonly number[]>();
   const ratings = new Table<string>();
 
-  const factionIndex = (code: string): number => {
+  const factionOf = (code: string): ISourceFaction => {
     // "PP.DRR" is a command of "PP".
     const known = FACTION_ALIASES[code] ?? code.split('.')[0];
     const faction = factionByCode.get(known);
     if (!faction) throw new Error(`Unknown faction ${code}`);
-    return factions.indexOf(factionRow(faction));
+    return faction;
   };
+  const factionIndex = (code: string): number =>
+    factions.indexOf(factionRow(factionOf(code)));
+  const tagsOf = (code: string): readonly string[] =>
+    factionOf(code).tags ?? [];
   const ownerIndex = (codes: readonly string[]): number =>
     owners.indexOf([...new Set(codes.map(factionIndex))]);
 
@@ -522,5 +608,9 @@ export function buildStarMap(source: {
       point.ycood,
       starOf(point),
     ]),
+    halls: source.worlds.flatMap((system) => {
+      const levels = hallChanges(system, tagsOf);
+      return levels.length ? [[systemId(system.id), levels] as const] : [];
+    }),
   };
 }

@@ -94,6 +94,7 @@ export function finishOwedDay(
   if (oldest === undefined) return undefined;
   const needsMap =
     campaign.owedJourney ||
+    campaign.options.usePlanetaryCostReductions ||
     originsNeedStarMap(campaignDayStores.roster.getState().pilots) ||
     campaign.owedDayWork?.some(
       (day) =>
