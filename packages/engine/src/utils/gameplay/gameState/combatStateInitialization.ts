@@ -184,6 +184,7 @@ function buildBattleArmorCombatState(
       vibroClawCount: init.vibroClawCount,
       hasMyomerBooster: init.hasMyomerBooster,
       hasBodyLauncher: init.hasBodyLauncher,
+      cannotClimbLegs: init.cannotClimbLegs,
       jumpsOnBooster: init.jumpsOnBooster,
       motion: init.motion,
     }),

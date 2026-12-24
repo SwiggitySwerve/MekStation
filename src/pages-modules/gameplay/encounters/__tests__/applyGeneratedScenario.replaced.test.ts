@@ -326,3 +326,26 @@ it('refuses a malformed generated-opponent request', async () => {
   expect(response.status).toBe(400);
   expect(encounter(id).opponentForce).toBeFalsy();
 });
+
+it.each([
+  ['the save worked', true],
+  ['the save never arrived', false],
+])('keeps an opponent when the answer is lost and %s', async (_case, works) => {
+  const id = newEncounter();
+  await generate(id);
+  const old = opponent(id);
+  const api = global.fetch;
+  global.fetch = (async (input: string, init?: RequestInit) => {
+    if (init?.method !== 'PATCH') return api(input, init);
+    if (works) await api(input, init);
+    throw new TypeError('Failed to fetch');
+  }) as typeof fetch;
+  try {
+    if (works) await generate(id);
+    else await expect(generate(id)).rejects.toThrow('Failed to fetch');
+  } finally {
+    global.fetch = api;
+  }
+  expect(exists(opponent(id))).toEqual(KEPT);
+  expect(opponent(id).forceId === old.forceId).toBe(!works);
+});

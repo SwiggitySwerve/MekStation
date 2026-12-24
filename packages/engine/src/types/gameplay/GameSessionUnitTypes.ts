@@ -539,6 +539,7 @@ export interface IGameUnit {
     /** Set only for squads that have them; see `IBattleArmorCombatState`. */
     readonly hasMyomerBooster?: true;
     readonly hasBodyLauncher?: true;
+    readonly cannotClimbLegs?: true;
     readonly jumpsOnBooster?: true;
     readonly motion?: 'vtol' | 'umu';
   };

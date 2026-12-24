@@ -123,6 +123,40 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
   };
 }
 
+/**
+ * Whether the suits are light enough and have the hands to climb a 'Mech's
+ * legs (MegaMek 48fcb2f64, MekFileParser.java:708-800).
+ */
+function canClimbLegs(
+  unitData: Record<string, unknown>,
+  equipment: readonly (Record<string, unknown> | undefined)[],
+): boolean {
+  const weight = normalizedKey(unitData.weightClass);
+  if (
+    weight === 'heavy' ||
+    weight === 'assault' ||
+    normalizedKey(unitData.chassisType) === 'quad'
+  )
+    return false;
+  const arms = recordField(unitData.manipulators);
+  const mounted = equipment.map((item) =>
+    normalizedKey(stringField(item, 'id')),
+  );
+  const held = [arms?.leftArm, arms?.rightArm].map(normalizedKey);
+  // A catalog squad states its hands both ways, a design sometimes only one.
+  const hands = (kind: string): number =>
+    Math.max(
+      ...[mounted, held].map(
+        (ids) => ids.filter((id) => id.includes(kind)).length,
+      ),
+    );
+  return (
+    hands('battleclaw') > 0 ||
+    hands('basicmanipulator') > 1 ||
+    (weight !== 'medium' && hands('armoredglove') > 1)
+  );
+}
+
 /** What a squad carries and how it moves, for its MP and its leg attacks. */
 export function squadLoad(unitData: Record<string, unknown>) {
   const equipment = Array.isArray(unitData.equipment)
@@ -144,6 +178,7 @@ export function squadLoad(unitData: Record<string, unknown>) {
     equipment,
     mounts,
     motion,
+    climbsLegs: canClimbLegs(unitData, equipment),
     /** MP of its own jump jets; swimming squads have none. */
     ownJumpMP:
       motion === 'umu'

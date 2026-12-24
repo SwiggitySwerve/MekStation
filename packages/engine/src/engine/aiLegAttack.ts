@@ -34,6 +34,8 @@ interface ILegAttackChoice {
  */
 export function prefersLegAttack(choice: ILegAttackChoice): boolean {
   const { attack, enemies, grid, gunnery, unit, weapons } = choice;
+  // A squad that leaves the battle gets no melee order (BotPlayer).
+  if (unit.isRetreating || unit.isWithdrawing) return false;
   const best = Math.max(
     0,
     ...enemies.map((target) => legAttackWorth(choice, target)),

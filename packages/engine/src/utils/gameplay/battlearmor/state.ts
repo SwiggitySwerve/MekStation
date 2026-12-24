@@ -30,6 +30,7 @@ interface ICreateBattleArmorCombatStateParams {
   readonly vibroClawCount?: number;
   readonly hasMyomerBooster?: true;
   readonly hasBodyLauncher?: true;
+  readonly cannotClimbLegs?: true;
   readonly jumpsOnBooster?: true;
   readonly motion?: 'vtol' | 'umu';
 }
@@ -64,6 +65,7 @@ export function createBattleArmorCombatState(
     vibroClawCount: params.vibroClawCount ?? 0,
     ...(params.hasMyomerBooster && { hasMyomerBooster: true }),
     ...(params.hasBodyLauncher && { hasBodyLauncher: true }),
+    ...(params.cannotClimbLegs && { cannotClimbLegs: true }),
     ...(params.jumpsOnBooster && { jumpsOnBooster: true }),
     ...(params.motion && { motion: params.motion }),
     destroyed: false,
