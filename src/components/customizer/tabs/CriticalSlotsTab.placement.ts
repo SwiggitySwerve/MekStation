@@ -22,8 +22,8 @@ import type { LocationData } from '../critical-slots';
 
 /**
  * Equipment the Critical Slots tab lists in its "to place" banner: not yet in
- * slots, or flagged by a placement issue. The editor shell uses the same
- * answer to avoid repeating the banner's message in the tab issue notice.
+ * slots, or flagged by a placement issue. Every other count of unplaced items
+ * in the customizer asks here too.
  */
 function selectEquipmentNeedingPlacement(
   equipment: readonly IMountedEquipmentInstance[],

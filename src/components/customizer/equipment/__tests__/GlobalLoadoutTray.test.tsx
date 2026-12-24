@@ -180,7 +180,11 @@ describe('GlobalLoadoutTray', () => {
 
   it('keeps non-removable equipment in the collapsed fixed-systems group', async () => {
     const user = userEvent.setup();
-    const equipment = createEquipment({ isRemovable: false });
+    const equipment = createEquipment({
+      isRemovable: false,
+      isAllocated: true,
+      location: 'Left Torso',
+    });
     render(<GlobalLoadoutTray {...defaultProps} equipment={[equipment]} />);
 
     expect(screen.queryByTitle('Remove from unit')).not.toBeInTheDocument();
@@ -433,6 +437,8 @@ describe('GlobalLoadoutTray', () => {
         instanceId: 'fixed-case',
         name: 'CASE',
         isRemovable: false,
+        isAllocated: true,
+        location: 'Left Torso',
       });
       render(<GlobalLoadoutTray {...defaultProps} equipment={[fixedSystem]} />);
 
@@ -449,6 +455,17 @@ describe('GlobalLoadoutTray', () => {
         screen.getByRole('button', { name: /^Show actions for CASE/ }),
       );
       expect(screen.getByTitle('Managed by configuration')).toBeInTheDocument();
+    });
+
+    it('lists a heat sink still to place as unassigned, removable or not', () => {
+      const sink = createEquipment({ name: 'Heat Sink', isRemovable: false });
+      render(<GlobalLoadoutTray {...defaultProps} equipment={[sink]} />);
+      expect(
+        screen.getByRole('button', { name: 'Unassigned 1' }),
+      ).toHaveAttribute('aria-expanded', 'true');
+      expect(
+        screen.queryByRole('button', { name: /^Fixed Systems/ }),
+      ).not.toBeInTheDocument();
     });
 
     it('shows an empty Unassigned section as a quiet collapsed header', async () => {

@@ -120,6 +120,7 @@ export function UnitEditorWithRouting({
   } = useUnitEditorLoadout({
     isOmni,
     armActuators,
+    tonnage,
     cockpitType,
     unitId,
     configuration,

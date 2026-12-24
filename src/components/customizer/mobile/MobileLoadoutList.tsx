@@ -3,7 +3,7 @@
  *
  * Full-screen scrollable equipment list for mobile devices.
  * Features category filter tabs, separate unassigned/allocated sections,
- * and only shows removable equipment items.
+ * and the fixed systems, which can only be looked at.
  */
 
 import React, {
@@ -28,6 +28,7 @@ import {
 
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
 import { CategoryFilterBar } from '../equipment/CategoryFilterBar';
+import { splitLoadout } from '../equipment/GlobalLoadoutTray.helpers';
 import { MobileEquipmentRow, MobileEquipmentItem } from './MobileEquipmentRow';
 import { MobileLoadoutStats } from './MobileLoadoutHeader';
 import {
@@ -106,22 +107,21 @@ export function MobileLoadoutList({
   >('ALL');
   const [unassignedExpanded, setUnassignedExpanded] = useState(true);
   const [allocatedExpanded, setAllocatedExpanded] = useState(true);
+  const [fixedExpanded, setFixedExpanded] = useState(false);
   // Track which item has its location menu open (only one at a time)
   const [openLocationMenuId, setOpenLocationMenuId] = useState<string | null>(
     null,
   );
 
-  // Filter out non-removable equipment (structural components)
-  const removableEquipment = useMemo(() => {
-    return equipment.filter((item) => item.isRemovable);
-  }, [equipment]);
-
-  // Apply category filter and split by allocation status
+  const filteredEquipment = useEquipmentFiltering(equipment, activeCategory);
   const {
-    filteredEquipment,
-    unallocated: unassigned,
-    allocated,
-  } = useEquipmentFiltering(removableEquipment, activeCategory);
+    unassigned,
+    mounted: allocated,
+    fixedSystems,
+  } = useMemo(
+    () => splitLoadout(filteredEquipment, isOmni),
+    [filteredEquipment, isOmni],
+  );
 
   const handleRemove = (instanceId: string) => {
     const index = filteredEquipment.findIndex(
@@ -143,8 +143,9 @@ export function MobileLoadoutList({
   );
 
   // Handle remove all
-  const removableCount = removableEquipment.filter(
+  const removableCount = equipment.filter(
     (item) =>
+      item.isRemovable &&
       !isFixedOmniEquipment(isOmni, {
         isOmniPodMounted: item.isOmniPodMounted ?? true,
       }),
@@ -219,7 +220,7 @@ export function MobileLoadoutList({
               Equipment Loadout
             </h2>
             <span className="bg-accent text-on-accent rounded-full px-2 py-0.5 text-xs">
-              {removableEquipment.length}
+              {equipment.length}
             </span>
           </div>
 
@@ -285,7 +286,11 @@ export function MobileLoadoutList({
                           isOmni={isOmni}
                           isSelected={selectedEquipmentId === item.instanceId}
                           onSelect={() => handleSelect(item.instanceId)}
-                          onRemove={() => handleRemove(item.instanceId)}
+                          onRemove={
+                            item.isRemovable
+                              ? () => handleRemove(item.instanceId)
+                              : undefined
+                          }
                           onQuickAssign={
                             onQuickAssign
                               ? (location) => {
@@ -348,6 +353,32 @@ export function MobileLoadoutList({
                                 }
                               : undefined
                           }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {fixedSystems.length > 0 && (
+                <>
+                  <SectionHeader
+                    title="Fixed Systems"
+                    count={fixedSystems.length}
+                    isExpanded={fixedExpanded}
+                    onToggle={() => setFixedExpanded(!fixedExpanded)}
+                    titleColor="text-text-theme-secondary"
+                  />
+                  {fixedExpanded && (
+                    <div>
+                      <SectionColumnHeaders />
+                      {fixedSystems.map((item) => (
+                        <MobileEquipmentRow
+                          key={item.instanceId}
+                          item={item}
+                          isOmni={isOmni}
+                          isSelected={selectedEquipmentId === item.instanceId}
+                          onSelect={() => handleSelect(item.instanceId)}
                         />
                       ))}
                     </div>

@@ -1,6 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 
+import { splitLoadout } from '@/components/customizer/equipment/GlobalLoadoutTray.helpers';
+import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import { useUnitEditorLoadout } from '@/components/customizer/UnitEditorWithRoutingLoadout';
+import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
 import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
@@ -119,6 +122,54 @@ test('location-only imported equipment stays visible as needing placement', () =
     result.current.loadoutEquipment.find((item) => item.instanceId === id)
       ?.isAllocated,
   ).toBe(false);
+});
+
+test('the loadout and the header count what Critical Slots still has to place', () => {
+  const store = createNewUnitStore({
+    name: 'Placement test',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  const { addEquipment, updateEquipmentLocation } = store.getState();
+  const [arm, shared] = [addEquipment(laser), addEquipment(laser)];
+  addEquipment(laser);
+  // Two lasers in one slot: the second still needs a place of its own.
+  updateEquipmentLocation(arm, MechLocation.LEFT_ARM, [4]);
+  store.setState({
+    equipment: store
+      .getState()
+      .equipment.map((item) =>
+        item.instanceId === shared
+          ? { ...item, location: MechLocation.LEFT_ARM, slots: [4] }
+          : item,
+      ),
+  });
+  const state = store.getState();
+  const toPlace = getEquipmentNeedingPlacement(
+    state.equipment,
+    state.configuration,
+    state.engineType,
+    state.engineRating,
+    state.gyroType,
+    state.armActuators,
+    state.cockpitType,
+    state.tonnage,
+  );
+  expect(toPlace.length).toBeGreaterThan(1);
+  const { result } = renderHook(() => ({
+    loadout: useUnitEditorLoadout({ ...state, unitId: state.id }),
+    stats: useUnitEditorRoutingStats({
+      ...state,
+      unitName: state.name,
+      validation: { status: 'valid', errorCount: 0, warningCount: 0 },
+    }),
+  }));
+  expect(
+    splitLoadout(result.current.loadout.loadoutEquipment, false).unassigned,
+  ).toHaveLength(toPlace.length);
+  expect(result.current.stats.mobileLoadoutStats.unassignedCount).toBe(
+    toPlace.length,
+  );
 });
 
 test('selection clears when the active unit changes even if the instance id is shared', () => {
