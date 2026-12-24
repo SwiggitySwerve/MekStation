@@ -3404,7 +3404,6 @@
   "src/components/customizer/aerospace/__tests__/AerospacePreviewTab.test.tsx",
   "src/components/customizer/aerospace/__tests__/AerospaceStatusBar.test.tsx",
   "src/components/customizer/aerospace/__tests__/useAerospaceRecordSheetUnit.aerospaceStateBVProjection.test.ts",
-  "src/components/customizer/armor/__tests__/ArmorAllocationInput.test.tsx",
   "src/components/customizer/armor/__tests__/ArmorPipRow.test.tsx",
   "src/components/customizer/armor/shared/layout/__tests__/LayoutValidation.test.ts",
   "src/components/customizer/armor/variants/__tests__/ArmorCapacityFill.test.tsx",

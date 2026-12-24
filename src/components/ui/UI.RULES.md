@@ -11,6 +11,8 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Dialog                                           | `Dialog`                                     | `<Dialog isOpen={open} onClose={close} title="Save Unit" footer={buttons}>`             |
 | Question before a loss                           | `ConfirmDialog`                              | `<ConfirmDialog isOpen={asking} title="Delete Pilot?" confirmLabel="Delete Pilot" ...>` |
 | Text, number                                     | `Input`, `Textarea`                          | `<Input label="Name" error={problem} />`                                                |
+| Number with a unit                               | `Input` with `suffix`                        | `<Input label="Tonnage" type="number" suffix="t" />`                                    |
+| Number changed in steps                          | `Stepper`                                    | `<Stepper label="Walk MP" value={4} min={1} max={8} onChange={setWalk} />`              |
 | One of a list                                    | `Select`                                     | `<Select label="Era" options={eras} />`                                                 |
 | Search box                                       | `SearchField`                                | `<SearchField label="Search units" value={text} onChange={setText} />`                  |
 | Yes or no in a form or list                      | `Checkbox`                                   | `<Checkbox label="Fog of War" checked={fog} onChange={setFog} />`                       |
@@ -45,7 +47,7 @@ The meaning decides the look, not the wish to be seen.
 | Danger    | `danger`         | Loses something: delete, remove, forfeit. Opens a question         | Red text and outline |
 | Confirm   | `danger-confirm` | The answer to that question, inside the question only              | Filled red           |
 
-- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `size` has no effect.
+- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `size` has no effect. `IconButton` and compact fields follow the same rule (`controlSize.ts`).
 - 8 px between buttons (`gap-2`).
 - Off: a filled button keeps its fill, dimmed; the others get a faint outline and dimmed text. The reason stands beside the button, not only in a tooltip.
 - A label never looks like a button. A state is a `Badge` or plain text, a button is what it does.

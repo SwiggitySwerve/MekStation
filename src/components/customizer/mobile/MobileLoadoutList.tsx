@@ -16,6 +16,7 @@ import React, {
 } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { useEquipmentFiltering } from '@/hooks/useEquipmentFiltering';
 import { EquipmentCategory } from '@/types/equipment';
@@ -245,21 +246,22 @@ export function MobileLoadoutList({
         {/* Equipment List */}
         <div className="flex-1 overflow-y-auto">
           {filteredEquipment.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-              <AppIcon
-                name="settings"
-                size="hero"
-                className="text-text-theme-muted mb-3"
-                aria-hidden="true"
+            <div className="p-4">
+              <EmptyState
+                icon={
+                  <AppIcon
+                    name="settings"
+                    size="hero"
+                    className="text-text-theme-muted"
+                  />
+                }
+                title="No Equipment"
+                message={
+                  activeCategory === 'ALL'
+                    ? 'Add equipment from the Equipment tab'
+                    : 'No items in this category'
+                }
               />
-              <div className="text-text-theme-primary mb-1 text-lg font-medium">
-                No Equipment
-              </div>
-              <div className="text-text-theme-secondary text-sm">
-                {activeCategory === 'ALL'
-                  ? 'Add equipment from the Equipment tab'
-                  : 'No items in this category'}
-              </div>
             </div>
           ) : (
             <>

@@ -87,6 +87,7 @@ for (const palette of palettes) {
           'text-primary',
           'text-secondary',
           'text-muted',
+          'danger',
         ].map((name) => [name, css.getPropertyValue(`--${name}`).trim()]),
       );
     });
@@ -116,7 +117,12 @@ for (const palette of palettes) {
     expect(await readForm()).toEqual(formColors);
     await page.emulateMedia({ colorScheme: 'light' });
     const contrasts: Record<string, number> = {};
-    for (const text of ['text-primary', 'text-secondary', 'text-muted']) {
+    for (const text of [
+      'text-primary',
+      'text-secondary',
+      'text-muted',
+      'danger',
+    ]) {
       for (const surface of [
         'surface-deep',
         'surface-base',

@@ -1,12 +1,14 @@
 /** Text fields and selects. `Field` is the one frame: label, hint and error. */
 import React, { useId } from 'react';
 
+import { CONTROL_HEIGHT } from './controlSize';
+
 type InputAccent = 'amber' | 'cyan' | 'emerald' | 'violet';
 type InputVariant = 'default' | 'large' | 'compact';
 
 interface FieldTexts {
   label?: string;
-  /** One line under the label. */
+  /** One line: under the label, or under a `compact` field. */
   description?: string;
   error?: string;
 }
@@ -18,11 +20,11 @@ const accentFocusClasses: Record<InputAccent, string> = {
   violet: 'focus:border-violet-500',
 };
 
-/** `compact` is for dense editors: 36 px with a mouse, 44 px for touch. */
+/** `compact` is for dense editors and as high as a button. */
 const variantClasses: Record<InputVariant, string> = {
   default: 'px-4 py-2 rounded-lg min-h-[44px]',
   large: 'px-5 py-3 rounded-xl min-h-[44px]',
-  compact: 'px-2 py-1 rounded text-sm min-h-9 pointer-coarse:min-h-11',
+  compact: `px-2 py-1 rounded text-sm ${CONTROL_HEIGHT}`,
 };
 
 const controlClasses =
@@ -56,13 +58,23 @@ function useFieldIds(
 
 function Field({
   texts: { label, description, error },
+  compact,
   ids,
   children,
 }: {
   texts: FieldTexts;
+  compact: boolean;
   ids: ReturnType<typeof useFieldIds>;
   children: React.ReactNode;
 }): React.ReactElement {
+  const hint = description && (
+    <p
+      id={ids.descriptionId}
+      className={`text-text-theme-secondary text-xs ${compact ? 'mt-1' : 'mb-2'}`}
+    >
+      {description}
+    </p>
+  );
   return (
     <div className="w-full">
       {label && (
@@ -73,15 +85,9 @@ function Field({
           {label}
         </label>
       )}
-      {description && (
-        <p
-          id={ids.descriptionId}
-          className="text-text-theme-secondary mb-2 text-xs"
-        >
-          {description}
-        </p>
-      )}
+      {!compact && hint}
       {children}
+      {compact && hint}
       {error && (
         <p id={ids.errorId} role="alert" className="mt-1 text-sm text-red-400">
           {error}
@@ -94,6 +100,8 @@ function Field({
 interface InputProps extends React.ComponentPropsWithRef<'input'>, FieldTexts {
   accent?: InputAccent;
   variant?: InputVariant;
+  /** A unit or limit at the end of the field, for example "t" or "/ 24". */
+  suffix?: React.ReactNode;
 }
 
 export function Input({
@@ -102,6 +110,7 @@ export function Input({
   label,
   description,
   error,
+  suffix,
   className = '',
   id,
   'aria-describedby': describedBy,
@@ -110,12 +119,29 @@ export function Input({
   const texts = { label, description, error };
   const ids = useFieldIds(texts, id || props.name, describedBy);
   return (
-    <Field texts={texts} ids={ids}>
-      <input
-        {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
-        {...props}
-      />
+    <Field texts={texts} ids={ids} compact={variant === 'compact'}>
+      {suffix ? (
+        // The frame is drawn around both, so a field with a unit is as wide
+        // and as high as one without.
+        <div
+          className={`${controlClasses} focus-within:border-accent flex items-center rounded ${error ? 'border-red-500' : ''}`}
+        >
+          <input
+            {...ids.control}
+            className={`text-text-theme-primary -my-px min-w-0 flex-1 !border-0 !bg-transparent focus:outline-none ${variantClasses[variant]} ${className}`}
+            {...props}
+          />
+          <span className="text-text-theme-secondary shrink-0 pr-2 text-xs">
+            {suffix}
+          </span>
+        </div>
+      ) : (
+        <input
+          {...ids.control}
+          className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+          {...props}
+        />
+      )}
     </Field>
   );
 }
@@ -147,7 +173,7 @@ export function Select({
   const ids = useFieldIds(texts, id || props.name, describedBy);
   // The arrow needs its room on the right, so a long choice never runs under it.
   return (
-    <Field texts={texts} ids={ids}>
+    <Field texts={texts} ids={ids} compact={variant === 'compact'}>
       <select
         {...ids.control}
         className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate pr-9 ${error ? 'border-red-500' : ''} ${className}`}
@@ -187,7 +213,7 @@ export function Textarea({
   const texts = { label, description, error };
   const ids = useFieldIds(texts, id || props.name, describedBy);
   return (
-    <Field texts={texts} ids={ids}>
+    <Field texts={texts} ids={ids} compact={false}>
       <textarea
         {...ids.control}
         className={`${controlClasses} ${variantClasses.default} resize-none ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}

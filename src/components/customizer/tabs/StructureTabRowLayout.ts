@@ -28,9 +28,6 @@ export const STRUCTURE_LABEL_CELL = 'col-start-1 row-start-1';
 
 export const STRUCTURE_ROW_LABEL = `${cs.text.label} font-medium ${STRUCTURE_LABEL_CELL}`;
 
-/** Every select fills the control column (never wider than 360px). */
-export const STRUCTURE_SELECT = `${cs.select.full} max-w-[22.5rem]`;
-
 /** Width of every control: fills the control column, never wider than 360px. */
 export const STRUCTURE_CONTROL_WIDTH = 'w-full max-w-[22.5rem]';
 

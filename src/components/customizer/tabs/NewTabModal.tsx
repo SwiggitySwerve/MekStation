@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui/IconButton';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { CreateUnit } from './NewTabModal.constants';
@@ -35,14 +35,7 @@ export function NewTabModal({
         >
           Create New Unit
         </h2>
-        <button
-          type="button"
-          aria-label="Close unit setup"
-          onClick={onClose}
-          className="text-text-theme-secondary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center rounded-md"
-        >
-          <AppIcon name="close" size="control" aria-hidden="true" />
-        </button>
+        <IconButton icon="close" label="Close unit setup" onClick={onClose} />
       </div>
       <UnitSetupForm onCreateUnit={onCreateUnit} onClose={onClose} />
     </ModalOverlay>

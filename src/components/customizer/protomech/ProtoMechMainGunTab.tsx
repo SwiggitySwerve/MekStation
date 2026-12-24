@@ -12,6 +12,10 @@
 
 import React from 'react';
 
+import { Checkbox } from '@/components/ui/Checkbox';
+
+import { EditorCard, ErrorList } from '../shared/EditorParts';
+import { MountedEquipmentRow } from '../shared/MountedEquipment';
 import { customizerStyles as cs } from '../styles';
 import { useProtoMechMainGunTabControls } from './ProtoMechMainGunTab.logic';
 
@@ -31,21 +35,15 @@ export function ProtoMechMainGunTab({
       className={`space-y-6 ${className}`}
       data-testid="protomech-main-gun-tab"
     >
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Main Gun</h3>
-        <label className="mb-4 flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            aria-label="Main Gun mount"
-            checked={controls.hasMainGun}
-            onChange={controls.handleMainGunChange}
-            disabled={readOnly}
-            className="border-border-theme bg-surface-raised rounded"
-          />
-          <span className="text-text-theme-primary text-sm">
-            Main Gun Mount
-          </span>
-        </label>
+      <EditorCard title="Main Gun">
+        <Checkbox
+          className="mb-4"
+          label="Main Gun Mount"
+          aria-label="Main Gun mount"
+          checked={controls.hasMainGun}
+          onChange={controls.handleMainGunChange}
+          disabled={readOnly}
+        />
 
         <div className="mb-3 text-sm">
           <span className={cs.text.secondary}>Slots in use: </span>
@@ -66,39 +64,24 @@ export function ProtoMechMainGunTab({
             Equipment tab.
           </p>
         ) : (
-          <ul data-testid="protomech-main-gun-contents" className="space-y-2">
+          <ul data-testid="protomech-main-gun-contents" className="space-y-1">
             {controls.mounts.map((mount) => (
-              <li
+              <MountedEquipmentRow
                 key={mount.id}
-                className="bg-surface-raised border-border-theme flex items-center justify-between rounded border px-3 py-2 text-sm"
-              >
-                <span className="text-text-theme-primary">{mount.name}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${mount.name} from Main Gun`}
-                  onClick={() => controls.handleRemoveMount(mount.id)}
-                  disabled={readOnly}
-                  className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-                >
-                  Remove
-                </button>
-              </li>
+                name={mount.name}
+                removeLabel={`Remove ${mount.name} from Main Gun`}
+                onRemove={() => controls.handleRemoveMount(mount.id)}
+                readOnly={readOnly}
+              />
             ))}
           </ul>
         )}
 
-        {controls.errors.length > 0 && (
-          <ul
-            data-testid="protomech-main-gun-errors"
-            role="alert"
-            className="mt-4 list-disc space-y-1 pl-5 text-xs text-red-400"
-          >
-            {controls.errors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+        <ErrorList
+          errors={controls.errors}
+          data-testid="protomech-main-gun-errors"
+        />
+      </EditorCard>
     </div>
   );
 }

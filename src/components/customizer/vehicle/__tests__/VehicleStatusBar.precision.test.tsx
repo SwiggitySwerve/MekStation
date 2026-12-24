@@ -11,7 +11,7 @@
  *   enforce 0 t overweight tolerance.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import {
@@ -96,7 +96,6 @@ function renderVehicleBar(
   overrides: {
     tonnage?: number;
     unitType?: CreateVehicleOptions['unitType'];
-    compact?: boolean;
     turretMounted?: number | null;
     withTurret?: boolean;
   } = {},
@@ -124,17 +123,32 @@ function renderVehicleBar(
   });
   return render(
     <VehicleStoreContext.Provider value={store}>
-      <VehicleStatusBar compact={overrides.compact} />
+      <VehicleStatusBar />
     </VehicleStoreContext.Provider>,
   );
 }
 
-function weightFreeItem(label = 'Weight Free') {
-  const root = screen.getByText(label).parentElement as HTMLElement;
+function weightItem() {
+  const root = screen.getByText('Weight').parentElement as HTMLElement;
   return {
+    root,
     valueEl: root.children[1] as HTMLElement,
-    subEl: root.children[2] as HTMLElement | undefined,
+    subEl: root.children[2] as HTMLElement,
   };
+}
+
+/** Value and sub text of the Weight cell, e.g. "31.0 / 50.0 t". */
+function weightText() {
+  const { valueEl, subEl } = weightItem();
+  return `${valueEl.textContent} ${subEl.textContent}`;
+}
+
+/** The excess is worded in the checks panel only. */
+function expectOverweightCheck(amount: string) {
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Review vehicle checks/ }),
+  );
+  expect(screen.getByText(`Overweight by ${amount}`)).toBeInTheDocument();
 }
 
 afterEach(() => {
@@ -155,42 +169,38 @@ describe('formatVehicleWeight', () => {
 });
 
 describe('VehicleStatusBar precision and overweight boundaries', () => {
-  it('treats sub-0.01 t negative noise as balanced 0.0 t with 0% (never -0.0 t or -0%)', () => {
+  it('treats sub-0.01 t negative noise as a balanced weight, never as over', () => {
     renderVehicleBar(-0.004);
-    const { valueEl, subEl } = weightFreeItem();
-    expect(valueEl.textContent).toBe('0.0 t');
-    expect(valueEl).toHaveClass('text-green-400');
-    expect(subEl?.textContent).toBe('0%');
+    expect(weightText()).toBe('50.0 / 50.0 t');
+    expect(weightItem().valueEl).toHaveClass('text-text-theme-primary');
+    expect(weightItem().root.textContent).not.toContain('-');
   });
 
-  it('shows 0.01 t free as normal and -0.01 t excess as error without -0%', () => {
+  it('shows 0.01 t free as normal and -0.01 t excess as error', () => {
     const under = renderVehicleBar(0.01);
-    expect(weightFreeItem().valueEl.textContent).toBe('0.01 t');
-    expect(weightFreeItem().valueEl).toHaveClass('text-text-theme-primary');
+    expect(weightText()).toBe('49.99 / 50.0 t');
+    expect(weightItem().valueEl).toHaveClass('text-text-theme-primary');
     under.unmount();
 
     renderVehicleBar(-0.01);
-    const { valueEl, subEl } = weightFreeItem('Overweight');
-    expect(valueEl.textContent).toBe('0.01 t');
-    expect(valueEl).toHaveClass('text-red-400');
-    expect(subEl?.textContent).toBe('50.01 t used');
+    expect(weightText()).toBe('50.01 / 50.0 t');
+    expect(weightItem().valueEl).toHaveClass('text-red-400');
+    expectOverweightCheck('0.01 t');
   });
 
-  it('omits percentage and preserves Unknown when tonnage is invalid or non-positive', () => {
+  it('warns when tonnage is invalid or non-positive', () => {
+    // The weight used (1 t) is still known; only the design weight is invalid.
     const view = renderVehicleBar(-1, { tonnage: 0 });
-    const { valueEl, subEl } = weightFreeItem();
-    expect(valueEl.textContent).toBe('Unknown');
-    expect(valueEl).toHaveClass('text-warning');
-    expect(subEl).toBeUndefined();
+    expect(weightText()).toBe('1.0 / 0.0 t');
+    expect(weightItem().valueEl).toHaveClass('text-warning');
     view.unmount();
 
     renderVehicleBar(0, { tonnage: Number.NaN });
-    expect(weightFreeItem().valueEl.textContent).toBe('Unknown');
-    expect(weightFreeItem().valueEl).toHaveClass('text-warning');
-    expect(weightFreeItem().subEl).toBeUndefined();
+    expect(weightItem().valueEl.textContent).toBe('Unknown');
+    expect(weightItem().valueEl).toHaveClass('text-warning');
   });
 
-  it('displays whole-kg Mass, Weight Free, and turret mounted kg for sub-5t Support Vehicle and keeps >=5t on 0.01 t', () => {
+  it('displays whole-kg weight and turret mounted kg for sub-5t Support Vehicle and keeps >=5t on 0.01 t', () => {
     // 4.999 t chassis with 5.003 t exact -> -4 kg overweight (error, red).
     const full = renderVehicleBar(-0.004, {
       tonnage: 4.999,
@@ -198,15 +208,13 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
       withTurret: true,
       turretMounted: 0.25,
     });
-    const massRoot = screen.getByText('Mass').parentElement as HTMLElement;
-    expect(massRoot.children[1].textContent).toBe('4,999 kg');
-    expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
+    expect(weightText()).toBe('5,003 / 4,999 kg');
 
     const turretRoot = screen.getByText('Turret').parentElement as HTMLElement;
     expect(turretRoot.children[1].textContent).toBe('250 kg');
 
-    expect(weightFreeItem('Overweight').valueEl.textContent).toBe('4 kg');
-    expect(weightFreeItem('Overweight').valueEl).toHaveClass('text-red-400');
+    expect(weightItem().valueEl).toHaveClass('text-red-400');
+    expectOverweightCheck('4 kg');
     full.unmount();
 
     // Sub-kg exact 4.9994 t (+400 g over 4.999 t) -> ceilSupportWeight = 5,000 kg -> -1 kg error.
@@ -214,17 +222,18 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
       tonnage: 4.999,
       unitType: UnitType.SUPPORT_VEHICLE,
     });
-    expect(weightFreeItem('Overweight').valueEl.textContent).toBe('1 kg');
-    expect(weightFreeItem('Overweight').valueEl).toHaveClass('text-red-400');
+    expect(weightText()).toBe('5,000 / 4,999 kg');
+    expect(weightItem().valueEl).toHaveClass('text-red-400');
+    expectOverweightCheck('1 kg');
     subKgOver.unmount();
 
-    // Sub-kg exact 4.9984 t -> ceilSupportWeight = 4,999 kg -> 0 kg green.
+    // Sub-kg exact 4.9984 t -> ceilSupportWeight = 4,999 kg -> balanced.
     const subKgExact = renderVehicleBar(0.0006, {
       tonnage: 4.999,
       unitType: UnitType.SUPPORT_VEHICLE,
     });
-    expect(weightFreeItem().valueEl.textContent).toBe('0 kg');
-    expect(weightFreeItem().valueEl).toHaveClass('text-green-400');
+    expect(weightText()).toBe('4,999 / 4,999 kg');
+    expect(weightItem().valueEl).toHaveClass('text-text-theme-primary');
     subKgExact.unmount();
 
     // Exact 4.995 t -> 4 kg free (normal).
@@ -232,8 +241,8 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
       tonnage: 4.999,
       unitType: UnitType.SUPPORT_VEHICLE,
     });
-    expect(weightFreeItem().valueEl.textContent).toBe('4 kg');
-    expect(weightFreeItem().valueEl).toHaveClass('text-text-theme-primary');
+    expect(weightText()).toBe('4,995 / 4,999 kg');
+    expect(weightItem().valueEl).toHaveClass('text-text-theme-primary');
     under4Kg.unmount();
 
     const zeroTurret = renderVehicleBar(0, {
@@ -245,36 +254,33 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
     const zeroTurretRoot = screen.getByText('Turret')
       .parentElement as HTMLElement;
     expect(zeroTurretRoot.children[1].textContent).toBe('0 kg');
-    expect(weightFreeItem().valueEl.textContent).toBe('0 kg');
-    expect(weightFreeItem().valueEl).toHaveClass('text-green-400');
+    expect(weightText()).toBe('4,999 / 4,999 kg');
+    expect(weightItem().valueEl).toHaveClass('text-text-theme-primary');
     zeroTurret.unmount();
 
-    const compact = renderVehicleBar(0.01, {
+    const tenKgFree = renderVehicleBar(0.01, {
       tonnage: 4.999,
       unitType: UnitType.SUPPORT_VEHICLE,
-      compact: true,
     });
-    expect(screen.getByText('4,999 kg Tracked')).toBeInTheDocument();
-    expect(screen.getByText('10 kg free')).toBeInTheDocument();
-    compact.unmount();
+    expect(weightText()).toBe('4,989 / 4,999 kg');
+    expect(screen.getByText('Movement').parentElement).toHaveTextContent(
+      'Tracked',
+    );
+    tenKgFree.unmount();
 
     const mediumSupport = renderVehicleBar(-0.004, {
       tonnage: 5,
       unitType: UnitType.SUPPORT_VEHICLE,
     });
-    const tonRoot = screen.getByText('Tonnage').parentElement as HTMLElement;
-    expect(tonRoot.children[1].textContent).toBe('5.0 t');
-    expect(weightFreeItem().valueEl.textContent).toBe('0.0 t');
-    expect(weightFreeItem().valueEl).toHaveClass('text-green-400');
+    expect(weightText()).toBe('5.0 / 5.0 t');
+    expect(weightItem().valueEl).toHaveClass('text-text-theme-primary');
     mediumSupport.unmount();
 
     renderVehicleBar(-1, {
       tonnage: 0,
       unitType: UnitType.SUPPORT_VEHICLE,
     });
-    const zeroDesignRoot = screen.getByText('Tonnage')
-      .parentElement as HTMLElement;
-    expect(zeroDesignRoot.children[1].textContent).toBe('0.0 t');
+    expect(weightItem().subEl.textContent).toBe('/ 0.0 t');
   });
 });
 

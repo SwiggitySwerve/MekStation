@@ -1,6 +1,4 @@
 /**
- * Unit Load Dialog Component
- *
  * Dialog for loading existing units (canonical or custom) into a new tab.
  * Provides search and filtering capabilities.
  */
@@ -14,7 +12,10 @@ import React, {
   useRef,
 } from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import { Notice } from '@/components/ui/Notice';
 import { IUnitIndexEntry } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -26,7 +27,6 @@ import { logger } from '@/utils/logger';
 import { unitTechLabel, type UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import { customizerStyles as cs } from '../styles';
-import { DialogCloseButton } from './dialogPresentation';
 import {
   isSameLibraryUnit,
   UnitSearchFilters,
@@ -35,10 +35,6 @@ import {
   UnitWithSource,
 } from './UnitLoadDialog.parts';
 import { useWholeRowsHeight } from './wholeRows';
-
-// =============================================================================
-// Types
-// =============================================================================
 
 /**
  * Source of the unit being loaded
@@ -116,10 +112,6 @@ function matchesFilters(
 
   return true;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function UnitLoadDialog({
   isOpen,
@@ -265,13 +257,11 @@ export function UnitLoadDialog({
       className="flex w-full flex-col sm:mx-4 sm:max-h-[80vh] sm:max-w-6xl"
     >
       {/* Header */}
-      <div
-        className={`${cs.dialog.header} shrink-0 [&>button]:min-h-11 [&>button]:min-w-11`}
-      >
+      <div className={`${cs.dialog.header} shrink-0`}>
         <h3 id={titleId} className={cs.dialog.headerTitle}>
           {onCreateBlankUnit ? 'Add Unit' : 'Load Unit from Library'}
         </h3>
-        <DialogCloseButton onClose={onCancel} />
+        <IconButton icon="close" label="Close dialog" onClick={onCancel} />
       </div>
 
       {onCreateBlankUnit && (
@@ -286,14 +276,14 @@ export function UnitLoadDialog({
               keeps its own single line, which may run past a narrow button. */}
           <div className="grid grid-cols-2 items-start gap-3 sm:flex sm:flex-row sm:justify-start">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <button
+              <Button
                 type="button"
                 onClick={onCreateBlankUnit}
                 aria-describedby={`${titleId}-blank-help`}
-                className={`${cs.dialog.btnPrimary} h-11 max-sm:w-full max-sm:!px-3 sm:min-w-52 sm:px-6`}
+                className="max-sm:w-full"
               >
                 New Blank Unit
-              </button>
+              </Button>
               <p
                 id={`${titleId}-blank-help`}
                 className="text-text-theme-secondary m-0 w-0 min-w-full text-[13px] leading-snug sm:w-auto sm:whitespace-nowrap"
@@ -303,14 +293,14 @@ export function UnitLoadDialog({
             </div>
             {onConfigureNewUnit && (
               <div className="flex min-w-0 flex-col gap-1.5">
-                <button
+                <Button
                   type="button"
                   onClick={onConfigureNewUnit}
                   aria-describedby={`${titleId}-configure-help`}
-                  className={`${cs.dialog.btnGhost} hover:border-border-theme-strong hover:bg-surface-base h-11 rounded border border-[var(--field-border)] max-sm:w-full max-sm:!px-3 max-sm:text-sm`}
+                  className="max-sm:w-full"
                 >
                   Set Up a New Unit…
-                </button>
+                </Button>
                 <p
                   id={`${titleId}-configure-help`}
                   className="text-text-theme-secondary m-0 w-0 min-w-full text-[13px] leading-snug sm:w-auto sm:whitespace-nowrap"
@@ -329,19 +319,16 @@ export function UnitLoadDialog({
         </p>
       )}
 
-      {/* Search and filters */}
-      <div className="contents">
-        <UnitSearchFilters
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          setSourceFilter={setSourceFilter}
-          setTechBaseFilter={setTechBaseFilter}
-          setWeightClassFilter={setWeightClassFilter}
-          sourceFilter={sourceFilter}
-          techBaseFilter={techBaseFilter}
-          weightClassFilter={weightClassFilter}
-        />
-      </div>
+      <UnitSearchFilters
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        setSourceFilter={setSourceFilter}
+        setTechBaseFilter={setTechBaseFilter}
+        setWeightClassFilter={setWeightClassFilter}
+        sourceFilter={sourceFilter}
+        techBaseFilter={techBaseFilter}
+        weightClassFilter={weightClassFilter}
+      />
 
       {/* Unit table */}
       {/* Phones: the list is cut to whole rows (the frame keeps any spare
@@ -357,14 +344,19 @@ export function UnitLoadDialog({
           }
         >
           {loadError ? (
-            <div className="space-y-3 p-4" role="alert">
-              <p>{loadError}</p>
-              <button
-                className={cs.dialog.btnPrimary}
-                onClick={() => setRetryCount((count) => count + 1)}
+            <div className="p-4">
+              <Notice
+                action={
+                  <Button
+                    type="button"
+                    onClick={() => setRetryCount((count) => count + 1)}
+                  >
+                    Retry Loading Library
+                  </Button>
+                }
               >
-                Retry Loading Library
-              </button>
+                {loadError}
+              </Notice>
             </div>
           ) : (
             <UnitTableState
@@ -384,38 +376,33 @@ export function UnitLoadDialog({
         className={`${cs.dialog.footerBetween} bg-surface-base shrink-0 gap-3 max-sm:flex-col max-sm:items-stretch max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]`}
       >
         {unitLoadError ? (
-          <p
-            id={`${titleId}-load-error`}
-            role="alert"
-            className="m-0 min-w-0 text-sm [overflow-wrap:anywhere] text-red-400"
-          >
-            {unitLoadError}
-          </p>
+          <div id={`${titleId}-load-error`} className="min-w-0">
+            <Notice>{unitLoadError}</Notice>
+          </div>
         ) : (
-          <span className="text-text-theme-secondary text-sm max-sm:w-full">
+          <span
+            id={`${titleId}-load-hint`}
+            className="text-text-theme-secondary text-sm max-sm:w-full"
+          >
             {formatNumberWithSeparators(filteredUnits.length)} unit
-            {filteredUnits.length !== 1 ? 's' : ''} found
+            {filteredUnits.length !== 1 ? 's' : ''} found.
+            {!selectedUnit &&
+              filteredUnits.length > 0 &&
+              ' Select one to load.'}
           </span>
         )}
-        {/* Cancel, then the disabled Load Unit with its reason right beside
-            it (directly above it on phones, at 13px), so the hint reads as
-            why the button is off rather than as a separate label. */}
         <div className="flex w-full items-center justify-end gap-2 max-sm:flex-col sm:w-auto sm:flex-none">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={onCancel}
-            className={`${cs.dialog.btnGhost} hidden sm:mr-2 sm:block`}
+            className="max-sm:hidden"
           >
             Cancel
-          </button>
-          {!selectedUnit && (
-            <span
-              id={`${titleId}-load-hint`}
-              className="text-text-theme-secondary text-center text-[13px] leading-[18px] sm:text-sm"
-            >
-              Select a unit to load
-            </span>
-          )}
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
             onClick={handleLoad}
             disabled={!selectedUnit || isLoadingUnit}
             aria-busy={isLoadingUnit}
@@ -426,10 +413,10 @@ export function UnitLoadDialog({
                   ? `${titleId}-load-hint`
                   : undefined
             }
-            className={`${cs.dialog.btnPrimary} ${cs.button.disabledVisible} min-h-11 w-full border border-transparent sm:w-auto`}
+            className="w-full sm:w-auto"
           >
             {isLoadingUnit ? 'Loading Unit…' : 'Load Unit'}
-          </button>
+          </Button>
         </div>
       </div>
     </ModalOverlay>

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -52,6 +52,11 @@ function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {
     rawTags: {},
     ...overrides,
   };
+}
+
+/** The strip says the weight class on hover of its Weight cell. */
+function weightTitle() {
+  return screen.getByText('Weight').parentElement?.getAttribute('title');
 }
 
 describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightClass)', () => {
@@ -131,7 +136,7 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
     expect(fighterStore.getState().weightClass).toBe(WeightClass.SMALL_CRAFT);
   });
 
-  it('status bar renders derived pinned weight class in full and compact modes', () => {
+  it('status bar names the derived pinned weight class on the Weight cell', () => {
     const store = createAerospaceStore(
       createDefaultAerospaceState({
         name: 'Chippewa CHP-W5',
@@ -144,18 +149,9 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
         <AerospaceStatusBar />
       </AerospaceStoreContext.Provider>,
     );
-    expect(full.container.textContent).toContain('Heavy');
-    expect(full.container.textContent).not.toContain('Assault');
+    expect(weightTitle()).toMatch(/^Heavy\. /);
+    expect(full.container.innerHTML).not.toContain('Assault');
     full.unmount();
-
-    const compact = render(
-      <AerospaceStoreContext.Provider value={store}>
-        <AerospaceStatusBar compact />
-      </AerospaceStoreContext.Provider>,
-    );
-    expect(compact.container.textContent).toContain('Heavy');
-    expect(compact.container.textContent).not.toContain('Assault');
-    compact.unmount();
 
     const scStore = createAerospaceStore(
       createDefaultAerospaceState({
@@ -170,7 +166,7 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
         <AerospaceStatusBar />
       </AerospaceStoreContext.Provider>,
     );
-    expect(scView.container.textContent).toContain('Small Craft');
+    expect(weightTitle()).toMatch(/^Small Craft\. /);
     scView.unmount();
 
     const fwsStore = createAerospaceStore(
@@ -187,7 +183,7 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
         <AerospaceStatusBar />
       </AerospaceStoreContext.Provider>,
     );
-    expect(fwsView.container.textContent).toContain('Large Support Vehicle');
+    expect(weightTitle()).toMatch(/^Large Support Vehicle\. /);
     fwsView.unmount();
   });
 

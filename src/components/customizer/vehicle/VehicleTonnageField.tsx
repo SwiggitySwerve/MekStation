@@ -1,5 +1,6 @@
 import React, { useCallback, useId } from 'react';
 
+import { Input } from '@/components/ui/Input';
 import {
   getVehicleMaxTonnage,
   getVehicleMinTonnage,
@@ -41,25 +42,20 @@ export function VehicleTonnageField({
 
   const input = useDesignTonnageInput(tonnage, handleTonnageChange);
   return (
-    <div className="mb-4">
-      <label className={cs.text.label} htmlFor={`${id}-tonnage`}>
-        Tonnage
-      </label>
-      <div className="mt-1 flex items-center gap-2">
-        <input
-          id={`${id}-tonnage`}
-          type="number"
-          {...input}
-          min={minTonnage}
-          max={maxTonnageForMotion}
-          step={minTonnage}
-          disabled={readOnly}
-          className={`${cs.input.number} w-20`}
-          data-testid="vehicle-tonnage-input"
-          aria-describedby={problem ? `${id}-weight` : undefined}
-        />
-        <span className={cs.text.secondary}>t</span>
-      </div>
+    <div>
+      <Input
+        variant="compact"
+        label="Tonnage"
+        type="number"
+        suffix="t"
+        {...input}
+        min={minTonnage}
+        max={maxTonnageForMotion}
+        step={minTonnage}
+        disabled={readOnly}
+        data-testid="vehicle-tonnage-input"
+        aria-describedby={problem ? `${id}-weight` : undefined}
+      />
       {problem && (
         <p
           id={`${id}-weight`}

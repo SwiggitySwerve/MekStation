@@ -60,7 +60,7 @@ describe('Button', () => {
         </>,
       );
       const [opens, confirms] = screen.getAllByRole('button');
-      expect(opens).toHaveClass('bg-transparent', 'text-red-400');
+      expect(opens).toHaveClass('bg-transparent', 'text-danger');
       expect(confirms).toHaveClass('bg-red-600');
     });
 

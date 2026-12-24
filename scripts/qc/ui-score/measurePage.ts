@@ -10,7 +10,8 @@ export interface IUiFault {
 
 export function measurePage(): IUiFault[] {
   const faults: IUiFault[] = [];
-  const touch = matchMedia('(pointer: coarse)').matches;
+  // The condition of src/components/ui/controlSize.ts.
+  const touch = !matchMedia('(min-width: 768px) and (pointer: fine)').matches;
   const main = document.querySelector('main') ?? document.body;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
@@ -173,8 +174,11 @@ export function measurePage(): IUiFault[] {
         add('8 px between buttons', 'Layout', `${names([a, b])}: ${gap} px`);
     }
 
-  // A full-screen map has its title for screen readers only.
-  const board = !!document.querySelector('[data-testid="hex-map-container"]');
+  // A full-screen map has its title for screen readers only, and so has the
+  // customizer: the unit's name in the header tab is what you see.
+  const board = !!document.querySelector(
+    '[data-testid="hex-map-container"], [data-unit-tab-name]',
+  );
   const titles = [...main.querySelectorAll('h1')].filter((el) =>
     board ? el.checkVisibility() : visible(el),
   );

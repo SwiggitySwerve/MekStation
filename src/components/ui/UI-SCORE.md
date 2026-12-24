@@ -17,12 +17,12 @@ One sentence before any change: who opens it, what they want, and the one next s
 | Quiet     | text only                   | Back, Cancel, Leave                                                   |
 | Danger    | red text or outline         | loses something; filled red only on the confirming button of a dialog |
 
-- 32 px high with a mouse, 44 px for touch; one radius, one text size, 8 px apart, the primary last on the right.
+- 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size, 8 px apart, the primary last on the right.
 - An enabled button never looks like a disabled one. A disabled button stands beside its reason, and the reason names what is missing.
 - Three buttons side by side at most; rare actions go into a menu.
 - A label never looks like a button. A control that switches shows its own state, without a second label beside it.
 
-**Order.** Every page starts the same way: Back link, title, one line about it, then the next step. The title is a name, never an id. What people need most is largest. What belongs together stands together under one label, and nothing stands loose between two boxes. A full-screen map is the exception: the map comes first, its title is for screen readers, and the way back is in the controls.
+**Order.** Every page starts the same way: Back link, title, one line about it, then the next step. The title is a name, never an id. What people need most is largest. What belongs together stands together under one label, and nothing stands loose between two boxes. A full-screen map is the exception: the map comes first, its title is for screen readers, and the way back is in the controls. The customizer with a unit open is the other: the unit's name in the header tab is the title.
 
 **Same thing, same look.** Two of a kind (two seats, two forces) have the same shape, height and order of actions, also when one is empty.
 

@@ -1,7 +1,7 @@
 /**
  * VehicleStatusBar — equipment weight.
  *
- * The "Weight Free" figure must subtract the real tonnage of the mounted
+ * The weight used on the "Weight" item must add the real tonnage of the mounted
  * equipment (resolved from the equipment catalog by equipmentId), not a flat
  * one ton per item.
  */
@@ -67,7 +67,7 @@ const LOADOUT = [
   mounted('ac-10-ammo', 'AC/10 Ammo', 'eq-4'),
 ];
 
-function renderWeightFreeText(equipment: unknown[]): string {
+function renderWeightUsedText(equipment: unknown[]): string {
   const state = {
     ...createDefaultVehicleState({
       name: 'Test Tank',
@@ -83,7 +83,7 @@ function renderWeightFreeText(equipment: unknown[]): string {
     selector(state as unknown as VehicleStore),
   );
   const { unmount } = render(<VehicleStatusBar />);
-  const root = screen.getByText('Weight Free').parentElement as HTMLElement;
+  const root = screen.getByText('Weight').parentElement as HTMLElement;
   const value = root.children[1].textContent ?? '';
   unmount();
   return value;
@@ -106,26 +106,26 @@ describe('VehicleStatusBar — equipment weight', () => {
     expect(lookup.getById('ac-10-ammo')?.weight).toBe(1);
   });
 
-  it('subtracts the real tonnage of a known loadout from Weight Free', () => {
-    const empty = renderWeightFree([]);
-    const loaded = renderWeightFree(LOADOUT);
-    expect(empty - loaded).toBeCloseTo(15, 5);
+  it('adds the real tonnage of a known loadout to the weight used', () => {
+    const empty = renderWeightUsed([]);
+    const loaded = renderWeightUsed(LOADOUT);
+    expect(loaded - empty).toBeCloseTo(15, 5);
   });
 
   it('does not charge one ton per item', () => {
-    const empty = renderWeightFree([]);
-    const oneHeavyItem = renderWeightFree([mounted('ac-10', 'AC/10', 'eq-1')]);
-    expect(empty - oneHeavyItem).toBeCloseTo(12, 5);
+    const empty = renderWeightUsed([]);
+    const oneHeavyItem = renderWeightUsed([mounted('ac-10', 'AC/10', 'eq-1')]);
+    expect(oneHeavyItem - empty).toBeCloseTo(12, 5);
   });
 });
 
-function renderWeightFree(equipment: unknown[]): number {
-  return parseFloat(renderWeightFreeText(equipment));
+function renderWeightUsed(equipment: unknown[]): number {
+  return parseFloat(renderWeightUsedText(equipment));
 }
 
 it('keeps an unresolved body mount unavailable at the status boundary', () => {
   expect(
-    renderWeightFreeText([
+    renderWeightUsedText([
       mounted('unresolved-source-mount', 'Unresolved', 'unknown-instance'),
     ]),
   ).toBe('Unknown');
