@@ -1,14 +1,15 @@
 /**
- * `/multiplayer/create`: the 'Mechs and pilots of the match described on the
+ * `/multiplayer/create`: the units and pilots of the match described on the
  * Multiplayer page, then Create Match opens its lobby. Without a sign-in, so
  * also after a reload, it goes back there; the settings are kept.
  */
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { MatchDraftSeat } from '@/lib/multiplayer/client/matchDraft';
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
 import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
+import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { isAvailableForAssignment } from '@/components/force/PilotSelector';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
@@ -77,7 +78,7 @@ function bySide(
   return Array.from(sides.values());
 }
 
-export default function ChooseMechsPage(): React.ReactElement {
+export default function ChooseUnitsPage(): React.ReactElement {
   const router = useRouter();
   const [session] = usePlayerSession();
   const draft = useMatchDraft();
@@ -97,14 +98,12 @@ export default function ChooseMechsPage(): React.ReactElement {
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
   );
-  const mechs = useMechCatalog();
-  const mechById = useMemo(
-    () => new Map(mechs.catalog.map((mech) => [mech.id, mech])),
-    [mechs.catalog],
+  // The family the picker lists; it stays for the next seat.
+  const [family, setFamily] = useState<UnitFamily>('battlemechs');
+  const units = useMechCatalog(
+    picking ? family : null,
+    buildRosterSeatRows(layout, seats).map((row) => row.unitRef),
   );
-  const mechName = (unitRef: string): string =>
-    mechById.get(unitRef)?.name ??
-    (mechs.isLoading ? 'Loading…' : "Unknown 'Mech");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -155,7 +154,7 @@ export default function ChooseMechsPage(): React.ReactElement {
     setError(null);
     setRefusals({});
     setBusy(true);
-    const units = buildMatchRoster(layout, inputs, mapRadius);
+    const roster = buildMatchRoster(layout, inputs, mapRadius);
     try {
       const config: IMatchConfig = {
         mapRadius,
@@ -176,7 +175,7 @@ export default function ChooseMechsPage(): React.ReactElement {
           config,
           layout,
           displayName: draft.displayName ?? session.displayName,
-          unitBootstrap: units,
+          unitBootstrap: roster,
         }),
       });
       if (!res.ok) {
@@ -184,7 +183,7 @@ export default function ChooseMechsPage(): React.ReactElement {
         if (data.units) {
           // One unit per seat, in seat order.
           const seatOf = new Map(
-            units.map(({ unitId }, index) => [unitId, rows[index]?.slotId]),
+            roster.map(({ unitId }, index) => [unitId, rows[index]?.slotId]),
           );
           setRefusals(
             Object.fromEntries(
@@ -212,7 +211,7 @@ export default function ChooseMechsPage(): React.ReactElement {
   const { customObjective } = objectiveConfig(draft);
   return (
     <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
-      <MatchPageHeader title="Choose 'Mechs" />
+      <MatchPageHeader title="Choose Units" />
       <div className="flex flex-1 flex-col gap-4">
         <MatchFacts
           facts={[
@@ -231,10 +230,10 @@ export default function ChooseMechsPage(): React.ReactElement {
             <SideRoster
               key={side[0].sideLabel}
               rows={side}
-              mechOf={(unitRef) => mechById.get(unitRef)}
-              mechName={mechName}
+              unitOf={units.unitOf}
+              unitName={units.unitName}
               refusals={refusals}
-              onPickMech={(slotIds, title) =>
+              onPickUnit={(slotIds, title) =>
                 setPicking({ slotIds, title, side: side[0].side })
               }
               onEditPilot={setEditing}
@@ -257,7 +256,9 @@ export default function ChooseMechsPage(): React.ReactElement {
         <MechPickerDialog
           title={picking.title}
           side={picking.side}
-          mechs={mechs}
+          family={family}
+          setFamily={setFamily}
+          mechs={units}
           onPick={(unitRef) => {
             changeSeats(picking.slotIds, { unitRef });
             setRefusals((now) =>

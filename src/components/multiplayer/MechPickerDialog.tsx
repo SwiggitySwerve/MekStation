@@ -1,6 +1,6 @@
 /**
- * Picks one 'Mech of the catalog for a seat or a whole side, with the search
- * and the list the encounter and Quick Game screens use.
+ * Picks one unit for a seat or a whole side, of any family a battle fields,
+ * with the family choice, search and list the encounter screens use.
  */
 import { useMemo, useState } from 'react';
 
@@ -12,24 +12,31 @@ import {
   filterCatalog,
   type TonnageFilter,
 } from '@/components/gameplay/UnitPicker.parts';
-import { Dialog } from '@/components/ui';
+import { Dialog, Notice } from '@/components/ui';
+import { type UnitFamily } from '@/types/unit/UnitIndex';
 
 export interface IMechCatalog {
   readonly catalog: readonly IUnitIndexEntry[];
   readonly isLoading: boolean;
   readonly loadError: string | null;
+  /** The library's own designs could not be read. */
+  readonly ownFailed: boolean;
 }
 
 export function MechPickerDialog({
   title,
   side,
-  mechs: { catalog, isLoading, loadError },
+  family,
+  setFamily,
+  mechs: { catalog, isLoading, loadError, ownFailed },
   onPick,
   onClose,
 }: {
-  /** Whose 'Mech it is, such as "Alpha 1 'Mech". */
+  /** Whose unit it is, such as "Alpha 1 Unit". */
   readonly title: string;
   readonly side: 'player' | 'opponent';
+  readonly family: UnitFamily;
+  readonly setFamily: (family: UnitFamily) => void;
   readonly mechs: IMechCatalog;
   readonly onPick: (unitRef: string) => void;
   readonly onClose: () => void;
@@ -55,7 +62,8 @@ export function MechPickerDialog({
       className="mx-4 w-full max-w-2xl"
     >
       <CatalogControls
-        family="battlemechs"
+        family={family}
+        setFamily={setFamily}
         side={side}
         title={title}
         searchQuery={searchQuery}
@@ -63,6 +71,9 @@ export function MechPickerDialog({
         setSearchQuery={setSearchQuery}
         setTonnageFilter={setTonnageFilter}
       />
+      {ownFailed && (
+        <Notice tone="warning">Your saved designs could not be loaded.</Notice>
+      )}
       <CatalogResults
         side={side}
         title={title}

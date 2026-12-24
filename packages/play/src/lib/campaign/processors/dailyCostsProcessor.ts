@@ -1,5 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { plural } from '@/utils/formatting/plural';
+
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { processDailyCosts } from '../dayAdvancement';
@@ -39,7 +41,7 @@ export function createDailyCostsProcessor(
       if (result.costs.total.amount > 0) {
         events.push({
           type: 'daily_costs',
-          description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${result.costs.unitCount} units)`,
+          description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${plural(result.costs.unitCount, 'unit')})`,
           severity: result.finances.balance.isNegative() ? 'warning' : 'info',
           data: asEventDataRecord(result.costs),
         });

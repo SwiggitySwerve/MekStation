@@ -136,6 +136,8 @@ export function computeHeatAccounting(options: {
   readonly declaredMovementHeat?: number;
   /** Heat of this turn's tries to stand up. */
   readonly standUpHeat?: number;
+  /** Heat of the fires this turn's moves went through. */
+  readonly fireCrossingHeat?: number;
   /** Weapons declared in Pulse mode this turn. */
   readonly pulsedWeaponIds?: ReadonlySet<string>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
@@ -198,7 +200,11 @@ export function computeHeatAccounting(options: {
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],
   );
-  const externalHeat = externalHeatTaken(unit, environmentHeat);
+  const externalHeat = externalHeatTaken(
+    unit,
+    environmentHeat,
+    options.fireCrossingHeat,
+  );
   const externalHeatThisTurn =
     Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 

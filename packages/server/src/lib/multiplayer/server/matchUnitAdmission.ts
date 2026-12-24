@@ -1,6 +1,7 @@
 /**
  * Which units a new hosted match takes, and what it calls them. Both are the
- * server's own reading of its catalog; a request only says which unit it wants.
+ * server's own reading of its catalog and its library of saved designs; a
+ * request only says which unit it wants.
  */
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
 
@@ -41,14 +42,28 @@ function catalogName(unitRef: string): string | undefined {
 }
 
 /**
- * Names units by the catalog; a number follows only when a side has that
- * design more than once. A unit outside the catalog keeps its name.
+ * The name of a saved design as the library has it, or of a catalog unit;
+ * undefined when neither has the unit.
+ */
+function designName(unitRef: string): string | undefined {
+  if (!isCustomCombatReference(unitRef)) return catalogName(unitRef);
+  const design = readServerCustomCombatDefinition(
+    parseUnitReference(unitRef).id,
+  );
+  return design
+    ? `${design.chassis} ${design.variant ?? ''}`.trim()
+    : undefined;
+}
+
+/**
+ * Names units by their design; a number follows only when a side has that
+ * design more than once. A unit found nowhere keeps its name.
  */
 export function nameMatchUnits(
   entries: readonly IMatchUnitBootstrapEntry[],
 ): readonly IMatchUnitBootstrapEntry[] {
   return entries.map((entry, index) => {
-    const name = catalogName(entry.unitRef);
+    const name = designName(entry.unitRef);
     if (name === undefined) return entry;
     const alike = (other: IMatchUnitBootstrapEntry): boolean =>
       other.side === entry.side && other.unitRef === entry.unitRef;
@@ -95,7 +110,7 @@ async function refusal(
 }
 
 /**
- * The units of a new match, named by the catalog. Throws
+ * The units of a new match, named by their designs. Throws
  * `MatchUnitsRefusedError` with every unit that does not exist or cannot be
  * used in a battle of this temperature and air, so the player hears it before the
  * match exists.

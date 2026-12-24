@@ -10,7 +10,11 @@ import type {
   IActivityAbout,
 } from '@/types/campaign/ActivityLog';
 
+import { formatCBills } from '@/types/campaign/Money';
+
 import type { CampaignStore } from './useCampaignStore.types';
+
+import { installmentEntryId } from './contractPaymentActivity';
 
 /** Event types the day commit logs with its own entries. */
 const LOGGED_ELSEWHERE: ReadonlySet<string> = new Set([
@@ -76,6 +80,11 @@ function aboutOf(data: IDayEvent['data']): IActivityAbout | undefined {
     : undefined;
 }
 
+/** What was paid to somebody who left, or nothing. */
+function leavingPay({ type, data }: IDayEvent): number {
+  return type === 'turnover_departure' ? Number(data?.payout ?? 0) : 0;
+}
+
 /** The id of a battle's own line, the same whoever writes it and when. */
 const battleEntryId = (campaignId: string, matchId: unknown): string =>
   `act-battle-${campaignId}-${String(matchId)}`;
@@ -116,7 +125,8 @@ function* loggedEvents(
  *   of an earlier day;
  * - a contract's final payment and standing change follow from its fulfilled
  *   line, and failing that the standing change from `ended`, the entry that
- *   closed or expired the contract.
+ *   closed or expired the contract;
+ * - profit shares follow from the payment that is shared out.
  */
 export function dayEventCauses(
   events: readonly IDayEvent[],
@@ -130,6 +140,12 @@ export function dayEventCauses(
   }
   return ({ type, data }) => {
     if (type === 'contract_payment') return fulfilled.get(data?.contractId);
+    if (typeof data?.paymentId === 'string') {
+      const installment = data.paymentId.split('tx-contract-installment-')[1];
+      return installment
+        ? installmentEntryId(campaignId, installment)
+        : ended.get(data.contractId);
+    }
     if (type === 'faction_standing_changed') {
       return fulfilled.get(data?.contractId) ?? ended.get(data?.contractId);
     }
@@ -172,5 +188,21 @@ export function appendDayEventActivityEntries(
       message: named(event, units),
       payload: { event: 'day-event', dayEventType: type, severity },
     });
+    const paid = leavingPay(event);
+    if (paid > 0)
+      append({
+        id: `${id}-payout`,
+        causedBy: id,
+        ...(about && { about }),
+        category: 'finances',
+        timestamp: day.timestamp,
+        campaignDay: day.campaignDay,
+        message: `Paid ${formatCBills(paid)} to ${String(event.data?.personName)} on leaving`,
+        payload: {
+          event: 'spend',
+          amount: -paid,
+          currency: 'C-bills',
+        },
+      });
   }
 }

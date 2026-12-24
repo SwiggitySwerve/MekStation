@@ -12,6 +12,7 @@ import React from 'react';
 import type {
   GameSide,
   IGameState,
+  IHexTerrain,
   IMapLayerStateById,
   IUnitToken,
 } from '@/types/gameplay';
@@ -22,6 +23,7 @@ import {
   isSensorRingDisplayable,
   SensorRingsLayer,
 } from './HexMapDisplay.layers';
+import { MapFireLayer } from './MapFireLayer';
 import { MapMinesLayer } from './MapMinesLayer';
 import { MapPinsLayer } from './MapPins';
 import { MissionExitLayer } from './MissionExitLayer';
@@ -73,6 +75,7 @@ export function OptionalLayers({
   mission,
   radius,
   spectator,
+  hexTerrain,
 }: {
   readonly layerState: IMapLayerStateById;
   readonly objectives: ObjectiveMarkers | undefined;
@@ -83,6 +86,7 @@ export function OptionalLayers({
   readonly mission: IBattleMission | undefined;
   readonly radius: number;
   readonly spectator?: boolean;
+  readonly hexTerrain: readonly IHexTerrain[] | undefined;
 }): React.ReactElement {
   return (
     <>
@@ -101,6 +105,7 @@ export function OptionalLayers({
       {layerState.sensors.visible && (
         <SensorRingsLayer orderedTokens={orderedTokens} />
       )}
+      <MapFireLayer hexTerrain={hexTerrain} />
       <MapMinesLayer minefields={minefields} />
       <MapPinsLayer />
     </>

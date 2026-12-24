@@ -275,6 +275,17 @@ describe('CampaignRefitCommandBar', () => {
     expect(mockSaveCampaign).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [10, 'must roll 10 or more on two dice'],
+    [1, 'must roll 3 or more on two dice'],
+    [13, 'it has to be done twice'],
+  ])('says what a roll of %i asks of the technician', (target, words) => {
+    const quote = { price: 0, fromStores: [], limits: [], target };
+    jest.mocked(quoteRefit).mockReturnValue(quote);
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-check')).toHaveTextContent(words);
+  });
+
   it('shows the price, and refuses a refit the campaign cannot pay for', () => {
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(

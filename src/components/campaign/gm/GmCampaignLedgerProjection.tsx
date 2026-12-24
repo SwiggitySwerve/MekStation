@@ -9,7 +9,7 @@ import type {
 } from './GmCampaignInterventionControlPlane.helpers';
 
 import { campaignLogLine } from '../campaignLogLine';
-import { CampaignLogWords } from '../CampaignLogRow';
+import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
 
 /** What a correction was about. `family` is an engine name; players read the
  * word or see the icon. */
@@ -95,6 +95,7 @@ export function LedgerProjection({
   readonly testId: string;
   readonly title: string;
 }): React.ReactElement {
+  const readable = useReadableMessage();
   return (
     <Ledger
       title={title}
@@ -107,11 +108,11 @@ export function LedgerProjection({
           {...familyOf(row.publicEffect.family)}
           text={
             <Summary
-              text={row.publicEffect.summary}
+              text={readable(row.publicEffect.summary)}
               family={row.publicEffect.family}
             />
           }
-          title={row.publicEffect.summary}
+          title={readable(row.publicEffect.summary)}
           result={
             row.status === 'approved' ? (
               <LogSign
@@ -137,6 +138,7 @@ export function GmLedgerProjection({
 }: {
   readonly rows: readonly GmLedgerRow[];
 }): React.ReactElement {
+  const readable = useReadableMessage();
   return (
     <Ledger
       title="GM Private Action Log"
@@ -151,11 +153,11 @@ export function GmLedgerProjection({
             {...familyOf(row.publicEffect.family)}
             text={
               <Summary
-                text={row.publicEffect.summary}
+                text={readable(row.publicEffect.summary)}
                 family={row.publicEffect.family}
               />
             }
-            title={row.publicEffect.summary}
+            title={readable(row.publicEffect.summary)}
             detail={
               notes &&
               [

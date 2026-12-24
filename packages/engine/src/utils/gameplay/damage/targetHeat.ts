@@ -14,7 +14,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
-import { isInfernoBin } from '../ammoTracking/state';
+import { iatmRound, isInfernoBin } from '../ammoTracking/state';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
 import {
@@ -50,14 +50,15 @@ export function isFlamer(weaponId: string, weaponName?: string): boolean {
 
 /**
  * How the shot is fired: a flamer to heat when the player chose so, an SRM rack
- * to heat when the bin it draws from holds infernos.
+ * or improved ATM to heat when the bin it draws from holds infernos
+ * (CLIATMHandler.java:526-640).
  */
 export function shotMode(
   weapon: { readonly id: string; readonly name: string },
   chosen: string | undefined,
   bin: Pick<IAmmoSlotState, 'weaponType'> | null | undefined,
 ): WeaponFireMode | undefined {
-  if (bin && isInfernoBin(bin)) return 'Heat';
+  if (bin && (isInfernoBin(bin) || iatmRound(bin) === 'iiw')) return 'Heat';
   if (chosen === 'Heat')
     return isFlamer(weapon.id, weapon.name) ? 'Heat' : undefined;
   return chosen === 'Direct' || chosen === 'Indirect' ? chosen : undefined;
@@ -207,15 +208,20 @@ export function withTargetHeat(
 
 /**
  * The waiting heat a unit takes in its Heat Phase. The heat of the fire it
- * stands in counts towards the same limit (HeatResolver.java:260-266).
+ * stands in counts towards the same limit (HeatResolver.java:260-266), and so
+ * does `crossingHeat`, that of the fires it walked out of.
  */
 export function externalHeatTaken(
   unit: Pick<IUnitGameState, 'pendingExternalHeat' | 'externalHeatThisTurn'>,
   terrainHeat: number,
+  crossingHeat = 0,
 ): number {
   const room =
     EXTERNAL_HEAT_CAP_PER_TURN -
     Math.max(0, unit.externalHeatThisTurn ?? 0) -
     terrainHeat;
-  return Math.max(0, Math.min(unit.pendingExternalHeat ?? 0, room));
+  return Math.max(
+    0,
+    Math.min((unit.pendingExternalHeat ?? 0) + crossingHeat, room),
+  );
 }

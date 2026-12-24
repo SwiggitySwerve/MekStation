@@ -1,10 +1,24 @@
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+
 import type {
   IMatchMeta,
   IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
 
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import {
+  getUnitRepository,
+  resetUnitRepository,
+} from '@/services/units/UnitRepository';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 
+import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import tank from '../../../../../../../public/data/units/vehicles/Demolisher Heavy Tank (Gauss).json';
 import { admitMatchUnits, MatchUnitsRefusedError } from '../matchUnitAdmission';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
@@ -125,4 +139,72 @@ it('starts a lobby stored before names came from the catalog as it was', async (
     expect.objectContaining({ id: 'player-1', name: 'Atlas AS7-D 1' }),
     expect.objectContaining({ id: 'opponent-1', unitRef: 'warhammer-whm-6r' }),
   ]);
+});
+
+describe("the library's own designs", () => {
+  let folder = '';
+  beforeEach(() => {
+    folder = makeTempFolder('match-admission-');
+    resetSQLiteService();
+    resetUnitRepository();
+    getSQLiteService({
+      path: path.join(folder, 'library.db'),
+    }).initialize();
+  });
+  afterEach(async () => {
+    resetUnitRepository();
+    resetSQLiteService();
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  /** Saves a copy of a catalog design under its own name; answers its id. */
+  function save(chassis: string, variant: string, design: object): string {
+    const saved = getUnitRepository().create({
+      chassis,
+      variant,
+      data: { ...design, chassis, variant },
+    });
+    if (!saved.success || !saved.data) throw new Error('not saved');
+    return saved.data.id;
+  }
+
+  it('are named by the saved design, never by the request', async () => {
+    const mech = save('Atlas', 'Workshop', atlas);
+    const vehicle = `vehicles:${save('Demolisher', 'Workshop', { ...tank, family: 'vehicles' })}`;
+
+    const units = await admitMatchUnits([
+      unit('a', mech, { name: 'Something Else' }),
+      unit('b', mech),
+      unit('c', vehicle),
+      unit('d', 'vehicles:devastator-ii-superheavy-tank', {
+        side: 'opponent',
+        name: 'Something Else',
+      }),
+    ]);
+    expect(units.map(({ name }) => name)).toEqual([
+      'Atlas Workshop 1',
+      'Atlas Workshop 2',
+      'Demolisher Workshop',
+      expect.stringContaining('Devastator II'),
+    ]);
+
+    const { gameUnits } = await launch({
+      matchId: 'own-designs',
+      config: { mapRadius: 8, turnLimit: 20 },
+      unitBootstrap: units,
+    } as unknown as IMatchMeta);
+    expect(gameUnits.map(({ name }) => name)).toEqual(
+      units.map(({ name }) => name),
+    );
+    expect(gameUnits[2]).toMatchObject({
+      unitRef: vehicle,
+      customUnitDefinition: expect.objectContaining({ family: 'vehicles' }),
+    });
+  });
+
+  it('refuses a design that was deleted, at its seat', async () => {
+    const mech = save('Atlas', 'Gone', atlas);
+    getUnitRepository().delete(mech);
+    expect((await refusals(unit('a', mech))).a).toMatch(/cannot be used/);
+  });
 });

@@ -324,6 +324,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 mission={props.mission}
                 radius={props.radius}
                 spectator={props.spectator}
+                hexTerrain={props.hexTerrain}
               />
 
               {!isIsometricView && (
