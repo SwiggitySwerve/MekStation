@@ -7,6 +7,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IForceOperationResult } from '@/services/forces/ForceRepository';
+
 import {
   assignmentsHoldSoloLink,
   forceHoldsSoloLink,
@@ -20,7 +22,6 @@ import {
   sendOperationFailure as sendAssignmentFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import { findAssignmentForce } from '@/services/forces/ForceService.utils';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';

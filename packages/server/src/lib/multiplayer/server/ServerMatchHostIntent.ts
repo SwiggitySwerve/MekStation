@@ -68,6 +68,7 @@ import {
   runLegacyShadowComparison,
   shadowAudienceInput,
 } from './journalAuthorityShadow';
+import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
 import { decideCommandBatch } from './ServerMatchHostDecision';
@@ -591,7 +592,7 @@ async function refuseUnauthorizedCommand(
  * Refuses a command the caller may not give: an order for a unit someone
  * else commands, a concession for a side they do not play on or that a
  * teammate still fights for, and a phase advance from a caller who commands
- * no unit.
+ * no unit. Before the launch every battle command is refused.
  *
  * Force-scope authorization cannot catch these: a Move names `unitId`, not
  * `forceId`, so its force claim is empty and passes. The engine cannot
@@ -621,6 +622,9 @@ async function refuseForeignUnitCommand(
     // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
     rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic);
 
+  const meta = await ctx.store.getMatchMeta(ctx.matchId);
+  if (awaitsLaunch(meta)) return refuse('match-not-launched');
+
   const actorUnitId = readActorUnitId(intent);
   const unitSide = actorUnitId === null ? undefined : units[actorUnitId]?.side;
   if (actorUnitId !== null && unitSide === undefined)
@@ -632,7 +636,6 @@ async function refuseForeignUnitCommand(
   )
     return null;
 
-  const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const { coopCampaign, coopMission, sideAssignments } = meta;
   // Co-op pools every player's units on the `player` side, whatever seat
   // they hold.

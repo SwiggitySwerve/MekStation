@@ -20,6 +20,11 @@ export interface IPrisoner {
   readonly contractId: string;
   /** Willing to change sides; decided once, at capture. */
   readonly willingToDefect: boolean;
+  /**
+   * Set for a Clan warrior who is to be a bondsman, from this in-game date on
+   * (ISO date); before it they are becoming one. Absent for a prisoner.
+   */
+  readonly bondsmanFrom?: string;
   /** The contract's end has been dealt with, so it offers no second ransom. */
   readonly contractEnded?: boolean;
 }
@@ -77,11 +82,21 @@ export type IPrisonerDecision =
       readonly eventType: PrisonerEventType;
     };
 
+/** A captured enemy who took their own life instead of being held. */
+export interface IFallenCaptive {
+  readonly id: string;
+  readonly name: string;
+  readonly faction: string;
+  readonly how: 'seppuku' | 'bondsref';
+}
+
 /** How the company holds its prisoners, beside who they are. */
 export interface IPrisonerCustody {
   /** Temporary holding capacity in percent; 100 when absent. */
   readonly capacityPercent?: number;
   readonly decision?: IPrisonerDecision;
+  /** Deaths at capture still to be reported; the next day reports them. */
+  readonly fallen?: readonly IFallenCaptive[];
   /** The last Monday whose capacity recovery or check was done (ISO date). */
   readonly mondayOn?: string;
 }

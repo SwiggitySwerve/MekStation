@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 
@@ -81,28 +81,21 @@ export function OpenDesignButton(design: DesignToOpen): React.ReactElement {
     <>
       <Button
         type="button"
-        variant="secondary"
-        size="sm"
-        disabled={opening}
+        variant="primary"
+        isLoading={opening}
         aria-busy={opening}
         onClick={openFromLibrary}
+        leftIcon={!readOnly && <AppIcon name="edit" />}
       >
-        {opening ? (
-          'Opening…'
-        ) : readOnly ? (
-          'Open read-only'
-        ) : (
-          <>
-            <AppIcon name="edit" className="mr-1" />
-            {design.source === 'canonical' ? 'Customize' : 'Edit'}
-          </>
-        )}
+        {opening
+          ? 'Opening…'
+          : readOnly
+            ? 'Open Read-Only'
+            : design.source === 'canonical'
+              ? 'Customize'
+              : 'Edit'}
       </Button>
-      {openError && (
-        <p role="alert" className="text-warning w-full">
-          {openError}
-        </p>
-      )}
+      <Notice className="w-full">{openError}</Notice>
     </>
   );
 }

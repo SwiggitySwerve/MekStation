@@ -61,10 +61,7 @@ export function InfantryBVBreakdownDialog({
   const { structureBV, defensiveFactor, summaryModifier, baseBV } = breakdown;
 
   return (
-    <BVBreakdownDialogFrame
-      titleId="infantry-bv-dialog-title"
-      onClose={onClose}
-    >
+    <BVBreakdownDialogFrame onClose={onClose}>
       <BreakdownSectionTitle>Defensive</BreakdownSectionTitle>
       {structureBV !== undefined && (
         <BreakdownRow

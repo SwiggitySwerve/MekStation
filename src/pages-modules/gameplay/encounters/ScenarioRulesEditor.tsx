@@ -1,7 +1,12 @@
 import type { ReactElement } from 'react';
 
 import { Card, Checkbox, Input, Select } from '@/components/ui';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import {
+  BATTLE_SETUP_RULES,
+  isSetupRuleOn,
+  withSetupRule,
+  type IBattleSetupRule,
+} from '@/constants/scenario/battleSetupRules';
 import {
   unjudgedVictoryNote,
   VictoryConditionType,
@@ -25,13 +30,7 @@ interface ScenarioRulesEditorProps {
   disabled?: boolean;
 }
 
-interface ScenarioRuleOption {
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-}
-
-export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
+export const SCENARIO_OPTIONAL_RULES: readonly IBattleSetupRule[] = [
   ...BATTLE_SETUP_RULES,
   {
     id: 'tacops_los1',
@@ -182,13 +181,6 @@ export function ScenarioRulesEditor({
     });
   };
 
-  const toggleOptionalRule = (ruleId: string, checked: boolean) => {
-    const next = checked
-      ? Array.from(new Set([...optionalRules, ruleId]))
-      : optionalRules.filter((rule) => rule !== ruleId);
-    onChange({ optionalRules: next });
-  };
-
   return (
     <Card className="mb-6" data-testid="scenario-rules-editor">
       <div className="p-4">
@@ -280,10 +272,14 @@ export function ScenarioRulesEditor({
               className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
               data-testid={`optional-rule-${rule.id}`}
               checked={
-                setByObjective(rule.id) || optionalRules.includes(rule.id)
+                setByObjective(rule.id) || isSetupRuleOn(rule, optionalRules)
               }
               disabled={disabled || setByObjective(rule.id)}
-              onChange={(checked) => toggleOptionalRule(rule.id, checked)}
+              onChange={(checked) =>
+                onChange({
+                  optionalRules: withSetupRule(rule, checked, optionalRules),
+                })
+              }
               // Both lines are the name, so both are part of the label.
               label={
                 <span>

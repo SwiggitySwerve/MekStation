@@ -188,6 +188,7 @@ it('excludes terminal and legacy departures from the billable pilot projection',
       { ...entry, status: CampaignPilotStatus.Retired },
       { ...entry, status: CampaignPilotStatus.Deserted },
       { ...entry, departureReason: 'retired' },
+      { ...entry, isBondsman: true },
     ]),
   ).toBe(1);
 });

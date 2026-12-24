@@ -1,7 +1,7 @@
 /**
  * Regression tests for aerospace cockpit BV modifiers across all three
  * customizer read/record-sheet paths:
- * - AerospaceStatusBar (full and compact)
+ * - AerospaceStatusBar
  * - AerospacePreviewTab (PDF export and Print toolbar actions)
  * - AerospaceRecordSheetPreview (on-canvas preview, standalone and nested)
  *
@@ -50,6 +50,13 @@ jest.mock('@/services/printing/RecordSheetService', () => {
   return { getRecordSheetService: () => service };
 });
 
+/** The strip's Weight cell as "used / design". */
+function weightText() {
+  const root = screen.getByText('Weight', { selector: 'span' })
+    .parentElement as HTMLElement;
+  return `${root.children[1].textContent} ${root.children[2].textContent}`;
+}
+
 function loadRealAerospaceFixture(fileName: string) {
   const raw = JSON.parse(
     fs.readFileSync(
@@ -86,7 +93,7 @@ describe('Aerospace cockpit BV modifier across all 3 UI/record-sheet paths', () 
     expect(standardBV).toBe(2722);
     expect(canonicalBV).toBeLessThan(standardBV);
 
-    // 1a. AerospaceStatusBar (full) — also preserves live mass readout
+    // 1. AerospaceStatusBar — also preserves live mass readout
     const fullBar = render(
       <AerospaceStoreContext.Provider value={store}>
         <AerospaceStatusBar />
@@ -98,20 +105,8 @@ describe('Aerospace cockpit BV modifier across all 3 UI/record-sheet paths', () 
     expect(fullBar.container.textContent).not.toContain(
       `Battle Value${standardBV}`,
     );
-    expect(fullBar.container.textContent).toContain('0.0 t');
-    expect(fullBar.container.textContent).toContain('85.0 t used');
+    expect(weightText()).toBe('85.0 / 85.0 t');
     fullBar.unmount();
-
-    // 1b. AerospaceStatusBar (compact)
-    const compactBar = render(
-      <AerospaceStoreContext.Provider value={store}>
-        <AerospaceStatusBar compact />
-      </AerospaceStoreContext.Provider>,
-    );
-    expect(compactBar.container.textContent).toContain(`BV ${canonicalBV}`);
-    expect(compactBar.container.textContent).not.toContain(`BV ${standardBV}`);
-    expect(compactBar.container.textContent).toContain('0.0 t free');
-    compactBar.unmount();
 
     // 2. Standalone AerospaceRecordSheetPreview (canvas path)
     const service = getRecordSheetService();
@@ -170,7 +165,7 @@ describe('Aerospace cockpit BV modifier across all 3 UI/record-sheet paths', () 
     );
     expect(canonicalBV).toBeLessThan(standardBV);
 
-    // 1. AerospaceStatusBar (full & compact)
+    // 1. AerospaceStatusBar
     const fullBar = render(
       <AerospaceStoreContext.Provider value={store}>
         <AerospaceStatusBar />
@@ -183,14 +178,6 @@ describe('Aerospace cockpit BV modifier across all 3 UI/record-sheet paths', () 
       `Battle Value${standardBV}`,
     );
     fullBar.unmount();
-
-    const compactBar = render(
-      <AerospaceStoreContext.Provider value={store}>
-        <AerospaceStatusBar compact />
-      </AerospaceStoreContext.Provider>,
-    );
-    expect(compactBar.container.textContent).toContain(`BV ${canonicalBV}`);
-    compactBar.unmount();
 
     // 2. Standalone AerospaceRecordSheetPreview
     const service = getRecordSheetService();
@@ -267,8 +254,7 @@ describe('Aerospace cockpit BV modifier across all 3 UI/record-sheet paths', () 
       store.getState().setCockpitType(AerospaceCockpitType.SMALL);
     });
     expect(view.container.textContent).toContain(`Battle Value${smallBV}`);
-    expect(view.container.textContent).toContain('Weight Free1.0 t');
-    expect(view.container.textContent).toContain('89.0 t used');
+    expect(weightText()).toBe('89.0 / 90.0 t');
     await waitFor(() =>
       expect(service.extractData).toHaveBeenCalledWith(
         expect.objectContaining({ battleValue: smallBV }),

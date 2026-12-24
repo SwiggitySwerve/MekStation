@@ -17,6 +17,7 @@ import {
   buildAvailableUnits,
   buildUnitMap,
   getAssignedUnitIds,
+  withBattleValues,
 } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -195,6 +196,32 @@ describe('ForceDetailPage helpers — family identity and explicit BV absence', 
     expect(available[3].bv).toBe(0);
   });
 
+  it('adds the Battle Values by family, and keeps the value a unit has', () => {
+    const units = withBattleValues(
+      [mechTomahawk, aeroTomahawk, zeroBVInfantry],
+      {
+        'tomahawk-c': 2951,
+        'aerospace:tomahawk-c': 1234,
+        'infantry:custom-inf-zero': 7,
+      },
+    );
+    expect(units.map(({ bv }) => bv)).toEqual([2951, 1234, 0]);
+    expect(withBattleValues([mechTomahawk], {})).toEqual([mechTomahawk]);
+  });
+
+  it('says that a design is Mixed, Clan or Inner Sphere', () => {
+    const available = buildAvailableUnits([
+      { ...mechTomahawk, techBase: TechBase.INNER_SPHERE, isMixedTech: true },
+      mechTomahawk,
+      { ...mechTomahawk, techBase: TechBase.INNER_SPHERE },
+    ]);
+    expect(available.map(({ techBase }) => techBase)).toEqual([
+      'Mixed',
+      'Clan',
+      'IS',
+    ]);
+  });
+
   it('normalizes legacy and qualified assignment references in getAssignedUnitIds', () => {
     const force = {
       id: 'force-1',
@@ -260,14 +287,23 @@ describe('ForceDetailPage helpers — family identity and explicit BV absence', 
 describe('ForceDetailPage — live production search + detail integration', () => {
   let originalFetch: typeof globalThis.fetch;
   let listSpy: jest.SpyInstance;
+  let battleValues: Record<string, number>;
 
   beforeEach(async () => {
     jest.clearAllMocks();
     originalFetch = globalThis.fetch;
+    battleValues = {};
     resetCanonicalUnitService();
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://localhost').pathname;
+      if (String(input) === '/api/catalog?family=all&bvOnly=true') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, data: battleValues }),
+        } as Response;
+      }
       if (url === '/data/units/battlemechs/index.json') {
         return {
           ok: true,
@@ -388,6 +424,16 @@ describe('ForceDetailPage — live production search + detail integration', () =
     resetCanonicalUnitService();
   });
 
+  it('shows the Battle Values of the unit database in the slots and the picker', async () => {
+    battleValues = { 'atlas-as7-d': 1897, 'aerospace:tomahawk-c': 1234 };
+    render(<ForceDetailPage />);
+
+    expect(await screen.findByText('1,234 BV')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
+    const atlas = await screen.findByRole('button', { name: /Atlas AS7-D/ });
+    expect(atlas).toHaveTextContent('1,897');
+  });
+
   it('renders both tomahawk-c families and custom non-Mech slots distinctly, and selects qualified non-Mech references in UnitSelector without fabricating 0 BV', async () => {
     render(<ForceDetailPage />);
 
@@ -403,11 +449,11 @@ describe('ForceDetailPage — live production search + detail integration', () =
     expect(screen.queryByText('0 BV')).not.toBeInTheDocument();
 
     // Open UnitSelector on empty slot 4
-    fireEvent.click(screen.getByRole('button', { name: '+ Select Unit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
     const dialogHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
-    const dialogRoot = dialogHeading.parentElement!;
+    const dialogRoot = dialogHeading.closest<HTMLElement>('[role="dialog"]')!;
 
     // Unassigned canonical BattleMech (Atlas AS7-D) and unassigned custom Aerospace (Stuka Custom-A2) are both selectable
     expect(
@@ -431,13 +477,14 @@ describe('ForceDetailPage — live production search + detail integration', () =
       );
     });
 
-    // Reopen UnitSelector, toggle "Show assigned", verify both tomahawk-c identities appear distinctly
-    fireEvent.click(screen.getByRole('button', { name: '+ Select Unit' }));
+    // Reopen UnitSelector, toggle "Show Assigned", verify both tomahawk-c identities appear distinctly
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
     const reopenedHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
-    const reopenedRoot = reopenedHeading.parentElement!;
-    fireEvent.click(within(reopenedRoot).getByLabelText('Show assigned'));
+    const reopenedRoot =
+      reopenedHeading.closest<HTMLElement>('[role="dialog"]')!;
+    fireEvent.click(within(reopenedRoot).getByLabelText('Show Assigned'));
     expect(
       within(reopenedRoot).getByText('Showing 5 of 5 units'),
     ).toBeInTheDocument();
@@ -511,11 +558,11 @@ describe('ForceDetailPage — live production search + detail integration', () =
     expect(screen.getByText('100t')).toBeInTheDocument();
     expect(screen.getByText('45t')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Select Unit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
     const dialogHeading = await screen.findByRole('heading', {
       name: 'Assign Unit',
     });
-    const dialogRoot = dialogHeading.parentElement!;
+    const dialogRoot = dialogHeading.closest<HTMLElement>('[role="dialog"]')!;
 
     // Zero-BV infantry displays literal "0", while Atlas (absent BV) displays unavailable marker "—"
     expect(within(dialogRoot).getByText('0')).toBeInTheDocument();

@@ -7,7 +7,7 @@ import type {
   UnitSelection,
 } from '@/pages-modules/units/list.types';
 
-import { Badge, Card, TechBaseBadge } from '@/components/ui';
+import { Badge, Card, Checkbox, TechBaseBadge } from '@/components/ui';
 import {
   getUnitTypeDisplay,
   getWeightClassDisplay,
@@ -16,8 +16,8 @@ import {
   customUnitDesignCacheKey,
   projectCustomUnitListCard,
 } from '@/pages-modules/units/list.projection';
+import { eraName, rulesLevelName } from '@/pages-modules/units/unitWords';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { getTechBaseDisplay } from '@/utils/techBase';
 
 interface ViewProps {
   units: UnitEntry[];
@@ -33,7 +33,7 @@ interface CardListViewProps extends ViewProps {
 }
 
 /**
- * One unit's checkbox. The click stops at the label, so a clickable card or
+ * One unit's checkbox. The click stops at the wrapper, so a clickable card or
  * row around it does not open the unit.
  */
 function SelectUnitCheckbox({
@@ -44,14 +44,14 @@ function SelectUnitCheckbox({
   readonly selection: UnitSelection;
 }): React.ReactElement {
   return (
-    <label
-      className="flex min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <input
-        type="checkbox"
-        className="accent-accent h-5 w-5 cursor-pointer"
-        aria-label={`Select ${unit.chassis} ${unit.variant}`}
+    <div className="flex-shrink-0" onClick={(event) => event.stopPropagation()}>
+      <Checkbox
+        className="[&>label]:min-h-11 [&>label]:min-w-11 [&>label]:justify-center"
+        label={
+          <span className="sr-only">
+            Select {unit.chassis} {unit.variant}
+          </span>
+        }
         checked={selection.selectedIds.has(unit.id)}
         onChange={() => {
           const next = new Set(selection.selectedIds);
@@ -59,7 +59,7 @@ function SelectUnitCheckbox({
           selection.onChange(next);
         }}
       />
-    </label>
+    </div>
   );
 }
 
@@ -82,6 +82,7 @@ export function UnitGridView({
               <SelectUnitCheckbox unit={unit} selection={selection} />
             )}
             <Link
+              prefetch={false}
               href={`/units/${encodeURIComponent(unit.id)}`}
               className="min-w-0 flex-1"
             >
@@ -114,23 +115,7 @@ export function UnitGridView({
                   </span>
                 </div>
 
-                <Badge
-                  variant={
-                    typeDisplay.badgeVariant as
-                      | 'emerald'
-                      | 'teal'
-                      | 'slate'
-                      | 'violet'
-                      | 'amber'
-                      | 'sky'
-                      | 'cyan'
-                      | 'fuchsia'
-                      | 'rose'
-                      | 'lime'
-                      | 'yellow'
-                  }
-                  size="sm"
-                >
+                <Badge variant={typeDisplay.badgeVariant} size="sm">
                   {typeDisplay.label}
                 </Badge>
               </div>
@@ -203,8 +188,6 @@ export function UnitCardListView({
     <div className="space-y-2">
       {units.map((unit) => {
         const weightDisplay = getWeightClassDisplay(unit.weightClass);
-        const { variant: techBadgeVariant, label: techLabel } =
-          getTechBaseDisplay(unit.techBase);
         const cacheKey = customUnitDesignCacheKey(unit);
         const hasPreloaded = Boolean(designsById && unit.id in designsById);
         const hasLoaded = cacheKey in loadedDesigns;
@@ -234,9 +217,10 @@ export function UnitCardListView({
                   <h3 className="text-text-theme-primary truncate font-semibold">
                     {`${unit.chassis} ${unit.variant}`}
                   </h3>
-                  <Badge variant={techBadgeVariant} size="sm">
-                    {techLabel}
-                  </Badge>
+                  <TechBaseBadge
+                    techBase={unit.techBase}
+                    isMixedTech={unit.isMixedTech}
+                  />
                 </div>
 
                 <div className="text-text-theme-secondary flex items-center gap-3 text-sm">
@@ -258,13 +242,11 @@ export function UnitCardListView({
 
               <div className="flex flex-shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                 <Badge variant="muted" size="sm">
-                  {unit.rulesLevel}
+                  {rulesLevelName(unit.rulesLevel)}
                 </Badge>
 
                 <div className="text-right">
-                  <div className="text-text-theme-muted text-xs tracking-wide uppercase">
-                    BV
-                  </div>
+                  <div className="text-text-theme-muted text-xs">BV</div>
                   {projection.battleValue.status === 'available' ? (
                     <div className="text-accent font-mono font-bold">
                       {projection.battleValue.value.toLocaleString()}
@@ -330,22 +312,22 @@ export function UnitTableView({
                   <span className="sr-only">Select</span>
                 </th>
               )}
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
+              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-medium">
                 Unit
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
+              <th className="text-text-theme-secondary hidden px-3 py-2 text-left text-xs font-medium sm:table-cell">
                 Type
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-center text-xs font-semibold tracking-wider uppercase">
+              <th className="text-text-theme-secondary px-3 py-2 text-center text-xs font-medium">
                 Tech
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-semibold tracking-wider uppercase">
+              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-medium">
                 Tons
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
+              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-medium">
                 Class
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
+              <th className="text-text-theme-secondary hidden px-3 py-2 text-left text-xs font-medium sm:table-cell">
                 Era
               </th>
             </tr>
@@ -380,6 +362,7 @@ export function UnitTableView({
                   )}
                   <td className="px-3 py-2">
                     <Link
+                      prefetch={false}
                       href={href}
                       onClick={(event) => {
                         if (!isPlainPrimaryClick(event)) return;
@@ -395,25 +378,16 @@ export function UnitTableView({
                         {unit.variant}
                       </span>
                     </Link>
+                    {/* A phone has no room for the Type and Era columns. */}
+                    <div className="text-text-theme-secondary mt-1 flex flex-wrap items-center gap-x-2 text-xs sm:hidden">
+                      <Badge variant={typeDisplay.badgeVariant} size="sm">
+                        {typeDisplay.label}
+                      </Badge>
+                      {eraName(unit.era)}
+                    </div>
                   </td>
-                  <td className="px-3 py-2">
-                    <Badge
-                      variant={
-                        typeDisplay.badgeVariant as
-                          | 'emerald'
-                          | 'teal'
-                          | 'slate'
-                          | 'violet'
-                          | 'amber'
-                          | 'sky'
-                          | 'cyan'
-                          | 'fuchsia'
-                          | 'rose'
-                          | 'lime'
-                          | 'yellow'
-                      }
-                      size="sm"
-                    >
+                  <td className="hidden px-3 py-2 sm:table-cell">
+                    <Badge variant={typeDisplay.badgeVariant} size="sm">
                       {typeDisplay.label}
                     </Badge>
                   </td>
@@ -429,8 +403,8 @@ export function UnitTableView({
                   <td className={`px-3 py-2 ${weightDisplay.color}`}>
                     {weightDisplay.label}
                   </td>
-                  <td className="text-text-theme-secondary px-3 py-2">
-                    {unit.era}
+                  <td className="text-text-theme-secondary hidden px-3 py-2 sm:table-cell">
+                    {eraName(unit.era)}
                   </td>
                 </tr>
               );

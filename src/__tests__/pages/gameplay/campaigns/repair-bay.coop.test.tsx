@@ -15,7 +15,10 @@ import {
   _resetCampaignSyncTransportsForTest,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import CampaignRepairBayPage from '@/pages/gameplay/campaigns/[id]/repair-bay';
 import {
   resetCampaignStore,
@@ -100,6 +103,7 @@ describe('Repair Bay on a co-op campaign', () => {
   });
 
   it("connects the host's session", async () => {
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
     await openRepairBay(createHostCoopSession('ABC234', MATCH_ID));
     expect(getActiveCampaignSyncTransport(MATCH_ID)?.role).toBe('host');
   });

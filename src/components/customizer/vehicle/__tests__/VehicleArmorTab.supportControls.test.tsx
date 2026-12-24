@@ -388,10 +388,10 @@ describe('VehicleArmorTab fail-closed unavailable and invalid armor states canno
 
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('—');
     expect(
-      summary.getByText('Unallocated:').nextElementSibling,
+      summary.getByText('Unallocated').nextElementSibling,
     ).toHaveTextContent('—');
     expect(screen.getByTestId('vehicle-armor-max-tonnage')).toHaveTextContent(
       '/ — max',

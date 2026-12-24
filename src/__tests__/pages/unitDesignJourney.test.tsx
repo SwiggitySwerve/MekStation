@@ -70,7 +70,7 @@ it('opens the selected fighter, preserving the family on both actions even with 
   render(<StockDetail />);
   const customize = await screen.findByRole('button', { name: 'Customize' });
   expect(
-    screen.getByRole('link', { name: 'Compare with saved design' }),
+    screen.getByRole('link', { name: 'Compare With Saved Design' }),
   ).toHaveAttribute(
     'href',
     '/compare?mode=design&base=stock%3Atomahawk-c&baseFamily=aerospace',
@@ -120,7 +120,7 @@ it('offers only read-only viewing for a stock capital ship', async () => {
   );
   render(<StockDetail />);
   expect(
-    await screen.findByRole('button', { name: 'Open read-only' }),
+    await screen.findByRole('button', { name: 'Open Read-Only' }),
   ).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
 });
@@ -142,7 +142,7 @@ it('checks the displayed saved design and pins comparison to its displayed versi
     );
   render(<SavedDetail />);
   await screen.findByText('Unit Information');
-  expect(screen.getByRole('link', { name: 'Compare design' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Compare Design' })).toHaveAttribute(
     'href',
     '/compare?design=custom-123&designVersion=2',
   );
@@ -177,7 +177,7 @@ it('never exposes an edit or download for a delayed response to a previous route
     release(response({ ...saved, id: 'custom-old', chassis: 'Wrong' })),
   );
   expect(screen.queryAllByText('Wrong C')).toHaveLength(0);
-  expect(screen.getByRole('link', { name: 'Compare design' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Compare Design' })).toHaveAttribute(
     'href',
     '/compare?design=custom-123&designVersion=2',
   );

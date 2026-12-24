@@ -34,6 +34,7 @@ import {
   DEFAULT_STARMAP_TRAVEL_RULES,
   type IStarmapTravelRules,
 } from './starmapTravelRules';
+import { closedSystemReason } from './systemAccess';
 
 export type { IStarmapTravelPreview } from './starmapTravelTypes';
 
@@ -163,6 +164,9 @@ export function buildStarmapTravelPreview(
     1 - employerShare,
   );
   const projectionBlockedReasons: string[] = [];
+  // Priced like any journey: one already made is finished from this preview.
+  const closed = closedSystemReason(campaign, destinationSystem.id);
+  if (closed) projectionBlockedReasons.push(`system-closed: ${closed}`);
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
     projectionBlockedReasons.push(
       `Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,

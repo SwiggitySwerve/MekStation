@@ -11,7 +11,6 @@ import type {
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type {
-  ILobbyUpdated,
   IMatchPaused,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
@@ -61,6 +60,7 @@ import {
   refuseFogSocket,
   FOG_REFUSAL,
 } from './fogMatchAdmission';
+import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
 interface IReconnectMetadataReader {
@@ -78,6 +78,8 @@ export interface IServerMatchHostReplayContext {
   readonly maybeResume: () => boolean;
   /** M-H3: the current pause snapshot, or null when the match runs. */
   readonly pauseSnapshot: () => IMatchPaused | null;
+  /** Whether the player has an open connection to this match. */
+  readonly isConnected: (playerId: string) => boolean;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   /** Only on a participant's cursor resume, scoped to this specific join. */
@@ -482,14 +484,7 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update: ILobbyUpdated = {
-    kind: 'LobbyUpdated',
-    matchId: ctx.matchId,
-    ts: nowIso(),
-    seats: [...(meta.seats ?? [])],
-    status: meta.status,
-    hostPlayerId: meta.hostPlayerId,
-  };
+  const update = lobbyUpdate(meta, ctx.session.getSession(), ctx.isConnected);
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     sendJoinGuardError(ctx, socket, guarded.error.message);

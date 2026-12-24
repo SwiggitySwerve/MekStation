@@ -8,6 +8,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
+import { modifiersForForce } from '@/constants/scenario/modifiers/batteredForce';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
@@ -97,7 +98,7 @@ function ForceDisplay({
 // Modifier Display
 // =============================================================================
 
-/** The optional rules this game is played with, by name. */
+/** The optional rules the player changed, by name. */
 function chosenRules(
   { scenarioConfig }: IQuickGameInstance,
   turnLimit: number,
@@ -106,7 +107,9 @@ function chosenRules(
     ({ id }) =>
       scenarioConfig.optionalRules?.includes(id) &&
       (id !== TURN_LIMIT_BY_DAMAGE || turnLimit > 0),
-  ).map(({ label }) => label);
+  ).map(({ label, listedWhenOff }) =>
+    listedWhenOff ? `${label}: Off` : label,
+  );
 }
 
 /**
@@ -131,9 +134,12 @@ function quickGameVictoryConditions(
 
 function ModifierDisplay(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
-  const modifiers = getAppliedModifiers(
-    game?.scenario?.modifiers ?? [],
-    game?.scenario?.turnLimit ?? 0,
+  const modifiers = modifiersForForce(
+    getAppliedModifiers(
+      game?.scenario?.modifiers ?? [],
+      game?.scenario?.turnLimit ?? 0,
+    ),
+    game?.playerForce.units.map((unit) => unit.sourceUnitId) ?? [],
   );
 
   if (modifiers.length === 0) {

@@ -89,7 +89,7 @@ const routeProofs: readonly RouteProof[] = [
     affordances: [
       { label: 'pilot search', role: 'textbox', name: /Search pilots/i },
       { label: 'create pilot CTA', role: 'button', name: /Create Pilot/i },
-      { label: 'active-only filter', role: 'button', name: /Active Only/i },
+      { label: 'active-only filter', role: 'checkbox', name: /Active Only/i },
     ],
     stateAffordances: [
       { label: 'pilot count state', text: /Showing \d+ pilots?/i },
@@ -159,7 +159,7 @@ const routeProofs: readonly RouteProof[] = [
   {
     path: '/compendium',
     label: 'compendium',
-    heading: 'COMPENDIUM',
+    heading: 'Compendium',
     affordances: [
       { label: 'compendium search', testId: 'compendium-search' },
       { label: 'units section', testId: 'compendium-units-section' },
@@ -182,7 +182,7 @@ const routeProofs: readonly RouteProof[] = [
     ],
     stateAffordances: [
       { label: 'unit table', role: 'table' },
-      { label: 'unit results counter', text: /Showing \d+ of \d+ results/i },
+      { label: 'unit results counter', text: /Showing \d+ of [\d,]+ results/i },
     ],
   },
   {
@@ -206,7 +206,7 @@ const routeProofs: readonly RouteProof[] = [
   {
     path: '/compendium/rules',
     label: 'compendium rules',
-    heading: 'CONSTRUCTION RULES',
+    heading: 'Construction Rules',
     affordances: [
       {
         label: 'internal structure anchor',
@@ -220,7 +220,7 @@ const routeProofs: readonly RouteProof[] = [
   {
     path: '/compendium/chassis',
     label: 'compendium chassis',
-    heading: 'Chassis index',
+    heading: 'Chassis Index',
     affordances: [
       { label: 'chassis search', role: 'textbox', name: /Search chassis/i },
       { label: 'weight class filter', role: 'combobox', name: /Weight class/i },
@@ -237,14 +237,14 @@ const routeProofs: readonly RouteProof[] = [
   {
     path: '/units',
     label: 'custom units',
-    pageTitle: 'Custom Units',
+    pageTitle: 'My Units',
     affordances: [
       { label: 'custom unit search', role: 'textbox', name: /Search units/i },
       { label: 'create unit CTA', role: 'link', name: /Create Unit/i },
       { label: 'filter toggle', role: 'button', name: /Filters/i },
     ],
     stateAffordances: [
-      { label: 'custom unit empty state', text: /No custom units yet/i },
+      { label: 'custom unit empty state', text: /No units yet/i },
       { label: 'custom unit card or row', selector: '[data-testid^="unit-"]' },
       { label: 'custom unit table', role: 'table' },
     ],
@@ -326,11 +326,11 @@ const routeProofs: readonly RouteProof[] = [
       {
         label: 'vault identity recovery link',
         role: 'link',
-        name: /Set up vault identity/i,
+        name: /Set up your identity/i,
       },
       {
         label: 'password input',
-        selector: 'input[placeholder="Vault password"]',
+        selector: 'input[type="password"]',
       },
       { label: 'create match heading', role: 'heading', name: /Create match/i },
       { label: 'join match heading', role: 'heading', name: /Join match/i },
@@ -373,11 +373,7 @@ const routeProofs: readonly RouteProof[] = [
     ],
     stateAffordances: [
       { label: 'contacts empty state', text: /No contacts yet/i },
-      {
-        label: 'first contact action',
-        role: 'button',
-        name: /Add Your First Contact/i,
-      },
+      { label: 'contact cards', selector: 'button[title="Delete contact"]' },
     ],
   },
   {
@@ -386,8 +382,8 @@ const routeProofs: readonly RouteProof[] = [
     pageTitle: 'Shared Items',
     affordances: [
       { label: 'sync action', role: 'button', name: /Sync Now/i },
-      { label: 'received tab', role: 'button', name: /Shared with Me/i },
-      { label: 'owned shares tab', role: 'button', name: /My Shared Items/i },
+      { label: 'received tab', role: 'tab', name: /Shared with Me/i },
+      { label: 'owned shares tab', role: 'tab', name: /My Shared Items/i },
     ],
     stateAffordances: [
       { label: 'shared empty state', text: /Nothing shared with you yet/i },
@@ -441,10 +437,10 @@ const routeProofs: readonly RouteProof[] = [
     label: 'settings vault hash',
     pageTitle: 'Settings',
     affordances: [
-      { label: 'vault settings panel', role: 'button', name: /Vault/i },
+      { label: 'vault settings panel', role: 'tab', name: /Vault/i },
       {
         label: 'appearance settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Appearance/i,
       },
     ],
@@ -456,13 +452,13 @@ const routeProofs: readonly RouteProof[] = [
     affordances: [
       {
         label: 'appearance settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Appearance/i,
       },
-      { label: 'vault settings panel', role: 'button', name: /Vault/i },
+      { label: 'vault settings panel', role: 'tab', name: /Vault/i },
       {
         label: 'accessibility settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Accessibility/i,
       },
     ],

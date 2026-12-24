@@ -14,6 +14,15 @@ const {
   inEveryRoot,
   locateAll,
 } = require('./scripts/lib/package-roots.cjs');
+// Node requires this ES module directly, so the rule has one owner.
+const { bareRunRefusal } = require('./scripts/jest/local-run.mjs');
+
+// A bare `npx jest` on a developer machine would run every test.
+const refusal = bareRunRefusal(process.argv);
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
 
 const createJestConfig = nextJest({
   // Provide the path to your Next.js app to load next.config.js and .env files

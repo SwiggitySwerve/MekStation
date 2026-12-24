@@ -37,7 +37,7 @@ describe('Aerospace Velocity form', () => {
     ['small craft', true, false],
     ['conventional fighter', false, true],
   ] as const)(
-    'edits thrust and fuel through the store for a %s',
+    'edits thrust through the store for a %s',
     (_family, smallCraft, conventional) => {
       const store = renderTab(smallCraft, false, conventional);
       const before = store.getState().safeThrust;
@@ -47,17 +47,8 @@ describe('Aerospace Velocity form', () => {
         store.getState().safeThrust,
       );
       expect(screen.getByTestId('aerospace-max-thrust')).toHaveTextContent(
-        `Max: ${store.getState().maxThrust}`,
+        String(store.getState().maxThrust),
       );
-      fireEvent.change(screen.getByTestId('aerospace-fuel-tons-input'), {
-        target: { value: '2.5' },
-      });
-      expect(store.getState().fuelTons).toBe(2.5);
-      expect(
-        screen.getByText(
-          new RegExp(`^${store.getState().fuelPoints} fuel points`),
-        ),
-      ).toBeVisible();
       expect(screen.queryByText(/Coming soon/)).not.toBeInTheDocument();
     },
   );
@@ -70,9 +61,7 @@ describe('Aerospace Velocity form', () => {
     for (const id of [
       'aerospace-thrust-increase',
       'aerospace-thrust-decrease',
-      'aerospace-fuel-tons-input',
-      'aerospace-engine-type-select',
-      'aerospace-legacy-engine-select',
+      'aerospace-safe-thrust-input',
     ]) {
       expect(screen.getByTestId(id)).toBeDisabled();
     }

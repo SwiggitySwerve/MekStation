@@ -156,42 +156,46 @@ export class UnitRepository implements IUnitRepository {
     const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
 
     try {
-      // Insert unit
-      const insertUnit = db.prepare(`
-        INSERT INTO custom_units (
-          id, chassis, variant, tonnage, tech_base, era, rules_level, unit_type,
-          data, current_version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-      `);
+      // The row and its first history entry are written together or not at
+      // all, so no design is left without a history.
+      const writeTransaction = db.transaction(() => {
+        const insertUnit = db.prepare(`
+          INSERT INTO custom_units (
+            id, chassis, variant, tonnage, tech_base, era, rules_level, unit_type,
+            data, current_version, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        `);
 
-      insertUnit.run(
-        id,
-        request.chassis,
-        request.variant,
-        tonnage,
-        techBase,
-        era,
-        rulesLevel,
-        unitType,
-        JSON.stringify(unitData),
-        now,
-        now,
-      );
+        insertUnit.run(
+          id,
+          request.chassis,
+          request.variant,
+          tonnage,
+          techBase,
+          era,
+          rulesLevel,
+          unitType,
+          JSON.stringify(unitData),
+          now,
+          now,
+        );
 
-      // Create initial version entry
-      const versionId = generateUUID();
-      const insertVersion = db.prepare(`
-        INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes)
-        VALUES (?, ?, 1, ?, ?, ?)
-      `);
+        // Create initial version entry
+        const versionId = generateUUID();
+        const insertVersion = db.prepare(`
+          INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes)
+          VALUES (?, ?, 1, ?, ?, ?)
+        `);
 
-      insertVersion.run(
-        versionId,
-        id,
-        JSON.stringify(unitData),
-        now,
-        request.notes || null,
-      );
+        insertVersion.run(
+          versionId,
+          id,
+          JSON.stringify(unitData),
+          now,
+          request.notes || null,
+        );
+      });
+      writeTransaction.immediate();
 
       return {
         success: true,

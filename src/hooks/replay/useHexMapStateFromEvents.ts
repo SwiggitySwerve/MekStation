@@ -47,6 +47,7 @@ import { logger } from '@/utils/logger';
 
 import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
 
+import { applyGmCorrectionToToken } from './useHexMapStateFromEvents.gmCorrection';
 import {
   applyComponentDestroyedToPips,
   applyDamageAppliedToPips,
@@ -93,6 +94,7 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.HeatGenerated]: applyHeatEvent,
   [GameEventType.HeatDissipated]: applyHeatEvent,
   [GameEventType.PilotHit]: applyPilotHitEvent,
+  [GameEventType.GmCorrectionApplied]: applyGmCorrectionToToken,
   [GameEventType.ComponentDestroyed]: applyComponentDestroyedEvent,
   [GameEventType.CriticalHitResolved]: applyCriticalHitResolvedEvent,
 };

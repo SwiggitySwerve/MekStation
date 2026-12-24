@@ -83,6 +83,15 @@ it.each<[Partial<IReplayLogRow>, string]>([
     { text: 'Game ended · Player wins', result: 'turn limit' },
     '<info> Game ended · <trophy> <time-up>',
   ],
+  [
+    { actor: { name: 'Atlas' }, text: 'Withdrawing toward the north edge' },
+    '<sign-out> Atlas toward the north edge',
+  ],
+  [{ actor: { name: 'Atlas' }, text: 'Pilot ejected' }, '<ejected> Atlas'],
+  [
+    { text: 'Game ended · Draw (aborted)' },
+    '<info> Game ended · <draw> (<aborted>)',
+  ],
 ])('says it with icons: %#', (fields, expected) => {
   const { container } = render(<BattleLogRow row={row(fields)} />);
   expect(seen(container)).toBe(expected);

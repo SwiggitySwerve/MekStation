@@ -8,6 +8,9 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IForceOperationResult } from '@/services/forces/ForceRepository';
+import type { IForce, IUpdateForceRequest } from '@/types/force';
+
 import {
   forceHoldsSoloLink,
   SOLO_WORKSPACE_REFUSAL,
@@ -19,14 +22,12 @@ import {
   sendOperationFailure as sendForceFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import {
   INVALID_FORCE_STATUS_ERROR,
   parseForceStatus,
 } from '@/services/forces/forceStatus';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { IForce, IUpdateForceRequest } from '@/types/force';
 
 const FORCES_ID_TS_FAILED_TO_GET_FORCE_1 = 'Failed to get force';
 const FORCES_ID_TS_FAILED_TO_UPDATE_FORCE_2 = 'Failed to update force';

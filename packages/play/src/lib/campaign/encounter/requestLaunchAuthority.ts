@@ -43,7 +43,7 @@ export interface ICampaignLaunchConflict {
 export type LaunchAuthority =
   /** Head is current; no co-op session, so the flat roster launches. */
   | { readonly kind: 'current'; readonly head: IActiveBranchHead }
-  /** Head is current and both tactical slots resolved. */
+  /** Head is current and the deploying forces resolved. */
   | {
       readonly kind: 'materialized';
       readonly head: IActiveBranchHead;

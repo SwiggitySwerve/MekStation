@@ -1,7 +1,7 @@
 /**
  * Stock catalog comparison: up to four catalog units side by side.
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useId } from 'react';
 
 import type { IUnitDetails } from '@/types/pages';
 
@@ -28,6 +28,8 @@ export function StockCompareView(): React.ReactElement {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUnits, setSelectedUnits] = useState<IUnitDetails[]>([]);
   const [loadingUnits, setLoadingUnits] = useState<Set<string>>(new Set());
+  const hintId = useId();
+  const full = selectedUnits.length >= MAX_COMPARE;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -120,7 +122,8 @@ export function StockCompareView(): React.ReactElement {
           placeholder="Search units"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          disabled={selectedUnits.length >= MAX_COMPARE}
+          disabled={full}
+          aria-describedby={full ? hintId : undefined}
           variant="large"
           aria-label="Search units to compare"
         />
@@ -144,6 +147,7 @@ export function StockCompareView(): React.ReactElement {
         />
       )}
       <CompareSlotsHint
+        id={hintId}
         maxCompare={MAX_COMPARE}
         selectedCount={selectedUnits.length}
       />

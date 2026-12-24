@@ -74,10 +74,14 @@ export function followCampaignSyncSeat(
   };
 }
 
+/** The server's reason when both player seats of a campaign are taken. */
+const SEATS_FULL_REASON = 'campaign-tactical-seats-full';
+
 /**
  * The first snapshot heard on whichever transport is bound to `seat`. It
- * rejects on that transport's error, a snapshot for another campaign, the
- * one fixed timeout or `signal`, and always disposes its listeners first.
+ * rejects on that transport's error, a full campaign, a snapshot for another
+ * campaign, the one fixed timeout or `signal`, and always disposes its
+ * listeners first.
  */
 export function waitForSeatCampaignSnapshot(
   seat: ICampaignSyncSeat,
@@ -101,6 +105,14 @@ export function waitForSeatCampaignSnapshot(
     }, timeoutMs);
     const stopFollowing = followCampaignSyncSeat(seat, (transport) => {
       const offFrame = transport.onFrame((message) => {
+        if (message.kind === 'Error' && message.reason === SEATS_FULL_REASON) {
+          settle(
+            new Error(
+              'This campaign is full: it already has its game master and two players.',
+            ),
+          );
+          return;
+        }
         const snapshot = campaignSnapshotFromMessage(message);
         if (!snapshot) return;
         const ours =

@@ -60,7 +60,7 @@ describe('Button', () => {
         </>,
       );
       const [opens, confirms] = screen.getAllByRole('button');
-      expect(opens).toHaveClass('bg-transparent', 'text-red-400');
+      expect(opens).toHaveClass('bg-transparent', 'text-danger');
       expect(confirms).toHaveClass('bg-red-600');
     });
 
@@ -85,10 +85,10 @@ describe('Button', () => {
       );
       const button = screen.getByRole('button');
       expect(button).toHaveClass(
-        'disabled:!bg-accent/25',
-        'disabled:!cursor-not-allowed',
+        'disabled:bg-accent/25',
+        'disabled:cursor-not-allowed',
       );
-      expect(button).not.toHaveClass('disabled:!bg-transparent');
+      expect(button).not.toHaveClass('disabled:bg-transparent');
     });
 
     it('uses the shared solid disabled style, never a dashed border', () => {
@@ -96,9 +96,9 @@ describe('Button', () => {
       const button = screen.getByRole('button');
       expect(button).toHaveClass(...disabledButtonClasses.split(' '));
       expect(button).toHaveClass(
-        'disabled:!border-solid',
-        'disabled:!bg-transparent',
-        'disabled:!cursor-not-allowed',
+        'disabled:border-solid',
+        'disabled:bg-transparent',
+        'disabled:cursor-not-allowed',
       );
       expect(button.className).not.toContain('dashed');
     });

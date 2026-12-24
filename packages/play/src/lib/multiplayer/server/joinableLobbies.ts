@@ -13,7 +13,7 @@
  * match browser renders and what the REST endpoint serializes.
  */
 
-import type { TeamLayout } from '@/types/multiplayer/Lobby';
+import { isPlayingSeat, type TeamLayout } from '@/types/multiplayer/Lobby';
 
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 
@@ -54,6 +54,13 @@ export interface IJoinableLobby {
   readonly createdAt: string;
 }
 
+/** The players of one side, by display name. */
+export interface IMatchSide {
+  readonly players: readonly string[];
+  /** The computer has at least one seat of this side. */
+  readonly hasAi: boolean;
+}
+
 /**
  * Compact projection of a spectatable (`active`) match — the shape the
  * match browser's spectate tab renders. A spectatable match has no room
@@ -61,6 +68,11 @@ export interface IJoinableLobby {
  */
 export interface ISpectatableMatch {
   readonly matchId: string;
+  /**
+   * Who plays, side by side. Anybody signed in may watch and then sees the
+   * names, so the list may tell two running matches apart by them.
+   */
+  readonly sides: readonly IMatchSide[];
   readonly layout: TeamLayout;
   readonly hostDisplayName: string;
   readonly occupancy: ISeatOccupancySummary;
@@ -110,6 +122,18 @@ function summarizeOccupancy(meta: IMatchMeta): ISeatOccupancySummary {
     aiSeats,
     spectatorSeats,
   };
+}
+
+/** The sides in seat order, without the spectators. */
+function sidesOf(meta: IMatchMeta): readonly IMatchSide[] {
+  const sides = new Map<string, { players: string[]; hasAi: boolean }>();
+  for (const seat of (meta.seats ?? []).filter(isPlayingSeat)) {
+    const side = sides.get(seat.side) ?? { players: [], hasAi: false };
+    if (seat.kind === 'ai') side.hasAi = true;
+    else if (seat.occupant) side.players.push(seat.occupant.displayName);
+    sides.set(seat.side, side);
+  }
+  return Array.from(sides.values());
 }
 
 /**
@@ -172,6 +196,7 @@ export async function getSpectatableMatches(
     .filter((meta) => Boolean(meta.layout))
     .map((meta) => ({
       matchId: meta.matchId,
+      sides: sidesOf(meta),
       layout: meta.layout as TeamLayout,
       hostDisplayName: hostDisplayName(meta),
       occupancy: summarizeOccupancy(meta),

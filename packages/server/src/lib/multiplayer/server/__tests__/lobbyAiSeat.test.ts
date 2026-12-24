@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -37,7 +38,12 @@ let store: DurableMatchStore;
 let host: ServerMatchHost | undefined;
 let nextIntent = 0;
 
-async function openLobby(layout: TeamLayout, hostSlot: string): Promise<void> {
+async function openLobby(
+  layout: TeamLayout,
+  hostSlot: string,
+  units = buildDefaultMatchUnitBootstrap(layout, 8),
+  config: Partial<IMatchMeta['config']> = {},
+): Promise<void> {
   // The catalog is not served under Jest: fly the same Atlas in every seat.
   const created = getUnitRepository().create({
     chassis: 'Atlas',
@@ -55,7 +61,7 @@ async function openLobby(layout: TeamLayout, hostSlot: string): Promise<void> {
     status: 'lobby',
     createdAt: now,
     updatedAt: now,
-    config: { mapRadius: 8, turnLimit: 5 },
+    config: { mapRadius: 8, turnLimit: 5, ...config },
     layout,
     seats: defaultSeats(layout).map((seat) =>
       seat.slotId === hostSlot
@@ -63,7 +69,7 @@ async function openLobby(layout: TeamLayout, hostSlot: string): Promise<void> {
         : seat,
     ),
     roomCode: 'ABCDEF',
-    unitBootstrap: buildDefaultMatchUnitBootstrap(layout, 8).map((unit) => ({
+    unitBootstrap: units.map((unit) => ({
       ...unit,
       unitRef,
     })),
@@ -252,6 +258,50 @@ it('names only the seats still awaited after one is handed over', async () => {
   expect(pauses[pauses.length - 1]).toMatchObject({
     pendingSlots: ['bravo-1'],
   });
+});
+
+it('tells a guest the setup and the unit each seat starts with', async () => {
+  const roster = buildMatchRoster(
+    '2v2',
+    { 'alpha-2': { unitRef: 'locust-lct-1v' } },
+    8,
+  );
+  await openLobby('2v2', 'alpha-1', roster, { optionalRules: ['quirks_off'] });
+  const frames: IServerMessage[] = [];
+  await host!.admitSocket(
+    {
+      readyState: 1,
+      send: (data) => frames.push(JSON.parse(data) as IServerMessage),
+      close: () => undefined,
+    },
+    'guest',
+  );
+  await accept({ kind: 'SetAiSlot', slotId: 'bravo-2' });
+
+  const last = frames.filter((frame) => frame.kind === 'LobbyUpdated').pop();
+  const setup = last?.kind === 'LobbyUpdated' ? last.match : undefined;
+  expect(setup).toEqual({
+    mapRadius: 8,
+    goal: 'Destroy All · 5\u00a0Turns',
+    quirks: false,
+    units: {
+      'alpha-1': ['Atlas AS7-D'],
+      'alpha-2': ['Locust LCT-1V'],
+      'bravo-1': ['Marauder MAD-3R 1'],
+      'bravo-2': ['Marauder MAD-3R 2'],
+    },
+  });
+  for (const { id, name } of host!.getSessionForTests().units) {
+    const [side, seat] = id.split('-');
+    const slotId = `${side === 'player' ? 'alpha' : 'bravo'}-${seat}`;
+    expect(setup?.units[slotId]).toEqual([name]);
+  }
+});
+
+it('names no unit in the lobby of a match with fog of war', async () => {
+  await openLobby('1v1', 'alpha-1', undefined, { fogOfWar: true });
+  const [update] = await send({ kind: 'SetAiSlot', slotId: 'bravo-1' });
+  expect(update).toMatchObject({ kind: 'LobbyUpdated', match: { units: {} } });
 });
 
 it('refuses to launch a match no player sits in', async () => {

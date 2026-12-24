@@ -140,7 +140,7 @@ export function BattleArmorPipGrid({
               />
 
               {/* Trooper index label */}
-              <span className="text-text-theme-secondary text-[9px] tabular-nums">
+              <span className="text-text-theme-secondary text-xs tabular-nums">
                 T{i + 1}
               </span>
             </div>

@@ -50,7 +50,7 @@ async function expectDemoBattleReady(page: Page): Promise<void> {
   const pill = battlePhase(page);
   await expect(pill.getByTestId('turn-number')).toHaveText('Round 1');
   await expect(pill.getByTestId('phase-name')).toHaveText('Initiative');
-  await expect(battleAdvance(page)).toContainText('Roll initiative');
+  await expect(battleAdvance(page)).toContainText('Roll Initiative');
 }
 
 // =============================================================================
@@ -215,7 +215,7 @@ test.describe('Navigation Integration @integration @navigation', () => {
     await stay.click();
     // Declining keeps the same battle on screen.
     await expect(page).toHaveURL(/\/gameplay\/games\/demo$/);
-    await expect(battleAdvance(page)).toContainText('Roll initiative');
+    await expect(battleAdvance(page)).toContainText('Roll Initiative');
     await expect(back).toBeFocused();
 
     await back.click();

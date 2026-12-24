@@ -6,15 +6,23 @@ import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
-/** A hosted match offers this one too. */
-export const PLAY_WITHOUT_QUIRKS = {
-  id: QUIRKS_OFF,
-  label: 'Play Without Quirks',
-  description:
-    "Design quirks change nothing in this battle. Without this every unit's quirks apply.",
-} as const;
+export interface IBattleSetupRule {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  /** Listing the id switches this one off; not listed means on. */
+  readonly listedWhenOff?: true;
+}
 
-export const BATTLE_SETUP_RULES = [
+/** A hosted match offers this one too. */
+export const USE_DESIGN_QUIRKS: IBattleSetupRule = {
+  id: QUIRKS_OFF,
+  label: 'Use Design Quirks',
+  description: "Every unit's design quirks apply in this battle.",
+  listedWhenOff: true,
+};
+
+export const BATTLE_SETUP_RULES: readonly IBattleSetupRule[] = [
   {
     id: FORCED_WITHDRAWAL,
     label: 'Forced Withdrawal',
@@ -27,5 +35,23 @@ export const BATTLE_SETUP_RULES = [
     description:
       'At the turn limit the side that dealt more damage wins. Without this the battle is a draw.',
   },
-  PLAY_WITHOUT_QUIRKS,
-] as const;
+  USE_DESIGN_QUIRKS,
+];
+
+/** Whether a battle with these stored ids is played with the rule. */
+export function isSetupRuleOn(
+  { id, listedWhenOff }: IBattleSetupRule,
+  stored: readonly string[] | undefined,
+): boolean {
+  return (stored?.includes(id) ?? false) !== (listedWhenOff ?? false);
+}
+
+/** The stored ids once the rule is switched on or off. */
+export function withSetupRule(
+  { id, listedWhenOff }: IBattleSetupRule,
+  on: boolean,
+  stored: readonly string[],
+): readonly string[] {
+  const others = stored.filter((rule) => rule !== id);
+  return on !== (listedWhenOff ?? false) ? [...others, id] : others;
+}

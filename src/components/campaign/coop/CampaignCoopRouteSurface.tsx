@@ -15,8 +15,8 @@ import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbite
  *     did before this change. This preserves the single-player path
  *     untouched (spec scenario "Single-player campaign mounts neither
  *     co-op surface").
- *   - `coopSession.mode === 'host'` (and `dashboardMount` is `true`) —
- *     mount the `<HostGmReviewSurface>` with the current pending-proposal
+ *   - `coopSession.mode === 'host'` (and `dashboardMount` is `true`, and
+ *     `useHostsCoopSession` says this browser hosts it) — mount the `<HostGmReviewSurface>` with the current pending-proposal
  *     queue (spec scenario "Host-review surface mounts on the campaign
  *     dashboard"). Non-dashboard sub-routes pass `dashboardMount={false}`
  *     so the surface only appears once per session.
@@ -44,6 +44,7 @@ import type {
 } from '@/types/campaign/CoopCampaign';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   campaignRefusalFromServerErrorCode,
   deriveGmLifecyclePosture,
@@ -299,6 +300,7 @@ export function CampaignCoopRouteSurface(
     () => buildActionsForRoute(routeId, campaign?.id ?? 'unknown-campaign'),
     [routeId, campaign?.id],
   );
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
   const proposalsApi = useGuestProposals(proposalTransport, proposingPlayerId);
   const authorityProjection = useMemo(
     () =>
@@ -377,7 +379,7 @@ export function CampaignCoopRouteSurface(
   if (campaign.coopSession.mode === 'host') {
     // Host-review surface mounts ONLY on the dashboard so the host sees
     // the pending queue at a glance — sub-routes stay clean (task 2.1).
-    if (!dashboardMount) {
+    if (!dashboardMount || !hostsSession) {
       return null;
     }
     return (

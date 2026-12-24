@@ -26,6 +26,18 @@ export const LOG_KINDS = kinds({
     className: 'text-red-400',
   },
   damaged: { icon: 'impact', word: 'Damaged', className: 'text-red-400' },
+  intact: {
+    icon: 'check-circle',
+    word: 'Intact',
+    className: 'text-emerald-400',
+  },
+  crippled: {
+    icon: 'crippled',
+    word: 'Crippled',
+    className: 'text-orange-400',
+  },
+  ejected: { icon: 'ejected', word: 'Ejected', className: 'text-amber-400' },
+  aborted: { icon: 'aborted', word: 'Aborted', className: 'text-amber-400' },
   withdrawal: {
     icon: 'sign-out',
     word: 'Withdrawal',
@@ -102,6 +114,12 @@ export const LOG_KINDS = kinds({
   },
   byHand: { icon: 'edit', word: 'Manual', className: 'text-amber-400' },
   repair: { icon: 'repair', word: 'Repair', className: 'text-violet-400' },
+  salary: { icon: 'salary', word: 'Salaries', className: 'text-emerald-400' },
+  maintenance: {
+    icon: 'repair',
+    word: 'Maintenance',
+    className: 'text-violet-400',
+  },
   travel: { icon: 'travel', word: 'Travel', className: 'text-cyan-400' },
   date: {
     icon: 'calendar',
@@ -134,6 +152,32 @@ export function KindSign({
       <LogSign icon={icon} word={word} className={className} />
     </span>
   );
+}
+
+/** The kind that says how a unit left a battle or in what state. */
+const UNIT_END_KINDS: Readonly<Record<string, LogKind>> = {
+  intact: 'intact',
+  damaged: 'damaged',
+  crippled: 'crippled',
+  destroyed: 'destroyed',
+  ejected: 'ejected',
+  retreated: 'withdrawal',
+  withdrawn: 'withdrawal',
+};
+
+/**
+ * How a unit ended a battle, as its icon. `word` is read out and shown as the
+ * tooltip; a code without an icon shows it as text.
+ */
+export function UnitEndSign({
+  code,
+  word,
+}: {
+  readonly code: string;
+  readonly word?: string;
+}): React.ReactElement {
+  if (!Object.hasOwn(UNIT_END_KINDS, code)) return <>{word ?? code}</>;
+  return <KindSign kind={UNIT_END_KINDS[code]} word={word} />;
 }
 
 /** Text of a log: whole C-bills, with their sign beside every amount. */

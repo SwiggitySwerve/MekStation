@@ -5,7 +5,9 @@
  * Each term stands on a step from 1 to 17 that sets its worth. From MekHQ at
  * e7adc2c: the steps are ChaosContractStepsTable, the first offer is
  * ChaosContractDeterminationTerms, bargaining and haggling are
- * ContractNegotiationDialog.java:927-1000 and :1238-1331.
+ * ContractNegotiationDialog.java:927-1000 and :1238-1331. A non-negotiable
+ * term is AbstractContractGeneration.java:671-682 and
+ * NonNegotiableTermsData.java.
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { CommandRights, IContract } from '@/types/campaign/Mission';
@@ -31,6 +33,16 @@ import { buildOutcomePaymentTerms } from './contractPayment';
 import { pickRandom, type RandomFn } from './contractRandomHelpers';
 
 const LAST_STEP = 17;
+
+/** Each term of an offer is locked one time in four (MekHQ's default). */
+const LOCK_ODDS = 0.25;
+
+export const isTermLocked = (
+  terms: IContractTerms,
+  term: ContractTerm,
+): boolean => terms.locked?.includes(term) ?? false;
+
+const LOCKED_REFUSAL = 'A non-negotiable term cannot be changed.';
 
 /** The step whose pay is the full amount; every offer starts here. */
 const FULL_PAY_STEP = 7;
@@ -177,7 +189,13 @@ export function rollContractTerms(
       (WORK_SHIFT[work][term] ?? 0);
     steps[term] = Math.max(1, Math.min(LAST_STEP, step));
   }
-  return { offered: steps, agreed: steps, fullPay: fullPay.amount };
+  const locked = CONTRACT_TERMS.filter(() => random() < LOCK_ODDS);
+  return {
+    offered: steps,
+    agreed: steps,
+    fullPay: fullPay.amount,
+    ...(locked.length > 0 && { locked }),
+  };
 }
 
 /** The contract fields its terms decide. */
@@ -254,6 +272,8 @@ export function bargainRefusal(
     )
   )
     return 'These terms cannot be read.';
+  if (terms.locked?.some((term) => to[term] !== terms.offered[term]))
+    return LOCKED_REFUSAL;
   const { termsLowered, givenUp, raises, inHand } = stepsInHand(terms, to);
   if (termsLowered > MOST_TERMS_LOWERED)
     return `You can give ground on ${MOST_TERMS_LOWERED} terms at most.`;
@@ -273,6 +293,7 @@ export function moveTerm(
   term: ContractTerm,
   direction: 1 | -1,
 ): IContractTermSteps | string {
+  if (isTermLocked(terms, term)) return LOCKED_REFUSAL;
   const offered = terms.offered[term];
   const now = from[term];
   let step: number | undefined;
@@ -340,6 +361,8 @@ export function haggleRefusal(
   negotiator: ICampaignRosterEntry | undefined,
 ): string | undefined {
   if (terms.haggle) return 'You have haggled over this offer already.';
+  if (CONTRACT_TERMS.every((term) => isTermLocked(terms, term)))
+    return 'Every term of this offer is non-negotiable.';
   if (!negotiator) return 'Haggling takes an administrator on duty.';
   return CONTRACT_TERMS.some(
     (term) => terms.agreed[term] !== terms.offered[term],
@@ -350,7 +373,8 @@ export function haggleRefusal(
 
 /**
  * One opposed Negotiation check. Each step won improves a random term, each
- * step lost lowers one, and the result is the employer's new offer.
+ * step lost lowers one, and the result is the employer's new offer. Locked
+ * terms do not move.
  */
 export function haggle(
   terms: IContractTerms,
@@ -367,7 +391,9 @@ export function haggle(
   const moved: ContractTerm[] = [];
   for (let left = Math.abs(margin); left > 0; left--) {
     const open = CONTRACT_TERMS.filter(
-      (term) => differentStep(term, steps[term], direction) !== undefined,
+      (term) =>
+        !isTermLocked(terms, term) &&
+        differentStep(term, steps[term], direction) !== undefined,
     );
     if (!open.length) break;
     const term = pickRandom(open, random);

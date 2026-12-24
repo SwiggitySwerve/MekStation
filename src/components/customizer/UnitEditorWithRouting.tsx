@@ -312,8 +312,7 @@ export function UnitEditorWithRouting({
             onTabChange={handleTabChange}
             validationCounts={tabIssueCounts}
             issueTitles={tabIssueTitles}
-            compact
-            className="min-w-0 flex-1 !border-b-0"
+            className="min-w-0 flex-1"
           />
           <div ref={setToolbarTarget} className="flex shrink-0 items-center" />
           {phonePreview && mobileStatus}

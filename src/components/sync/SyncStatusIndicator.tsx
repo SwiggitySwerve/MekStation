@@ -1,7 +1,6 @@
 /**
  * SyncStatusIndicator Component
  * Compact indicator showing P2P sync connection status and peer count.
- * Designed for header bar placement with click-to-open room dialog.
  */
 import React from 'react';
 
@@ -17,8 +16,6 @@ interface SyncStatusIndicatorProps {
   connectionState: ConnectionState;
   /** Number of connected peers (excluding self) */
   peerCount: number;
-  /** Click handler to open room dialog */
-  onClick?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -81,18 +78,14 @@ function getStatusConfig(
 export function SyncStatusIndicator({
   connectionState,
   peerCount,
-  onClick,
   className = '',
 }: SyncStatusIndicatorProps): React.ReactElement {
   const config = getStatusConfig(connectionState, peerCount);
-  const isClickable = onClick !== undefined;
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!isClickable}
-      className={`bg-surface-base/50 border-border-theme-subtle inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 transition-all duration-200 ${isClickable ? 'hover:bg-surface-raised hover:border-border-theme cursor-pointer' : 'cursor-default'} ${className} `}
+    <span
+      role="status"
+      className={`inline-flex items-center gap-2 ${className}`}
       aria-label={`Sync status: ${config.label}`}
     >
       {/* Status dot with optional pulse */}
@@ -114,6 +107,6 @@ export function SyncStatusIndicator({
 
       {/* Connection icon */}
       <AppIcon name="network" size="inline" className="text-text-theme-muted" />
-    </button>
+    </span>
   );
 }

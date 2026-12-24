@@ -131,9 +131,9 @@ describe('SavedDesignEligibility', () => {
       />,
     );
     const stale = await screen.findByTestId('saved-design-eligibility-stale');
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Saved version 3 · Unsaved edits excluded',
-    );
+    expect(
+      screen.getByText('Saved version 3 · Unsaved edits excluded'),
+    ).toHaveAttribute('role', 'status');
     expect(stale).toHaveTextContent(
       'Results are for version 3. This page shows version 2.',
     );

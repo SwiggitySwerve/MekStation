@@ -15,6 +15,8 @@ import type {
 } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
+import { Button, Select } from '@/components/ui';
+
 import {
   getDesignationOptions,
   SPA_CATEGORY_COLORS,
@@ -181,18 +183,18 @@ function SPAHeader({
           {spa.displayName}
         </h4>
         {spa.isOriginOnly && (
-          <span className="rounded border border-amber-600/40 bg-amber-900/20 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-amber-300 uppercase">
+          <span className="rounded border border-amber-600/40 bg-amber-900/20 px-1.5 py-0.5 text-xs font-medium tracking-wide text-amber-300 uppercase">
             Origin-Only
           </span>
         )}
         {spa.isFlaw && (
-          <span className="rounded border border-rose-600/40 bg-rose-900/20 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-rose-300 uppercase">
+          <span className="rounded border border-rose-600/40 bg-rose-900/20 px-1.5 py-0.5 text-xs font-medium tracking-wide text-rose-300 uppercase">
             Flaw
           </span>
         )}
         <span
           aria-label={`Source: ${spa.source}`}
-          className="border-border-theme-subtle bg-surface-base text-text-theme-secondary rounded border px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase"
+          className="border-border-theme-subtle bg-surface-base text-text-theme-secondary rounded border px-1.5 py-0.5 text-xs font-medium tracking-wide uppercase"
         >
           {spa.source}
         </span>
@@ -214,18 +216,9 @@ function SPASelectAction({
   readonly onSelectClick: () => void;
 }): React.ReactElement {
   return (
-    <button
-      type="button"
-      onClick={onSelectClick}
-      disabled={disabled}
-      className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${
-        disabled
-          ? 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
-          : 'bg-accent text-on-accent hover:bg-accent/90'
-      }`}
-    >
+    <Button type="button" onClick={onSelectClick} disabled={disabled}>
       {excluded ? 'Already owned' : 'Select'}
-    </button>
+    </Button>
   );
 }
 
@@ -255,42 +248,24 @@ function SPADesignationPrompt({
           Target will be assigned during play from the unit card.
         </p>
       ) : (
-        <>
-          <label
-            htmlFor={`designation-${spaId}`}
-            className="text-text-theme-muted text-xs font-medium tracking-wide uppercase"
-          >
-            Designation
-          </label>
-          <select
+        <div className="min-w-0 flex-1">
+          <Select
             id={`designation-${spaId}`}
+            label="Designation"
+            variant="compact"
             value={chosenValue}
             onChange={(e) => onChosenValueChange(e.target.value)}
-            className="border-border-theme-subtle bg-surface-raised text-text-theme-primary rounded border px-2 py-1 text-sm"
-          >
-            {optionSet.options.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </>
+            options={optionSet.options}
+          />
+        </div>
       )}
       <div className="ml-auto flex gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-text-theme-secondary hover:text-text-theme-primary rounded px-2 py-1 text-xs font-medium"
-        >
+        <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="bg-accent text-on-accent hover:bg-accent/90 rounded px-3 py-1 text-xs font-semibold"
-        >
+        </Button>
+        <Button type="button" variant="primary" onClick={onConfirm}>
           Confirm
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -341,7 +316,7 @@ export function SPAItem({
     >
       <div className="flex items-start justify-between gap-3">
         <SPAHeader spa={spa} presentation={presentation} />
-        <div className="flex flex-shrink-0 flex-col items-end gap-2">
+        <div className="flex flex-shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
           <SPACostBadge spa={spa} mode={mode} unaffordable={unaffordable} />
           {!designating && (
             <SPASelectAction

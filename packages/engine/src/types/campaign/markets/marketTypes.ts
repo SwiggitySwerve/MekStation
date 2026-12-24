@@ -67,7 +67,7 @@ export enum UnitMarketType {
 
 /**
  * Default quality grade for each market type.
- * BLACK_MARKET is special: 50/50 chance of 'A' or 'F' (handled in generation logic).
+ * BLACK_MARKET is special: 'A' one time in three, else 'F' (handled in generation logic).
  * The value here represents the non-random default.
  */
 export const MARKET_TYPE_QUALITY: Record<UnitMarketType, string> = {

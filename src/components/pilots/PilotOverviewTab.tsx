@@ -1,25 +1,22 @@
 import { useMemo } from 'react';
 
 import { AwardGrid, AwardProgress } from '@/components/award';
+import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { SPAList, type ISPAListEntry } from '@/components/spa';
-import { Card, CardSection, Badge, StatRow, StatList } from '@/components/ui';
+import { Card, CardSection, Notice, StatRow, StatList } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
-import {
-  IPilot,
-  PilotStatus,
-  PilotType,
-  getPilotRating,
-  getSkillLabel,
-} from '@/types/pilot';
+import { IPilot, PilotStatus, PilotType } from '@/types/pilot';
 
-import { PilotStatusBadge } from './PilotStatusBadge';
+import { CombatSkills } from './CombatSkills';
 
 export interface PilotOverviewTabProps {
   pilot: IPilot;
   pilotId: string;
   onUpdate: () => void;
+  /** True right after the pilot was created (`?creating=1`). */
+  isCreationFlow?: boolean;
 }
 
 interface CareerStats {
@@ -29,93 +26,6 @@ interface CareerStats {
   readonly draws: number;
   readonly totalKills: number;
   readonly winRate: number;
-}
-
-function getSkillBadgeVariant(skill: number): 'emerald' | 'amber' | 'red' {
-  if (skill <= 3) return 'emerald';
-  return skill <= 5 ? 'amber' : 'red';
-}
-
-function IdentityCard({
-  pilot,
-  isPersistent,
-}: {
-  readonly pilot: IPilot;
-  readonly isPersistent: boolean;
-}): React.ReactElement {
-  return (
-    <Card variant="accent-left" accentColor="amber" className="p-5">
-      <div className="flex items-start gap-4">
-        <div className="bg-surface-raised border-border-theme-subtle flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-xl border">
-          <AppIcon
-            name="pilot"
-            size="feature"
-            className="text-text-theme-secondary"
-          />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <h2 className="text-text-theme-primary truncate text-xl font-bold">
-            {pilot.name}
-          </h2>
-          {pilot.callsign && (
-            <p className="text-accent font-medium">
-              &quot;{pilot.callsign}&quot;
-            </p>
-          )}
-          {pilot.affiliation && (
-            <p className="text-text-theme-secondary mt-1 text-sm">
-              {pilot.affiliation}
-            </p>
-          )}
-
-          <div className="mt-3 flex items-center gap-2">
-            <PilotStatusBadge status={pilot.status} />
-            <Badge variant={isPersistent ? 'emerald' : 'amber'} size="sm">
-              {isPersistent ? 'Persistent' : 'Statblock'}
-            </Badge>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function SkillScore({
-  label,
-  value,
-}: {
-  readonly label: string;
-  readonly value: number;
-}): React.ReactElement {
-  return (
-    <div className="text-center">
-      <div className="text-accent text-4xl font-bold tabular-nums">{value}</div>
-      <div className="text-text-theme-secondary mt-1 text-xs">{label}</div>
-      <Badge variant={getSkillBadgeVariant(value)} size="sm" className="mt-2">
-        {getSkillLabel(value)}
-      </Badge>
-    </div>
-  );
-}
-
-function SkillsCard({ pilot }: { readonly pilot: IPilot }): React.ReactElement {
-  return (
-    <Card variant="dark">
-      <CardSection title="Combat Skills" />
-      <div className="flex items-center justify-center gap-12 py-4">
-        <SkillScore label="Gunnery" value={pilot.skills.gunnery} />
-        <div className="text-border-theme text-5xl font-light">/</div>
-        <SkillScore label="Piloting" value={pilot.skills.piloting} />
-      </div>
-      <div className="text-text-theme-secondary border-border-theme-subtle border-t pt-3 text-center text-sm">
-        Pilot Rating:{' '}
-        <span className="text-accent font-bold">
-          {getPilotRating(pilot.skills)}
-        </span>
-      </div>
-    </Card>
-  );
 }
 
 function WoundsCard({
@@ -199,60 +109,17 @@ function SpecialAbilitiesCard({
   );
 }
 
-function ProgressionUnavailableCard({
-  pilot,
-  isPersistent,
-}: {
-  readonly pilot: IPilot;
-  readonly isPersistent: boolean;
-}): React.ReactElement {
-  return (
-    <Card variant="dark" className="p-8 text-center">
-      <div className="bg-surface-raised/50 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full">
-        <AppIcon
-          name="unavailable"
-          size="feature"
-          className="text-text-theme-muted"
-        />
-      </div>
-      <h3 className="text-text-theme-primary mb-2 text-lg font-semibold">
-        Progression Unavailable
-      </h3>
-      <p className="text-text-theme-secondary mx-auto max-w-md text-sm">
-        {!isPersistent
-          ? 'Statblock pilots do not track progression. They are intended for quick NPC creation.'
-          : `This pilot is ${pilot.status.toLowerCase()} and cannot advance skills or abilities.`}
-      </p>
-    </Card>
-  );
-}
-
-function ProgressionColumn({
-  pilot,
-  isPersistent,
-  isActive,
-  onUpdate,
-}: {
-  readonly pilot: IPilot;
-  readonly isPersistent: boolean;
-  readonly isActive: boolean;
-  readonly onUpdate: () => void;
-}): React.ReactElement {
-  return (
-    <div className="lg:col-span-2">
-      {isPersistent && isActive ? (
-        <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
-      ) : (
-        <ProgressionUnavailableCard pilot={pilot} isPersistent={isPersistent} />
-      )}
-    </div>
-  );
-}
+const UNAVAILABLE_STATUS: Partial<Record<PilotStatus, string>> = {
+  [PilotStatus.MIA]: 'missing in action',
+  [PilotStatus.KIA]: 'killed in action',
+  [PilotStatus.Retired]: 'retired',
+};
 
 export function PilotOverviewTab({
   pilot,
   pilotId,
   onUpdate,
+  isCreationFlow = false,
 }: PilotOverviewTabProps): React.ReactElement {
   const isPersistent = pilot.type === PilotType.Persistent;
   const isActive =
@@ -278,10 +145,8 @@ export function PilotOverviewTab({
     };
   }, [isPersistent, pilot.battleRecords]);
 
-  // Phase 5 Wave 3 — Read-only SPA summary. The progression panel on the
-  // right hosts the Wave 2a editor; this card mirrors what the printed
-  // record sheet shows so players can quickly review their loadout.
-  // Empty state: rendered as `null` so the column collapses cleanly.
+  // What a pilot who cannot advance owns, read only. A pilot who can has
+  // the abilities editor.
   const spaEntries: readonly ISPAListEntry[] = useMemo(
     () =>
       (pilot.abilities ?? []).map((ref) => ({
@@ -294,31 +159,38 @@ export function PilotOverviewTab({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      {/* Left Column - Pilot Info */}
-      <div className="space-y-6 lg:col-span-1">
-        <IdentityCard pilot={pilot} isPersistent={isPersistent} />
-        <SkillsCard pilot={pilot} />
+      <div className="space-y-6 lg:col-span-2">
         <WoundsCard wounds={pilot.wounds} />
+        {isPersistent && isActive ? (
+          <>
+            <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+            <PilotAbilitiesPanel
+              pilot={pilot}
+              isCreationFlow={isCreationFlow}
+              onPilotChange={onUpdate}
+              embedded
+            />
+          </>
+        ) : (
+          <>
+            <Notice tone="info" title="Progression Unavailable">
+              {isPersistent
+                ? `This pilot is ${UNAVAILABLE_STATUS[pilot.status]} and cannot advance skills or abilities.`
+                : 'Statblock pilots do not track progression. They are intended for quick NPC creation.'}
+            </Notice>
+            <CombatSkills skills={pilot.skills} />
+            <SpecialAbilitiesCard spaEntries={spaEntries} />
+          </>
+        )}
+      </div>
 
-        {/* Career Stats Card */}
+      <div className="space-y-6">
         <CareerStatsCard careerStats={careerStats} />
-
-        {/* Special Abilities Summary — Phase 5 Wave 3 (read-only) */}
-        <SpecialAbilitiesCard spaEntries={spaEntries} />
-
-        {/* Awards Section */}
         {isPersistent && (
-          <AwardGrid pilotId={pilotId!} showUnearned={true} columns={3} />
+          <AwardGrid pilotId={pilotId} showUnearned={true} columns={3} />
         )}
         {isPersistent && <AwardProgress pilotId={pilotId} />}
       </div>
-
-      <ProgressionColumn
-        pilot={pilot}
-        isPersistent={isPersistent}
-        isActive={isActive}
-        onUpdate={onUpdate}
-      />
     </div>
   );
 }

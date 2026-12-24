@@ -156,6 +156,7 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
       'unit-1',
       2,
       'Reverting to fix bug',
+      undefined,
     );
   });
 
@@ -167,7 +168,33 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
 
     await handler(req, res);
 
-    expect(mockRevert).toHaveBeenCalledWith('unit-1', 3, undefined);
+    expect(mockRevert).toHaveBeenCalledWith('unit-1', 3, undefined, undefined);
+  });
+
+  it('passes the base version and answers 409 when the unit moved on', async () => {
+    const error = {
+      message: 'Unit moved on',
+      errorCode: 'VERSION_CONFLICT',
+      currentVersion: 6,
+    };
+    mockRevert.mockReturnValue({ success: false, error });
+
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+      query: { id: 'unit-1', version: '2' },
+      body: { baseVersion: 5 },
+    });
+
+    await handler(req, res);
+
+    expect(mockRevert).toHaveBeenCalledWith('unit-1', 2, undefined, 5);
+    expect(res._getStatusCode()).toBe(409);
+    expect(res._getJSONData()).toEqual({
+      success: false,
+      error,
+      kind: 'conflict',
+      currentVersion: 6,
+    });
   });
 
   it('should return 404 if unit not found', async () => {
@@ -245,7 +272,7 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
 
     await handler(req, res);
 
-    expect(mockRevert).toHaveBeenCalledWith('unit-1', 5, undefined);
+    expect(mockRevert).toHaveBeenCalledWith('unit-1', 5, undefined, undefined);
   });
 
   it('should handle array id values', async () => {

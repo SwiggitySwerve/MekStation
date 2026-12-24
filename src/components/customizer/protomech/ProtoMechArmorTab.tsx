@@ -41,7 +41,6 @@ export function ProtoMechArmorTab({
         readOnly={readOnly}
         controls={armorControls}
       />
-
       <div className="flex justify-center">
         <ProtoMechArmorDiagram />
       </div>

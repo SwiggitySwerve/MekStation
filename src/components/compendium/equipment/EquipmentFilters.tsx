@@ -37,7 +37,7 @@ export function EquipmentFilters({
 }: EquipmentFiltersProps): React.ReactElement {
   return (
     <div className="bg-surface-base/40 border-border-theme-subtle/50 animate-fadeIn mb-4 rounded-lg border p-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid grid-cols-2 items-center gap-3 lg:grid-cols-4">
         <Select
           value={filters.category}
           onChange={(e) =>
@@ -45,9 +45,7 @@ export function EquipmentFilters({
           }
           options={CATEGORY_OPTIONS}
           placeholder="Category"
-          accent="amber"
           aria-label="Filter by category"
-          className="w-36"
         />
         <Select
           value={filters.techBase}
@@ -56,9 +54,7 @@ export function EquipmentFilters({
           }
           options={TECH_BASE_OPTIONS}
           placeholder="Tech Base"
-          accent="amber"
           aria-label="Filter by tech base"
-          className="w-36"
         />
         <Select
           value={filters.rulesLevel}
@@ -67,16 +63,13 @@ export function EquipmentFilters({
           }
           options={RULES_LEVEL_OPTIONS}
           placeholder="Rules Level"
-          accent="amber"
           aria-label="Filter by rules level"
-          className="w-36"
         />
         {hasActiveFilters && (
           <Button
             variant="ghost"
-            size="sm"
             onClick={onClearFilters}
-            className="text-text-theme-secondary hover:text-text-theme-primary"
+            className="justify-self-start"
           >
             Clear All
           </Button>

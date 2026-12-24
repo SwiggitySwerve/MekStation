@@ -56,8 +56,62 @@ function named(
 }
 
 /**
- * Append one entry per noteworthy event of a day. Ids come from the campaign,
- * the day and the event's own words, so running the day again replaces.
+ * The events of a day that become entries, each with its entry's id. Ids come
+ * from the campaign, the day and the event's own words.
+ */
+function* loggedEvents(
+  events: readonly IDayEvent[],
+  campaignId: string,
+  dayId: string,
+): Generator<readonly [IDayEvent, string]> {
+  const seen = new Map<string, number>();
+  for (const event of events) {
+    const { type, description } = event;
+    if (!description || LOGGED_ELSEWHERE.has(type) || ROUTINE.has(type)) {
+      continue;
+    }
+    const key = `${type}-${description}`;
+    const nth = seen.get(key) ?? 0;
+    seen.set(key, nth + 1);
+    const when = STANDING.has(type) ? 'standing' : dayId;
+    yield [event, `act-day-${campaignId}-${when}-${key}-${nth}`];
+  }
+}
+
+/**
+ * For an event that another of the same day brought, the id of that other
+ * entry, read from the match and contract the events carry:
+ * - a line naming a match follows from that battle's own line;
+ * - a contract's final payment and standing change follow from its fulfilled
+ *   line, and failing that the standing change from `ended`, the entry that
+ *   closed or expired the contract.
+ */
+export function dayEventCauses(
+  events: readonly IDayEvent[],
+  campaignId: string,
+  dayId: string,
+  ended: ReadonlyMap<unknown, string> = new Map(),
+): (event: IDayEvent) => string | undefined {
+  const battles = new Map<unknown, string>();
+  const fulfilled = new Map<unknown, string>();
+  for (const [{ type, data }, id] of loggedEvents(events, campaignId, dayId)) {
+    if (type === 'post_battle_applied') battles.set(data?.matchId, id);
+    if (type === 'contract_fulfilled') fulfilled.set(data?.contractId, id);
+  }
+  return ({ type, data }) => {
+    if (type === 'contract_payment') return fulfilled.get(data?.contractId);
+    if (type === 'faction_standing_changed') {
+      return fulfilled.get(data?.contractId) ?? ended.get(data?.contractId);
+    }
+    return type === 'post_battle_applied' || data?.matchId === undefined
+      ? undefined
+      : battles.get(data.matchId);
+  };
+}
+
+/**
+ * Append one entry per noteworthy event of a day. Running the day again
+ * replaces, as the ids stay the same.
  */
 export function appendDayEventActivityEntries(
   append: CampaignStore['appendActivityLogEntry'],
@@ -70,19 +124,14 @@ export function appendDayEventActivityEntries(
   },
   /** Day steps know a unit by its id only; the log calls it by its name. */
   units: readonly { readonly unitId: string; readonly unitName: string }[] = [],
+  causeOf: (event: IDayEvent) => string | undefined = () => undefined,
 ): void {
-  const seen = new Map<string, number>();
-  for (const event of events) {
-    const { type, description, severity } = event;
-    if (!description || LOGGED_ELSEWHERE.has(type) || ROUTINE.has(type)) {
-      continue;
-    }
-    const key = `${type}-${description}`;
-    const nth = seen.get(key) ?? 0;
-    seen.set(key, nth + 1);
-    const when = STANDING.has(type) ? 'standing' : day.dayId;
+  for (const [event, id] of loggedEvents(events, day.campaignId, day.dayId)) {
+    const { type, severity } = event;
+    const causedBy = causeOf(event);
     append({
-      id: `act-day-${day.campaignId}-${when}-${key}-${nth}`,
+      id,
+      ...(causedBy && { causedBy }),
       category:
         CATEGORY_BY_TYPE.find(([pattern]) => pattern.test(type))?.[1] ??
         'personnel',

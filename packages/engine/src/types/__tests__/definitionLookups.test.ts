@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import {
-  mapCockpitType as convertCockpit,
-  mapGyroType as convertGyro,
-} from '@/services/conversion/ValueMappings';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
@@ -409,10 +405,7 @@ beforeAll(async () => {
 });
 
 // MegaMek 48fcb2f64 TestMek.java:225-261: Interface cockpit 4t, no gyro 0t.
-it.each([
-  ['loader', mapCockpitType, mapGyroType],
-  ['converter', convertCockpit, convertGyro],
-] as const)(
+it.each([['loader', mapCockpitType, mapGyroType]] as const)(
   '%s preserves native interface/no-gyro identities and weights',
   (_, cockpit, gyro) => {
     expect(cockpit('INTERFACE')).toBe('Interface');

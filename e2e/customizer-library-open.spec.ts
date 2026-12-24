@@ -167,7 +167,7 @@ const OPEN_CASES: OpenCase[] = [
       'Preview',
       'Fluff',
     ],
-    tonnage: '5.0 t',
+    tonnage: '/ 5,000 kg',
     armor: '20',
     movement: '6/9',
     bv: '190',
@@ -328,7 +328,7 @@ function libraryRow(
   return dialog
     .getByRole('row')
     .filter({ has: cell(1, unit.chassis) })
-    .filter({ has: cell(2, unit.model) });
+    .filter({ has: cell(2, unit.model || '—') });
 }
 
 function statusItem(shell: Page | Locator, label: string) {
@@ -521,35 +521,29 @@ for (const viewport of VIEWPORTS) {
         name: 'Front armor allocation',
         exact: true,
       });
-      const diagramFront = shell
-        .getByTestId('vehicle-armor-allocation-section')
-        .getByTestId('vehicle-armor-input-Front');
       await expect(shell.getByTestId('vehicle-armor-summary')).toContainText(
         '355',
       );
       await expect(front).toHaveValue('76');
-      await expect(diagramFront).toHaveValue('76');
       await expect(front).not.toHaveAttribute('max');
-      await expect(diagramFront).not.toHaveAttribute('max');
       await fill(page, front, '80', viewport.name === 'narrow', '76');
       await expect(front).toHaveValue('80');
-      await expect(diagramFront).toHaveValue('80');
-      await fill(page, diagramFront, '82', viewport.name === 'narrow', '80');
+      await fill(page, front, '82', viewport.name === 'narrow', '80');
       await expect(front).toHaveValue('82');
-      await expect(diagramFront).toHaveValue('82');
       // MekStation reprices point edits to preserve the allocation on reload.
       // Half-ton rounding gives 312 points for 310 allocated
       // (MegaMek 48fcb2f64 RoundWeight.java:62-68,92-96).
       const armor = statusItem(shell, 'Armor');
       await expect(armor).toContainText('310');
-      await expect(armor).toContainText('2 left');
+      await expect(armor).toContainText('/ 355');
+      await expect(armor).toHaveAttribute('title', /310 of 312 available/);
       await page.reload();
       await expect(shell).toBeVisible();
       await section(page, 'Armor');
       await expect(front).toHaveValue('82');
-      await expect(diagramFront).toHaveValue('82');
       await expect(armor).toContainText('310');
-      await expect(armor).toContainText('2 left');
+      await expect(armor).toContainText('/ 355');
+      await expect(armor).toHaveAttribute('title', /310 of 312 available/);
       await page.screenshot({
         path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
         fullPage: true,
@@ -668,9 +662,7 @@ for (const viewport of VIEWPORTS) {
                 unit.shell,
               )
                 ? 'Troopers'
-                : unit.panel === 'fixed-wing-support'
-                  ? 'Mass'
-                  : 'Tonnage',
+                : 'Weight',
             ),
           ).toContainText(unit.tonnage);
           await expect(
@@ -713,8 +705,12 @@ for (const viewport of VIEWPORTS) {
           await expect(
             fields.getByRole('combobox', { name: 'BAR', exact: true }),
           ).toHaveValue('2');
-          // Boomerang's catalog record supplies all three ratings.
-          for (const label of ['Structural', 'Engine', 'Armor']) {
+          // Boomerang's catalog record supplies all three ratings. The armor
+          // rating is set on the Armor tab.
+          await expect(
+            fields.getByTestId('fixed-wing-armor-tech-rating'),
+          ).toHaveText('D');
+          for (const label of ['Structural', 'Engine']) {
             const rating = fields.getByRole('combobox', {
               name: `${label} Tech Rating`,
             });
@@ -737,13 +733,14 @@ for (const viewport of VIEWPORTS) {
             .evaluateAll((nodes) =>
               nodes.map((node) => node.getBoundingClientRect().height),
             ))
-            expect(height).toBeGreaterThanOrEqual(44);
+            expect(height).toBeGreaterThanOrEqual(
+              viewport.name === 'narrow' ? 44 : 32,
+            );
           for (const [index, name] of [
             'tonnage',
             'bar',
             'structure-tech',
             'engine-tech',
-            'armor-tech',
           ].entries())
             await fields
               .locator('label')
@@ -752,15 +749,20 @@ for (const viewport of VIEWPORTS) {
                 path: testInfo.outputPath(`fws-${name}-${viewport.name}.png`),
                 animations: 'disabled',
               });
-          await fields.locator('dl').screenshot({
-            path: testInfo.outputPath(`fws-facts-${viewport.name}.png`),
+          await fields.screenshot({
+            path: testInfo.outputPath(`fws-fields-${viewport.name}.png`),
             animations: 'disabled',
           });
         } else if (unit.panel) {
           await section(page, 'Armor');
+          const allocation = page.getByTestId(
+            'vehicle-armor-allocation-section',
+          );
           const diagram = page
-            .getByTestId('vehicle-armor-allocation-section')
+            .getByTestId('vehicle-armor-tab')
             .getByTestId('vehicle-armor-diagram');
+          // The locations are edited in one place; the diagram only shows them.
+          await expect(diagram.getByRole('spinbutton')).toHaveCount(0);
           const captions = diagram.locator(
             ':scope > .grid [aria-label*=" armor:"] > div > span:first-child',
           );
@@ -780,8 +782,8 @@ for (const viewport of VIEWPORTS) {
               'Rear',
             ])
               await expect(
-                diagram.getByRole('spinbutton', {
-                  name: label + ' armor value',
+                allocation.getByRole('spinbutton', {
+                  name: label + ' armor allocation',
                   exact: true,
                 }),
               ).toBeEnabled();
@@ -818,24 +820,26 @@ for (const viewport of VIEWPORTS) {
             }
           } else {
             await expect(
-              diagram.getByRole('spinbutton', {
-                name: 'Rear Turret armor value',
+              allocation.getByRole('spinbutton', {
+                name: 'Rear Turret armor allocation',
                 exact: true,
               }),
             ).toHaveValue('52');
             await expect(
-              diagram.getByRole('spinbutton', {
-                name: 'Front Turret armor value',
+              allocation.getByRole('spinbutton', {
+                name: 'Front Turret armor allocation',
                 exact: true,
               }),
             ).toHaveValue('32');
           }
-          for (const height of await diagram
+          for (const height of await allocation
             .getByRole('spinbutton')
             .evaluateAll((nodes) =>
               nodes.map((node) => node.getBoundingClientRect().height),
             ))
-            expect(height).toBeGreaterThanOrEqual(44);
+            expect(height).toBeGreaterThanOrEqual(
+              viewport.name === 'narrow' ? 44 : 28,
+            );
           const graphic =
             unit.panel === 'six-side'
               ? diagram.getByTestId('vehicle-six-side-armor-diagram')
@@ -864,6 +868,10 @@ for (const viewport of VIEWPORTS) {
           const maximum = await velocity
             .getByTestId('aerospace-max-thrust')
             .innerText();
+          await section(page, 'Structure');
+          await expect(
+            shell.getByTestId('aerospace-structure-thrust'),
+          ).toHaveText(`${editedThrust} / ${maximum}`);
           // Boomerang uses a small support chassis, a D-rated engine and a
           // propeller. Each fuel point costs 12 kg (MegaMek 48fcb2f64,
           // FixedWingSupport.java:157-179). Edit a whole number of points.
@@ -878,13 +886,9 @@ for (const viewport of VIEWPORTS) {
             : shell.getByText(/fuel points \(/);
           if (support) await expect(points).toHaveValue('208');
           const pointSummary = support ? undefined : await points.innerText();
+          await section(page, 'Velocity');
+          await expect(thrust).toHaveValue(editedThrust);
           await section(page, 'Structure');
-          await expect(
-            shell.getByTestId('aerospace-safe-thrust-input'),
-          ).toHaveValue(editedThrust);
-          await expect(shell.getByTestId('aerospace-max-thrust')).toHaveText(
-            maximum,
-          );
           await expect(fuel).toHaveValue(editedMass);
           if (pointSummary === undefined)
             await expect(points).toHaveValue('208');
@@ -1505,8 +1509,10 @@ test.describe('library persistence and printing', () => {
     if (unit.family.includes('vehicle'))
       return page
         .getByTestId('vehicle-armor-allocation-section')
-        .locator('div:has(> span:text-is("Rear"))')
-        .getByRole('spinbutton');
+        .getByRole('spinbutton', {
+          name: 'Rear armor allocation',
+          exact: true,
+        });
     if (unit.family === 'fighter' || unit.family === 'small craft')
       return page.getByTestId('aerospace-arc-input-Nose');
     if (unit.family === 'battle armor' || unit.family === 'infantry')
@@ -1517,7 +1523,7 @@ test.describe('library persistence and printing', () => {
         .getByRole('spinbutton');
     if (unit.family === 'ProtoMech')
       return page.getByRole('spinbutton', {
-        name: 'Head armor value',
+        name: 'Head armor points',
         exact: true,
       });
     return page.getByRole('spinbutton', {
@@ -1544,7 +1550,7 @@ test.describe('library persistence and printing', () => {
         : [
             unit.family === 'battle armor' || unit.family === 'infantry'
               ? 'Troopers'
-              : 'Tonnage',
+              : 'Weight',
             unit.family === 'fighter' || unit.family === 'small craft'
               ? 'Thrust'
               : 'Movement',
@@ -1802,12 +1808,13 @@ test.describe('library persistence and printing', () => {
         const input = page.getByTestId('vehicle-tonnage-input');
         await expect(input).toHaveValue('60');
         await input.fill('20');
-        await expect(statusItem(shell, 'Tonnage')).toContainText('20.0 t');
+        await expect(statusItem(shell, 'Weight')).toContainText(
+          /40\.5\s*\/ 20\.0 t/,
+        );
         const bar = shell.locator(':scope > div').first();
         await expectStatsFit(bar);
-        await expect(statusItem(shell, 'Overweight')).toContainText('20.5 t');
-        await expect(statusItem(shell, 'Armor')).toContainText('66 over');
-        await expect(statusItem(shell, 'Tonnage')).toContainText('Tracked');
+        await expect(statusItem(shell, 'Armor')).toContainText(/176\s*\/ 110/);
+        await expect(statusItem(shell, 'Movement')).toContainText('Tracked');
         const checks = shell.getByRole('button', {
           name: /Review vehicle checks, 2 errors/,
         });
@@ -1864,7 +1871,7 @@ test.describe('library persistence and printing', () => {
         await input.fill('60');
         await expect(input).not.toHaveAccessibleDescription(/Overweight/);
         const ok = shell.getByRole('button', {
-          name: /Review vehicle checks, OK/,
+          name: /Review vehicle checks, Ready/,
         });
         await ok.click();
         await expect(dialog).toHaveAccessibleName(/Build Status.*Legal.*Ready/);
@@ -1915,19 +1922,23 @@ test.describe('library persistence and printing', () => {
           mass: '4,875 kg',
         },
       ]) {
-        test(`fractional mass in Overview and Structure for ${unit.chassis} @customizer`, async ({
+        test(`fractional mass set on Structure and shown on Overview for ${unit.chassis} @customizer`, async ({
           page,
         }) => {
           await page.goto('/customizer');
           await library(page, unit.chassis, '');
-          await section(page, 'Overview');
+          await section(page, 'Structure');
           const field = page.getByRole('spinbutton', { name: /Tonnage$/ });
           await expect(field).toHaveValue(unit.initial);
           await field.fill('');
           await field.pressSequentially(unit.edited);
           await expect(field).toHaveValue(unit.edited);
-          await expect(statusItem(page.locator('body'), 'Mass')).toContainText(
-            unit.mass,
+          await expect(
+            statusItem(page.locator('body'), 'Weight'),
+          ).toContainText(unit.mass);
+          await section(page, 'Overview');
+          await expect(page.getByTestId('non-mech-tonnage')).toHaveText(
+            `${unit.edited} t`,
           );
           await section(page, 'Structure');
           await expect(field).toHaveValue(unit.edited);
@@ -2194,8 +2205,12 @@ test.describe('library persistence and printing', () => {
                 }),
               ).toBeVisible();
               await expect(
-                page.getByText(`Unit "${savedId}" not found`, { exact: true }),
+                page.getByText(
+                  'This unit is not in your library. It may have been deleted.',
+                  { exact: true },
+                ),
               ).toBeVisible();
+              await expect(page.getByRole('main')).not.toContainText(savedId!);
               await page.screenshot({
                 path: info.outputPath(`removed-${viewport.width}.png`),
                 animations: 'disabled',
@@ -2377,7 +2392,9 @@ test.describe('library persistence and printing', () => {
     );
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     await expect(used).toHaveText('0');
-    await page.getByRole('button', { name: 'Auto', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Auto-Allocate', exact: true })
+      .click();
     await expect(used).toHaveText('27');
     // 5 t: head 2 + 5/2, torso 2 x 5, arms 2, legs 2 x 3, main gun 3 x 1.
     await expect(page.getByLabel('Head armor points')).toHaveValue('4');
@@ -2683,13 +2700,11 @@ test.describe('library persistence and printing', () => {
       await section(page, 'Structure');
       await expect(page.getByRole('radio', { name: 'Quad' })).toBeChecked();
       await expect(
-        page
-          .locator('div:has(> h3:text-is("Chassis Type"))')
-          .getByRole('radio'),
+        page.getByRole('group', { name: 'Chassis Type' }).getByRole('radio'),
       ).toHaveCount(3);
       await expect(tonnage(page)).toHaveValue('13');
       await expect(
-        page.locator('div:has(> label:text-is("Weight Class"))'),
+        page.locator('div:has(> div:text-is("Weight Class"))'),
       ).toContainText('Ultraheavy');
 
       await page.getByRole('radio', { name: 'Quad' }).click();

@@ -58,6 +58,7 @@ import {
   type IGmPreviewState,
   type IGmTacticalInterventionSurface,
 } from './TacticalActionDock.gmIntervention';
+import { GmValueEntry } from './TacticalActionDock.gmValueEntry';
 import {
   describeDockInstruction,
   planDockCommands,
@@ -422,7 +423,27 @@ export function TacticalActionDock({
             onManualTakeover={
               gmIntervention?.manualTakeover ? takeManualControl : undefined
             }
-          />
+          >
+            {gmPreviewState.request && session && (
+              <GmValueEntry
+                key={`${gmPreviewState.request.commandId}:${gmPreviewState.request.ctx.selectedUnitId}`}
+                request={gmPreviewState.request}
+                session={session}
+                onChange={(correction) => {
+                  const { commandLabel, request } = gmPreviewState;
+                  if (!request || !gmPreviewService) return;
+                  setGmPreviewState({
+                    commandLabel,
+                    request,
+                    preview: gmPreviewService.preview({
+                      ...request,
+                      correction,
+                    }),
+                  });
+                }}
+              />
+            )}
+          </GmInterventionConfirmationPanel>
         )}
         {gmIntervention?.playerLog && (
           <GmInterventionPlayerLog records={gmIntervention.playerLog} />

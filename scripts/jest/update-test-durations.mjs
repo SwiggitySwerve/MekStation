@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
  * sequencer) from one or more `jest --json --outputFile=<file>` reports or
  * `cached-tests` CI `timingFiles` reports (`jest-results-*.json`).
  *
- *   npx jest --json --outputFile=jest-shard-1.json --shard=1/6 ...
+ *   npm test -- --all --json --outputFile=jest-shard-1.json --shard=1/6 ...
  *   node scripts/jest/update-test-durations.mjs jest-shard-*.json
  *
  * Pass the reports of a COMPLETE run (every shard, every project): the output

@@ -25,11 +25,6 @@
  * After the head resolves, the N+1 progression gate runs here (17.3-b)
  * so a candidate branch, a pending correction, or a behind cursor
  * refuses the launch. AdvanceDay still uses refuseUnconvergedProgression.
- *
- * With the receipt port installed and a session in the body (P2CG1E),
- * this graph prepares its own P2CB launch view outside SQL and
- * revalidates it inside the same read transaction instead: accepted
- * application receipts, not numeric cursors, decide convergence.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -46,13 +41,10 @@ import type {
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 
 import {
-  campaignLaunchUsesReceipts,
   evaluateCampaignLaunchProgression,
   resolveCampaignLaunchProgressionReaders,
   toCampaignLaunchProgressionRefusal,
-  toCampaignLaunchReceiptRefusal,
   type CampaignLaunchProgressionRefusalBody,
-  type ICampaignLaunchReceiptRefusalBody,
 } from '@/api-routes/campaignLaunchProgressionGate';
 import {
   initializeApiDatabase,
@@ -70,10 +62,7 @@ import { materializeOwnedPlayerForces } from '@/lib/campaign/encounter/campaignO
 import { validateExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import {
-  createDurableCampaignLaunchView,
-  createDurableCampaignProgressionReaders,
-} from '@/lib/multiplayer/server/campaignProgressionReaders.durable';
+import { createDurableCampaignProgressionReaders } from '@/lib/multiplayer/server/campaignProgressionReaders.durable';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   listCampaignSessionForceClaims,
@@ -96,7 +85,6 @@ type ResponseBody =
   | CampaignLaunchAuthorityResponse
   | Extract<OwnedForceMaterializationResult, { kind: 'refused' }>
   | CampaignLaunchProgressionRefusalBody
-  | ICampaignLaunchReceiptRefusalBody
   | { readonly error: string };
 
 interface IRequestBody {
@@ -232,16 +220,6 @@ function ownedForcePorts(currentRevision: number) {
   };
 }
 
-/**
- * This graph's own view, prepared outside SQL. A foreign entry's view is
- * never adopted; no view (no campaign database) fails closed below.
- */
-async function prepareReceiptLaunch(campaignId: string, sessionId: string) {
-  const view = createDurableCampaignLaunchView();
-  const prepared = await view?.prepare({ campaignId, sessionId });
-  return { view, prepared };
-}
-
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ResponseBody>,
@@ -264,15 +242,9 @@ export default async function handler(
   }
 
   try {
-    const receipt = campaignLaunchUsesReceipts(
-      getCampaignHostRegistry().applicationReceipts !== null,
-      body.sessionId,
-    )
-      ? await prepareReceiptLaunch(id, body.sessionId)
-      : null;
     // The live session is only read here; this door never recovers a host.
     const live =
-      receipt === null && body.sessionId !== undefined
+      body.sessionId !== undefined
         ? getCampaignHostRegistry().get(body.sessionId)
         : undefined;
     const converged =
@@ -299,36 +271,18 @@ export default async function handler(
           revision: head.revision,
           effectiveGeneration: head.effectiveGeneration,
         };
-        if (receipt !== null) {
-          const verdict =
-            receipt.view && receipt.prepared
-              ? receipt.view.revalidate(
-                  getSQLiteService().getDatabase(),
-                  receipt.prepared,
-                )
-              : ({ kind: 'refused', reason: 'evidence-unavailable' } as const);
-          if (verdict.kind !== 'ready') {
-            res
-              .status(409)
-              .json(toCampaignLaunchReceiptRefusal(verdict, activeHead));
-            return;
-          }
-        }
         // N+1 gate after the head is known, before any launch proceeds.
         // Session-free: durable readers + cursor rows, not a host entry.
-        const gate =
-          receipt !== null
-            ? null
-            : evaluateCampaignLaunchProgression({
-                campaignId: id,
-                sessionId: body.sessionId,
-                requiredRevision: head.revision,
-                readers: resolveCampaignLaunchProgressionReaders(
-                  createDurableCampaignProgressionReaders,
-                ),
-                converged,
-              });
-        if (gate !== null && !gate.ok) {
+        const gate = evaluateCampaignLaunchProgression({
+          campaignId: id,
+          sessionId: body.sessionId,
+          requiredRevision: head.revision,
+          readers: resolveCampaignLaunchProgressionReaders(
+            createDurableCampaignProgressionReaders,
+          ),
+          converged,
+        });
+        if (!gate.ok) {
           res
             .status(409)
             .json(toCampaignLaunchProgressionRefusal(gate, activeHead));

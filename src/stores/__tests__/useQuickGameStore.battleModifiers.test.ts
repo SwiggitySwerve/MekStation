@@ -4,7 +4,9 @@
 import '@/lib/p2p/localBattleHost';
 import type { IAdaptedUnit } from '@/engine/types';
 
+import { deriveQuickGameResults } from '@/components/quickgame/quickGameResults.derived';
 import {
+  DAMAGED_UNITS,
   EXTREME_HEAT,
   MINEFIELD,
   NIGHT_BATTLE,
@@ -29,6 +31,8 @@ import {
   QuickGameStep,
 } from '@/types/quickgame';
 import { Era } from '@/types/temporal/Era';
+import { isPublishedBattleHistory } from '@/utils/gameplay/battleOpening';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -259,5 +263,44 @@ describe('Quick Game battle modifiers reach the battle', () => {
       expect(field).toMatchObject({ density: 10, hidden: true });
       expect(Math.abs(Number(key.split(',')[1]))).toBeLessThan(4);
     }
+  });
+
+  it('as a Battered Force that starts, saves and reopens damaged', async () => {
+    const game = reviewedGame();
+    game.scenario = { ...game.scenario!, modifiers: [DAMAGED_UNITS] };
+    useQuickGameStore.setState({ game });
+    const setInteractive = jest
+      .spyOn(useGameplayStore.getState(), 'setInteractiveSession')
+      .mockImplementation(() => {});
+
+    await useQuickGameStore.getState().startInteractiveSkirmish();
+
+    const interactive = setInteractive.mock.calls[0][0];
+    const start = interactive.getSession();
+    const [mine] = game.playerForce.units;
+    const [theirs] = game.opponentForce!.units;
+    const total = (armor: Readonly<Record<string, number>>) =>
+      Object.values(armor).reduce((sum, points) => sum + points, 0);
+    const { armor, structure } = start.currentState.units[mine.instanceId];
+    const whole = laserMech('whole', GameSide.Player);
+    // 10-30% of 160 armor points.
+    expect(total(whole.armor) - total(armor)).toBeGreaterThanOrEqual(16);
+    expect(total(whole.armor) - total(armor)).toBeLessThanOrEqual(48);
+    expect(structure).toEqual(whole.structure);
+    expect(start.currentState.units[theirs.instanceId].armor).toEqual(
+      whole.armor,
+    );
+    expect(
+      deriveQuickGameResults(start, game).unitConditions.get(mine.instanceId)
+        ?.damage?.armorDamagePercent,
+    ).toBe(0);
+
+    const finished = finishSpectatorBattle(interactive);
+    expect(isPublishedBattleHistory(finished.id, finished.events)).toBe(true);
+    const reopened = hydrateGameSessionFromEvents(
+      finished.id,
+      JSON.parse(JSON.stringify(finished.events.slice(0, 1))),
+    );
+    expect(reopened.currentState.units[mine.instanceId].armor).toEqual(armor);
   });
 });

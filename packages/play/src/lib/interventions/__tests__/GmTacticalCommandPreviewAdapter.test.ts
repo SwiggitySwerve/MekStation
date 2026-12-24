@@ -124,20 +124,20 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
 
 describe('GmTacticalCommandPreviewAdapter', () => {
   it.each([
-    'gm.set-position-facing',
     'gm.set-damage',
-    'gm.set-heat-ammo',
     'gm.set-initiative',
     'gm.set-lifecycle',
     'gm.set-objective',
   ])('owns the temporary live-session support reason for %s', (commandId) => {
     expect(getGmTacticalCorrectionBlockReason(commandId)).toBe(
-      'Corrections are temporarily unavailable: the next game action would discard them until correction events are implemented.',
+      'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.',
     );
   });
 
   it.each([
     'gm.advance-phase',
+    'gm.set-position-facing',
+    'gm.set-heat-ammo',
     'gm.correct-attack',
     'gm.reload-unit',
     'gm.grant-resource',

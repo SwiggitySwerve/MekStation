@@ -11,9 +11,17 @@ import { useEffect, useState, useCallback } from 'react';
 
 import type { IShareLink } from '@/types/vault';
 
-import { PageLayout, LoadingState, Card, Button } from '@/components/ui';
-import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import {
+  Badge,
+  Button,
+  Card,
+  LoadingState,
+  PageLayout,
+  StatList,
+  StatRow,
+} from '@/components/ui';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
+import { getLevelVariant } from '@/pages-modules/share/helpers';
 
 // =============================================================================
 // Types
@@ -29,29 +37,24 @@ interface RedeemResult {
 interface ErrorPresentation {
   readonly title: string;
   readonly message: string;
-  readonly icon: AppIconName;
 }
 
 const ERROR_PRESENTATIONS: Record<string, ErrorPresentation> = {
   NOT_FOUND: {
     title: 'Share Link Not Found',
     message: 'This share link does not exist or has been deleted.',
-    icon: 'search',
   },
   EXPIRED: {
     title: 'Share Link Expired',
     message: 'This share link has expired and is no longer valid.',
-    icon: 'clock',
   },
   MAX_USES: {
     title: 'Share Link Used Up',
     message: 'This share link has reached its maximum number of uses.',
-    icon: 'info',
   },
   INACTIVE: {
     title: 'Share Link Inactive',
     message: 'This share link has been deactivated by its owner.',
-    icon: 'lock',
   },
 };
 
@@ -63,7 +66,6 @@ function errorPresentation(result: RedeemResult | null): ErrorPresentation {
     knownError ?? {
       title: 'Invalid Share Link',
       message: result?.error || 'There was a problem with this share link.',
-      icon: 'warning',
     }
   );
 }
@@ -80,32 +82,15 @@ function ShareLinkErrorState({
   const presentation = errorPresentation(result);
 
   return (
-    <PageLayout
-      title={presentation.title}
-      subtitle={presentation.message}
-      backLink="/"
-      backLabel="Go Home"
-    >
-      <Card variant="dark" className="mx-auto max-w-md p-8 text-center">
-        <AppIcon
-          name={presentation.icon}
-          size="hero"
-          className="mx-auto mb-4 text-red-400"
-          aria-hidden="true"
-        />
-        <h2 className="text-text-theme-primary mb-2 text-xl font-bold">
-          {presentation.title}
-        </h2>
-        <p className="text-text-theme-secondary mb-6">{presentation.message}</p>
-        <div className="flex justify-center gap-3">
-          <Button variant="secondary" onClick={onTryAgain}>
-            Try Again
-          </Button>
-          <Button variant="primary" onClick={onGoHome}>
-            Go Home
-          </Button>
-        </div>
-      </Card>
+    <PageLayout title={presentation.title} subtitle={presentation.message}>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={onTryAgain}>
+          Try Again
+        </Button>
+        <Button variant="primary" onClick={onGoHome}>
+          Go Home
+        </Button>
+      </div>
     </PageLayout>
   );
 }
@@ -145,22 +130,6 @@ function formatLevel(level: string): string {
       return 'Full Access';
     default:
       return level;
-  }
-}
-
-/**
- * Get level badge color
- */
-function getLevelColor(level: string): string {
-  switch (level) {
-    case 'read':
-      return 'bg-emerald-600';
-    case 'write':
-      return 'bg-amber-600';
-    case 'admin':
-      return 'bg-violet-600';
-    default:
-      return 'bg-surface-raised';
   }
 }
 
@@ -244,78 +213,43 @@ export default function ShareLinkPage(): React.JSX.Element {
         <title>Share Link - MekStation</title>
       </Head>
       <PageLayout
-        title="Share Link Validated"
-        subtitle="This share link is valid and one use was recorded"
-        backLink="/"
-        backLabel="Go Home"
+        title="Share Link"
+        subtitle="This link was validated and one use was recorded. No content has been added to your vault."
       >
-        <Card variant="dark" className="mx-auto max-w-md p-6">
-          <div className="mb-6 text-center">
-            <AppIcon
-              name="check"
-              size="feature"
-              className="mx-auto mb-2 text-green-400"
-              aria-hidden="true"
-            />
-            <h2 className="text-xl font-bold text-green-400">Link Validated</h2>
-          </div>
-
-          <div className="space-y-4">
-            <div className="border-border-theme flex items-center justify-between border-b py-2">
-              <span className="text-text-theme-secondary">Scope</span>
-              <span className="text-text-theme-primary">
-                {formatScope(link)}
-              </span>
-            </div>
-
-            <div className="border-border-theme flex items-center justify-between border-b py-2">
-              <span className="text-text-theme-secondary">Permission</span>
-              <span
-                className={`rounded px-2 py-1 text-xs font-medium text-white ${getLevelColor(link.level)}`}
-              >
-                {formatLevel(link.level)}
-              </span>
-            </div>
-
-            {link.label && (
-              <div className="border-border-theme flex items-center justify-between border-b py-2">
-                <span className="text-text-theme-secondary">Label</span>
-                <span className="text-text-theme-primary">{link.label}</span>
-              </div>
-            )}
-
-            <div className="border-border-theme flex items-center justify-between border-b py-2">
-              <span className="text-text-theme-secondary">Uses</span>
-              <span className="text-text-theme-primary">
-                {link.useCount}
-                {link.maxUses ? ` / ${link.maxUses}` : ''}
-              </span>
-            </div>
-
-            {link.expiresAt && (
-              <div className="border-border-theme flex items-center justify-between border-b py-2">
-                <span className="text-text-theme-secondary">Expires</span>
-                <span className="text-text-theme-primary">
-                  {new Date(link.expiresAt).toLocaleDateString()}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-surface-deep mt-6 rounded-lg p-4">
-            <p className="text-text-theme-secondary text-center text-sm">
-              This link was validated and one use was recorded. No content has
-              been added to your vault.
-            </p>
-          </div>
-
-          <div className="mt-6">
-            <DesignHandOverNote />
-            <Button variant="primary" className="w-full" onClick={handleGoHome}>
-              Go Home
-            </Button>
-          </div>
-        </Card>
+        <div className="max-w-md">
+          <Card variant="dark" className="mb-4">
+            <StatList>
+              <StatRow label="Scope" value={formatScope(link)} mono={false} />
+              <StatRow
+                label="Permission"
+                value={
+                  <Badge variant={getLevelVariant(link.level)} size="sm">
+                    {formatLevel(link.level)}
+                  </Badge>
+                }
+              />
+              {link.label && (
+                <StatRow label="Label" value={link.label} mono={false} />
+              )}
+              <StatRow
+                label="Uses"
+                value={`${link.useCount}${link.maxUses ? ` / ${link.maxUses}` : ''}`}
+                mono={false}
+              />
+              {link.expiresAt && (
+                <StatRow
+                  label="Expires"
+                  value={new Date(link.expiresAt).toLocaleDateString()}
+                  mono={false}
+                />
+              )}
+            </StatList>
+          </Card>
+          <DesignHandOverNote />
+          <Button variant="primary" onClick={handleGoHome}>
+            Go Home
+          </Button>
+        </div>
       </PageLayout>
     </>
   );

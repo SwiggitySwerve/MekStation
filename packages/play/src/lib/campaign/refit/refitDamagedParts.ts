@@ -115,7 +115,7 @@ export function damagedPartsAfterRefit(
     const kept = inPlace.get(component);
     if (kept) return [kept];
     // Older records name the part alone, so any part of that name may be it.
-    if (!component.hits)
+    if (!component.hits?.length)
       return parts.some((part) => part.componentName === component.name)
         ? [component]
         : [];

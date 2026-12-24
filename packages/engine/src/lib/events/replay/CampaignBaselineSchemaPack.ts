@@ -56,6 +56,17 @@ const campaignAuthoritativeState = z
     balance: z.number().finite(),
     rosterUnits: z.record(z.string(), campaignRosterUnit),
     forceUnits: z.record(z.string(), z.array(z.string())).optional(),
+    forceCommand: z
+      .record(
+        z.string(),
+        z
+          .object({
+            commanderId: z.string().optional(),
+            parentForceId: z.string().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     pilots: z.record(z.string(), campaignRosterPilot),
     contracts: z.record(z.string(), campaignAcceptedContract),
     factionStanding: z.record(z.string(), z.number().finite()),

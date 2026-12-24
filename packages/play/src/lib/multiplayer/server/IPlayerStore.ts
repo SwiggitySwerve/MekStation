@@ -12,16 +12,17 @@
  *   - `updateProfile` patches mutable fields (`displayName`,
  *     `avatarUrl`, `lastSeenAt`). `playerId`, `publicKey`, and
  *     `createdAt` are immutable post-create.
- *   - `recordMatchParticipation` is called once per player per match,
- *     when lobby-ready transitions to launch. Idempotent (calling it
- *     twice with the same `matchId` is a no-op).
+ *
+ * A player's match history is not kept here. A match with a signed record
+ * in the durable match store names its players in the record header, written
+ * when the match leaves its lobby and not rewritten (`describeMatchRecord`).
  */
 
 import type { IPlayerProfile } from '@/types/multiplayer/Player';
 
 /**
  * Bootstrap shape used to create a fresh profile. The store fills in
- * `createdAt`, `lastSeenAt`, and the empty `matchHistory`.
+ * `createdAt` and `lastSeenAt`.
  */
 export interface ICreatePlayerInput {
   readonly playerId: string;
@@ -58,13 +59,6 @@ export interface IPlayerStore {
    * `PlayerNotFoundError` for unknown ids.
    */
   updateProfile(playerId: string, patch: IPlayerProfilePatch): Promise<void>;
-
-  /**
-   * Record participation in a match. Idempotent — appending the same
-   * `matchId` twice MUST NOT duplicate the entry. Throws
-   * `PlayerNotFoundError` for unknown ids.
-   */
-  recordMatchParticipation(playerId: string, matchId: string): Promise<void>;
 
   /**
    * Read-only profile lookup. Returns null for unknown ids (we don't

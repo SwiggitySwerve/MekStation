@@ -9,7 +9,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 
 import { axe } from '@/__tests__/helpers/axe';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import {
   createGuestCoopSession,
@@ -20,8 +23,9 @@ import { CampaignAvailabilityFooter } from '../CampaignAvailabilityFooter';
 import { CampaignNavigation } from '../CampaignNavigation';
 
 // The badge says "Host" only when the server match names this browser's
-// signed-in player as its host.
+// signed-in player as its host, or this browser started the session.
 beforeEach(() => {
+  rememberHostedCoopMatch('match-host', 'pid_host');
   storeCoopCampaignToken({
     matchId: 'match-host',
     playerId: 'pid_host',
