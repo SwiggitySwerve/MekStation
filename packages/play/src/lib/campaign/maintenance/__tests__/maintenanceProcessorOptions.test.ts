@@ -148,3 +148,20 @@ describe('maintenance time', () => {
     expect([never?.maintained, never?.targetNumber]).toEqual([false, 9]);
   });
 });
+
+describe('era modifiers', () => {
+  const target = (options: Partial<ICampaign['options']>) =>
+    checked(options)?.lastCheck?.targetNumber;
+
+  it('change nothing while the option is off or absent', () => {
+    expect(target({ useEraMods: false })).toBe(target({}));
+    expect(target({ useEraMods: undefined })).toBe(target({}));
+  });
+
+  it("add the faction's number for the era to a check, by name", () => {
+    // A mercenary in 3025 adds 2.
+    expect(target({ useEraMods: true })).toBe((target({}) as number) + 2);
+    const log = { useEraMods: true, logMaintenance: true };
+    expect(day(log).lines.join()).toContain('Era +2');
+  });
+});

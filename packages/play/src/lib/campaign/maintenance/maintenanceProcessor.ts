@@ -28,6 +28,7 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
+import { eraMaintenanceModifier } from './eraModifier';
 import {
   checkMaintenance,
   maintenanceModifiers,
@@ -116,6 +117,7 @@ export function createMaintenanceProcessor(
           Array<number>(Math.floor(TECHNICIAN_HOURS / hours)).fill(target),
         );
       let shiftHours = DEFAULT_DAILY_REPAIR_HOURS;
+      const eraModifier = eraMaintenanceModifier(campaign, date);
 
       for (const unitId of maintainedUnits(campaign)) {
         const { cycleLength: _, ...before }: IUnitMaintenance =
@@ -147,6 +149,7 @@ export function createMaintenanceProcessor(
           techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
           inShift,
           unpaid,
+          eraModifier,
           quirkModifier: modifiers.reduce(
             (sum, { modifier }) => sum + modifier,
             0,

@@ -1959,6 +1959,7 @@
   "packages/play/src/lib/campaign/finances/__tests__/financePeriodSummary.test.ts",
   "packages/play/src/lib/campaign/inventory/__tests__/projectCampaignInventory.test.ts",
   "packages/play/src/lib/campaign/lifecycle/__tests__/campaignLifecycleState.test.ts",
+  "packages/play/src/lib/campaign/maintenance/__tests__/eraModifier.test.ts",
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceCheck.test.ts",
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceCost.test.ts",
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceProcessorOptions.test.ts",

@@ -123,6 +123,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     defaultMaintenanceTime: 1,
     maintenanceCheckModifier: -1,
     maintenanceByQuality: true,
+    useEraMods: false,
     gentleMaintenanceDamage: false,
     logMaintenance: false,
     qualityNamesReversed: false,

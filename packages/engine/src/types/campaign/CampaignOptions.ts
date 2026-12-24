@@ -188,6 +188,7 @@ export interface ICampaignOptions
   readonly defaultMaintenanceTime?: number;
   readonly maintenanceCheckModifier?: number;
   readonly maintenanceByQuality?: boolean;
+  readonly useEraMods?: boolean;
   readonly gentleMaintenanceDamage?: boolean;
   readonly logMaintenance?: boolean;
   readonly qualityNamesReversed?: boolean;

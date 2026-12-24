@@ -129,6 +129,12 @@ export const SUPPLY_OPTIONS = byKey([
     'Less Damage From Failed Checks',
     'A badly failed maintenance check damages only units of quality A, the worst.',
   ),
+  // 180.
+  toggle(
+    'useEraMods',
+    'Use Era Modifiers',
+    "The faction's number for the era is added to maintenance checks, and a House Command that is not Capellan uses the one Davion, Kurita, Marik and Steiner share.",
+  ),
   // 115 and 107.
   toggle(
     'logMaintenance',
