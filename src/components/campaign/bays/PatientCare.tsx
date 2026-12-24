@@ -149,7 +149,7 @@ export function PatientCare({
         </ul>
       )}
       {alive && (recovering || lasting(patient)) && (
-        <div className="space-y-1">
+        <div className="max-w-md space-y-1">
           <Select
             variant="compact"
             label="Doctor"

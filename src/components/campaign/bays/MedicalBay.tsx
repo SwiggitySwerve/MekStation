@@ -45,6 +45,7 @@ function MedicalBayRow({ item, care }: MedicalBayRowProps): React.ReactElement {
   return (
     <CampaignRow
       data-testid={`medical-bay-row-${item.pilotId}`}
+      className="sm:items-start"
       title={item.pilotName}
       facts={
         <CampaignFact
