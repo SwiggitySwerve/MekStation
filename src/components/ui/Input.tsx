@@ -9,7 +9,7 @@ type InputVariant = 'default' | 'large' | 'compact';
 interface FieldTexts {
   label?: string;
   /** One line: under the label, or under a `compact` field. */
-  description?: string;
+  description?: React.ReactNode;
   error?: string;
 }
 
@@ -19,6 +19,10 @@ const accentFocusClasses: Record<InputAccent, string> = {
   emerald: 'focus:border-emerald-500',
   violet: 'focus:border-violet-500',
 };
+
+/** A wrong value stays red while its field has the focus. */
+const errorClasses =
+  '!border-red-500 focus:!shadow-[0_0_0_3px_rgb(239_68_68/0.3)]';
 
 /** `compact` is for dense editors and as high as a button. */
 const variantClasses: Record<InputVariant, string> = {
@@ -124,7 +128,7 @@ export function Input({
         // The frame is drawn around both, so a field with a unit is as wide
         // and as high as one without.
         <div
-          className={`${controlClasses} focus-within:border-accent flex items-center rounded ${error ? 'border-red-500' : ''}`}
+          className={`${controlClasses} focus-within:border-accent flex items-center rounded ${error ? errorClasses : ''}`}
         >
           <input
             {...ids.control}
@@ -138,7 +142,7 @@ export function Input({
       ) : (
         <input
           {...ids.control}
-          className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+          className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? errorClasses : ''} ${className}`}
           {...props}
         />
       )}
@@ -176,7 +180,7 @@ export function Select({
     <Field texts={texts} ids={ids} compact={variant === 'compact'}>
       <select
         {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate pr-9 ${error ? 'border-red-500' : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate pr-9 ${error ? errorClasses : ''} ${className}`}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}
@@ -216,7 +220,7 @@ export function Textarea({
     <Field texts={texts} ids={ids} compact={false}>
       <textarea
         {...ids.control}
-        className={`${controlClasses} ${variantClasses.default} resize-none ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses.default} resize-none ${accentFocusClasses[accent]} ${error ? errorClasses : ''} ${className}`}
         {...props}
       />
     </Field>

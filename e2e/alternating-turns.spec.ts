@@ -159,7 +159,7 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await startInteractiveQuickSkirmish(page, undefined, 987);
-  await expect(advance(page)).toContainText('Roll initiative');
+  await expect(advance(page)).toContainText('Roll Initiative');
   await advance(page).click();
   const order = page.getByRole('region', { name: 'Initiative order' });
   await expect(order).toContainText('You won initiative');
@@ -246,7 +246,7 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
   await advance(page).click();
   await expect(advance(page)).toContainText('End turn');
   await advance(page).click();
-  await expect(advance(page)).toContainText('Roll initiative');
+  await expect(advance(page)).toContainText('Roll Initiative');
   expect(await readTurn(page)).toMatchObject({ turn: 2, rolls: 0, choices: 0 });
   await advance(page).click();
   await expect.poll(async () => (await readTurn(page)).rolls).toBe(1);

@@ -22,7 +22,7 @@ One sentence before any change: who opens it, what they want, and the one next s
 - Three buttons side by side at most; rare actions go into a menu.
 - A label never looks like a button. A control that switches shows its own state, without a second label beside it.
 
-**Order.** Every page starts the same way: Back link, title, one line about it, then the next step. The title is a name, never an id. What people need most is largest. What belongs together stands together under one label, and nothing stands loose between two boxes. A full-screen map is the exception: the map comes first, its title is for screen readers, and the way back is in the controls. The customizer with a unit open is the other: the unit's name in the header tab is the title.
+**Order.** Every page starts the same way: Back link, title, one line about it, then the next step. The title is a name, never an id. What people need most is largest. What belongs together stands together under one label, and nothing stands loose between two boxes. A full-screen map is the exception: the map comes first, its title is for screen readers or is the round and phase in the map's own controls, and the way back is in the controls. The customizer with a unit open is the other: the unit's name in the header tab is the title.
 
 **Same thing, same look.** Two of a kind (two seats, two forces) have the same shape, height and order of actions, also when one is empty.
 

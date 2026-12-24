@@ -8,11 +8,7 @@ import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/P
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
-import type {
-  IIntent,
-  ILobbyUpdated,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
@@ -42,6 +38,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
+import { lobbyUpdate } from './lobbyUpdate';
 import { markMatchCompleted } from './matchCompletion';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
@@ -328,15 +325,11 @@ export async function handleLobbyIntent(
     await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
   }
 
-  const update: ILobbyUpdated = {
-    kind: 'LobbyUpdated',
-    intentId: envelope.intentId,
-    matchId: ctx.matchId,
-    ts: nowIso(),
-    seats: [...(result.meta.seats ?? [])],
-    status: result.meta.status,
-    hostPlayerId: result.meta.hostPlayerId,
-  };
+  const update = lobbyUpdate(
+    result.meta,
+    ctx.session.getSession(),
+    envelope.intentId,
+  );
   ctx.broadcast(update);
   out.push(update);
   ctx.maybeResume();

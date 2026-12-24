@@ -326,11 +326,11 @@ const routeProofs: readonly RouteProof[] = [
       {
         label: 'vault identity recovery link',
         role: 'link',
-        name: /Set up vault identity/i,
+        name: /Set up your identity/i,
       },
       {
         label: 'password input',
-        selector: 'input[placeholder="Vault password"]',
+        selector: 'input[type="password"]',
       },
       { label: 'create match heading', role: 'heading', name: /Create match/i },
       { label: 'join match heading', role: 'heading', name: /Join match/i },

@@ -164,6 +164,7 @@ import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
 import { updateMatchSeats } from './lobby/seatUpdate';
+import { lobbyUpdate } from './lobbyUpdate';
 import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
@@ -1138,14 +1139,7 @@ export class ServerMatchHost {
       if (removal.kind === 'applied') {
         // Keep delivery cursors/acks by viewer identity: a later authenticated
         // re-registration resumes the same stream (including after restart).
-        this.broadcast({
-          kind: 'LobbyUpdated',
-          matchId: this.matchId,
-          ts: nowIso(),
-          seats: [...(removal.meta.seats ?? [])],
-          status: removal.meta.status,
-          hostPlayerId: removal.meta.hostPlayerId,
-        });
+        this.broadcast(lobbyUpdate(removal.meta, this.session.getSession()));
       }
       return;
     }

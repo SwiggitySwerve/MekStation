@@ -231,9 +231,7 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
         waitUntil: 'domcontentloaded',
       },
     );
-    await spectatorPage
-      .getByPlaceholder('Vault password')
-      .fill(SPECTATOR_PASSWORD);
+    await spectatorPage.getByLabel('Vault Password').fill(SPECTATOR_PASSWORD);
     const { token: spectatorToken } = await captureAuthToken(
       spectatorPage,
       () => spectatorPage.getByRole('button', { name: 'Watch match' }).click(),

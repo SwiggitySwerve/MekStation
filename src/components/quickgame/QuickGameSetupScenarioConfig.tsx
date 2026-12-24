@@ -7,7 +7,11 @@ import type {
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Card, Select } from '@/components/ui';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import {
+  BATTLE_SETUP_RULES,
+  isSetupRuleOn,
+  withSetupRule,
+} from '@/constants/scenario/battleSetupRules';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
@@ -281,18 +285,16 @@ function BattleRulesControl({
   const chosen = config?.optionalRules ?? [];
   return (
     <>
-      {BATTLE_SETUP_RULES.map(({ id, label, description }) => (
+      {BATTLE_SETUP_RULES.map((rule) => (
         <RuleSwitch
-          key={id}
-          id={`quick-game-${id}`}
-          label={label}
-          description={description}
-          checked={chosen.includes(id)}
+          key={rule.id}
+          id={`quick-game-${rule.id}`}
+          label={rule.label}
+          description={rule.description}
+          checked={isSetupRuleOn(rule, chosen)}
           onChange={(checked) =>
             setScenarioConfig({
-              optionalRules: checked
-                ? [...chosen, id]
-                : chosen.filter((rule) => rule !== id),
+              optionalRules: withSetupRule(rule, checked, chosen),
             })
           }
         />

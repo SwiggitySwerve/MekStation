@@ -152,7 +152,7 @@ export const P2_VAULT_PASSWORD = 'ResilienceP2-123!';
  * invite; a stranger on the lobby URL gets 404 and no matchId fallback.
  *
  * Spectate keeps the token in React state only. Reload shows
- * "Unlock vault to spectate". Re-minting this vault opens a new
+ * "Watch Match". Re-minting this vault opens a new
  * socket; SessionJoin without a deliveryCursor starts at 0
  * (ServerMatchHost.handleSessionJoin). Replay stamps reuse issued
  * rows and assign the isolationResume tail (admit() is live-only),
@@ -165,9 +165,9 @@ export async function recoverSpectatorAfterIsolation(
   await captureAuthToken(page, async () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(
-      page.getByRole('heading', { name: 'Unlock vault to spectate' }),
+      page.getByRole('heading', { name: 'Watch Match' }),
     ).toBeVisible({ timeout: 30_000 });
-    await page.getByPlaceholder('Vault password').fill(vaultPassword);
+    await page.getByLabel('Vault Password').fill(vaultPassword);
     await page.getByRole('button', { name: 'Watch match' }).click();
   });
   await expect(page.getByTestId('networked-game-surface')).toBeVisible({
@@ -212,7 +212,7 @@ export async function launchThreeViewersToMovement(input: {
   const spectator = await seedIdentity(request, 'Resilience P2', p2Password);
   const { token: p2Token } = await captureAuthToken(p2Page, async () => {
     await p2Page.goto(`/multiplayer/spectate/${launched.match.matchId}`);
-    await p2Page.getByPlaceholder('Vault password').fill(p2Password);
+    await p2Page.getByLabel('Vault Password').fill(p2Password);
     await p2Page.getByRole('button', { name: 'Watch match' }).click();
   });
   await expect(p2Page.getByTestId('networked-game-surface')).toBeVisible({

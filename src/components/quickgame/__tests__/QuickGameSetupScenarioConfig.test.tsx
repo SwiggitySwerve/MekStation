@@ -147,10 +147,11 @@ it('plays a Quick Game without quirks when the player says so', () => {
   render(<ScenarioConfigStep />);
   const rules = () =>
     useQuickGameStore.getState().game?.scenarioConfig.optionalRules ?? [];
-  const toggle = screen.getByRole('switch', { name: 'Play Without Quirks' });
+  const toggle = screen.getByRole('switch', { name: 'Use Design Quirks' });
 
-  expect(toggle).not.toBeChecked();
+  expect(toggle).toBeChecked();
   fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
   expect(rules()).toEqual(['quirks_off']);
   fireEvent.click(toggle);
   expect(rules()).toEqual([]);

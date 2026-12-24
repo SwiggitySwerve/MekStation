@@ -305,7 +305,13 @@
   gap: 6px;
   min-width: 0;
 }
-.row > [data-map-fit-inset] {
+.heading {
+  display: flex;
+  min-width: 0;
+  max-width: calc(100% - 100px);
+}
+.row > [data-map-fit-inset],
+.heading > [data-map-fit-inset] {
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -636,7 +642,7 @@ section.panel[data-battle-panel='orders'] {
   justify-content: center;
 }
 .controls .row .status {
-  max-width: min(144px, 100% - 100px);
+  max-width: 176px;
   min-height: 44px;
   border: 0;
   border-radius: 22px;
@@ -648,9 +654,16 @@ section.panel[data-battle-panel='orders'] {
 }
 .controls .status small {
   color: var(--tactical-text);
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1.2;
 }
 .controls .status strong {
   font-size: 12px;
+}
+/* Round and phase share the first line; the goal has the second. */
+.controls .status :is([data-testid='turn-number'], strong) {
+  display: inline;
 }
 /* The amber count says units still owe an action. It takes no width, so the
    phase pill and the panel under it stay centered. */
@@ -683,8 +696,26 @@ section.panel[data-battle-panel='orders'] {
   color: var(--tactical-warning);
   font-size: 14px;
 }
-@media (max-width: 339px) {
+/* The pill stays centred, so on a narrow phone it leaves room for the count
+   between itself and the menu button. */
+@media (max-width: 379px) {
+  .controls .row .status {
+    max-width: calc(100cqw - 204px);
+    padding-inline: 10px;
+  }
   .pending span {
+    display: none;
+  }
+}
+@media (max-width: 339px) {
+  .controls .row .status {
+    max-width: calc(100cqw - 196px);
+    padding-inline: 8px;
+  }
+  .controls .status :is(small, strong) {
+    font-size: 11px;
+  }
+  .controls .status svg {
     display: none;
   }
 }
@@ -796,7 +827,7 @@ section.panel[data-battle-panel='orders'] {
   transform: translateY(-1px) rotate(135deg);
 }
 .controls .unitFocus strong {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
 }
 .controls .unitFocus svg {
   color: var(--tactical-allied);
@@ -1402,7 +1433,7 @@ section.panel .teamList svg {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
 .battle[data-testid='desktop-battle'] .controls .row .status {
-  max-width: min(15rem, 100% - 120px);
+  max-width: 15rem;
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

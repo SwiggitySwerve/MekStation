@@ -97,7 +97,7 @@ function ForceDisplay({
 // Modifier Display
 // =============================================================================
 
-/** The optional rules this game is played with, by name. */
+/** The optional rules the player changed, by name. */
 function chosenRules(
   { scenarioConfig }: IQuickGameInstance,
   turnLimit: number,
@@ -106,7 +106,9 @@ function chosenRules(
     ({ id }) =>
       scenarioConfig.optionalRules?.includes(id) &&
       (id !== TURN_LIMIT_BY_DAMAGE || turnLimit > 0),
-  ).map(({ label }) => label);
+  ).map(({ label, listedWhenOff }) =>
+    listedWhenOff ? `${label}: Off` : label,
+  );
 }
 
 /**

@@ -94,7 +94,7 @@ describe('the Cripple victory condition', () => {
   it('is not judged in a battle recorded before it worked', () => {
     const state = change(opened('cripple:50'), ['opponent-4'], CRIPPLED);
     expect(evaluateObjectiveOutcome(state)).toBeNull();
-    expect(battleGoal(state, 15).label).toBe('Destroy All · 15 Turns');
+    expect(battleGoal(state, 15).label).toBe('Destroy All · 15\u00a0Turns');
   });
 
   it.each([

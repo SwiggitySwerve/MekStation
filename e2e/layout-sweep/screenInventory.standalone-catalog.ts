@@ -229,27 +229,20 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
       affordance({
         label: 'vault identity recovery link',
         role: 'link',
-        name: /Set up vault identity/i,
+        name: /Set up your identity/i,
       }),
     ],
     overlapTargets: [
       affordance({
         label: 'vault identity recovery link',
         role: 'link',
-        name: /Set up vault identity/i,
+        name: /Set up your identity/i,
       }),
       affordance({
         label: 'password input',
-        selector: 'input[placeholder="Vault password"]',
+        selector: 'input[type="password"]',
       }),
     ],
-    quarantine: quarantineAllViewports(
-      'clickable',
-      'The "Set up vault identity" link (src/pages/multiplayer/index.tsx, fixed `px-3 py-1.5` padding with ' +
-        'no responsive size classes) renders at ~30px tall -- 2px under the 32px touch-target floor -- at ' +
-        'every sweep viewport. Pre-existing; first surfaced by this sweep.',
-      "Bump the vault-identity recovery link's vertical padding by ~2px so it clears the 32px floor.",
-    ),
   },
   {
     id: 'event-timeline',
