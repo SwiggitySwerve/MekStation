@@ -1,6 +1,7 @@
 /** The campaign's options: what the game charges, awards and checks. */
 import React, { useState } from 'react';
 
+import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { CampaignOptionValue } from '@/types/campaign/options/workingOptions';
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
@@ -16,7 +17,9 @@ import {
 import {
   changeCampaignOption,
   optionChangeRefusal,
+  resetCampaignOptions,
 } from '@/stores/campaign/campaignOptionActions';
+import { changePriceCell } from '@/stores/campaign/priceGroupActions';
 
 const OPTIONS_LOADING = {
   title: 'Campaign Options',
@@ -32,18 +35,20 @@ export default function CampaignOptionsPage(): React.ReactElement {
   if (pendingPage) return pendingPage;
 
   const campaign = getLoadedCampaign(shell);
-  const handleChange = (fieldId: string, value: CampaignOptionValue): void => {
-    const result = changeCampaignOption(fieldId, value);
+  const report = (result: ICommandActionResult): void =>
     setActionError(
       result.applied ? null : (result.reason ?? 'The option was not changed.'),
     );
-  };
+  const handleChange = (fieldId: string, value: CampaignOptionValue): void =>
+    report(changeCampaignOption(fieldId, value));
   const feedback = renderCampaignCommandFeedback({
     actionError,
     campaignId: campaign.id,
     loadStatus,
     onClearActionError: () => setActionError(null),
   });
+  // A refused change is told above the options; a failed load replaces them.
+  const loaded = !feedback || actionError !== null;
 
   return (
     <CampaignPageFrameFromShell
@@ -55,14 +60,19 @@ export default function CampaignOptionsPage(): React.ReactElement {
         currentPage: 'options',
       }}
     >
-      {feedback ?? (
+      {feedback}
+      {loaded && (
         <CampaignOptionsPanel
           options={campaign.options}
           lockedReason={optionChangeRefusal(campaign)}
           onChange={handleChange}
+          onChangeCell={(group, tech, cell) =>
+            report(changePriceCell(group, tech, cell))
+          }
+          onReset={(ids) => report(resetCampaignOptions(ids))}
         />
       )}
-      {!feedback && <CampaignPresetFileControls />}
+      {loaded && <CampaignPresetFileControls />}
     </CampaignPageFrameFromShell>
   );
 }

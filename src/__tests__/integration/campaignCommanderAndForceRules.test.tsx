@@ -360,13 +360,13 @@ describe('the options page', () => {
       'Enforce Formation Rules',
     ])
       expect(screen.getByLabelText(label)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Commander Never Leaves')).toBeNull();
-    expect(screen.queryByLabelText('Kill Awards')).toBeNull();
+    expect(screen.getByLabelText('Commander Never Leaves')).toBeDisabled();
+    expect(screen.getByLabelText('Kill Awards')).toBeDisabled();
     act(() => {
       changeCampaignOption('useTurnover', true);
       changeCampaignOption('automaticAwards', true);
     });
-    expect(screen.getByLabelText('Commander Never Leaves')).toBeInTheDocument();
+    expect(screen.getByLabelText('Commander Never Leaves')).toBeEnabled();
     expect(
       shown().filter((field) => field.id.startsWith('autoAwardConfig-')),
     ).toHaveLength(11);

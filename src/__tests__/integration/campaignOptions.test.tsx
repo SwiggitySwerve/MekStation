@@ -196,14 +196,19 @@ describe('the page', () => {
     );
   }
 
-  it('shows an option only while it does something', () => {
+  it('leaves an option off while it does nothing, and says what it needs', () => {
     render(<Page />);
-    expect(screen.queryByLabelText('Tax Rate (%)')).toBeNull();
+    const rate = screen.getByLabelText('Tax Rate (%)');
+    expect(rate).toBeDisabled();
+    expect(rate).toHaveAccessibleDescription(
+      /Turn on Salaries By Role and Taxes first\./,
+    );
     expect(screen.queryByText(/Track Ammunition/i)).toBeNull();
     fireEvent.click(screen.getByLabelText('Salaries By Role'));
-    expect(screen.getByLabelText('Tax Rate (%)')).toHaveValue(10);
+    expect(rate).toBeEnabled();
+    expect(rate).toHaveValue(10);
     fireEvent.click(screen.getByLabelText('Taxes'));
-    expect(screen.queryByLabelText('Tax Rate (%)')).toBeNull();
+    expect(rate).toBeDisabled();
     expect(live().options).toMatchObject({
       useRoleBasedSalaries: true,
       useTaxes: false,
