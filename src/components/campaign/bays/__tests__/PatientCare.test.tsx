@@ -85,11 +85,11 @@ describe('patient care', () => {
       changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE);
     });
     rerender(<PatientCare pilotId="Ann" />);
-    expect(screen.getByText('Body 7')).toBeVisible();
+    expect(screen.getByText(/^Body 7\b/)).toBeVisible();
     expect(screen.getByLabelText('Doctor')).toHaveTextContent(
       'Bo (Surgery 6+)',
     );
-    expect(screen.getByText(/7 days to the deciding roll/)).toBeVisible();
+    expect(screen.getByText(/the last roll is in 7 days/)).toBeVisible();
   });
 
   it('shows who treats a patient and lets the player choose another doctor', () => {

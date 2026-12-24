@@ -35,9 +35,15 @@ function injuryState(injury: IInjury, system?: MedicalSystem): string {
   if (injury.hasProsthetic) return 'permanent, an implant makes up for it';
   if (injury.permanent) return 'permanent';
   const days = `${injury.daysToHeal} ${injury.daysToHeal === 1 ? 'day' : 'days'}`;
-  if (system === MedicalSystem.ALTERNATE) return `${days} to the deciding roll`;
+  if (system === MedicalSystem.ALTERNATE) return `the last roll is in ${days}`;
   if (system !== MedicalSystem.ADVANCED) return `${days} of rest`;
   return `${days} to heal, ${injury.treated ? 'treated' : 'not yet treated'}`;
+}
+
+/** "Torn Muscle (back)"; a type that names its place does not repeat it. */
+function injuryName({ type, location }: IInjury): string {
+  const place = location.toLowerCase();
+  return type.toLowerCase().includes(place) ? type : `${type} (${place})`;
 }
 
 const lasting = (entry: ICampaignRosterEntry) =>
@@ -87,7 +93,8 @@ export function PatientCare({
     <div className="mt-3 space-y-3" data-testid={`patient-care-${pilotId}`}>
       {alternate && (
         <p className="text-text-theme-secondary text-sm">
-          Body {bodyScore(patient, campaign.options)}
+          Body {bodyScore(patient, campaign.options)}, used for the rolls when
+          no doctor treats them.
         </p>
       )}
       {!!patient.injuries?.length && (
@@ -100,8 +107,7 @@ export function PatientCare({
                 className="text-text-theme-primary flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
               >
                 <span>
-                  {injury.type} ({injury.location.toLowerCase()}):{' '}
-                  {injuryState(injury, system)}
+                  {injuryName(injury)}: {injuryState(injury, system)}
                 </span>
                 {alive && injury.permanent && !injury.hasProsthetic && (
                   <Button

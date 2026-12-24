@@ -6,11 +6,12 @@
  * check.
  */
 
+import Link from 'next/link';
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Button, Notice } from '@/components/ui';
+import { Button, buttonClasses, Notice } from '@/components/ui';
 import {
   hasCrewTrade,
   otherUnitsNote,
@@ -18,6 +19,7 @@ import {
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { crewSeats, seatCount } from '@/lib/campaign/personnel/vehicleCrew';
+import { pilotAssignmentHref } from '@/lib/campaign/readiness/selectUnitReadiness';
 import {
   assignCampaignPilot,
   unassignCampaignPilot,
@@ -41,6 +43,10 @@ export function CrewAssignmentPanel({
     useCampaignStore(),
     (state) => state.campaign?.unitMaxStates,
   );
+  const campaignId = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.id,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const pilot = useCampaignRosterStore((state) =>
@@ -48,6 +54,13 @@ export function CrewAssignmentPanel({
   );
   const current = units.find((unit) => crewOf(unit).includes(pilotId));
   const currentSeats = current && seatCount(current, limits?.[current.unitId]);
+  const crewHref =
+    currentSeats && campaignId
+      ? pilotAssignmentHref(
+          `/gameplay/campaigns/${encodeURIComponent(campaignId)}`,
+          current.unitId,
+        )
+      : undefined;
   const survivor =
     current !== undefined &&
     pilot !== undefined &&
@@ -95,6 +108,15 @@ export function CrewAssignmentPanel({
           >
             Unassign
           </Button>
+          {crewHref && (
+            <Link
+              prefetch={false}
+              href={crewHref}
+              className={`${buttonClasses()} ml-2`}
+            >
+              Manage Crew
+            </Link>
+          )}
         </div>
       ) : (
         <p className="text-text-theme-secondary text-sm">Unassigned</p>

@@ -129,6 +129,7 @@ export function ServicePanel({
       )}
       <Notice>{error}</Notice>
       <StatList className="space-y-1">
+        {onLeave && <StatRow mono={false} label="Duty" value="On Leave" />}
         <StatRow
           mono={false}
           label="Officer"
@@ -235,13 +236,16 @@ export function ServicePanel({
       {training && !guest && (
         <Button
           disabled={entry.xp < training.cost}
+          aria-describedby={
+            entry.xp < training.cost ? 'training-missing-xp' : undefined
+          }
           onClick={() => setError(trainStaff(pilotId).reason ?? null)}
         >
           Train to {levelLabel(training.level)} ({training.cost} XP)
         </Button>
       )}
       {training && !guest && entry.xp < training.cost && (
-        <p className="text-text-theme-secondary mt-2">
+        <p id="training-missing-xp" className="text-text-theme-secondary mt-2">
           Need {training.cost - entry.xp} more XP.
         </p>
       )}

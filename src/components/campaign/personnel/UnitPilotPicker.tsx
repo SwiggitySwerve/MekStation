@@ -22,6 +22,13 @@ import {
 } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+const GroupHeading = ({ children }: { readonly children: string }) => (
+  <p className="text-text-theme-primary pt-1 text-sm font-semibold">
+    {children}
+  </p>
+);
 
 export function UnitPilotPicker({
   unitId,
@@ -34,6 +41,8 @@ export function UnitPilotPicker({
     (state) => state.campaign?.unitMaxStates?.[unitId],
   );
   const trade = limits?.crewRole;
+  const driver =
+    trade === CampaignPersonnelRole.VEHICLE_CREW_VTOL ? 'Pilot' : 'Driver';
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
@@ -75,18 +84,21 @@ export function UnitPilotPicker({
                 <p className="text-text-theme-secondary text-sm">
                   {seatCount(unit, limits)}
                 </p>
+                {crew.length > 0 && <GroupHeading>Aboard</GroupHeading>}
                 <ul className="space-y-2" data-testid="unit-crew">
                   {crew.map((member) => (
                     <CampaignRow
                       key={member.pilotId}
                       title={member.pilotName}
                       facts={
-                        member.pilotId === unit.pilotId && <span>Driver</span>
+                        <span>
+                          {member.pilotId === unit.pilotId ? driver : 'Crew'}
+                        </span>
                       }
                       actions={
                         <Button
                           variant="secondary"
-                          aria-label={`Take Out ${member.pilotName}`}
+                          aria-label={`Unassign ${member.pilotName}`}
                           onClick={() =>
                             setError(
                               unassignCampaignPilot(member.pilotId).reason ??
@@ -94,18 +106,21 @@ export function UnitPilotPicker({
                             )
                           }
                         >
-                          Take Out
+                          Unassign
                         </Button>
                       }
                     />
                   ))}
                 </ul>
+                {crew.length < seats && (
+                  <GroupHeading>Free to Join</GroupHeading>
+                )}
               </>
             )}
             {crew.length >= seats ? null : free.length === 0 ? (
               <p className="text-text-theme-secondary text-sm">
                 {seats > 1
-                  ? 'Nobody fit with this trade is free.'
+                  ? `No fit ${trade} is free. Hire one, or unassign one from another unit.`
                   : 'No fit pilot is free. Select a pilot below and unassign them from their unit first.'}
               </p>
             ) : (

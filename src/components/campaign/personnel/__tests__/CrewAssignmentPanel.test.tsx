@@ -235,7 +235,7 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
 
   render(<UnitPilotPicker unitId="tank" />);
   expect(screen.getByTestId('unit-crew')).toHaveTextContent(/ann.*Driver.*bo/);
-  fireEvent.click(screen.getByRole('button', { name: 'Take Out ann' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Unassign ann' }));
   expect(roster().units[0]).toEqual(expect.objectContaining({ pilotId: 'bo' }));
   expect(roster().units[0]).not.toHaveProperty('crewIds');
 

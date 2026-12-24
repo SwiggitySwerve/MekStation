@@ -95,7 +95,8 @@ function repairDetailHref(
   return `${baseCampaignHref}/repair-bay?unit=${encodeURIComponent(unitId)}`;
 }
 
-function pilotAssignmentHref(
+/** Opens the Personnel page with this unit's seats on top. */
+export function pilotAssignmentHref(
   baseCampaignHref: string | undefined,
   unitId: string,
 ): string | undefined {

@@ -73,13 +73,16 @@ function Leadership({
       {training && (
         <Button
           disabled={busy || (!pilot && !loaded) || xp < training.cost}
+          aria-describedby={
+            xp < training.cost ? 'leadership-missing-xp' : undefined
+          }
           onClick={() => void raise()}
         >
           Raise Leadership to {training.level} ({training.cost} XP)
         </Button>
       )}
       {training && xp < training.cost && (
-        <p className="text-text-theme-secondary">
+        <p id="leadership-missing-xp" className="text-text-theme-secondary">
           Need {training.cost - xp} more XP.
         </p>
       )}
