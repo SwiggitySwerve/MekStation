@@ -105,6 +105,12 @@ function assertNotContains(results, artifact, id, text, needle, detail) {
   addResult(results, artifact, id, !text.includes(needle), detail);
 }
 
+// The compiler decides the quote style, so both count, with or without `node:`.
+function assertNoRequire(results, artifact, id, text, moduleName, detail) {
+  const call = new RegExp(`require\\(\\s*["'](?:node:)?${moduleName}["']`);
+  addResult(results, artifact, id, !call.test(text), detail);
+}
+
 function assertFileExists(results, artifact, id, filePath, detail) {
   addResult(results, artifact, id, fs.existsSync(filePath), detail);
 }
@@ -268,20 +274,20 @@ function validateAsarArtifact(appAsarPath) {
     'delete nodeWindow.Buffer',
     'Preload removes window.Buffer.',
   );
-  assertNotContains(
+  assertNoRequire(
     results,
     artifact,
     'preload:no-fs-import',
     preload,
-    "require('fs')",
+    'fs',
     'Preload bundle does not import fs directly.',
   );
-  assertNotContains(
+  assertNoRequire(
     results,
     artifact,
     'preload:no-child-process-import',
     preload,
-    "require('child_process')",
+    'child_process',
     'Preload bundle does not import child_process directly.',
   );
 
