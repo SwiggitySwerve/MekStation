@@ -34,6 +34,10 @@ export interface CoopParticipationPickerProps {
    * mission cannot launch.
    */
   readonly otherPlayerChoice?: CoopParticipationChoice;
+  /** False when there is no force to deploy with. */
+  readonly canDeploy?: boolean;
+  /** What belongs to the choice, such as which force. */
+  readonly children?: React.ReactNode;
   /** Optional class override. */
   readonly className?: string;
 }
@@ -75,6 +79,8 @@ export function CoopParticipationPicker({
   value,
   onChange,
   otherPlayerChoice,
+  canDeploy = true,
+  children,
   className = '',
 }: CoopParticipationPickerProps): React.ReactElement {
   // A launch is blocked when BOTH players chose `command-hq` — there is
@@ -94,17 +100,19 @@ export function CoopParticipationPicker({
       <div className="space-y-2">
         {OPTIONS.map((option) => {
           const selected = option.choice === value;
+          const disabled = option.choice === 'deploy' && !canDeploy;
           return (
             <button
               key={option.choice}
               type="button"
               data-testid={`participation-${option.choice}`}
               aria-pressed={selected}
+              disabled={disabled}
               onClick={() => onChange(option.choice)}
               className={
                 selected
                   ? 'w-full rounded-lg border border-sky-500/60 bg-sky-600/20 p-3 text-left'
-                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme w-full rounded-lg border p-3 text-left'
+                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme w-full rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
               }
             >
               <div
@@ -123,6 +131,8 @@ export function CoopParticipationPicker({
           );
         })}
       </div>
+
+      {children && <div className="mt-3">{children}</div>}
 
       {wouldBlockLaunch && (
         <p

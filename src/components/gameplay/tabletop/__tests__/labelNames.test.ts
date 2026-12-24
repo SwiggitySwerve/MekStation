@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/tactical-map-interface/spec.md
- */
 import { GameSide } from '@/types/gameplay';
 
 import { deriveLabelNames, shortDisplayName } from '../labelNames';

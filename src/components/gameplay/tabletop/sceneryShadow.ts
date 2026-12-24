@@ -1,7 +1,5 @@
 /**
  * Short directional ground shadows for boxy scenery props.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 

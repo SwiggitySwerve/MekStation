@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/tactical-map-interface/spec.md
- */
 import { render } from '@testing-library/react';
 import React from 'react';
 
@@ -113,7 +110,6 @@ function draw(
 describe('tabletop tags keep off compact movement cost chips', () => {
   const unit = mech({});
 
-  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
   it.each([0.32, 0.75, 1.6])(
     'protects a route annotation even with no individual cost chips at scale %p',
     (scale) => {
@@ -237,7 +233,6 @@ describe('tabletop tags keep off compact movement cost chips', () => {
   });
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it.each([GameSide.Player, GameSide.Opponent])(
   'uses the direction mark when every plate would be under a firing rail for %s',
   (side) => {
@@ -275,7 +270,6 @@ it.each([GameSide.Player, GameSide.Opponent])(
 describe('movementChipKeepouts', () => {
   const screen = (hex: IHexCoordinate) => ({ x: hex.q * 100, y: hex.r * 50 });
 
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it.each([0, 1, 2, 3, 4, 5] as const)(
     'protects the tap centre as well as the displaced cost behind a unit at heading %i',
     (rotationStep) => {
@@ -306,7 +300,6 @@ describe('movementChipKeepouts', () => {
     },
   );
 
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it('also reserves outer reachable cells when a focused name has to move beyond nearby slots', () => {
     const far = { q: 4, r: 0 };
     const layer = lookupOf([

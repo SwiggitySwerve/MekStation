@@ -5,8 +5,6 @@
  * contract: a radius-14 board (631 playable hexes) with every hex described,
  * several elevation levels, woods and buildings, and 24 distinct, visible
  * miniatures. Nothing here measures time, memory or node counts.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 

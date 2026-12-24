@@ -36,7 +36,8 @@ const sharedRoots = [...locateAll(__dirname, 'src'), 'scripts'].map(
 const sharedModuleNameMapper = {
   '^@/(.*)$': SOURCE_ROOTS.map((root) => `<rootDir>/${root}/$1`),
   // Handle CSS imports (with CSS modules)
-  '^.+\\.module\\.(css|sass|scss)$': 'identity-obj-proxy',
+  '^.+\\.module\\.(css|sass|scss)$':
+    '<rootDir>/config/jest/css-module-proxy.js',
 };
 
 const sharedTransform = {
@@ -55,7 +56,7 @@ const sharedTransform = {
 
 const sharedTransformIgnorePatterns = [
   // ESM-only deps that Jest can't parse without transform
-  'node_modules/(?!(react-dnd|dnd-core|@react-dnd|react-dnd-html5-backend|react-window)/)',
+  'node_modules/(?!react-window/)',
 ];
 
 const sharedTestPathIgnorePatterns = [

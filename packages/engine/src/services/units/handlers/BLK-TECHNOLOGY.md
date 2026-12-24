@@ -22,13 +22,6 @@ precedence.
 
 Pure-source compatibility is deliberate: preserve the historical family rules
 policies, aliases and Level 5 fallback. The pinned format supports Unofficial,
-but correcting existing pure Level 5 imports needs a separate representability
-decision. This change refuses qualified Mixed Unofficial only. It does not
-change catalog conversion, canonical loading, editor Mixed mode, mapper
-admission, capital dispatch or BLK export.
-
-The serialization-format delta in `establish-all-unit-data-parity` is the
-requirements contract. Tests cover exact pinned source bytes, both chassis
-families, all 19 experimental BA inputs, explicit engine overrides, structured
-refusal before API writes and SQLite definition reopen. The external census
-compares complete pure import-result bytes at a fixed clock.
+but existing pure Level 5 imports are not corrected. Only qualified Mixed
+Unofficial is refused. Catalog conversion, canonical loading, editor Mixed mode,
+mapper admission, capital dispatch and BLK export are not affected.

@@ -5,8 +5,6 @@
  * Handles CRUD operations and name uniqueness.
  */
 
-import { v4 as uuidv4 } from 'uuid';
-
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import {
@@ -36,6 +34,7 @@ import {
   UnitErrorCode,
   ICloneNameSuggestion,
 } from '@/types/persistence/UnitPersistence';
+import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
@@ -107,7 +106,7 @@ export class UnitRepository implements IUnitRepository {
   create = (request: ICreateUnitRequest): IUnitOperationResult => {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
-    const id = `custom-${uuidv4()}`;
+    const id = `custom-${generateUUID()}`;
 
     // Check for duplicate name
     if (this.nameExists(request.chassis, request.variant)) {
@@ -159,7 +158,7 @@ export class UnitRepository implements IUnitRepository {
       );
 
       // Create initial version entry
-      const versionId = uuidv4();
+      const versionId = generateUUID();
       const insertVersion = db.prepare(`
         INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes)
         VALUES (?, ?, 1, ?, ?, ?)
@@ -259,7 +258,7 @@ export class UnitRepository implements IUnitRepository {
           `INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes)
            VALUES (?, ?, ?, ?, ?, ?)`,
         ).run(
-          uuidv4(),
+          generateUUID(),
           id,
           newVersion,
           serializedData,

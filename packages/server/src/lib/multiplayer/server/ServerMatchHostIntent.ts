@@ -1,6 +1,9 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type {
   JournalAuthorityRecovery,
   ShadowComparisonRecord,
@@ -585,9 +588,24 @@ async function refuseUnauthorizedCommand(
   }
 }
 
+/** Whether the player owns, or stands in for the owner of, any mission unit. */
+function commandsAnyUnit(
+  meta: Pick<IMatchMeta, 'unitBootstrap'>,
+  session: InteractiveSession,
+  playerId: string,
+): boolean {
+  const owners = readUnitOwners(meta.unitBootstrap);
+  const units = session.getSession().currentState.units;
+  return Array.from(owners.keys()).some(
+    (unitId) => unitCommander(owners, units, unitId) === playerId,
+  );
+}
+
 /**
  * Refuses a unit-scoped command whose actor unit sits on a side the
- * caller does not hold, and a concession for a side they do not play on.
+ * caller does not hold, a concession for a side they do not play on, and
+ * in a co-op mission a concession or phase advance from a caller who
+ * commands no unit.
  *
  * Force-scope authorization cannot catch this and never could: a Move
  * names `unitId`, not `forceId`, so `commandRequestFromIntent` builds an
@@ -621,6 +639,29 @@ async function refuseForeignUnitCommand(
   viewer: IAuthorizedViewer,
 ): Promise<readonly IServerMessage[] | null> {
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
+
+  // A GM watching from Command HQ is a member of the mission, not a player
+  // in it: ending a phase or the battle takes a unit of their own or one
+  // they stand in for.
+  if (
+    envelope.intent.kind === 'AdvancePhase' ||
+    envelope.intent.kind === 'Concede'
+  ) {
+    const meta = await ctx.store.getMatchMeta(ctx.matchId);
+    if (
+      meta.coopMission &&
+      !commandsAnyUnit(meta, ctx.session, verifiedPrincipalId)
+    )
+      return rejectCommand(
+        ctx,
+        envelope,
+        viewer,
+        'INVALID_INTENT',
+        envelope.intent.kind === 'Concede'
+          ? 'side-not-played'
+          : 'no-unit-commanded',
+      );
+  }
 
   if (envelope.intent.kind === 'Concede') {
     // Conceding for the other side would win the battle. In a co-op campaign

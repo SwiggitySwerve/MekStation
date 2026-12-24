@@ -20,7 +20,10 @@ import type {
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+import type {
+  SerializedCampaign,
+  SerializedCampaignBody,
+} from '@/types/campaign/SerializedCampaign';
 
 import {
   isSourceInstance,
@@ -28,6 +31,7 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
 import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { rehydrateContractMarket } from '@/lib/campaign/persistence/missionSerialization';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
@@ -39,7 +43,7 @@ import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHo
 import { materializeCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { isContract } from '@/types/campaign/Mission';
+import { isContract, type IContract } from '@/types/campaign/Mission';
 
 import type {
   CampaignCommandResult,
@@ -333,6 +337,23 @@ export function readCampaignSourceMarket(
   };
 }
 
+/** The stored standings once this offer is signed; nothing without a clock. */
+function storedStandingsAfterAccept(
+  body: Readonly<Record<string, unknown>>,
+  offer: IContract,
+): Pick<Partial<SerializedCampaignBody>, 'factionStandings'> {
+  const { options, factionStandings } =
+    body as unknown as Partial<SerializedCampaignBody>;
+  const date = storedCampaignDate(body);
+  if (!date || !options) return {};
+  const next = standingsAfterAccept(
+    { factionStandings: factionStandings ?? {}, options },
+    offer,
+    date,
+  );
+  return next === undefined ? {} : { factionStandings: next };
+}
+
 /**
  * The `campaigns` row the source record becomes once the acceptance commits.
  *
@@ -363,6 +384,7 @@ function nextSourceRecordAfterAccept(
   source: ICampaignSourceMarketRead,
   contractId: string,
   acceptedOffer: StoredOffer,
+  offer: IContract,
 ): {
   readonly expectedRowVersion: number;
   readonly version: number;
@@ -389,6 +411,7 @@ function nextSourceRecordAfterAccept(
       ...source.storedMarket,
       offers: source.storedOffers.filter((one) => one.id !== contractId),
     },
+    ...storedStandingsAfterAccept(source.storedBody, offer),
   };
   return {
     expectedRowVersion: source.sourceRowVersion,
@@ -594,6 +617,7 @@ export async function appendDurableAcceptContract(
             source,
             contractId,
             storedOffer,
+            offer,
           ),
         },
         raw: toJournalBatch({

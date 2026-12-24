@@ -1,5 +1,7 @@
 # Battle armor BV source rules
 
+Pins, unless a line says otherwise: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` for every `File.java:line`; MegaMekLab `62bf1936` for `BattleArmorUtil.java` and `PrintBattleArmor.java`.
+
 The native chassis technology controls missile burden and anti-Mek eligibility.
 Mixed equipment on a Clan chassis retains Clan eligibility. The BLK loader uses
 the shared conversion owner `isClanSourceChassis`, also used by BLK engine
@@ -14,8 +16,6 @@ editor state retain their own technology. No eligibility result is cached or
 inferred from equipment technology. BattleArmor.java:953-987,1360-1387 governs
 the shared missile-burden, manipulator, weight and movement guards.
 
-Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
-
 - `BLKFile.java:720-735` assigns Clan tech levels to mixed Clan-chassis sources.
 - `BattleArmor.java:953-984` exempts Clan chassis from loaded missile burden,
   then applies the common manipulator, weight and movement eligibility guards.
@@ -23,10 +23,8 @@ Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
   again in the anti-Mek section; `BVCalculator.java:799-882` owns weapon valuation.
 - `ISBAFiredrakeNeedler.java:61-72` supplies BV 2 and non-missile weapon flags.
 
-The Gray Death Strike Suit (HarJel) has ordinary weapon BV 32 plus anti-Mek BV 2,
-ammo BV 0.48 and speed factor 0.77: offensive BV 26.5496 per trooper. Defense is
-28.2. The existing squad factors yield rounded totals 285, 383 and 493 for sizes
-4, 5 and 6. The source's unimplemented HarJel note creates no additional BV rule.
+A source's unimplemented HarJel note (Gray Death Strike Suit (HarJel)) creates no
+additional BV rule.
 
 ## BLK equipment blocks
 
@@ -37,8 +35,7 @@ The legacy text writer preserves the digits as typed. The validated writer
 and download comparison use the trooper number. Native weapon BV and fallback
 mass retain their own stricter input requirements.
 
-MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `BLKFile.java:1039-1059`
-and `BattleArmor.java:274-276`.
+`BLKFile.java:1039-1059` and `BattleArmor.java:274-276`.
 
 The download reads its own file back before offering it. A weapon on another
 trooper or a lost anti-personnel mount is a difference the player sees first.
@@ -57,7 +54,7 @@ those flags; it needs a location and a positive BV, so editor-built mounts
 without `unitLocation` add no fact and no term.
 
 `battleArmorNativeWeaponBV` in `battleArmorBV.ts` follows
-`BattleArmorBVCalculator.java:133-160` (pin 48fcb2f64) per trooper: Weapons
+`BattleArmorBVCalculator.java:133-160` per trooper: Weapons
 (squad-located, not support, not a claw), Squad Support (non-infantry weapons at
 the trooper or marked support, divided by the shooting strength for support) and
 Anti-Mek (only when `canMakeBAAntiMekAttacks`; squad or own-trooper mounts). A
@@ -89,7 +86,7 @@ than a wrong 0.
 
 `BVCalculator.processOffensiveEquipment` (`BVCalculator.java:978-1039`) asks for
 the value of every misc mount that has none of the flags tested at `:1000-1017`.
-At the pin the BA items carrying one of those flags are the ECM suites (F_ECM),
+The BA items carrying one of those flags are the ECM suites (F_ECM),
 the BA active probes and improved sensors (F_BAP) and `Mine` (F_MINE,
 `MiscType.java:8128-8132`); no other BA item carries any of them. The
 Java probe records each request as `equipment.native.<location>.<internalName>`
@@ -108,19 +105,19 @@ numbered location adds no fact; the facts are independent, so that costs only
 its own term. `battleArmorNativeEquipmentBV` in `battleArmorBV.ts` is the owner of
 the per-trooper values (one entry per location and name, as the probe keys
 overwrite); `bvTrace.ts` formats trooper 1's at squad level and every trooper's
-under `trooper.N.`. Totals, the averaged `offensiveEquipmentBV` and every scalar
-are unchanged for every pinned source (none carries `Mine`).
+under `trooper.N.`. These facts do not change totals or the averaged
+`offensiveEquipmentBV`.
 
 Jump jets, VTOL and UMU gear are `slotless_equipment` entries
 (`BLKFile.java:404,469`) placed at LOC_NONE. The converted catalog already lists
-them with `unitLocation: NONE`, so `BattleArmorUnitHandler` now keeps the block
+them with `unitLocation: NONE`, and `BattleArmorUnitHandler` keeps the block
 the same way, with the editor mapping's squad suit location. The block alone
-decides: 60 pinned Leg-motion suits list `BAJumpJet` and 12 Jump-motion suits
-with 0 jump MP do too. `BLKBattleArmorFile.java:170-190` also adds the movement
+decides: some Leg-motion suits, and Jump-motion suits with 0 jump MP, list
+`BAJumpJet`. `BLKBattleArmorFile.java:170-190` also adds the movement
 item when the file omits it; no pinned source does, so that is not modelled.
 
 The visited-name table lives in `scripts/unit-parity/__tests__/unit-bv-ba-terms.test.ts`:
-every misc name the 1,188 pinned sources reach, plus `Mine`, with the `MiscType.java` /
+every misc name the pinned sources reach, plus `Mine`, with the `MiscType.java` /
 `ArmorType.java` line of its internal name and flags and its `misc.bv`. The test
 derives which names the probe visits from those flags and the list at
 `BVCalculator.java:1000-1017`, and checks that the projection agrees.
@@ -129,7 +126,7 @@ derives which names the probe visits from those flags and the list at
 
 BLKs carry no manipulator tag; a manipulator is an arm mount. `manipulators.ts`
 owns the rule. `battleArmorArmManipulators` follows `BattleArmor.getManipulator`
-(`BattleArmor.java:1820-1828`, pin 48fcb2f64): the first F_BA_MANIPULATOR mount
+(`BattleArmor.java:1820-1828`): the first F_BA_MANIPULATOR mount
 whose mount location is that arm. The mount location and name follow
 `BLKBattleArmorFile.java:213-255`; slotless lines never count, as Java strips their
 location and mounts them at LOC_NONE (`BLKFile.java:431-469`). The F_BA_MANIPULATOR set is the 12 MiscTypes at
@@ -138,14 +135,10 @@ case-insensitively, and resolve to the internal name; an arm without one is null
 Raw-BLK import writes these internal names into the definition, as the catalog
 does, and the BLK handler and editor mapper read them with
 `parseBattleArmorManipulator`. A string the mapper cannot read is still refused,
-never defaulted to None. The exact string `"None"` is what raw-BLK imports wrote
-before row 2.2.33; the mapper refuses it with a message to re-import the BLK.
+never defaulted to None. Older raw-BLK imports wrote the exact string `"None"`;
+the mapper refuses it with a message to re-import the BLK.
 The catalog converter (`armManipulators`) also keeps
 the first manipulator per arm.
-
-Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and right
-manipulator the same way the import does, and each imported suit opens with the
-same editor manipulators and BV as its catalog twin.
 
 ## Squad capabilities and personnel mounts
 
@@ -161,18 +154,17 @@ is the one rule that the `baapmount` catalog item or an armored glove carries th
 anti-personnel mount, so the capability projection and the critical-slot
 resolver agree.
 
-Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`: attack names
-`Infantry.java:138-141` and `InfantryAttack.java:52,61`; the mechanized rule
+Sources: attack names `Infantry.java:138-141` and `InfantryAttack.java:52,61`; the mechanized rule
 `BattleArmor.java:1360-1387`; the loader's added actions `MekFileParser.java:710-807`;
 the manipulator flags `MiscType.java:11511,11536,11562,11589,11692,
 11720,11748-11751,11779,11807`; the AP mount `MiscType.java:12153-12160` (the
-`F_AP_MOUNT` item); the BA magnetic clamp `MiscType.java:11935-11946`. MegaMekLab
-62bf1936 `BattleArmorUtil.java:127-144` and `PrintBattleArmor.java:112-115` show
-the same capabilities on the sheet. The line numbers are carried from the code
-comments in `battleArmorMounts.ts`; only `Infantry.java:138-141`,
+`F_AP_MOUNT` item); the BA magnetic clamp `MiscType.java:11935-11946`.
+`BattleArmorUtil.java:127-144` and `PrintBattleArmor.java:112-115` show
+the same capabilities on the sheet. Only `Infantry.java:138-141`,
 `InfantryAttack.java:52,61`, `BattleArmor.java:1360-1387`,
-`MiscType.java:11935-11946` and `12153-12160` were re-read at the pin for this
-note. Mine-clearance is kept apart from
+`MiscType.java:11935-11946` and `12153-12160` were checked at the pin; the other
+line numbers are carried from the code comments in `battleArmorMounts.ts`.
+Mine-clearance is kept apart from
 the basic manipulator in the projection because the existing BV path also
 consults native mount names.
 
@@ -186,7 +178,7 @@ per-trooper weight terms (`trooper.<i>.getWeightStructure`, `getWeightArmor`,
 `rounding`) from a parsed BLK document (`IBlkDocument`). Critical slot counts
 (`criticalSlots`) are owned separately and omitted here.
 
-Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+Sources:
 
 - `BLKBattleArmorFile.java:64-305`, `BLKFile.java:654-741,1950-1989`: required
   `type`, `trooper count`, `weightclass`, `chassis`, `motion_type`, `cruiseMP`,

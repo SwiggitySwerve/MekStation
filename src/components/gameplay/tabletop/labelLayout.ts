@@ -28,14 +28,10 @@
  * nearest opening past a group of movement choices before yielding to a
  * noninteractive direction chip. Drop leaders that would cross a chip.
  *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- *
  * A `marked` item (the chosen target) also reserves its marker: brackets
  * around the tag and the "Target" tab above it. The reserve must show and
  * must not meet another tag, so the tab is never cut by the top edge or
  * drawn over a neighbour's plate.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import {

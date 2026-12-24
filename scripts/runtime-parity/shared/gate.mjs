@@ -59,7 +59,8 @@ export {
   baselineSetsPath,
 } from './family-names.mjs';
 
-export const BASELINE_SCHEMA_VERSION = 1;
+/** 2: the main file states each fact's usual value once, in `defaults`; a unit line holds only what differs. */
+export const BASELINE_SCHEMA_VERSION = 2;
 
 /** A distance that grows by no more than this (relative to max(1, baseline)) is not worse. The term rule's tolerance. */
 export const DISTANCE_TOLERANCE = 1e-9;
@@ -212,25 +213,70 @@ function lastGreenProblem(measure, artifact, family) {
 
 // --- the two committed files ----------------------------------------------------------------------------
 //
-// baseline-<measure>.json: text, valid JSON, one unit per line, sorted. A set fact is `{ "n": size, "h": hash }`.
+// baseline-<measure>.json: text, valid JSON, one unit per line, sorted. `defaults` holds the most common value of each
+// fact; a unit line lists only the facts that differ. A set fact is `{ "n": size, "h": hash }`.
 // baseline-<measure>.sets.ndjson (measures with set facts): text, one line per unit, sorted:
 //   {"u":"<family>/<unitId>","<setFact>":["<member>",...]}   (a set with no members is omitted; every unit has a line)
+
+/** The most common value of each fact over all units (ties: the first in JSON text order), so the file is deterministic. */
+function usualFacts(units) {
+  const counts = new Map();
+  for (const facts of units)
+    for (const [name, value] of Object.entries(facts)) {
+      const values = counts.get(name) ?? new Map();
+      const text = JSON.stringify(value);
+      values.set(text, (values.get(text) ?? 0) + 1);
+      counts.set(name, values);
+    }
+  return Object.fromEntries(
+    [...counts].map(([name, values]) => {
+      const [[text]] = [...values].sort(
+        ([a, n], [b, m]) => m - n || (a < b ? -1 : 1),
+      );
+      return [name, JSON.parse(text)];
+    }),
+  );
+}
+
+/** A parsed main file with every unit's facts in full and no `defaults`. A file without `defaults` is returned as it is. */
+export function expandDefaults(main) {
+  if (!main?.defaults || !main.units) return main;
+  const { defaults, units, ...rest } = main;
+  return {
+    ...rest,
+    units: Object.fromEntries(
+      Object.entries(units).map(([key, facts]) => [
+        key,
+        { ...defaults, ...facts },
+      ]),
+    ),
+  };
+}
 
 /** The committed text of a baseline: `{ main, sets }` (`sets` is null for a measure with no set facts). */
 export function serializeBaseline(baseline, family = DEFAULT_FAMILY) {
   const { units, notes, ...header } = baseline;
   const setNames = setFactNames(baseline.measure, family);
   const keys = Object.keys(units).sort();
-  const mainUnits = keys.map((key) => {
-    const facts = Object.fromEntries(
+  const encoded = keys.map((key) =>
+    Object.fromEntries(
       Object.entries(units[key]).map(([name, value]) => [
         name,
         setNames.includes(name) && Array.isArray(value)
           ? { n: value.length, h: setHash(value) }
           : value,
       ]),
+    ),
+  );
+  const defaults = usualFacts(encoded);
+  const mainUnits = encoded.map((facts, index) => {
+    const own = Object.fromEntries(
+      Object.entries(facts).filter(
+        ([name, value]) =>
+          JSON.stringify(value) !== JSON.stringify(defaults[name]),
+      ),
     );
-    return `    ${JSON.stringify(key)}: ${JSON.stringify(facts)}`;
+    return `    ${JSON.stringify(keys[index])}: ${JSON.stringify(own)}`;
   });
   const head = Object.entries(header).map(
     ([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`,
@@ -238,7 +284,7 @@ export function serializeBaseline(baseline, family = DEFAULT_FAMILY) {
   const noteLines = notes
     .map((note) => `    ${JSON.stringify(note)}`)
     .join(',\n');
-  const main = `{\n${head.join(',\n')},\n  "notes": [\n${noteLines}\n  ],\n  "units": {\n${mainUnits.join(',\n')}\n  }\n}\n`;
+  const main = `{\n${head.join(',\n')},\n  "notes": [\n${noteLines}\n  ],\n  "defaults": ${JSON.stringify(defaults)},\n  "units": {\n${mainUnits.join(',\n')}\n  }\n}\n`;
   if (!setNames.length) return { main, sets: null };
   const sets = keys
     .map((key) => {
@@ -272,7 +318,7 @@ export function parseBaseline(
 ) {
   let main;
   try {
-    main = JSON.parse(mainText);
+    main = expandDefaults(JSON.parse(mainText));
   } catch (error) {
     throw new GateError(
       'BASELINE_MALFORMED',

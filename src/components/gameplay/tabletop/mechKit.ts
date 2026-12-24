@@ -6,7 +6,6 @@
  * in map world units (hex radius 40). Feet rest on z = 0 at the origin.
  * Figures stand in a slight bent step: left leg forward, right leg back.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

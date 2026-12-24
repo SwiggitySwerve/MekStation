@@ -1,4 +1,4 @@
-import type { ICoopParticipationRecord } from '@/lib/campaign/coop/coopRuntimeSession';
+import type { ICoopForceContribution } from '@/lib/campaign/coop/composeCoopEncounter';
 import type { LaunchCoopMissionResult } from '@/lib/campaign/coop/launchCoopMission';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 /**
@@ -17,7 +17,6 @@ import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IEncounter } from '@/types/encounter';
 
-import { getCoopRuntimeSessionByMatch } from '@/lib/campaign/coop/coopRuntimeSession';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
@@ -50,16 +49,6 @@ jest.mock('@/lib/campaign/coop/launchCoopMission', () => ({
   ),
   launchCoopMission: jest.fn(),
 }));
-
-jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => {
-  const actual = jest.requireActual<
-    typeof import('@/lib/campaign/coop/coopRuntimeSession')
-  >('@/lib/campaign/coop/coopRuntimeSession');
-  return {
-    ...actual,
-    getCoopRuntimeSessionByMatch: jest.fn(),
-  };
-});
 
 jest.mock(
   '@/lib/campaign/encounter/materializeCampaignMissionEncounter',
@@ -98,9 +87,6 @@ const ACTIVE = { branchId: 'root', revision: 9, effectiveGeneration: 1 };
 
 const launchCoopMissionMock = launchCoopMission as jest.MockedFunction<
   typeof launchCoopMission
->;
-const getRuntimeMock = getCoopRuntimeSessionByMatch as jest.MockedFunction<
-  typeof getCoopRuntimeSessionByMatch
 >;
 const materializeMock =
   materializeCampaignMissionEncounter as jest.MockedFunction<
@@ -238,17 +224,13 @@ function coopInput() {
     campaignKey: campaign.id,
     missionKey: mission.id,
     matchId: 'match-1',
-    localForce: force,
-    localPlayerId: 'host',
     localChoice: 'deploy' as const,
-    otherRecord: {
-      matchId: 'match-1',
-      missionId: mission.id,
-      playerId: 'guest',
-      role: 'guest' as const,
-      choice: 'deploy' as const,
+    contributions: (['host', 'guest'] as const).map((playerId) => ({
+      playerId,
+      role: playerId,
+      participation: 'deploy' as const,
       force,
-    },
+    })),
     readinessProjection: readyProjection(),
     router: { push: jest.fn(async () => true) },
     store,
@@ -276,25 +258,6 @@ function okCoopLaunch(): LaunchCoopMissionResult {
       commandHqPlayerIds: [],
     },
   };
-}
-
-/**
- * Seed the in-memory runtime so nextSequence-1 is one below the server.
- *
- * Why: that off-by-one is the defect. If the page still sent the
- * sequence-derived revision, these rows would accept it.
- */
-function seedRuntimeSequence(): void {
-  getRuntimeMock.mockReturnValue({
-    campaignId: 'campaign-1',
-    matchId: 'match-1',
-    host: {
-      getEventLog: () => ({
-        nextSequence: async () => SEQUENCE_NEXT,
-      }),
-      getState: () => ({ rosterUnits: {} }),
-    },
-  } as ReturnType<typeof getCoopRuntimeSessionByMatch>);
 }
 
 jest.mock('@/stores/campaign/campaignPilotRecords', () => ({
@@ -365,8 +328,6 @@ describe('launchMissionFromPage', () => {
       reused: false,
       missionScenarioIds: [],
     });
-    getRuntimeMock.mockReset();
-    seedRuntimeSequence();
   });
 
   afterEach(() => {
@@ -560,14 +521,10 @@ describe('launchMissionFromPage', () => {
       missions: new Map([[mission.id, mission]]),
       coopSession: createHostCoopSession('ROOM1', 'match-1'),
     };
-    const otherRecord: ICoopParticipationRecord = {
-      matchId: 'match-1',
-      missionId: 'mission-1',
-      playerId: 'guest',
-      role: 'guest',
-      choice: 'deploy',
-      force,
-    };
+    const contributions: readonly ICoopForceContribution[] = [
+      { playerId: 'host', role: 'host', participation: 'deploy', force },
+      { playerId: 'guest', role: 'guest', participation: 'deploy', force },
+    ];
     const setLaunchError = jest.fn();
     const router = { push: jest.fn() };
 
@@ -576,9 +533,7 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord,
-      localPlayerId: 'host',
+      contributions,
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -638,9 +593,7 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord,
-      localPlayerId: 'host',
+      contributions,
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -661,9 +614,7 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord,
-      localPlayerId: 'host',
+      contributions,
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -712,16 +663,10 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord: {
-        matchId: 'match-1',
-        missionId: 'mission-1',
-        playerId: 'guest',
-        role: 'guest',
-        choice: 'deploy',
-        force,
-      },
-      localPlayerId: 'host',
+      contributions: [
+        { playerId: 'host', role: 'host', participation: 'deploy', force },
+        { playerId: 'guest', role: 'guest', participation: 'deploy', force },
+      ],
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -780,8 +725,6 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: null,
-      localForce: force,
-      localPlayerId: 'host',
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -848,8 +791,6 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: null,
-      localForce: force,
-      localPlayerId: 'host',
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,

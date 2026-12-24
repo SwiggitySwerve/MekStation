@@ -7,8 +7,6 @@
 
 import type Database from 'better-sqlite3';
 
-import { v4 as uuidv4 } from 'uuid';
-
 import {
   createSingleton,
   type SingletonFactory,
@@ -26,6 +24,7 @@ import {
   IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 import {
@@ -247,7 +246,7 @@ export class VersionRepository implements IVersionRepository {
         );
 
         // Create new version entry
-        const versionId = uuidv4();
+        const versionId = generateUUID();
         const insertVersion = db.prepare(`
           INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes, revert_source)
           VALUES (?, ?, ?, ?, ?, ?, ?)

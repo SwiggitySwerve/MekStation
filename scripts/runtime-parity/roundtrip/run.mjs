@@ -30,7 +30,7 @@ export const runJestCapture = jestCapture({
 const spec = {
   measure: 'reopen',
   repoRoot,
-  // One entry per supported family; vehicles join in V2 with their own capture.
+  // One entry per supported family; vehicles have no capture yet.
   families: {
     battlemechs: {
       capture: runJestCapture,

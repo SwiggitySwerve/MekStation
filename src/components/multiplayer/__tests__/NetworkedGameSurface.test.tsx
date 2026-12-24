@@ -5,7 +5,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { axe } from 'jest-axe';
+
+import type { IClientLifecycleState } from '@/lib/multiplayer/client';
+
 /**
  * NetworkedGameSurface component tests.
  *
@@ -17,7 +19,6 @@ import { axe } from 'jest-axe';
  *   - pause overlay / resume / terminal panel (task 6.4)
  */
 import '@testing-library/jest-dom';
-import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 import type { ICommandCommitResult } from '@/types/command-screen';
 import type {
   IGameEvent,
@@ -25,6 +26,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { axe } from '@/__tests__/helpers/axe';
 import {
   IntentNoticeKind,
   type IMatchPausedInfo,

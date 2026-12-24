@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import { axe } from 'jest-axe';
 import React from 'react';
 
 import type { TacticalLifecycleState } from '@/lib/multiplayer/tacticalLifecycleState';
+
+import { axe } from '@/__tests__/helpers/axe';
 
 import { TacticalLifecycleStateBanner } from '../TacticalLifecycleStateBanner';
 

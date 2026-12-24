@@ -5,7 +5,7 @@
  * resolver maps every name to NOTFOUND, and service workers are blocked.
  * The user's normal browser profiles are never opened.
  */
-import type { BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Page } from '@playwright/test';
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -43,7 +43,7 @@ export async function createDisposableProfile(): Promise<IDisposableProfile> {
 
   const open = async (): Promise<Page> => {
     if (context) throw new Error('Profile is already open');
-    const { chromium } = await import('playwright');
+    const { chromium } = await import('@playwright/test');
     const launched = await chromium.launchPersistentContext(directory, {
       headless: true,
       serviceWorkers: 'block',

@@ -127,6 +127,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/lobbies',
   '/api/multiplayer/matches',
   '/api/multiplayer/matches/[id]',
+  '/api/multiplayer/matches/[id]/participants',
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',
   '/api/pilots/[id]',
@@ -201,7 +202,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(107);
+    expect(found).toHaveLength(108);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });
@@ -358,7 +359,6 @@ M._load = function (request, ...rest) {
     bindMultiplayerSocketConnection: echo,
     bindCampaignSyncConnection: echo,
     createCampaignSessionMembershipPort: () => ({}),
-    createCampaignForceClaimPort: () => ({}),
     clearStaleE2EFaultSentinels: () => 0,
     getSQLiteService: () => ({ initialize() {} }),
   };

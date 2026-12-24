@@ -4,31 +4,47 @@
  * The campaign sync server answers a refused `CampaignParticipation` with
  * an `Error` frame and no intent id (bindCampaignSyncConnection
  * `handleCampaignParticipation`). The reasons below are emitted only by
- * that path (authorizeCampaignParticipation.ts), and a seat's socket only
+ * that path (authorizeCampaignParticipation.ts and `decideMissionForce`), and a seat's socket only
  * carries its own player's sends, so a matching frame refers to this
  * page's last pick. Any other reason is not attributed.
  */
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 enum ParticipationRefusalReason {
-  ConflictingChoice = 'conflicting-choice',
   ForeignForce = 'foreign-force',
+  ForceRequired = 'force-required',
+  EmptyForce = 'empty-force',
+  HostOnly = 'host-only',
+  NotAParticipant = 'not-a-participant',
+  LostRace = 'lost-race',
   StaleRevision = 'stale-revision',
   RebindRequired = 'rebind-required',
 }
 
 const REFUSAL_CODES: Readonly<Record<ParticipationRefusalReason, string>> = {
-  [ParticipationRefusalReason.ConflictingChoice]: 'INVALID_INTENT',
   [ParticipationRefusalReason.ForeignForce]: 'INVALID_INTENT',
+  [ParticipationRefusalReason.ForceRequired]: 'INVALID_INTENT',
+  [ParticipationRefusalReason.EmptyForce]: 'INVALID_INTENT',
+  [ParticipationRefusalReason.HostOnly]: 'INVALID_INTENT',
+  [ParticipationRefusalReason.NotAParticipant]: 'INVALID_INTENT',
+  [ParticipationRefusalReason.LostRace]: 'INVALID_INTENT',
   [ParticipationRefusalReason.StaleRevision]: 'INVALID_INTENT',
   [ParticipationRefusalReason.RebindRequired]: 'AUTH_REJECTED',
 };
 
 const REFUSAL_TEXT: Readonly<Record<ParticipationRefusalReason, string>> = {
-  [ParticipationRefusalReason.ConflictingChoice]:
-    'The server refused your change because your pick for this mission was already confirmed.',
   [ParticipationRefusalReason.ForeignForce]:
-    'The server refused your pick because another player has already claimed this force for the mission.',
+    'The server refused your pick because another player has already claimed this force for the mission, or it has left the campaign.',
+  [ParticipationRefusalReason.ForceRequired]:
+    'The server refused your pick because deploying needs a force.',
+  [ParticipationRefusalReason.EmptyForce]:
+    'The server refused your pick because that force has no units.',
+  [ParticipationRefusalReason.HostOnly]:
+    'The server refused your pick because only the game master picks for other players.',
+  [ParticipationRefusalReason.NotAParticipant]:
+    'The server refused your pick because that player has left the session.',
+  [ParticipationRefusalReason.LostRace]:
+    'The server refused your pick because the campaign changed at the same moment. Pick again.',
   [ParticipationRefusalReason.StaleRevision]:
     'The server refused your pick because your copy of the campaign is out of date.',
   [ParticipationRefusalReason.RebindRequired]:

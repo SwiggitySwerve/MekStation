@@ -7,7 +7,7 @@
  * with keepNames, and a named one (e.g. `{ key: (i) => ... }`) gains a
  * `__name(...)` call that does not exist in the page.
  */
-import type { Page } from 'playwright';
+import type { Page } from '@playwright/test';
 
 import type { IReconciliationReport } from '@/services/persistence/cutover/browser/reconcileBrowserStores';
 import type { StageResult } from '@/services/persistence/cutover/browser/stageBrowserStores';

@@ -70,7 +70,7 @@ describe('validate-bv fail-loud exits', () => {
     const referenceDir = makeTempDir('validate-bv-floor-ref-');
     const outputDir = makeTempDir('validate-bv-floor-out-');
     writeReferenceCache(referenceDir, {
-      'atlas-as7-d': { megamekBV: 1 },
+      'atlas-as7-d': 1,
     });
 
     const result = runValidateBv([
@@ -95,7 +95,7 @@ describe('validate-bv fail-loud exits', () => {
     const referenceDir = makeTempDir('validate-bv-gate-ref-');
     const outputDir = makeTempDir('validate-bv-gate-out-');
     writeReferenceCache(referenceDir, {
-      'atlas-as7-d': { megamekBV: 1 },
+      'atlas-as7-d': 1,
     });
 
     const result = runValidateBv([

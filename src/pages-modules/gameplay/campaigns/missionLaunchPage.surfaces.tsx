@@ -1,14 +1,13 @@
 import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
+import type { ICoopLaunchReadiness } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
-import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import { CoopParticipationPicker } from '@/components/campaign/coop';
 import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
 import { PageLayout } from '@/components/ui';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -16,12 +15,10 @@ import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignC
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { generateUUID } from '@/utils/uuid';
 
+import type { CoopCampaign } from './missionLaunchPage.launch';
+
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import { battleFacts } from './missionContractDisplay';
-import {
-  coopLaunchReadiness,
-  type CoopCampaign,
-} from './missionLaunchPage.launch';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
@@ -46,20 +43,17 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly dayAdvanceInFlight: boolean;
   readonly launchError: string | null;
   readonly loadedCampaign: CoopCampaign;
-  readonly localChoice: CoopParticipationChoice;
+  /** The panel where the players pick their forces. */
+  readonly children: React.ReactNode;
   readonly missionDisplayName: string;
-  readonly onClearLaunchError: () => void;
   readonly onLaunch: () => void;
-  readonly onLocalChoiceChange: (choice: CoopParticipationChoice) => void;
-  readonly otherChoice?: CoopParticipationChoice;
+  readonly readiness: ICoopLaunchReadiness;
+  /** The name of a player who has not picked yet, when it is known. */
+  readonly waitingFor?: string;
   /** Plain-language server refusal of this player's last pick. */
   readonly participationRefusal?: string | null;
   /** True while a refusal leaves this player's pick unconfirmed. */
   readonly participationUnconfirmed?: boolean;
-}
-
-function localPlayerNameForMode(mode: 'host' | 'guest'): string {
-  return mode === 'host' ? 'You (Host)' : 'You (Guest)';
 }
 
 function directLaunchButtonLabel({
@@ -239,22 +233,15 @@ export function CoopMissionLaunchSurface({
   dayAdvanceInFlight,
   launchError,
   loadedCampaign,
-  localChoice,
+  children,
   missionDisplayName,
-  onClearLaunchError,
   onLaunch,
-  onLocalChoiceChange,
-  otherChoice,
+  readiness,
+  waitingFor,
   participationRefusal = null,
   participationUnconfirmed = false,
 }: ICoopMissionLaunchSurfaceProps): React.ReactElement {
-  const { bothChosen, canLaunch, noDeploy } = coopLaunchReadiness(
-    localChoice,
-    otherChoice,
-  );
-  const localPlayerName = localPlayerNameForMode(
-    loadedCampaign.coopSession.mode,
-  );
+  const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
   const disabled =
@@ -289,23 +276,15 @@ export function CoopMissionLaunchSurface({
             <BattleFactRows battle={battle} campaign={loadedCampaign} />
           </dl>
         )}
-        <CoopParticipationPicker
-          playerName={localPlayerName}
-          value={localChoice}
-          onChange={(choice) => {
-            onClearLaunchError();
-            onLocalChoiceChange(choice);
-          }}
-          otherPlayerChoice={otherChoice}
-        />
+        {children}
 
-        {!bothChosen ? (
+        {!allChosen ? (
           <p
             data-testid="coop-launch-waiting"
             className="text-text-theme-secondary text-sm"
           >
-            Waiting for the other player&apos;s pick - the launch button enables
-            once both players choose.
+            Waiting for {waitingFor ?? 'the other player'}&apos;s pick - the
+            launch button enables once every player chooses.
           </p>
         ) : null}
 
@@ -314,8 +293,18 @@ export function CoopMissionLaunchSurface({
             data-testid="coop-launch-zero-deploy-block"
             className="text-sm text-rose-400"
           >
-            Neither player chose to deploy - the mission cannot launch (at least
-            one player must take the field).
+            No player chose to deploy - the mission cannot launch (at least one
+            player must take the field).
+          </p>
+        ) : null}
+
+        {tooManyDeploy ? (
+          <p
+            data-testid="coop-launch-too-many-deploy"
+            className="text-sm text-rose-400"
+          >
+            Only two players can deploy on one mission. Somebody has to stay in
+            Command HQ.
           </p>
         ) : null}
 

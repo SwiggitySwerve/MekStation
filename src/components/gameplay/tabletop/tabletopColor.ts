@@ -1,5 +1,4 @@
 /** Linear interpolation of the tabletop art's #rrggbb channels in sRGB space.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 export function tabletopChannels(
   hex: string,

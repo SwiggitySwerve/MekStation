@@ -40,7 +40,7 @@ and each run's `shardLayout` record a sharded run; the run's `resources` is then
 
 ## What is cold
 
-As in C3's accepted census: every unit is written inside **one committed transaction** into a fresh database file
+Every unit is written inside **one committed transaction** into a fresh database file
 (`work/run-N/reopen.db`, one per capture process), the database is **closed** and a **fresh connection opened** once, and the
 unit-store registry and tab manager are **cleared** before any read. Each readback is deep-compared with what was saved
 (`sqlite-receipt.json` counts written, read and equal), the reopened store is asserted not to be the saved one, and the load
@@ -58,7 +58,7 @@ real validator input hook beside it, and the summary counts any unit where they 
 
 ## Comparisons
 
-`round-trip-diff.js` is C3's v2 logic: source cells against reopened cells, system cells by exact identity from
+`round-trip-diff.js` compares source cells against reopened cells, system cells by exact identity from
 `MTFVocabulary.ts` (never a substring), owner bucket and kind from the notice classifiers, token changes, the unfiltered
 `rawIdentityLosses`, the notice-residual equality, and the mount matching with owned cells. It does no observation.
 
@@ -94,7 +94,7 @@ no `unrecoveredCriticalSlots` entries and no `armorSaveLoss`. Each row's `saveLo
 "loss already written to file; not a progress measure" and is never quotable as progress: after one cold save the warning has been shown
 once and the loss is permanent in the file, so a high AFTER count means the opposite of improvement. It is not in the headline. The other
 counts are under `summary.saveLossDetail.before` / `.after`; there is no `summary.saveLoss`.
-The rule lives in `scripts/runtime-parity/shared/save-loss.mjs` (one file, so C3's stage-1 comparator can replace the source later).
+The rule lives in `scripts/runtime-parity/shared/save-loss.mjs`.
 Error and unsettled rows stay in the denominator and are never counted. Unknown
 tracking is a harness failure for canonical loads (the capture asserts the loader supplied the list) and is never an empty list.
 
@@ -114,7 +114,7 @@ a worse count and passes a better one by reading the direction from the file, no
 ## Compare tool
 
 `node scripts/runtime-parity/roundtrip/compare.mjs --rows <rows.ndjson> --ref <A-units.json> --out <dir> [--receipt <receipt.json>] [--subset] [--require-same-sha]`
-checks the port's per-unit load and reopen BVs against a reference census of the same SHA (C3's `A-units.json`), requires the
+checks the port's per-unit load and reopen BVs against a reference census of the same SHA, requires the
 unit sets to be identical (`--subset` says a run was deliberately narrowed), and lists every difference. A port branch's HEAD is
 never the reference's SHA, so the SHA is recorded unless `--require-same-sha` is given; prove the product tree is identical with
 `git diff <runtimeSHA> HEAD -- src public`.

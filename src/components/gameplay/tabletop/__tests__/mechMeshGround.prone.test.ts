@@ -3,9 +3,6 @@
  * legs reach the ground and nothing sinks below it, even with a long forward
  * barrel. The oracle here measures the placed vertices and an area-weighted
  * shell centre of mass independently of the posture code.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { readFileSync } from 'node:fs';
 

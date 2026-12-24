@@ -3,9 +3,6 @@
  * mesh and the bounds-only measure in `mechMesh.ts`: bevelled part boxes,
  * part tilt and posture in model space, the ground rotation through the
  * injected projector basis, and each face's outward unit normal. Pure.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type { Vec3 } from './mechKitParts';

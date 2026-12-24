@@ -45,9 +45,9 @@ jest.mock('../gallery/shoulderShroud', () => ({
   recoverShoulderShroud: jest.fn(),
 }));
 const mockHardware = jest.fn();
-jest.mock('../gallery/marauderHardware', () => ({
-  MARAUDER_STOCK_IDS: ['variant'],
-  marauderHardware: () => mockHardware,
+jest.mock('../gallery/warhammerHardware', () => ({
+  WARHAMMER_STOCK_IDS: ['variant'],
+  warhammerHardware: () => mockHardware,
 }));
 
 const STYLE = 'laser.s2' as const;
@@ -191,9 +191,9 @@ it('gives a replayed stock adjustment the length of its twin', () => {
   verifiedStockAdjustment(
     {
       tonnage: TONNAGE,
-      referenceId: 'marauder-mad-3r',
+      referenceId: 'warhammer-whm-6r',
       modelId: 'print',
-      stockId: 'marauder-mad-3r',
+      stockId: 'warhammer-whm-6r',
       selection: { identified: false },
       levels: { board: level, studio: level } as never,
     },

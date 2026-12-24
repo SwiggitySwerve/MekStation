@@ -3,8 +3,6 @@
  * culls facets turned from the camera, lights each facet once and projects it
  * into screen-aligned local points through the shared tabletop projector.
  * Every solid here is convex, so culling alone gives a correct paint order.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ISceneryBlock, ISceneryBuilding } from './sceneryTypes';
 

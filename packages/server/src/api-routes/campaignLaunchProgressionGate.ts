@@ -5,7 +5,10 @@
  * `evaluateScenarioLaunch` lives on `CampaignSyncSession` and reads the
  * in-memory retained map. This door must not acquire a host entry, so
  * the three durable clauses stay on `evaluateCampaignProgressionClauses`
- * and convergence reads `campaign_participant_cursor.acked_sequence`.
+ * and convergence reads `campaign_participant_cursor.acked_sequence`,
+ * which only a grant connection writes. A room-code or member connection
+ * acknowledges to the live session, so the route passes in who that
+ * session knows has caught up (`convergedParticipants`).
  *
  * LAW 62: this module is imported only by the server route. It does not
  * import `campaignProgressionReaders.durable`; the route binds that.
@@ -159,6 +162,8 @@ export function evaluateCampaignLaunchProgression(input: {
   readonly sessionId: string | undefined;
   readonly requiredRevision: number;
   readonly readers: ICampaignProgressionReaders | undefined;
+  /** Who the live session knows has applied everything; none without one. */
+  readonly converged?: ReadonlySet<string>;
 }): CampaignProgressionGate {
   const requiredRevision = input.requiredRevision;
   const clauseRefusal = evaluateCampaignProgressionClauses({
@@ -171,6 +176,7 @@ export function evaluateCampaignLaunchProgression(input: {
     input.campaignId,
     input.sessionId,
     requiredRevision,
+    input.converged,
   );
   if (behind.length === 0) return { ok: true, requiredRevision };
   return {
@@ -222,14 +228,15 @@ export function toCampaignLaunchProgressionRefusal(
 }
 
 /**
- * Active session seats whose durable ack is below the launch head.
- * WHY: the retained map is process-local; a missing cursor row is
- * treated as behind (fail closed) so a never-acked seat cannot launch.
+ * Active session seats that neither the live session nor a durable ack
+ * puts at the launch head. A seat with no answer from either counts as
+ * behind (fail closed), so a player who never connected blocks the launch.
  */
 function listParticipantsBehind(
   campaignId: string,
   sessionId: string | undefined,
   requiredRevision: number,
+  converged: ReadonlySet<string> | undefined,
 ): readonly ICampaignParticipantConvergence[] {
   if (sessionId === undefined) return [];
   const db = capabilityDbOrNull();
@@ -242,6 +249,7 @@ function listParticipantsBehind(
   }
   const behind: ICampaignParticipantConvergence[] = [];
   for (const seat of roster) {
+    if (converged?.has(seat.participantId)) continue;
     const acked = readDurableAckedRevision(db, campaignId, seat.participantId);
     // No cursor row: the seat exists and has never acked. Fail closed.
     const acknowledgedRevision = acked === null ? 0 : acked;

@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { ScenarioGenerator } from '@/components/gameplay/ScenarioGenerator';
 
 describe('Gameplay Phase 2 a11y', () => {

@@ -64,6 +64,17 @@ export const VALID_CAMPAIGN_EVENT_PAYLOADS: Readonly<
     participantId: 'player-unavailable',
     reason: 'unavailable',
   },
+  BattleResultRecorded: {
+    battleId: 'battle-1',
+    contractPay: 250_000,
+    pilots: [{ pilotId: 'pilot-1', xp: 4, campaignXpEarned: 9 }],
+  },
+  MissionForceChosen: {
+    missionId: 'mission-1',
+    playerId: 'player-1',
+    choice: 'deploy',
+    forceId: 'force-1',
+  },
   CampaignSnapshotPublished: {
     state: {
       campaignId: 'campaign-snapshot',

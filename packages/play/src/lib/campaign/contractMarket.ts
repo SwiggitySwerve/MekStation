@@ -43,10 +43,6 @@ import {
   PLACEHOLDER_BV_PER_UNIT,
 } from './contracts/contractMarketConstants';
 import {
-  negotiateAllClauses,
-  negotiatedContractTerms,
-} from './contracts/contractNegotiation';
-import {
   buildContractRecord,
   buildOutcomePaymentTerms,
 } from './contracts/contractPayment';
@@ -63,6 +59,10 @@ import {
   selectAtBContractType,
   selectFollowupContractType,
 } from './contracts/contractSelection';
+import {
+  contractFieldsFromTerms,
+  rollContractTerms,
+} from './contracts/contractTerms';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
@@ -225,24 +225,18 @@ export function generateAtBContracts(
     const lengthMonths = calculateContractLength(atbType, random);
     const durationDays = contractLengthToDays(lengthMonths);
 
-    // Negotiate clauses
-    const clauses = negotiateAllClauses(
-      negotiatorSkill,
-      factionStandingMod + getContractNegotiationModifier(campaign, employer),
-      random,
-    );
-
     const basePayment = calculateAtBBasePayment(atbType, durationDays).multiply(
       getContractPayMultiplier(campaign, employer),
     );
-    const terms = negotiatedContractTerms(
-      clauses,
-      generateRandomSalvagePercent(random),
-    );
-
-    const paymentTerms = buildOutcomePaymentTerms(
-      basePayment,
-      terms.salvagePercent,
+    const terms = contractFieldsFromTerms(
+      rollContractTerms(
+        atbType,
+        basePayment,
+        negotiatorSkill +
+          factionStandingMod +
+          getContractNegotiationModifier(campaign, employer),
+        random,
+      ),
     );
 
     const contract = buildContractRecord({
@@ -251,7 +245,7 @@ export function generateAtBContracts(
       system,
       employer,
       target,
-      paymentTerms,
+      paymentTerms: terms.paymentTerms,
       startDate: campaign.currentDate,
       durationDays,
     });

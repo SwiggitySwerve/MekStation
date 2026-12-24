@@ -5,6 +5,10 @@ import type { Sources } from '../reference-policy-sources';
 
 import nativeSources from '../../__tests__/fixtures/reference_policy_sources.json';
 import { Float } from '../../unit-conversion/json';
+import {
+  compactVerifierSettings,
+  expandVerifierSettings,
+} from '../../unit-parity/unit-bv-reference';
 import { goalPins, invocationSettings } from '../reference-policy';
 import {
   completeProfile,
@@ -162,6 +166,35 @@ describe('reference policy', () => {
     } finally {
       fixture.dispose();
     }
+  });
+
+  it('stores each settings block once, in first use over the sorted paths', () => {
+    const block = (gameYear: number, overweight: number) =>
+      new Map<string, number | Float>([
+        ['gameYear', gameYear],
+        ['getMaxOverweight', new Float(overweight)],
+      ]);
+    const perPath = new Map([
+      ['meks/c.mtf', block(1, 0.25)],
+      ['meks/a.mtf', block(2, 0.25)],
+      ['meks/b.mtf', block(1, 0.25)],
+      ['meks/d.mtf', block(1, 0.5)],
+    ]);
+    const stored = compactVerifierSettings(perPath);
+    expect(stored.settings).toEqual([
+      block(2, 0.25),
+      block(1, 0.25),
+      block(1, 0.5),
+    ]);
+    expect([...stored.units]).toEqual([
+      ['meks/a.mtf', 0],
+      ['meks/b.mtf', 1],
+      ['meks/c.mtf', 1],
+      ['meks/d.mtf', 2],
+    ]);
+    expect(
+      expandVerifierSettings(stored.settings, Object.fromEntries(stored.units)),
+    ).toEqual(Object.fromEntries(perPath));
   });
 
   it('dispatches on native flags with support precedence', () => {

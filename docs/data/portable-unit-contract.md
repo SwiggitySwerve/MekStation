@@ -22,9 +22,9 @@ migration is described below. The generated `CURRENT_UNIT_SCHEMA_VERSION` owns t
 write version, derived from the schema default. Existing editable-family library
 serializers write it on save, including when the input had no version.
 
-The separate save-envelope `formatVersion` (`CURRENT_FORMAT_VERSION`), catalog
-index `version`, chassis-index numeric version and replay/schema fingerprints
-version their own containers or protocols. None substitutes for this field.
+The `formatVersion` of saved battles and replay sources, catalog index
+`version`, chassis-index numeric version and replay/schema fingerprints version
+their own containers or protocols. None substitutes for this field.
 
 Identity is `(family, id)`, never `id` alone. IDs are nonempty, whitespace-free
 strings whose punctuation, case and Unicode must be retained. Different families
@@ -127,7 +127,7 @@ Recorded combat construction has its own strict contract. `schemaVersion` does
 not enter it; BattleMech snapshots retain their exact 21 keys and bytes. A saved
 unit document and a recorded combat snapshot are distinct serialization surfaces.
 
-## Explicit migration and generated examples
+## Explicit migration and examples
 
 `migratePortableUnitDocument` in `packages/engine/src/utils/serialization/portableUnitDocument.ts`
 is the single version-keyed migration owner. Call it explicitly with a string
@@ -149,12 +149,17 @@ Compatible newer minor versions retain their version and opaque data on read.
 the generated constant. Other majors and malformed versions fail before migration;
 no historical major-zero protocol is invented.
 
-There is one committed [example per family](examples/). Regenerate with
-`node --import tsx scripts/schema/generate-portable-unit-examples.ts`; `--check` refuses
-drift. The six editable examples pass through their production family serializers;
-the read-only capital example uses validated document serialization. Examples
-validate and round-trip through the portable boundary. Stable fixture mount IDs
-replace transient editor IDs without changing equipment identities.
+No example documents are committed. To print one built from a catalog unit, run
+this with one family from the table above (`NODE_ENV=test` keeps log lines out
+of the output, so it can be redirected to a file):
+
+```
+NODE_ENV=test node --import tsx scripts/schema/generate-portable-unit-examples.ts vehicles
+```
+
+The six editable examples pass through their production family serializers; the
+read-only capital example uses validated document serialization. Stable fixture
+mount IDs replace transient editor IDs without changing equipment identities.
 The opaque `org.mekstation:example` annotation identifies the real catalog JSON
 path and its byte hash, not original MTF/BLK provenance. Examples retain source
 design identities in their own collection; they are not new catalog entries.
