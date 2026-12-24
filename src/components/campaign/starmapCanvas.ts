@@ -49,6 +49,14 @@ const LAND_ALPHA = 0.3;
 const STRIPE_ALPHA = 0.5;
 /** Pixels of one colour in the border of a disputed system. */
 const DASH = 6;
+/** Pixels; a shorter side of an outline is joined with the next. */
+const MIN_SIDE = 4;
+/** A dot below this radius has eight corners: nobody sees them, and it is quicker. */
+const SMALL_DOT = 2.5;
+const OCTAGON = Array.from({ length: 7 }, (_, corner) => {
+  const angle = ((corner + 1) * Math.PI) / 4;
+  return [Math.cos(angle), Math.sin(angle)] as const;
+});
 /** A system this far off the screen may still have its dot or name on it. */
 const NAME_MARGIN = 40;
 const MAX_NAMES = 140;
@@ -140,60 +148,82 @@ function drawRealms(
   ctx.lineDashOffset = 0;
 }
 
-/** Adds `loop` to the path, moved `inset` pixels into the realm. */
+/**
+ * Adds `loop` to the path, moved `inset` pixels into the realm. Corners too
+ * close together to see are left out, which halves the work of an overview.
+ */
 function traceLoop(
   ctx: CanvasRenderingContext2D,
   { points, inward }: IRealmLoop,
   view: IStarmapView,
   inset: number,
 ): void {
+  let lastX = Infinity;
+  let lastY = Infinity;
   for (let at = 0; at < points.length; at += 2) {
     const x = points[at] * view.zoom + view.x + inward[at] * inset;
     const y = points[at + 1] * view.zoom + view.y + inward[at + 1] * inset;
     if (at === 0) ctx.moveTo(x, y);
+    else if (Math.abs(x - lastX) + Math.abs(y - lastY) < MIN_SIDE) continue;
     else ctx.lineTo(x, y);
+    lastX = x;
+    lastY = y;
   }
   ctx.closePath();
 }
 
-/**
- * A dot for each system, a disputed one cut into its owners' colours. One path
- * for each colour: thousands of dots cost a few calls.
- */
+/** One path for each colour: thousands of dots cost a few calls. */
 function drawDots(
   ctx: CanvasRenderingContext2D,
   systems: readonly IStarmapDisplaySystem[],
   view: IStarmapView,
   radius: number,
 ): void {
-  const byColor = new Map<string, (() => void)[]>();
+  const byColor = new Map<string, IStarmapDisplaySystem[]>();
   for (const system of systems) {
-    const colors = ownerColors(system);
-    const x = system.position.x * view.zoom + view.x;
-    const y = system.position.y * view.zoom + view.y;
-    const slice = (Math.PI * 2) / colors.length;
-    colors.forEach((color, index) => {
-      const start = index * slice - Math.PI / 2;
-      const trace = (): void => {
-        if (colors.length > 1) ctx.moveTo(x, y);
-        else
-          ctx.moveTo(
-            x + radius * Math.cos(start),
-            y + radius * Math.sin(start),
-          );
-        ctx.arc(x, y, radius, start, start + slice);
-      };
-      const same = byColor.get(color);
-      if (same) same.push(trace);
-      else byColor.set(color, [trace]);
-    });
+    const same = byColor.get(system.color);
+    if (same) same.push(system);
+    else byColor.set(system.color, [system]);
   }
-  for (const [color, dots] of byColor) {
+  const isSmall = radius < SMALL_DOT;
+  for (const [color, same] of byColor) {
     ctx.fillStyle = color;
     ctx.beginPath();
-    for (const trace of dots) trace();
+    for (const { position } of same) {
+      const x = position.x * view.zoom + view.x;
+      const y = position.y * view.zoom + view.y;
+      ctx.moveTo(x + radius, y);
+      if (isSmall) {
+        for (const [dx, dy] of OCTAGON) {
+          ctx.lineTo(x + dx * radius, y + dy * radius);
+        }
+      } else ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
     ctx.fill();
   }
+  for (const system of systems) drawOwnerSlices(ctx, system, view, radius);
+}
+
+/** A disputed system's dot, cut into its owners' colours. */
+function drawOwnerSlices(
+  ctx: CanvasRenderingContext2D,
+  system: IStarmapDisplaySystem,
+  view: IStarmapView,
+  radius: number,
+): void {
+  const colors = ownerColors(system);
+  if (colors.length < 2) return;
+  const x = system.position.x * view.zoom + view.x;
+  const y = system.position.y * view.zoom + view.y;
+  const slice = (Math.PI * 2) / colors.length;
+  colors.forEach((color, index) => {
+    const start = index * slice - Math.PI / 2;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, radius, start, start + slice);
+    ctx.fill();
+  });
 }
 
 function drawJumpRange(
