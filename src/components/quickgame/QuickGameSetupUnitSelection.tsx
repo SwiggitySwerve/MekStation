@@ -275,7 +275,7 @@ export function UnitSelectionStep(): React.ReactElement {
                             <p className="text-text-theme-muted mt-1 text-xs">
                               <SmallUnitLine
                                 reference={unit.reference}
-                                fallback=""
+                                fallback={unit.line ?? ''}
                               />
                             </p>
                           </div>

@@ -36,6 +36,7 @@ import {
 } from '@/utils/gameplay/vehicleFiringArc';
 import {
   attackerArcContextFromUnitState,
+  onlyMainGunTurns,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
@@ -438,6 +439,7 @@ export function unitStateToToken(
         protoCount: cs.state.destroyed ? 0 : 1,
         isGlider: cs.state.chassisType === ProtoChassis.GLIDER,
         hasMainGun: cs.state.hasMainGun,
+        ...(onlyMainGunTurns(state) ? { onlyMainGunTurns: true } : {}),
       };
   }
 }

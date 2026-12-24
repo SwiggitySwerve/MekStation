@@ -87,6 +87,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
+  readonly protoMechInit?: IGameUnit['protoMechInit'];
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */

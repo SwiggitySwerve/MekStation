@@ -22,7 +22,6 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
 } from '@/utils/gameplay/hullDownRestrictions';
 import { formatLOSBlockedDetails } from '@/utils/gameplay/lineOfSight';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import {
   representedWaterAttackInvalidState,
   weaponPassesRepresentedWaterAttackRules,
@@ -31,6 +30,7 @@ import {
   buildSessionVisibilityState,
   canPlayerSeeUnit,
 } from '@/utils/gameplay/visibility';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import { weaponsAtAttackRange } from '@/utils/gameplay/weaponAttackRange';
 import {
   filterWeaponsInMountArc,
@@ -327,7 +327,7 @@ export function classifyInteractiveAttackWeapons({
   };
   const eligible = rangeAndArcWeaponAttacks.filter((weapon) => {
     const details =
-      proneFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
       indirectTrajectoryBlockedReason(
         attackerUnit,
         targetUnit,

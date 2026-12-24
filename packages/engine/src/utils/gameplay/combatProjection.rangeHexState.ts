@@ -24,7 +24,6 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
 } from './hullDownRestrictions';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
-import { type IProneFireContext, proneFireBlockedReason } from './proneFire';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { getTargetCoverInfo, resolveTargetCoverOptions } from './terrainCover';
 import { applyTargetCoverDefenseToCoverInfo } from './toHit/targetCoverDefense';
@@ -32,6 +31,7 @@ import {
   representedWaterAttackInvalidState,
   weaponPassesRepresentedWaterAttackRules,
 } from './underwaterAttacks';
+import { type IVolleyFireContext, volleyFireBlockedReason } from './volleyFire';
 
 type TargetContact = ReturnType<typeof targetIdsAtHex>[number];
 
@@ -177,7 +177,7 @@ export function createWeaponRuleBlocker({
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
   readonly primaryTargetId?: string;
-  readonly proneFire?: IProneFireContext;
+  readonly proneFire?: IVolleyFireContext;
 }): (weapon: IWeaponStatus) => string | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
@@ -186,7 +186,7 @@ export function createWeaponRuleBlocker({
   );
   return (weapon) =>
     unavailable ??
-    proneFireBlockedReason(attackerUnit, weapon, proneFire) ??
+    volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
     hullDownVehicleFrontWeaponBlockedReason(
       attackerUnit?.hullDown,
@@ -224,7 +224,7 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
   readonly primaryTargetId?: string;
-  readonly proneFire?: IProneFireContext;
+  readonly proneFire?: IVolleyFireContext;
 }): IAttackInvalidState | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
@@ -282,10 +282,10 @@ function waterAttackInvalidState({
 function proneFireInvalidState(
   weapons: readonly IWeaponStatus[],
   attackerUnit: IGameState['units'][string] | undefined,
-  proneFire: IProneFireContext | undefined,
+  proneFire: IVolleyFireContext | undefined,
 ): IAttackInvalidState | undefined {
   const details = weapons
-    .map((weapon) => proneFireBlockedReason(attackerUnit, weapon, proneFire))
+    .map((weapon) => volleyFireBlockedReason(attackerUnit, weapon, proneFire))
     .find(Boolean);
   return details ? { reason: 'InvalidTarget', details } : undefined;
 }

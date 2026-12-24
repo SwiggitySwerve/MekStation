@@ -32,8 +32,9 @@ function matchesTonnageFilter(
   entry: IUnitIndexEntry,
   filter: TonnageFilter,
 ): boolean {
-  // The filter is hidden for platoons and squads, so an old choice is ignored.
-  if (infantryKind({ unitType: entry.family })) return true;
+  // The filter is hidden for these families, so an old choice is ignored.
+  if (entry.family === 'protomechs' || infantryKind({ unitType: entry.family }))
+    return true;
   if (filter === 'all' || !isVehicleUnitType(entry.unitType)) {
     return TONNAGE_FILTERS[filter](entry.tonnage);
   }

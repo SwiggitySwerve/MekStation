@@ -585,6 +585,10 @@ const protoMechInitSchema = z
       finiteNumber,
     ),
     altitude: finiteNumber.optional(),
+    torsoMounts: z.array(z.string()).optional(),
+    hasMyomerBooster: z.literal(true).optional(),
+    hasPartialWing: z.literal(true).optional(),
+    meleeSystem: z.enum(['standard', 'quad']).optional(),
   })
   .strict();
 

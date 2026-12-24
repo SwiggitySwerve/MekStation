@@ -25,6 +25,7 @@ import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
+import { applyProtoMechCritical } from './protoMechCombatStateUpdates';
 import { applySmallUnitDamageToCombatState } from './smallUnitCombatStateUpdates';
 import { afterSwitchedGearCritical } from './switchedEquipmentState';
 import {
@@ -310,7 +311,10 @@ export function applyCriticalHitToUnit(
       ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
       edgePointsRemaining:
         payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
-      combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
+      combatState:
+        updatedUnit.combatState?.kind === 'proto'
+          ? applyProtoMechCritical(updatedUnit.combatState, payload)
+          : applyVehicleCriticalToCombatState(updatedUnit, payload),
     },
     payload,
     payload.weaponId,

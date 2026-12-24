@@ -215,15 +215,12 @@ describe('weaponMountFiringArc — single pure mount-aware facing/arc owner', ()
       { tokenUnitType: TokenUnitType.Aerospace },
       { tokenUnitType: TokenUnitType.Infantry },
       { tokenUnitType: TokenUnitType.BattleArmor },
-      { tokenUnitType: TokenUnitType.ProtoMech },
       { combatStateKind: 'aero' },
       { combatStateKind: 'platoon' },
       { combatStateKind: 'squad' },
-      { combatStateKind: 'proto' },
       { unitType: UnitType.AEROSPACE },
       { unitType: UnitType.INFANTRY },
       { unitType: UnitType.BATTLE_ARMOR },
-      { unitType: UnitType.PROTOMECH },
     ]) {
       const ctx = mechContext({
         facing: Facing.North,

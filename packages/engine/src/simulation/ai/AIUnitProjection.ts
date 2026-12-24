@@ -42,6 +42,7 @@ import {
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
+  onlyMainGunTurns,
   torsoTwistRange,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
@@ -193,7 +194,10 @@ export function projectAIUnit(
       : {}),
     unitType: unit.unitType,
     ...(unit.combatState?.kind !== undefined
-      ? { combatStateKind: unit.combatState.kind }
+      ? {
+          combatStateKind: unit.combatState.kind,
+          ...(onlyMainGunTurns(unit) && { onlyMainGunTurns: true }),
+        }
       : {}),
     ...(!tracksHeat(unit) && { tracksHeat: false }),
     ...(projectedAirborne !== undefined

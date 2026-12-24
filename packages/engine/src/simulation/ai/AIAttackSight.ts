@@ -20,9 +20,9 @@ import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
-import { proneWeaponChoice } from '@/utils/gameplay/proneFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
+import { volleyWeaponChoice } from '@/utils/gameplay/volleyFire';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
 import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
@@ -42,19 +42,23 @@ export interface IAIAttackSight {
 }
 
 /** A prone unit plans with the weapons it may fire. */
-function withProneFire(
+function withVolleyFire(
   attacker: IAIUnitState,
   unit: IUnitGameState | undefined,
   optionalRules: readonly string[] | undefined,
 ): IAIUnitState {
-  if (!unit?.prone) return attacker;
-  const { weapons, armByWeapon } = proneWeaponChoice(unit, attacker.weapons, {
-    optionalRules,
-  });
+  if (!unit?.prone && unit?.combatState?.kind !== 'proto') return attacker;
+  const { weapons, groupByWeapon } = volleyWeaponChoice(
+    unit,
+    attacker.weapons,
+    {
+      optionalRules,
+    },
+  );
   return {
     ...attacker,
     weapons,
-    ...(armByWeapon?.size && { oneArmFires: armByWeapon }),
+    ...(groupByWeapon?.size && { oneGroupFires: groupByWeapon }),
   };
 }
 
@@ -78,7 +82,7 @@ export function withAttackSight(
     readonly environmentalConditions?: IAIUnitState['environmentalConditions'];
   },
 ): IAIUnitState {
-  const attacker = withProneFire(
+  const attacker = withVolleyFire(
     unit,
     currentState.units[unit.unitId],
     optionalRules,

@@ -22,7 +22,7 @@ import {
 
 export function buildPhysicalAttackCommands(
   ctx?: ITacticalCommandContext & {
-    readonly activeUnitSmallKind?: 'platoon' | 'squad';
+    readonly activeUnitSmallKind?: 'platoon' | 'squad' | 'proto';
   },
 ): readonly ITacticalCommand[] {
   // Equipment-reality gate (battle-armor-combat "Vibroclaw Attack", per

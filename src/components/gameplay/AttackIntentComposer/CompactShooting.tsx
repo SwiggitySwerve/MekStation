@@ -39,7 +39,7 @@ import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
 import { CompactTorsoControl } from './CompactTorsoControl';
 import { WeaponWheel } from './WeaponWheel';
 
-interface ICompactShootingProps extends Omit<TwistControlProps, 'turret'> {
+interface ICompactShootingProps extends TwistControlProps {
   /** Set for a vehicle, whose turrets replace the torso control. */
   readonly turrets?: readonly ITurretControl[];
   readonly onSetTurret: (twist: Facing | null, turret: VehicleTurret) => void;
@@ -203,6 +203,7 @@ export function CompactShooting(
     groups,
     ledger,
     options,
+    turret,
     onSetTwist,
     turrets,
     onSetTurret,
@@ -322,6 +323,7 @@ export function CompactShooting(
         <CompactTorsoControl
           unit={unit}
           options={options}
+          turret={turret}
           onSetTwist={onSetTwist}
         />
       )}

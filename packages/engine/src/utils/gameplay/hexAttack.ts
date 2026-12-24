@@ -47,13 +47,13 @@ import {
 } from './hullDownRestrictions';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
-import { proneFireBlockedReason } from './proneFire';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
 import {
   buildWeaponAttackAttackerToHitState,
   combineAttackModifiers,
 } from './toHit';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
+import { volleyFireBlockedReason } from './volleyFire';
 import { buildWeaponAttacks } from './weaponAttackBuilder';
 import {
   attackerArcContextFromUnitState,
@@ -250,7 +250,7 @@ export function previewHexAttack(
     };
     const reason =
       reasons.get(weapon.weaponId) ??
-      proneFireBlockedReason(unit, weapon, proneFire);
+      volleyFireBlockedReason(unit, weapon, proneFire);
     if (reason) return { ...named, blocked: reason };
     const base = buildWeaponAttackAttackerToHitState(
       unit,

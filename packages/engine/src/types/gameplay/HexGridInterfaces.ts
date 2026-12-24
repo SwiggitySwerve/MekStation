@@ -430,6 +430,8 @@ export interface IMovementCapability {
   readonly runBarred?: string;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
+  /** Walk MP a ProtoMech's criticals took off, set once they are counted. */
+  readonly protoMechWalkMPLost?: number;
 }
 
 /**

@@ -21,6 +21,7 @@ import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { proneFireModifier } from '../proneFire';
+import { protoArmCriticalsByWeapon } from '../protomech/weaponMounts';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
@@ -126,6 +127,9 @@ export function buildWeaponAttackAttackerToHitState(
     cockpitType: unit.cockpitType,
     hasIndustrialStructure: unit.hasIndustrialStructure,
     armDamageByWeapon: armDamageByWeapon(unit, weapon),
+    ...(unit.combatState?.kind === 'proto' && {
+      protoArmCriticalsByWeapon: protoArmCriticalsByWeapon(unit, weapon),
+    }),
     shieldToHitByWeapon: shieldToHitByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||

@@ -238,7 +238,8 @@ export type PilotDamageSource =
   | 'fall'
   | 'physical_attack'
   | 'heat'
-  | 'neural_feedback';
+  | 'neural_feedback'
+  | 'myomer_booster';
 
 /**
  * Pilot damage result.

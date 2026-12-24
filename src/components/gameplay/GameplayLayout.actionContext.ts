@@ -64,7 +64,10 @@ export function buildTacticalActionContext({
   optionalRules,
   selectedMovementCapability,
 }: BuildTacticalActionContextParams): ICommandRegistryContext {
-  const smallKind = smallUnitKind(selectedUnit ?? undefined);
+  const smallKind =
+    selectedUnit?.combatState?.kind === 'proto'
+      ? 'proto'
+      : smallUnitKind(selectedUnit ?? undefined);
   const spotTargetId = activeTargetId ?? focusedTargetId;
   const cannotSpot = selectedUnitId
     ? spotRefusal(session, selectedUnitId, spotTargetId, grid)

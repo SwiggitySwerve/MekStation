@@ -23,7 +23,12 @@
  *   already dealt (`TWGameManager.java:21346-21356`).
  */
 
+import type { IUnitGameState } from '@/types/gameplay';
+
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+
+/** `effect` of a near miss that costs a glider 1 MP. */
+export const PROTO_WING_HIT_EFFECT = 'proto_wing_hit';
 
 /** Critical slots per location (`ProtoMek.java:334-343`). */
 export const PROTO_CRITICAL_SLOTS: Readonly<Record<ProtoLocation, number>> = {
@@ -62,6 +67,40 @@ const PROTO_SYSTEM_NAME: Readonly<Partial<Record<ProtoLocation, string>>> = {
   [ProtoLocation.RIGHT_ARM]: 'Arm',
   [ProtoLocation.LEGS]: 'Leg',
 };
+
+export function isProtoLocation(value: string): value is ProtoLocation {
+  return (Object.values(ProtoLocation) as readonly string[]).includes(value);
+}
+
+/**
+ * The criticals a ProtoMech's location has taken (`ProtoMek.getCritsHit`). A
+ * destroyed location counts as every slot hit (`Entity.destroyLocation`).
+ */
+export function protoCriticals(
+  unit: Pick<IUnitGameState, 'combatState' | 'destroyedLocations'>,
+  location: ProtoLocation,
+): number {
+  if (unit.combatState?.kind !== 'proto') return 0;
+  const { critsHit, destroyedLocations } = unit.combatState.state;
+  return destroyedLocations.includes(location) ||
+    unit.destroyedLocations.includes(location)
+    ? PROTO_CRITICAL_SLOTS[location]
+    : (critsHit?.[location] ?? 0);
+}
+
+/**
+ * Which of the torso's mounts the 1d6 after a torso critical hits, if any: a
+ * biped's 1-2, 3-4 and 5-6 its first, second and third, a quad's 1 to 6 its
+ * first to sixth. The last pair counts only above 9 tons
+ * (`TWGameManager.java:21159-21257`).
+ */
+export function torsoMountHit(
+  roll: number,
+  { isQuad, tonnage }: { readonly isQuad: boolean; readonly tonnage: number },
+): number | undefined {
+  if (roll > 4 && tonnage <= 9) return undefined;
+  return isQuad ? roll - 1 : Math.ceil(roll / 2) - 1;
+}
 
 /** Number of criticals produced by a 2d6 determination total. */
 export function protoCriticalHitCount(rollTotal: number): number {

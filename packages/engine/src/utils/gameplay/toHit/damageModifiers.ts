@@ -193,6 +193,19 @@ export function calculateActuatorDamageModifier(
   };
 }
 
+/** `criticals` comes from `protoArmCriticalsByWeapon`. */
+export function calculateProtoArmModifier(
+  criticals: number | undefined,
+): IToHitModifierDetail | null {
+  if (!criticals) return null;
+  return {
+    name: 'Arm Damage',
+    value: criticals,
+    source: 'damage',
+    description: `${criticals} arm critical${criticals > 1 ? 's' : ''}: +${criticals}`,
+  };
+}
+
 /** A shield on the firing arm (ComputeAttackerToHitMods.java:304-307). */
 export function calculateShieldModifier(
   value: number | undefined,

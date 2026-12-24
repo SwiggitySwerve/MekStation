@@ -11,7 +11,12 @@ export function withBattleMovement(
   unit: IUnitGameState,
   capability: IMovementCapability,
 ): IMovementCapability {
-  const gravity = unit.gravity ?? capability.gravity;
+  const recorded = unit.gravity ?? capability.gravity;
+  // Low gravity never makes a ProtoMech faster (ProtoMek.java:273-275,496).
+  const gravity =
+    recorded !== undefined && unit.combatState?.kind === 'proto'
+      ? Math.max(1, recorded)
+      : recorded;
   const air =
     capability.conditionsMPLost === undefined ? unit.airConditions : undefined;
   if (!air && gravity === capability.gravity) return capability;

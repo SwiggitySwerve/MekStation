@@ -30,22 +30,27 @@ import { buildPhysicalAttackCommands } from './commands/physicalAttackCommands';
 import { buildUtilityCommands } from './commands/utilityCommands';
 import { buildWeaponAttackCommands } from './commands/weaponAttackCommands';
 
-/** The command context, plus whether the acting unit is a platoon or squad. */
+/** The command context, plus whether the acting unit is a platoon, a squad or
+ * a ProtoMech. */
 export type ICommandRegistryContext = ITacticalCommandContext & {
-  readonly activeUnitSmallKind?: 'platoon' | 'squad';
+  readonly activeUnitSmallKind?: 'platoon' | 'squad' | 'proto';
 };
 
-/** Posture and twist orders, which people on foot do not have. */
-const NOT_FOR_SMALL_UNITS: ReadonlySet<string> = new Set([
+/** Posture orders, which neither people on foot nor ProtoMechs have. */
+const POSTURES: ReadonlySet<string> = new Set([
   'movement.stand',
   'movement.goProne',
   'movement.hullDown',
-  'facing.torso-twist',
 ]);
 
 /** Of the physical attacks, a platoon or squad keeps only the vibro-claw, the
- * leg attack, the swarm orders and the gas attacks. */
-function isForSmallUnit(id: string): boolean {
+ * leg attack, the swarm orders and the gas attacks; a ProtoMech has none. */
+function isForSmallUnit(
+  id: string,
+  kind: NonNullable<ICommandRegistryContext['activeUnitSmallKind']>,
+): boolean {
+  if (POSTURES.has(id)) return false;
+  if (kind === 'proto') return !id.startsWith('physical.');
   if (id.startsWith('physical.'))
     return [
       'physical.vibro-claw',
@@ -55,7 +60,7 @@ function isForSmallUnit(id: string): boolean {
       'physical.toxin-gas',
       'physical.pheromone-gas',
     ].includes(id);
-  return !NOT_FOR_SMALL_UNITS.has(id);
+  return id !== 'facing.torso-twist';
 }
 
 /**
@@ -91,7 +96,8 @@ export function buildCommandRegistry(
   const down = ctx.activeUnitOrders?.includes('start-up');
   return filterCommandsByPhase(families, ctx.phase).filter(
     ({ id, category }) =>
-      (!ctx.activeUnitSmallKind || isForSmallUnit(id)) &&
+      (!ctx.activeUnitSmallKind ||
+        isForSmallUnit(id, ctx.activeUnitSmallKind)) &&
       (!down || (category !== 'movement' && !id.startsWith('facing.rotate'))),
   );
 }

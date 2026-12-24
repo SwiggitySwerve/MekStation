@@ -36,6 +36,7 @@ import {
 import { withInfantryAbilityMP } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
 import { withMotiveDamage } from './runtimeMotiveDamage';
+import { withProtoMechDamage } from './runtimeProtoMech';
 
 function normalizedHeight(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.floor(value));
@@ -403,9 +404,9 @@ export function resolveRuntimeMovementCapability(
 
   const profile = capability.unitHeightProfile;
   const converted = movesInOtherMode(unit, profile);
-  const driven = withMotiveDamage(
+  const driven = withProtoMechDamage(
     unit,
-    withInfantryAbilityMP(unit, capability),
+    withMotiveDamage(unit, withInfantryAbilityMP(unit, capability)),
   );
   const jetted = withWorkingJumpJets(unit, driven);
   const damaged = withLegDamage(unit, jetted, converted);

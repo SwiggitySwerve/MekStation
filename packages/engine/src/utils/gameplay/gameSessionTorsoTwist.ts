@@ -93,7 +93,7 @@ export function validateTorsoTwist(
   ) {
     return { ok: false, reason: 'unit-inactive' };
   }
-  if (!isBattleMechLike(unit.unitType)) {
+  if (!isBattleMechLike(unit.unitType) && unit.combatState?.kind !== 'proto') {
     return { ok: false, reason: 'non-battlemech' };
   }
   if (unit.prone) return { ok: false, reason: 'prone' };

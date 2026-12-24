@@ -53,6 +53,7 @@ export function attackerArcContextFromAIUnit(
     prone: attacker.prone === true,
     unitType: attacker.unitType,
     combatStateKind: attacker.combatStateKind,
+    onlyMainGunTurns: attacker.onlyMainGunTurns,
   };
 }
 

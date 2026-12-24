@@ -521,6 +521,11 @@ export interface IGameUnit {
     readonly armorByLocation: import('@/utils/gameplay/protomech/state').ProtoLocationSlotMap;
     readonly structureByLocation: import('@/utils/gameplay/protomech/state').ProtoLocationSlotMap;
     readonly altitude?: number;
+    /** What a torso critical can hit; see `IProtoMechCombatState`. */
+    readonly torsoMounts?: readonly string[];
+    readonly hasMyomerBooster?: true;
+    readonly hasPartialWing?: true;
+    readonly meleeSystem?: 'standard' | 'quad';
   };
   readonly battleArmorInit?: {
     readonly squadSize: number;

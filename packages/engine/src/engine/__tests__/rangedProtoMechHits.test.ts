@@ -190,6 +190,8 @@ describe('native ProtoMech shots in the session, runner and Replay Library', () 
       3,
       4,
       ...oneCritical,
+      // What the torso critical hits among its mounts.
+      1,
       ...consciousness,
       ...goodHit,
       3,

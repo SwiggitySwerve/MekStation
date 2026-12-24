@@ -345,6 +345,7 @@ describe('shared projection cache key (perf P5)', () => {
       protoCount: 5,
       isGlider: true,
       hasMainGun: true,
+      onlyMainGunTurns: true,
     };
 
     // enemy-c is a last-known ghost so its lastKnownPosition is read.

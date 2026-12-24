@@ -2,6 +2,7 @@ import type { IHexGrid } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
+import { itemAt } from '@/utils/indexed';
 
 import type { IAITierResourceParameters } from './AITierRegistry';
 import type { IBotBehavior, IAIUnitState, IWeapon } from './types';
@@ -43,29 +44,38 @@ export function expectedVolleyDamage(
 }
 
 /**
- * A prone unit that may fire one arm's weapons keeps the arm that is worth
- * the most against `target`, and every weapon outside its arms.
+ * A unit that may fire only one group of its weapons (`oneGroupFires`) keeps
+ * the group worth the most against `target`, and every weapon in no group.
  */
-function withBestArm(
+function withBestGroup(
   attacker: IAIUnitState,
   target: IAIUnitState,
   grid?: IHexGrid,
 ): IAIUnitState {
-  const { oneArmFires } = attacker;
-  if (!oneArmFires) return attacker;
+  const { oneGroupFires } = attacker;
+  if (!oneGroupFires) return attacker;
   const usable = selectPlannableWeapons(attacker, target, { grid });
-  const worth = (arm: string) =>
+  const worth = (group: string) =>
     expectedVolleyDamage(
       attacker,
       target,
-      usable.filter(({ id }) => oneArmFires.get(id) === arm),
+      usable.filter(({ id }) => oneGroupFires.get(id) === group),
       grid,
     );
-  const drops =
-    worth('right_arm') > worth('left_arm') ? 'left_arm' : 'right_arm';
+  // In a fixed order, so a tie goes the same way every time.
+  const groups = [...new Set(oneGroupFires.values())]
+    .sort()
+    .map((group) => ({ group, worth: worth(group) }));
+  const best = groups.reduce(
+    (most, next) => (next.worth > most.worth ? next : most),
+    itemAt(groups, 0),
+  );
   return {
     ...attacker,
-    weapons: attacker.weapons.filter(({ id }) => oneArmFires.get(id) !== drops),
+    weapons: attacker.weapons.filter(({ id }) => {
+      const group = oneGroupFires.get(id);
+      return group === undefined || group === best.group;
+    }),
   };
 }
 
@@ -83,7 +93,7 @@ export function planVolley(
   readonly weapons: readonly IWeapon[];
 } {
   const distance = weaponAttackDistance(unit, target);
-  const attacker = withBestArm(
+  const attacker = withBestGroup(
     {
       ...unit,
       weapons: unit.weapons.map((weapon) => {

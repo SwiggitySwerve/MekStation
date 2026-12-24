@@ -12,6 +12,7 @@ export const SKIRMISH_UNIT_FAMILIES = [
   'aerospace',
   'infantry',
   'battlearmor',
+  'protomechs',
 ] as const;
 
 export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
@@ -31,7 +32,7 @@ export function assertSkirmishUnitReference(reference: string): void {
   if (isLookUpOnlyFamily(family)) assertCombatFamily(family);
   if (!isSkirmishFamily(family))
     throw new Error(
-      'This unit family is not supported in combat. Pick a BattleMech, vehicle, aerospace unit, infantry platoon or battle armor squad; capital ships are read-only.',
+      'This unit family is not supported in combat. Pick a BattleMech, vehicle, aerospace unit, infantry platoon, battle armor squad or ProtoMech; capital ships are read-only.',
     );
 }
 
@@ -43,14 +44,19 @@ export class UnsupportedBattleUnitError extends Error {
   }
 }
 
+/** Neither a campaign nor a hosted match can carry a ProtoMech yet. */
+const SKIRMISH_ONLY_REFUSAL = 'ProtoMechs can only fight in a skirmish.';
+
 /**
  * Why a campaign or hosted battle cannot use a unit of this family, or
- * undefined. No battle fields a family that is for look-up only.
+ * undefined. No battle fields a family that is for look-up only, and a ProtoMech
+ * fights in skirmishes only.
  */
 export function familyBattleRefusal(
   name: string,
   family: UnitFamily | undefined,
 ): string | undefined {
+  if (family === 'protomechs') return `${name}: ${SKIRMISH_ONLY_REFUSAL}`;
   return isLookUpOnlyFamily(family)
     ? `${name}: ${LOOK_UP_ONLY_REFUSAL}`
     : undefined;
@@ -58,7 +64,11 @@ export function familyBattleRefusal(
 
 /** Whether a campaign can field a unit of this family. */
 export function campaignFieldsFamily(family: UnitFamily | undefined): boolean {
-  return family !== undefined && isSkirmishFamily(family);
+  return (
+    family !== undefined &&
+    isSkirmishFamily(family) &&
+    !familyBattleRefusal('', family)
+  );
 }
 
 /** Refuses a unit where `familyBattleRefusal` gives a reason. */

@@ -26,7 +26,7 @@ export function CompactTorsoControl({
   const step = useTabletopProjection()?.rotationStep;
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
   if (
-    !turret &&
+    unit.combatState?.kind !== 'vehicle' &&
     !attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit))
   )
     return null;

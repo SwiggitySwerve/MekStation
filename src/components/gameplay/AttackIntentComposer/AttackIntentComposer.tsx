@@ -35,6 +35,11 @@ import {
   GameEventType,
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
+import {
+  attackerArcContextFromUnitState,
+  attackerSupportsTorsoTwist,
+  torsoTwistRange,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { AimControl } from './AimControl';
@@ -55,6 +60,9 @@ import { HeatEffectLedger } from './HeatEffectLedger';
 import { TwistControl } from './TwistControl';
 import { VolleyResolver } from './VolleyResolver';
 import { WeaponPalette } from './WeaponPalette';
+
+/** A four-legged ProtoMech turns its main gun where others twist. */
+const MAIN_GUN_DIAL = { label: 'Main Gun', testId: 'twist' } as const;
 
 export interface AttackIntentComposerProps {
   readonly context: IAttackComposerContext;
@@ -117,13 +125,19 @@ export function AttackIntentComposer({
   );
   const fireEnabled =
     blocked === null && anyLegalAssignment(attackIntent, context, projection);
+  const twistRange = unit ? torsoTwistRange(unit) : 1;
+  const canTwist =
+    !!unit &&
+    attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit));
+  const mainGun = twistRange === 3 ? MAIN_GUN_DIAL : undefined;
   const twistOptions = useMemo(
     () =>
       buildTwistOptions(
         unit?.facing ?? Facing.North,
         attackIntent.composedTwist,
+        twistRange,
       ),
-    [unit?.facing, attackIntent.composedTwist],
+    [unit?.facing, attackIntent.composedTwist, twistRange],
   );
   // A vehicle turns turrets where a 'Mech twists its torso.
   const turrets =
@@ -191,6 +205,7 @@ export function AttackIntentComposer({
         ledger={ledgerModel}
         groups={resolverGroups}
         options={twistOptions}
+        turret={mainGun}
         onSetTwist={setComposedTwist}
         turrets={turrets}
         onSetTurret={setComposedTwist}
@@ -245,12 +260,13 @@ export function AttackIntentComposer({
                     }
                   />
                 ))
-              ) : (
+              ) : canTwist ? (
                 <TwistControl
+                  turret={mainGun}
                   options={twistOptions}
                   onSetTwist={setComposedTwist}
                 />
-              )}
+              ) : null}
             </div>
           </div>
           <WeaponPalette
