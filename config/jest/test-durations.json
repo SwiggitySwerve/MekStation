@@ -148,6 +148,7 @@
   "scripts/miniatures/__tests__/galleryCutsHead.test.ts": 1120,
   "scripts/miniatures/__tests__/galleryCutsHip.test.ts": 1360,
   "scripts/miniatures/__tests__/galleryDeepRacks.test.ts": 1080,
+  "scripts/miniatures/__tests__/galleryDervishGuns.test.ts": 13000,
   "scripts/miniatures/__tests__/galleryDiagonalBank.test.ts": 1190,
   "scripts/miniatures/__tests__/galleryDorsal.test.ts": 970,
   "scripts/miniatures/__tests__/galleryDoubleRow.test.ts": 1350,

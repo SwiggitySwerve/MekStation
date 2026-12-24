@@ -395,6 +395,8 @@ The fourth point on each forearm and side torso also takes an SRM 4. Later point
 
 [Clint gun tests](../scripts/miniatures/__tests__/galleryClintGuns.test.ts) check all ten stock variants at both detail levels, representative pairs and triples, and head clearance for the MRM 30 and 40. Each arm and side torso also takes every ordering of four guns drawn from SRM 4s and Medium Lasers, and four SRM 4s followed by Medium Lasers in all remaining slots. The front mount test fills each section one Medium Laser at a time and then all 47 slots together. It checks one point on the head, two each on the center torso and shins, eight on each forearm and twelve on each side torso. This checks geometry only. Larger weapons can exhaust the wide points, and a second rear gun in the left torso can still be left off.
 
+The Dervish (`dervish-dv-6m`) keeps the original wrist optics, two-tube bays and sloping torso doors. The DV-8D2 Lightbringer carries its second ER Medium Laser on each outer forearm wall, parallel to the wrist. The DV-9D has one MML 5 on each door and one on the roof beside it. The other ten stock designs keep their original fits. The custom head gun sits below the visor. Brackets along the doors and saddles on the torso walls carry the outer guns even after both arms come off. The [Dervish gun tests](../scripts/miniatures/__tests__/galleryDervishGuns.test.ts) check 73 stock guns across twelve designs, all 47 forward positions together, and mixed guns and launcher banks at both detail levels.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
