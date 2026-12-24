@@ -3,8 +3,6 @@
  * projection, so the board silhouette, the viewport rectangle and the raised
  * contact dots line up with the main map at every camera angle, and clicks
  * and drags resolve through that same projection.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 

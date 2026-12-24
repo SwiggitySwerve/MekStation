@@ -24,8 +24,8 @@ successful approvals.
   cancellation append nothing; refusal, failure and blocked preparation append
   nothing. Invalid external record statuses remain rejected at the append boundary.
 - Co-op freshness compares the caller's state before dispatch. Host-side journal
-  version comparison requires a separate transport contract. The existing local
-  application path for co-op time corrections is outside this rule change.
+  version comparison requires a separate transport contract. These rules do not
+  cover the local application path for co-op time corrections.
 - The tactical live-session support decision belongs to
   `GmTacticalCommandPreviewAdapter.getGmTacticalCorrectionBlockReason`. Position,
   damage, heat/ammo, initiative, lifecycle and objective corrections are
@@ -40,8 +40,3 @@ successful approvals.
 - Re-enable the six controls only after correction events
   preserve approved effects through subsequent actions and replay, with the
   schema and privacy contracts approved separately.
-
-These invariants are exercised by the intervention, campaign control-plane,
-campaign page, tactical surface and GM ledger E2E suites. No database migration,
-replay schema change or rewrite of stored history is required: repository writers
-already reject the removed record statuses and do not persist preview objects.

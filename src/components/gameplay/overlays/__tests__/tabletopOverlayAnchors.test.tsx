@@ -3,8 +3,6 @@
  * glyphs sit on the lifted cell centre from the projection owner, text is
  * drawn upright, and legacy camera modes keep their flat coordinates and
  * DOM shape.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

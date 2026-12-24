@@ -7,7 +7,6 @@ server results. Presentation code must not calculate or persist status.
 Configuration recalculation preserves its existing force/victory-condition
 checks. Completed history stays completed. A launched encounter stays launched
 unless force deletion clears both force slots and it has no stored match.
-Readiness changes belong to K6.
 
 A stored match is a solo battle, a hosted match link or the stored opening of
 an ordinary campaign battle, recorded for that encounter (`hasSoloBattle`,
@@ -32,9 +31,10 @@ event's game ID and strictly increasing sequences. Completion also requires a
 terminal GameEnded event. Replay persistence validates before writing and
 completes on both first-persist and dedup paths. Errors remain visible.
 
-Persisted formats are unchanged. Reads do not repair inconsistent legacy rows;
-see the change-local legacy audit guide. Configuration updates and cascades
-roll back when a guarded status write fails.
+Reads do not repair inconsistent legacy rows. For the read-only audit queries and
+the document-only cleanup procedure, see
+`git show da39f711d:openspec/changes/fix-encounter-status-lifecycle/legacy-audit.md`.
+Configuration updates and cascades roll back when a guarded status write fails.
 Campaign fast-forward links and completes its encounter through the session
-route before publishing (S1b). Teardown without a terminal history never
+route before publishing. Teardown without a terminal history never
 completes. Authoritative multiplayer completion is deferred.

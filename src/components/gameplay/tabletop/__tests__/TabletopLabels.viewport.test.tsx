@@ -1,8 +1,6 @@
 /**
  * Overhead tags against the camera's measured visible rect: geometry of the
  * rect itself, and real miniatures at the viewport edge at all six turns.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render } from '@testing-library/react';
 import React from 'react';

@@ -1,8 +1,6 @@
 /**
  * Tests: tabletop scenery art renders upright, non-interactive props drawn
  * from shared defs, and nothing on open ground.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render } from '@testing-library/react';
 import * as React from 'react';

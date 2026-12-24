@@ -1,7 +1,5 @@
 /**
  * Types and limits shared by the tabletop scenery model and its populator.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 

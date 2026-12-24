@@ -20,11 +20,11 @@ memory side does not activate memory restoration.
 
 The production consumer is the BattleMech store's technology-switch action
 through `techBaseValidation.ts`, its registry, and selection-memory helpers.
-The legacy `construction/techBaseValidation.ts` module has been retired and
-deleted (enforced by `check-domain-ownership.ts`).
+The legacy `construction/techBaseValidation.ts` module stays deleted
+(enforced by `check-domain-ownership.ts`).
 
 This selection owner is not a complete construction-legality verifier. MegaMek
 48fcb2f64 `TestEntity.java:1238-1459` also considers the composite technology
 level, advancement dates, ammunition, ignored components, and family verifier
-policy. Non-mech enforcement remains pending a native technology-facts producer
-decision. No non-mech validator consumes this helper in this change.
+policy. Non-mech enforcement is pending a native technology-facts producer
+decision. No non-mech validator consumes this helper.

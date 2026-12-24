@@ -46,7 +46,7 @@ The fixture writes every access record through its owner, then `createSqliteCopy
 - `isActiveCampaignGm`, `issueShareGrant` and `bindCampaignSessionParticipant` keep editing and sharing with the active GM. They refuse players, the former GM, a replica and a GM intruder.
 - `LocalSeatCredentialService.mint` mints only for the active seat with the right password. It refuses a wrong password and a revoked seat.
 
-Each negative verifier case changes one copied row or schema object. The mutant receipts are in `.review/phase5/access-*`.
+Each negative verifier case changes one copied row or schema object.
 
 ## Limits
 
@@ -55,5 +55,5 @@ Each negative verifier case changes one copied row or schema object. The mutant 
 - Links from seats to `campaign_session` and from matches to campaigns belong to the link inventory and are not repeated here.
 - Grants held by replicas live on their source host and cannot be checked from a replica's copy. Grant issuer keys are client identities and are not matched to `vault_identities`.
 - Seat lockout counters, `delivery_epoch_id` existence, browser stores, vault exports and the Electron archive are not checked.
-- When the host row is missing, pre-D2 campaign rows without `instanceId` also report `campaign-authority-unreadable`.
+- When the host row is missing, campaign rows written without `instanceId` also report `campaign-authority-unreadable`.
 - `CampaignSessionParticipantStore`, `readCampaign` and the share service's GM gate read `getSQLiteService()`. The test routes that module to the restored copy with `jest.mock`. An optional handle on those functions would remove the mock.

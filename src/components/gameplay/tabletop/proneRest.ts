@@ -26,8 +26,6 @@
  * is then measured again on the unsnapped vertices.
  *
  * Pure and deterministic.
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 /** A vector in model space or in rest space (z up). */

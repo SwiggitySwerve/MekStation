@@ -4,8 +4,6 @@
  * here is a screen-aligned world point before pan and zoom: the same space
  * the main camera's pan and viewBox live in. It never builds a second
  * camera.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { IHexCoordinate } from '@/types/gameplay';
 
