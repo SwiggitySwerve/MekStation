@@ -19,7 +19,7 @@ export function demoStage(step: IDemoStep): string {
       return step.shot
         ? 'Shot review'
         : step.lock === 'shooting'
-          ? 'Lock shooting'
+          ? 'Lock Shooting'
           : 'Declare shots';
     case GamePhase.Heat:
       return 'Heat';
@@ -38,7 +38,7 @@ interface IPhaseRailProps {
 const TAB =
   'text-tactical-text-muted hover:bg-tactical-surface-hover focus-visible:ring-tactical-primary aria-[current=true]:border-tactical-primary aria-[current=true]:text-tactical-primary aria-[current=true]:bg-tactical-primary/10 min-h-8 pointer-coarse:min-h-11 py-0! px-2! border-b-2 border-transparent text-[0.8125rem]! leading-tight! font-medium focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset';
 
-/** Lock movement shares the Movement stage, so its button sits right next
+/** Lock Movement shares the Movement stage, so its button sits right next
  * to the movement actions. Tag an empty early window in place. */
 export function DemoPhaseRail({
   steps,
@@ -58,7 +58,7 @@ export function DemoPhaseRail({
     if (step.melee?.window === 'early' && step.melee.attack) earlyAttack = true;
   });
   const locking = active.lock === 'movement';
-  const current = locking ? 'Lock movement' : demoStage(active);
+  const current = locking ? 'Lock Movement' : demoStage(active);
   if (onOpen) {
     return (
       <nav aria-label="Turn sequence" className="min-w-0">
@@ -102,7 +102,7 @@ export function DemoPhaseRail({
               aria-current={name === current ? 'true' : undefined}
               className={TAB + ' grow'}
             >
-              {name === 'Lock shooting' && (
+              {name === 'Lock Shooting' && (
                 <AppIcon name="lock" size="inline" className="mr-1 inline" />
               )}
               {name}
@@ -120,15 +120,15 @@ export function DemoPhaseRail({
               <button
                 type="button"
                 onClick={() => playback.playStep(lockIndex)}
-                aria-label="Go to Lock movement"
-                title="Lock movement"
+                aria-label="Go to Lock Movement"
+                title="Lock Movement"
                 aria-current={locking ? 'true' : undefined}
                 className={
                   TAB + ' flex shrink-0 items-center justify-center gap-1'
                 }
               >
                 <AppIcon name="lock" size="inline" />
-                Lock movement
+                Lock Movement
               </button>
             )}
           </React.Fragment>

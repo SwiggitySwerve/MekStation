@@ -214,7 +214,7 @@ export function UnitSelectionStep(): React.ReactElement {
               {browse ? 'Units with 3D models' : 'Available Units'}
             </h3>
             <Button type="button" size="sm" onClick={() => setBrowse(!browse)}>
-              {browse ? 'Show starter units' : 'Browse 3D models'}
+              {browse ? 'Show Starter Units' : 'Browse 3D Models'}
             </Button>
           </div>
           <p className="text-text-theme-muted mt-1 text-xs">

@@ -191,10 +191,10 @@ export function SoloBattleReview({
       >
         {canApply && (
           <Button variant="primary" onClick={onApply} isLoading={busy}>
-            Apply battle result
+            Apply Battle Result
           </Button>
         )}
-        <Button onClick={onReturn}>Return to campaign</Button>
+        <Button onClick={onReturn}>Return to Campaign</Button>
         <p role="status" className="text-text-theme-secondary text-sm">
           {canApply && busy ? 'Applying battle result…' : ''}
         </p>

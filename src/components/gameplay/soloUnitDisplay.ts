@@ -16,6 +16,12 @@ export const cellClass = 'px-3 py-2';
 type SoloUnitIdentity = Pick<IGameUnit, 'id' | 'name' | 'unitRef'> &
   Partial<Pick<IGameUnit, 'tonnage' | 'customUnitDefinition'>>;
 
+/** The facts of a stock or own design that a unit's name is made of. */
+export interface ISoloUnitDesign {
+  readonly unitName: string;
+  readonly tonnage: number | undefined;
+}
+
 export interface ISoloUnitPresentation {
   readonly name: string;
   readonly designName?: string;
@@ -33,11 +39,15 @@ export interface ISoloUnitPresentation {
 export function soloUnitPresentation(
   unit: SoloUnitIdentity,
   ownTonnage?: number,
+  /** The design when the caller has already looked it up. */
+  lookedUp?: ISoloUnitDesign,
 ): ISoloUnitPresentation {
   const known = unit.tonnage ?? ownTonnage;
-  const design = unit.customUnitDefinition
-    ? undefined
-    : representativeUnitByRef(unit.unitRef);
+  const design =
+    lookedUp ??
+    (unit.customUnitDefinition
+      ? undefined
+      : representativeUnitByRef(unit.unitRef));
   const consistent =
     design !== undefined &&
     [unit.tonnage, ownTonnage].every(

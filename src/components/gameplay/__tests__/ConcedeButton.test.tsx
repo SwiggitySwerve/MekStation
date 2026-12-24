@@ -52,21 +52,21 @@ describe('ConcedeButton', () => {
     expect(button.className).toContain('text-tactical-danger');
     expect(button.className).toContain('bg-tactical-danger/15');
     expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(button).toHaveAccessibleName('Concede match');
+    expect(button).toHaveAccessibleName('Concede Match');
   });
 
   it('reviews the loss inline, focuses Cancel and returns to the trigger on Escape', () => {
     const concede = renderConcede();
     const trigger = screen.getByTestId('concede-button');
     fireEvent.click(trigger);
-    const review = screen.getByRole('group', { name: 'Concede match?' });
+    const review = screen.getByRole('group', { name: 'Concede Match?' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('aria-controls', review.id);
     const cancel = within(review).getByRole('button', { name: 'Cancel' });
     const confirm = within(review).getByTestId('concede-confirm');
     expect(cancel).toHaveFocus();
-    expect(confirm).toHaveAccessibleName('Concede match');
+    expect(confirm).toHaveAccessibleName('Concede Match');
     fireEvent.keyDown(confirm, { key: 'Escape' });
     expect(review).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();

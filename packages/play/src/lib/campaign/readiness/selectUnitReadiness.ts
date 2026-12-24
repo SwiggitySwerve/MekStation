@@ -194,7 +194,7 @@ export function selectUnitReadiness({
       severity: 'blocker',
       subjectId: unit.unitId,
       message: 'Unit is destroyed and cannot deploy.',
-      actionLabel: 'Open repair detail',
+      actionLabel: 'Open Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   } else if (staysHome) {
@@ -203,7 +203,7 @@ export function selectUnitReadiness({
       severity: 'blocker',
       subjectId: unit.unitId,
       message: staysHome,
-      actionLabel: 'Open repair detail',
+      actionLabel: 'Open Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   } else if (readiness === 'Damaged') {
@@ -267,7 +267,7 @@ export function selectUnitReadiness({
       message: `${blockingRepairTickets.length} repair ticket${
         blockingRepairTickets.length === 1 ? '' : 's'
       } must be resolved before deployment.`,
-      actionLabel: 'Open repair detail',
+      actionLabel: 'Open Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   } else if (repairTickets.length > 0) {

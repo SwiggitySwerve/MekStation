@@ -1028,7 +1028,7 @@ test('one map and one order survive touch, inspection and rotation @game', async
     .getByRole('button', { name: 'Pass activation', exact: true })
     .tap();
   await expect(advance(page)).toBeEnabled();
-  await expect(advance(page)).toContainText('Lock movement');
+  await expect(advance(page)).toContainText('Lock Movement');
 });
 
 test('Map floats by its trigger without taking a column or a row from the battlefield @game', async ({
@@ -1919,7 +1919,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await page.getByTestId('volley-hold-fire-button').tap();
   await expect(panel(page)).toBeHidden();
   await finishTurns(page, 'hold');
-  await expect(advance(page)).toContainText('Lock shooting');
+  await expect(advance(page)).toContainText('Lock Shooting');
   await advance(page).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const review = page.getByRole('button', { name: /Review \d+ shots?/i });

@@ -33,9 +33,9 @@ export function ConcedeControl({
       enabled={enabled}
       describedBy={describedBy}
       authorityKey={authorityKey}
-      title="Concede match?"
+      title="Concede Match?"
       body="Your forces withdraw and the battle ends as a loss for every unit on your side. This cannot be undone."
-      confirmLabel="Concede match"
+      confirmLabel="Concede Match"
       triggerClassName={
         enabled
           ? 'min-h-11 rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'

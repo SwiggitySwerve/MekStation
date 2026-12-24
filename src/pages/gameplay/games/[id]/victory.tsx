@@ -121,7 +121,7 @@ export function VictoryScreen({
 
   return (
     <div
-      className="bg-surface-deep min-h-screen px-6 py-10"
+      className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
       data-testid="victory-screen"
     >
       <div className="mx-auto max-w-5xl">
@@ -163,6 +163,7 @@ export function VictoryScreen({
         >
           <DataTable
             label="Unit results"
+            className="max-sm:[&_:is(td,th)]:px-1"
             columns={unitColumns}
             rows={report.units}
             rowKey={(unit) => unit.unitId}

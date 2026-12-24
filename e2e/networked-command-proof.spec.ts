@@ -107,11 +107,11 @@ test.describe('Networked command browser proof', () => {
 
     await page.getByTestId('concede-button').click();
     await expect(confirmConcede).toBeVisible();
-    await expect(confirmConcede).toHaveText('Concede match');
+    await expect(confirmConcede).toHaveText('Concede Match');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const confirmation = page.getByRole('group', { name: 'Concede match?' });
+    const confirmation = page.getByRole('group', { name: 'Concede Match?' });
     await expectFullyInViewAndHittable(
-      confirmation.getByText('Concede match?', { exact: true }),
+      confirmation.getByText('Concede Match?', { exact: true }),
       'concede title',
     );
     await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');

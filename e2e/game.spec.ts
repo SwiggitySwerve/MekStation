@@ -290,7 +290,7 @@ test.describe('Live Demo Play @game', () => {
         (await readDemoTurn(page)).moves.map((m) => m.unitId).sort(),
       )
       .toEqual([PLAYER.id, OPPONENT.id].sort());
-    await completePhase(page, 'Lock movement');
+    await completePhase(page, 'Lock Movement');
     await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
 
     // Aim one stock mount at the Hunchback. Aiming records nothing.
@@ -311,7 +311,7 @@ test.describe('Live Demo Play @game', () => {
         (await readDemoTurn(page)).shotsLocked.filter((id) => id === PLAYER.id),
       )
       .toHaveLength(1);
-    await completePhase(page, 'Lock shooting');
+    await completePhase(page, 'Lock Shooting');
     await expect(page.getByTestId('phase-name')).toHaveText('Melee');
 
     // Exactly the one assigned weapon resolved against the Hunchback.

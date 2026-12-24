@@ -209,7 +209,7 @@ export async function expectMissionHistory(
     expect(battle).toEqual({ ...recorded!, receipt });
     seen.add(battle.session.id);
     await reviewReplay(page, battle);
-    await command(page, 'Desk', 'Return to campaign');
+    await command(page, 'Desk', 'Return to Campaign');
     await expect(rows).toHaveCount(settled.length);
   }
   expect(seen.size).toBe(settled.length);
