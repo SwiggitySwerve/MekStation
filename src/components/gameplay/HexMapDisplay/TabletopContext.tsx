@@ -17,6 +17,13 @@ import type { ITabletopProjection } from './tabletopProjection';
 import type { MapInteractionState } from './useMapInteraction';
 
 import {
+  type IHexPlace,
+  type IHexStack,
+  hexPlaces,
+  hexStackKey,
+  hexStacks,
+} from './hexStack';
+import {
   cameraViewBox,
   overscanViewBox,
   type ViewBox,
@@ -45,6 +52,18 @@ const EMPTY_SPACING: ReadonlyMap<string, number> = new Map();
 const TabletopSpacingContext = createContext(EMPTY_SPACING);
 export function useTabletopSpacing(): ReadonlyMap<string, number> {
   return useContext(TabletopSpacingContext);
+}
+const HexStackContext = createContext<{
+  readonly stacks: readonly IHexStack[];
+  readonly places: ReadonlyMap<string, IHexPlace>;
+}>({ stacks: [], places: new Map() });
+/** Every hex that shows more than one unit. */
+export function useHexStacks(): readonly IHexStack[] {
+  return useContext(HexStackContext).stacks;
+}
+/** Where a unit stands in a shared hex; undefined when it stands alone. */
+export function useHexPlaces(): ReadonlyMap<string, IHexPlace> {
+  return useContext(HexStackContext).places;
 }
 /** Committed visible viewport in svg world units; null until measured. */
 export const TabletopVisibleRectContext = createContext<ViewBox | null>(null);
@@ -105,10 +124,17 @@ export function BoardProjectionProvider({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   const { tabletop, viewportSize, viewBox, zoom, pan } = interaction;
+  const stackKey = hexStackKey(tokens, moving);
+  const stack = useMemo(() => {
+    const stacks = hexStacks(stackKey);
+    return { stacks, places: hexPlaces(stacks) };
+  }, [stackKey]);
   const spacing = useMemo(
     () =>
-      tabletop ? tabletopSpacing(tokens, tabletop, moving) : EMPTY_SPACING,
-    [tokens, tabletop, moving],
+      tabletop
+        ? tabletopSpacing(tokens, tabletop, stack.places, moving)
+        : EMPTY_SPACING,
+    [tokens, tabletop, stack, moving],
   );
   // Avoid invalidating every hex on selection and targeting changes.
   const positions = tabletop
@@ -139,7 +165,9 @@ export function BoardProjectionProvider({
           <TabletopOccupiedContext.Provider value={occupied}>
             <TabletopSpacingContext.Provider value={spacing}>
               <TabletopCompactContext.Provider value={compactTabletop}>
-                {children}
+                <HexStackContext.Provider value={stack}>
+                  {children}
+                </HexStackContext.Provider>
               </TabletopCompactContext.Provider>
             </TabletopSpacingContext.Provider>
           </TabletopOccupiedContext.Provider>
