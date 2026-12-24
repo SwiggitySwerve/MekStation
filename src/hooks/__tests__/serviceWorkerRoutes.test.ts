@@ -64,6 +64,7 @@ describe('service worker API write routing', () => {
     expect(worker.open).toHaveBeenCalledWith('mekstation-static-b1');
     expect(worker.addAll).toHaveBeenCalledWith([
       '/manifest.json',
+      '/offline.html',
       '/icons/icon.svg',
       '/icons/icon-192x192.png',
       '/icons/icon-512x512.png',
