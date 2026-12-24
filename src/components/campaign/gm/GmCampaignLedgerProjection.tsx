@@ -8,6 +8,9 @@ import type {
   PlayerLedgerRow,
 } from './GmCampaignInterventionControlPlane.helpers';
 
+import { campaignLogLine } from '../campaignLogLine';
+import { CampaignLogWords } from '../CampaignLogRow';
+
 /** What a correction was about. `family` is an engine name; players read the
  * word or see the icon. */
 const FAMILIES: Readonly<
@@ -36,6 +39,22 @@ function familyOf(family: string | undefined): {
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' '),
     }
+  );
+}
+
+/** A row's sentence, with icons for its standard words. */
+function Summary({
+  text,
+  family,
+}: {
+  readonly text: string;
+  readonly family: string | undefined;
+}): React.ReactElement {
+  return (
+    <CampaignLogWords
+      parts={campaignLogLine('technical', text).parts}
+      rowKind={familyOf(family).kind}
+    />
   );
 }
 
@@ -86,7 +105,13 @@ export function LedgerProjection({
         <KindLogRow
           key={row.id}
           {...familyOf(row.publicEffect.family)}
-          text={row.publicEffect.summary}
+          text={
+            <Summary
+              text={row.publicEffect.summary}
+              family={row.publicEffect.family}
+            />
+          }
+          title={row.publicEffect.summary}
           result={
             row.status === 'approved' ? (
               <LogSign
@@ -124,7 +149,13 @@ export function GmLedgerProjection({
           <KindLogRow
             key={row.id}
             {...familyOf(row.publicEffect.family)}
-            text={row.publicEffect.summary}
+            text={
+              <Summary
+                text={row.publicEffect.summary}
+                family={row.publicEffect.family}
+              />
+            }
+            title={row.publicEffect.summary}
             detail={
               notes &&
               [

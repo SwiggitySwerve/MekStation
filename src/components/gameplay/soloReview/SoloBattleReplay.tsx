@@ -10,6 +10,7 @@ import { useId, useMemo, type ReactElement } from 'react';
 import type { IGameSession, IGameState } from '@/types/gameplay';
 
 import { Button, Notice, Select } from '@/components/ui';
+import { UnitEndSign } from '@/components/ui/LogKind';
 import { useSharedReplayPlayer } from '@/hooks/replay';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 
@@ -236,7 +237,12 @@ function ReplayCursor({
                 <td className={`${cellClass} text-right`}>{row.armor}</td>
                 <td className={`${cellClass} text-right`}>{row.structure}</td>
                 <td className={`${cellClass} text-right`}>{row.pilotWounds}</td>
-                <td className={cellClass}>{row.status}</td>
+                <td className={cellClass}>
+                  <UnitEndSign
+                    code={row.status.toLowerCase()}
+                    word={row.status}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
