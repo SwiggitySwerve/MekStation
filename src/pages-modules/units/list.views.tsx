@@ -46,7 +46,10 @@ export function UnitGridView({ units }: ViewProps): React.ReactElement {
                     {unit.variant}
                   </p>
                 </div>
-                <TechBaseBadge techBase={unit.techBase} />
+                <TechBaseBadge
+                  techBase={unit.techBase}
+                  isMixedTech={unit.isMixedTech}
+                />
               </div>
 
               <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -338,7 +341,10 @@ export function UnitTableView({
                     </Badge>
                   </td>
                   <td className="px-3 py-2 text-center">
-                    <TechBaseBadge techBase={unit.techBase} />
+                    <TechBaseBadge
+                      techBase={unit.techBase}
+                      isMixedTech={unit.isMixedTech}
+                    />
                   </td>
                   <td className="text-text-theme-primary/80 px-3 py-2 text-right font-mono">
                     {unit.tonnage}

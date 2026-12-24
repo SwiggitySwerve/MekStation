@@ -5,8 +5,8 @@ import {
   ALL_RULES_LEVELS,
   RULES_LEVEL_TAGS,
 } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { UNIT_TECH_LABELS } from '@/utils/unit/unitTechLabel';
 
 export const UNIT_FAMILY_LABELS: Record<UnitFamily, string> = {
   battlemechs: 'BattleMechs',
@@ -48,8 +48,7 @@ export const RULES_LEVEL_LABELS: Partial<Record<RulesLevel, string>> = {
 
 export const TECH_BASE_OPTIONS = [
   { value: '', label: 'All Tech' },
-  { value: TechBase.INNER_SPHERE, label: 'Inner Sphere' },
-  { value: TechBase.CLAN, label: 'Clan' },
+  ...UNIT_TECH_LABELS.map((label) => ({ value: label, label })),
 ];
 
 export const WEIGHT_CLASS_OPTIONS = [

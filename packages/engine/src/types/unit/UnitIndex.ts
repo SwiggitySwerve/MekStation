@@ -78,6 +78,8 @@ export interface IUnitIndexEntry {
   readonly variant: string;
   readonly tonnage: number;
   readonly techBase: TechBase;
+  /** Present when the design mixes both technologies. */
+  readonly isMixedTech?: true;
   /** Absent when the catalog has no usable introduction year. */
   readonly era?: Era;
   readonly weightClass: WeightClass;

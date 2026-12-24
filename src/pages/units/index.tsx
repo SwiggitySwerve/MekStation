@@ -33,9 +33,12 @@ import {
 } from '@/pages-modules/units/list.views';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { ALL_RULES_LEVELS, RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
 import { MECH_WEIGHT_CLASSES, WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  UNIT_TECH_LABELS,
+  type UnitTechLabel,
+} from '@/utils/unit/unitTechLabel';
 
 const EMPTY_FILTERS: FilterState = {
   search: '',
@@ -76,7 +79,7 @@ const unitTypeOptions = Object.values(UnitType).map((ut) => ({
   label: UNIT_TYPE_CONFIG[ut]?.label ?? ut,
 }));
 
-const techBaseOptions = Object.values(TechBase).map((tb) => ({
+const techBaseOptions = UNIT_TECH_LABELS.map((tb) => ({
   value: tb,
   label: tb,
 }));
@@ -191,7 +194,7 @@ function FilterPanel({
         <Select
           value={filters.techBase}
           onChange={(e) =>
-            onFilterChange('techBase', e.target.value as TechBase | '')
+            onFilterChange('techBase', e.target.value as UnitTechLabel | '')
           }
           options={techBaseOptions}
           placeholder="Tech Base"

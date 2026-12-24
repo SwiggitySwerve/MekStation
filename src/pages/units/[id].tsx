@@ -34,6 +34,7 @@ import {
 } from '@/pages-modules/units/detail.parse';
 import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
+import { unitTechFields, unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
 
@@ -46,7 +47,7 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
         <Badge variant={typeDisplay.badgeVariant as BadgeVariant}>
           {typeDisplay.label}
         </Badge>
-        <TechBaseBadge techBase={unit.techBase} />
+        <TechBaseBadge {...unitTechFields(unit.techBase)} />
         <WeightClassBadge weightClass={resolveWeightClass(unit)} />
         <Badge variant="muted">{unit.rulesLevel.replace(/_/g, ' ')}</Badge>
       </div>
@@ -309,7 +310,9 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     <PageLayout
       title={unitName}
       subtitle={
-        role ? `Role: ${role}` : `${unit.tonnage} tons • ${unit.techBase}`
+        role
+          ? `Role: ${role}`
+          : `${unit.tonnage} tons • ${unitTechLabel(unitTechFields(unit.techBase))}`
       }
       backLink="/units"
       backLabel="Back to Custom Units"
