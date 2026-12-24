@@ -32,7 +32,7 @@ import { terrainFeaturesAt } from './sessionTerrain';
 function reportHit(
   input: INativeAttackHit,
   output: INativeHitEventWriter,
-  location: string,
+  location: string | undefined,
   damage: number,
 ): void {
   output.emit(
@@ -143,7 +143,9 @@ function rollTrooper(alive: readonly string[], d6Roller: D6Roller): string {
 
 /**
  * One hit on a squad. Damage past his armor kills him and
- * the rest is lost.
+ * the rest is lost. Shots of one phase land together, so a squad an earlier one
+ * wiped out can be hit again: that is recorded without damage, because the
+ * record carries the shooter's heat.
  */
 export function emitSquadAttackHit(
   input: INativeAttackHit,
@@ -154,7 +156,10 @@ export function emitSquadAttackHit(
     (location) =>
       trooperIndexOf(location) !== undefined && structure[location] > 0,
   );
-  if (alive.length === 0) return 'damage';
+  if (alive.length === 0) {
+    reportHit(input, output, undefined, 0);
+    return undefined;
+  }
   const location = rollTrooper(alive, input.d6Roller);
 
   const { damage } = input.weaponData;
