@@ -32,6 +32,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { setImmediate as drainMicrotasks } from 'node:timers/promises';
 
 import type { ICombatOutcomeReadyEvent } from '@/engine/combatOutcomeBus';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
@@ -292,12 +293,8 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
     expect(busFires).toBe(0);
     const seqBeforeDrop = host.highestSeq();
     host.detachSocket(oppSock);
-    // harden-multiplayer-transport (M2): a socket drop now runs host
-    // migration ahead of the grace-pause path — two sequential async
-    // store reads. Drain enough microtask ticks for the full chain.
-    for (let i = 0; i < 8; i++) {
-      await Promise.resolve();
-    }
+    // The pause follows a chain of async store reads; let all of it finish.
+    await drainMicrotasks();
     expect(host.isPausedForReconnect()).toBe(true);
     // MatchPaused broadcast went to the surviving socket (host).
     const paused = hostSock.sent.find((s) => s.kind === 'MatchPaused');

@@ -124,7 +124,7 @@ export function applyScenarioEncounterBridge(
 
     events.push({
       type: 'scenario_encounter_bridged',
-      description: `Launchable encounter created for scenario ${payload.scenarioId}`,
+      description: `Battle ready to launch: ${encounter.name}`,
       severity: 'info',
       data: {
         scenarioId: payload.scenarioId,

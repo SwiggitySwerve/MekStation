@@ -1,0 +1,95 @@
+{
+  "id": "mrm-10-turret-w-apollo-fcs-quad-is-level-5",
+  "chassis": "MRM 10 Turret w/ Apollo FCS",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3071,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "mrm-10",
+      "name": "MRM 10",
+      "location": "GUNS"
+    },
+    {
+      "id": "isapollo",
+      "name": "ISApollo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-mrm-10-ammo",
+      "name": "IS MRM 10 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

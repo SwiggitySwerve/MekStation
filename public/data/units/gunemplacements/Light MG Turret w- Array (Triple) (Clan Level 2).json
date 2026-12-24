@@ -1,0 +1,40 @@
+{
+  "id": "light-mg-turret-w-array-triple-clan-level-2",
+  "chassis": "Light MG Turret w/ Array",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "cllightmg",
+      "name": "CLLightMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "cllightmg",
+      "name": "CLLightMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "cllightmg",
+      "name": "CLLightMG",
+      "location": "GUNS"
+    },
+    {
+      "id": "clmga",
+      "name": "CLMGA",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-light-machine-gun-ammo-proto",
+      "name": "Clan Light Machine Gun Ammo - Proto",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

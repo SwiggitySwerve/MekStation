@@ -42,7 +42,9 @@ export default function RepairBayPage(): React.ReactElement {
   const focusUnitId = typeof unit === 'string' ? unit : undefined;
   const frame = {
     title: 'Repair Bay',
-    subtitle: `${campaign.name} — ${repairBay.length} repair tickets`,
+    subtitle: repairBay.length
+      ? `${campaign.name} — ${repairBay.length} repair ${repairBay.length === 1 ? 'ticket' : 'tickets'}`
+      : campaign.name,
     currentPage: 'repair-bay',
     coopRouteId: 'repair-bay',
   } as const;
@@ -68,6 +70,7 @@ export default function RepairBayPage(): React.ReactElement {
             campaign.partsInventory,
           )}
           onReorder={handleReorder}
+          campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />
       )}

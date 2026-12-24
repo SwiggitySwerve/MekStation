@@ -1,0 +1,45 @@
+{
+  "id": "mml-9-turret-dual-is-level-2",
+  "chassis": "MML/9 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3058,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismml9",
+      "name": "ISMML9",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismml9",
+      "name": "ISMML9",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-lrm",
+      "name": "IS Ammo MML-9 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-srm",
+      "name": "IS Ammo MML-9 SRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-lrm",
+      "name": "IS Ammo MML-9 LRM",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-mml-9-srm",
+      "name": "IS Ammo MML-9 SRM",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

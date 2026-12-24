@@ -249,6 +249,12 @@ describe.each([true, false])('co-op unit control, journal=%s', (authority) => {
     expect(await battle.ended()).toBe(false);
     expect(battle.host.isClosed()).toBe(false);
     expect(battle.host.isPausedForReconnect()).toBe(true);
+    // A mission has no seats, so the pause names the players themselves.
+    expect(battle.host['pauseSnapshot']()?.pendingSlots).toEqual([
+      'coop:host',
+      'coop:guest',
+      'coop:ally',
+    ]);
 
     await battle.join('ally');
     expect(await changes()).toEqual([

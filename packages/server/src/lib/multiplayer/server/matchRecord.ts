@@ -27,6 +27,7 @@ import {
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { itemAt } from '@/utils/indexed';
 
@@ -50,6 +51,11 @@ export function describeMatchRecord(
     ...meta.sideAssignments.map(({ playerId }) => playerId),
     ...Array.from(names.keys()),
   ]);
+  const bootstrap = meta.unitBootstrap ?? [];
+  const owners = matchUnitOwners(
+    meta,
+    bootstrap.map(({ unitId, side }) => ({ id: unitId, side })),
+  );
   return {
     formatVersion: 1,
     matchId: meta.matchId,
@@ -61,8 +67,8 @@ export function describeMatchRecord(
     players: Array.from(playing).map((playerId) => {
       const displayName = names.get(playerId);
       const side = sideOfPlayer(meta.sideAssignments, playerId);
-      const unitIds = (meta.unitBootstrap ?? []).flatMap((unit) =>
-        unit.ownerPlayerId === playerId ? [unit.unitId] : [],
+      const unitIds = bootstrap.flatMap(({ unitId }) =>
+        owners.get(unitId) === playerId ? [unitId] : [],
       );
       return {
         playerId,

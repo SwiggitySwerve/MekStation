@@ -1,0 +1,70 @@
+{
+  "id": "long-tom-artillery-cannon-turret-single-clan-level-3",
+  "chassis": "Long Tom Artillery Cannon Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3079,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islongtomcannon",
+      "name": "ISLongTomCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 3"
+}

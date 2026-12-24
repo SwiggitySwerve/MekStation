@@ -180,7 +180,7 @@ test.describe('organic campaign contract acceptance', () => {
         expect(created.rosterUnitNames).toContain('Locust LCT-1V');
         expect(created.rosterPilotNames).toContain('MechWarrior 1');
 
-        await page.getByTestId('quick-action-browse-contracts').click();
+        await page.getByTestId('operations-queue-link-choose-contract').click();
         await page.waitForURL(
           new RegExp(`/gameplay/campaigns/${campaignId}/contract-market$`),
           { timeout: 20_000 },

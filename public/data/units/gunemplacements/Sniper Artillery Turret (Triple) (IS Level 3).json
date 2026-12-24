@@ -1,0 +1,80 @@
+{
+  "id": "sniper-artillery-turret-triple-is-level-3",
+  "chassis": "Sniper Artillery Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "EARLY_SPACEFLIGHT",
+  "year": 1950,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "issniper",
+      "name": "ISSniper",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniper",
+      "name": "ISSniper",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniper",
+      "name": "ISSniper",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "issniperammo",
+      "name": "ISSniperAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

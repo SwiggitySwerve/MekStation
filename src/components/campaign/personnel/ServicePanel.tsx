@@ -4,6 +4,7 @@ import { useStore } from 'zustand';
 
 import type { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
+import { Button, Notice, Select, StatList, StatRow } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   holdsCommand,
@@ -72,105 +73,119 @@ export function ServicePanel({
 
   return (
     <div className="space-y-3 p-4 text-sm" data-testid="service-panel">
-      <label className="text-text-theme-primary flex items-center gap-2 font-medium">
-        Rank
-        <select
-          className="border-border-theme bg-surface-raised rounded-md border py-1 pr-10 pl-2"
-          value={entry.rankIndex}
-          disabled={guest}
-          onChange={(event) =>
-            setError(
-              changeRank(pilotId, Number(event.target.value)).reason ?? null,
-            )
-          }
-        >
-          {indexes.map((index) => (
-            <option key={index} value={index}>
-              {getRankNameByIndex(index, entry.primaryRole, rankSystem)}
-              {isOfficerByIndex(index, rankSystem) ? ' (Officer)' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-text-theme-primary flex items-center gap-2 font-medium">
-        Second Job
-        <select
-          className="border-border-theme bg-surface-raised rounded-md border py-1 pr-10 pl-2"
-          value={entry.secondaryRole ?? ''}
-          disabled={guest || !serving}
-          onChange={(event) =>
-            setError(
-              chooseSecondJob(
-                pilotId,
-                offered.find((job) => job === event.target.value),
-              ).reason ?? null,
-            )
-          }
-        >
-          <option value="">None</option>
-          {secondJobs.map((job) => (
-            <option key={job} value={job}>
-              {job}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Select
+        variant="compact"
+        label="Rank"
+        value={entry.rankIndex}
+        disabled={guest}
+        onChange={(event) =>
+          setError(
+            changeRank(pilotId, Number(event.target.value)).reason ?? null,
+          )
+        }
+      >
+        {indexes.map((index) => (
+          <option key={index} value={index}>
+            {getRankNameByIndex(index, entry.primaryRole, rankSystem)}
+            {isOfficerByIndex(index, rankSystem) ? ' (Officer)' : ''}
+          </option>
+        ))}
+      </Select>
+      <Select
+        variant="compact"
+        label="Second Job"
+        value={entry.secondaryRole ?? ''}
+        disabled={guest || !serving}
+        onChange={(event) =>
+          setError(
+            chooseSecondJob(
+              pilotId,
+              offered.find((job) => job === event.target.value),
+            ).reason ?? null,
+          )
+        }
+      >
+        <option value="">None</option>
+        {secondJobs.map((job) => (
+          <option key={job} value={job}>
+            {job}
+          </option>
+        ))}
+      </Select>
       {guest && (
         <p className="text-text-theme-secondary">
           Only the host can change ranks, jobs and the commander.
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-red-400">
-          {error}
-        </p>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        <Row label="Officer">{isOfficer(entry, rankSystem) ? 'Yes' : 'No'}</Row>
-        <Row label="Commander">{commander ? 'Yes' : 'No'}</Row>
-        <Row label="Time in Rank">
-          <span data-testid="time-in-rank">
-            {getTimeInRank(entry, campaign.currentDate.toISOString()).display}
-          </span>
-        </Row>
-        <Row label="Date Hired">
-          {formatCampaignDate(new Date(entry.hireDate))}
-        </Row>
+      <Notice>{error}</Notice>
+      <StatList className="space-y-1">
+        <StatRow
+          mono={false}
+          label="Officer"
+          value={isOfficer(entry, rankSystem) ? 'Yes' : 'No'}
+        />
+        <StatRow
+          mono={false}
+          label="Commander"
+          value={commander ? 'Yes' : 'No'}
+        />
+        <StatRow
+          mono={false}
+          label="Time in Rank"
+          value={
+            <span data-testid="time-in-rank">
+              {getTimeInRank(entry, campaign.currentDate.toISOString()).display}
+            </span>
+          }
+        />
+        <StatRow
+          mono={false}
+          label="Date Hired"
+          value={formatCampaignDate(new Date(entry.hireDate))}
+        />
         {contractEnd && campaign.options.useTurnover && (
-          <Row label="Service Contract">
-            {contractEnd > campaign.currentDate ? 'Until' : 'Ended'}{' '}
-            {formatCampaignDate(contractEnd)}
-          </Row>
+          <StatRow
+            mono={false}
+            label="Service Contract"
+            value={`${contractEnd > campaign.currentDate ? 'Until' : 'Ended'} ${formatCampaignDate(contractEnd)}`}
+          />
         )}
         {entry.loyalty !== undefined && (
-          <Row label="Loyalty">{entry.loyalty}</Row>
+          <StatRow mono={false} label="Loyalty" value={entry.loyalty} />
         )}
         {serving && (
-          <Row label="Monthly Salary">
-            {monthlySalary(entry, pilot, campaign.options).format()}
-          </Row>
+          <StatRow
+            mono={false}
+            label="Monthly Salary"
+            value={monthlySalary(entry, pilot, campaign.options).format()}
+          />
         )}
-        <Row label="Role">{entry.primaryRole}</Row>
+        <StatRow mono={false} label="Role" value={entry.primaryRole} />
         {isSupportRole(entry.primaryRole) && (
-          <Row label="Experience">
-            {entry.experienceLevel
-              ? levelLabel(entry.experienceLevel)
-              : 'Not recorded'}
-          </Row>
-        )}
-        {isSupportRole(entry.primaryRole) && (
-          <Row label="Experience Points">{entry.xp}</Row>
+          <>
+            <StatRow
+              mono={false}
+              label="Experience"
+              value={
+                entry.experienceLevel
+                  ? levelLabel(entry.experienceLevel)
+                  : 'Not recorded'
+              }
+            />
+            <StatRow mono={false} label="Experience Points" value={entry.xp} />
+          </>
         )}
         {campaign.options.useShareSystem && (
-          <Row label="Profit Shares">
-            {getNumShares(entry, pilot, rankSystem)}
-          </Row>
+          <StatRow
+            mono={false}
+            label="Profit Shares"
+            value={getNumShares(entry, pilot, rankSystem)}
+          />
         )}
-      </dl>
+      </StatList>
       {!guest && (commander || isRosterPilotDeployable(entry)) && (
-        <button
-          type="button"
-          className="border-border-theme bg-surface-raised text-text-theme-primary mr-2 rounded-md border px-3 py-1.5 font-medium"
+        <Button
+          className="mr-2"
           onClick={() =>
             setError(
               (commander ? removeCommander : nameCommander)(pilotId).reason ??
@@ -179,17 +194,15 @@ export function ServicePanel({
           }
         >
           {commander ? 'Remove Commander' : 'Name Commander'}
-        </button>
+        </Button>
       )}
       {training && !guest && (
-        <button
-          type="button"
-          className="border-border-theme bg-surface-raised text-text-theme-primary rounded-md border px-3 py-1.5 font-medium disabled:opacity-50"
+        <Button
           disabled={entry.xp < training.cost}
           onClick={() => setError(trainStaff(pilotId).reason ?? null)}
         >
           Train to {levelLabel(training.level)} ({training.cost} XP)
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -197,18 +210,3 @@ export function ServicePanel({
 
 const levelLabel = (level: MarketExperienceLevel) =>
   level[0].toUpperCase() + level.slice(1);
-
-function Row({
-  label,
-  children,
-}: {
-  readonly label: string;
-  readonly children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <>
-      <dt className="text-text-theme-secondary">{label}</dt>
-      <dd className="text-text-theme-primary">{children}</dd>
-    </>
-  );
-}

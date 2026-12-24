@@ -1,0 +1,40 @@
+{
+  "id": "medium-rifle-turret-dual-is-level-2",
+  "chassis": "Medium Rifle Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "EARLY_SPACEFLIGHT",
+  "year": 1950,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "medium-rifle",
+      "name": "Rifle (Cannon, Medium)",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-rifle",
+      "name": "Rifle (Cannon, Medium)",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-medium-rifle",
+      "name": "IS Ammo Medium Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-medium-rifle",
+      "name": "IS Ammo Medium Rifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-medium-rifle",
+      "name": "IS Ammo Medium Rifle",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

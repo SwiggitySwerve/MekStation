@@ -1,0 +1,55 @@
+{
+  "id": "rac-2-turret-dual-clan-level-2",
+  "chassis": "RAC/2 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3145,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clrotaryac2",
+      "name": "CLRotaryAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2",
+      "name": "CLRotaryAC2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2-ammo",
+      "name": "CLRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2-ammo",
+      "name": "CLRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2-ammo",
+      "name": "CLRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2-ammo",
+      "name": "CLRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2-ammo",
+      "name": "CLRotaryAC2 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clrotaryac2-ammo",
+      "name": "CLRotaryAC2 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

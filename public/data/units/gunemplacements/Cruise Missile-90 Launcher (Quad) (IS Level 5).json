@@ -1,0 +1,95 @@
+{
+  "id": "cruise-missile-90-launcher-quad-is-level-5",
+  "chassis": "Cruise Missile/90 Launcher",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "DARK_AGE",
+  "year": 3095,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "iscruisemissile90",
+      "name": "ISCruiseMissile90",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90",
+      "name": "ISCruiseMissile90",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90",
+      "name": "ISCruiseMissile90",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90",
+      "name": "ISCruiseMissile90",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "iscruisemissile90ammo",
+      "name": "ISCruiseMissile90Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

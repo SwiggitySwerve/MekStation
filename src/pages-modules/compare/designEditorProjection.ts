@@ -44,7 +44,7 @@ export function projectEditorSave(record: Dict): Dict | undefined {
   const family = recordFamily(record);
   if (family === undefined) return undefined;
   const store = UNIT_DEFINITION_FAMILIES[family].store;
-  if (store === 'capital') return undefined;
+  if (store === 'capital' || store === null) return undefined;
   const parsed = UnitContract.safeParse(record);
   if (!parsed.success || !isDefinitionForFamily(family, parsed.data))
     return undefined;

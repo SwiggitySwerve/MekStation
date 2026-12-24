@@ -1,0 +1,30 @@
+{
+  "id": "grenade-launcher-turret-triple-clan-level-2",
+  "chassis": "Grenade Launcher Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2820,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isvehiculargrenadelauncher",
+      "name": "ISVehicularGrenadeLauncher",
+      "location": "GUNS"
+    },
+    {
+      "id": "isvehiculargrenadelauncher",
+      "name": "ISVehicularGrenadeLauncher",
+      "location": "GUNS"
+    },
+    {
+      "id": "isvehiculargrenadelauncher",
+      "name": "ISVehicularGrenadeLauncher",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

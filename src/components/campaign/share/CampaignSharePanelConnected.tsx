@@ -51,6 +51,8 @@ export interface CampaignSharePanelConnectedProps {
    * Absent means single-player, where the local player is the owner.
    */
   readonly coopMode?: CoopSessionMode | null;
+  /** Stands inside the panel, and alone while there is no panel. */
+  readonly children?: React.ReactNode;
 }
 
 /**
@@ -98,7 +100,7 @@ async function fetchGrants(
 export function CampaignSharePanelConnected(
   props: CampaignSharePanelConnectedProps,
 ): React.ReactElement | null {
-  const { campaignId, matchId = null, coopMode = null } = props;
+  const { campaignId, matchId = null, coopMode = null, children } = props;
   // Defensive read: a share panel must never be the reason a campaign
   // dashboard fails to render. Absent metadata degrades to "unknown
   // authority", which renders nothing - the same safe answer as "not
@@ -146,10 +148,10 @@ export function CampaignSharePanelConnected(
     [campaignId, load, matchId],
   );
 
-  // Not loaded yet: render nothing rather than assuming an authority.
+  // Not loaded yet: say nothing about sharing rather than assuming an authority.
   // A legacy copy is different - it will never have one, and that is the
   // thing worth saying.
-  if (authority === null && !legacyUnadopted) return null;
+  if (authority === null && !legacyUnadopted) return <>{children}</>;
 
   return (
     <CampaignSharePanel
@@ -157,6 +159,8 @@ export function CampaignSharePanelConnected(
       grants={grants}
       legacyUnadopted={legacyUnadopted}
       onRevoke={onRevoke}
-    />
+    >
+      {children}
+    </CampaignSharePanel>
   );
 }

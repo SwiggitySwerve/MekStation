@@ -11,9 +11,7 @@
  * keyboard cannot is worse than no confirmation at all - it adds a step
  * that only some people can complete. So: focus enters the dialog, Tab
  * cycles inside it, Escape cancels, and focus RETURNS to where it came
- * from when the dialog closes. The shipped modal stack (ModalOverlay ->
- * Dialog) already gives the trap and Escape; it does NOT restore
- * focus on close, which is why that is asserted here rather than assumed.
+ * from when the dialog closes.
  *
  * The last group is the refusal case, which is a real stranding bug rather
  * than a nicety: when a refusal disables the very button the host just
@@ -144,6 +142,15 @@ describe('veto confirmation', () => {
 // =============================================================================
 
 describe('veto confirmation keyboard completeness', () => {
+  // jsdom lays nothing out; the dialog frame returns focus only to an opener
+  // that has a box.
+  beforeEach(() => {
+    jest
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   it('moves focus into the dialog when it opens', () => {
     // Without this the keyboard user is still standing on the veto button
     // behind an overlay they cannot see, and Tab walks the page underneath.
@@ -194,8 +201,6 @@ describe('veto confirmation keyboard completeness', () => {
   });
 
   it('returns focus to the veto control after cancelling', () => {
-    // The shipped ModalOverlay traps focus but never restores it, so on
-    // close the keyboard user is dropped on <body>.
     renderSurface();
     const veto = screen.getByTestId('veto-p1');
     veto.focus();

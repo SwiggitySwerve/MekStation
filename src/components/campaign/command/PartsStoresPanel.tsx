@@ -6,7 +6,9 @@ import React, { useState } from 'react';
 
 import type { IStoredPart } from '@/lib/campaign/markets/partSale';
 
-import { Button, Card, Input, EmptyState } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Button, EmptyState, Input } from '@/components/ui';
 import { Money } from '@/types/campaign/Money';
 
 export interface PartsStoresPanelProps {
@@ -31,47 +33,48 @@ function PartRow({
   const refusal = refusalFor(partId, quantity);
   const noteId = `part-sale-${partId}`;
   return (
-    <Card
-      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between"
+    <CampaignRow
+      title={partName}
       data-testid={`stored-part-${partId}`}
-    >
-      <div className="min-w-0">
-        <p className="text-text-theme-primary text-base font-semibold break-words">
-          {partName}
-        </p>
-        <p className="text-text-theme-secondary mt-1 text-xs">
+      facts={
+        <span>
           In Stores: {inStores}
           {forSale < inStores ? ` | For Repairs: ${inStores - forSale}` : ''}
-        </p>
-        <p id={noteId} className="text-text-theme-secondary mt-1 text-xs">
-          {refusal ??
-            `Sells for ${new Money(priceOf(partId, quantity)).format()}`}
-        </p>
-      </div>
-      <div className="flex items-end gap-2">
-        <div className="w-24">
-          <Input
-            label="Quantity"
-            type="number"
-            min={1}
-            max={forSale}
-            step={1}
-            value={draft}
-            aria-label={`Quantity of ${partName} to sell`}
+        </span>
+      }
+      actions={
+        <div className="flex items-end gap-2">
+          <div className="w-24">
+            <Input
+              variant="compact"
+              label="Quantity"
+              type="number"
+              min={1}
+              max={forSale}
+              step={1}
+              value={draft}
+              aria-label={`Quantity of ${partName} to sell`}
+              aria-describedby={noteId}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </div>
+          <Button
+            variant="danger"
             aria-describedby={noteId}
-            onChange={(event) => setDraft(event.target.value)}
-          />
+            disabled={!!refusal}
+            aria-label={`Sell ${partName}`}
+            onClick={() => onSell(partId, quantity)}
+          >
+            Sell
+          </Button>
         </div>
-        <Button
-          variant="secondary"
-          disabled={!!refusal}
-          aria-label={`Sell ${partName}`}
-          onClick={() => onSell(partId, quantity)}
-        >
-          Sell
-        </Button>
-      </div>
-    </Card>
+      }
+    >
+      <p id={noteId} className="text-text-theme-secondary mt-1 text-xs">
+        {refusal ??
+          `Sells for ${new Money(priceOf(partId, quantity)).format()}`}
+      </p>
+    </CampaignRow>
   );
 }
 
@@ -80,13 +83,7 @@ export function PartsStoresPanel({
   ...sale
 }: PartsStoresPanelProps): React.ReactElement {
   return (
-    <section className="mt-6 space-y-3" aria-labelledby="parts-in-stores">
-      <h2
-        id="parts-in-stores"
-        className="text-text-theme-primary text-lg font-semibold"
-      >
-        Parts In Stores
-      </h2>
+    <CampaignPanel title="Parts In Stores" className="mt-4">
       {parts.length === 0 ? (
         <EmptyState
           title="No Parts In Stores"
@@ -94,8 +91,12 @@ export function PartsStoresPanel({
           data-testid="command-empty"
         />
       ) : (
-        parts.map((part) => <PartRow key={part.partId} part={part} {...sale} />)
+        <ul className="space-y-2">
+          {parts.map((part) => (
+            <PartRow key={part.partId} part={part} {...sale} />
+          ))}
+        </ul>
       )}
-    </section>
+    </CampaignPanel>
   );
 }

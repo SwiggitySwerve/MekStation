@@ -1,0 +1,35 @@
+{
+  "id": "srm-2-turret-dual-clan-level-2",
+  "chassis": "SRM/2 Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2825,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clsrm2",
+      "name": "CLSRM2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm2",
+      "name": "CLSRM2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-2",
+      "name": "Clan Ammo SRM-2",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-2",
+      "name": "Clan Ammo SRM-2",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

@@ -1,0 +1,65 @@
+{
+  "id": "protomech-ac-8-turret-triple-clan-level-2",
+  "chassis": "ProtoMech AC/8 Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "DARK_AGE",
+  "year": 3145,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clprotomechac8",
+      "name": "CLProtoMechAC8",
+      "location": "GUNS"
+    },
+    {
+      "id": "clprotomechac8",
+      "name": "CLProtoMechAC8",
+      "location": "GUNS"
+    },
+    {
+      "id": "clprotomechac8",
+      "name": "CLProtoMechAC8",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-protomech-ac-8-ammo",
+      "name": "Clan ProtoMech AC/8 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

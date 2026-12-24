@@ -1,0 +1,75 @@
+{
+  "id": "lb-10-x-turret-quad-is-level-5",
+  "chassis": "LB-10-X Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "STAR_LEAGUE",
+  "year": 2595,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islbxac10",
+      "name": "ISLBXAC10",
+      "location": "GUNS"
+    },
+    {
+      "id": "islbxac10",
+      "name": "ISLBXAC10",
+      "location": "GUNS"
+    },
+    {
+      "id": "islbxac10",
+      "name": "ISLBXAC10",
+      "location": "GUNS"
+    },
+    {
+      "id": "islbxac10",
+      "name": "ISLBXAC10",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-ac-ammo",
+      "name": "IS LB 10-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-ac-ammo",
+      "name": "IS LB 10-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-ac-ammo",
+      "name": "IS LB 10-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-ac-ammo",
+      "name": "IS LB 10-X AC Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-cluster-ammo",
+      "name": "IS LB 10-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-cluster-ammo",
+      "name": "IS LB 10-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-cluster-ammo",
+      "name": "IS LB 10-X Cluster Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-lb-10-x-cluster-ammo",
+      "name": "IS LB 10-X Cluster Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 5"
+}

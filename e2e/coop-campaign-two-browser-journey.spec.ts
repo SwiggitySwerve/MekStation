@@ -219,7 +219,9 @@ async function enqueueCoopBattleOutcome(
 
 async function readDashboardDate(page: Page): Promise<string> {
   const text =
-    (await page.getByTestId('day-advance-current-date').textContent()) ?? '';
+    (await page
+      .getByTestId('day-advance-current-date')
+      .getAttribute('datetime')) ?? '';
   const value = text.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new Error(`Unable to parse campaign date from "${text}"`);
@@ -260,8 +262,8 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
 async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   const hostPanel = host.getByTestId('shared-battle-rules');
   const guestPanel = guest.getByTestId('shared-battle-rules');
-  const edit = { name: 'Edit battle rules' };
-  const acknowledge = { name: 'I have reviewed these rules' };
+  const edit = { name: 'Edit Battle Rules' };
+  const acknowledge = { name: 'I Have Reviewed These Rules' };
   for (const panel of [hostPanel, guestPanel]) {
     await expect(panel).toContainText('Using defaults');
     await panel.getByRole('button', acknowledge).click();
@@ -276,7 +278,7 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
         response.request().postDataJSON()?.kind === 'ReviewHouseRules',
       { timeout: 30_000 },
     ),
-    hostPanel.getByRole('button', { name: 'Refresh rules' }).click(),
+    hostPanel.getByRole('button', { name: 'Refresh Rules' }).click(),
   ]);
   expect(refreshed.status()).toBe(200);
   expect((await refreshed.json()).awaitingCount).toBe(0);
@@ -285,9 +287,9 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   );
   await hostPanel.getByRole('button', edit).click();
   await hostPanel.getByRole('radio', { name: 'Stack', exact: true }).check();
-  await hostPanel.getByRole('button', { name: 'Review rule changes' }).click();
+  await hostPanel.getByRole('button', { name: 'Review Rule Changes' }).click();
   await expect(guestPanel).toContainText('Using defaults');
-  await hostPanel.getByRole('button', { name: 'Save battle rules' }).click();
+  await hostPanel.getByRole('button', { name: 'Save Battle Rules' }).click();
   await expect(hostPanel).toContainText(
     'Battle rules saved for future battles.',
   );

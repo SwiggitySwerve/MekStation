@@ -1,0 +1,35 @@
+{
+  "id": "uac-20-turret-single-is-level-2",
+  "chassis": "UAC/20 Turret",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3060,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isultraac20",
+      "name": "ISUltraAC20",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-20-ammo",
+      "name": "IS Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-20-ammo",
+      "name": "IS Ultra AC/20 Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ultra-ac-20-ammo",
+      "name": "IS Ultra AC/20 Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

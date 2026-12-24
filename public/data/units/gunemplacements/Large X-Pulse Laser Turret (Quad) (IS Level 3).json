@@ -1,0 +1,35 @@
+{
+  "id": "large-x-pulse-laser-turret-quad-is-level-3",
+  "chassis": "Large X-Pulse Laser Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3078,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    },
+    {
+      "id": "islargexpulselaser",
+      "name": "ISLargeXPulseLaser",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

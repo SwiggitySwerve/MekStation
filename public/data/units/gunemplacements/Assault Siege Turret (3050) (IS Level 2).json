@@ -1,0 +1,115 @@
+{
+  "id": "assault-siege-turret-3050-is-level-2",
+  "chassis": "Assault Siege Turret",
+  "model": "(3050)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isgaussrifle",
+      "name": "ISGaussRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-gauss-ammo",
+      "name": "IS Gauss Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

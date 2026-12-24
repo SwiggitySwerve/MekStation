@@ -6,8 +6,6 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { UnitFamily } from '@/types/unit/UnitIndex';
-
 import {
   initializeApiDatabase,
   rejectUnexpectedMethod,
@@ -19,12 +17,14 @@ import {
   getUnitDesignExportFormat,
   UnitDesignExportFormat,
 } from '@/services/units/unitDesignExportFormat';
+import { isLookUpOnlyDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import {
   ISerializedUnitEnvelope,
   IImportResult,
 } from '@/types/persistence/UnitPersistence';
+import { LOOK_UP_ONLY_REFUSAL, type UnitFamily } from '@/types/unit/UnitIndex';
 
 /**
  * Expected format version
@@ -177,6 +177,13 @@ export default async function handler(
     } else {
       // This is raw unit data
       unitData = body as Record<string, unknown>;
+    }
+
+    if (isLookUpOnlyDefinition(unitData)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: LOOK_UP_ONLY_REFUSAL },
+      });
     }
 
     // Validate required fields

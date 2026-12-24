@@ -6,7 +6,7 @@
  * canonical replay discriminant: the eight `CampaignEventType` members
  * plus the 82 `GameEventType` members (80 frozen + `PhysicalAttackLocked`
  * per the 2026-08-21 schema-pack-inventory amendment, and
- * `UnitControlChanged` for co-op missions).
+ * `UnitControlChanged` for shared battles).
  *
  * Completeness is guarded twice:
  *

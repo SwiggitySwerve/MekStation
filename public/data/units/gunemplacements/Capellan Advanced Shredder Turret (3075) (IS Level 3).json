@@ -1,0 +1,165 @@
+{
+  "id": "capellan-advanced-shredder-turret-3075-is-level-3",
+  "chassis": "Capellan Advanced Shredder Turret",
+  "model": "(3075)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CIVIL_WAR",
+  "year": 3075,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isplasmarifle",
+      "name": "ISPlasmaRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifle",
+      "name": "ISPlasmaRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifle",
+      "name": "ISPlasmaRifle",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isplasmarifleammo",
+      "name": "ISPlasmaRifleAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4-inferno",
+      "name": "IS Ammo SRM-4 Inferno",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-4-inferno",
+      "name": "IS Ammo SRM-4 Inferno",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

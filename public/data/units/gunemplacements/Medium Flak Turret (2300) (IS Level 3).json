@@ -1,0 +1,61 @@
+{
+  "id": "medium-flak-turret-2300-is-level-3",
+  "chassis": "Medium Flak Turret",
+  "model": "(2300)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "autocannon-5",
+      "name": "Autocannon/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-flak-ammo-ac-2",
+      "name": "IS Flak Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-flak-ammo-ac-2",
+      "name": "IS Flak Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-flak-ammo-ac-2",
+      "name": "IS Flak Ammo AC/2",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-flak-ammo-ac-5",
+      "name": "IS Flak Ammo AC/5",
+      "location": "GUNS"
+    },
+    {
+      "id": "is-flak-ammo-ac-5",
+      "name": "IS Flak Ammo AC/5",
+      "location": "GUNS"
+    }
+  ],
+  "quirks": ["anti_air"],
+  "sourceTechType": "IS Level 3"
+}

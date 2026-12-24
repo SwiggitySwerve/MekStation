@@ -1,0 +1,95 @@
+{
+  "id": "thumper-artillery-cannon-turret-quad-clan-level-5",
+  "chassis": "Thumper Artillery Cannon Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "UNOFFICIAL",
+  "era": "CIVIL_WAR",
+  "year": 3079,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isthumpercannon",
+      "name": "ISThumperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannon",
+      "name": "ISThumperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannon",
+      "name": "ISThumperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannon",
+      "name": "ISThumperCannon",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isthumpercannonammo",
+      "name": "ISThumperCannonAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 5"
+}

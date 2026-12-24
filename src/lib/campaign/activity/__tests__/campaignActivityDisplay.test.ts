@@ -147,3 +147,21 @@ describe('campaignActivityFeedNotice', () => {
     ).toBe(SHARED_ACTIVITY_LOG_EMPTY_MESSAGE);
   });
 });
+
+describe('messages saved with ids and code words', () => {
+  it.each([
+    [
+      'Scenario generated for Espionage for Clan Wolf: hold_the_line',
+      'Scenario generated for Espionage for Clan Wolf: Hold The Line',
+    ],
+    [
+      'Launchable encounter created for scenario scn-contract-1798-force-1',
+      'Battle ready to launch',
+    ],
+    ['Refit of my_mech: done', 'Refit of my_mech: done'],
+  ])('shows %s as %s', (saved, plain) => {
+    expect(
+      toCampaignActivityDisplayRow({ ...FIRST, message: saved }).message,
+    ).toBe(plain);
+  });
+});

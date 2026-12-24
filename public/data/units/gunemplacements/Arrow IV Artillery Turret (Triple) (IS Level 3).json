@@ -1,0 +1,80 @@
+{
+  "id": "arrow-iv-artillery-turret-triple-is-level-3",
+  "chassis": "Arrow IV Artillery Turret",
+  "model": "(Triple)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "STAR_LEAGUE",
+  "year": 2600,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isarrowiv",
+      "name": "ISArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowiv",
+      "name": "ISArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowiv",
+      "name": "ISArrowIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    },
+    {
+      "id": "isarrowivammo",
+      "name": "ISArrowIVAmmo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

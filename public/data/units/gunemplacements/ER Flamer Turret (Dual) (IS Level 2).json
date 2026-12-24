@@ -1,0 +1,25 @@
+{
+  "id": "er-flamer-turret-dual-is-level-2",
+  "chassis": "ER Flamer Turret",
+  "model": "(Dual)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3070,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "er-flamer",
+      "name": "ER Flamer",
+      "location": "GUNS"
+    },
+    {
+      "id": "er-flamer",
+      "name": "ER Flamer",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

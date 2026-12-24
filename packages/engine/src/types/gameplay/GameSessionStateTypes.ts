@@ -837,7 +837,7 @@ export interface IUnitGameState {
    */
   readonly isWithdrawing?: boolean;
   /**
-   * The player who commands this co-op mission unit after the last
+   * The player who commands this unit of a shared battle after the last
    * `UnitControlChanged` event. Absent until a first change; its owner
    * commands it then.
    */

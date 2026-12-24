@@ -16,6 +16,9 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Badge } from '@/components/ui';
+
 export interface GmScopeAuditListProps {
   /** Events in receipt order; the newest is rendered first. */
   readonly events: readonly ICampaignEvent[];
@@ -25,16 +28,9 @@ export interface GmScopeAuditListProps {
 
 const DEFAULT_LIMIT = 25;
 
-/**
- * Chip classes per scope. Distinct hues make a misfiled event stand out
- * at a glance; every class here already appears elsewhere in the
- * campaign components.
- */
-function scopeChipClass(scope: CampaignEventScope): string {
-  if (scope === 'gm') return 'bg-amber-500/20 text-amber-200';
-  if (scope === 'campaign') return 'bg-emerald-500/20 text-emerald-200';
-  return 'bg-sky-600/20 text-sky-200';
-}
+/** Distinct hues make a misfiled event stand out at a glance. */
+const SCOPE_VARIANTS: Partial<Record<CampaignEventScope, 'amber' | 'emerald'>> =
+  { gm: 'amber', campaign: 'emerald' };
 
 /**
  * One audit row: sequence, event type, and the scope it was stamped
@@ -53,12 +49,14 @@ function auditRow(event: ICampaignEvent): React.ReactElement {
       <span className="text-text-theme-primary flex-1 truncate text-xs">
         {event.type}
       </span>
-      <span
+      <Badge
         data-testid={`gm-scope-audit-scope-${event.sequence}`}
-        className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${scopeChipClass(event.scope)}`}
+        variant={SCOPE_VARIANTS[event.scope] ?? 'sky'}
+        size="sm"
+        className="font-mono"
       >
         {event.scope}
-      </span>
+      </Badge>
     </li>
   );
 }
@@ -74,11 +72,13 @@ export function GmScopeAuditList(
   if (events.length === 0) return null;
   const rows = [...events].reverse().slice(0, limit);
   return (
-    <section data-testid="gm-scope-audit" className="mt-4">
-      <h3 className="text-text-theme-secondary mb-2 text-xs font-semibold tracking-wide uppercase">
-        Event scope audit
-      </h3>
+    <CampaignPanel
+      title="Event Scope Audit"
+      level={3}
+      data-testid="gm-scope-audit"
+      className="mt-4"
+    >
       <ul className="space-y-1">{rows.map((event) => auditRow(event))}</ul>
-    </section>
+    </CampaignPanel>
   );
 }

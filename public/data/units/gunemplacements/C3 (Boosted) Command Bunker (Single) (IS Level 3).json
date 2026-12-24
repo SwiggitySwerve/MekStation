@@ -1,0 +1,20 @@
+{
+  "id": "c3-boosted-command-bunker-single-is-level-3",
+  "chassis": "C3 (Boosted) Command Bunker",
+  "model": "(Single)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "DARK_AGE",
+  "year": 3100,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "isc3masterboostedsystemunit",
+      "name": "ISC3MasterBoostedSystemUnit",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

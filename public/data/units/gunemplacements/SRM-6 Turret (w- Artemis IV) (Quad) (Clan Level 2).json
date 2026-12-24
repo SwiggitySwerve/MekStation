@@ -1,0 +1,95 @@
+{
+  "id": "srm-6-turret-w-artemis-iv-quad-clan-level-2",
+  "chassis": "SRM/6 Turret (w/ Artemis IV)",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "CLAN",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 2830,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "clsrm6",
+      "name": "CLSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisiv",
+      "name": "CLArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm6",
+      "name": "CLSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisiv",
+      "name": "CLArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm6",
+      "name": "CLSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisiv",
+      "name": "CLArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clsrm6",
+      "name": "CLSRM6",
+      "location": "GUNS"
+    },
+    {
+      "id": "clartemisiv",
+      "name": "CLArtemisIV",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    },
+    {
+      "id": "clan-ammo-srm-6-clan-artemis-capable",
+      "name": "Clan Ammo SRM-6 (Clan) Artemis-capable",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "Clan Level 2"
+}

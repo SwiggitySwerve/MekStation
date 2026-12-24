@@ -10,10 +10,7 @@
  */
 import { z } from 'zod';
 
-import {
-  readUnitOwners,
-  type UnitOwners,
-} from '@/lib/multiplayer/coopUnitControl';
+import { readUnitOwners, type UnitOwners } from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 export { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';

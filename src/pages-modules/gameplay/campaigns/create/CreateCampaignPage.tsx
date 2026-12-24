@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout, Button, StepIndicator } from '@/components/ui';
+import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -166,10 +166,10 @@ function CampaignWizardActions({
   const isReviewStep = currentStep === WIZARD_STEPS.length - 1;
 
   return (
-    <div className="mx-auto flex max-w-2xl justify-between">
+    <div className="mx-auto flex max-w-3xl justify-between">
       <Button
         type="button"
-        variant="secondary"
+        variant="ghost"
         onClick={isFirstStep ? onCancel : onBack}
         data-testid={isFirstStep ? 'wizard-cancel-btn' : 'wizard-back-btn'}
       >
@@ -370,14 +370,9 @@ export default function CreateCampaignPage(): React.ReactElement {
         {soloPanels[currentStep]}
       </div>
 
-      {localError && (
-        <div
-          className="mx-auto mb-6 max-w-2xl rounded-lg border border-red-600/30 bg-red-900/20 p-4"
-          data-testid="name-error"
-        >
-          <p className="text-sm text-red-400">{localError}</p>
-        </div>
-      )}
+      <Notice className="mx-auto mb-6 max-w-3xl" data-testid="name-error">
+        {localError}
+      </Notice>
 
       <CampaignWizardActions
         currentStep={currentStep}

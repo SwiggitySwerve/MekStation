@@ -31,6 +31,7 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
     className: 'text-tactical-primary',
   },
   Spotting: { icon: 'spotter', className: 'text-tactical-primary' },
+  'Command changed': { icon: 'swap', className: 'text-tactical-primary' },
   'Ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
 };
 

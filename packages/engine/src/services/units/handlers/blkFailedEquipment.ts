@@ -58,6 +58,7 @@ const CANONICAL_BLK_UNIT_TYPE: Readonly<Record<UnitType, string>> = {
   [UnitType.SPACE_STATION]: 'SpaceStation',
   [UnitType.BATTLE_ARMOR]: 'BattleArmor',
   [UnitType.INFANTRY]: 'Infantry',
+  [UnitType.GUN_EMPLACEMENT]: 'GunEmplacement',
 };
 
 function dedupeNames(names: readonly string[]): readonly string[] {

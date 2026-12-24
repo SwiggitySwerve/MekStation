@@ -3,18 +3,19 @@ import React, { useMemo, useState } from 'react';
 import type { IStarmapLegendEntry } from '@/components/campaign/StarmapDisplay.model';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
+import { CampaignFactList } from '@/components/campaign/CampaignFactList';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
 import {
   formatTravelReason,
   formatTravelTimingMetric,
-  Metric,
   StarmapLensDetails,
   StarmapPreviewDetails,
 } from '@/components/campaign/StarmapTravelDetails';
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { type IStarMap } from '@/lib/starmap/starMap';
 import {
   buildStarmapSystemLens,
@@ -59,25 +60,20 @@ export default function CampaignStarmapPage(): React.ReactElement {
     LOADING,
   );
   if (pending) return pending;
-  const subtitle = getLoadedCampaign(shell).name;
   return (
     <CampaignPageFrameFromShell
       shell={shell}
       frame={{
         title: 'Starmap',
-        subtitle,
+        subtitle: 'Choose a system and see what the journey costs.',
         currentPage: 'starmap',
         coopRouteId: 'starmap',
       }}
     >
       {typeof map === 'string' ? (
-        <div className="space-y-3 text-sm" role="alert">
-          <p className="text-text-theme-primary">
-            The star map could not be loaded. Check the connection and try
-            again.
-          </p>
-          <Button onClick={retry}>Retry</Button>
-        </div>
+        <Notice action={<Button onClick={retry}>Retry</Button>}>
+          The star map could not be loaded. Check the connection and try again.
+        </Notice>
       ) : (
         <CampaignStarmap shell={shell} map={map} />
       )}
@@ -164,113 +160,157 @@ function CampaignStarmap({
   };
 
   const canApproveTravel = travelPreview?.status === 'ready';
-  const travelDisabled = !canApproveTravel;
-  const travelButtonLabel = canApproveTravel
-    ? 'Approve travel'
-    : selectedIsCurrentSystem
-      ? `Already at ${selectedSystem?.name ?? 'current system'}`
-      : 'Travel unavailable';
+  // Every reason a journey cannot start, said once, under the button.
   const travelActionReason =
     travelPreview?.status === 'blocked'
-      ? formatTravelReason(travelPreview.reasons[0])
-      : null;
+      ? travelPreview.reasons.map(formatTravelReason).join(' ')
+      : travelPreview
+        ? null
+        : formatTravelReason(undefined);
+  const timing = (
+    <span data-testid="starmap-arrival-date">
+      {formatTravelTimingMetric(travelPreview, selectedIsBlockedCurrentSystem)}
+    </span>
+  );
+  // 'blocked' is the engine's word for "no travel to plan" — but when the only
+  // block is that the fleet is already AT the selected system, the player just
+  // completed a successful arrival and the line must say so (re-audit DC-05).
+  const status = (
+    <span className="capitalize" data-testid="starmap-route-status">
+      {selectedIsBlockedCurrentSystem
+        ? 'at destination'
+        : (travelPreview?.status ?? 'blocked')}
+    </span>
+  );
+  // Before another system is chosen there is no journey to price.
+  const journey = selectedIsBlockedCurrentSystem
+    ? [
+        { label: 'Status', value: status },
+        { label: 'Current Date', value: timing },
+      ]
+    : [
+        { label: 'Status', value: status },
+        {
+          label: 'Jumps',
+          value: (
+            <span data-testid="starmap-jump-count">
+              {travelPreview?.jumpCount ?? 0}
+            </span>
+          ),
+        },
+        {
+          label: 'Elapsed',
+          value: (
+            <span data-testid="starmap-elapsed-days">
+              {travelPreview?.elapsedDays ?? 0} days
+            </span>
+          ),
+        },
+        { label: 'Arrival', value: timing },
+        ...(travelPreview
+          ? [
+              {
+                label: 'Travel Fees',
+                value: (
+                  <span data-testid="starmap-travel-fees">
+                    {travelPreview.travelFees.format()}
+                  </span>
+                ),
+              },
+              {
+                label: 'Upkeep',
+                value: (
+                  <span data-testid="starmap-daily-costs">
+                    {travelPreview.dailyCosts.format()}
+                  </span>
+                ),
+              },
+              {
+                label: 'Projected Funds',
+                value: (
+                  <span data-testid="starmap-projected-funds">
+                    {travelPreview.projectedFunds.format()}
+                  </span>
+                ),
+              },
+            ]
+          : []),
+      ];
 
   return (
     <>
       <div
-        className="border-border-theme bg-surface-base mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
+        className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
         data-testid="starmap-travel-controls"
       >
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="text-sm">
-              <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-                Current location
-              </div>
-              <div
-                className="text-text-theme-primary font-mono"
-                data-testid="starmap-current-system"
-              >
-                {currentSystem?.name ?? currentSystemId}
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <StarSystemSearch
-                label="Destination"
-                systems={mapSystems}
-                selected={selectedSystem}
-                onSelect={setSelectedSystemId}
-              />
+        <CampaignPanel
+          title="Journey"
+          note={
+            selectedIsCurrentSystem && selectedLens ? undefined : (
+              <>
+                From{' '}
+                <span
+                  className="text-text-theme-primary font-semibold"
+                  data-testid="starmap-current-system"
+                >
+                  {currentSystem?.name ?? currentSystemId}
+                </span>
+              </>
+            )
+          }
+        >
+          <div className="space-y-3">
+            <StarSystemSearch
+              label="Destination"
+              systems={mapSystems}
+              selected={selectedSystem}
+              onSelect={setSelectedSystemId}
+            />
+            <div className="space-y-3" data-testid="starmap-travel-preview">
+              <CampaignFactList facts={journey} className="sm:grid-cols-2" />
+              {travelPreview && !selectedIsBlockedCurrentSystem ? (
+                <StarmapPreviewDetails preview={travelPreview} />
+              ) : null}
             </div>
           </div>
+        </CampaignPanel>
 
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Metric
-              label="Status"
-              // 'blocked' is the engine's word for "no travel to plan" — but
-              // when the only block is that the fleet is already AT the
-              // selected system, the player just completed a successful
-              // arrival and the cell must say so (re-audit DC-05).
-              value={
-                selectedIsBlockedCurrentSystem
-                  ? 'at destination'
-                  : (travelPreview?.status ?? 'blocked')
-              }
-              testId="starmap-route-status"
-            />
-            <Metric
-              label="Jumps"
-              value={String(travelPreview?.jumpCount ?? 0)}
-              testId="starmap-jump-count"
-            />
-            <Metric
-              label="Elapsed"
-              value={`${travelPreview?.elapsedDays ?? 0} days`}
-              testId="starmap-elapsed-days"
-            />
-            <Metric
-              label={
-                selectedIsBlockedCurrentSystem ? 'Current date' : 'Arrival'
-              }
-              value={formatTravelTimingMetric(
-                travelPreview,
-                selectedIsBlockedCurrentSystem,
-              )}
-              testId="starmap-arrival-date"
-            />
-          </div>
-
-          <StarmapPreviewDetails preview={travelPreview} />
-        </div>
-
-        <div className="border-border-theme-subtle border-l-0 pt-0 lg:border-l lg:pl-4">
+        <CampaignPanel
+          title={
+            selectedIsCurrentSystem ? 'Current System' : 'Destination System'
+          }
+          data-testid="starmap-lens-panel"
+        >
           <StarmapLensDetails
             lens={selectedLens}
             isCurrentSystem={selectedIsCurrentSystem}
           />
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            fullWidth
             onClick={handleTravel}
-            disabled={travelDisabled}
-            className={
-              canApproveTravel
-                ? 'bg-accent text-on-accent mt-4 w-full rounded px-4 py-2 text-sm font-semibold transition-colors hover:opacity-90'
-                : 'border-border-theme-subtle bg-surface-raised text-text-theme-secondary mt-4 w-full cursor-not-allowed rounded border px-4 py-2 text-sm font-semibold'
+            disabled={!canApproveTravel}
+            aria-describedby={
+              travelActionReason ? 'starmap-travel-why' : undefined
             }
+            className="mt-4"
             data-testid="starmap-travel-btn"
           >
-            {travelButtonLabel}
-          </button>
+            Approve Travel
+          </Button>
           {travelActionReason ? (
             <p
-              className="text-text-theme-secondary mt-2 text-xs"
+              id="starmap-travel-why"
+              className="text-text-theme-secondary mt-2 text-sm"
               data-testid="starmap-travel-action-reason"
             >
               {travelActionReason}
+              {selectedIsCurrentSystem
+                ? ' Choose another system to plan a journey.'
+                : ''}
             </p>
           ) : null}
-        </div>
+        </CampaignPanel>
       </div>
 
       <div

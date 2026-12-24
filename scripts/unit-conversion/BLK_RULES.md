@@ -282,3 +282,15 @@ including valued strings such as `obsolete:3045`.
 
 Authority: MegaMek 48fcb2f64 MtfFile.java:639-649, BLKFile.java:218-230 and
 Entity.java:17256-17315.
+
+## Gun emplacement source loading
+
+`families/gunemplacement.ts` owns the `ge` folder, following MegaMek 48fcb2f64
+`BLKGunEmplacementFile.java:46-70`. A file states no tonnage, armor or motion.
+MegaMek never sets a weight (`Entity.java:301,2033-2035`), so the unit weighs 0
+and has no armor or movement. It has a turret unless `turret` is a value other
+than 1. Only `Guns Equipment` is read; another equipment block is refused.
+
+The source publishes different designs under one name and model, so the id and
+file name end in the source `type` rating. The family has no Battle Value and is
+not in `strict-families.json`, the list of the Battle Value tools.

@@ -150,11 +150,11 @@ test.describe(
             timeout: 20_000,
           });
           // Acquisitions now lives inside the collapsed "Command" nav dropdown
-          // (611daf06e); the closed summary surfaces the active tab label, and
+          // (611daf06e); the closed summary is marked as current, and
           // the link only enters the accessibility tree once the group is open.
           await expect(
             page.getByTestId('campaign-nav-command-group'),
-          ).toContainText('Acquisitions');
+          ).toHaveAttribute('aria-current', 'true');
           await page.getByTestId('campaign-nav-command-group').click();
           await expect(
             page.getByRole('link', { name: 'Acquisitions' }),

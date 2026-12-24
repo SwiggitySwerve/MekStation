@@ -1,0 +1,95 @@
+{
+  "id": "magshot-gauss-turret-quad-is-level-2",
+  "chassis": "Magshot Gauss Turret",
+  "model": "(Quad)",
+  "unitType": "Gun Emplacement",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "CIVIL_WAR",
+  "year": 3072,
+  "tonnage": 0,
+  "isTurret": true,
+  "equipment": [
+    {
+      "id": "ismagshotgr",
+      "name": "ISMagshotGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr",
+      "name": "ISMagshotGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr",
+      "name": "ISMagshotGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr",
+      "name": "ISMagshotGR",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    },
+    {
+      "id": "ismagshotgr-ammo",
+      "name": "ISMagshotGR Ammo",
+      "location": "GUNS"
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

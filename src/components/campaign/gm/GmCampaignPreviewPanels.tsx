@@ -2,7 +2,8 @@ import React from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { Badge } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Badge, Notice } from '@/components/ui';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
@@ -27,6 +28,25 @@ export interface IGmPreviewBase {
   readonly date: string;
   readonly transactions: readonly Transaction[];
 }
+
+/** Players read words for the engine's domain, kind and status names. */
+const DOMAIN_WORDS: Readonly<Record<string, string>> = {
+  economy: 'Funds',
+  repair: 'Repairs',
+  salvage: 'Salvage',
+  'post-combat': 'Post-Battle',
+  time: 'Campaign Time',
+};
+const KIND_WORDS: Readonly<Record<string, string>> = {
+  undo: 'Reversal',
+  fix: 'Fix',
+  reload: 'Reload',
+};
+const STATUS_WORDS: Readonly<Record<string, string>> = {
+  ready: 'Preview ready',
+  'requires-manual-takeover': 'Needs manual takeover',
+  blocked: 'Preview blocked',
+};
 
 export function GmPreviewPanel({
   preview,
@@ -63,31 +83,32 @@ export function GmPreviewPanel({
     fundsEffect?.before.balanceCents ?? base.balanceCents;
 
   return (
-    <div
-      className="border-border-theme bg-surface-base rounded-md border p-4"
+    <CampaignPanel
+      title="Correction Preview"
       data-testid="gm-ledger-preview-panel"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{DOMAIN_WORDS[preview.domain] ?? preview.domain}</Badge>
+          <Badge>{KIND_WORDS[preview.kind] ?? preview.kind}</Badge>
+          {/* Preview status folded off the status-card bar into the live preview,
+              where the GM reads it alongside the projected effect it describes. */}
+          <span data-testid="gm-ledger-preview-status">
+            {approvedApplied ? (
+              <Badge variant="success">Correction approved</Badge>
+            ) : (
+              <Badge>{STATUS_WORDS[preview.status] ?? preview.status}</Badge>
+            )}
+          </span>
+        </div>
+      }
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge>{preview.domain}</Badge>
-        <Badge>{preview.kind}</Badge>
-        {/* Preview status folded off the status-card bar into the live preview,
-            where the GM reads it alongside the projected effect it describes. */}
-        <span data-testid="gm-ledger-preview-status">
-          {approvedApplied ? (
-            <Badge variant="success">approved</Badge>
-          ) : (
-            <Badge>{preview.status}</Badge>
-          )}
-        </span>
-      </div>
-      {approvalReason ? (
-        <p
-          className="mt-3 text-sm text-amber-300"
-          data-testid="gm-ledger-approval-reason"
-        >
-          {approvalReason}
-        </p>
-      ) : null}
+      <Notice
+        tone="warning"
+        className="mt-3"
+        data-testid="gm-ledger-approval-reason"
+      >
+        {approvalReason}
+      </Notice>
       <p
         className="text-text-theme-primary mt-3 text-sm"
         data-testid="gm-ledger-preview-summary"
@@ -203,7 +224,7 @@ export function GmPreviewPanel({
           ))}
         </ul>
       ) : null}
-    </div>
+    </CampaignPanel>
   );
 }
 
@@ -245,18 +266,16 @@ export function ManualTakeoverPanel({
   readonly manualTakeover: ManualTakeoverState;
 }): React.ReactElement {
   return (
-    <div
-      className="border-border-theme bg-surface-base rounded-md border p-4"
+    <Notice
+      tone="warning"
+      title={manualTakeover.reason}
       data-testid="gm-ledger-manual-status"
     >
-      <p className="text-text-theme-primary text-sm font-semibold">
-        {manualTakeover.reason}
-      </p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-300">
+      <ul className="mt-1 list-disc space-y-1 pl-5">
         {manualTakeover.conflicts.map((conflict) => (
           <li key={conflict}>{conflict}</li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }
