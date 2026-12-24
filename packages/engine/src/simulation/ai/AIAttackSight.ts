@@ -21,6 +21,7 @@ import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
+import { overheadArmsSight } from '@/utils/gameplay/overheadArms';
 import { proneWeaponChoice } from '@/utils/gameplay/proneFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
@@ -42,6 +43,8 @@ interface IAIIndirectSight {
 
 export interface IAIAttackSight {
   readonly direct: ILOSResult;
+  /** That line as arm weapons see it, when Overhead Arms change it. */
+  readonly fromArms?: ILOSResult;
   /** The active probe's relief on a direct shot. */
   readonly probeRelief: IToHitModifierDetail | null;
   readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
@@ -148,17 +151,32 @@ export function withAttackSight(
       if (brackets.size) c3BracketsByTarget.set(target.unitId, brackets);
     }
     if (!grid) continue;
-    const { directLosResult, indirectForWeapon } = prepareWeaponSight({
-      currentState,
-      events,
-      grid,
-      losContext,
-      optionalRules,
-      unitId: attacker.unitId,
-      targetId: target.unitId,
-      attackerPosition: attacker.position,
-      targetPosition: target.position,
-    });
+    const { directLosOptions, directLosResult, indirectForWeapon } =
+      prepareWeaponSight({
+        currentState,
+        events,
+        grid,
+        losContext,
+        optionalRules,
+        unitId: attacker.unitId,
+        targetId: target.unitId,
+        attackerPosition: attacker.position,
+        targetPosition: target.position,
+      });
+    const fromArms = overheadArmsSight(
+      currentState.units[attacker.unitId],
+      'left_arm',
+      directLosResult,
+      () =>
+        calculateLOS(
+          attacker.position,
+          target.position,
+          grid,
+          undefined,
+          undefined,
+          { ...directLosOptions, attackerHeightBonus: 1 },
+        ),
+    );
     const relief = (los: ILOSResult | undefined) =>
       probeWoodsRelief({
         state: currentState,
@@ -187,6 +205,7 @@ export function withAttackSight(
     }
     sightByTarget.set(target.unitId, {
       direct: directLosResult,
+      ...(fromArms !== directLosResult && { fromArms }),
       probeRelief: relief(directLosResult),
       indirect,
     });
