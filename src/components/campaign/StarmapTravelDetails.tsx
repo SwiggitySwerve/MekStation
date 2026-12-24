@@ -96,6 +96,28 @@ export function StarmapPreviewDetails({
         </div>
       ) : null}
 
+      {preview.routeContracts.length > 0 ? (
+        <div className="border-accent bg-accent/15 rounded border-l-4 px-3 py-2">
+          <div className="text-accent text-xs font-semibold uppercase">
+            Contracts on This Route
+          </div>
+          <ul
+            className="text-text-theme-primary mt-1 space-y-1"
+            data-testid="starmap-route-contracts"
+          >
+            {preview.routeContracts.map((contract) => (
+              <li key={contract.missionId}>
+                <span className="font-semibold">{contract.missionName}</span>:{' '}
+                {contract.systemName},{' '}
+                {contract.isAtDestination
+                  ? 'your destination'
+                  : `on the way, jump ${contract.jump}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {preview.deadlineWarnings.length > 0 ? (
         <div
           className="border-warning/40 bg-warning/10 rounded border px-3 py-2 text-xs"
