@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { deserialize, serialize } from 'node:v8';
-import { v4 } from 'uuid';
 
 import type {
   IGameCreatedPayload,
@@ -41,8 +40,12 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { generateUUID } from '@/utils/uuid';
 
-jest.mock('uuid', () => ({ ...jest.requireActual('uuid'), v4: jest.fn() }));
+jest.mock('@/utils/uuid', () => ({
+  ...jest.requireActual('@/utils/uuid'),
+  generateUUID: jest.fn(),
+}));
 
 // Producer 3 adds a complete standalone selection to the new opening and
 // exposes exactly those values in folded state. Keep the old log untouched.
@@ -370,7 +373,7 @@ it('preserves all four interactive swamp draws and replays every later turn', as
     ],
   });
   let nextId = -1;
-  jest.mocked(v4 as () => string).mockImplementation(() => {
+  jest.mocked(generateUUID).mockImplementation(() => {
     if (nextId++ === -1) return old.session.id;
     if (nextId > sharedEvents) return `swamp-live-${nextId}`;
     const event = old.session.events[nextId - 1];

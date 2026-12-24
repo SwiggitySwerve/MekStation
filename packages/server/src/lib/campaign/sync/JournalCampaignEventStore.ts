@@ -483,7 +483,7 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
     },
   ) {
     // Server construction passes bindJournalCapabilityPorts. Client-reachable
-    // sites omit it so webpack never follows journalCapabilityPorts into
+    // sites omit it so the bundler never follows journalCapabilityPorts into
     // node:crypto. Branch methods stay undefined when branches is omitted
     // so the structural guard cannot report a store that has no branch table.
     options?.capabilityPorts?.(this, branches);

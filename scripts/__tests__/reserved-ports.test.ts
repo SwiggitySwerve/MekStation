@@ -68,7 +68,7 @@ describe('reserved port helper', () => {
 });
 
 describe('every entry point that lets the caller choose a port refuses 3773', () => {
-  it('npm run dev / dev:e2e / run-dev --check-port (resolveDevPort)', () => {
+  it('npm run dev / run-dev --check-port (resolveDevPort)', () => {
     expect(() => resolveDevPort('3773')).toThrow(REFUSAL);
     expect(resolveDevPort('3774')).toBe(3774);
     const result = runWithPort(['scripts/next/run-dev.mjs', '--check-port'], {

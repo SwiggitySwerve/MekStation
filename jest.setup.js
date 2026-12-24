@@ -112,53 +112,57 @@ jest.mock('next/image', () => ({
   },
 }));
 
-// Mock matchMedia (not available in jsdom, used by responsive hooks)
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: jest.fn().mockImplementation((query) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    dispatchEvent: jest.fn(),
-  })),
-});
+// The browser mocks, for every test file with a DOM. A node-environment file
+// has no window to put them on.
+if (typeof window !== 'undefined') {
+  // Mock matchMedia (not available in jsdom, used by responsive hooks)
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: jest.fn().mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    })),
+  });
 
-// Mock ResizeObserver (not available in jsdom)
-class ResizeObserverMock {
-  constructor(callback) {
-    this.callback = callback;
+  // Mock ResizeObserver (not available in jsdom)
+  class ResizeObserverMock {
+    constructor(callback) {
+      this.callback = callback;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
   }
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-global.ResizeObserver = ResizeObserverMock;
+  global.ResizeObserver = ResizeObserverMock;
 
-// Mock canvas if used in components. A plain function, not jest.fn: a mock
-// records every canvas it is called on, which keeps each rendered tree
-// reachable for the rest of a long test (PARITY-PLAN §187). Tests that need a
-// specific context use jest.spyOn on the prototype.
-HTMLCanvasElement.prototype.getContext = () => ({
-  clearRect: jest.fn(),
-  fillRect: jest.fn(),
-  fillText: jest.fn(),
-  measureText: jest.fn(() => ({ width: 0 })),
-  drawImage: jest.fn(),
-  fillStyle: '',
-  beginPath: jest.fn(),
-  moveTo: jest.fn(),
-  lineTo: jest.fn(),
-  stroke: jest.fn(),
-  save: jest.fn(),
-  restore: jest.fn(),
-  translate: jest.fn(),
-  rotate: jest.fn(),
-  scale: jest.fn(),
-});
+  // Mock canvas if used in components. A plain function, not jest.fn: a mock
+  // records every canvas it is called on, which keeps each rendered tree
+  // reachable for the rest of a long test (PARITY-PLAN §187). Tests that need a
+  // specific context use jest.spyOn on the prototype.
+  HTMLCanvasElement.prototype.getContext = () => ({
+    clearRect: jest.fn(),
+    fillRect: jest.fn(),
+    fillText: jest.fn(),
+    measureText: jest.fn(() => ({ width: 0 })),
+    drawImage: jest.fn(),
+    fillStyle: '',
+    beginPath: jest.fn(),
+    moveTo: jest.fn(),
+    lineTo: jest.fn(),
+    stroke: jest.fn(),
+    save: jest.fn(),
+    restore: jest.fn(),
+    translate: jest.fn(),
+    rotate: jest.fn(),
+    scale: jest.fn(),
+  });
+}
 
 // Test environment cleanup
 beforeEach(() => {

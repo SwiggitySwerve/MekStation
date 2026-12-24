@@ -405,3 +405,15 @@ export async function saveUnitToLibrary(request: {
     return { kind: 'failed', message: LIBRARY_SAVE_FAILED_MESSAGE };
   }
 }
+
+/**
+ * Makes a stored version of a library unit its newest version; the server keeps
+ * the one it replaces. An open editor tab still holds the older receipt, so its
+ * next save is refused as stale instead of overwriting the restored version.
+ */
+export function restoreLibraryVersion(
+  unitId: string,
+  version: number,
+): ReturnType<typeof customUnitApiService.revert> {
+  return customUnitApiService.revert(unitId, version);
+}

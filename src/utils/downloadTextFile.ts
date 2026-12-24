@@ -4,12 +4,18 @@ export function downloadTextFile(file: {
   readonly filename: string;
   readonly mimeType: string;
 }): void {
-  const url = URL.createObjectURL(
+  downloadBlob(
     new Blob([file.content], { type: file.mimeType }),
+    file.filename,
   );
+}
+
+/** Hands the browser `blob` to download as `filename`. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = file.filename;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

@@ -62,6 +62,94 @@ describe('isValidUUID', () => {
 });
 
 // =============================================================================
+// Format and platform Tests
+// =============================================================================
+
+describe('generateUUID bytes', () => {
+  it('sets version 4 and the variant bits over many ids, without repeats', () => {
+    const ids = Array.from({ length: 5000 }, () => generateUUID());
+    for (const id of ids) {
+      expect(id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it.each([
+    [0x00, '00000000-0000-4000-8000-000000000000'],
+    [0xff, 'ffffffff-ffff-4fff-bfff-ffffffffffff'],
+  ])('formats random bytes of %d as %s', (byte, expected) => {
+    const spy = jest
+      .spyOn(globalThis.crypto, 'getRandomValues')
+      .mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
+        if (array instanceof Uint8Array) array.fill(byte);
+        return array;
+      });
+    try {
+      expect(generateUUID()).toBe(expected);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // Over plain http a browser has getRandomValues but no randomUUID.
+  it('produces ids when crypto.randomUUID is missing', () => {
+    // The method sits on the object or on its prototype, depending on the host.
+    const owner: object = Object.prototype.hasOwnProperty.call(
+      crypto,
+      'randomUUID',
+    )
+      ? crypto
+      : Object.getPrototypeOf(crypto);
+    const original = Object.getOwnPropertyDescriptor(owner, 'randomUUID');
+    Reflect.deleteProperty(owner, 'randomUUID');
+    try {
+      expect(crypto.randomUUID).toBeUndefined();
+      expect(isValidUUID(generateUUID())).toBe(true);
+    } finally {
+      if (original) Object.defineProperty(owner, 'randomUUID', original);
+    }
+  });
+});
+
+describe('isValidUUID versions and forms', () => {
+  it.each([
+    '00000000-0000-0000-0000-000000000000',
+    'ffffffff-ffff-ffff-ffff-ffffffffffff',
+    'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF',
+    '550E8400-E29B-41D4-A716-446655440000',
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map(
+      (version) => `550e8400-e29b-${version}1d4-a716-446655440000`,
+    ),
+  ])('accepts %s', (id) => {
+    expect(isValidUUID(id)).toBe(true);
+  });
+
+  it.each([
+    '550e8400-e29b-01d4-a716-446655440000',
+    '550e8400-e29b-91d4-a716-446655440000',
+    '550e8400-e29b-41d4-7716-446655440000',
+    '550e8400-e29b-41d4-c716-446655440000',
+  ])('rejects version or variant in %s', (id) => {
+    expect(isValidUUID(id)).toBe(false);
+  });
+
+  it('returns false for a value that is not a string', () => {
+    // Callers pass parsed JSON and route parameters, which can be anything.
+    const values: unknown[] = [
+      undefined,
+      null,
+      42,
+      ['550e8400-e29b-41d4-a716-446655440000'],
+    ];
+    for (const value of values) {
+      expect(isValidUUID(value as string)).toBe(false);
+    }
+  });
+});
+
+// =============================================================================
 // Integration Tests
 // =============================================================================
 

@@ -84,8 +84,9 @@ const handle = app.getRequestHandler();
 /**
  * A standalone image carries the TypeScript this server loads prebuilt by
  * hydration (packages/server/src/lib/server/serverRuntimeBundles.js): compiling
- * about 1,100 modules through tsx at start held the first start in a fresh image past
- * its readiness window under CPU load. Returns null without one, as under
+ * about 1,100 modules at start missed the readiness window under CPU load. The
+ * image carries no TypeScript loader, so the server stops when a bundle is
+ * missing. Returns null outside an image, as under
  * `npm run dev`, and the caller loads the sources through tsx.
  */
 function requirePrebuiltServerRuntime(name) {
@@ -100,15 +101,13 @@ function requirePrebuiltServerRuntime(name) {
     SERVER_RUNTIME_BUNDLES[name].output,
   );
   if (!fs.existsSync(file)) {
-    // Never silent: a packaging regression that drops a bundle brings back
-    // the run-time compile and its slow first start.
-    console.warn(
-      `[mp-boot] prebuilt server runtime missing: ${file}; compiling its TypeScript through tsx instead (slow first start). Re-run hydration to restore it.`,
+    console.error(
+      `[mp-boot] prebuilt server runtime missing: ${file}. This copy of the app is damaged: install it again, or run \`npm run build\` in a checkout.`,
     );
-    return null;
+    process.exit(1);
   }
-  // The bundles carry inline source maps into this image's src/, the files
-  // tsx compiled, so stack traces name the same paths.
+  // The bundles carry inline source maps into this image's src/, so stack
+  // traces name its source files.
   process.setSourceMapsEnabled(true);
   return require(file);
 }

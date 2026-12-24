@@ -1,9 +1,9 @@
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
-import { axe } from 'jest-axe';
 
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import {
   TabletopProjectionContext,

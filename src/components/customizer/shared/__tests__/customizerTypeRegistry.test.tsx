@@ -10,15 +10,6 @@
  *   - unmapped types fall back to the BattleMech descriptor.
  */
 
-// PreviewTab transitively imports jspdf (ESM-only). Stub it so the descriptor
-// import chain resolves under jest.
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { AerospacePreviewTab } from '../../aerospace/AerospacePreviewTab';

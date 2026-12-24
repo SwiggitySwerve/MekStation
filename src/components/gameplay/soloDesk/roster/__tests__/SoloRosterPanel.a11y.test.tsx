@@ -2,7 +2,8 @@
  * The roster panel passes axe with the dense details both closed and open.
  */
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
+
+import { axe } from '@/__tests__/helpers/axe';
 
 import { SoloRosterPanel } from '../SoloRosterPanel';
 import { desk, fullDesk } from './soloRosterFixture';

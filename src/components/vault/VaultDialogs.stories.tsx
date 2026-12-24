@@ -7,7 +7,6 @@ import type { IExportableUnit, IImportHandlers } from '@/types/vault';
 
 import { ExportDialog } from './ExportDialog';
 import { ImportDialog } from './ImportDialog';
-import { ShareDialog } from './ShareDialog';
 
 const sampleUnit: IExportableUnit = {
   id: 'unit-atlas-as7-d',
@@ -36,9 +35,9 @@ const DialogStoryHost = ({
   <div className="bg-surface-deep min-h-[620px] p-8">{children}</div>
 );
 
-const meta: Meta<typeof ShareDialog> = {
+const meta: Meta<typeof ExportDialog> = {
   title: 'Vault/Dialogs',
-  component: ShareDialog,
+  component: ExportDialog,
   tags: ['autodocs'],
   parameters: {
     layout: 'fullscreen',
@@ -46,22 +45,7 @@ const meta: Meta<typeof ShareDialog> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof ShareDialog>;
-
-export const ShareUnitDialog: Story = {
-  render: () => (
-    <DialogStoryHost>
-      <ShareDialog
-        isOpen
-        onClose={fn()}
-        scopeType="item"
-        scopeId="unit-atlas-as7-d"
-        itemName="Atlas AS7-D"
-        onShareCreated={fn()}
-      />
-    </DialogStoryHost>
-  ),
-};
+type Story = StoryObj<typeof ExportDialog>;
 
 export const ExportLocked: Story = {
   render: () => (

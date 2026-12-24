@@ -156,7 +156,6 @@ function assertHydratedStandaloneServer() {
     'packages/server/src/lib/server/multiplayerHttpServer.js',
   );
   const configPath = path.join(standaloneDir, 'server.next-config.json');
-  const tsxPath = path.join(standaloneDir, 'node_modules', 'tsx');
   const wsPath = path.join(standaloneDir, 'node_modules', 'ws');
   const sourcePath = path.join(
     standaloneDir,
@@ -174,7 +173,7 @@ function assertHydratedStandaloneServer() {
     'index.json',
   );
 
-  // Without these the server compiles its TypeScript at start (slow first start).
+  // Without these the server does not start.
   const prebuiltRuntimePaths = Object.values(SERVER_RUNTIME_BUNDLES).map(
     ({ output }) => path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR, output),
   );
@@ -183,7 +182,6 @@ function assertHydratedStandaloneServer() {
     serverPath,
     httpServerPath,
     configPath,
-    tsxPath,
     wsPath,
     sourcePath,
     battleMechCatalogPath,

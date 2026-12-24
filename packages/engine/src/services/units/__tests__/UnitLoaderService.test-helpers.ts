@@ -51,8 +51,9 @@ jest.mock('@/services/equipment/EquipmentLookupService', () => {
   return { getEquipmentLookupService: () => _mock_equipmentLookupService };
 });
 jest.mock('@/services/equipment/EquipmentRegistry');
-jest.mock('uuid', () => ({
-  v4: jest.fn(() => 'mock-uuid-123'),
+jest.mock('@/utils/uuid', () => ({
+  ...jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid'),
+  generateUUID: jest.fn(() => 'mock-uuid-123'),
 }));
 
 const mockCanonicalUnitService = getCanonicalUnitService() as jest.Mocked<

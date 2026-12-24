@@ -155,9 +155,12 @@ export function collectTurbopackExternals(
   return packages.sort((a, b) => a.target.localeCompare(b.target));
 }
 
-// Packages server.js loads directly. tsx owns its nested compiler and platform
-// binary through its package graph.
-export const runtimeLoaders = ['tsx', 'ws'];
+// Packages server.js loads directly in an image.
+export const runtimeLoaders = ['ws'];
+
+// server.js loads the TypeScript sources through tsx in a checkout only; an
+// image carries them prebuilt, so tsx and its compiler stay out of it.
+const CHECKOUT_LOADER = 'tsx';
 
 /** Bare package requests of server.js and the raw-TS graph it loads, plus the
  * loaders. Executes nothing and needs no physical install of the packages. */
@@ -187,7 +190,12 @@ function runtimeRequests(metafile, loaders) {
     ...loaders,
     ...Object.values(metafile.outputs).flatMap((output) =>
       output.imports
-        .filter((entry) => entry.external && !isBuiltin(entry.path))
+        .filter(
+          (entry) =>
+            entry.external &&
+            !isBuiltin(entry.path) &&
+            packageName(entry.path) !== CHECKOUT_LOADER,
+        )
         .map((entry) => entry.path),
     ),
   ]);

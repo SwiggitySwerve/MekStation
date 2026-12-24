@@ -24,6 +24,7 @@ export interface IFileService {
   exportUnit(unit: unknown, filename?: string): void;
   exportBatch(units: unknown[], filename?: string): Promise<void>;
   importUnit(file: File): Promise<IImportResult>;
+  importUnitList(file: File): Promise<IImportResult[] | null>;
   importBatch(files: File[]): Promise<IImportResult[]>;
   validateFile(file: File): Promise<IValidationResult>;
 }
@@ -50,11 +51,10 @@ export class FileService implements IFileService {
   };
 
   /**
-   * Export multiple units as individual JSON files
-   * Note: For ZIP support, jszip library would be needed
+   * Download several units as one JSON file holding an array;
+   * `importUnitList` reads it back.
    */
   exportBatch = async (units: unknown[], filename?: string): Promise<void> => {
-    // Without jszip, export as a single JSON array file
     const finalFilename = filename || 'units-export.json';
     const json = JSON.stringify(units, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
@@ -85,34 +85,31 @@ export class FileService implements IFileService {
         };
       }
 
-      const data = parsed.data;
-      const validation = this.validateUnitStructure(
-        typeof data === 'object' &&
-          data !== null &&
-          'formatVersion' in data &&
-          'unit' in data
-          ? data.unit
-          : data,
-      );
-      if (!validation.isValid) {
-        return {
-          success: false,
-          filename: file.name,
-          errors: validation.errors.map((e) => e.message),
-        };
-      }
-
-      return {
-        success: true,
-        filename: file.name,
-        unit: parsed.data,
-      };
+      return this.prepareJSONUnit(parsed.data, file.name);
     } catch (error) {
       return {
         success: false,
         filename: file.name,
         errors: [error instanceof Error ? error.message : 'Unknown error'],
       };
+    }
+  };
+
+  /**
+   * Read a JSON file that holds an array of units or export envelopes (what
+   * `exportBatch` writes): one result per entry, in file order. Returns null
+   * for anything else, including a file that cannot be read or parsed, so
+   * `importUnit` can handle it and report why.
+   */
+  importUnitList = async (file: File): Promise<IImportResult[] | null> => {
+    try {
+      const parsed = this.parseJSON(await this.readFileAsText(file), file.name);
+      if (!parsed.success || !Array.isArray(parsed.data)) return null;
+      return parsed.data.map((entry: unknown) =>
+        this.prepareJSONUnit(entry, file.name),
+      );
+    } catch {
+      return null;
     }
   };
 
@@ -180,6 +177,26 @@ export class FileService implements IFileService {
   // ============================================================================
   // PRIVATE HELPERS
   // ============================================================================
+
+  /** Check one parsed JSON unit, bare or in an export envelope. */
+  private prepareJSONUnit(data: unknown, filename: string): IImportResult {
+    const validation = this.validateUnitStructure(
+      typeof data === 'object' &&
+        data !== null &&
+        'formatVersion' in data &&
+        'unit' in data
+        ? data.unit
+        : data,
+    );
+    if (!validation.isValid) {
+      return {
+        success: false,
+        filename,
+        errors: validation.errors.map((e) => e.message),
+      };
+    }
+    return { success: true, filename, unit: data };
+  }
 
   private generateFilename(unit: {
     chassis?: string;
