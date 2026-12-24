@@ -30,6 +30,8 @@ import {
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
 import { Button } from '@/components/ui/Button';
+import { LoadingState } from '@/components/ui/LoadingState';
+import { Notice } from '@/components/ui/Notice';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
@@ -127,22 +129,12 @@ export function PostBattleReviewScreen({
         </div>
 
         {applyError && (
-          <div
-            className="mt-8 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3"
+          <Notice
+            title="Outcome application reported errors."
+            className="mt-8"
             data-testid="apply-error-panel"
-            role="alert"
-          >
-            <p className="text-sm font-medium text-red-200">
-              Outcome application reported errors.
-            </p>
-            <p
-              className="mt-1 font-mono text-xs text-red-100/80"
-              data-testid="apply-error-message"
-            >
-              {applyError}
-            </p>
-            {onRetry && (
-              <div className="mt-3">
+            action={
+              onRetry && (
                 <Button
                   variant="secondary"
                   size="md"
@@ -152,9 +144,13 @@ export function PostBattleReviewScreen({
                 >
                   {isRetrying ? 'Retrying…' : 'Retry application'}
                 </Button>
-              </div>
-            )}
-          </div>
+              )
+            }
+          >
+            <p className="font-mono text-xs" data-testid="apply-error-message">
+              {applyError}
+            </p>
+          </Notice>
         )}
 
         <div className="mt-10 flex flex-col items-center gap-3">
@@ -229,12 +225,11 @@ export default function PostBattleReviewPage(): React.ReactElement {
 
   if (!isClient) {
     return (
-      <div
-        className="bg-surface-base flex h-screen items-center justify-center"
+      <LoadingState
+        fullPage
+        message="Loading post-battle review…"
         data-testid="review-loading"
-      >
-        <p className="text-text-theme-secondary">Loading post-battle review…</p>
-      </div>
+      />
     );
   }
 

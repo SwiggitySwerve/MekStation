@@ -1,0 +1,32 @@
+import type { DataColumn } from '@/components/ui';
+import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
+
+type UnitResultColumn = DataColumn<IPostBattleReport['units'][number]>;
+
+/** What every unit results table starts with. */
+export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
+  {
+    key: 'unit',
+    header: 'Unit',
+    cell: (unit) => unit.designation,
+    className: 'font-medium',
+  },
+  {
+    key: 'side',
+    header: 'Side',
+    cell: (unit) => <span className="capitalize">{unit.side}</span>,
+  },
+  {
+    key: 'dealt',
+    header: 'Damage Dealt',
+    cell: (unit) => unit.damageDealt,
+    numeric: true,
+  },
+  {
+    key: 'taken',
+    header: 'Damage Taken',
+    cell: (unit) => unit.damageReceived,
+    numeric: true,
+  },
+  { key: 'kills', header: 'Kills', cell: (unit) => unit.kills, numeric: true },
+];

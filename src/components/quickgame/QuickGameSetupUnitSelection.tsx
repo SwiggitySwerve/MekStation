@@ -4,7 +4,14 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
 import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
-import { Button, Card, Select } from '@/components/ui';
+import {
+  Button,
+  Card,
+  IconButton,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import {
@@ -177,13 +184,13 @@ export function UnitSelectionStep(): React.ReactElement {
                         options={PILOT_SKILLS}
                       />
                     </div>
-                    <button
+                    <IconButton
+                      icon="close"
+                      iconSize="inline"
+                      label="Remove unit"
                       onClick={() => removeUnit(unit.instanceId)}
-                      className="p-1 text-red-400 hover:text-red-300"
-                      aria-label="Remove unit"
-                    >
-                      <AppIcon name="close" size="inline" />
-                    </button>
+                      className="!text-red-400 hover:!text-red-300"
+                    />
                   </div>
                   {!isSmallUnit(unit.sourceUnitId) && (
                     <AppearanceSelect
@@ -206,13 +213,9 @@ export function UnitSelectionStep(): React.ReactElement {
             <h3 className="text-text-theme-primary font-medium">
               {browse ? 'Units with 3D models' : 'Available Units'}
             </h3>
-            <button
-              type="button"
-              className="border-border-theme text-accent min-h-11 rounded-lg border px-3 text-sm"
-              onClick={() => setBrowse(!browse)}
-            >
+            <Button type="button" size="sm" onClick={() => setBrowse(!browse)}>
               {browse ? 'Show starter units' : 'Browse 3D models'}
-            </button>
+            </Button>
           </div>
           <p className="text-text-theme-muted mt-1 text-xs">
             {browse
@@ -287,15 +290,9 @@ export function UnitSelectionStep(): React.ReactElement {
           </div>
         )}
         {pending === 'stock' && (
-          <p className="p-3" role="status">
-            Loading stock design…
-          </p>
+          <LoadingState message="Loading stock design…" />
         )}
-        {loadError && (
-          <p className="p-3" role="alert">
-            {loadError}
-          </p>
-        )}
+        <Notice className="m-3">{loadError}</Notice>
       </Card>
 
       <Card className="mb-6 p-4">
@@ -309,7 +306,7 @@ export function UnitSelectionStep(): React.ReactElement {
           onAdd={(_name, _tonnage, id) => void handleAddDesign(id, 'saved')}
         />
         {pending === 'saved' && (
-          <p role="status">Loading saved construction…</p>
+          <LoadingState message="Loading saved construction…" />
         )}
       </Card>
 
