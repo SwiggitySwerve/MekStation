@@ -22,7 +22,7 @@ import {
   SequenceRandom,
 } from '@/simulation/runner/__tests__/weaponAttackIndirectFire.test-helpers';
 import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { mmlOutOfIndirectRounds } from '@/utils/gameplay/mmlRounds';
 import {
   fireModeLabel,
@@ -134,6 +134,22 @@ function playerFires(
   return outcome(events, battle);
 }
 
+const launchersOf = ({ equipment = [] }: CatalogUnitFile) =>
+  (equipment as readonly { id: string }[]).filter(({ id }) => /mml/.test(id));
+
+/** The computer plays the launcher's side; its other weapons are gone. */
+function computerFires(unit: CatalogUnitFile, distance: number) {
+  const battle = catalogBattle(
+    { ...unit, equipment: launchersOf(unit) },
+    distance,
+  );
+  const from = battle.session.getSession().events.length;
+  battle.load([6, 6, 6, 6]);
+  battle.session.runAITurn(GameSide.Player);
+  battle.session.advancePhase();
+  return outcome(battle.session.getSession().events.slice(from), battle);
+}
+
 describe.each([
   ['Albatross ALB-3Ur', 9],
   ['Archer ARC-9K', 5],
@@ -197,6 +213,27 @@ describe.each([
 
   it('turns to long-range missiles when it has no short-range ones', () => {
     expect(playerFires(withoutShortRange(unit), 12)).toEqual(longRange);
+  });
+
+  // Princess FireControl.java:3812-3852: short-range missiles to five hexes.
+  it.each([
+    [5, 'srm'],
+    [8, 'lrm'],
+    [15, 'lrm'],
+    [21, 'lrm'],
+  ])('is fired by the computer at %i hexes with %s', (distance, missiles) => {
+    expect(computerFires(unit, distance)).toMatchObject({ missiles });
+  });
+
+  it('is left alone by the computer where its rounds do not reach', () => {
+    expect(computerFires(unit, 22)).toEqual({});
+    expect(computerFires(withoutLongRange(unit), 10)).toEqual({});
+    expect(computerFires(withoutLongRange(unit), 8)).toMatchObject({
+      missiles: 'srm',
+    });
+    expect(computerFires(withoutShortRange(unit), 4)).toMatchObject({
+      missiles: 'lrm',
+    });
   });
 
   it('does the same in the simulator', () => {

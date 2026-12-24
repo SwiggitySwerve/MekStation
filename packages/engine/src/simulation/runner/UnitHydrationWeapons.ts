@@ -3,6 +3,7 @@ import type { IWeaponData } from '@/engine/types';
 import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { autocannonFiringModes } from '@/utils/gameplay/autocannonModes';
+import { mmlFiringModes } from '@/utils/gameplay/mmlRounds';
 
 import type { IWeapon, IWeaponFiringModes } from '../ai/types';
 import type { ICatalogWeaponStats } from './UnitHydrationTypes';
@@ -52,53 +53,16 @@ export function withCatalogFiringModes(weapon: IWeapon): IWeapon {
   return firingModes ? { ...weapon, firingModes } : weapon;
 }
 
-function catalogText(catalogWeapon: ICatalogWeaponStats): string {
-  return [
-    catalogWeapon.id,
-    catalogWeapon.name,
-    catalogWeapon.subType ?? '',
-    ...(catalogWeapon.special ?? []),
-  ]
-    .join(' ')
-    .toLowerCase();
-}
-
 function buildCatalogFiringModes(
   catalogWeapon: ICatalogWeaponStats,
   damage: number,
 ): IWeaponFiringModes | undefined {
-  const text = catalogText(catalogWeapon);
-  const autocannon = autocannonFiringModes({ ...catalogWeapon, damage });
-  if (autocannon) return autocannon;
-
-  if (catalogWeapon.subType === 'MML' || /\bmml\b/.test(text)) {
-    const rackSize = missileCountFromWeaponId(catalogWeapon.id);
-    return {
-      kind: 'ammo-mode',
-      defaultModeId: 'srm',
-      modes: [
-        {
-          id: 'srm',
-          damage,
-          heat: catalogWeapon.heat,
-          shotsPerTurn: 1,
-          ammoWeaponType: `mml-${rackSize}-srm`,
-        },
-        {
-          id: 'LRM',
-          damage: rackSize,
-          heat: catalogWeapon.heat,
-          shotsPerTurn: 1,
-          ammoWeaponType: `mml-${rackSize}-lrm`,
-        },
-      ],
-    };
-  }
-
-  return undefined;
-}
-
-function missileCountFromWeaponId(weaponId: string): number {
-  const digits = weaponId.match(/(\d+)(?!.*\d)/)?.[1];
-  return digits ? parseInt(digits, 10) : 1;
+  return (
+    autocannonFiringModes({ ...catalogWeapon, damage }) ??
+    mmlFiringModes({
+      ...catalogWeapon,
+      damage,
+      longRange: catalogWeapon.ranges.long,
+    })
+  );
 }

@@ -55,6 +55,7 @@ import {
   canAttemptIndirectWithSight,
   canWeaponsEngageWithGridLOS,
 } from './AIAttackSight';
+import { weaponAsFiredAt } from './AILoadedWeapon';
 import {
   terrainUnit,
   resolveTargetCoverOptionsForAI,
@@ -69,6 +70,7 @@ import {
   createWeaponPlanningLegalityCheck,
   isAIWeaponReachableWithAmmo,
   selectPlannableWeapons,
+  weaponsInReach,
 } from './AttackAIWeaponSelection';
 
 export interface IAITargetEstimateOptions {
@@ -386,7 +388,8 @@ export function estimateAIAttackToHit(
   const enforcePlanningLegality =
     options?.enforceWeaponPlanningLegality === true;
   const planningOptions = grid !== undefined ? { grid } : undefined;
-  const explicitWeapon = options?.weapon;
+  const explicitWeapon =
+    options?.weapon && weaponAsFiredAt(attacker, options.weapon, distance);
   if (explicitWeapon !== undefined) {
     if (
       !isAIWeaponReachableWithAmmo(attacker, explicitWeapon, distance) ||
@@ -408,9 +411,7 @@ export function estimateAIAttackToHit(
 
   const reachableWeapons = enforcePlanningLegality
     ? selectPlannableWeapons(attacker, target, planningOptions)
-    : attacker.weapons.filter((w) =>
-        isAIWeaponReachableWithAmmo(attacker, w, distance),
-      );
+    : weaponsInReach(attacker, distance);
   if (enforcePlanningLegality && reachableWeapons.length === 0) {
     return impossibleEstimate(hasDirectLOS);
   }
