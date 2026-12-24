@@ -119,6 +119,15 @@ export async function reviewShots(page: Page): Promise<Locator> {
 export async function aimWheelAtFirstTarget(
   page: Page,
 ): Promise<{ id: string; targetId: string | null; fire: Locator }> {
+  const aim = await aimWheelIfTarget(page);
+  expect(aim, 'a target for the weapon').not.toBeNull();
+  return aim!;
+}
+
+/** The same, or null when the weapon reaches nobody from here. */
+export async function aimWheelIfTarget(
+  page: Page,
+): Promise<{ id: string; targetId: string | null; fire: Locator } | null> {
   const wheel = page.getByTestId('weapon-wheel-grip');
   const fire = page.getByTestId('volley-fire-button');
   await expect(wheel).toBeVisible();
@@ -131,10 +140,10 @@ export async function aimWheelAtFirstTarget(
     'weapon-toggle-'.length,
   );
   await mount.click();
-  const target = page
-    .getByTestId('compact-targets')
-    .getByRole('button')
-    .first();
+  const targets = page.getByTestId('compact-targets');
+  const target = targets.getByRole('button').first();
+  await expect(target.or(targets.getByText(/^No targets for/))).toBeVisible();
+  if (!(await target.isVisible())) return null;
   await expect(target).toHaveAccessibleName(/\d+\+.*\d+%/);
   const targetId = await target.getAttribute('data-target-unit');
   await target.click();
