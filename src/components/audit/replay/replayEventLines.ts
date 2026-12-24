@@ -18,6 +18,7 @@ export const UNIDENTIFIED = 'Unidentified unit';
 export interface IReplayEventLine {
   /** Who acted, unless the sentence already names them. */
   readonly actor?: string;
+  readonly unitId?: string;
   readonly text: string;
   /** Where a move started and ended. */
   readonly detail?: string;
@@ -90,15 +91,17 @@ export function replayEventLine(
   events: readonly IGameEvent[],
   index: number,
   names: Readonly<Record<string, string>>,
+  weapons?: Readonly<Record<string, string>>,
 ): IReplayEventLine {
   const event = events[index];
   const units = mentionedUnits(event.payload, names);
 
   if (event.type === GameEventType.AttackResolved) {
-    const shot = replayShotSentence(events, index, names);
+    const shot = replayShotSentence(events, index, names, weapons);
     if (shot)
       return {
         actor: shot.attackerId ? units[shot.attackerId] : undefined,
+        unitId: shot.attackerId,
         text: shot.text,
         icon: shot.hit ? 'attack' : 'miss',
       };
@@ -108,6 +111,7 @@ export function replayEventLine(
       const actor = formatted.unitId ? units[formatted.unitId] : undefined;
       return {
         actor: actor && formatted.text.includes(actor) ? undefined : actor,
+        unitId: formatted.unitId,
         text: formatted.text,
         detail: movementPath(event),
         icon: formatted.icon,

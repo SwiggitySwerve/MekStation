@@ -213,7 +213,7 @@ const ATTACK_RESOLVED = 'attack_resolved';
 const ATTACKS_REVEALED = 'attacks_revealed';
 /** The UI selection the host expands into concrete weapon ids. */
 const ALL_AVAILABLE_WEAPONS = 'all-weapons';
-/** How the battle history renders one `AttackDeclared` row. */
+/** How the battle history renders an `AttackDeclared` without results. */
 const ATTACK_HISTORY_TEXT = 'Aimed ';
 /** Fields `ViewerFrameProjector` removes before a player frame serializes. */
 const AUTHORITY_ONLY_EVENT_FIELDS = [
@@ -731,7 +731,8 @@ test.describe('tactical pre-serialization privacy', () => {
         liveOutcome,
       );
       await closeBattlePanel(second.page);
-      await expectHistoryHas(second.page, ATTACK_HISTORY_TEXT);
+      // Its results have replaced the declaration in the history.
+      await expectHistoryHas(second.page, '(rolled ');
     } finally {
       await fixture.cleanup();
     }

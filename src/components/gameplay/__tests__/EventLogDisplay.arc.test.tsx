@@ -42,26 +42,26 @@ function makeAttackResolved(
 }
 
 describe('EventLogDisplay — firing arc', () => {
-  it('renders [front arc] suffix on a successful hit', () => {
+  it('names the front arc on a successful hit', () => {
     const events = [makeAttackResolved('front', true)];
     render(<EventLogDisplay events={events} />);
-    const row = screen.getByTestId('event-text');
-    expect(row.textContent).toMatch(/\[front arc\]/);
+    const row = screen.getByTestId('event-row');
+    expect(row.title).toMatch(/front arc/);
   });
 
-  it('renders [rear arc] suffix on a rear-arc hit', () => {
+  it('names the rear arc on a rear-arc hit', () => {
     const events = [makeAttackResolved('rear', true)];
     render(<EventLogDisplay events={events} />);
-    const row = screen.getByTestId('event-text');
-    expect(row.textContent).toMatch(/\[rear arc\]/);
+    const row = screen.getByTestId('event-row');
+    expect(row.title).toMatch(/rear arc/);
   });
 
   it('renders arc suffix even when the attack missed', () => {
     const events = [makeAttackResolved('left', false)];
     render(<EventLogDisplay events={events} />);
-    const row = screen.getByTestId('event-text');
-    expect(row.textContent).toMatch(/MISSED/);
-    expect(row.textContent).toMatch(/\[left arc\]/);
+    const row = screen.getByTestId('event-row');
+    expect(row.title).toMatch(/missed/);
+    expect(row.title).toMatch(/left arc/);
   });
 
   it('omits suffix gracefully when attackerArc is missing (legacy event)', () => {
@@ -70,8 +70,8 @@ describe('EventLogDisplay — firing arc', () => {
     // "undefined" string.
     const events = [makeAttackResolved(undefined, true)];
     render(<EventLogDisplay events={events} />);
-    const row = screen.getByTestId('event-text');
-    expect(row.textContent).not.toMatch(/undefined/i);
-    expect(row.textContent).not.toMatch(/\[.*arc\]/);
+    const row = screen.getByTestId('event-row');
+    expect(row.title).not.toMatch(/undefined/i);
+    expect(row.title).not.toMatch(/arc/);
   });
 });

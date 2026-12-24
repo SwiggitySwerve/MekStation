@@ -192,6 +192,16 @@ export const iconGlyphs = {
       <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none" />
     </>
   ),
+  first: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 8.5 3.5-2V18" />
+    </>
+  ),
+  'indirect-fire': <path d="M2 17Q10-10 21 15m-6-2 6 3 1-7M8 21v-7h6v7" />,
+  spotter: (
+    <path d="M4 7h5v8H2zM15 7h5l2 8h-7zM9 10h6M2 15a3.5 3.5 0 0 0 7 0m6 0a3.5 3.5 0 0 0 7 0" />
+  ),
   impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
   'arrow-up': <path d="M12 21V3m-7 7 7-7 7 7" />,
   'arrow-down': <path d="M12 3v18m-7-7 7 7 7-7" />,

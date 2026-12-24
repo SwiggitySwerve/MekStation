@@ -4,7 +4,6 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { displayMovementRejections } from '@/components/gameplay/GameplayLayout.fogEvents';
-import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
 import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 
 export interface INetworkedBattleHistoryProps {
@@ -33,7 +32,6 @@ export function NetworkedBattleHistory({
     () => (fogOfWar ? displayMovementRejections(events) : events),
     [events, fogOfWar],
   );
-  const weaponLookup = useMemo(() => revealedWeaponNames(shown), [shown]);
   const actorLookup = useMemo(
     () => buildEventActorLookup(session.units),
     [session.units],
@@ -42,7 +40,6 @@ export function NetworkedBattleHistory({
     <EventLogDisplay
       events={shown}
       actorLookup={actorLookup}
-      weaponLookup={weaponLookup}
       floating
       collapsed
     />

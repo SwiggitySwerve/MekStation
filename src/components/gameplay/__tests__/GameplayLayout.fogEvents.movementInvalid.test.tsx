@@ -130,7 +130,7 @@ function renderLog(session: IGameSession): string {
   fireEvent.click(screen.getByTestId('event-log-toggle'));
   return screen
     .getAllByTestId('event-row')
-    .map((row) => row.textContent ?? '')
+    .map((row) => `${row.textContent} ${row.title}`)
     .join('\n');
 }
 

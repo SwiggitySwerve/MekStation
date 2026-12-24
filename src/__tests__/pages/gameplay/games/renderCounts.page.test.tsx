@@ -21,6 +21,7 @@ import React, { Profiler } from 'react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
+import { replayLog } from '@/components/audit/replay/replayLogRows';
 import {
   ESTIMATED_ROW_HEIGHT,
   FULL_RENDER_MAX_ROWS,
@@ -360,6 +361,9 @@ describe('play page renders per event and per hover (perf P2)', () => {
       const existing = useGameplayStore.getState().session?.events.length ?? 0;
       act(() => appendEvents(total - existing, `p2-c${total}`));
       await settle();
+      const logRows = replayLog(
+        useGameplayStore.getState().session!.events,
+      ).flatMap((turn) => turn.rows).length;
       const domRows = screen.queryAllByTestId('event-row').length;
       reset();
       act(() => appendEvents(1, `p2-c${total}-append`));
@@ -382,8 +386,8 @@ describe('play page renders per event and per hover (perf P2)', () => {
       expect(scroller.style.maxHeight).toBe('');
       const estimatedViewport = 240;
       const windowRows =
-        total <= FULL_RENDER_MAX_ROWS
-          ? total
+        logRows <= FULL_RENDER_MAX_ROWS
+          ? logRows
           : Math.ceil(estimatedViewport / ESTIMATED_ROW_HEIGHT) + OVERSCAN_ROWS;
       expect(row).toEqual({
         events: total,

@@ -3,13 +3,12 @@
  *
  * The windowed log mounts only the rows in view, so browser find-in-page
  * no longer reaches old events. This searches every row the current filter
- * keeps, mounted or not, over exactly what a row shows (turn, phase, actor,
- * text), and tracks the active match by event id so an append does not
+ * keeps, mounted or not, over what a row shows and its full sentence, and tracks the active match by event id so an append does not
  * move it.
  */
 import { useCallback, useMemo, useState } from 'react';
 
-import type { IFormattedEventWithGrouping } from './EventLogDisplay.helpers';
+import type { IReplayLogRow } from '@/components/audit/replay/replayLogRows';
 
 import { eventRowSearchText } from './EventLogDisplayRow';
 
@@ -18,14 +17,13 @@ const searchNeedle = (query: string) => query.trim().toLowerCase();
 
 /** Row indexes whose shown text contains `needle` (already lower-cased). */
 function matchingRows(
-  rows: readonly IFormattedEventWithGrouping[],
+  rows: readonly IReplayLogRow[],
   needle: string,
-  actorLookup?: Record<string, string>,
 ): readonly number[] {
   if (!needle) return [];
   const out: number[] = [];
   rows.forEach((row, index) => {
-    if (eventRowSearchText(row, actorLookup).toLowerCase().includes(needle)) {
+    if (eventRowSearchText(row).includes(needle)) {
       out.push(index);
     }
   });
@@ -51,17 +49,13 @@ export interface EventLogSearch {
 }
 
 export function useEventLogSearch(
-  rows: readonly IFormattedEventWithGrouping[],
-  actorLookup?: Record<string, string>,
+  rows: readonly IReplayLogRow[],
 ): EventLogSearch {
   const [query, setQueryState] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   const needle = searchNeedle(query);
 
-  const matches = useMemo(
-    () => matchingRows(rows, needle, actorLookup),
-    [rows, actorLookup, needle],
-  );
+  const matches = useMemo(() => matchingRows(rows, needle), [rows, needle]);
 
   const activePosition = useMemo(
     () =>
@@ -75,12 +69,12 @@ export function useEventLogSearch(
     (next: string): { index: number; count: number } => {
       setQueryState(next);
       // A new query starts at its first (newest) match.
-      const found = matchingRows(rows, searchNeedle(next), actorLookup);
+      const found = matchingRows(rows, searchNeedle(next));
       const index = found.length > 0 ? found[0] : -1;
       setActiveId(index < 0 ? null : rows[index].id);
       return { index, count: found.length };
     },
-    [rows, actorLookup],
+    [rows],
   );
 
   const step = useCallback(

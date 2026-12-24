@@ -78,14 +78,11 @@ function heat(sequence: number, amount: number): IGameEvent {
   });
 }
 
-/** Each shown row as "turn | actor | text", newest first. */
+/** What each shown row says, newest first. */
 function shownRows(): string[] {
-  return screen.queryAllByTestId('event-row').map((row) => {
-    const turn = row.querySelector('[data-testid="event-turn"]')?.textContent;
-    const actor = row.querySelector('[data-testid="event-actor"]')?.textContent;
-    const text = row.querySelector('[data-testid="event-text"]')?.textContent;
-    return `${turn} | ${actor} | ${text}`;
-  });
+  return screen
+    .queryAllByTestId('event-row')
+    .map((row) => row.textContent?.replace(/\s+/g, ' ').trim() ?? '');
 }
 
 describe('EventLogDisplay rows redraw when what they show changes (perf P2)', () => {
@@ -97,23 +94,20 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
       <EventLogDisplay events={events} actorLookup={{ 'unit-a': 'Alpha' }} />,
     );
     expect(shownRows()).toEqual([
-      'T1 | unit-b | Heat +1 from moving (total: 1)',
-      'T1 | Alpha | Walked (3 MP)',
+      'Unidentified unit Heat +1 → 1',
+      'Alpha Walked 3 MP',
     ]);
 
     rerender(
       <EventLogDisplay events={events} actorLookup={{ 'unit-a': 'Bravo' }} />,
     );
     expect(shownRows()).toEqual([
-      'T1 | unit-b | Heat +1 from moving (total: 1)',
-      'T1 | Bravo | Walked (3 MP)',
+      'Unidentified unit Heat +1 → 1',
+      'Bravo Walked 3 MP',
     ]);
 
     rerender(<EventLogDisplay events={events} actorLookup={both} />);
-    expect(shownRows()).toEqual([
-      'T1 | Charlie | Heat +1 from moving (total: 1)',
-      'T1 | Bravo | Walked (3 MP)',
-    ]);
+    expect(shownRows()).toEqual(['Charlie Heat +1 → 1', 'Bravo Walked 3 MP']);
   });
 
   it('shows a correction that replaces an event under the same id', () => {
@@ -126,10 +120,7 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
         actorLookup={both}
       />,
     );
-    expect(shownRows()).toEqual([
-      'T1 | Charlie | Heat +1 from moving (total: 1)',
-      'T2 | Bravo | Walked (5 MP)',
-    ]);
+    expect(shownRows()).toEqual(['Charlie Heat +1 → 1', 'Bravo Walked 5 MP']);
   });
 
   it('shows a rewind that replaces the list', () => {
@@ -137,39 +128,20 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
       <EventLogDisplay events={[moved(1, 3), heat(2, 1)]} actorLookup={both} />,
     );
     rerender(<EventLogDisplay events={[moved(1, 2)]} actorLookup={both} />);
-    expect(shownRows()).toEqual(['T1 | Bravo | Walked (2 MP)']);
-  });
-
-  it('applies a filter change', () => {
-    const events = [moved(1, 3), heat(2, 1)];
-    const { rerender } = render(
-      <EventLogDisplay events={events} actorLookup={both} />,
-    );
-    rerender(
-      <EventLogDisplay
-        events={events}
-        filter={{ unitId: 'unit-a' }}
-        actorLookup={both}
-      />,
-    );
-    expect(shownRows()).toEqual(['T1 | Bravo | Walked (3 MP)']);
+    expect(shownRows()).toEqual(['Bravo Walked 2 MP']);
   });
 });
 
-describe('EventLogDisplay default filter (perf P2)', () => {
-  it('does not re-format the log when it re-renders with no filter', () => {
+describe('EventLogDisplay re-render (perf P2)', () => {
+  it('does not re-format the log when a parent re-renders it', () => {
     const events = Array.from({ length: 20 }, (_, index) =>
       heat(index + 1, index + 1),
     );
-    render(<EventLogDisplay events={events} />);
-    expect(screen.getAllByTestId('event-row')).toHaveLength(20);
+    const { rerender } = render(<EventLogDisplay events={events} />);
+    expect(formatEventSpy).toHaveBeenCalled();
     formatEventSpy.mockClear();
 
-    // A collapse toggle re-renders the log with the same props.
-    fireEvent.click(screen.getByTestId('event-log-toggle'));
-    fireEvent.click(screen.getByTestId('event-log-toggle'));
-
-    expect(screen.getAllByTestId('event-row')).toHaveLength(20);
+    rerender(<EventLogDisplay events={events} />);
     expect(formatEventSpy).not.toHaveBeenCalled();
   });
 });

@@ -219,7 +219,6 @@ export function GameplayLayoutView(
       collapsed={layout.eventLogCollapsed}
       onCollapsedChange={onEventLogCollapsedChange}
       actorLookup={eventActorLookup}
-      weaponLookup={eventWeaponLookup}
       floating={!!liveControls || !isNarrow}
       locatedUnitIds={controls.locatedUnitIds}
       onCenterUnit={controls.centerOnUnit}

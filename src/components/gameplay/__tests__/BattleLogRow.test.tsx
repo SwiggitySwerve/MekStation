@@ -1,0 +1,89 @@
+import { render } from '@testing-library/react';
+
+import type { IReplayLogRow } from '@/components/audit/replay/replayLogRows';
+
+import { BattleLogRow } from '../BattleLogRow';
+
+const row = (fields: Partial<IReplayLogRow>): IReplayLogRow => ({
+  id: 'e1',
+  turn: 1,
+  eventId: 'e1',
+  index: 0,
+  first: 0,
+  last: 0,
+  icon: 'status',
+  text: '',
+  sentence: 'The whole sentence',
+  ...fields,
+});
+
+/** What a reader sees: icons by name, and the words no icon replaced. */
+function seen(container: HTMLElement): string {
+  const copy = container.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  copy
+    .querySelectorAll('[data-icon-name]')
+    .forEach((node) =>
+      node.replaceWith(`<${node.getAttribute('data-icon-name')}>`),
+    );
+  return copy.textContent!.replace(/\s+/g, ' ').trim();
+}
+
+it.each<[Partial<IReplayLogRow>, string]>([
+  [
+    {
+      actor: { name: 'Thunderbolt' },
+      text: 'Indirect fire',
+      target: { name: 'Awesome' },
+      spotted: true,
+      result: 'TN +4',
+    },
+    '<indirect-fire> Thunderbolt <spotter> Awesome <to-hit>+4',
+  ],
+  [
+    { actor: { name: 'Atlas' }, text: 'Ran', result: '5 MP' },
+    '<chevrons-right> Atlas 5 MP',
+  ],
+  [
+    { actor: { name: 'Atlas' }, text: 'Heat', result: '+7 → 3' },
+    '<flame> Atlas +7 → 3',
+  ],
+  [
+    {
+      icon: 'miss',
+      actor: { name: 'Atlas' },
+      text: 'LRM 15',
+      target: { name: 'Awesome' },
+      result: 'Miss',
+    },
+    '<swords> Atlas LRM 15 → Awesome <close>',
+  ],
+  [
+    { text: 'Initiative 13 vs 4', result: 'Player first' },
+    '<roll> 13 vs 4 <first>',
+  ],
+  [
+    { icon: 'critical', actor: { name: 'Atlas' }, text: 'Heat Sink destroyed' },
+    '<warning> Atlas Heat Sink <destroyed>',
+  ],
+])('says it with icons: %#', (fields, expected) => {
+  const { container } = render(<BattleLogRow row={row(fields)} />);
+  expect(seen(container)).toBe(expected);
+  // Every word is still there for a screen reader.
+  for (const words of [fields.text, fields.result ?? ''])
+    expect(container.textContent!.replace(/\s+/g, ' ')).toContain(words);
+  expect(container.firstElementChild).toHaveAttribute(
+    'title',
+    'The whole sentence',
+  );
+});
+
+it('marks the icon of a word a search found', () => {
+  const { container } = render(
+    <BattleLogRow
+      row={row({ text: 'LRM 15', result: 'Miss' })}
+      highlight="mis"
+    />,
+  );
+  expect(container.querySelector('mark')).toHaveTextContent('Miss');
+});

@@ -6,6 +6,7 @@
  * close from inside returns focus to the trigger.
  */
 import React, { useId, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { FOCUS_RING_INSET_CLASSES } from '@/utils/accessibility';
@@ -61,7 +62,8 @@ export function EventLogDrawer({
     };
   }, [returnFocusRef]);
 
-  return (
+  // On the page itself: the menu it opens from styles every button inside it.
+  return createPortal(
     <dialog
       ref={dialogRef}
       aria-label="Event Log"
@@ -136,6 +138,7 @@ export function EventLogDrawer({
         </button>
       </div>
       <div className={styles.body}>{children}</div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

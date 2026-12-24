@@ -1,5 +1,6 @@
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameEvent, IHitGroup } from '@/types/gameplay';
 
+import { rollComparison } from '@/components/gameplay/rollReadout';
 import {
   shotOutcome,
   ShotOutcomeKind,
@@ -21,7 +22,17 @@ export interface IReplayShotSentence {
   readonly covered: boolean;
   readonly damage?: number;
   readonly location?: string;
+  readonly hitGroups?: readonly IHitGroup[];
+  readonly roll: string;
   readonly text: string;
+}
+
+/** Even an immediately following terrain change is still in the future. An
+ * outcome reads its own turn only, so nothing earlier is copied. */
+function outcomeSoFar(events: readonly IGameEvent[], index: number) {
+  let start = index;
+  while (events[start - 1]?.turn === events[index].turn) start--;
+  return shotOutcome(events.slice(start, index + 1), index - start);
 }
 
 /** A resolved shot may use only the names and results already on this recording. */
@@ -29,6 +40,8 @@ export function replayShotSentence(
   events: readonly IGameEvent[],
   index: number,
   names: Readonly<Record<string, string>>,
+  /** Weapon names the caller already gathered. */
+  known?: Readonly<Record<string, string>>,
 ): IReplayShotSentence | undefined {
   const event = events[index];
   const shot = event && getAttackResolvedPayload(event);
@@ -46,9 +59,7 @@ export function replayShotSentence(
   )
     return undefined;
 
-  // Even an immediately following terrain change is still in the future.
-  const seen = events.slice(0, index + 1);
-  const weapons = revealedWeaponNames(seen);
+  const weapons = known ?? revealedWeaponNames(events.slice(0, index));
   const attacker = shot.attackerId && names[shot.attackerId];
   const identified =
     attacker &&
@@ -56,7 +67,7 @@ export function replayShotSentence(
     weapons[mountKey(shot.attackerId, shot.weaponId)];
   // The live formatter also accepts a local mount catalog. A replay has only
   // the recording and must never substitute a mount id for a withheld name.
-  const outcome = attacker ? shotOutcome(seen, index) : undefined;
+  const outcome = attacker ? outcomeSoFar(events, index) : undefined;
   const text = attackSentence(
     identified ? shot : { ...shot, weaponId: '' },
     names,
@@ -71,6 +82,8 @@ export function replayShotSentence(
     covered: outcome?.kind === ShotOutcomeKind.CoverAbsorbed,
     damage: shot.damage,
     location: shot.location,
+    hitGroups: shot.hitGroups,
+    roll: rollComparison(shot.roll, shot.toHitNumber).trim(),
     text,
   };
 }
