@@ -26,8 +26,10 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IWeapon } from '@/simulation/ai/types';
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -85,6 +87,7 @@ import { logger } from '@/utils/logger';
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
+  commitHexAttackLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
@@ -371,6 +374,10 @@ interface GameplayActions {
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** The weapons of a unit this screen may order to shoot at a hex. */
+  hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** Declare the unit's fire at a hex. */
+  commitHexAttack: (order: IHexAttackOrder) => void;
 }
 
 type GameplayStore = GameplayState & GameplayActions;
@@ -798,6 +805,9 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  hexAttackWeapons: (unitId) =>
+    get().interactiveSession?.getUnitWeapons(unitId) ?? [],
+  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
 });
 
 export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);

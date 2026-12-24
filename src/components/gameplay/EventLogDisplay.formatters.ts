@@ -115,6 +115,8 @@ const EVENT_ICON_BY_TYPE: Partial<
   [GameEventType.AttackLocked]: 'attack',
   [GameEventType.AttacksRevealed]: 'attack',
   [GameEventType.AttackResolved]: 'attack',
+  [GameEventType.HexAttackDeclared]: 'attack',
+  [GameEventType.HexAttackResolved]: 'attack',
   [GameEventType.PhysicalAttackDeclared]: 'attack',
   [GameEventType.PhysicalAttackResolved]: 'attack',
   [GameEventType.DamageApplied]: 'damage',

@@ -154,7 +154,8 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `Physical`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
+ * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
@@ -252,6 +253,15 @@ export const AttackIntentSchema = attackGroup.extend({
   secondaryTargets: z.array(attackGroup.strict()).min(1).optional(),
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
+
+/** Fire at the woods or the building in a hex; the unit fires at nothing else. */
+export const HexAttackIntentSchema = z.object({
+  kind: z.literal('HexAttack'),
+  attackerId: z.string().min(1),
+  hex: orderHex.strict(),
+  targetKind: z.enum(['woods', 'building']),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
 
 export const PhysicalIntentSchema = z.object({
   kind: z.literal('Physical'),
@@ -415,6 +425,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   UnitOrderIntentSchema,
   C3NetworkIntentSchema,
   AttackIntentSchema,
+  HexAttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,

@@ -434,6 +434,7 @@ export const GAME_INTENT_TYPES = [
   'giveUnitOrder',
   'chooseC3Network',
   'declareAttack',
+  'declareHexAttack',
   'declarePhysical',
   'requestSpot',
   'confirmHeat',

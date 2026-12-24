@@ -11,6 +11,7 @@ import {
   ActivateMovementEnhancementIntentSchema,
   AdvancePhaseIntentSchema,
   AttackIntentSchema,
+  HexAttackIntentSchema,
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
@@ -45,6 +46,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
     movementType: z.enum(MovementType),
   }).strict(),
   AttackIntentSchema.strict(),
+  HexAttackIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
@@ -110,7 +112,8 @@ export function parseCampaignAction(
     throw new CampaignActionRefused('Expected the active campaign unit');
   const { phase, units } = session.currentState;
   if (
-    (action.kind === 'Attack' && phase !== GamePhase.WeaponAttack) ||
+    ((action.kind === 'Attack' || action.kind === 'HexAttack') &&
+      phase !== GamePhase.WeaponAttack) ||
     (action.kind === 'Move' && phase !== GamePhase.Movement) ||
     (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
   )

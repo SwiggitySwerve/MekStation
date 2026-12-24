@@ -118,7 +118,14 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       commandedBy,
     ],
   );
-  const store = useServerOrders(session, actor, key, send);
+  const { playerAdapted } = props;
+  // Only this player's own catalog loadouts are known to the screen.
+  const weaponsOf = useCallback(
+    (id: string) =>
+      playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
+    [playerAdapted],
+  );
+  const store = useServerOrders(session, actor, key, send, weaponsOf);
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle

@@ -44,6 +44,8 @@ import {
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
+  type IHexAttackDeclaredPayload,
+  type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
   type IStealthBonusPayload,
@@ -260,6 +262,18 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       const twist = p.twist ?? p.torsoTwist;
       return twist ? `Torso twisted ${twist}` : 'Turned';
     },
+  ),
+  [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
+    'Shooting at a hex',
+    (p, name) =>
+      `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+    'attackerId',
+  ),
+  [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
+    'Shot at a hex',
+    (p, name) =>
+      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+    'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
     'Spotting',

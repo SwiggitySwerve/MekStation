@@ -8,6 +8,7 @@ import {
   chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
+  declareHexAttackIntent,
   declareMovementIntent,
   declarePhysicalIntent,
   endPhaseIntent,
@@ -65,6 +66,10 @@ export function hostedBattleIntent(
     case 'Physical': {
       const { kind: _, ...payload } = order;
       return declarePhysicalIntent(peer, payload);
+    }
+    case 'HexAttack': {
+      const { kind: _, ...payload } = order;
+      return declareHexAttackIntent(peer, payload);
     }
     case 'Attack': {
       const { kind: _, secondaryTargets, ...payload } = order;

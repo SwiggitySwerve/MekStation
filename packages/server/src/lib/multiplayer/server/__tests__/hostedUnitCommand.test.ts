@@ -132,6 +132,13 @@ const UNIT_ORDERS: {
     targetId: 'unit-guest',
     weaponIds: ['all-weapons'],
   }),
+  HexAttack: (attackerId) => ({
+    kind: 'HexAttack',
+    attackerId,
+    hex: { q: 0, r: 0 },
+    targetKind: 'woods',
+    weaponIds: ['weapon'],
+  }),
   Physical: (attackerId) => ({
     kind: 'Physical',
     attackerId,

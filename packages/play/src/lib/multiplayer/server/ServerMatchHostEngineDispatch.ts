@@ -144,6 +144,11 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     }
     session.applyAttack(attackerId, targetId, weaponIds);
   },
+  HexAttack: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    // The engine checks the hex and every weapon, and throws on a refusal.
+    session.applyHexAttack(intent);
+  },
   Physical: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     const before = session.getSession();

@@ -19,6 +19,7 @@
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import {
@@ -30,6 +31,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
   AttackIntentSchema,
+  HexAttackIntentSchema,
   ClearWeaponJamIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
@@ -260,6 +262,14 @@ export function declareAttackIntent(
   return { type: 'declareAttack', payload, authorPeerId };
 }
 
+export function declareHexAttackIntent(
+  authorPeerId: string,
+  payload: IHexAttackOrder,
+): IGameIntent {
+  const order = { ...payload, kind: 'HexAttack' as const };
+  return { type: 'declareHexAttack', payload: order, authorPeerId };
+}
+
 export function declarePhysicalIntent(
   authorPeerId: string,
   payload: IDeclarePhysicalPayload,
@@ -366,6 +376,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   chooseC3Network: (payload) =>
     parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
   declareAttack: toAttackIntent,
+  declareHexAttack: (payload) =>
+    HexAttackIntentSchema.safeParse(payload).data ?? null,
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {
