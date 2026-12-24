@@ -12,14 +12,21 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
+import {
+  equipmentTechLabel,
+  troopLabel,
+} from '@/utils/equipment/equipmentTechSide';
 
 import { getEquipmentDisplayColors } from './equipment.helpers';
 import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
 
 export interface EquipmentEntry extends Pick<
   IEquipmentItem,
-  'damage' | 'ranges' | 'ammoPerTon' | 'variableEquipmentId'
+  | 'damage'
+  | 'ranges'
+  | 'ammoPerTon'
+  | 'variableEquipmentId'
+  | 'allowedUnitTypes'
 > {
   id: string;
   name: string;
@@ -36,6 +43,26 @@ export interface EquipmentEntry extends Pick<
 
 interface ViewProps {
   equipment: EquipmentEntry[];
+}
+
+/** The technology, and the troops when only they carry the item. */
+function OwnerBadges({ eq }: { eq: EquipmentEntry }): React.ReactElement {
+  const troop = troopLabel(eq);
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {troop && (
+        <Badge variant="slate" size="sm">
+          {troop}
+        </Badge>
+      )}
+      {eq.techBase && (
+        <TechBaseBadge
+          techBase={eq.techBase}
+          sharedTechBase={eq.sharedTechBase}
+        />
+      )}
+    </span>
+  );
 }
 
 // Grid View - Compact cards (max 3 columns)
@@ -61,12 +88,7 @@ export function EquipmentGridView({
                 <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
                   {eq.name}
                 </h3>
-                {eq.techBase && (
-                  <TechBaseBadge
-                    techBase={eq.techBase}
-                    sharedTechBase={eq.sharedTechBase}
-                  />
-                )}
+                <OwnerBadges eq={eq} />
               </div>
 
               {/* Stats row - compact inline */}
@@ -209,12 +231,7 @@ export function EquipmentListView({
                     {colors.label}
                   </Badge>
                 )}
-                {eq.techBase && (
-                  <TechBaseBadge
-                    techBase={eq.techBase}
-                    sharedTechBase={eq.sharedTechBase}
-                  />
-                )}
+                <OwnerBadges eq={eq} />
               </div>
 
               {/* Arrow */}
@@ -244,7 +261,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
         prefetch={false}
         href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
         // The Tech column is outside the link, so the link's name carries it too.
-        aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${equipmentTechLabel({ ...eq, techBase: eq.techBase })})` : ''}`}
+        aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${[equipmentTechLabel({ ...eq, techBase: eq.techBase }), troopLabel(eq)].filter(Boolean).join(', ')})` : ''}`}
         data-testid={`equipment-table-link-${eq.id}`}
         className="text-text-theme-primary hover:text-accent focus-visible:ring-accent flex min-h-6 items-center rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
       >
@@ -329,13 +346,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'tech',
     header: 'Tech',
-    cell: (eq) =>
-      eq.techBase && (
-        <TechBaseBadge
-          techBase={eq.techBase}
-          sharedTechBase={eq.sharedTechBase}
-        />
-      ),
+    cell: (eq) => <OwnerBadges eq={eq} />,
   },
 ];
 
