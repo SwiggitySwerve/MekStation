@@ -17,8 +17,10 @@ import type {
 } from '@/types/gameplay';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { SWITCH_EQUIPMENT_COMMAND } from './commands/facingCommands';
 import { CommandTooltip } from './CommandTooltip';
 import {
   ADVANCE_BUTTON,
@@ -62,6 +64,14 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.convert.vehicle': 'chevrons-right',
 };
 
+/** An order whose icon stands before its words; a phone may drop the words. */
+const leadingIcon = (id: string): AppIconName | undefined => {
+  if (id === 'utility.request-spot') return 'spotter';
+  return isMountOrder(id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1))
+    ? 'rotate-right'
+    : undefined;
+};
+
 export function CommandButton({
   command,
   availability,
@@ -74,6 +84,7 @@ export function CommandButton({
   const danger = isDangerCommand(command);
   const icon =
     useBattleSurface() !== null ? COMPACT_ICONS[command.id] : undefined;
+  const leading = leadingIcon(command.id);
   const tone = danger ? 'risky' : variant;
   const className = disabled
     ? GATED_BUTTON
@@ -110,7 +121,14 @@ export function CommandButton({
         }
         title={command.label}
       >
-        {icon ? <AppIcon name={icon} className="size-5" /> : command.label}
+        {leading && <AppIcon name={leading} size="inline" />}
+        {icon ? (
+          <AppIcon name={icon} className="size-5" />
+        ) : leading ? (
+          <span data-order-words>{command.label}</span>
+        ) : (
+          command.label
+        )}
         {!icon && command.hotkey && (
           <kbd className={HOTKEY_CHIP} aria-hidden="true">
             ({command.hotkey})

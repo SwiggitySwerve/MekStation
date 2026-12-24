@@ -45,16 +45,24 @@
   --systems-space: calc(48px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(2)) {
-  --systems-space: calc(96px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    96px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 .battle:has(.systems:not([hidden]) > :nth-child(3)) {
-  --systems-space: calc(144px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    144px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 .battle:has(.systems:not([hidden]) > :nth-child(4)) {
-  --systems-space: calc(192px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    192px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 .battle:has(.systems:not([hidden]) > :nth-child(5)) {
-  --systems-space: calc(240px + var(--refusal-space, 0px));
+  --systems-space: calc(
+    240px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 /* An order that is refused has its reason on a line of its own. */
 .battle:has(.systems:not([hidden]) [data-refusal]) {
@@ -801,6 +809,58 @@ section.panel[data-battle-panel='orders'] {
 }
 .systems:empty {
   display: none;
+}
+.controls .systems [data-command-id]:has([data-order-words]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* A small screen has no height for one more row: Request Spot stands as its
+   icon beside the first order, unless its refusal has to be read. */
+@media (max-width: 479px), (max-height: 539px) {
+  .battle:has(
+    .systems
+      > :nth-child(n + 2)
+      [data-command-id='utility.request-spot']:enabled
+  ) {
+    --beside-space: 48px;
+  }
+  .systems:has(
+    > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
+  ) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    justify-items: start;
+  }
+  .systems
+    > :nth-child(n + 2):has([data-command-id='utility.request-spot']:enabled) {
+    grid-area: 1 / 2;
+  }
+  .controls
+    .systems
+    > :nth-child(n + 2)
+    [data-command-id='utility.request-spot']:enabled {
+    width: 44px;
+    padding: 0;
+  }
+  .systems
+    > :nth-child(n + 2)
+    [data-command-id='utility.request-spot']:enabled
+    [data-order-words] {
+    display: none;
+  }
+}
+/* The volley's chips stand to the right: a mount order gives up its words too.
+   The question it asks before it turns names the mount. */
+@media (max-width: 479px) {
+  .systems:has(
+      > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
+    )
+    [data-order-words] {
+    display: none;
+  }
 }
 .systems [data-order-confirmation] {
   width: min(248px, 50cqw - 10px);
