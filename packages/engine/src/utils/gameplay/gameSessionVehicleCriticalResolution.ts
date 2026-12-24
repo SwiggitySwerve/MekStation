@@ -37,12 +37,13 @@ import {
 } from './gameEvents';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
 import { holdsCharge } from './gameState/switchedEquipmentState';
+import { hasQuirk, UNIT_QUIRK_IDS } from './quirkModifiers/catalog';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
-import { hasEngine } from './vehicleCriticalTables';
+import { engineHasFuelTank, hasEngine } from './vehicleCriticalTables';
 import { applyVehicleDamageToLocation } from './vehicleDamage';
 import {
   isPrimaryTurretLocked,
@@ -215,7 +216,49 @@ function resolveOneVehicleCritical(
     kinds: [critResult.applied.kind],
     moreRolls: 0,
   };
-  return explosion > 0 ? explodeWeapon(input, after, explosion) : after;
+  return withFragileFuel(
+    input,
+    explosion > 0 ? explodeWeapon(input, after, explosion) : after,
+    engineType,
+  );
+}
+
+/**
+ * Fragile Fuel Tank: after a critical that takes something, a vehicle with a
+ * fuel engine blows its tank on 10 or more (TWGameManager.java:22933-22939).
+ * Only such a vehicle rolls.
+ */
+function withFragileFuel(
+  input: IVehicleCriticalDispatchInput,
+  after: ReturnType<typeof resolveOneVehicleCritical>,
+  engineType: IVehicleCombatState['engineType'] & {},
+): ReturnType<typeof resolveOneVehicleCritical> {
+  if (
+    after.vehicle.destroyed ||
+    after.kinds.every((kind) => kind === 'none') ||
+    !engineHasFuelTank(engineType) ||
+    !hasQuirk(after.unit.unitQuirks ?? [], UNIT_QUIRK_IDS.FRAGILE_FUEL) ||
+    input.d6Roller() + input.d6Roller() < 10
+  )
+    return after;
+  const blast = applyVehicleCritEffect(
+    after.vehicle,
+    { dice: [0, 0], roll: 0, kind: 'fuel_tank' },
+    { engineType, hasAmmoInSlot: false },
+  );
+  const critical = emitVehicleCriticalEvents(
+    input.output,
+    input.targetId,
+    input.location,
+    blast.applied,
+    blast.state.destroyed,
+  );
+  return {
+    ...after,
+    vehicle: blast.state,
+    unit: critical ? applyCriticalHitToUnit(after.unit, critical) : after.unit,
+    kinds: [...after.kinds, 'fuel_tank'],
+  };
 }
 
 /**

@@ -328,6 +328,8 @@ export interface IMovementCapability {
   readonly backward?: true;
   /** No run, sprint or jump, whatever the distance (a unit dumping ammunition). */
   readonly walkOnly?: true;
+  /** May run backwards as well as walk (the Power Reverse quirk). */
+  readonly powerReverse?: boolean;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
   /** Walking MP */

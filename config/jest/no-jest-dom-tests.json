@@ -120,6 +120,7 @@
   "packages/engine/src/engine/__tests__/catalogQuirksCowl.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksCrew.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksDirectionalMount.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogQuirksFaults.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksOff.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksOverheadArms.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogQuirksOversized.scenario.test.ts",

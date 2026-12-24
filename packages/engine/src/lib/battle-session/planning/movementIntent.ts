@@ -47,6 +47,7 @@ import {
   calculateAttackerMovementModifier,
   calculateMovementHeat,
 } from '@/utils/gameplay/movement/modifiers';
+import { getMaxMP } from '@/utils/gameplay/movement/movementCapability';
 import {
   hasPendingStandaloneStandUp,
   jumpPostureBlockedReason,
@@ -404,7 +405,9 @@ export function selectBudgetOptions(
 
   const options: IBudgetOption[] = [];
   for (const mode of CANDIDATE_MODES) {
-    if (context.capability.backward && mode !== MovementType.Walk) continue;
+    // A backward move offers only the modes that have MP going backwards.
+    if (context.capability.backward && !getMaxMP(context.capability, mode))
+      continue;
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,

@@ -38,6 +38,7 @@ import { buildMovementEventPath } from './eventPath';
 import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
+import { getMaxMP } from './movementCapability';
 import { deriveMovementRangeHexForDestination } from './reachable';
 import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { planMovement, type IPlannedMovement } from './validation';
@@ -96,7 +97,12 @@ export function validateCommittedMovement(
 ): CommittedMovementValidationResult {
   const from = input.unit.position;
   if (input.backward && !hexEquals(from, input.to)) {
-    if (input.movementType !== MovementType.Walk) {
+    const capability = input.capability && backwardCapability(input.capability);
+    // Any mode but the walk needs MP of its own going backwards.
+    if (
+      input.movementType !== MovementType.Walk &&
+      !(capability && getMaxMP(capability, input.movementType) > 0)
+    ) {
       return {
         valid: false,
         reason: 'InvalidDestination',
@@ -108,7 +114,7 @@ export function validateCommittedMovement(
       backward: false,
       unit: backwardMover(input.unit),
       facing: oppositeFacing(input.facing),
-      capability: input.capability && backwardCapability(input.capability),
+      capability,
     });
   }
   const readinessFailure = validateCommitReadiness(input);
