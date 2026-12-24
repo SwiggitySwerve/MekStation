@@ -111,7 +111,10 @@ export class SVGRecordSheetRenderer {
       (data.mechType === 'tripod' &&
         (data.crew?.crewType === 'TRIPOD' ||
           data.crew?.crewType === 'SUPERHEAVY_TRIPOD')) ||
-      (data.mechType === 'quadvee' && data.crew?.crewType === 'QUADVEE')
+      (data.mechType === 'quadvee' && data.crew?.crewType === 'QUADVEE') ||
+      ((data.mechType === 'biped' || data.mechType === 'quad') &&
+        (data.crew?.crewType === 'DUAL' ||
+          data.crew?.crewType === 'COMMAND_CONSOLE'))
         ? data.crew
         : undefined;
     if (nativeCrew) {

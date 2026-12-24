@@ -16,10 +16,11 @@ import {
   formatHeatSinkType,
   formatRulesLevel,
   formatWeaponQuirkLines,
-  formatStructureType,
+  formatStructureLines,
   formatTechBase,
   getLocationDisplayName,
   getLocationOrder,
+  isFrankenStructure,
   patchworkArmorNames,
   writeArmorValues,
   writeFluff,
@@ -91,7 +92,12 @@ export class MTFExportService {
         lines.push(`mul id:${extendedUnit.mulId}`);
       }
 
-      lines.push(`Config:${formatConfig(unit.configuration, unit.isOmni)}`);
+      const configuration = formatConfig(
+        unit.configuration,
+        unit.isOmni,
+        isFrankenStructure(unit.structure),
+      );
+      lines.push(`Config:${configuration}`);
       lines.push(`techbase:${techBase}`);
       lines.push(`era:${unit.year}`);
 
@@ -127,7 +133,9 @@ export class MTFExportService {
       lines.push(
         `engine:${unit.engine.rating} ${mixedEngineName(unit, engineType ?? '')}`,
       );
-      lines.push(`structure:${formatStructureType(unit.structure.type)}`);
+      lines.push(
+        ...formatStructureLines(unit, getLocationOrder(unit.configuration)),
+      );
       lines.push('myomer:Standard');
       if (extendedUnit.lamType) lines.push(`lam:${extendedUnit.lamType}`);
       // Mek.java:5312-5319 writes cockpit and gyro together, or neither.

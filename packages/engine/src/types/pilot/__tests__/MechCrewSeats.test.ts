@@ -2,6 +2,7 @@
  * Authored Tripod and QuadVee crew seats (MM 48fcb2f64 TripodMek.java:115-117,
  * Mek.java:7167, QuadVee.java:164-166, Crew.java:218).
  */
+import { CockpitType } from '@/types/construction/CockpitType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import {
@@ -31,7 +32,23 @@ describe('getMechCrewType', () => {
     [MechConfiguration.QUAD, 50, undefined],
     [MechConfiguration.LAM, 50, undefined],
   ] as const)('%s at %s tons is %s', (configuration, tonnage, expected) => {
-    expect(getMechCrewType(configuration, tonnage)).toBe(expected);
+    expect(getMechCrewType(configuration, tonnage, CockpitType.STANDARD)).toBe(
+      expected,
+    );
+  });
+
+  it.each([
+    [MechConfiguration.BIPED, CockpitType.COMMAND_CONSOLE, 'COMMAND_CONSOLE'],
+    [
+      MechConfiguration.QUAD,
+      CockpitType.SMALL_COMMAND_CONSOLE,
+      'COMMAND_CONSOLE',
+    ],
+    [MechConfiguration.BIPED, CockpitType.DUAL, 'DUAL'],
+    [MechConfiguration.LAM, CockpitType.COMMAND_CONSOLE, undefined],
+    [MechConfiguration.TRIPOD, CockpitType.COMMAND_CONSOLE, 'TRIPOD'],
+  ] as const)('%s with a %s cockpit is %s', (configuration, cockpit, crew) => {
+    expect(getMechCrewType(configuration, 50, cockpit)).toBe(crew);
   });
 });
 
@@ -67,12 +84,14 @@ describe('assertMechCrewSeat', () => {
 describe('buildMechCrew', () => {
   it('prints no crew when nothing was authored', () => {
     expect(
-      buildMechCrew(MechConfiguration.TRIPOD, 100, undefined),
+      buildMechCrew(MechConfiguration.TRIPOD, 100, undefined, undefined),
     ).toBeUndefined();
   });
 
   it('leaves unassigned seats blank and keeps unequal skills', () => {
-    expect(buildMechCrew(MechConfiguration.TRIPOD, 100, [pilot(1)])).toEqual({
+    expect(
+      buildMechCrew(MechConfiguration.TRIPOD, 100, [pilot(1)], undefined),
+    ).toEqual({
       crewType: 'TRIPOD',
       slots: [
         { slotIndex: 0, role: 'Pilot' },
@@ -88,12 +107,12 @@ describe('buildMechCrew', () => {
   it('adds the Tech Officer above 100 tons and drops it at 100 or below', () => {
     const seats = [pilot(0), pilot(2)];
     expect(
-      buildMechCrew(MechConfiguration.TRIPOD, 105, seats)?.slots.map(
+      buildMechCrew(MechConfiguration.TRIPOD, 105, seats, undefined)?.slots.map(
         (slot) => slot.role,
       ),
     ).toEqual(['Pilot', 'Gunner', 'Tech Officer']);
     expect(
-      buildMechCrew(MechConfiguration.TRIPOD, 100, seats)?.slots.map(
+      buildMechCrew(MechConfiguration.TRIPOD, 100, seats, undefined)?.slots.map(
         (slot) => slot.pilot?.name,
       ),
     ).toEqual(['P0', undefined]);
@@ -101,16 +120,17 @@ describe('buildMechCrew', () => {
 
   it('prints nothing when only a seat the unit does not have is stored', () => {
     expect(
-      buildMechCrew(MechConfiguration.TRIPOD, 100, [pilot(2)]),
+      buildMechCrew(MechConfiguration.TRIPOD, 100, [pilot(2)], undefined),
     ).toBeUndefined();
   });
 
   it('builds the QuadVee roster and refuses other configurations', () => {
     expect(
-      buildMechCrew(MechConfiguration.QUADVEE, 30, [pilot(0)])?.crewType,
+      buildMechCrew(MechConfiguration.QUADVEE, 30, [pilot(0)], undefined)
+        ?.crewType,
     ).toBe('QUADVEE');
     expect(
-      buildMechCrew(MechConfiguration.BIPED, 50, [pilot(0)]),
+      buildMechCrew(MechConfiguration.BIPED, 50, [pilot(0)], undefined),
     ).toBeUndefined();
   });
 });

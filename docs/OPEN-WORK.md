@@ -138,14 +138,16 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 - **Folders inside folders, and folders for pilots and forces.** The server keeps both; the Custom Units page makes one level of folders, for designs only. _Where:_ `src/components/units/folders/`, `src/pages/api/vault/folders/`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
 - **Import every published unit correctly.** Measured on 23 December 2026 against the 10,988 published files. All 9,677 that could be paired with their catalog copy have its Battle Value, except one Ibex RV, whose light machine gun is priced differently; 132 'Mechs could not be paired, because their name or year differs. Known gaps:
-  - Not imported: 1,035 gun emplacements, 106 buildings, 32 handheld weapons and six 'Mechs whose layout has no reader.
+  - Not imported: 1,035 gun emplacements, 106 buildings and 32 handheld weapons.
+  - FrankenMeks (six published) cannot be started or have their donor tonnages changed in the editor, and their jump jets are weighed by the whole 'Mech instead of by location (`MiscType.java:855-864`); none of the six is affected.
   - 4,124 committed 'Mech files state a rules level one step too high (2,648 Standard designs say Advanced, 357 Introductory ones say Standard). The converter and the import are right; the files are older. Regenerating them changes `rulesLevel` and, because the folders are named after it, their paths. _Where:_ `scripts/unit-conversion/MTF_RULES.md`.
-  - A vehicle's stated fuel (405 files) is lost in the editor, and 21 Unofficial vehicles and platoons are exported as Standard. One fighter, the Sangihe Shrike-Thrush Nanook, cannot be exported because its patchwork armor mixes technologies. Three Taranis battle armor files lose their weapon quirks.
+  - The editor shows an Unofficial design as Standard; saving and exporting keep Unofficial. Changing what it shows changes stored draft fingerprints.
+  - One fighter, the Sangihe Shrike-Thrush Nanook, cannot be exported because its patchwork armor mixes technologies. Three Taranis battle armor files lose their weapon quirks.
   - Of 394 capital ships, 215 list a construction issue and 44 are marked invalid. Most say that escape pods or officers are too few (181 and 34); neither is compared with MegaMekLab.
   - The Lucifer III LCR-3 and the Seydlitz SYD-45X have a bomb bay when imported and none in the catalog.
   - The Ibex RV (Militarized:MG) carries the infantry support gun "Machine Gun (Light)" (`InfantrySupportMGLightWeapon.java`, 1950), but resolves to the battle armor gun of the same name (3068), so the introduction check refuses this 3049 vehicle.
   - Weight rules still missing: support vehicles under 1 ton and five heat rows on fixed-wing support craft. Vehicle armor rounding and trailer engines are not compared with MegaMekLab.
-  - A crew of several people can be printed but not edited or saved.
+  - A crew of several people (Tripod, QuadVee, command console, dual cockpit) can be edited, saved and printed, but a battle still has one pilot per 'Mech.
   - Whether a design may mix technologies is not checked against MegaMek.
 
   _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`.

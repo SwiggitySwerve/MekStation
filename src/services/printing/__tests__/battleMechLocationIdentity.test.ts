@@ -86,6 +86,8 @@ describe('BattleMech catalog location identity acceptance', () => {
     'ares-ars-v1-zeus',
     'phoenix-hawk-lam-phx-hk2',
     'boreas-prime',
+    // A FrankenMek: a 70-ton left arm and a 65-ton left torso on 60 tons.
+    'hybrid-rifleman-rfl-3n-sneede-ii',
   ])('accepts the domain locations for %s', (id) => {
     // Keep non-biped fixtures unmodified so inactive arm allocations stay absent.
     const entry = entries.find((candidate) => candidate.id === id);
