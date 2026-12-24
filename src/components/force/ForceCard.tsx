@@ -5,6 +5,7 @@
  * Shows key force information and readiness status.
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import { Card, Badge } from '@/components/ui';
@@ -28,8 +29,10 @@ export interface ForceCardProps {
   force: IForce | IForceSummary;
   /** Whether this card is selected */
   isSelected?: boolean;
-  /** Called when card is clicked */
-  onClick?: () => void;
+  /** The force's page. With it the whole card is one link to that page. */
+  href?: string;
+  /** Runs when the link is activated; does nothing without `href`. */
+  onOpen?: () => void;
   /** Hierarchy depth for indentation */
   depth?: number;
   /** Additional CSS classes */
@@ -93,7 +96,8 @@ function getForceTypeVariant(
 export function ForceCard({
   force,
   isSelected = false,
-  onClick,
+  href,
+  onOpen,
   depth = 0,
   className = '',
   'data-testid': testId,
@@ -109,9 +113,8 @@ export function ForceCard({
   return (
     <Card
       variant={isSelected ? 'interactive' : 'default'}
-      onClick={onClick}
       data-testid={testId}
-      className={`group transition-all ${isSelected ? 'ring-accent ring-2' : ''} ${className}`}
+      className={`group relative transition-all ${isSelected ? 'ring-accent ring-2' : ''} ${className}`}
     >
       <div
         className="flex items-start gap-4"
@@ -125,9 +128,23 @@ export function ForceCard({
         <div className="min-w-0 flex-1">
           {/* Header */}
           <div className="mb-2 flex items-center justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h3 className="text-text-theme-primary truncate font-semibold">
-                {force.name}
+                {href ? (
+                  // The link's ::after covers the card, so a click anywhere on
+                  // it follows the link and the focus ring goes round the card.
+                  <Link
+                    href={href}
+                    prefetch={false}
+                    onClick={onOpen}
+                    aria-label={`${force.name}, ${getForceTypeName(force.forceType)}, ${getStatusLabel(force.status)}`}
+                    className="focus-visible:after:ring-accent after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2"
+                  >
+                    {force.name}
+                  </Link>
+                ) : (
+                  force.name
+                )}
               </h3>
               <Badge variant={getForceTypeVariant(force.forceType)} size="sm">
                 {getForceTypeName(force.forceType)}
@@ -194,8 +211,8 @@ export function ForceCard({
         </div>
 
         {/* Arrow indicator */}
-        {onClick && (
-          <div className="flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
+        {href && (
+          <div className="flex-shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             <AppIcon name="chevron-right" className="text-text-theme-muted" />
           </div>
         )}

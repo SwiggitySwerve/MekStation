@@ -80,15 +80,6 @@ export default function ForceRosterPage(): React.ReactElement {
     router.push('/gameplay/forces/create');
   }, [router]);
 
-  // Navigate to force detail
-  const handleForceClick = useCallback(
-    (force: IForce) => {
-      selectForce(force.id);
-      router.push(`/gameplay/forces/${force.id}`);
-    },
-    [router, selectForce],
-  );
-
   if (!isInitialized || isLoading) {
     return (
       <PageLayout
@@ -240,7 +231,8 @@ export default function ForceRosterPage(): React.ReactElement {
             >
               <ForceCard
                 force={force}
-                onClick={() => handleForceClick(force)}
+                href={`/gameplay/forces/${force.id}`}
+                onOpen={() => selectForce(force.id)}
                 data-testid={`force-card-${force.id}`}
               />
             </SelectableCard>
