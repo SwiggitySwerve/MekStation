@@ -21,6 +21,7 @@ import {
   type IWeaponStatus,
 } from '@/types/gameplay';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
+import { infernoDamage } from '@/utils/gameplay/damage/targetHeat';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
 
@@ -33,6 +34,7 @@ import {
 const GUILLOTINE = 'battlemechs/1-age-of-war/advanced/Guillotine GLT-3N';
 const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
 const TANK = 'vehicles/Demolisher II Heavy Tank';
+const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const PLATOON = 'infantry/bandit-motorized-point-rifle';
 
 /** The unit with every bin matching `slotName` refilled. */
@@ -166,6 +168,54 @@ it('kills three troopers of a platoon for every missile of the rack', () => {
   expect(Object.values(structure)[0]).toBe(Math.max(0, troopers - 18));
 });
 
+it('kills a trooper of a squad for every third missile, whatever his armor', () => {
+  const { battle, events, shot } = fire(
+    INFERNO_GUILLOTINE,
+    /srm 6/i,
+    SQUAD,
+    [6, 6, 6, 6],
+  );
+  const { structure, pendingExternalHeat } =
+    battle.session.getSession().currentState.units.target;
+
+  expect(shot).toMatchObject({ hit: true, damage: 0 });
+  expect(of(events, GameEventType.TrooperKilled)).toHaveLength(2);
+  expect(Object.values(structure).filter((left) => left === 0)).toHaveLength(2);
+  expect(pendingExternalHeat).toBe(6);
+});
+
+it('counts the missiles of earlier salvos of the turn on a squad', () => {
+  const { target } = catalogBattle(GUILLOTINE, 1, SQUAD).session.getSession()
+    .currentState.units;
+  const killed = (waiting: number) =>
+    of(
+      oneMissile({ ...target, pendingExternalHeat: waiting }, 'front'),
+      GameEventType.TrooperKilled,
+    ).length;
+
+  expect([0, 1, 2, 3].map(killed)).toEqual([0, 0, 1, 0]);
+});
+
+it('does nothing to a squad in fire-resistant armor', () => {
+  const { target } = catalogBattle(GUILLOTINE, 1, SQUAD).session.getSession()
+    .currentState.units;
+  if (target.combatState?.kind !== 'squad') throw new Error('not a squad');
+  const events = oneMissile(
+    {
+      ...target,
+      pendingExternalHeat: 2,
+      combatState: {
+        kind: 'squad',
+        state: { ...target.combatState.state, fireResistant: true },
+      },
+    },
+    'front',
+  );
+
+  expect(events).toHaveLength(1);
+  expect(events[0].payload).toMatchObject({ damage: 0 });
+});
+
 it.each([
   ['three troopers a missile on a platoon', PLATOON, 18],
   ['no damage on a vehicle', TANK, 0],
@@ -186,6 +236,17 @@ it.each([
   expect(
     weaponImpactForStatus(status, 1, units.target, units.attacker).damage,
   ).toBe(Math.min(most, Object.values(units.target.structure)[0]));
+});
+
+it('forecasts two dead troopers of a squad for six missiles', () => {
+  const { attacker, session } = catalogBattle(INFERNO_GUILLOTINE, 1, SQUAD);
+  const { units } = session.getSession().currentState;
+  const rack = attacker.weapons.find((w) => /srm 6/i.test(w.name))!;
+  const [plate] = Object.values(units.target.armor);
+
+  expect(infernoDamage(rack, units.target, units.attacker.ammoState)).toBe(
+    2 * (plate + 1),
+  );
 });
 
 it('has the computer count the troopers infernos kill', () => {

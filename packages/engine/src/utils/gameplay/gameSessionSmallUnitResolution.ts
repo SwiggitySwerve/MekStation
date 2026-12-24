@@ -17,7 +17,11 @@ import type {
 } from './nativeAttackHitEvents';
 
 import { antiArmorPlatoonPoints, isAntiArmorBin } from './antiArmorMissiles';
-import { infernoCasualties, isInfernoShot } from './damage/targetHeat';
+import {
+  infernoCasualties,
+  infernoMissiles,
+  isInfernoShot,
+} from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -37,24 +41,26 @@ function reportHit(
   output: INativeHitEventWriter,
   location: string | undefined,
   damage: number,
+  targetHeat?: number,
 ): void {
   output.emit(
-    createAttackResolvedEvent(
-      output.gameId,
-      output.nextSequence,
-      output.turn,
-      input.attackerId,
-      input.targetId,
-      input.weaponId,
-      input.attackRollTotal,
-      input.toHitNumber,
-      true,
+    createAttackResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.toHitNumber,
+      hit: true,
       location,
       damage,
-      input.weaponData.heat,
-      input.attackDirection,
-      input.ammoBinId ?? null,
-    ),
+      targetHeat,
+      heat: input.weaponData.heat,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
+    }),
   );
 }
 
@@ -188,6 +194,7 @@ export function emitSquadAttackHit(
     reportHit(input, output, undefined, 0);
     return undefined;
   }
+  if (isInfernoShot(input.weaponData)) return burnSquad(input, alive, output);
   const location = rollTrooper(alive, input.d6Roller);
 
   const { damage } = input.weaponData;
@@ -202,10 +209,20 @@ export function emitSquadAttackHit(
     structure: killed ? 0 : 1,
   });
   if (!killed) return undefined;
+  reportTrooperKilled(input, output, location, alive.length - 1);
+  return alive.length === 1 ? 'damage' : undefined;
+}
+
+function reportTrooperKilled(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  location: string,
+  survivingTroopers: number,
+): void {
   const payload: ITrooperKilledPayload = {
     unitId: input.targetId,
     trooperIndex: trooperIndexOf(location) ?? 0,
-    survivingTroopers: alive.length - 1,
+    survivingTroopers,
   };
   output.emit({
     ...createEventBase(
@@ -218,5 +235,43 @@ export function emitSquadAttackHit(
     ),
     payload,
   });
-  return alive.length === 1 ? 'damage' : undefined;
+}
+
+const INFERNO_MISSILES_PER_TROOPER = 3;
+
+/**
+ * Inferno missiles on a squad: every third one of the turn kills a trooper,
+ * whatever his armor, and fire-resistant armor stops them all
+ * (TWGameManager.java:7733-7751). As there, the heat waiting on the squad,
+ * which has no other use, counts the missiles until the turn ends.
+ */
+function burnSquad(
+  input: INativeAttackHit,
+  troopers: readonly string[],
+  output: INativeHitEventWriter,
+): 'damage' | undefined {
+  const { armor, combatState, pendingExternalHeat = 0 } = input.targetState;
+  if (combatState?.kind === 'squad' && combatState.state.fireResistant) {
+    reportHit(input, output, undefined, 0);
+    return undefined;
+  }
+  const missiles = infernoMissiles(input.weaponData.damage);
+  reportHit(input, output, undefined, 0, missiles);
+  const deaths =
+    Math.floor(
+      (pendingExternalHeat + missiles) / INFERNO_MISSILES_PER_TROOPER,
+    ) - Math.floor(pendingExternalHeat / INFERNO_MISSILES_PER_TROOPER);
+  let alive = troopers;
+  for (let death = 0; death < deaths && alive.length > 0; death++) {
+    const location = rollTrooper(alive, input.d6Roller);
+    alive = alive.filter((trooper) => trooper !== location);
+    reportDamage(input, output, {
+      location,
+      damage: (armor[location] ?? 0) + 1,
+      armor: 0,
+      structure: 0,
+    });
+    reportTrooperKilled(input, output, location, alive.length);
+  }
+  return alive.length === 0 ? 'damage' : undefined;
 }

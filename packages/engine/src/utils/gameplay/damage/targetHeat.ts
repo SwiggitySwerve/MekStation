@@ -85,6 +85,11 @@ export function isInfernoShot(shot: {
 /** Every inferno missile is 2 points of the salvo that lands. */
 const DAMAGE_PER_INFERNO_MISSILE = 2;
 
+/** The missiles that landed, from the points the salvo is counted in. */
+export function infernoMissiles(points: number): number {
+  return Math.ceil(points / DAMAGE_PER_INFERNO_MISSILE);
+}
+
 /**
  * The groups of a rack's hit: infernos strike one missile at a time, whatever
  * the launcher groups its other rounds by (TWGameManager.java:7508-7513,
@@ -97,7 +102,7 @@ export function infernoMissileGroups(
   if (!isInfernoShot(shot)) return groups;
   const landed = groups.reduce((sum, group) => sum + group, 0);
   return Array.from(
-    { length: Math.ceil(landed / DAMAGE_PER_INFERNO_MISSILE) },
+    { length: infernoMissiles(landed) },
     () => DAMAGE_PER_INFERNO_MISSILE,
   );
 }
@@ -118,8 +123,9 @@ export function infernoCasualties(
 
 /**
  * What a hit does to the target when the weapon's next bin holds infernos, for
- * previews and the computer: undefined for other rounds, and for a squad, a
- * ProtoMech or a conventional fighter, which take them as ordinary damage.
+ * previews and the computer: undefined for other rounds, and for a ProtoMech or
+ * a conventional fighter, which take them as ordinary damage. A squad counts
+ * the armor and life of the troopers a full salvo kills.
  */
 export function infernoDamage(
   weapon: { readonly id: string; readonly name: string },
@@ -135,6 +141,13 @@ export function infernoDamage(
       weapon.name,
       combatState.state.survivingTroopers,
     );
+  if (combatState?.kind === 'squad')
+    return combatState.state.fireResistant
+      ? 0
+      : combatState.state.troopers
+          .filter(({ alive }) => alive)
+          .slice(0, (missileRackSize(weapon.id, weapon.name) ?? 0) / 3)
+          .reduce((sum, { armorRemaining }) => sum + armorRemaining + 1, 0);
   return combatState?.kind === 'vehicle' ||
     isDropShipUnit(target) ||
     tracksHeat(target)
