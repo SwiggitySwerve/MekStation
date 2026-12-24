@@ -138,7 +138,8 @@ export type CampaignSaveEvent =
   | ({
       type: 'record-loaded';
       campaignId: string;
-      /** A commit refresh read the row the client already holds (2.3.61). */
+      /** A commit refresh read the row the client already holds (2.3.61), or
+       * the player edited the campaign after it was installed. */
       keepsUnsaved?: boolean;
     } & IRecordAdoption)
   | ({ type: 'conflict-record-taken' } & IRecordAdoption)

@@ -145,6 +145,10 @@ still records the new campaign baseline, so the next real edit saves normally.
 Immediately before `record-loaded`, the persistence effect cancels any timer
 armed earlier. The adoption integration tests check both causes independently.
 
+The player can act as soon as the campaign is installed, while `runLoad` still
+reads the unit limits. An edit made in that time keeps its timer, and
+`record-loaded` leaves it dirty (`keepsUnsaved`): the row does not hold it.
+
 Explicit `saveCampaign()` calls write even when `dirty` is false: creation,
 co-op host commits, Save now and credential renewal rely on that contract.
 Neither `runSave` nor the timer declines a clean write. Dirty state is a
