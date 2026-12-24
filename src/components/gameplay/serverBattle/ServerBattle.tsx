@@ -51,7 +51,8 @@ export interface IServerBattleProps {
   readonly notice?: React.ReactNode;
 }
 export function ServerBattle(props: IServerBattleProps): React.ReactElement {
-  const { session, activeUnitId, playerSide, gate, onOrder } = props;
+  const { session, activeUnitId, playerSide, gate, onOrder, commandedBy } =
+    props;
   // A teammate's unit takes no orders here, like an opposing one.
   const waitingFor = activeUnitId
     ? props.commandedBy?.(activeUnitId)
@@ -89,6 +90,13 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
           Boolean(winner) !== (order.firstMover !== undefined)
         )
           return;
+      } else if (order.kind === 'ChooseC3Network') {
+        // Not an activation: any unit of the player's own may be named.
+        if (
+          session.currentState.units[order.unitId]?.side !== playerSide ||
+          commandedBy?.(order.unitId)
+        )
+          return;
       } else if (
         order.kind === 'Concede' ||
         !actor ||
@@ -106,9 +114,18 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       activeUnitId,
       playerSide,
       onOrder,
+      session,
+      commandedBy,
     ],
   );
-  const store = useServerOrders(session, actor, key, send);
+  const { playerAdapted } = props;
+  // Only this player's own catalog loadouts are known to the screen.
+  const weaponsOf = useCallback(
+    (id: string) =>
+      playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
+    [playerAdapted],
+  );
+  const store = useServerOrders(session, actor, key, send, weaponsOf);
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle
@@ -237,6 +254,8 @@ function ProjectedBattle({
     actor: missingProfile ? null : actor,
     available: allowed,
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
+    tonnageByUnit: tonnage,
+    weapons: actor ? display.unitWeapons[actor] : undefined,
     send,
   });
   return (
@@ -313,6 +332,16 @@ function ProjectedBattle({
               : {}),
           });
         const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        if (
+          id === 'choose-c3-network' &&
+          typeof payload?.unitId === 'string' &&
+          (typeof payload.peerId === 'string' || payload.peerId === null)
+        )
+          send({
+            kind: 'ChooseC3Network',
+            unitId: payload.unitId,
+            peerId: payload.peerId,
+          });
         if (id === 'unit-order' && actor && order)
           send({ kind: 'UnitOrder', unitId: actor, order });
         if (id === 'switch-stealth-armor' && actor)

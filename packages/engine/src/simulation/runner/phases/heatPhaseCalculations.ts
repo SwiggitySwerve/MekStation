@@ -4,6 +4,7 @@ import {
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
 } from '@/utils/gameplay/quirkModifiers';
+import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -19,6 +20,7 @@ export function computeWeaponHeat(
   weaponsFired: readonly string[],
   unitWeapons: readonly IWeapon[] | undefined,
   weaponQuirks?: Readonly<Record<string, readonly string[]>>,
+  pulsed: ReadonlySet<string> = new Set(),
 ): number {
   if (!unitWeapons || unitWeapons.length === 0) {
     return weaponsFired.length * MEDIUM_LASER_HEAT;
@@ -26,7 +28,10 @@ export function computeWeaponHeat(
   let total = 0;
   for (const weaponId of weaponsFired) {
     const weapon = unitWeapons.find((w) => w.id === weaponId);
-    const baseHeat = weapon ? weapon.heat : MEDIUM_LASER_HEAT;
+    const baseHeat = riscPulseShotHeat(
+      weapon ? weapon.heat : MEDIUM_LASER_HEAT,
+      pulsed.has(weaponId) ? 'Pulse' : undefined,
+    );
     const quirks = [
       ...getWeaponQuirks(weaponQuirks, weaponId),
       ...getWeaponQuirks(weaponQuirks, weapon?.name ?? ''),

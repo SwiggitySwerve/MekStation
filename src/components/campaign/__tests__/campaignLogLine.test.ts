@@ -77,6 +77,30 @@ describe('campaignLogLine', () => {
       'promoted',
       'Rook was promoted to Sergeant',
     ],
+    [
+      'finances',
+      'Daily salaries for 5 personnel',
+      'moneyOut',
+      'Daily <salary> for 5 personnel',
+    ],
+    [
+      'finances',
+      'Monthly salaries for 5 personnel',
+      'moneyOut',
+      'Monthly <salary> for 5 personnel',
+    ],
+    [
+      'finances',
+      'Daily maintenance for 3 units',
+      'moneyOut',
+      'Daily <maintenance> for 3 units',
+    ],
+    [
+      'technical',
+      'Salvage allocation match-1 corrected by the GM.',
+      'salvage',
+      '<salvage>match-1 corrected by the GM.',
+    ],
     // The same words inside a name or a reason stay text.
     [
       'battle',

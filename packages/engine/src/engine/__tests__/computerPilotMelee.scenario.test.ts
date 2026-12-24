@@ -6,7 +6,6 @@ import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import {
   GameEventType,
   GamePhase,
@@ -15,6 +14,7 @@ import {
 } from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const HATCHETMAN = 'battlemechs/3-succession-wars/standard/Hatchetman HCT-3F';

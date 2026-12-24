@@ -95,6 +95,26 @@ describe('tabletop dock orders', () => {
     expect(onAction).toHaveBeenCalledWith('facing-left', {});
   });
 
+  it('keeps the Eject question open while the pointer crosses the map', () => {
+    const onAction = jest.fn();
+    const dock = (ctx: ReturnType<typeof makeCtx>) => (
+      <TacticalActionDock ctx={ctx} shellMode="combat" onAction={onAction} />
+    );
+    const view = render(dock(makeCtx()));
+    fireEvent.click(screen.getByTestId('command-btn-utility.eject'));
+
+    // Every hex under the pointer brings a new context with its own forecast.
+    view.rerender(dock(makeCtx({ hoveredHex: { q: 2, r: 1 } })));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Eject' }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith('eject', expect.anything());
+
+    // The question was about one unit: it closes when another unit acts.
+    fireEvent.click(screen.getByTestId('command-btn-utility.eject'));
+    view.rerender(dock(makeCtx({ activeUnitId: 'player-2' })));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('shows Cancel without an Esc chip it cannot honour', () => {
     render(
       <TacticalActionDock

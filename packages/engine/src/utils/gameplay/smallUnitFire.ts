@@ -14,6 +14,7 @@ import type { D6Roller } from './diceTypes';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
 import { machineGunArraySize } from './clusterWeapons/missileRack';
+import { sameHexFire } from './infantry/closeCombat';
 import {
   platoonCasualties,
   platoonDamagePoints,
@@ -24,7 +25,7 @@ import {
   infantryDamageClassFor,
 } from './infantry/weaponDamageClass';
 
-type Combatant = Pick<IUnitGameState, 'combatState'>;
+type Combatant = Pick<IUnitGameState, 'combatState' | 'abilities'>;
 
 interface ISmallUnitShot {
   readonly attacker: Combatant;
@@ -75,6 +76,13 @@ export function smallUnitDamageGroups(
       targetIsPlatoon: platoon !== undefined,
       targetIsMechanized: platoon?.mechanized ?? false,
       burst: facts.burst ?? false,
+      ...(shot.distance === 0 && {
+        sameHex: sameHexFire(
+          facts,
+          attacker.abilities ?? [],
+          platoon !== undefined,
+        ),
+      }),
       d6Roller,
     });
     return groups.length > 0 ? groups : [0];

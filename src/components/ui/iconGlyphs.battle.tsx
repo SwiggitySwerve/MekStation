@@ -147,4 +147,12 @@ export const battleGlyphs = {
     </>
   ),
   unconscious: <path d="M3 9h10L3 21h10M14 3h7l-7 8h7" />,
+  crippled: <path d="M5 3h14M7 3l3 12h4l3-12M8.5 9h7M12 15v7" />,
+  ejected: (
+    <>
+      <path d="M2 10a10 8 0 0 1 20 0H2ZM3 10l8 9M21 10l-8 9" />
+      <circle cx="12" cy="20" r="2" />
+    </>
+  ),
+  aborted: <path d="M8 2h8l6 6v8l-6 6H8l-6-6V8l6-6ZM8 12h8" />,
 } satisfies Record<string, React.ReactNode>;

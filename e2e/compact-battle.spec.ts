@@ -222,7 +222,7 @@ async function startMobile(
   await page.setViewportSize(viewport(320, 720));
   await startInteractiveQuickSkirmish(page, undefined, 987, beforeLaunch);
   await expect(page.getByTestId('compact-battle')).toBeVisible();
-  await expect(advance(page)).toContainText('Roll initiative');
+  await expect(advance(page)).toContainText('Roll Initiative');
   await advance(page).tap();
   await page.getByRole('button', { name: 'Go first', exact: true }).tap();
   await expect(orders(page)).toContainText(/plot or stay/i);

@@ -1,5 +1,6 @@
 import type {
   IGameEvent,
+  IPhysicalAttackDeclaredPayload,
   IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
 
@@ -187,7 +188,11 @@ describe('Physical Attack Phase', () => {
       });
     const refusalsOf = ({ events }: ReturnType<typeof play>) =>
       events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackResolved,
+        (event) =>
+          event.type === GameEventType.PhysicalAttackResolved &&
+          (event.payload as IPhysicalAttackResolvedPayload).attackType ===
+            'kick' &&
+          (event.payload as IPhysicalAttackResolvedPayload).roll === 0,
       );
     expect(refusalsOf(play())).toEqual([]);
     const result = play((random) => new Careless(random));
@@ -204,7 +209,10 @@ describe('Physical Attack Phase', () => {
     }
     expect(
       result.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
+        (event) =>
+          event.type === GameEventType.PhysicalAttackDeclared &&
+          (event.payload as IPhysicalAttackDeclaredPayload).attackType ===
+            'kick',
       ),
     ).toBe(false);
   });

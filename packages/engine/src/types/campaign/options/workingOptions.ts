@@ -1,3 +1,5 @@
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+
 /**
  * The campaign options a player can change: those the game reads. An option
  * that does nothing yet is left out until the system behind it exists, and one
@@ -5,8 +7,7 @@
  *
  * `startingFunds` is spent when the campaign is made, so it is not here.
  */
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-
+import { CORE_RULES_HEADING } from '@/constants/scenario/battleSetupRules';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   RANK_SYSTEM_CLAN,
@@ -247,7 +248,38 @@ const SECTIONS: readonly {
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }, { key: 'useEdge' }],
+    options: [
+      {
+        key: 'playWithoutQuirks',
+        whenAbsent: true,
+        part: {
+          id: 'playWithoutQuirks',
+          label: entryAt(OPTION_META, 'playWithoutQuirks').label,
+          description: entryAt(OPTION_META, 'playWithoutQuirks').description,
+          read: ({ playWithoutQuirks }) =>
+            playWithoutQuirks === undefined ? undefined : !playWithoutQuirks,
+          write: (options, on) => ({ ...options, playWithoutQuirks: !on }),
+        },
+      },
+      { key: 'useEdge' },
+      { key: 'tacopsSprint' },
+      { key: 'calledShots' },
+    ],
+  },
+  {
+    title: CORE_RULES_HEADING,
+    options: [
+      { key: 'cappedAmmoExplosions' },
+      { key: 'narcImprovesToHit' },
+      { key: 'atmGroupsOfSix' },
+      { key: 'coreLegDamage' },
+      { key: 'coreImmobileCharge' },
+      { key: 'coreSeatbelt' },
+      { key: 'coreWater' },
+      { key: 'walkBackwardsLevels' },
+      { key: 'proneFireWithOneArm' },
+      { key: 'ecmLineEndsOnly' },
+    ],
   },
   {
     title: 'Contracts',

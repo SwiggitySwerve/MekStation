@@ -1,21 +1,19 @@
 import type {
-  AddContactResponse,
-  ContactsResponse,
-  ErrorResponse,
-} from '@/components/contacts/ContactFilters';
-import type {
   ContactFormData,
   EditingContact,
 } from '@/components/contacts/ContactFormModal';
-import type { IContact, ContactStatus } from '@/types/vault';
+import type { IContact } from '@/types/vault';
 
-export function offlineStatusesFor(
-  contacts: readonly IContact[],
-): Record<string, ContactStatus> {
-  return contacts.reduce<Record<string, ContactStatus>>((statuses, contact) => {
-    statuses[contact.id] = 'offline';
-    return statuses;
-  }, {});
+interface ContactsResponse {
+  contacts: IContact[];
+}
+
+interface AddContactResponse {
+  contact: IContact;
+}
+
+interface ErrorResponse {
+  error: string;
 }
 
 export function toEditingContact(contact: IContact): EditingContact {

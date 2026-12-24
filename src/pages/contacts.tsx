@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import { useEffect, useState, useCallback } from 'react';
 
-import type { IContact, ContactStatus } from '@/types/vault';
+import type { IContact } from '@/types/vault';
 
 import {
   AddContactDialog,
@@ -15,7 +15,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import {
   createContact,
   fetchContactsList,
-  offlineStatusesFor,
   removeContact,
   toEditingContact,
   updateContact,
@@ -24,9 +23,6 @@ import { logger } from '@/utils/logger';
 
 export default function ContactsPage(): React.ReactElement {
   const [contacts, setContacts] = useState<IContact[]>([]);
-  const [contactStatuses, setContactStatuses] = useState<
-    Record<string, ContactStatus>
-  >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +38,6 @@ export default function ContactsPage(): React.ReactElement {
     try {
       const contactsList = await fetchContactsList();
       setContacts(contactsList);
-      setContactStatuses(offlineStatusesFor(contactsList));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load contacts');
@@ -61,10 +56,6 @@ export default function ContactsPage(): React.ReactElement {
     try {
       const contact = await createContact(data);
       setContacts((prev) => [...prev, contact]);
-      setContactStatuses((prev) => ({
-        ...prev,
-        [contact.id]: 'offline',
-      }));
       setShowAddDialog(false);
     } catch (err) {
       setAddDialogError(
@@ -155,7 +146,6 @@ export default function ContactsPage(): React.ReactElement {
             variant="primary"
             onClick={() => setShowAddDialog(true)}
             leftIcon={<AppIcon name="add-person" />}
-            className="!bg-cyan-600 hover:!bg-cyan-500"
           >
             Add Contact
           </Button>
@@ -163,11 +153,9 @@ export default function ContactsPage(): React.ReactElement {
       >
         <ContactList
           contacts={contacts}
-          contactStatuses={contactStatuses}
           onEdit={handleEditContact}
           onToggleTrust={handleToggleTrust}
           onDelete={handleDelete}
-          onOpenAddDialog={() => setShowAddDialog(true)}
         />
 
         <AddContactDialog

@@ -339,14 +339,35 @@ describe('soloWorkshopOrders', () => {
       repairQueue: [...tickets(atlasDamaged, atlasMax), ...terminal],
     });
     expect(soloWorkshopOrders(c, roster, assigned)).toEqual([]);
-    const destroyedOnRoster = roster.map((u) => ({
-      ...u,
+    expect(soloWorkshopOrders(campaign(), [], assigned)).toEqual([]);
+  });
+
+  it('offers the repairs of a recovered wreck, which the roster lists as destroyed', () => {
+    const wreck = {
+      ...atlasDamaged,
+      combatReady: false,
+      wreckRecovered: true as const,
+    };
+    const c = campaign({
+      unitCombatStates: { atlas: wreck, bravo: intact(bravoMax) },
+      repairQueue: tickets(wreck, atlasMax),
+    });
+    const destroyed = roster.map((unit) => ({
+      ...unit,
       readiness: 'Destroyed' as const,
     }));
-    expect(soloWorkshopOrders(campaign(), destroyedOnRoster, assigned)).toEqual(
-      [],
-    );
-    expect(soloWorkshopOrders(campaign(), [], assigned)).toEqual([]);
+    const orders = soloWorkshopOrders(c, destroyed, assigned);
+    const jobs = (list: typeof orders) =>
+      list.map(({ kind, title, cost, blocked }) => ({
+        kind,
+        title,
+        cost,
+        blocked,
+      }));
+    expect(jobs(orders)).toEqual(jobs(atlasOrders(campaign())));
+    const serviced = orders[0].workshop?.unitCombatStates.atlas;
+    expect(serviced?.combatReady).toBe(true);
+    expect(serviced?.wreckRecovered).toBeUndefined();
   });
 
   it('combines whole settlement tickets that split one deficit', () => {

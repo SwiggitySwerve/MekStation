@@ -24,6 +24,7 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
 } from './hullDownRestrictions';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { type IProneFireContext, proneFireBlockedReason } from './proneFire';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { getTargetCoverInfo, resolveTargetCoverOptions } from './terrainCover';
 import { applyTargetCoverDefenseToCoverInfo } from './toHit/targetCoverDefense';
@@ -169,12 +170,14 @@ export function createWeaponRuleBlocker({
   directLos,
   attackerIsRepresentedVehicle,
   primaryTargetId,
+  proneFire,
 }: {
   readonly attackerUnit?: IGameState['units'][string];
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
   readonly primaryTargetId?: string;
+  readonly proneFire?: IProneFireContext;
 }): (weapon: IWeaponStatus) => string | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
@@ -183,6 +186,7 @@ export function createWeaponRuleBlocker({
   );
   return (weapon) =>
     unavailable ??
+    proneFireBlockedReason(attackerUnit, weapon, proneFire) ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
     hullDownVehicleFrontWeaponBlockedReason(
       attackerUnit?.hullDown,
@@ -208,6 +212,7 @@ export function deriveWeaponEnvironmentInvalidState({
   directLos,
   attackerIsRepresentedVehicle,
   primaryTargetId,
+  proneFire,
 }: {
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
@@ -219,6 +224,7 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
   readonly primaryTargetId?: string;
+  readonly proneFire?: IProneFireContext;
 }): IAttackInvalidState | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
@@ -234,6 +240,7 @@ export function deriveWeaponEnvironmentInvalidState({
       targetContacts,
       weapons,
     }) ??
+    proneFireInvalidState(weapons, attackerUnit, proneFire) ??
     hullDownLegInvalidState(weapons, attackerUnit) ??
     hullDownVehicleFrontInvalidState(
       weapons,
@@ -270,6 +277,17 @@ function waterAttackInvalidState({
         weapons,
       })
     : undefined;
+}
+
+function proneFireInvalidState(
+  weapons: readonly IWeaponStatus[],
+  attackerUnit: IGameState['units'][string] | undefined,
+  proneFire: IProneFireContext | undefined,
+): IAttackInvalidState | undefined {
+  const details = weapons
+    .map((weapon) => proneFireBlockedReason(attackerUnit, weapon, proneFire))
+    .find(Boolean);
+  return details ? { reason: 'InvalidTarget', details } : undefined;
 }
 
 function hullDownLegInvalidState(

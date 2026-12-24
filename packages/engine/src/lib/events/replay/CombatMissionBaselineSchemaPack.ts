@@ -168,7 +168,11 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       elevation: finiteNumber.optional(),
       previousTerrain: z.string().optional(),
       previousElevation: finiteNumber.optional(),
-      reason: z.enum(['battlefield_wreckage', 'damageable_cover_hit']),
+      reason: z.enum([
+        'battlefield_wreckage',
+        'damageable_cover_hit',
+        'weapons_fire',
+      ]),
       sourceEventId: z.string().optional(),
       sourceUnitId: z.string().optional(),
       optionalRule: z.string().optional(),

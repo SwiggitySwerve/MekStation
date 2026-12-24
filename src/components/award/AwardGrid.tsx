@@ -6,7 +6,7 @@
  */
 import React, { useMemo, useState } from 'react';
 
-import { Card } from '@/components/ui';
+import { Card, EmptyState, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   IAward,
@@ -36,9 +36,12 @@ interface AwardGridProps {
 
 type SortOption = 'rarity' | 'earned' | 'category' | 'name';
 
-// =============================================================================
-// Category Labels
-// =============================================================================
+const SORT_OPTIONS: ReadonlyArray<{ value: SortOption; label: string }> = [
+  { value: 'rarity', label: 'Rarity' },
+  { value: 'earned', label: 'Earned First' },
+  { value: 'category', label: 'Category' },
+  { value: 'name', label: 'Name' },
+];
 
 // =============================================================================
 // Component
@@ -164,30 +167,25 @@ export function AwardGrid({
 
           {/* Sort Controls */}
           <div className="flex items-center gap-2">
-            <span className="text-text-theme-muted text-xs">Sort by:</span>
-            <select
+            <span className="text-text-theme-muted shrink-0 text-xs">
+              Sort by:
+            </span>
+            <Select
+              aria-label="Sort by"
+              variant="compact"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="bg-surface-deep border-border-theme-subtle text-text-theme-secondary focus:border-accent rounded-md border px-2 py-1 text-sm focus:outline-none"
-            >
-              <option value="rarity">Rarity</option>
-              <option value="earned">Earned First</option>
-              <option value="category">Category</option>
-              <option value="name">Name</option>
-            </select>
+              options={SORT_OPTIONS}
+            />
           </div>
         </div>
 
         {/* Empty State */}
         {displayAwards.length === 0 && (
-          <div className="py-12 text-center">
-            <AppIcon
-              name="award"
-              size="hero"
-              className="text-text-theme-muted mx-auto mb-4 opacity-30"
-            />
-            <p className="text-text-theme-muted">No awards to display</p>
-          </div>
+          <EmptyState
+            icon={<AppIcon name="award" size="hero" />}
+            title="No awards to display"
+          />
         )}
 
         {/* Awards Grid */}
@@ -202,24 +200,6 @@ export function AwardGrid({
                 size="md"
               />
             ))}
-          </div>
-        )}
-
-        {/* Progress Bar */}
-        {totalVisible > 0 && (
-          <div className="border-border-theme-subtle mt-6 border-t pt-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-text-theme-muted text-xs">Progress</span>
-              <span className="text-text-theme-secondary text-xs font-medium">
-                {Math.round((earnedCount / totalVisible) * 100)}%
-              </span>
-            </div>
-            <div className="bg-surface-deep h-2 overflow-hidden rounded-full">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-amber-500 transition-all duration-500"
-                style={{ width: `${(earnedCount / totalVisible) * 100}%` }}
-              />
-            </div>
           </div>
         )}
       </Card>

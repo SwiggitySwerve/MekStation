@@ -12,7 +12,6 @@ import {
   calculateBlowingSandModifier,
   calculateWindMissileModifier,
   scaleFallDamage,
-  getAtmosphereHeatModifier,
   getTemperatureHeatModifier,
   calculateEnvironmentalModifiers,
   calculateEnvironmentalHeatModifier,
@@ -32,15 +31,13 @@ describe('calculateEnvironmentalHeatModifier', () => {
     expect(result).toBe(0);
   });
 
-  it('should return -2 for thin atmosphere', () => {
-    const conditions = createEnvironmentalConditions({ atmosphere: 'thin' });
-    expect(calculateEnvironmentalHeatModifier(conditions)).toBe(-2);
-  });
-
-  it('should return -4 for vacuum', () => {
-    const conditions = createEnvironmentalConditions({ atmosphere: 'vacuum' });
-    expect(calculateEnvironmentalHeatModifier(conditions)).toBe(-4);
-  });
+  it.each(['thin', 'trace', 'vacuum'] as const)(
+    'ignores a %s atmosphere, as MegaMek does',
+    (atmosphere) => {
+      const conditions = createEnvironmentalConditions({ atmosphere });
+      expect(calculateEnvironmentalHeatModifier(conditions)).toBe(0);
+    },
+  );
 
   it('should return +2 for extreme cold with standard atmosphere', () => {
     const conditions = createEnvironmentalConditions({
@@ -54,21 +51,5 @@ describe('calculateEnvironmentalHeatModifier', () => {
       temperature: 'extreme_heat',
     });
     expect(calculateEnvironmentalHeatModifier(conditions)).toBe(-2);
-  });
-
-  it('should combine atmosphere and temperature: thin + extreme cold', () => {
-    const conditions = createEnvironmentalConditions({
-      atmosphere: 'thin',
-      temperature: 'extreme_cold',
-    });
-    expect(calculateEnvironmentalHeatModifier(conditions)).toBe(0); // -2 + +2
-  });
-
-  it('should combine atmosphere and temperature: vacuum + extreme heat', () => {
-    const conditions = createEnvironmentalConditions({
-      atmosphere: 'vacuum',
-      temperature: 'extreme_heat',
-    });
-    expect(calculateEnvironmentalHeatModifier(conditions)).toBe(-6); // -4 + -2
   });
 });

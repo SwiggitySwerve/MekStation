@@ -116,6 +116,11 @@ const UNIT_ORDERS: {
     on: true,
   }),
   SwitchEquipment: (unitId) => ({ kind: 'SwitchEquipment', unitId, on: true }),
+  ChooseC3Network: (unitId) => ({
+    kind: 'ChooseC3Network',
+    unitId,
+    peerId: null,
+  }),
   UnitOrder: (unitId) => ({
     kind: 'UnitOrder',
     unitId,
@@ -126,6 +131,13 @@ const UNIT_ORDERS: {
     attackerId,
     targetId: 'unit-guest',
     weaponIds: ['all-weapons'],
+  }),
+  HexAttack: (attackerId) => ({
+    kind: 'HexAttack',
+    attackerId,
+    hex: { q: 0, r: 0 },
+    targetKind: 'woods',
+    weaponIds: ['weapon'],
   }),
   Physical: (attackerId) => ({
     kind: 'Physical',

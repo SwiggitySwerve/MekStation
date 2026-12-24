@@ -3,6 +3,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 import type { CriticalSlotManifest } from './criticalHitResolution/types';
 
 import { buildDefaultCriticalSlotManifest } from './criticalHitResolution/manifest';
+import { markSwitchedGear } from './gameState/switchedEquipmentState';
 
 /**
  * The damage a gun does to its own unit when a critical destroys it, or 0 for
@@ -73,8 +74,12 @@ export function criticalSlotsNow(
   manifest: CriticalSlotManifest = unit.criticalSlotManifest ??
     buildDefaultCriticalSlotManifest(),
 ): CriticalSlotManifest {
+  // A manifest kept beside the unit lacks its switched gear's charges.
+  const marked =
+    markSwitchedGear({ ...unit, criticalSlotManifest: manifest })
+      .criticalSlotManifest ?? manifest;
   return Object.fromEntries(
-    Object.entries(manifest).map(([location, slots]) => [
+    Object.entries(marked).map(([location, slots]) => [
       location,
       slots.map((slot) => {
         const { componentName, componentType, weaponId } = slot;

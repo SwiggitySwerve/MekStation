@@ -4,6 +4,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import type { IInfantryCombatState } from './infantry/state';
+
 import { getUnitOperability } from './unitOperability';
 
 /** The existing break-grapple result, shared by reducer and runner. */
@@ -30,6 +32,14 @@ export function removeSquadSwarmState(
 ): IBattleArmorCombatState {
   const { swarmingUnitId: _swarmingUnitId, ...squadState } = state;
   return squadState;
+}
+
+/** The same for a platoon that swarms. */
+export function removePlatoonSwarmState(
+  state: IInfantryCombatState,
+): IInfantryCombatState {
+  const { swarmingUnitId: _swarmingUnitId, ...platoonState } = state;
+  return platoonState;
 }
 
 /**
@@ -85,8 +95,28 @@ function releaseUnitLinks(
       isSwarming: false,
       combatState: { ...squad, state: removeSquadSwarmState(squad.state) },
     };
+  } else if (
+    unit.combatState?.kind === 'platoon' &&
+    unit.combatState.state.swarmingUnitId !== undefined &&
+    (isExiting || unit.combatState.state.swarmingUnitId === exited.id)
+  ) {
+    next = {
+      ...next,
+      isSwarming: false,
+      combatState: {
+        ...unit.combatState,
+        state: removePlatoonSwarmState(unit.combatState.state),
+      },
+    };
   } else if (isExiting && unit.isSwarming === true) {
     next = { ...next, isSwarming: false };
+  }
+
+  if (
+    unit.swarmedByUnitId !== undefined &&
+    (isExiting || unit.swarmedByUnitId === exited.id)
+  ) {
+    next = { ...next, swarmedByUnitId: undefined };
   }
 
   const releaseOutgoing =

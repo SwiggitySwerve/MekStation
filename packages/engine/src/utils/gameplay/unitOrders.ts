@@ -8,10 +8,15 @@ import {
   GamePhase,
   GameStatus,
   UNIT_ORDERS,
+  type IGameEvent,
   type IGameSession,
+  type IHexGrid,
   type IUnitGameState,
   type UnitOrder,
 } from '@/types/gameplay';
+
+import type { D6Roller } from './diceTypes';
+import type { IOrderLog } from './orderLog';
 
 import { clearableRotaryJams } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
@@ -34,6 +39,8 @@ import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
+import { shieldStatusLines } from './shields';
+import { shutdownLandingEvents } from './shutdownLanding';
 
 const ECM_ORDER_MODES = {
   ecm: 'ecm',
@@ -94,9 +101,10 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * Whether the unit may be given `order` now: in its own activation.
  *
  * Shutting down and starting up are the unit's movement
- * (MovementDisplay.java:4172-4197); infantry has neither, and nothing shuts
- * down in the air here, where no crash is played. A dodge takes the place of the
- * unit's physical attack, in either part of the physical phase.
+ * (MovementDisplay.java:4172-4197); infantry has neither. In the air only a
+ * VTOL or WiGE vehicle shuts down, and is forced to land: no other flyer's
+ * crash is played. A dodge takes the place of the unit's physical attack, in
+ * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
  * its attacks (MovePathHandler.java:3068). MegaMek lets the unit walk first
@@ -107,14 +115,26 @@ export function mayGiveUnitOrder(
   unitId: string | null | undefined,
   order: UnitOrder,
 ): boolean {
-  const { phase, status, units } = session.currentState;
-  const unit = unitId ? units[unitId] : undefined;
+  return (
+    !!unitId &&
+    getActivePhaseUnitId(session) === unitId &&
+    mayOrderInActivation(session, unitId, order)
+  );
+}
+
+/** Whether the order is open to a unit in its activation. */
+function mayOrderInActivation(
+  log: IOrderLog,
+  unitId: string,
+  order: UnitOrder,
+): boolean {
+  const { phase, status, units } = log.currentState;
+  const unit = units[unitId];
   if (
     !unit ||
     status !== GameStatus.Active ||
     PHASE_LOCK_EVENTS[phase] === undefined ||
-    isActivationComplete(unit) ||
-    getActivePhaseUnitId(session) !== unit.id
+    isActivationComplete(unit)
   ) {
     return false;
   }
@@ -137,8 +157,8 @@ export function mayGiveUnitOrder(
           unitType: unit.unitType,
           combatStateKind: unit.combatState?.kind,
         }) &&
-        deriveTargetIsAirborne(unit) !== true &&
-        unit.isAirborne !== true
+        (unit.combatState?.kind === 'vehicle' ||
+          (deriveTargetIsAirborne(unit) !== true && unit.isAirborne !== true))
       );
     case 'start-up':
       return phase === GamePhase.Movement && unit.manualShutdown === true;
@@ -153,8 +173,8 @@ export function mayGiveUnitOrder(
         phase === GamePhase.PhysicalAttack &&
         canDodge(unit) &&
         physicalAttackDeclarationsForTurn(
-          session.events,
-          session.currentState.turn,
+          log.events,
+          log.currentState.turn,
           unit.id,
         ).length === 0
       );
@@ -171,36 +191,77 @@ export function availableUnitOrders(
   );
 }
 
-/**
- * The session with the order recorded, or unchanged if it may not be given.
- * An order that takes effect next turn leaves the unit free to act; the others
- * also end the unit's activation.
- */
-export function giveUnitOrder(
-  session: IGameSession,
+/** The record of an order, at its place in the log. */
+function orderEvent(
+  { id, currentState, events }: IOrderLog,
   unitId: string,
   order: UnitOrder,
-): IGameSession {
-  if (!mayGiveUnitOrder(session, unitId, order)) return session;
-  const { turn, phase } = session.currentState;
-  const acted =
-    isECMOrder(order) || isRangeOrder(order)
-      ? session
-      : passPhaseActivation(session, unitId);
-  return appendEvent(acted, {
+): IGameEvent {
+  const { turn, phase } = currentState;
+  return {
     ...createEventBase(
-      session.id,
-      acted.events.length,
+      id,
+      events.length,
       GameEventType.UnitOrderGiven,
       turn,
       phase,
       unitId,
     ),
     payload: { unitId, order },
-  });
+  };
 }
 
-/** What the unit's ECM suite, range targeting and dodge read as, for a unit's details. */
+/**
+ * The event that records an ECM mode order of a unit that has its activation, or
+ * undefined when it may not be given. The unit stays free to act.
+ */
+export function ecmOrderEvent(
+  log: IOrderLog,
+  unitId: string,
+  order: keyof typeof ECM_ORDER_MODES,
+): IGameEvent | undefined {
+  return mayOrderInActivation(log, unitId, order)
+    ? orderEvent(log, unitId, order)
+    : undefined;
+}
+
+/**
+ * The session with the order recorded, or unchanged if it may not be given.
+ * An order that takes effect next turn leaves the unit free to act; the others
+ * also end the unit's activation. Shutting down a flying vehicle also forces it
+ * down, which needs dice: without them it is not ordered.
+ */
+export function giveUnitOrder(
+  session: IGameSession,
+  unitId: string,
+  order: UnitOrder,
+  dice?: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
+): IGameSession {
+  if (!mayGiveUnitOrder(session, unitId, order)) return session;
+  const unit = session.currentState.units[unitId];
+  const flying =
+    order === 'shut-down' &&
+    unit !== undefined &&
+    deriveTargetIsAirborne(unit) === true;
+  if (flying && !dice) return session;
+  const acted =
+    isECMOrder(order) || isRangeOrder(order)
+      ? session
+      : passPhaseActivation(session, unitId);
+  // The activation passed above; the order keeps the phase it was given in.
+  const ordered = appendEvent(
+    acted,
+    orderEvent({ ...session, events: acted.events }, unitId, order),
+  );
+  return flying && dice
+    ? shutdownLandingEvents(ordered, unitId, dice).reduce(appendEvent, ordered)
+    : ordered;
+}
+
+/**
+ * What the unit's ECM suite, range targeting, dodge and shields read as, for a
+ * unit's details.
+ */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
   const lines: string[] = [];
@@ -227,7 +288,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
     );
   }
-  return lines;
+  return [...lines, ...shieldStatusLines(unit)];
 }
 
 /** The unit's state after an order, as the order's event records it. */

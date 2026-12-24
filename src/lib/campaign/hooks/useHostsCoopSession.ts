@@ -4,23 +4,28 @@
  * The saved campaign says `coopSession.mode: 'host'` to every profile that
  * opens it on a shared server, so the record cannot answer. The server match
  * can: its host player must be the player whose co-op sign-in this browser
- * holds for that match.
+ * holds for that match. Its yes is remembered in this browser (as is starting
+ * the session here), so the host's controls do not wait for the server, do
+ * not need it to be reachable, and survive the sign-in's tab.
  */
 
 import { useEffect, useState } from 'react';
 
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 
-import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  readCoopCampaignToken,
+  readHostedCoopMatch,
+  rememberHostedCoopMatch,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
-/** `matchId:playerId` pairs the server has confirmed since this page loaded. */
-const confirmedHosts = new Set<string>();
-
 /**
- * True for a host-mode session whose match the server says this browser's
- * player hosts; false until the server has said so. A session with no match
- * id was never put on a server, so its own mode stands.
+ * True for a host-mode session that this browser is remembered to host, or
+ * that the server has just said its signed-in player hosts; false otherwise,
+ * including while the server has not answered. A tab signed in as another
+ * player than the remembered one is asked about like any other. A session
+ * with no match id was never put on a server, so its own mode stands.
  */
 export function useHostsCoopSession(
   coopSession: ICoopSession | undefined,
@@ -29,13 +34,17 @@ export function useHostsCoopSession(
   const token = readCoopCampaignToken(matchId);
   const wireToken = token?.wireToken;
   const playerId = token?.playerId;
-  const key = `${matchId}:${playerId}`;
   const [, setAnswered] = useState('');
   const claimsHost = coopSession?.mode === 'host';
+  const hostPlayerId = matchId ? readHostedCoopMatch(matchId) : null;
+  const remembered =
+    hostPlayerId !== null &&
+    (playerId === undefined || playerId === hostPlayerId);
 
   useEffect(() => {
-    if (!claimsHost || !matchId || !wireToken) return;
-    if (confirmedHosts.has(key)) return;
+    if (!claimsHost || !matchId || !wireToken || !playerId || remembered) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
@@ -51,8 +60,8 @@ export function useHostsCoopSession(
           meta?: { hostPlayerId?: string };
         };
         if (body.meta?.hostPlayerId !== playerId) return;
-        confirmedHosts.add(key);
-        if (!cancelled) setAnswered(key);
+        rememberHostedCoopMatch(matchId, playerId);
+        if (!cancelled) setAnswered(matchId);
       } catch {
         // Unconfirmed: no host claim is made.
       }
@@ -60,8 +69,7 @@ export function useHostsCoopSession(
     return () => {
       cancelled = true;
     };
-  }, [claimsHost, key, matchId, playerId, wireToken]);
+  }, [claimsHost, matchId, playerId, remembered, wireToken]);
 
-  if (!claimsHost) return false;
-  return !matchId || (wireToken !== undefined && confirmedHosts.has(key));
+  return claimsHost && (!matchId || remembered);
 }

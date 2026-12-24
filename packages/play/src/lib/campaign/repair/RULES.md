@@ -29,6 +29,15 @@ Rebuilding a location restores `combatReady` only when that location is the cent
 
 A vehicle's motive system and its wounded crew positions are component tickets without a part: they take the hours of a component and nothing from stores. MekHQ has no replacement for a motive system either (`MekHQ/src/mekhq/campaign/parts/MotiveSystem.java:163-166`).
 
+## Battle wrecks
+
+[`isBeyondRepair`](beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.
+
+- A destroyed player unit on a field the player did not hold stays there and is lost (`ResolveScenarioTracker.java:637`), as is a unit whose pilot ejected there.
+- A recovered 'Mech is lost without its center torso. A vehicle is lost without any location but a turret, the rotor or the body (`Unit.java:1073-1100`). Engine hits, a dead pilot or an ammunition explosion do not lose a unit whose frame holds.
+- A recovered wreck is saved with `wreckRecovered` and cannot deploy until no location, part or structure point is missing; armor and ammunition may stay short, as on any damaged unit. With nothing broken (only the pilot was lost) it can fight at once.
+- A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.
+
 ## Lifecycle and pruning
 
 Active work is queued, in-progress or parts-needed. Completed and cancelled tickets are terminal. Terminal work is excluded from active bay rows, counts, totals and warnings immediately.

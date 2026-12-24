@@ -1,7 +1,16 @@
-import type { ReactElement } from 'react';
+import { type ReactElement } from 'react';
 
 import { Card, Checkbox, Input, Select } from '@/components/ui';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import { Disclosure } from '@/components/ui/Disclosure';
+import {
+  BATTLE_SETUP_RULES,
+  CORE_RULES,
+  CORE_RULES_HEADING,
+  isSetupRuleOn,
+  ruleGroupTitle,
+  withSetupRule,
+  type IBattleSetupRule,
+} from '@/constants/scenario/battleSetupRules';
 import {
   unjudgedVictoryNote,
   VictoryConditionType,
@@ -25,13 +34,7 @@ interface ScenarioRulesEditorProps {
   disabled?: boolean;
 }
 
-interface ScenarioRuleOption {
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-}
-
-export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
+export const SCENARIO_OPTIONAL_RULES: readonly IBattleSetupRule[] = [
   ...BATTLE_SETUP_RULES,
   {
     id: 'tacops_los1',
@@ -182,12 +185,29 @@ export function ScenarioRulesEditor({
     });
   };
 
-  const toggleOptionalRule = (ruleId: string, checked: boolean) => {
-    const next = checked
-      ? Array.from(new Set([...optionalRules, ruleId]))
-      : optionalRules.filter((rule) => rule !== ruleId);
-    onChange({ optionalRules: next });
-  };
+  const ruleBox = (rule: IBattleSetupRule) => (
+    <Checkbox
+      key={rule.id}
+      className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
+      data-testid={`optional-rule-${rule.id}`}
+      checked={setByObjective(rule.id) || isSetupRuleOn(rule, optionalRules)}
+      disabled={disabled || setByObjective(rule.id)}
+      onChange={(checked) =>
+        onChange({
+          optionalRules: withSetupRule(rule, checked, optionalRules),
+        })
+      }
+      // Both lines are the name, so both are part of the label.
+      label={
+        <span>
+          <span className="block font-medium">{rule.label}</span>
+          <span className="text-text-theme-muted block text-xs">
+            {rule.description}
+          </span>
+        </span>
+      }
+    />
+  );
 
   return (
     <Card className="mb-6" data-testid="scenario-rules-editor">
@@ -274,28 +294,16 @@ export function ScenarioRulesEditor({
         )}
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {SCENARIO_OPTIONAL_RULES.map((rule) => (
-            <Checkbox
-              key={rule.id}
-              className="border-border-theme-subtle bg-surface-raised/40 rounded border p-3"
-              data-testid={`optional-rule-${rule.id}`}
-              checked={
-                setByObjective(rule.id) || optionalRules.includes(rule.id)
-              }
-              disabled={disabled || setByObjective(rule.id)}
-              onChange={(checked) => toggleOptionalRule(rule.id, checked)}
-              // Both lines are the name, so both are part of the label.
-              label={
-                <span>
-                  <span className="block font-medium">{rule.label}</span>
-                  <span className="text-text-theme-muted block text-xs">
-                    {rule.description}
-                  </span>
-                </span>
-              }
-            />
-          ))}
+          {SCENARIO_OPTIONAL_RULES.map(ruleBox)}
         </div>
+        <Disclosure
+          className="border-border-theme-subtle mt-3 rounded border"
+          title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, optionalRules)}
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {CORE_RULES.map(ruleBox)}
+          </div>
+        </Disclosure>
       </div>
     </Card>
   );

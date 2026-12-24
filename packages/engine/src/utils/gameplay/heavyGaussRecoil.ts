@@ -4,11 +4,18 @@
  * ISHGaussRifle.java:127, ISImpHGaussRifle.java:105). A unit that is prone or
  * stood still makes none (TWRulesWeapons.java:195-200).
  */
-import type { IPendingPSR, IUnitGameState } from '@/types/gameplay';
+import type {
+  IGameSession,
+  IPendingPSR,
+  IUnitGameState,
+} from '@/types/gameplay';
 
-import { MovementType } from '@/types/gameplay';
+import { GamePhase, MovementType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+import { entryAt } from '@/utils/indexed';
 
+import { createPSRTriggeredEvent } from './gameEvents';
+import { appendEvent } from './gameSessionEvents';
 import { isBattleMechLikeUnitType } from './minefields/mineEntry';
 
 /**
@@ -40,4 +47,30 @@ export function heavyGaussRecoilPsr(
     additionalModifier: modifier,
     triggerSource: PSRTrigger.HeavyGaussRecoil,
   };
+}
+
+/** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
+export function queueHeavyGaussRecoil(
+  session: IGameSession,
+  attackerId: string,
+  weaponName: string,
+): IGameSession {
+  const attacker = entryAt(session.currentState.units, attackerId);
+  const psr = heavyGaussRecoilPsr(attacker, weaponName);
+  if (!psr) return session;
+  return appendEvent(
+    session,
+    createPSRTriggeredEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      GamePhase.WeaponAttack,
+      attackerId,
+      psr.reason,
+      psr.additionalModifier,
+      psr.reasonCode ?? psr.triggerSource,
+      session.units.find((unit) => unit.id === attackerId)?.piloting,
+      psr.reasonCode,
+    ),
+  );
 }

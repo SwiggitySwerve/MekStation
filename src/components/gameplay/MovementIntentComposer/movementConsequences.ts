@@ -5,7 +5,7 @@
  * selectors; this module only formats and computes no rule values.
  */
 
-import type { IBudgetOption } from '@/types/gameplay';
+import { MovementType, type IBudgetOption } from '@/types/gameplay';
 
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { boosterCheckName } from '../pilotingReadout';
@@ -26,7 +26,11 @@ export function formatConsequenceLine(
   if (budget.evasion !== undefined) {
     parts.push(`${defenseLabel} ${signed(budget.evasion)}`);
   }
-  parts.push(`${fireLabel} ${signed(budget.attackerToHitModifier)}`);
+  parts.push(
+    budget.mode === MovementType.Sprint
+      ? 'No attacks'
+      : `${fireLabel} ${signed(budget.attackerToHitModifier)}`,
+  );
   return parts.join(' · ');
 }
 
@@ -37,7 +41,9 @@ export function describeConsequences(budget: IBudgetOption): string {
     sentences.push(`Enemies need ${signed(budget.evasion)} to hit this unit.`);
   }
   sentences.push(
-    `This unit’s attacks take ${signed(budget.attackerToHitModifier)}.`,
+    budget.mode === MovementType.Sprint
+      ? 'This unit cannot attack or spot this turn.'
+      : `This unit’s attacks take ${signed(budget.attackerToHitModifier)}.`,
   );
   return sentences.join(' ');
 }

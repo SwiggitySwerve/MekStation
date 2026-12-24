@@ -25,6 +25,7 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { selectBattleOpponents } from '@/lib/campaign/encounter/battleOpponents';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
@@ -386,7 +387,7 @@ export function admitCoopMission(
     }),
   );
   const unitBootstrap = [...playerUnits, ...opponents];
-  if (unitBootstrap.length > 24) {
+  if (unitBootstrap.length > COOP_MISSION_UNIT_LIMIT) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_ROSTER_LIMIT');
   }
   if (

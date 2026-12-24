@@ -2,14 +2,16 @@ import {
   GameEventType,
   type IGameEvent,
   type IMovementDeclaredPayload,
+  type IPhysicalAttackResolvedPayload,
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 /**
- * These seeded scenarios contain only ordinary Meks, without displacement.
- * Check each declaration against the preceding positions, including units
- * yet to move. The runner does not emit a separate deployment event.
+ * These seeded scenarios contain only ordinary Meks. Check each declaration
+ * against the preceding positions, including units yet to move and units a
+ * charge, Death From Above or push has displaced. The runner does not emit a
+ * separate deployment event.
  * MegaMek 48fcb2f64, Compute.java:681-727.
  */
 export function expectNoMekStacking(events: readonly IGameEvent[]): void {
@@ -21,9 +23,17 @@ export function expectNoMekStacking(events: readonly IGameEvent[]): void {
   }
   expect(positions.size).toBeGreaterThan(1);
   const collisions = [];
+  const destroyed = new Set<string>();
   for (const event of events) {
     if (event.type === GameEventType.UnitDestroyed) {
-      positions.delete((event.payload as IUnitDestroyedPayload).unitId);
+      const { unitId } = event.payload as IUnitDestroyedPayload;
+      destroyed.add(unitId);
+      positions.delete(unitId);
+    }
+    if (event.type === GameEventType.PhysicalAttackResolved) {
+      const { displacements } = event.payload as IPhysicalAttackResolvedPayload;
+      for (const { unitId, to } of displacements ?? [])
+        if (!destroyed.has(unitId)) positions.set(unitId, coordToKey(to));
     }
     if (event.type !== GameEventType.MovementDeclared) continue;
     const { unitId, to } = event.payload as IMovementDeclaredPayload;

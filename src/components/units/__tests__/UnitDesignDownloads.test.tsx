@@ -72,7 +72,7 @@ it('downloads a file that read back unchanged, without calling it lossless', asy
   expect(status).toHaveTextContent(
     'Downloaded Archer ARC-2D.mtf. Verified in MekStation. Other programs may differ.',
   );
-  const checks = screen.getByText('Read-back checks');
+  const checks = screen.getByText('Read-Back Checks');
   expect(checks.tagName).toBe('SUMMARY');
   expect(checks).toHaveClass('pointer-coarse:min-h-11');
   const details = checks.closest('details')!;
@@ -110,7 +110,7 @@ it('lists the caveats and downloads only when the player chooses to', async () =
 
   fireEvent.click(screen.getByRole('button', { name: 'Download MTF' }));
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Download anyway' }),
+    await screen.findByRole('button', { name: 'Download Anyway' }),
   );
   expect(clicked).toEqual(['Archer ARC-2D.mtf']);
   const status = screen.getByRole('status');
@@ -253,11 +253,11 @@ it('never offers the previous design file for review after the page changes', as
   const { rerender } = render(<UnitDesignDownloads unit={mech} />);
   fireEvent.click(screen.getByRole('button', { name: 'Download MTF' }));
   expect(
-    await screen.findByRole('button', { name: 'Download anyway' }),
+    await screen.findByRole('button', { name: 'Download Anyway' }),
   ).toBeEnabled();
 
   rerender(<UnitDesignDownloads unit={{ ...mech, id: 'saved-2' }} />);
-  expect(screen.queryByRole('button', { name: 'Download anyway' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Download Anyway' })).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('button', { name: 'Download MTF' })).toBeEnabled();
   expect(clicked).toEqual([]);

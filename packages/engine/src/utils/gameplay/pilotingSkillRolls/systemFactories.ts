@@ -90,6 +90,22 @@ export function createRunningDamagedHipPSR(
   };
 }
 
+/** One of the piloting rolls for sprinting with a booster. */
+export function createSprintingWithBoosterPSR(
+  entityId: string,
+  reason: string,
+  stepIndex?: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason,
+    reasonCode: PSRTrigger.SprintingWithBooster,
+    additionalModifier: 0,
+    triggerSource:
+      movementStepTriggerSource(stepIndex) ?? PSRTrigger.SprintingWithBooster,
+  };
+}
+
 /**
  * Create a pending PSR for running with a damaged gyro.
  */

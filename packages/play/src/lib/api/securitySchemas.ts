@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import {
   battleRadiusSchema,
@@ -265,7 +266,7 @@ export const CreateCoopMissionMatchBodySchema =
               .strict(),
           )
           .min(1)
-          .max(2),
+          .max(MISSION_DEPLOY_LIMIT),
       })
       .strict(),
   });

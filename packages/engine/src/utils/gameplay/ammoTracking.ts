@@ -25,6 +25,10 @@ export {
   resolveExplosionDamage,
   startingArmorForCaseII,
 } from './ammoTracking/caseProtection';
+export {
+  CAPPED_AMMO_EXPLOSIONS,
+  cappedExplosionField,
+} from './ammoTracking/cappedExplosions';
 export { resolveBattleMechAmmoExplosionPilotDamage } from './ammoTracking/pilotDamage';
 export { getFireableWeapons, isEnergyWeapon } from './ammoTracking/weapons';
 export type {

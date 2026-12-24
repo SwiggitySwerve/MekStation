@@ -26,6 +26,7 @@ import {
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
@@ -83,7 +84,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     choose,
   } = useMissionForces(campaign, missionKey);
   useGuestForces(campaign);
-  const isGameMaster = campaign?.coopSession?.mode === 'host';
+  const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(
     isGameMaster && matchId ? matchId : undefined,
   );

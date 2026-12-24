@@ -13,6 +13,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { quoteUnitSale, sellUnit } from '@/stores/campaign/unitMarketActions';
@@ -210,6 +211,59 @@ it('takes a purchase back when it cannot be saved', async () => {
   expect(live().unitMarket).toHaveLength(1);
   expect(roster().units).toEqual([]);
   expect(inForces()).toEqual([]);
+});
+
+/** Put a black market Locust on sale whose seller cheats, or does not. */
+function blackMarket(cheats: boolean): { id: string; lost: number } {
+  seed();
+  const [open] = live().unitMarket!;
+  for (let n = 0; n < 100; n++) {
+    const offer = {
+      ...open,
+      id: `umo-${n}`,
+      marketType: UnitMarketType.BLACK_MARKET,
+    };
+    const tried = purchaseUnit(
+      { ...live(), unitMarket: [offer] } as ICampaignWithCommand,
+      offer.id,
+      [offer],
+    );
+    if (!!tried.swindled !== cheats) continue;
+    campaignStore()
+      .getState()
+      .updateCampaign({ unitMarket: [offer] } as Partial<ICampaignWithCommand>);
+    return { id: offer.id, lost: tried.cost! };
+  }
+  throw new Error('no such offer');
+}
+
+it('warns before a black market purchase and says after that the seller cheated', async () => {
+  const { id, lost } = blackMarket(true);
+  render(<UnitMarketPage />);
+  expect(screen.getByTestId(`unit-offer-${id}`)).toHaveTextContent(
+    'Risk: the seller may cheat. One time in three no unit arrives, and all or half of the price is lost.',
+  );
+  await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  expect(await screen.findByTestId('unit-swindle')).toHaveTextContent(
+    `Swindled. ${new Money(lost).format()} paid for Locust LCT-1V, and no unit was delivered.`,
+  );
+  expect(live().finances.balance.amount).toBe(START - lost);
+  expect(live().unitMarket).toEqual([]);
+  expect(roster().units).toEqual([]);
+  expect(inForces()).toEqual([]);
+  expect(campaignStore().getState().activityLog.at(-1)?.message).toBe(
+    'Swindled: Locust LCT-1V, no unit delivered',
+  );
+  expect(save).toHaveBeenCalled();
+});
+
+it('delivers a black market unit whose seller does not cheat', async () => {
+  const { id } = blackMarket(false);
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  await screen.findByTestId(`owned-unit-bought-${id}`);
+  expect(screen.queryByTestId('unit-swindle')).toBeNull();
+  expect(live().finances.balance.amount).toBe(START - 1_663_640);
 });
 
 it('does not sell what the campaign cannot pay for', () => {

@@ -26,7 +26,7 @@ jest.mock('@/utils/construction/vehicle/vehicleBVAdapter', () => ({
   }),
 }));
 
-const tree = (compact: boolean) => (
+const tree = () => (
   <VehicleStoreContext.Provider
     value={createVehicleStore(
       createDefaultVehicleState({
@@ -36,18 +36,13 @@ const tree = (compact: boolean) => (
       }),
     )}
   >
-    <VehicleStatusBar compact={compact} />
+    <VehicleStatusBar />
   </VehicleStoreContext.Provider>
 );
 
-it('shows a four-digit vehicle BV with a thousands separator in the full bar', () => {
-  render(tree(false));
+it('shows a four-digit vehicle BV with a thousands separator', () => {
+  render(tree());
   const bv = screen.getByTestId('vehicle-bv-status-item');
   expect(bv).toHaveTextContent('1,234');
   expect(bv).toHaveTextContent('600D / 634O');
-});
-
-it('shows a four-digit vehicle BV with a thousands separator in the compact bar', () => {
-  render(tree(true));
-  expect(screen.getByText('BV 1,234')).toHaveAttribute('title', 'Battle Value');
 });

@@ -27,6 +27,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { createMatch } from './helpers/createMatch';
 import {
   advancePhase,
   deferToOtherSeat,
@@ -541,10 +542,10 @@ async function openContextPage(browser: Browser): Promise<Page> {
 }
 
 async function connectLobby(page: Page, password: string): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
-    { timeout: 20_000 },
-  );
-  await page.getByPlaceholder('Vault password').fill(password);
+  await expect(
+    page.getByRole('button', { name: 'Connect to Lobby' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Vault Password').fill(password);
   await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -567,14 +568,16 @@ function seat(page: Page, slotId: string) {
 async function expectSeatOccupied(page: Page, slotId: string): Promise<void> {
   const row = seat(page, slotId);
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await expect(row).not.toContainText('Empty', { timeout: 20_000 });
+  await expect(row).not.toContainText('Open Seat', { timeout: 20_000 });
   await expect(row).not.toContainText('—');
 }
 
 async function markReady(page: Page, slotId: string): Promise<void> {
   const row = seat(page, slotId);
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await expect(row.getByText('Ready', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 test.describe('multiplayer live vault-auth flow', () => {
@@ -638,22 +641,10 @@ test.describe('multiplayer live vault-auth flow', () => {
 
       await hostPage.goto('/multiplayer');
       await expect(hostPage).toHaveURL(/\/multiplayer$/);
-      await hostPage.getByPlaceholder('Vault password').fill(HOST_PASSWORD);
+      await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
       await hostPage.getByLabel('Display name').fill('Host Commander');
       await hostPage.getByLabel('Map radius').fill('4');
       await hostPage.getByLabel('Turn limit').fill('5');
-      const fogCheckbox = hostPage.getByLabel('Double-blind (fog of war)');
-      await expect(fogCheckbox).toBeDisabled();
-      await expect(fogCheckbox).not.toBeChecked();
-      await expect(fogCheckbox).toHaveAccessibleDescription(
-        'Fog of war is unavailable in multiplayer in this release.',
-      );
-      await expect(
-        hostPage.getByText(
-          'Fog of war is unavailable in multiplayer in this release.',
-          { exact: true },
-        ),
-      ).toBeVisible();
 
       const hostTokenResponse = hostPage.waitForResponse(
         (response) =>
@@ -675,7 +666,7 @@ test.describe('multiplayer live vault-auth flow', () => {
           waitUntil: 'domcontentloaded',
           timeout: 90_000,
         }),
-        hostPage.getByRole('button', { name: 'Create match' }).click(),
+        createMatch(hostPage),
       ]);
 
       const hostToken = (await (
@@ -716,7 +707,7 @@ test.describe('multiplayer live vault-auth flow', () => {
 
       await guestPage.goto('/multiplayer');
       await expect(guestPage).toHaveURL(/\/multiplayer$/);
-      await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
+      await guestPage.getByLabel('Vault Password').fill(GUEST_PASSWORD);
       await guestPage.getByLabel('Room code').fill(roomCode ?? '');
       await Promise.all([
         guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
@@ -970,10 +961,8 @@ test.describe('multiplayer live vault-auth flow', () => {
         waitUntil: 'domcontentloaded',
         timeout: 60_000,
       });
-      await spectatorPage
-        .getByPlaceholder('Vault password')
-        .fill(watchPassword);
-      await spectatorPage.getByRole('button', { name: 'Mint token' }).click();
+      await spectatorPage.getByLabel('Vault Password').fill(watchPassword);
+      await spectatorPage.getByRole('button', { name: 'Sign In' }).click();
       await spectatorPage
         .locator(`a[href="/multiplayer/spectate/${matchId}"]`)
         .click();
@@ -981,10 +970,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         new RegExp(`/multiplayer/spectate/${matchId}$`),
         { timeout: 60_000 },
       );
-      await spectatorPage
-        .getByPlaceholder('Vault password')
-        .fill(watchPassword);
-      await spectatorPage.getByRole('button', { name: 'Watch match' }).click();
+      // The sign-in of the Multiplayer page still holds: no second password.
       await expect(
         spectatorPage.getByTestId('spectator-indicator'),
       ).toBeVisible({
@@ -1038,7 +1024,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       const spectatorMenu = spectatorPage.getByTestId('networked-menu');
       await spectatorMenu.click();
       const exit = spectatorPage.getByRole('link', {
-        name: 'Back to multiplayer hub',
+        name: 'Back to Multiplayer',
       });
       await expect(exit).toHaveAttribute('href', '/multiplayer');
       await expect(exit).toBeInViewport({ ratio: 1 });

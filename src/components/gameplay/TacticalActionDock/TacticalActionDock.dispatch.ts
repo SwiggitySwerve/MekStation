@@ -76,12 +76,9 @@ export function createTacticalCommandDispatcher(
       gmIntervention &&
       isGmTacticalCommandId(command.id)
     ) {
-      const preview = gmIntervention.preview({
-        commandId: command.id,
-        command,
-        ctx,
-      });
-      onGmPreview({ commandLabel: command.label, preview });
+      const request = { commandId: command.id, command, ctx };
+      const preview = gmIntervention.preview(request);
+      onGmPreview({ commandLabel: command.label, request, preview });
       trigger?.focus();
       return;
     }

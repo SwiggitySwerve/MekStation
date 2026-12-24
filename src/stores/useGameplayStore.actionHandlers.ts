@@ -18,6 +18,8 @@ import {
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
+import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
+import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
@@ -39,6 +41,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   orderedStealthArmorOn,
   orderStealthArmor,
@@ -67,6 +70,7 @@ export interface IGameplayActionPayload {
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
+  readonly peerId?: string | null;
 }
 
 interface GameplayActionContext {
@@ -113,6 +117,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'switch-stealth-armor': handleSwitchStealthArmorAction,
   'switch-equipment': handleSwitchEquipmentAction,
   'unit-order': handleUnitOrderAction,
+  'choose-c3-network': handleChooseC3Network,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -332,13 +337,32 @@ function handleSwitchStealthArmorAction(context: GameplayActionContext): void {
   context.set({ session: orderStealthArmor(session, unitId, on) });
 }
 
+/** Not an activation: the unit named need not be the one that acts. */
+function handleChooseC3Network(context: GameplayActionContext): void {
+  const { session, interactiveSession: host, payload } = context;
+  const unitId = payload?.unitId;
+  const peerId = payload?.peerId;
+  if (!unitId || peerId === undefined) return;
+  if (!host) {
+    context.set({ session: chooseC3Network(session, unitId, peerId) });
+    return;
+  }
+  host.chooseC3Network(unitId, peerId);
+  setSessionFromInteractive(context);
+}
+
 function handleUnitOrderAction(context: GameplayActionContext): void {
   const { session, interactiveSession: host, payload } = context;
   const unitId = getActivePhaseUnitId(session);
   const order = payload?.order;
   if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order)) return;
   if (!host) {
-    context.set({ session: giveUnitOrder(session, unitId, order) });
+    // A flying shutdown rolls for its forced landing, so it needs dice.
+    const dice = {
+      d6Roller: defaultD6Roller,
+      grid: createRecoveredGridFromSession(session),
+    };
+    context.set({ session: giveUnitOrder(session, unitId, order, dice) });
     return;
   }
   host.giveUnitOrder(unitId, order);

@@ -1,5 +1,7 @@
 import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
+import { swarmSitsOutPhase } from './battlearmor/swarm';
+
 /**
  * How a unit left the battle without being destroyed. MegaMek removes an
  * ejected unit as a salvageable wreck (`REMOVE_EJECTED`) and a retreated
@@ -114,6 +116,7 @@ export function isPhaseActivationEligible(
     !(
       unit.clearingJams &&
       (phase === GamePhase.WeaponAttack || phase === GamePhase.PhysicalAttack)
-    ),
+    ) &&
+    !swarmSitsOutPhase(unit, phase),
   );
 }

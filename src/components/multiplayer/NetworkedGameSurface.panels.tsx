@@ -9,12 +9,12 @@ import React from 'react';
 
 import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import type {
-  CommandAuthorityPath,
   CommandCommitStatus,
   CommandScreenViewerRole,
   IPlayerCommandResult,
 } from '@/types/command-screen/CommandScreenTypes';
 
+import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 /** Older results stay in the match log; the live feed shows only the latest. */
@@ -131,15 +131,6 @@ const VIEWER_ROLE_LABELS: Readonly<Record<CommandScreenViewerRole, string>> = {
   'host-gm': 'Host GM',
   'guest-player': 'Guest player',
   spectator: 'Spectator',
-};
-
-const COMMAND_PATH_LABELS: Readonly<Record<CommandAuthorityPath, string>> = {
-  'direct-commit': 'Your orders apply directly',
-  'host-authoritative': 'You resolve orders for the match',
-  'host-approved-proposal': 'Host approves your proposals',
-  'host-validated-intent': 'Host validates your orders',
-  'public-mirror': 'Public results only',
-  'read-only': 'Watching, no orders',
 };
 
 /**

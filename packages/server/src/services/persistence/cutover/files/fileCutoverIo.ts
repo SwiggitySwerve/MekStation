@@ -2,19 +2,21 @@
  * Filesystem access for the file cutover adapter. Every access walks the
  * explicit relative path from the given root with `lstat`, so a symbolic
  * link, junction, hard link or non-file anywhere on the path fails closed.
- * Nothing here lists a directory. Writes are exclusive-create only, so an
- * existing destination is never overwritten. See RULES.md §Filesystem.
+ * Nothing here lists a directory. A write goes to a sibling temporary file
+ * that is renamed to its final name, and is refused when the final name is
+ * taken. See RULES.md §Filesystem.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import type { IFileCutoverFailure } from '@/services/persistence/cutover/files/fileCutoverTypes';
 
 import { FileCutoverFailureCode } from '@/services/persistence/cutover/files/fileCutoverTypes';
+import { fsyncDir } from '@/services/persistence/cutover/sqlite/sqliteCopyFiles';
 
 import { checkRelativePath, resolveUnderRoot } from './fileCutoverPaths';
 
@@ -173,10 +175,24 @@ export async function probeFile(
   }
 }
 
+/** Whether anything, a link included, already has this name. */
+async function nameTaken(target: string): Promise<boolean> {
+  try {
+    await fs.lstat(target);
+    return true;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return false;
+    throw error;
+  }
+}
+
 /**
  * Creates `relativePath` under `root` with exactly `bytes`. Parent
  * directories are created one segment at a time and must not be links.
- * The file is opened with `wx`, so an existing file is never replaced.
+ * The bytes are written and flushed under a temporary name beside the
+ * destination, then renamed, so the final name never holds part of a file.
+ * A destination that exists just before the rename is left as it is and
+ * reported as a conflict. A failed write removes its temporary file.
  */
 export async function writeNewFile(
   root: string,
@@ -211,17 +227,21 @@ export async function writeNewFile(
       };
     }
   }
+  const temporary = path.join(current, `${randomUUID()}.partial`);
   try {
-    await fs.writeFile(target, bytes, { flag: 'wx' });
-  } catch (error) {
-    if (errorCode(error) === 'EEXIST') {
+    await fs.writeFile(temporary, bytes, { flag: 'wx', flush: true });
+    // `rename` replaces an existing file, so look for one immediately before.
+    if (await nameTaken(target)) {
       return {
         code: FileCutoverFailureCode.DestinationConflict,
         path: relativePath,
         detail: 'destination appeared during copy',
       };
     }
-    throw error;
+    await fs.rename(temporary, target);
+  } finally {
+    await fs.rm(temporary, { force: true });
   }
+  await fsyncDir(current);
   return null;
 }

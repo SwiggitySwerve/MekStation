@@ -6,6 +6,7 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 import {
   canWeaponFireIndirectly,
   evaluateIndirectLosWeaponGate,
+  declaredWeaponIdsForTurn,
   evaluateInitialAttackLiveLegality,
   filterLiveLegalWeaponAttacks,
   indirectTrajectoryBlockedReason,
@@ -21,6 +22,7 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
 } from '@/utils/gameplay/hullDownRestrictions';
 import { formatLOSBlockedDetails } from '@/utils/gameplay/lineOfSight';
+import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import {
   representedWaterAttackInvalidState,
   weaponPassesRepresentedWaterAttackRules,
@@ -315,13 +317,23 @@ export function classifyInteractiveAttackWeapons({
         weapon,
       ),
   );
+  const proneFire = {
+    optionalRules: input.session.config.optionalRules,
+    declaredWeaponIds: [
+      ...declaredWeaponIdsForTurn(input.session, input.attackerId),
+      ...rangeAndArcWeaponAttacks.map(({ weaponId }) => weaponId),
+    ],
+    roster: input.weaponsByUnit.get(input.attackerId),
+  };
   const eligible = rangeAndArcWeaponAttacks.filter((weapon) => {
-    const details = indirectTrajectoryBlockedReason(
-      attackerUnit,
-      targetUnit,
-      weapon,
-      directLos?.hasLOS,
-    );
+    const details =
+      proneFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      indirectTrajectoryBlockedReason(
+        attackerUnit,
+        targetUnit,
+        weapon,
+        directLos?.hasLOS,
+      );
     if (details) {
       invalidTrajectory ??= { weaponId: weapon.weaponId, details };
       return false;

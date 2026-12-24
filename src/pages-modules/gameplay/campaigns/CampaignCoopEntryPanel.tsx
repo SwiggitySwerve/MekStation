@@ -465,8 +465,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         onClose={handleCloseJoinCoop}
         title="Join Co-op Campaign"
         hideCloseButton
-        // Longer than a laptop screen: Join stays in view, above the phone's bottom bar.
-        className="[&_.dialog-footer]:!bg-surface-base w-full max-w-md max-sm:!max-h-[calc(100dvh-10rem)] [&_.dialog-footer]:sticky [&_.dialog-footer]:bottom-0"
+        className="max-w-md"
         data-testid="join-coop-dialog"
         footer={
           <>

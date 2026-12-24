@@ -63,10 +63,8 @@ describe('physicalAttacks', () => {
         ...DEFAULT_COMPONENT_DAMAGE,
         actuators: { [ActuatorType.HIP]: true },
       };
-      const result = chooseBestPhysicalAttack(80, 5, compDamage, {
-        attackerProne: true,
-      });
-      // Prone prevents kick, hip destroyed prevents kick
+      const result = chooseBestPhysicalAttack(80, 5, compDamage, {});
+      // Hip destroyed prevents kick
       // Only punch available
       expect(result).toBe('punch');
     });

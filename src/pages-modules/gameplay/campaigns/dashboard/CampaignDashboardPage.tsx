@@ -23,6 +23,7 @@ import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { extractForceSnapshot } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import {
@@ -120,6 +121,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     rehydratedCampaignId,
   });
   const campaign = routeLoader.campaign as CampaignDashboardCampaign | null;
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
 
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
 
@@ -380,15 +382,17 @@ export default function CampaignDashboardPage(): React.ReactElement {
    * apart, and only the mode keeps a guest from asking for the GM's
    * grant list.
    */
-  const sharePanel = (
-    <CampaignSharePanelConnected
-      campaignId={campaign.id}
-      coopMode={campaign.coopSession?.mode}
-      matchId={getCoopMatchId(campaign.coopSession)}
-    >
-      {!campaign.coopSession && <CoopSessionControls />}
-    </CampaignSharePanelConnected>
-  );
+  // Only the browser that hosts a co-op campaign can list or revoke access.
+  const sharePanel =
+    campaign.coopSession && !hostsSession ? null : (
+      <CampaignSharePanelConnected
+        campaignId={campaign.id}
+        coopMode={campaign.coopSession?.mode}
+        matchId={getCoopMatchId(campaign.coopSession)}
+      >
+        {!campaign.coopSession && <CoopSessionControls />}
+      </CampaignSharePanelConnected>
+    );
 
   return (
     <PageLayout

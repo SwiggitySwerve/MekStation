@@ -171,7 +171,9 @@ export function BottomSheetTray({
           showStats={false}
         />
         {onBrowseEquipment && !isExpanded && (
-          <BrowseEquipmentButton onClick={onBrowseEquipment} />
+          <div className="mr-2 shrink-0">
+            <BrowseEquipmentButton onClick={onBrowseEquipment} />
+          </div>
         )}
       </div>
 

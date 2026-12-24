@@ -48,6 +48,26 @@ export function calculateInaccurateWeaponModifier(
 }
 
 /**
+ * A mis-repaired or mis-replaced weapon: +1 to-hit each
+ * (ComputeAbilityMods.java:91-98).
+ */
+export function calculateBadRepairModifiers(
+  weaponQuirks: readonly string[],
+): readonly IToHitModifierDetail[] {
+  return [
+    [WEAPON_QUIRK_IDS.MISREPAIRED, 'Misrepaired Weapon'] as const,
+    [WEAPON_QUIRK_IDS.MISREPLACED, 'Misreplaced Weapon'] as const,
+  ]
+    .filter(([id]) => weaponQuirks.includes(id))
+    .map(([, name]) => ({
+      name,
+      value: 1,
+      source: 'quirk',
+      description: `${name}: +1`,
+    }));
+}
+
+/**
  * Stable Weapon: -1 to running movement penalty.
  * Only applies when attacker is running.
  */

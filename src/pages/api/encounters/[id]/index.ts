@@ -8,6 +8,9 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
+
 import {
   initializeApiDatabase,
   rejectMissingQueryString,
@@ -15,9 +18,7 @@ import {
   sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
-import { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
 
 // =============================================================================
 // Response Types

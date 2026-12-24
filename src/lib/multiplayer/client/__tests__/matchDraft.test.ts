@@ -1,0 +1,70 @@
+const KEY = 'mekstation.multiplayer.matchDraft';
+
+/** A fresh copy of the module, as after a reload of the page. */
+function reload(): typeof import('../matchDraft') {
+  let copy: typeof import('../matchDraft') | undefined;
+  jest.isolateModules(() => {
+    copy = jest.requireActual('../matchDraft');
+  });
+  if (!copy) throw new Error('module did not load');
+  return copy;
+}
+
+describe('matchDraft', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('keeps the settings and the seats over a reload', () => {
+    const before = reload();
+    before.updateMatchDraft({
+      layout: '4v4',
+      mapRadius: 12,
+      seats: { 'bravo-4': { unitRef: 'locust-lct-1v' } },
+    });
+
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
+    expect(kept).toMatchObject({
+      layout: '4v4',
+      mapRadius: 12,
+      seats: { 'bravo-4': { unitRef: 'locust-lct-1v' } },
+    });
+    // The next page adds to what is stored, it does not start over.
+    reload().updateMatchDraft({ turnLimit: 9 });
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({
+      ...kept,
+      turnLimit: 9,
+    });
+  });
+
+  it.each(['not json', '{"layout":"ffa-4"}', '{"layout":"1v1"}'])(
+    'starts new when %s is stored',
+    (text) => {
+      sessionStorage.setItem(KEY, text);
+      reload().updateMatchDraft({ turnLimit: 9 });
+      expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toEqual({
+        layout: '1v1',
+        displayName: null,
+        mapRadius: 8,
+        turnLimit: 9,
+        optionalRules: [],
+        seats: {},
+      });
+    },
+  );
+
+  it('gives back the saved pilot of a seat the smaller size lacks', () => {
+    const draft = reload();
+    draft.updateMatchDraft({
+      layout: '2v2',
+      seats: {
+        'alpha-1': { savedPilotId: 'ann' },
+        'alpha-2': { savedPilotId: 'ray', unitRef: 'locust-lct-1v' },
+      },
+    });
+    draft.updateMatchDraft({ layout: '1v1' });
+    draft.updateMatchDraft({ layout: '2v2' });
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null').seats).toEqual({
+      'alpha-1': { savedPilotId: 'ann' },
+      'alpha-2': { unitRef: 'locust-lct-1v' },
+    });
+  });
+});

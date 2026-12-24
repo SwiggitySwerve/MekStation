@@ -71,6 +71,10 @@
         "src/stores/useUnitStore.ts",
         "packages/engine/src/types/construction/**",
         "packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotListedMounts.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotRecognition.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotRecovery.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotResolution.ts",
         "src/services/units/unitLoaderService/criticalSlot*.ts"
       ],
       "specs": [
@@ -151,6 +155,7 @@
         "e2e/campaign-organic-contract.spec.ts",
         "e2e/campaign-round-trip.spec.ts",
         "e2e/campaign-unit-market.spec.ts",
+        "e2e/campaign-bays-browser.spec.ts",
         "e2e/playtest-subsystem-contracts.spec.ts",
         "e2e/scenario-packs/maintenance-repairbay.parity.spec.ts"
       ],

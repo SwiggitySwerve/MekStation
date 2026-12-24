@@ -887,7 +887,7 @@ it('records unit quirks, not weapon quirks or source, in the combat snapshot', (
     JSON.parse(JSON.stringify(saved)),
   );
   expect(snapshot).not.toBeNull();
-  expect(snapshot?.quirks).toEqual(['imp_com']);
+  expect(snapshot).toHaveProperty('quirks', ['imp_com']);
   expect(snapshot).not.toHaveProperty('weaponQuirks');
   expect(snapshot).not.toHaveProperty('source');
 });

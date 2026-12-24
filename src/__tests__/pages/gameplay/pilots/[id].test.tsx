@@ -4,7 +4,7 @@
  * history sections before decomposition into smaller components.
  */
 
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import React from 'react';
 
 import { getEventStore } from '@/lib/events/EventStoreService';
@@ -171,32 +171,9 @@ jest.mock('@/components/common/SkeletonLoader', () => ({
   ),
 }));
 
-const MockPilotProgressionPanel = ({
-  pilot,
-}: {
-  pilot: IPilot;
-  onUpdate?: () => void;
-}) => (
-  <div data-testid="pilot-progression-panel">Progression for {pilot.name}</div>
-);
-
-jest.mock('@/components/pilots/PilotProgressionPanel', () => ({
-  PilotProgressionPanel: (props: { pilot: IPilot; onUpdate?: () => void }) =>
-    MockPilotProgressionPanel(props),
-}));
-
-jest.mock('@/components/pilots', () => {
-  const actual = jest.requireActual('@/components/pilots');
-  return {
-    ...actual,
-    PilotProgressionPanel: (props: { pilot: IPilot; onUpdate?: () => void }) =>
-      MockPilotProgressionPanel(props),
-  };
-});
-
 // Mock pilot timeline hook
 const mockUsePilotTimeline = {
-  allEvents: [],
+  allEvents: [] as { id: string }[],
   isLoading: false,
   error: null,
   filters: {},
@@ -387,14 +364,6 @@ describe('Pilot Detail Page', () => {
       expect(screen.getByText('4')).toBeInTheDocument();
       expect(screen.getByText('Piloting')).toBeInTheDocument();
     });
-
-    it('displays pilot rating', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      expect(screen.getByText('Pilot Rating:')).toBeInTheDocument();
-    });
   });
 
   describe('Wounds Section', () => {
@@ -549,9 +518,9 @@ describe('Pilot Detail Page', () => {
       });
 
       expect(screen.getByTestId('pilot-progression-panel')).toBeInTheDocument();
-      expect(
-        screen.getByText('Progression for Sarah Kerensky'),
-      ).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Upgrade' })).toHaveLength(
+        2,
+      );
     });
 
     it('displays progression panel for injured persistent pilots', async () => {
@@ -599,7 +568,7 @@ describe('Pilot Detail Page', () => {
 
       expect(screen.getAllByTestId('add-ability-btn')).toHaveLength(1);
       expect(screen.queryByText('Special Abilities')).not.toBeInTheDocument();
-      expect(screen.queryByText('Creation flow')).not.toBeInTheDocument();
+      expect(screen.queryByText('New Pilot')).not.toBeInTheDocument();
     });
 
     it('opens the editor in the creation flow after ?creating=1', async () => {
@@ -609,7 +578,7 @@ describe('Pilot Detail Page', () => {
         renderPage();
       });
 
-      expect(screen.getByText('Creation flow')).toBeInTheDocument();
+      expect(screen.getByText('New Pilot')).toBeInTheDocument();
     });
 
     it('lists the abilities of a pilot who can no longer advance', async () => {
@@ -653,9 +622,7 @@ describe('Pilot Detail Page', () => {
       });
 
       // Career tab content should appear
-      expect(
-        screen.getByText('Event timeline for Sarah Kerensky'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('No Events Yet')).toBeInTheDocument();
     });
 
     it('updates URL when switching tabs', async () => {
@@ -727,20 +694,6 @@ describe('Pilot Detail Page', () => {
       expect(screen.getByTestId('timeline-filters')).toBeInTheDocument();
       expect(screen.getByText('5 events')).toBeInTheDocument();
     });
-
-    it('shows pilot name in career header', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Career History'));
-      });
-
-      expect(
-        screen.getByText('Event timeline for Sarah Kerensky'),
-      ).toBeInTheDocument();
-    });
   });
 
   describe('Header Actions', () => {
@@ -796,8 +749,9 @@ describe('Pilot Detail Page', () => {
         fireEvent.click(screen.getByText('Delete'));
       });
 
-      const nameInModal = screen.getAllByText('Sarah Kerensky');
-      expect(nameInModal.length).toBeGreaterThanOrEqual(4);
+      expect(
+        within(screen.getByRole('dialog')).getByText('Sarah Kerensky'),
+      ).toBeInTheDocument();
     });
 
     it('closes modal on cancel', async () => {

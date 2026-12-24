@@ -18,6 +18,7 @@ import {
   screen,
   waitFor,
   act,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -270,9 +271,9 @@ describe('Pilot XP spend from campaign — integration', () => {
     // Open the side panel.
     fireEvent.click(screen.getByTestId('pilot-row-pilot-vault-1'));
 
-    // Pre-condition: gunnery 4 visible. The `4/5` badge is the most
-    // surgical anchor since the bare "4" appears in multiple places.
-    expect(screen.getByText('4/5')).toBeInTheDocument();
+    // Pre-condition: gunnery 4 visible in its own row.
+    const gunnery = () => screen.getByRole('listitem', { name: 'Gunnery' });
+    expect(within(gunnery()).getByText('4')).toBeInTheDocument();
     expect(screen.getAllByText('20')[0]).toBeInTheDocument();
 
     // Click the Gunnery row's Upgrade button. Multiple "Upgrade" buttons
@@ -283,10 +284,10 @@ describe('Pilot XP spend from campaign — integration', () => {
       fireEvent.click(upgradeButtons[0]);
     });
 
-    // After the POST + loadPilots refresh, the Progression tab's badge
+    // After the POST + loadPilots refresh, the Progression tab's row
     // updates to the new gunnery (3) and the XP card shows 8.
     await waitFor(() => {
-      expect(screen.getByText('3/5')).toBeInTheDocument();
+      expect(within(gunnery()).getByText('3')).toBeInTheDocument();
       expect(screen.getAllByText('8')[0]).toBeInTheDocument();
     });
   });

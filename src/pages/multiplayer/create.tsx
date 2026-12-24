@@ -1,0 +1,203 @@
+/**
+ * `/multiplayer/create`: the 'Mechs and pilots of the match described on the
+ * Multiplayer page, then Create Match opens its lobby. Without a sign-in, so
+ * also after a reload, it goes back there; the settings are kept.
+ */
+import { useRouter } from 'next/router';
+import { useEffect, useState } from 'react';
+
+import type { MatchDraftSeat } from '@/lib/multiplayer/client/matchDraft';
+import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
+import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
+
+import { isAvailableForAssignment } from '@/components/force/PilotSelector';
+import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
+import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
+import { MatchFacts } from '@/components/multiplayer/MatchFacts';
+import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
+import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
+import { teamSize } from '@/components/multiplayer/teamSize';
+import { Button, LoadingState, Notice } from '@/components/ui';
+import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
+import {
+  updateMatchDraft,
+  useMatchDraft,
+} from '@/lib/multiplayer/client/matchDraft';
+import {
+  buildMatchRoster,
+  buildRosterSeatRows,
+} from '@/lib/multiplayer/matchRoster';
+import { MatchPageHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
+import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { usePilotSelector } from '@/stores/usePilotStore';
+import { defaultSeats } from '@/types/multiplayer/Lobby';
+
+interface ICreateMatchResponse {
+  readonly matchId: string;
+  readonly roomCode?: string;
+  readonly meta: { readonly roomCode?: string; readonly matchId: string };
+}
+
+/** The seats side by side, each side in seat order. */
+function bySide(
+  rows: readonly IMatchRosterSeatRow[],
+): (readonly [IMatchRosterSeatRow, ...IMatchRosterSeatRow[]])[] {
+  const sides = new Map<
+    string,
+    [IMatchRosterSeatRow, ...IMatchRosterSeatRow[]]
+  >();
+  for (const row of rows) {
+    const side = sides.get(row.sideLabel);
+    if (side) side.push(row);
+    else sides.set(row.sideLabel, [row]);
+  }
+  return Array.from(sides.values());
+}
+
+export default function ChooseMechsPage(): React.ReactElement {
+  const router = useRouter();
+  const [session] = usePlayerSession();
+  const draft = useMatchDraft();
+  const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
+  const [editing, setEditing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pilots = usePilotSelector((state) => state.pilots);
+  const loadPilots = usePilotSelector((state) => state.loadPilots);
+  const pilotsError = usePilotSelector((state) => state.error);
+  const signedIn = session !== null;
+  useEffect(() => {
+    if (signedIn) void loadPilots();
+    else void router.replace('/multiplayer');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, loadPilots]);
+
+  if (!session) return <LoadingState message="Opening Multiplayer..." />;
+
+  const savedPilots = pilots
+    .filter(isAvailableForAssignment)
+    .sort(comparePilotsByGunnery);
+  // A pilot who is no longer offered leaves the seat with its typed one.
+  const inputs = Object.fromEntries(
+    Object.entries(seats).map(([slotId, { savedPilotId, ...typed }]) => [
+      slotId,
+      {
+        ...typed,
+        savedPilot: savedPilots.find((pilot) => pilot.id === savedPilotId),
+      },
+    ]),
+  );
+  const rows = buildRosterSeatRows(layout, inputs);
+  const edited = rows.find((row) => row.slotId === editing);
+
+  /** Changes these seats, keeping what else was set for them. */
+  const changeSeats = (
+    slotIds: readonly string[],
+    patch: MatchDraftSeat,
+  ): void =>
+    updateMatchDraft({
+      seats: {
+        ...seats,
+        ...Object.fromEntries(
+          slotIds.map((slotId) => [slotId, { ...seats[slotId], ...patch }]),
+        ),
+      },
+    });
+
+  /** Creates the match and opens its lobby; a refusal stays on this page. */
+  const create = async (): Promise<void> => {
+    setError(null);
+    setBusy(true);
+    try {
+      const config: IMatchConfig = {
+        mapRadius,
+        turnLimit,
+        fogOfWar: false,
+        ...(optionalRules.length > 0 ? { optionalRules } : {}),
+      };
+      const res = await fetch('/api/multiplayer/matches', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.wireToken}`,
+        },
+        body: JSON.stringify({
+          config,
+          layout,
+          displayName: draft.displayName ?? session.displayName,
+          unitBootstrap: buildMatchRoster(layout, inputs, mapRadius),
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        throw new Error(data.error ?? `HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as ICreateMatchResponse;
+      const code = data.roomCode ?? data.meta.roomCode;
+      if (!code) throw new Error("Server didn't return a room code");
+      await router.push(`/multiplayer/lobby/${encodeURIComponent(code)}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unknown error');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
+      <MatchPageHeader title="Choose 'Mechs" />
+      <div className="flex flex-1 flex-col gap-4">
+        <MatchFacts
+          facts={[
+            teamSize(defaultSeats(layout)),
+            `Map Radius ${mapRadius} Hexes`,
+            `${turnLimit} Turns`,
+            ...changedRuleLabels(optionalRules),
+          ]}
+        />
+        <div className="grid gap-4 md:grid-cols-2">
+          {bySide(rows).map((side) => (
+            <SideRoster
+              key={side[0].sideLabel}
+              rows={side}
+              onUnits={(slotIds, unitRef) => changeSeats(slotIds, { unitRef })}
+              onEditPilot={setEditing}
+            />
+          ))}
+        </div>
+        <Notice>{error}</Notice>
+        <MatchActionBar bare>
+          <Button
+            variant="primary"
+            className="flex-1 md:ml-auto md:flex-none"
+            disabled={busy}
+            onClick={() => void create()}
+          >
+            {busy ? 'Creating…' : 'Create Match'}
+          </Button>
+        </MatchActionBar>
+      </div>
+      {edited && (
+        <SeatPilotDialog
+          key={edited.slotId}
+          seat={seatName(edited)}
+          row={edited}
+          savedPilots={savedPilots}
+          taken={
+            new Set(
+              rows.flatMap(({ slotId, savedPilot }) =>
+                savedPilot && slotId !== edited.slotId ? [savedPilot.id] : [],
+              ),
+            )
+          }
+          pilotsError={pilotsError !== null}
+          onSave={(patch) => {
+            changeSeats([edited.slotId], patch);
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}

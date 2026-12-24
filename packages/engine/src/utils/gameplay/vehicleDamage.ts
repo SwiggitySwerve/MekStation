@@ -176,6 +176,8 @@ export interface IVehicleResolveDamageOptions {
   readonly physical?: boolean;
   /** An energy weapon's hit, which reflective armor halves. */
   readonly energy?: boolean;
+  /** An armor-piercing round, which hardened armor does not reduce. */
+  readonly armorPiercing?: boolean;
   /** The damage goes past the armor to the structure. */
   readonly internal?: boolean;
 }
@@ -216,6 +218,17 @@ export function motiveRollFor(
   );
 }
 
+/** What the hit is to the armor it strikes. */
+function vehicleHitKind({
+  physical,
+  energy,
+  armorPiercing,
+}: IVehicleResolveDamageOptions): ArmorHitKind | undefined {
+  if (physical) return 'physical';
+  if (armorPiercing) return 'armor-piercing';
+  return energy ? 'energy' : undefined;
+}
+
 /**
  * Apply damage to a vehicle's hit location: armor, then structure, then what
  * the location roll does to the motive system. A vehicle that loses any
@@ -235,7 +248,7 @@ export function vehicleResolveDamage(
     hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
     options.armorTypeByLocation?.[armorKey],
     options.internal,
-    options.physical ? 'physical' : options.energy ? 'energy' : undefined,
+    vehicleHitKind(options),
   );
   const motiveRoll =
     damage > 0 ? motiveRollFor(struck, hit, options) : undefined;

@@ -95,7 +95,7 @@ it('maps official UAC, RAC, LB-X, and MML catalog weapons into AI firing modes',
       ids: EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS.mml,
       kind: 'ammo-mode',
       defaultModeId: 'srm',
-      modeIds: ['srm', 'lrm'],
+      modeIds: ['srm', 'LRM'],
     },
   ] as const;
 
@@ -207,7 +207,7 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
       true,
     ),
   ).toMatchObject({
-    modeId: 'lrm',
+    modeId: 'LRM',
     effectiveDamage: 9,
     effectiveHeat: 5,
     effectiveShots: 1,

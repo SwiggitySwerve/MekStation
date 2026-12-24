@@ -1,11 +1,15 @@
 import React from 'react';
 
+import { Select } from '@/components/ui/Input';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { ManipulatorType } from '@/types/unit/PersonnelInterfaces';
 
-import { customizerStyles as cs } from '../styles';
+import { EditorCard, FieldGrid } from '../shared/EditorParts';
 
-const MANIPULATOR_OPTIONS = Object.values(ManipulatorType);
+const MANIPULATOR_OPTIONS = Object.values(ManipulatorType).map((type) => ({
+  value: type,
+  label: type,
+}));
 
 export function BattleArmorManipulatorSection({
   readOnly,
@@ -16,54 +20,27 @@ export function BattleArmorManipulatorSection({
   const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
   const setLeftManipulator = useBattleArmorStore((s) => s.setLeftManipulator);
   const setRightManipulator = useBattleArmorStore((s) => s.setRightManipulator);
-  const leftId = React.useId(),
-    rightId = React.useId();
+  const sides = [
+    ['Left Manipulator', leftManipulator, setLeftManipulator],
+    ['Right Manipulator', rightManipulator, setRightManipulator],
+  ] as const;
   return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Manipulators</h3>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label htmlFor={leftId} className={cs.text.label}>
-            Left Manipulator
-          </label>
-          <select
-            id={leftId}
-            value={leftManipulator}
+    <EditorCard title="Manipulators">
+      <FieldGrid>
+        {sides.map(([label, manipulator, setManipulator]) => (
+          <Select
+            key={label}
+            variant="compact"
+            label={label}
+            value={manipulator}
             onChange={(e) =>
-              !readOnly && setLeftManipulator(e.target.value as ManipulatorType)
+              !readOnly && setManipulator(e.target.value as ManipulatorType)
             }
             disabled={readOnly}
-            className={cs.select.full}
-          >
-            {MANIPULATOR_OPTIONS.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={rightId} className={cs.text.label}>
-            Right Manipulator
-          </label>
-          <select
-            id={rightId}
-            value={rightManipulator}
-            onChange={(e) =>
-              !readOnly &&
-              setRightManipulator(e.target.value as ManipulatorType)
-            }
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            {MANIPULATOR_OPTIONS.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-    </div>
+            options={MANIPULATOR_OPTIONS}
+          />
+        ))}
+      </FieldGrid>
+    </EditorCard>
   );
 }

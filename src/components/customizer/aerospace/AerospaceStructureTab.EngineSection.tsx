@@ -1,15 +1,6 @@
-/**
- * Aerospace Structure Tab — Engine & Movement Section
- *
- * Engine type (canonical + legacy), safe thrust, max thrust, engine rating,
- * and fuel. Fixed-wing support designs store integer points and display
- * the charge at the current support engine rating.
- *
- * Extracted from AerospaceStructureTab.tsx during section decomposition.
- */
+import React, { useId, useState } from 'react';
 
-import React, { useCallback, useId, useState } from 'react';
-
+import { Input, Select } from '@/components/ui/Input';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import {
@@ -19,6 +10,7 @@ import {
 import { fwsEditorFuelMetrics } from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
 import { isSmallSupportVehicle } from '@/utils/construction/vehicle/engine';
 
+import { DerivedValue, SetOnTab } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
 import {
@@ -30,8 +22,9 @@ interface EngineSectionProps {
   readOnly: boolean;
 }
 
+/** Fuel of a support design, edited as points or as mass. */
 function SupportFuelFields({ readOnly }: EngineSectionProps) {
-  const id = useId();
+  const rateId = useId();
   const small = useAerospaceStore((state) =>
     isSmallSupportVehicle(state.tonnage),
   );
@@ -48,53 +41,41 @@ function SupportFuelFields({ readOnly }: EngineSectionProps) {
   const disabled = readOnly || kgPerPoint === 0;
   const mass = tons === undefined ? '' : small ? Math.round(tons * 1000) : tons;
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2">
-      <div>
-        <label className={cs.text.label} htmlFor={id + '-points'}>
-          Fuel Points
-        </label>
-        <input
-          id={id + '-points'}
-          type="number"
-          min={0}
-          step={1}
-          disabled={disabled}
-          className={`${cs.input.full} mt-1`}
-          value={points}
-          onChange={(event) => {
-            setMassEdit(undefined);
-            setPoints(event.currentTarget.valueAsNumber);
-          }}
-          aria-describedby={id + '-rate'}
-        />
-      </div>
-      <div>
-        <label className={cs.text.label} htmlFor={id + '-mass'}>
-          Fuel Mass ({small ? 'kg' : 't'})
-        </label>
-        <input
-          id={id + '-mass'}
-          type="number"
-          min={0}
-          step={small ? kgPerPoint || 1 : 0.5}
-          disabled={disabled || kgPerPoint === undefined}
-          className={`${cs.input.full} mt-1`}
-          value={
-            disabled || kgPerPoint === undefined ? mass : (massEdit ?? mass)
-          }
-          onChange={(event) => {
-            const { value, valueAsNumber } = event.currentTarget;
-            if (event.currentTarget === document.activeElement)
-              setMassEdit(value);
-            setTons(small ? valueAsNumber / 1000 : valueAsNumber);
-          }}
-          onBlur={() => setMassEdit(undefined)}
-          aria-describedby={id + '-rate'}
-        />
-      </div>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <Input
+        variant="compact"
+        label="Fuel Points"
+        type="number"
+        min={0}
+        step={1}
+        disabled={disabled}
+        value={points}
+        onChange={(event) => {
+          setMassEdit(undefined);
+          setPoints(event.currentTarget.valueAsNumber);
+        }}
+        aria-describedby={rateId}
+      />
+      <Input
+        variant="compact"
+        label={`Fuel Mass (${small ? 'kg' : 't'})`}
+        type="number"
+        min={0}
+        step={small ? kgPerPoint || 1 : 0.5}
+        disabled={disabled || kgPerPoint === undefined}
+        value={disabled || kgPerPoint === undefined ? mass : (massEdit ?? mass)}
+        onChange={(event) => {
+          const { value, valueAsNumber } = event.currentTarget;
+          if (event.currentTarget === document.activeElement)
+            setMassEdit(value);
+          setTons(small ? valueAsNumber / 1000 : valueAsNumber);
+        }}
+        onBlur={() => setMassEdit(undefined)}
+        aria-describedby={rateId}
+      />
       <p
-        id={id + '-rate'}
-        className="text-text-theme-secondary col-span-2 text-xs"
+        id={rateId}
+        className="text-text-theme-secondary text-xs sm:col-span-2"
         aria-live="polite"
       >
         {kgPerPoint === undefined
@@ -110,7 +91,6 @@ function SupportFuelFields({ readOnly }: EngineSectionProps) {
 export function EngineSection({
   readOnly,
 }: EngineSectionProps): React.ReactElement {
-  const id = useId();
   const isSupport = useAerospaceStore((s) => s.isFixedWingSupport);
   // Only conventional fighters are limited to ICE or Fuel Cell
   // (thrustCalculations.ts LEGAL_ENGINES_BY_SUBTYPE).
@@ -132,146 +112,73 @@ export function EngineSection({
   const setAerospaceEngineType = useAerospaceStore(
     (s) => s.setAerospaceEngineType,
   );
-  const setSafeThrust = useAerospaceStore((s) => s.setSafeThrust);
   const setFuelTons = useAerospaceStore((s) => s.setFuelTons);
-
-  const handleAerospaceEngineTypeChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setAerospaceEngineType(e.target.value as AerospaceEngineType);
-    },
-    [setAerospaceEngineType],
-  );
-
-  const handleLegacyEngineTypeChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setEngineType(e.target.value as EngineType);
-    },
-    [setEngineType],
-  );
-
-  const handleThrustChange = useCallback(
-    (delta: number) => {
-      const newThrust = Math.max(1, Math.min(12, safeThrust + delta));
-      setSafeThrust(newThrust);
-    },
-    [safeThrust, setSafeThrust],
-  );
-
-  const handleFuelTonsChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const val = Number(e.target.value);
-      setFuelTons(val);
-    },
-    [setFuelTons],
-  );
 
   return (
     <section data-testid="aerospace-engine-section">
       <h3 className={cs.text.sectionTitle}>Engine & Movement</h3>
 
-      {/* Aerospace Engine Type (construction-canonical) */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Engine Type</label>
-        <select
+      <div className="space-y-4">
+        {/* Aerospace Engine Type (construction-canonical) */}
+        <Select
+          variant="compact"
+          label="Engine Type"
+          description={
+            isConventionalFighter
+              ? 'Conventional fighters: ICE or Fuel Cell only'
+              : undefined
+          }
           value={aerospaceEngineType}
-          onChange={handleAerospaceEngineTypeChange}
+          onChange={(event) =>
+            setAerospaceEngineType(event.target.value as AerospaceEngineType)
+          }
           disabled={readOnly}
-          className={`${cs.select.full} mt-1`}
           data-testid="aerospace-engine-type-select"
         >
           <SelectOptions options={AEROSPACE_ENGINE_TYPE_OPTIONS} />
-        </select>
-        {isConventionalFighter && (
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            Conventional fighters: ICE or Fuel Cell only
-          </p>
-        )}
-      </div>
+        </Select>
 
-      {/* Legacy Engine Type (for UI compatibility with existing toolchain) */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Engine Profile (Legacy)</label>
-        <select
+        {/* Legacy Engine Type (for UI compatibility with existing toolchain) */}
+        <Select
+          variant="compact"
+          label="Engine Profile (Legacy)"
           value={engineType}
-          onChange={handleLegacyEngineTypeChange}
+          onChange={(event) => setEngineType(event.target.value as EngineType)}
           disabled={readOnly}
-          className={`${cs.select.full} mt-1`}
           data-testid="aerospace-legacy-engine-select"
         >
           <SelectOptions options={LEGACY_ENGINE_TYPE_OPTIONS} />
-        </select>
-      </div>
+        </Select>
 
-      {/* Safe Thrust */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Safe Thrust</label>
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            onClick={() => handleThrustChange(-1)}
-            disabled={readOnly || safeThrust <= 1}
-            className={cs.button.stepperLeft}
-            data-testid="aerospace-thrust-decrease"
-          >
-            -
-          </button>
-          <input
-            type="number"
-            value={safeThrust}
-            readOnly
-            className={`${cs.input.number} w-16`}
-            data-testid="aerospace-safe-thrust-input"
-          />
-          <button
-            onClick={() => handleThrustChange(1)}
-            disabled={readOnly || safeThrust >= 12}
-            className={cs.button.stepperRight}
-            data-testid="aerospace-thrust-increase"
-          >
-            +
-          </button>
-          <span
-            className={cs.text.secondary}
-            data-testid="aerospace-max-thrust"
-          >
-            (Max: {maxThrust})
-          </span>
-        </div>
-      </div>
-
-      {/* Engine Rating (calculated) */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Engine Rating</label>
-        <div
-          className={`${cs.input.full} bg-surface-base mt-1 cursor-not-allowed`}
+        <DerivedValue
+          label="Safe / Max Thrust"
+          note={<SetOnTab tab="Velocity" />}
+          data-testid="aerospace-structure-thrust"
         >
-          {engineRating}
-        </div>
-      </div>
+          {safeThrust} / {maxThrust}
+        </DerivedValue>
 
-      {isSupport ? (
-        <SupportFuelFields readOnly={readOnly} />
-      ) : (
-        <div className="mb-4">
-          <label className={cs.text.label} htmlFor={id}>
-            Fuel Tonnage
-          </label>
-          <input
-            id={id}
+        <DerivedValue label="Engine Rating">{engineRating}</DerivedValue>
+
+        {isSupport ? (
+          <SupportFuelFields readOnly={readOnly} />
+        ) : (
+          <Input
+            variant="compact"
+            label="Fuel Tonnage"
+            suffix="t"
+            description={`${fuelPoints} fuel points (${aerospaceEngineType})`}
             type="number"
             value={fuelTons}
-            onChange={handleFuelTonsChange}
+            onChange={(event) => setFuelTons(Number(event.target.value))}
             min={0}
             max={tonnage}
             step={0.5}
             disabled={readOnly}
-            className={`${cs.input.full} mt-1`}
             data-testid="aerospace-fuel-tons-input"
           />
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            {fuelPoints} fuel points ({aerospaceEngineType})
-          </p>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

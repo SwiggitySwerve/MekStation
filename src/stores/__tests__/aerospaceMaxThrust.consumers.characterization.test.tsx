@@ -108,7 +108,7 @@ function renderStatusBar(safeThrust: number, maxThrust: number) {
   } as unknown as AerospaceStore;
   mockUseAerospaceStore.mockImplementation(((selector: unknown) =>
     (selector as (s: AerospaceStore) => unknown)(state)) as never);
-  return render(<AerospaceStatusBar compact />);
+  return render(<AerospaceStatusBar />);
 }
 
 describe('aerospace max thrust consumers', () => {
@@ -197,7 +197,9 @@ describe('aerospace max thrust consumers', () => {
     'status bar shows safe thrust %s with max %s',
     (safe, max) => {
       renderStatusBar(safe, max);
-      expect(screen.getByText(`${safe}/${max} Thrust`)).toBeInTheDocument();
+      expect(screen.getByText('Thrust').nextElementSibling?.textContent).toBe(
+        `${safe}/${max}`,
+      );
     },
   );
 

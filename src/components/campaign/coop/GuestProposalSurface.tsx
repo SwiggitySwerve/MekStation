@@ -30,6 +30,7 @@ import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, Notice } from '@/components/ui';
+import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 
 import type { IGuestProposalsApi } from './useGuestProposals';
 
@@ -244,7 +245,7 @@ export function GuestProposalSurface({
             data-testid="guest-command-authority-path"
             className="text-text-theme-secondary w-full"
           >
-            {authorityProjection.commandPath}
+            {COMMAND_PATH_LABELS[authorityProjection.commandPath]}
           </p>
           {authorityProjection.publicResultOnly && (
             <Badge

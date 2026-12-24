@@ -145,31 +145,34 @@ export function BattleTopControls({
   const trigger = battlePanelTrigger(panel, show);
   return (
     <div className={styles.row}>
-      <button
-        type="button"
-        data-testid="compact-status"
-        data-map-fit-inset
-        {...trigger('roster')}
-        className={styles.status}
-        data-minimap-avoid
-        title={instruction}
-        aria-describedby={descriptionId}
-      >
-        <span>
-          <small data-testid="turn-number">Round {state.turn}</small>{' '}
-          <strong data-testid="phase-name" title={instruction}>
-            {stage}
-          </strong>{' '}
-          <small data-testid="battle-goal" title={goal.detail}>
-            {goal.label}
-          </small>
-          <span className="sr-only"> Turn order</span>
-        </span>
-        <AppIcon
-          name={panel === 'roster' ? 'chevron-up' : 'chevron-down'}
-          size="inline"
-        />
-      </button>
+      {/* Round and phase head every battle; there is no page above them. */}
+      <h1 className={styles.heading}>
+        <button
+          type="button"
+          data-testid="compact-status"
+          data-map-fit-inset
+          {...trigger('roster')}
+          className={styles.status}
+          data-minimap-avoid
+          title={instruction}
+          aria-describedby={descriptionId}
+        >
+          <span>
+            <small data-testid="turn-number">Round {state.turn}</small>{' '}
+            <strong data-testid="phase-name" title={instruction}>
+              {stage}
+            </strong>{' '}
+            <small data-testid="battle-goal" title={goal.detail}>
+              {goal.label}
+            </small>
+            <span className="sr-only"> Turn order</span>
+          </span>
+          <AppIcon
+            name={panel === 'roster' ? 'chevron-up' : 'chevron-down'}
+            size="inline"
+          />
+        </button>
+      </h1>
       <PendingUnits view={view} />
       <span id={descriptionId} hidden>
         {view.phaseAdvanceControl?.disabledReason || instruction}

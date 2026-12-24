@@ -160,7 +160,8 @@ describe('the host players list', () => {
     expect(within(rowOf('You')).queryByRole('button')).toBeNull();
     expect(rowOf('Sam')).toHaveTextContent('Connected');
     expect(rowOf('Sam')).not.toHaveTextContent('Not Connected');
-    expect(rowOf('Player pid_unna')).toHaveTextContent('Not Connected');
+    // Sam joined first, so the player with no name is the second guest.
+    expect(rowOf('Guest 2')).toHaveTextContent('Not Connected');
     expect(
       screen.getAllByRole('button', { name: 'Remove Player' }),
     ).toHaveLength(2);

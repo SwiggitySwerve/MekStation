@@ -17,11 +17,17 @@
  * @module lib/campaign/refit/refitPipeline
  */
 
+import type { IAdaptedUnit } from '@/engine/types';
+import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
+import { partOrderRefusal } from '../acquisition/orderableParts';
+import { partIdFor } from '../partIdentity';
+import { countParts } from '../partsInventory';
 import { estimateRefit } from './refitEstimator';
 
 // =============================================================================
@@ -73,6 +79,55 @@ export function getConflictingRefitUnitIds(
 /** Closes the order only; `campaignRefitActions.ts` returns its price. */
 export function cancelRefitOrder(order: IRefitOrder): IRefitOrder {
   return isOpenRefitOrder(order) ? { ...order, status: 'cancelled' } : order;
+}
+
+// =============================================================================
+// Parts To Buy
+// =============================================================================
+
+type SlottedDesign = Pick<IAdaptedUnit, 'criticalSlotManifest'>;
+
+/** How many of each part a design mounts, counted from the slots they fill. */
+function mountedParts({
+  criticalSlotManifest,
+}: SlottedDesign): ReadonlyMap<string, number> {
+  const slots = new Map<string, number>();
+  for (const { componentName } of Object.values(
+    criticalSlotManifest ?? {},
+  ).flat()) {
+    const partId = partIdFor(componentName);
+    slots.set(partId, (slots.get(partId) ?? 0) + 1);
+  }
+  return new Map(
+    Array.from(slots, ([partId, filled]) => [
+      partId,
+      Math.ceil(filled / (getEquipmentEntry(partId)?.criticalSlots || 1)),
+    ]),
+  );
+}
+
+/**
+ * Why a refit cannot be ordered: it mounts more of a part than the unit has
+ * now, stores do not hold the difference, and the campaign may not order that
+ * part. Follows MekHQ e7adc2c6f RefitPurchaseCheck.java:102-113. Only parts in
+ * critical slots are seen: not armor, the engine or the heat sinks inside it.
+ */
+export function refitPartsRefusal(
+  campaign: Parameters<typeof partOrderRefusal>[0] & {
+    readonly partsInventory?: IPartsInventory;
+  },
+  before: SlottedDesign,
+  after: SlottedDesign,
+): string | undefined {
+  const fitted = mountedParts(before);
+  const stored = countParts(campaign.partsInventory);
+  const refusals = Array.from(mountedParts(after)).flatMap(([partId, count]) =>
+    count - (fitted.get(partId) ?? 0) > (stored.get(partId) ?? 0)
+      ? (partOrderRefusal(campaign, partId) ?? [])
+      : [],
+  );
+  if (refusals.length === 0) return undefined;
+  return `This refit needs parts the campaign cannot buy. ${refusals.join(' ')}`;
 }
 
 // =============================================================================

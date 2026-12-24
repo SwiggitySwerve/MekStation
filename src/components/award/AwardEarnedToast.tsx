@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui';
 import {
   IAward,
   AwardRarity,
@@ -131,14 +131,13 @@ export function AwardEarnedToast({
             </div>
 
             {/* Close Button */}
-            <button
-              type="button"
-              aria-label={`Dismiss ${award.name} for ${pilotName}`}
+            <IconButton
+              icon="close"
+              iconSize="inline"
+              label={`Dismiss ${award.name} for ${pilotName}`}
               onClick={handleDismiss}
-              className="text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full transition-colors"
-            >
-              <AppIcon name="close" size="inline" />
-            </button>
+              className="-mt-2 -mr-2"
+            />
           </div>
 
           {/* Description: left out on phones, where three cards would fill the screen. */}

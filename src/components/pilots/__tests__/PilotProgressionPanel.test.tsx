@@ -54,6 +54,11 @@ it('does not repeat the abilities editor', () => {
 it('says how much XP each upgrade is short of', () => {
   renderPanel(35);
 
-  expect(screen.getByRole('button', { name: 'Need 165 XP' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Need 40 XP' })).toBeDisabled();
+  const [gunnery, piloting] = screen.getAllByRole('button', {
+    name: 'Upgrade',
+  });
+  expect(gunnery).toBeDisabled();
+  expect(gunnery).toHaveAccessibleDescription(/Need 165 more XP/);
+  expect(piloting).toBeDisabled();
+  expect(piloting).toHaveAccessibleDescription(/Need 40 more XP/);
 });

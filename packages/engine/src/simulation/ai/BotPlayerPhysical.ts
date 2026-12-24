@@ -17,6 +17,7 @@ const LIMBS: Partial<
 > = {
   kick: ['rightLeg', 'leftLeg'],
   punch: ['rightArm', 'leftArm'],
+  'brush-off': ['rightArm', 'leftArm'],
   ...Object.fromEntries(
     SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES.map((attackType) => [
       attackType,
@@ -47,6 +48,10 @@ export function openAttacks(
       ? [{ attackType, twoHandedZweihander: true }]
       : []),
     { attackType },
+    // The other arm, when the target or the right arm rules that one out.
+    ...(attackType === 'punch'
+      ? [{ attackType, limb: 'leftArm' as const }]
+      : []),
   ];
   if (attackTypes) return attackTypes.flatMap(swings);
 

@@ -53,6 +53,6 @@ export function readCampaignBattleRecord(
   )
     throw new Error('Invalid campaign battle sequence');
   const session = hydrateGameSessionFromEvents(id, events);
-  const diceState = recoverBattleDice(session).snapshot();
+  const diceState = recoverBattleDice(session, commands).snapshot();
   return { session, deployment, commands, diceState };
 }

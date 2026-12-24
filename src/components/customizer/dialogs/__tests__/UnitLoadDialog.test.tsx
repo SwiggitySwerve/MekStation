@@ -140,7 +140,9 @@ describe('UnitLoadDialog', () => {
       const standIn = (group: number) =>
         table.querySelector(`tr[data-row-group="${group}"]`);
 
-      expect(screen.getByText('1,001 units found')).toBeInTheDocument();
+      expect(
+        screen.getByText('1,001 units found. Select one to load.'),
+      ).toBeInTheDocument();
       expect(table).toHaveAttribute('aria-rowcount', '1002');
       // The first hundred and the last group, which holds one unit.
       expect(built()).toHaveLength(101);
@@ -157,7 +159,9 @@ describe('UnitLoadDialog', () => {
       // Every unit stays findable whether or not its row was built.
       await userEvent.type(screen.getByRole('textbox'), 'V0777');
       expect(built()).toHaveLength(1);
-      expect(screen.getByText('1 unit found')).toBeInTheDocument();
+      expect(
+        screen.getByText('1 unit found. Select one to load.'),
+      ).toBeInTheDocument();
     } finally {
       bounds.mockRestore();
       globalThis.IntersectionObserver = realObserver;
@@ -236,31 +240,30 @@ describe('UnitLoadDialog', () => {
     expect(
       screen.getByRole('button', { name: 'New Blank Unit' }),
     ).toHaveAccessibleDescription(explanation.textContent ?? '');
+    const hint = await screen.findByText('2 units found. Select one to load.');
     const load = screen.getByRole('button', { name: 'Load Unit' });
     expect(load).toBeDisabled();
     expect(load).toHaveClass(
       'border',
-      // Shared disabled style: solid default outline (never dashed), no fill,
-      // slightly dimmed text.
-      'disabled:!border-solid',
-      'disabled:!border-border-theme',
-      'disabled:!bg-transparent',
-      'disabled:!text-text-theme-secondary/60',
-      'disabled:!opacity-100',
-      'disabled:!cursor-not-allowed',
+      // A filled button that is off keeps its shape, with the fill dimmed.
+      'disabled:bg-accent/25',
+      'disabled:text-text-theme-primary/70',
+      'disabled:opacity-100',
+      'disabled:cursor-not-allowed',
     );
-    expect(load).not.toHaveClass('disabled:!border-dashed');
-    expect(load).toHaveAccessibleDescription('Select a unit to load');
-    // The reason sits right beside the disabled button, after Cancel; on
-    // phones the stacked footer keeps that order, so it reads directly above
-    // the button at 13px.
-    const reason = screen.getByText('Select a unit to load');
-    expect(reason.nextElementSibling).toBe(load);
-    expect(reason).not.toHaveClass('order-last');
-    expect(reason).toHaveClass('text-[13px]');
+    expect(load).not.toHaveClass('disabled:border-dashed');
+    expect(load).toHaveAccessibleDescription(
+      '2 units found. Select one to load.',
+    );
+    // The reason is one line with the count, ahead of the buttons.
+    expect(
+      hint.compareDocumentPosition(load) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(hint).not.toHaveClass('order-last');
+    expect(hint).toHaveClass('text-sm');
     await userEvent.click(await screen.findByText('AS7-D'));
     expect(load).toBeEnabled();
-    expect(screen.queryByText('Select a unit to load')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Select one to load/)).not.toBeInTheDocument();
   });
 
   it('puts New Blank Unit and the settings step side by side, each with its own caption under it', () => {
@@ -293,10 +296,14 @@ describe('UnitLoadDialog', () => {
     expect(settings).toHaveAccessibleDescription(
       'Pick type, tonnage and tech.',
     );
-    expect(blank.className).toContain('h-11');
-    expect(settings.className).toContain('h-11');
-    expect(blank.className).toContain('dialog-btn-primary');
-    expect(settings.className).not.toContain('dialog-btn-primary');
+    expect(blank.className).toContain('min-h-[44px]');
+    expect(settings.className).toContain('min-h-[44px]');
+    // Load Unit is the dialog's one primary button.
+    expect(blank).not.toHaveClass('bg-accent');
+    expect(settings).not.toHaveClass('bg-accent');
+    expect(screen.getByRole('button', { name: 'Load Unit' })).toHaveClass(
+      'bg-accent',
+    );
   });
 
   it('marks the selected catalog row with a tint, accent bar and check', async () => {

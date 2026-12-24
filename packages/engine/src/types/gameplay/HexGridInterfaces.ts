@@ -256,6 +256,8 @@ export interface IHexGrid {
   readonly hexes: Map<string, IHex>;
   /** Live projected blockers for forced movement. Never stored in a battle log. */
   readonly displacementOccupants?: ReadonlyMap<string, readonly string[]>;
+  /** Live hexes under landed DropShips, for forced movement. Never stored. */
+  readonly groundedDropShipHexes?: ReadonlySet<string>;
   /** Derived for one mover. Never stored in terrain, events or saved sessions. */
   readonly movementOccupancy?: {
     readonly unitId: string;
@@ -320,14 +322,41 @@ export interface IMovementValidation {
   readonly heatGenerated: number;
 }
 
+/** What a platoon's motion and beast change about its movement. */
+export interface IInfantryMovementTraits {
+  /** Moves on legs (MegaMek's INF_LEG), on foot or on a beast. */
+  readonly legs?: true;
+  /** Pilot abilities that each add 1 walking MP to this platoon. */
+  readonly abilityMP?: readonly string[];
+  /** Field artillery holds the walking MP to this, abilities included. */
+  readonly maxWalkMP?: number;
+  /** A beast's own limits. */
+  readonly mount?: {
+    /** MP a building hex costs on top. */
+    readonly buildingMP: number;
+    /** Deepest water the beast enters. */
+    readonly maxWaterDepth: number;
+  };
+}
+
 /**
  * Movement capabilities for a unit.
  */
 export interface IMovementCapability {
   /** Set while a backward move is planned (see `backwardMove.ts`). */
   readonly backward?: true;
+  /** That backward move may go up or down one level (an optional rule). */
+  readonly backwardLevels?: true;
+  /** The unit may back away at a run (the Power Reverse quirk). */
+  readonly powerReverse?: true;
+  /** No run, sprint or jump, whatever the distance (a unit dumping ammunition). */
+  readonly walkOnly?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
+  /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
+  readonly conditionsMPLost?: number;
+  /** The battle's air, where not standard: a partial wing lifts less. */
+  readonly atmosphere?: 'thin' | 'trace' | 'vacuum';
   /** Walking MP */
   readonly walkMP: number;
   /**
@@ -366,6 +395,7 @@ export interface IMovementCapability {
   /** Source-backed dynamic height profile for conversion or mounted infantry state. */
   readonly unitHeightProfile?: MovementUnitHeightProfile;
   /** Optional equipment that modifies water movement legality and MP costs. */
+  readonly infantryTraits?: IInfantryMovementTraits;
   readonly waterCapability?: IMovementWaterCapability;
   /** Optional stand-up rules that affect prone movement projection. */
   readonly standUpCapability?: IMovementStandUpCapability;
@@ -387,6 +417,8 @@ export interface IMovementCapability {
   readonly shieldsApplied?: boolean;
   /** Walking MP leg damage has already taken off `walkMP`. */
   readonly legDamageWalkMP?: number;
+  /** A lost leg bars running (and, with no running MP left over, a Run order). */
+  readonly runBarred?: true;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
 }

@@ -9,14 +9,28 @@ import {
   PilotCareerTab,
   PilotOverviewTab,
   PilotDetailSkeleton,
+  PilotStatusBadge,
 } from '@/components/pilots';
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout, PageError, Button, ConfirmDialog } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  PageError,
+  PageLayout,
+  TabPanel,
+  Tabs,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { usePilotSelector, usePilotById } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot';
 
 type PilotTab = 'overview' | 'career';
+
+const PILOT_TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'career', label: 'Career History' },
+] as const;
 
 export default function PilotDetailPage(): React.ReactElement {
   const router = useRouter();
@@ -138,28 +152,16 @@ export default function PilotDetailPage(): React.ReactElement {
       backLink="/gameplay/pilots"
       backLabel="Back to Roster"
       headerContent={
-        <div className="flex items-center gap-3">
-          {pilot.type === PilotType.Persistent &&
-            (pilot.awards?.length ?? 0) > 0 && (
-              <AwardRibbon
-                pilotId={pilot.id}
-                size="md"
-                onAwardClick={setSelectedAward}
-              />
-            )}
+        <div className="flex gap-2">
           <Button
-            variant="secondary"
-            size="sm"
             onClick={() => setIsEditModalOpen(true)}
             leftIcon={<AppIcon name="edit" size="inline" />}
           >
             Edit
           </Button>
           <Button
-            variant="ghost"
-            size="sm"
+            variant="danger"
             onClick={() => setIsDeleteModalOpen(true)}
-            className="text-red-400 hover:bg-red-900/20 hover:text-red-300"
             leftIcon={<AppIcon name="trash" size="inline" />}
           >
             Delete
@@ -167,46 +169,49 @@ export default function PilotDetailPage(): React.ReactElement {
         </div>
       }
     >
-      {/* Tab Navigation */}
-      <div className="border-border-theme-subtle mb-6 flex items-center gap-1 border-b">
-        <button
-          onClick={() => handleTabChange('overview')}
-          className={`relative px-4 py-2.5 text-sm font-medium transition-colors ${
-            activeTab === 'overview'
-              ? 'text-accent'
-              : 'text-text-theme-secondary hover:text-text-theme-primary'
-          }`}
+      <div className="-mt-3 mb-4 flex flex-wrap items-center gap-2">
+        <PilotStatusBadge status={pilot.status} />
+        <Badge
+          variant={pilot.type === PilotType.Persistent ? 'emerald' : 'amber'}
         >
-          Overview
-          {activeTab === 'overview' && (
-            <span className="bg-accent absolute right-0 bottom-0 left-0 h-0.5" />
+          {pilot.type === PilotType.Persistent ? 'Persistent' : 'Statblock'}
+        </Badge>
+        {pilot.affiliation && (
+          <span className="text-text-theme-secondary text-sm">
+            {pilot.affiliation}
+          </span>
+        )}
+        {pilot.type === PilotType.Persistent &&
+          (pilot.awards?.length ?? 0) > 0 && (
+            <AwardRibbon
+              pilotId={pilot.id}
+              size="md"
+              onAwardClick={setSelectedAward}
+            />
           )}
-        </button>
-        <button
-          onClick={() => handleTabChange('career')}
-          className={`relative px-4 py-2.5 text-sm font-medium transition-colors ${
-            activeTab === 'career'
-              ? 'text-accent'
-              : 'text-text-theme-secondary hover:text-text-theme-primary'
-          }`}
-        >
-          Career History
-          {activeTab === 'career' && (
-            <span className="bg-accent absolute right-0 bottom-0 left-0 h-0.5" />
-          )}
-        </button>
       </div>
 
-      {activeTab === 'overview' ? (
-        <PilotOverviewTab
-          pilot={pilot}
-          pilotId={pilotId!}
-          onUpdate={() => loadPilots()}
-          isCreationFlow={creating === '1'}
-        />
-      ) : (
-        <PilotCareerTab pilotId={pilotId!} pilotName={pilot.name} />
-      )}
+      <Tabs
+        idBase="pilot"
+        label="Pilot"
+        tabs={PILOT_TABS}
+        active={activeTab}
+        onChange={handleTabChange}
+        className="mb-6"
+      />
+
+      <TabPanel idBase="pilot" active={activeTab}>
+        {activeTab === 'overview' ? (
+          <PilotOverviewTab
+            pilot={pilot}
+            pilotId={pilotId!}
+            onUpdate={() => loadPilots()}
+            isCreationFlow={creating === '1'}
+          />
+        ) : (
+          <PilotCareerTab pilotId={pilotId!} />
+        )}
+      </TabPanel>
 
       <ConfirmDialog
         isOpen={isDeleteModalOpen}

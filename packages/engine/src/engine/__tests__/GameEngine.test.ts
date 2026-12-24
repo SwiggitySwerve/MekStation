@@ -29,7 +29,6 @@ import {
   type IPSRTriggeredPayload,
   type IGameEndedPayload,
   type IMovementDeclaredPayload,
-  type IUnitStoodPayload,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -587,28 +586,45 @@ describe('GameEngine', () => {
             type === GameEventType.AttackDeclared ||
             type === GameEventType.PhysicalAttackDeclared,
         );
-        // Both battles shoot, kick, and knock a 'Mech down that stands up again
-        // as the first part of its move.
+        // Both battles shoot, kick, and knock a 'Mech down that tries to stand
+        // as the first part of its move. Seed 42's never makes the roll.
         expect(new Set(declarations.map(({ type }) => type)).size).toBe(2);
-        const stood = events.findIndex(
-          (event) => event.type === GameEventType.UnitStood,
-        );
-        const { unitId } = events[stood].payload as IUnitStoodPayload;
-        expect(events.slice(0, stood)).toContainEqual(
-          expect.objectContaining({
-            type: GameEventType.UnitFell,
-            actorId: unitId,
-          }),
-        );
-        expect(events[stood + 1]).toMatchObject({
-          type: GameEventType.MovementDeclared,
-          turn: events[stood].turn,
-          payload: { unitId, standUpSucceeded: true },
+        const attempts = events.flatMap(({ type, turn, payload }, index) => {
+          const move = payload as IMovementDeclaredPayload;
+          return type === GameEventType.MovementDeclared && move.standUpAttempt
+            ? [{ index, turn, move }]
+            : [];
         });
-        // Standing up alone costs two.
-        expect(
-          (events[stood + 1].payload as IMovementDeclaredPayload).mpUsed,
-        ).toBeGreaterThanOrEqual(2);
+        expect(attempts.length).toBeGreaterThan(0);
+        for (const { index, turn, move } of attempts) {
+          const { unitId } = move;
+          expect(events.slice(0, index)).toContainEqual(
+            expect.objectContaining({
+              type: GameEventType.UnitFell,
+              actorId: unitId,
+            }),
+          );
+          if (move.standUpSucceeded) {
+            expect(events[index - 1]).toMatchObject({
+              type: GameEventType.UnitStood,
+              turn,
+              payload: { unitId },
+            });
+            // Standing up alone costs two.
+            expect(move.mpUsed).toBeGreaterThanOrEqual(2);
+          } else {
+            // A failed roll is a fall before any hex is entered.
+            expect(move.hexesMoved).toBe(0);
+            expect(
+              events
+                .slice(index + 1)
+                .find(({ type }) => type === GameEventType.UnitFell),
+            ).toMatchObject({
+              actorId: unitId,
+              payload: { reasonCode: 'standing_up' },
+            });
+          }
+        }
         const strippedEvents = JSON.parse(
           JSON.stringify(events),
         ) as typeof events;
@@ -626,7 +642,7 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '54a22897802c538234389c9b8a314fc3d1e85ab63e5b6d4608f1e437552e10ba'
+            ? 'cb66bb42c449f82a9642062f4957d9240a15b6b7b361f544a3b4da6579f241f6'
             : '11356d95ca4e1ed6d9dcf216e305f8b3f24b041b26dc318af43561d0fd0a9e5d',
         );
         const actual = {
@@ -649,20 +665,23 @@ describe('GameEngine', () => {
         // Both again for combat round 7: a hit that passes inward counts once
         // towards the 20-point roll, the computer player may walk backwards,
         // and it aims at an unconscious pilot's 'Mech (TWRulesTarget.java:78-86).
+        // Seed 42 on 2026-12-24: a kick reaches the front leg's arc only, a prone
+        // 'Mech does not punch and fires only with both arms, and the computer aims
+        // at the weakest location of an immobile 'Mech.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 44,
+              declarations: 56,
               events:
-                '51a690273c120cae76b1d615ef11d340f2e8afb403eca2005f3cb0a31c06d35d',
+                '86c33123009b4fafcfbbe3469f578bfd81621c1dc6c3933e7f659c4b2872ec61',
               outcome: {
-                winner: 'player',
-                reason: 'destruction',
-                turns: 15,
+                winner: 'draw',
+                reason: 'turn_limit',
+                turns: 20,
               },
               units:
-                '3bd1184a4182e938c5ae215a2ca122233ee03118d6cd5bbdbb47aea0e2173e3a',
+                '83673b1ee7844741af8dcc7c5c9efb6dac9938f57bdc428ef9ed1da6316e8276',
             },
             '111': {
               seed: 111,

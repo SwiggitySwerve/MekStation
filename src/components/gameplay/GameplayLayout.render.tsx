@@ -44,6 +44,7 @@ import type {
 } from './TacticalActionDock';
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
+import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
@@ -239,7 +240,7 @@ export function GameplayLayoutView(
       ? (session.units.find((unit) => unit.id === id) ?? null)
       : null;
     const contact = id ? fogContactFor(id) : null;
-    return (
+    const sheet = (
       <RecordSheetBody
         selectedUnitId={id}
         selectedUnit={
@@ -259,7 +260,22 @@ export function GameplayLayoutView(
         {...supplemental}
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
+        roster={session.units}
       />
+    );
+    return (
+      <>
+        {id && !contact && !view.serverBattle?.commandedBy?.(id) && (
+          <C3NetworkOrder
+            session={session}
+            unitId={id}
+            playerSide={playerSide}
+            disabled={commandGate?.available === false}
+            onAction={onAction}
+          />
+        )}
+        {sheet}
+      </>
     );
   };
   const recordSheetBody = sheetFor(selectedUnitId);

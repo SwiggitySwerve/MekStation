@@ -1,0 +1,103 @@
+/**
+ * The match a player is setting up, over the two pages of Create Match. It
+ * lives in this browser tab, so Back and a reload keep it.
+ */
+import { useSyncExternalStore } from 'react';
+import { z } from 'zod';
+
+import type { TeamLayout } from '@/types/multiplayer/Lobby';
+
+import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+
+const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
+
+const seatSchema = z
+  .object({
+    unitRef: z.string(),
+    pilotName: z.string(),
+    gunnery: z.number(),
+    piloting: z.number(),
+    savedPilotId: z.string(),
+  })
+  .partial();
+
+const draftSchema = z.object({
+  layout: z.enum(HOSTED_LAYOUTS) satisfies z.ZodType<TeamLayout>,
+  /** Null until the player types one; then the signed-in name does not count. */
+  displayName: z.string().nullable(),
+  mapRadius: z.number(),
+  turnLimit: z.number(),
+  optionalRules: z.array(z.string()).readonly(),
+  /** What the player changed, by seat; every other seat has the defaults. */
+  seats: z.record(z.string(), seatSchema),
+});
+
+/** One seat's changes. Typed values stay while a saved pilot replaces them. */
+export type MatchDraftSeat = Readonly<z.infer<typeof seatSchema>>;
+
+export interface IMatchDraft {
+  readonly layout: TeamLayout;
+  readonly displayName: string | null;
+  readonly mapRadius: number;
+  readonly turnLimit: number;
+  readonly optionalRules: readonly string[];
+  readonly seats: Readonly<Record<string, MatchDraftSeat>>;
+}
+
+export const NEW_MATCH_DRAFT: IMatchDraft = {
+  layout: '1v1',
+  displayName: null,
+  mapRadius: 8,
+  turnLimit: 20,
+  optionalRules: [],
+  seats: {},
+};
+
+let current: IMatchDraft | null = null;
+const listeners = new Set<() => void>();
+
+/** The stored draft; a new one when nothing readable is stored. */
+function read(): IMatchDraft {
+  if (current) return current;
+  try {
+    const stored = sessionStorage.getItem(STORAGE_KEY);
+    const parsed = draftSchema.safeParse(JSON.parse(stored ?? 'null'));
+    current = parsed.success ? parsed.data : NEW_MATCH_DRAFT;
+  } catch {
+    current = NEW_MATCH_DRAFT;
+  }
+  return current;
+}
+
+/** A seat the layout does not have gives its saved pilot back. */
+function freePilots({ layout, seats }: IMatchDraft): IMatchDraft['seats'] {
+  const present = new Set(defaultSeats(layout).map((seat) => seat.slotId));
+  return Object.fromEntries(
+    Object.entries(seats).map(([slotId, seat]) => {
+      if (present.has(slotId)) return [slotId, seat];
+      const { savedPilotId: _freed, ...rest } = seat;
+      return [slotId, rest];
+    }),
+  );
+}
+
+export function updateMatchDraft(patch: Partial<IMatchDraft>): void {
+  const next = { ...read(), ...patch };
+  current = { ...next, seats: freePilots(next) };
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Without storage the draft lasts until the next reload.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The draft; the server and the first paint after a reload see a new one. */
+export function useMatchDraft(): IMatchDraft {
+  return useSyncExternalStore(subscribe, read, () => NEW_MATCH_DRAFT);
+}

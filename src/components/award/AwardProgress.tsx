@@ -175,49 +175,16 @@ function buildAwardProgressList(options: BuildProgressOptions): ProgressInfo[] {
 // Sub-Components
 // =============================================================================
 
-interface ProgressItemProps {
-  progressInfo: ProgressInfo;
-  compact?: boolean;
-}
-
 function ProgressItem({
   progressInfo,
-  compact = false,
-}: ProgressItemProps): React.ReactElement {
+}: {
+  progressInfo: ProgressInfo;
+}): React.ReactElement {
   const { award, current, required, percentage } = progressInfo;
   const rarityColor = getRarityColor(award.rarity);
   const progressBarColor = getProgressBarColor(award.rarity);
   const IconComponent = getAwardIcon(award.icon);
   const strokeWidth = getRarityStrokeWidth(award.rarity);
-  const isNearComplete = percentage >= 75;
-
-  if (compact) {
-    return (
-      <div className="bg-surface-deep/30 flex items-center gap-3 rounded-lg p-2">
-        <div
-          className={`bg-surface-deep flex h-8 w-8 items-center justify-center rounded-full ${rarityColor}`}
-        >
-          <IconComponent size={16} strokeWidth={strokeWidth} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-text-theme-secondary truncate text-xs font-medium">
-              {award.name}
-            </span>
-            <span className={`text-xs font-bold tabular-nums ${rarityColor}`}>
-              {current}/{required}
-            </span>
-          </div>
-          <div className="bg-surface-base h-1.5 overflow-hidden rounded-full">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${progressBarColor}`}
-              style={{ width: `${percentage}%` }}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="bg-surface-raised border-border-theme-subtle rounded-xl border p-4">
@@ -252,14 +219,6 @@ function ProgressItem({
           <p className="text-text-theme-muted line-clamp-1 text-xs">
             {award.criteria.description}
           </p>
-
-          {/* Near completion indicator */}
-          {isNearComplete && (
-            <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-400">
-              <AppIcon name="star" size="inline" />
-              <span>Almost there!</span>
-            </div>
-          )}
         </div>
       </div>
     </div>
@@ -343,7 +302,3 @@ export function AwardProgress({
     </Card>
   );
 }
-
-// =============================================================================
-// Compact Variant
-// =============================================================================

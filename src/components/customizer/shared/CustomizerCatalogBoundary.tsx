@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 
 import { CustomizerLoadingSkeleton } from '../CustomizerLoadingSkeleton';
@@ -23,15 +25,16 @@ export function CustomizerCatalogBoundary({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       {status === 'failed' && (
-        <div role="alert" className="text-text-theme-primary p-4">
-          <p>Equipment catalog unavailable: {error?.message}</p>
-          <button
-            className="bg-accent text-surface-deep mt-2 min-h-11 rounded px-4"
-            onClick={retry}
-          >
-            Retry equipment catalog
-          </button>
-        </div>
+        <Notice
+          className="m-4"
+          action={
+            <Button type="button" variant="primary" onClick={retry}>
+              Retry equipment catalog
+            </Button>
+          }
+        >
+          Equipment catalog unavailable: {error?.message}
+        </Notice>
       )}
       <CustomizerLoadingSkeleton
         label={

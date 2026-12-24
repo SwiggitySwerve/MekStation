@@ -45,6 +45,7 @@ function idlePosture(): Extract<CampaignSavePosture, { saveState: 'idle' }> {
     conflictServerRecord: null,
     saveConflict: null,
     saveRefusal: null,
+    retriesFailedSave: false,
   };
 }
 
@@ -58,6 +59,7 @@ function savingPosture(): Extract<
     conflictServerRecord: null,
     saveConflict: null,
     saveRefusal: null,
+    retriesFailedSave: false,
   };
 }
 
@@ -70,12 +72,14 @@ function savedPosture(): Extract<CampaignSavePosture, { saveState: 'saved' }> {
     conflictServerRecord: null,
     saveConflict: null,
     saveRefusal: null,
+    retriesFailedSave: false,
   };
 }
 
 function errorPosture(
   errorMessage: string,
   saveRefusal: ICampaignSaveRefusal | null,
+  retriesFailedSave = false,
 ): Extract<CampaignSavePosture, { saveState: 'error' }> {
   return {
     saveState: 'error',
@@ -83,6 +87,7 @@ function errorPosture(
     conflictServerRecord: null,
     saveConflict: null,
     saveRefusal,
+    retriesFailedSave,
   };
 }
 
@@ -96,6 +101,7 @@ function conflictPosture(
     conflictServerRecord,
     saveConflict,
     saveRefusal: null,
+    retriesFailedSave: false,
   };
 }
 
@@ -132,7 +138,11 @@ function withContextPatch(
     case 'error':
       return {
         ...ctx,
-        ...errorPosture(state.errorMessage, state.saveRefusal),
+        ...errorPosture(
+          state.errorMessage,
+          state.saveRefusal,
+          state.retriesFailedSave,
+        ),
       };
     case 'conflict':
       return {
@@ -263,7 +273,7 @@ export function reduceCampaignSaveState(
     case 'operation-failed':
       return {
         ...contextOf(state),
-        ...errorPosture(event.message, null),
+        ...errorPosture(event.message, null, event.retries),
       };
     case 'record-missing':
       return event.adoptable

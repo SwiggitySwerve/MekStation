@@ -66,6 +66,7 @@ import {
   buildGameplayTokenProjection,
   resolveFogContactMemory,
 } from './GameplayLayout.tokens';
+import { useHexAttackPick } from './HexAttackDialog';
 import {
   liveFiringWeapons,
   recordSheetHeatDissipation,
@@ -572,6 +573,19 @@ export function GameplayLayout({
     events: fogEvents,
     names: eventActorLookup,
   });
+  // A click on woods or a building offers them as the firing unit's target.
+  const hexAttack = useHexAttackPick({
+    session,
+    grid: combatGrid ?? undefined,
+    attackerId:
+      attackComposerActive &&
+      commandGate?.available !== false &&
+      actingUnitId &&
+      currentState.units[actingUnitId]?.side === playerSide
+        ? actingUnitId
+        : null,
+    onHexClick,
+  });
   const controls = useGameplayLayoutControls({
     compact,
     battleLayout,
@@ -579,7 +593,7 @@ export function GameplayLayout({
     selectedUnitId,
     mapInteraction,
     onUnitSelect,
-    onHexClick,
+    onHexClick: hexAttack.onHexClick,
   });
 
   // Movement Intent Composer dock context (tactical-movement-intent-composer,
@@ -686,7 +700,7 @@ export function GameplayLayout({
         )
       : null;
 
-  return (
+  const battleScreen = (
     <GameplayLayoutView
       serverBattle={serverBattle}
       compact={compact}
@@ -772,6 +786,12 @@ export function GameplayLayout({
       automaticSteps={automaticSteps}
       onEventLogCollapsedChange={handleEventLogCollapsedChange}
     />
+  );
+  return (
+    <>
+      {battleScreen}
+      {hexAttack.dialog}
+    </>
   );
 }
 

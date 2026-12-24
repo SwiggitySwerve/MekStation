@@ -1,24 +1,15 @@
 import React from 'react';
 
-import { Select } from '@/components/ui';
+import { Button, Notice, Select } from '@/components/ui';
 import {
   useAppearanceStore,
   FontSize,
   AnimationLevel,
 } from '@/stores/useAppearanceStore';
 
-import {
-  SettingsSection,
-  SettingsSectionProps,
-  AccentColorPicker,
-  UIThemePicker,
-} from './SettingsShared';
+import { AccentColorPicker, UIThemePicker } from './SettingsShared';
 
-export function AppearanceSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+export function AppearanceSettings(): React.ReactElement {
   const initDraftAppearance = useAppearanceStore((s) => s.initDraftAppearance);
   const saveOtherAppearance = useAppearanceStore((s) => s.saveOtherAppearance);
   const hasUnsavedOtherAppearance = useAppearanceStore(
@@ -58,14 +49,7 @@ export function AppearanceSettings({
   }, [initDraftAppearance]);
 
   return (
-    <SettingsSection
-      id="appearance"
-      title="Appearance"
-      description="Colors apply immediately and save automatically on this device. Preview and save font and motion changes below."
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
+    <>
       <UIThemePicker
         value={effectiveUITheme}
         onChange={(theme) => saveColor(() => setUITheme(theme))}
@@ -75,20 +59,18 @@ export function AppearanceSettings({
         onChange={(color) => saveColor(() => setAccentColor(color))}
       />
       {colorSaveFailed ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-300"
+        <Notice
+          action={
+            <Button
+              onClick={() => saveColor(() => setUITheme(effectiveUITheme))}
+            >
+              Retry Saving Colors
+            </Button>
+          }
         >
           Couldn’t save colors on this device. Your changes apply for this
           session.
-          <button
-            type="button"
-            className="ml-2 underline"
-            onClick={() => saveColor(() => setUITheme(effectiveUITheme))}
-          >
-            Retry saving colors
-          </button>
-        </div>
+        </Notice>
       ) : (
         <p role="status" className="text-text-theme-secondary text-sm">
           Colors save automatically on this device.
@@ -124,26 +106,16 @@ export function AppearanceSettings({
         ]}
       />
 
-      <div className="border-border-theme-subtle border-t pt-4">
-        <div className="flex items-center justify-between">
-          <div className="text-text-theme-secondary text-sm">
-            {hasUnsavedOtherAppearance
-              ? 'You have unsaved appearance changes'
-              : 'Appearance settings saved'}
-          </div>
-          <button
-            onClick={saveOtherAppearance}
-            disabled={!hasUnsavedOtherAppearance}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-              hasUnsavedOtherAppearance
-                ? 'bg-accent hover:bg-accent-hover text-on-accent'
-                : 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
-            }`}
-          >
+      {hasUnsavedOtherAppearance && (
+        <div className="border-border-theme-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+          <p className="text-text-theme-secondary mr-auto text-sm">
+            You have unsaved appearance changes.
+          </p>
+          <Button variant="primary" onClick={saveOtherAppearance}>
             Save Appearance
-          </button>
+          </Button>
         </div>
-      </div>
-    </SettingsSection>
+      )}
+    </>
   );
 }

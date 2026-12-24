@@ -60,9 +60,9 @@ function validateStep(
   currentStep: WizardStep,
 ): string | null {
   if (currentStep === 'mode' && !state.mode)
-    return 'Please select a creation mode';
+    return 'Select a creation mode to continue.';
   if (currentStep === 'identity' && !state.identity.name.trim()) {
-    return 'Pilot name is required';
+    return 'Enter a pilot name to continue.';
   }
   return null;
 }
@@ -134,7 +134,8 @@ function successToastFor(state: WizardState): {
 }
 
 interface PilotCreationWizardStateResult {
-  readonly canProceed: boolean;
+  /** Why the current step cannot be left, or null when it can. */
+  readonly blockedReason: string | null;
   readonly currentSkills: IPilotSkills;
   readonly currentStep: WizardStep;
   readonly error: string | null;
@@ -193,10 +194,7 @@ export function usePilotCreationWizardState({
   }, [isOpen]);
 
   const currentSkills = useMemo(() => getCurrentSkills(state), [state]);
-  const canProceed = useMemo(
-    () => validateStep(state, currentStep) === null,
-    [currentStep, state],
-  );
+  const blockedReason = validateStep(state, currentStep);
 
   const handleModeSelect = useCallback((mode: CreationMode) => {
     setState((prev) => ({
@@ -308,7 +306,7 @@ export function usePilotCreationWizardState({
   ]);
 
   return {
-    canProceed,
+    blockedReason,
     currentSkills,
     currentStep,
     error,

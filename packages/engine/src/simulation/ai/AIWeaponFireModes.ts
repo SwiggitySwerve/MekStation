@@ -22,6 +22,9 @@ export function withFireModes(weapon: IWeapon, unit: IUnitGameState): IWeapon {
           shotsPerTurn: 0,
         })),
       }
-    : autocannonFiringModes(weapon);
+    : // A hydrated autocannon lists its rates already.
+      weapon.firingModes
+      ? undefined
+      : autocannonFiringModes(weapon);
   return firingModes ? { ...weapon, firingModes } : weapon;
 }

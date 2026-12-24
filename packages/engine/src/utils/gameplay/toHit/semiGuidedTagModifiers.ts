@@ -7,6 +7,8 @@ export interface ISemiGuidedTagToHitContext {
   readonly targetTagDesignated?: boolean;
   readonly isIndirectFire?: boolean;
   readonly indirectFirePenalty?: number;
+  /** The shot's penalty holds +1 for a spotter that attacks. */
+  readonly spotterAttacked?: boolean;
 }
 
 function isSemiGuidedTagActive(
@@ -67,7 +69,16 @@ export function applySemiGuidedTag<
   context: ISemiGuidedTagToHitContext | undefined,
   modifiers: readonly T[],
 ): readonly (T | IToHitModifierDetail)[] {
-  if (!isSemiGuidedTagActive(context)) return modifiers;
+  if (!isSemiGuidedTagActive(context)) {
+    // Any other shot only stops paying for a spotter that attacks
+    // (ComputeToHit.java:1694-1699).
+    return context?.targetTagDesignated && context.spotterAttacked
+      ? [
+          ...modifiers,
+          { name: 'TAG: spotter attack', value: -1, source: 'equipment' },
+        ]
+      : modifiers;
+  }
   const indirect = context?.isIndirectFire === true;
   const movement = modifiers
     .filter(
@@ -114,7 +125,8 @@ export function semiGuidedTagPreviewNote(
   context: ISemiGuidedTagToHitContext | undefined,
   modifiers: readonly Pick<IToHitModifierDetail, 'name' | 'value'>[],
 ): IToHitModifierDetail | null {
-  if (!context?.isSemiGuided || context.targetTagDesignated) return null;
+  if (!context || context.targetTagDesignated) return null;
+  if (!context.isSemiGuided && !context.spotterAttacked) return null;
   const marked = applySemiGuidedTag(
     { ...context, targetTagDesignated: true },
     modifiers,
@@ -123,10 +135,15 @@ export function semiGuidedTagPreviewNote(
   if (number === rangedTargetNumber(modifiers)) return null;
   const changed = [
     ...marked
-      .filter(({ name }) => name.startsWith('Semi-guided TAG'))
+      .filter(({ name }) => /^(Semi-guided )?TAG\b/.test(name))
       .map(({ name, value }) => `${name} ${value}`),
     ...modifiers
-      .filter(({ name }) => TERRAIN_LINES.test(name) && context.isIndirectFire)
+      .filter(
+        ({ name }) =>
+          context.isSemiGuided &&
+          context.isIndirectFire &&
+          TERRAIN_LINES.test(name),
+      )
       .map(({ name }) => `${name} ignored`),
   ];
   return {
