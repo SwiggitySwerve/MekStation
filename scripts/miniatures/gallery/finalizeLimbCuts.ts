@@ -22,6 +22,7 @@ import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { vindicatorArmSeats, vindicatorCuts } from './vindicatorCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -69,10 +70,11 @@ export function finalizeLimbCuts(
     jagermechWaistTrim,
     dervishTorsoCuts,
     cyclopsCuts,
+    vindicatorCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };
-  const final = { ...table, sectionCuts: cuts };
+  const final = vindicatorArmSeats({ ...table, sectionCuts: cuts });
   const changed = new Set(adjustedCuts);
   for (const cut of cuts) if (!original.includes(cut)) changed.add(cut.section);
   for (const cut of original) if (!cuts.includes(cut)) changed.add(cut.section);

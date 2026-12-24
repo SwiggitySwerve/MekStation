@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "vindicator-original": {
+      "title": "Vindicator (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -16598,6 +16605,49 @@
           "thumbnail": {
             "sha256": "53f89ac2181db1de750dbb1046c8e965821fc6a1262164fb2009bc999de92769",
             "bytes": 16474
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "vindicator-vnd-1r",
+      "chassis": "Vindicator",
+      "tonnage": 45,
+      "variantIds": [
+        "vindicator-vnd-1aa-avenging-angel",
+        "vindicator-vnd-1r",
+        "vindicator-vnd-1r-vong",
+        "vindicator-vnd-1sic",
+        "vindicator-vnd-1x",
+        "vindicator-vnd-3l",
+        "vindicator-vnd-3ld-dao",
+        "vindicator-vnd-3lr",
+        "vindicator-vnd-4l",
+        "vindicator-vnd-5l",
+        "vindicator-vnd-6l",
+        "vindicator-vnd-7l"
+      ],
+      "defaultModel": "vindicator-original",
+      "models": [
+        {
+          "id": "vindicator-original",
+          "name": "Original",
+          "source": "vindicator-original",
+          "original": "Vindicator-VND-1R.stl",
+          "sourceHash": "b7c74d5a40420c52729aa7e325804aaf286b915e7cf34baaa4158e754723f239",
+          "board": {
+            "sha256": "6930f3fef08f08a270260bd67ad0c83185be04498d079268749f5419b7d12b8f",
+            "bytes": 455056,
+            "triangles": 8838
+          },
+          "studio": {
+            "sha256": "537383b6f00c235e99f3c0de1b4373bd4e14735f621b1a77e876767859263361",
+            "bytes": 1538196,
+            "triangles": 42156
+          },
+          "thumbnail": {
+            "sha256": "c3efe77398fab3abf68ca78926f3472086f2e8d5bb95fecff74f557900c55fb5",
+            "bytes": 12486
           }
         }
       ]

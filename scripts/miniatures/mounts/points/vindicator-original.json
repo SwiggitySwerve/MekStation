@@ -1,0 +1,113 @@
+{
+  "body": "vindicator-original",
+  "surfaceHash": {
+    "studio": "8ceb9e9a960371e9a199ad70d288d7bff874b0cea7f16c180fd562c39eaf6b07",
+    "board": "55601653f67b2d7f34925d4de8e44b1990cdbf40b27b6acd6a9e371525c36732"
+  },
+  "seats": [
+    {
+      "id": "hd-front",
+      "location": "Head",
+      "section": "head",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "hd-front",
+        "rest": {
+          "origin": [-3.783, 4.2915, 46.1235],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.3837025316455696
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-0.1515625000000007, 5.16736301711843, 41.9828125],
+        "why": "Stand the laser in the lens housing of the pod, clear of the glass."
+      },
+      "saddle": {
+        "center": [0, -0.41699, 0],
+        "size": [5.21237, 3.75291, 5.21237]
+      }
+    },
+    {
+      "id": "la-front",
+      "location": "Left Arm",
+      "section": "left-forearm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-front",
+        "rest": {
+          "origin": [-16.4415, 4.243, 30.749],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.810144
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-13.185937500000001, 3.174885583710327, 30.4640625],
+        "why": "Center the laser on the front of the case beside the left hand."
+      },
+      "saddle": {
+        "center": [0, -0.06172, 0],
+        "size": [2.59213, 1.50591, 2.59213]
+      }
+    },
+    {
+      "id": "lt-front",
+      "location": "Left Torso",
+      "section": "left-torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-front",
+        "rest": {
+          "origin": [-4.8015, 0.832, 36.278],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.8380799999999999
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-8.3359375, 1.768465659527588, 39.860937500000006],
+        "why": "Set the launcher into the framed hatch on the left breast, its tubes just ahead of the armor."
+      },
+      "saddle": {
+        "center": [0, -0.14318, 0],
+        "size": [2.98301, 1.62276, 2.86369]
+      }
+    },
+    {
+      "id": "ra-front",
+      "location": "Right Arm",
+      "section": "right-forearm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-front",
+        "rest": {
+          "origin": [12.5615, 4.631, 28.8575],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 0.8441455696202531
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [12.2765625, 3.7993890330157702, 28.9484375],
+        "why": "Continue the housing of the gun arm in one line."
+      },
+      "saddle": {
+        "center": [0, -0.05923, 0],
+        "size": [4.50159, 1.44525, 4.50159]
+      }
+    }
+  ]
+}

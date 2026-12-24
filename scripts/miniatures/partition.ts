@@ -19,7 +19,12 @@ import type { IModelTreatment } from './convert';
 import type { IIndexedMesh } from './stl';
 
 import { capContours, hangingArms, type IContourPoint } from './articulation';
-import { createPainter, type ICorner, lerp } from './paintRegions';
+import {
+  createPainter,
+  type ICorner,
+  lerp,
+  shellMaterials,
+} from './paintRegions';
 
 function normal(a: Vec3, b: Vec3, c: Vec3): V3 {
   const x = b[0] - a[0],
@@ -90,7 +95,12 @@ export function partition(
       positions[i * 3 + 2],
     ],
   );
-  const hanging = hangingArms(verts, indices, profile);
+  // Hips may rise outside a belly that hangs between them. The arms beside
+  // them are then judged from the higher of the two levels.
+  const hanging = hangingArms(verts, indices, {
+    ...profile,
+    waist: Math.max(profile.waist, profile.fusedArms?.[1] ?? 0),
+  });
   // A fused print can have no gap between the wrist and the hip. Drop
   // the cut outside the hip over one percent of the model's height.
   // Both adjacent triangles use the same signed vertex distances.
@@ -118,6 +128,9 @@ export function partition(
   // Share a smoothed corner up to a hard crease. Lighting is independent of
   // the paint islands, including across the seam at the waist.
   let next = 0;
+  const byShell = profile.paintShells
+    ? shellMaterials(verts, indices, profile.paint)
+    : undefined;
   const paint = createPainter(profile.paint, () => next++);
   const corners = verts.map(() => [] as ICorner[]);
   function corner(id: number, n: V3): ICorner {
@@ -149,12 +162,14 @@ export function partition(
       b = distances[indices[i + 1]],
       c = distances[indices[i + 2]];
     function draw(group: G, polygon: ICorner[]) {
-      paint(polygon, (material, fragment) => {
+      function emit(material: M, fragment: ICorner[]) {
         const target = surface(group, material);
         const ids = fragment.map((p) => target.vertex(p.id, p.point, p.smooth));
         for (let j = 2; j < ids.length; j++)
           target.triangle(ids[0], ids[j - 1], ids[j]);
-      });
+      }
+      if (byShell) emit(byShell(indices[i]), polygon);
+      else paint(polygon, emit);
     }
     if (profile.baseTriangles !== undefined) {
       draw(i < 3 * profile.baseTriangles ? G.Lower : G.Upper, points);
