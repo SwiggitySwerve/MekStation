@@ -319,6 +319,7 @@ export interface IGameUnit {
   readonly rightArmHasTalons?: IUnitGameState['rightArmHasTalons'];
   readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
+  readonly nonFusionEngine?: IUnitGameState['nonFusionEngine'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];

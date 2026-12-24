@@ -17,6 +17,7 @@ import { armDamageByWeapon } from '../armDamage';
 import { firesArmorPiercing } from '../armorPiercing';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { proneFireModifier } from '../proneFire';
@@ -114,7 +115,10 @@ export function buildWeaponAttackAttackerToHitState(
         ? unit.combatState.state.outOfControl
         : undefined,
     heat: unit.heat,
-    damageModifiers: rangedCrewHitModifiers(unit),
+    damageModifiers: [
+      ...rangedCrewHitModifiers(unit),
+      ...impToHitModifiers(unit),
+    ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
     pilotWounds:

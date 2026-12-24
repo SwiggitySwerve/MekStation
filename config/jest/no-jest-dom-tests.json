@@ -99,6 +99,7 @@
   "packages/engine/src/engine/__tests__/catalogINarcPods.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogIatm.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogIatmIndirect.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogIatmRounds.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogIndustrialTools.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogLanceVehicle.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogLegDamage.scenario.test.ts",

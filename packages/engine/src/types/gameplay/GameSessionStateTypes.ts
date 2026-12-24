@@ -697,6 +697,15 @@ export interface IUnitGameState {
   readonly empInterferenceTurns?: number;
   /** Remaining EMP minefield shutdown duration in turns. */
   readonly empShutdownTurns?: number;
+  /**
+   * iATM Improved Magnetic Pulse warheads that hit this turn and the turn
+   * before; on a battle armor squad, the troopers disabled
+   * (damage/improvedMagneticPulse.ts).
+   */
+  readonly impHits?: number;
+  readonly impHitsLastTurn?: number;
+  /** Not fusion powered: such a unit loses no MP and takes no pulse heat. */
+  readonly nonFusionEngine?: boolean;
   /** Ammo bin state tracking */
   readonly ammoState?: Record<string, IAmmoSlotState>;
   /**

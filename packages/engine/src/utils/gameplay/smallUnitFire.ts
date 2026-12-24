@@ -14,6 +14,7 @@ import type { D6Roller } from './diceTypes';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
 import { machineGunArraySize } from './clusterWeapons/missileRack';
+import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
 import { sameHexFire } from './infantry/closeCombat';
 import {
@@ -26,7 +27,10 @@ import {
   infantryDamageClassFor,
 } from './infantry/weaponDamageClass';
 
-type Combatant = Pick<IUnitGameState, 'combatState' | 'abilities'>;
+type Combatant = Pick<
+  IUnitGameState,
+  'combatState' | 'abilities' | 'impHits' | 'impHitsLastTurn'
+>;
 
 interface ISmallUnitShot {
   readonly attacker: Combatant;
@@ -46,12 +50,20 @@ interface ISmallUnitShot {
   readonly d6Roller: D6Roller;
 }
 
-/** Troopers of a platoon or squad that can fight; 0 for any other unit. */
-export function troopersAlive({ combatState }: Combatant): number {
+/**
+ * Troopers of a platoon or squad that can fire; 0 for any other unit. Improved
+ * Magnetic Pulse warheads disable a squad's troopers one each
+ * (BattleArmor.java:927-937).
+ */
+export function troopersAlive(unit: Combatant): number {
+  const { combatState } = unit;
   if (combatState?.kind === 'platoon')
     return combatState.state.survivingTroopers;
   return combatState?.kind === 'squad'
-    ? getSurvivingTroopers(combatState.state)
+    ? Math.max(
+        0,
+        getSurvivingTroopers(combatState.state) - impDisabledTroopers(unit),
+      )
     : 0;
 }
 
