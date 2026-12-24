@@ -366,8 +366,8 @@ export enum GameEventType {
    */
   ForcedWithdrawalTriggered = 'forced_withdrawal_triggered',
   /**
-   * A co-op mission unit is commanded by a different player from now on.
-   * The server appends one when a teammate takes over a unit whose
+   * A unit of a shared battle is commanded by a different player from now
+   * on. The server appends one when a teammate takes over a unit whose
    * commander lost connection, and one when its owner gets it back.
    */
   UnitControlChanged = 'unit_control_changed',

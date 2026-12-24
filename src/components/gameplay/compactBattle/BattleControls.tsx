@@ -105,7 +105,11 @@ export function BattleControls({
   const shooting = surface?.shooting;
   const summaryId = surface?.directSummaryId;
   const shots = surface?.volley?.shots.length ?? 0;
-  const local = active != null && queue.activeSide === playerSide;
+  // A teammate's unit is on this side, but its orders are not this player's.
+  const local =
+    active != null &&
+    queue.activeSide === playerSide &&
+    !view.serverBattle?.commandedBy?.(active);
   const trigger = battlePanelTrigger(panel, show);
   const firingPhase = state.phase === GamePhase.WeaponAttack;
   const moving = !!decision && !passOnly;

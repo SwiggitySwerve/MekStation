@@ -38,6 +38,7 @@ export const MATCH_INTENT_KINDS = {
   SetReady: { route: 'lobby', hostOnly: false, statuses: ['lobby'] },
   LaunchMatch: { route: 'lobby', hostOnly: true, statuses: ['lobby'] },
   MarkSeatAi: { route: 'lobby', hostOnly: true, statuses: ['active'] },
+  TakeOver: { route: 'lobby', hostOnly: true, statuses: ['active'] },
   ForfeitMatch: {
     route: 'lobby',
     hostOnly: true,

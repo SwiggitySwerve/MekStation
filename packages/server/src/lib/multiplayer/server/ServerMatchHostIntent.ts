@@ -1,9 +1,6 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type {
-  IMatchMeta,
-  IMatchStore,
-} from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   JournalAuthorityRecovery,
   ShadowComparisonRecord,
@@ -21,10 +18,6 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import {
-  readUnitOwners,
-  unitCommander,
-} from '@/lib/multiplayer/coopUnitControl';
 import {
   AuthorizedViewerError,
   type AuthorizedViewerResolver,
@@ -51,6 +44,12 @@ import {
   readActorUnitId,
 } from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import {
+  commandsAnyUnit,
+  matchUnitOwners,
+  mayCommandUnit,
+  teammateStillFights,
+} from '@/lib/multiplayer/unitCommand';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   intentHasForbiddenDiceField,
@@ -588,49 +587,25 @@ async function refuseUnauthorizedCommand(
   }
 }
 
-/** Whether the player owns, or stands in for the owner of, any mission unit. */
-function commandsAnyUnit(
-  meta: Pick<IMatchMeta, 'unitBootstrap'>,
-  session: InteractiveSession,
-  playerId: string,
-): boolean {
-  const owners = readUnitOwners(meta.unitBootstrap);
-  const units = session.getSession().currentState.units;
-  return Array.from(owners.keys()).some(
-    (unitId) => unitCommander(owners, units, unitId) === playerId,
-  );
-}
-
 /**
- * Refuses a unit-scoped command whose actor unit sits on a side the
- * caller does not hold, a concession for a side they do not play on, and
- * in a co-op mission a concession or phase advance from a caller who
- * commands no unit.
+ * Refuses a command the caller may not give: an order for a unit someone
+ * else commands, a concession for a side they do not play on or that a
+ * teammate still fights for, and a phase advance from a caller who commands
+ * no unit.
  *
- * Force-scope authorization cannot catch this and never could: a Move
- * names `unitId`, not `forceId`, so `commandRequestFromIntent` builds an
- * EMPTY force claim and the subset check passes trivially. The engine
- * cannot catch it either — `EngineIntentHandler` is
- * `(session, intent) => void`, so the dispatch layer never learns who
- * sent the command. Measured 2026-08-26: without this, a seated opponent
- * moved a Player-side mech and the host committed it (movement_declared
- * + movement_locked, position changed).
+ * Force-scope authorization cannot catch these: a Move names `unitId`, not
+ * `forceId`, so its force claim is empty and passes. The engine cannot
+ * either, because the dispatch never learns who sent the command.
  *
- * Both halves come from records the server already owns —
- * `sideAssignments` is its own note of which side it gave a player, and
- * every unit in engine state carries its side — so nothing new has to be
- * threaded through the wire to make the comparison.
+ * `mayCommandUnit` decides about a unit. Only where the match names no owner
+ * for it (a stored match without seats) does the older rule stand: any
+ * player of the unit's side may order it. A mission names every owner, so
+ * there an unnamed unit is the server's and is refused.
  *
- * Deliberately narrow in three ways. Co-op campaign matches are exempt,
- * because there both players' mechs sit on one shared side and a side
- * check would refuse a teammate their own roster. A co-op mission compares
- * the unit's current commander instead of its side. Server-internal callers are
- * exempt:
- * they are the host acting, not a principal claiming scope. And a
- * refusal needs BOTH sides to resolve, so a match whose meta carries no
- * `sideAssignments` keeps its previous behaviour instead of becoming
- * newly unplayable — closing the measured hole without betting the
- * match on a lookup this change did not verify everywhere.
+ * A co-op campaign session has no unit owners to compare and stays exempt;
+ * server-internal callers are the host acting, not a player. A phase needs
+ * no check for teammates who still have to act: alternating turns refuse to
+ * advance while any activation is open.
  */
 async function refuseForeignUnitCommand(
   ctx: IServerMatchHostIntentContext,
@@ -639,119 +614,59 @@ async function refuseForeignUnitCommand(
   viewer: IAuthorizedViewer,
 ): Promise<readonly IServerMessage[] | null> {
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
+  const { intent } = envelope;
+  const session = ctx.session.getSession();
+  const { units } = session.currentState;
+  const refuse = (diagnostic: string) =>
+    // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
+    rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic);
 
-  // A GM watching from Command HQ is a member of the mission, not a player
-  // in it: ending a phase or the battle takes a unit of their own or one
-  // they stand in for.
+  const actorUnitId = readActorUnitId(intent);
+  const unitSide = actorUnitId === null ? undefined : units[actorUnitId]?.side;
+  if (actorUnitId !== null && unitSide === undefined)
+    return refuse('unit-unavailable');
   if (
-    envelope.intent.kind === 'AdvancePhase' ||
-    envelope.intent.kind === 'Concede'
-  ) {
-    const meta = await ctx.store.getMatchMeta(ctx.matchId);
-    if (
-      meta.coopMission &&
-      !commandsAnyUnit(meta, ctx.session, verifiedPrincipalId)
-    )
-      return rejectCommand(
-        ctx,
-        envelope,
-        viewer,
-        'INVALID_INTENT',
-        envelope.intent.kind === 'Concede'
-          ? 'side-not-played'
-          : 'no-unit-commanded',
-      );
-  }
-
-  if (envelope.intent.kind === 'Concede') {
-    // Conceding for the other side would win the battle. In a co-op campaign
-    // match everyone plays the `player` side, whatever seat they hold.
-    const meta = await ctx.store.getMatchMeta(ctx.matchId);
-    const played = meta.coopCampaign
-      ? 'player'
-      : sideOfPlayer(meta.sideAssignments, verifiedPrincipalId);
-    return played === envelope.intent.side
-      ? null
-      : rejectCommand(
-          ctx,
-          envelope,
-          viewer,
-          'INVALID_INTENT',
-          'side-not-played',
-        );
-  }
-
-  const actorUnitId = readActorUnitId(envelope.intent);
-  if (
-    envelope.intent.kind === 'AdvancePhase' &&
-    envelope.intent.firstMover !== undefined
-  ) {
-    const winner = pendingInitiativeWinner(ctx.session.getSession());
-    const meta = await ctx.store.getMatchMeta(ctx.matchId);
-    const caller =
-      meta?.coopCampaign || meta?.coopMission
-        ? 'player'
-        : sideOfPlayer(meta?.sideAssignments, verifiedPrincipalId);
-    if (!winner || caller !== winner)
-      return rejectCommand(
-        ctx,
-        envelope,
-        viewer,
-        'INVALID_INTENT',
-        'initiative-not-owned',
-      );
+    actorUnitId === null &&
+    intent.kind !== 'AdvancePhase' &&
+    intent.kind !== 'Concede'
+  )
     return null;
-  }
-  if (actorUnitId === null) return null;
-
-  const unitSide =
-    ctx.session.getSession().currentState.units[actorUnitId]?.side;
-  if (unitSide === undefined) {
-    return rejectCommand(
-      ctx,
-      envelope,
-      viewer,
-      'INVALID_INTENT',
-      'unit-unavailable',
-    );
-  }
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
+  const { coopCampaign, coopMission, sideAssignments } = meta;
+  // Co-op pools every player's units on the `player` side, whatever seat
+  // they hold.
+  const callerSide = sideOfPlayer(sideAssignments, verifiedPrincipalId);
+  const owners = matchUnitOwners(meta, session.units);
+  // Someone who only watches is a member of the match, not a player in it.
+  const commandsNothing =
+    (coopMission !== undefined || owners.size > 0) &&
+    !commandsAnyUnit(owners, units, verifiedPrincipalId);
 
-  // Co-op pools every deploying player's units onto the shared `player`
-  // side while a guest still sits in a `bravo` seat, so side stops being
-  // an ownership signal and a side check reads a teammate as an intruder
-  // — locking the guest out of the entire roster. What DOES express
-  // ownership there is the per-unit map `ownsCoopUnit` was written for,
-  // and it cannot be consulted from here: `coopSeats` never leave
-  // `composeCoopEncounter`. Until that map reaches the host, co-op unit
-  // commands are unconstrained, exactly as they were before this guard.
-  if (meta?.coopCampaign) return null;
-
-  // In a mission teammates share a side too, but each unit has one
-  // commander at a time: its owner, or the teammate standing in for them.
-  // Fail closed, so a GM without units and an unowned unit are refused.
-  if (meta?.coopMission) {
-    const commander = unitCommander(
-      readUnitOwners(meta.unitBootstrap),
-      ctx.session.getSession().currentState.units,
-      actorUnitId,
-    );
-    if (commander === verifiedPrincipalId) return null;
-  } else {
-    const callerSide = sideOfPlayer(meta?.sideAssignments, verifiedPrincipalId);
-    if (callerSide === undefined) return null;
-    if (callerSide === unitSide) return null;
+  if (intent.kind === 'Concede') {
+    // Conceding for the other side would win the battle.
+    const played = coopCampaign ? 'player' : callerSide;
+    if ((coopMission && commandsNothing) || played !== intent.side)
+      return refuse('side-not-played');
+    // In a mission any player may still give up for the crew.
+    return !coopMission &&
+      teammateStillFights(owners, units, intent.side, verifiedPrincipalId)
+      ? refuse('teammate-still-fights')
+      : null;
+  }
+  if (intent.kind === 'AdvancePhase') {
+    if (commandsNothing) return refuse('no-unit-commanded');
+    if (intent.firstMover === undefined) return null;
+    const winner = pendingInitiativeWinner(session);
+    const caller = coopCampaign || coopMission ? 'player' : callerSide;
+    return winner && caller === winner ? null : refuse('initiative-not-owned');
   }
 
-  return rejectCommand(
-    ctx,
-    envelope,
-    viewer,
-    // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
-    'INVALID_INTENT',
-    'unit-not-owned',
-  );
+  if (coopCampaign || actorUnitId === null) return null;
+  const allowed =
+    mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
+    (!coopMission && (callerSide === undefined || callerSide === unitSide));
+  return allowed ? null : refuse('unit-not-owned');
 }
 
 /**
