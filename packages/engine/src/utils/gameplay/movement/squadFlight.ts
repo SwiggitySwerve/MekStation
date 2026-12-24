@@ -7,16 +7,23 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 
-/** 0 landed, 1 flying; undefined for a unit that cannot land. */
+/**
+ * 0 landed, 1 flying; undefined for a unit that cannot land. A new battle
+ * records it at the start, and only a unit that may land records one. Without
+ * a record, a caller that gives the capability of a unit that may land is told
+ * it flies; one that gives none is told nothing, so shots, melee and stacking
+ * in an older battle stay as they were.
+ */
 export function squadAltitude(
-  unit: IUnitGameState,
-  capability: IMovementCapability | null | undefined,
+  unit: Pick<IUnitGameState, 'combatState'>,
+  capability?: IMovementCapability | null,
 ): number | undefined {
   const combat = unit.combatState;
   if (combat?.kind !== 'squad' && combat?.kind !== 'platoon') return undefined;
-  if (capability?.landedMP === undefined) return undefined;
-  // A unit with no recorded altitude is in the air, as before.
-  return combat.state.altitude ?? 1;
+  return (
+    combat.state.altitude ??
+    (capability?.landedMP === undefined ? undefined : 1)
+  );
 }
 
 /**

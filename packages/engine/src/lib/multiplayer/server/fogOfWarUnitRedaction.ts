@@ -55,6 +55,7 @@ const UNIT_FIELDS = {
   infantryInit: 'public',
   protoMechInit: 'public',
   battleArmorInit: 'public',
+  infantryAltitude: 'public',
   // Public blocks with owner-only parts, cut below.
   vehicleInit: 'public',
   campaignCondition: 'public',

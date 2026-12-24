@@ -516,6 +516,11 @@ export interface IGameUnit {
     readonly dogfightWith?: string;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
+  /**
+   * Altitude at the start of a squad or platoon that may land: 1 flying.
+   * Absent in a battle recorded before it, and for units that cannot land.
+   */
+  readonly infantryAltitude?: number;
   readonly protoMechInit?: {
     readonly chassisType: import('@/types/unit/ProtoMechInterfaces').ProtoChassis;
     readonly hasMainGun: boolean;

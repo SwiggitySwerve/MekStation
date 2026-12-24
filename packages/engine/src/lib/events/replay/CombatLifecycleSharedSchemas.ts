@@ -842,6 +842,7 @@ export const gameUnitSchema = z
     boardId: z.string().optional(),
     aerospaceInit: aerospaceInitSchema.optional(),
     infantryInit: infantryInitSchema.optional(),
+    infantryAltitude: finiteNumber.optional(),
     protoMechInit: protoMechInitSchema.optional(),
     battleArmorInit: battleArmorInitSchema.optional(),
     vehicleInit: vehicleInitSchema.optional(),

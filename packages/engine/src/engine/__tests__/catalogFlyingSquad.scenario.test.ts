@@ -4,6 +4,8 @@
  * Entity.java:3037-3083 and 3204-3210).
  */
 import type {
+  IAttackDeclaredPayload,
+  IGameCreatedPayload,
   IHexCoordinate,
   IMovementDeclaredPayload,
   IRuntimeMovementStateChangedPayload,
@@ -17,6 +19,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { obstaclesFor } from '@/utils/gameplay/gameSessionSlideUnits';
 
 import { adapted, catalogBattle, type ICatalogBattle } from './catalogBattle';
 
@@ -55,8 +58,12 @@ function moving(setting: Setting = {}, source = SYLPH): ICatalogBattle {
 }
 
 /** The order as the screen's Climb and Descend buttons give it. */
-function changeAltitude(battle: ICatalogBattle, to: number): void {
-  battle.session.applyRuntimeMovementState('attacker', {
+function changeAltitude(
+  battle: ICatalogBattle,
+  to: number,
+  unitId = 'attacker',
+): void {
+  battle.session.applyRuntimeMovementState(unitId, {
     source: 'altitude_control_action',
     vehicleAltitude: to,
     altitudeControlStepCount: 1,
@@ -157,7 +164,7 @@ describe('a flying squad that lands', () => {
     const battle = moving(setting);
 
     expect(recorded(battle, () => changeAltitude(battle, 0))).toEqual([]);
-    expect(altitudeOf(battle)).toBeUndefined();
+    expect(altitudeOf(battle)).toBe(1);
     expect(capabilityOf(battle)?.walkMP).toBe(5);
   });
 
@@ -192,10 +199,10 @@ describe('a flying squad that lands', () => {
     expect(unitOf(battle).pendingAltitudeControlMpCost).toBe(1);
   });
 
-  it('flies over water as before while no altitude is recorded', () => {
+  it('is recorded in the air from the start, and flies over water', () => {
     const battle = moving({ water: [ahead(1), ahead(2)] });
 
-    expect(altitudeOf(battle)).toBeUndefined();
+    expect(altitudeOf(battle)).toBe(1);
     expect(capabilityOf(battle)).toMatchObject({
       walkMP: 5,
       jumpMP: 0,
@@ -269,5 +276,135 @@ describe('the altitude order of a VTOL', () => {
     expect(
       hydrateGameSessionFromEvents(id, old).currentState.units.attacker,
     ).toEqual(currentState.units.attacker);
+  });
+});
+
+/** An Atlas `distance` hexes from the squad, both still, in a weapon phase. */
+function engaged(
+  distance: number,
+  land: boolean,
+  setting: Setting = {},
+  source = SYLPH,
+): ICatalogBattle {
+  const battle = catalogBattle(ATLAS, distance, source, [], setting);
+  toMovement(battle);
+  if (land) changeAltitude(battle, 0, 'target');
+  battle.nextWeaponPhase();
+  return battle;
+}
+
+/** The modifiers of the Atlas's shot at the squad, by name. */
+function shotModifiers(battle: ICatalogBattle): Record<string, number> {
+  const [weapon] = battle.attacker.weapons ?? [];
+  const declared = battle
+    .fire([weapon.id], [1, 1])
+    .events.find(({ type }) => type === GameEventType.AttackDeclared)
+    ?.payload as IAttackDeclaredPayload;
+  return Object.fromEntries(
+    declared.modifiers.map(({ name, value }) => [name, value]),
+  );
+}
+
+/** Whether the engine takes the melee order in this turn's melee phase. */
+function ordersMelee(
+  battle: ICatalogBattle,
+  attackType: 'punch' | 'kick' | 'leg-attack',
+): boolean {
+  battle.session.advancePhase();
+  // The other side may have to pass first.
+  battle.session.completePhysicalAttack('target');
+  return recorded(battle, () =>
+    battle.session.applyPhysicalAttack('attacker', 'target', attackType),
+  ).some(({ type }) => type === GameEventType.PhysicalAttackDeclared);
+}
+
+describe('shots at a squad, in the air and on the ground', () => {
+  const shaky = { abilities: { target: ['shaky_stick'] } };
+
+  // Compute.java:3043-3055 and ComputeAbilityMods.java:249-254.
+  it.each([
+    ['battle armor', SYLPH],
+    ['a VTOL platoon', PLATOON],
+    ['a beast mount', AERIAL],
+  ])('counts %s as airborne only while it flies', (_name, source) => {
+    const flying = shotModifiers(engaged(4, false, shaky, source));
+    expect(flying['Target Movement (TMM)']).toBe(1);
+    expect(flying['Shaky Stick']).toBe(1);
+
+    const down = shotModifiers(engaged(4, true, shaky, source));
+    expect(down['Target Movement (TMM)'] ?? 0).toBe(0);
+    expect(down['Shaky Stick']).toBeUndefined();
+  });
+});
+
+describe('melee with a squad, in the air and on the ground', () => {
+  // PunchAttackAction.java:142-197 and KickAttackAction.java:242-250.
+  it.each([
+    ['punched', 'punch', true],
+    ['not kicked', 'kick', false],
+  ] as const)('a flying squad is %s', (_name, attack, taken) => {
+    expect(ordersMelee(engaged(1, false), attack)).toBe(taken);
+  });
+
+  it.each([
+    ['not punched', 'punch', false],
+    ['kicked', 'kick', true],
+  ] as const)('a landed squad is %s', (_name, attack, taken) => {
+    expect(ordersMelee(engaged(1, true), attack)).toBe(taken);
+  });
+
+  // Compute.java:6052-6054: no leg attack from above the 'Mech.
+  it.each([
+    ['battle armor', SYLPH],
+    ['a flying beast mount', AERIAL],
+  ])('%s attacks legs only once it has landed', (_name, source) => {
+    const flying = catalogBattle(source, 0, ATLAS);
+    expect(ordersMelee(flying, 'leg-attack')).toBe(false);
+
+    const down = catalogBattle(source, 0, ATLAS);
+    toMovement(down);
+    changeAltitude(down, 0);
+    down.nextWeaponPhase();
+    expect(altitudeOf(down)).toBe(0);
+    expect(ordersMelee(down, 'leg-attack')).toBe(true);
+  });
+});
+
+describe('a battle recorded before squads had an altitude', () => {
+  it('replays with none recorded', () => {
+    const { id, events } = moving().session.getSession();
+    const old = events.map((event) => {
+      if (event.type !== GameEventType.GameCreated) return event;
+      const opening = event.payload as IGameCreatedPayload;
+      return {
+        ...event,
+        payload: {
+          ...opening,
+          units: opening.units.map(
+            ({ infantryAltitude: _altitude, ...unit }) => unit,
+          ),
+        },
+      };
+    });
+    const combat = hydrateGameSessionFromEvents(id, old).currentState.units
+      .attacker.combatState;
+
+    expect(combat?.kind).toBe('squad');
+    expect(combat?.state).not.toHaveProperty('altitude');
+  });
+});
+
+// TWGameManager.java:5071-5076: a slide meets a unit by its height off the
+// ground.
+describe('a squad in the way of a slide', () => {
+  it.each([
+    ['flying', false, 1],
+    ['landed', true, 0],
+  ] as const)('%s', (_name, land, altitude) => {
+    const [squad] = obstaclesFor(
+      engaged(4, land).session.getSession(),
+      'attacker',
+    );
+    expect(squad).toMatchObject({ kind: 'infantry', altitude });
   });
 });
