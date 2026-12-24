@@ -23,7 +23,7 @@ import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
@@ -327,6 +327,7 @@ export function monthlySalary(
   pilot: IPilot | null,
   options: ICampaignOptions,
 ): Money {
+  if (entry.isBondsman) return Money.ZERO;
   return options.useRoleBasedSalaries
     ? calculatePersonSalary(entry, pilot, createSalaryOptions(options))
     : new Money(DEFAULT_DAILY_SALARY * 30 * options.salaryMultiplier);
@@ -356,13 +357,14 @@ export interface SalaryBreakdown {
 
 /**
  * Checks if a roster entry is eligible for salary payment.
- * Excludes KIA and departed entries, including legacy departure markers.
+ * Excludes bondsmen, KIA and departed entries, including legacy departure
+ * markers.
  *
  * @param entry - The roster entry to check
  * @returns True if eligible for salary
  */
 export function isEligibleForSalary(entry: ICampaignRosterEntry): boolean {
-  return isRosterPilotSalaryEligible(entry);
+  return isRosterPilotPaid(entry);
 }
 
 /** Combat role set for categorization */

@@ -12,6 +12,7 @@
     "attack-intent-composer-journey.spec.ts": 2608,
     "battle-view-3d.spec.ts": 29604,
     "campaign-acquisition-browser.spec.ts": 7252,
+    "campaign-bays-browser.spec.ts": 39700,
     "campaign-crash-window-flush.spec.ts": 14087,
     "campaign-customizer-handoff.spec.ts": 9910,
     "campaign-economy-browser.spec.ts": 7300,

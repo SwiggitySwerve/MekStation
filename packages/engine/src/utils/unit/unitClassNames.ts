@@ -1,14 +1,15 @@
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 
-export function mapTechBase(tb: TechBase): 'IS' | 'Clan' | 'Mixed' {
-  switch (tb) {
-    case TechBase.CLAN:
-      return 'Clan';
-    case TechBase.INNER_SPHERE:
-    default:
-      return 'IS';
-  }
+import type { IUnitTechFields } from './unitTechLabel';
+
+/**
+ * The short technology word of a list row. A Mixed row's `techBase` is Inner
+ * Sphere, so it takes the whole row, never the `techBase` alone.
+ */
+export function mapTechBase(unit: IUnitTechFields): 'IS' | 'Clan' | 'Mixed' {
+  if (unit.isMixedTech) return 'Mixed';
+  return unit.techBase === TechBase.CLAN ? 'Clan' : 'IS';
 }
 
 export function mapWeightClass(

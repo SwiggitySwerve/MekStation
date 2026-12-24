@@ -16,6 +16,7 @@ import { unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { Money } from '@/types/campaign/Money';
 
 import { campaignDayFor } from './campaignDayActivity';
 import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
@@ -23,7 +24,8 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 export type UnitTradeResult =
-  | { readonly applied: true }
+  /** `swindle` says that the money was paid and no unit came. */
+  | { readonly applied: true; readonly swindle?: string }
   | { readonly applied: false; readonly reason: string };
 
 export type UnitSaleQuote =
@@ -37,7 +39,12 @@ export type UnitSaleQuote =
 
 const refuse = (reason: string) => ({ applied: false, reason }) as const;
 
-function log(event: 'purchase' | 'sale', id: string, message: string): void {
+function log(
+  event: 'purchase' | 'sale',
+  id: string,
+  message: string,
+  severity: 'info' | 'warning' = 'info',
+): void {
   const store = getCampaignStore().getState();
   const campaign = store.campaign;
   if (!campaign) return;
@@ -48,7 +55,7 @@ function log(event: 'purchase' | 'sale', id: string, message: string): void {
     timestamp: new Date().toISOString(),
     campaignDay: campaignDayFor(campaign),
     message,
-    payload: { event: 'day-event', dayEventType: event, severity: 'info' },
+    payload: { event: 'day-event', dayEventType: event, severity },
   });
 }
 
@@ -63,6 +70,24 @@ export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
   const bought = purchaseUnit(campaign, offerId, offers, dayAdvanceInFlight);
   if (!bought.success || !bought.campaign || !design)
     return refuse(bought.reason ?? 'This unit is no longer for sale.');
+  if (bought.swindled) {
+    const { unitName } = bought.swindled;
+    const paid = await getCampaignStore()
+      .getState()
+      .commitRosterChange(campaign, (roster) => roster, bought.campaign);
+    if (!paid.committed)
+      return refuse(paid.reason ?? 'The campaign could not be saved.');
+    log(
+      'purchase',
+      offerId,
+      `Swindled: ${unitName}, no unit delivered`,
+      'warning',
+    );
+    return {
+      applied: true,
+      swindle: `Swindled. ${new Money(bought.cost!).format()} paid for ${unitName}, and no unit was delivered.`,
+    };
+  }
   const unitId = boughtUnitId(offerId);
   const result = await commitRosterEnrollment(
     campaign,

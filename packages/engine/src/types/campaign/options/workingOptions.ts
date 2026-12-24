@@ -1,3 +1,5 @@
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+
 /**
  * The campaign options a player can change: those the game reads. An option
  * that does nothing yet is left out until the system behind it exists, and one
@@ -5,8 +7,8 @@
  *
  * `startingFunds` is spent when the campaign is made, so it is not here.
  */
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-
+import { CORE_RULES_HEADING } from '@/constants/scenario/battleSetupRules';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   RANK_SYSTEM_CLAN,
   RANK_SYSTEM_COMSTAR,
@@ -42,6 +44,7 @@ export interface ICampaignOptionField {
 
 const byRole = (o: ICampaignOptions) => o.useRoleBasedSalaries;
 const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
+const tires = (o: ICampaignOptions) => o.useFatigue === true;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
@@ -158,11 +161,21 @@ const SECTIONS: readonly {
       { key: 'vocationalXPTargetNumber', appliesWhen: trains },
       { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
       { key: 'xpCostMultiplier' },
+      {
+        key: 'medicalSystem',
+        choices: [
+          { value: MedicalSystem.ADVANCED, label: 'Advanced' },
+          { value: MedicalSystem.STANDARD, label: 'Standard' },
+        ],
+      },
       { key: 'healingRateMultiplier' },
       { key: 'healingWaitingPeriod' },
       { key: 'maxPatientsPerDoctor' },
       { key: 'doctorsUseAdministration' },
-      { key: 'tougherHealing' },
+      {
+        key: 'tougherHealing',
+        appliesWhen: (o) => o.medicalSystem !== MedicalSystem.ADVANCED,
+      },
       { key: 'permanentInjuries', whenAbsent: false },
       { key: 'taskXP' },
       { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
@@ -204,6 +217,9 @@ const SECTIONS: readonly {
         whenAbsent: false,
         appliesWhen: leaves,
       },
+      { key: 'useFatigue', whenAbsent: false },
+      { key: 'fatigueRate', appliesWhen: tires },
+      { key: 'trackTimeInService' },
       { key: 'automaticAwards', whenAbsent: false },
       ...awardSwitches,
       { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
@@ -225,12 +241,45 @@ const SECTIONS: readonly {
     options: [
       { key: 'maxUnitsPerLance' },
       { key: 'allowMixedFormations' },
+      { key: 'maxLancesPerCompany' },
       { key: 'enforceFormationRules' },
+      { key: 'requireForceCommanders' },
     ],
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }],
+    options: [
+      {
+        key: 'playWithoutQuirks',
+        whenAbsent: true,
+        part: {
+          id: 'playWithoutQuirks',
+          label: entryAt(OPTION_META, 'playWithoutQuirks').label,
+          description: entryAt(OPTION_META, 'playWithoutQuirks').description,
+          read: ({ playWithoutQuirks }) =>
+            playWithoutQuirks === undefined ? undefined : !playWithoutQuirks,
+          write: (options, on) => ({ ...options, playWithoutQuirks: !on }),
+        },
+      },
+      { key: 'useEdge' },
+      { key: 'tacopsSprint' },
+      { key: 'calledShots' },
+    ],
+  },
+  {
+    title: CORE_RULES_HEADING,
+    options: [
+      { key: 'cappedAmmoExplosions' },
+      { key: 'narcImprovesToHit' },
+      { key: 'atmGroupsOfSix' },
+      { key: 'coreLegDamage' },
+      { key: 'coreImmobileCharge' },
+      { key: 'coreSeatbelt' },
+      { key: 'coreWater' },
+      { key: 'walkBackwardsLevels' },
+      { key: 'proneFireWithOneArm' },
+      { key: 'ecmLineEndsOnly' },
+    ],
   },
   {
     title: 'Contracts',

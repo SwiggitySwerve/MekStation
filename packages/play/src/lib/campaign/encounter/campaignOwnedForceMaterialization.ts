@@ -29,7 +29,7 @@
  * its first POST. That ordering is the whole point: a refusal that arrived
  * after the encounter existed would be a report, not a gate.
  *
- * The two tactical forces materialize into ONE player side. That is the
+ * Every deploying force materializes into ONE player side. That is the
  * shipped co-op doctrine, not a shortcut - `composeCoopEncounter` builds
  * "ONE IEncounter whose force roster is the union of both players'
  * selected forces, all assigned to the SAME side against the encounter's
@@ -65,11 +65,12 @@ import {
   TACTICAL_PLAYER_SLOTS,
   playerSlotPlaceholderId,
 } from '@/lib/campaign/authority/campaignCreationCheckpoint';
+import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-/** The tactical slots a launch materializes, in slot order. */
+/** The slots made at creation, which a launch without player picks fields. */
 export { TACTICAL_PLAYER_SLOTS };
 
 /**
@@ -98,9 +99,10 @@ export interface IOwnedSlotUnit {
   readonly pilotRef?: string;
 }
 
-/** One tactical slot's authoritative contribution to the player side. */
+/** One deploying force's authoritative contribution to the player side. */
 export interface IOwnedSlotForce {
-  readonly slot: TacticalPlayerSlot;
+  /** Place in the battle, from 1 to `MISSION_DEPLOY_LIMIT`. */
+  readonly slot: number;
   readonly forceId: string;
   readonly ownerParticipantId: string;
   readonly units: readonly IOwnedSlotUnit[];
@@ -282,8 +284,9 @@ function unitsForForce(
 }
 
 /**
- * Materialize both tactical slots' owned forces at the authoritative head,
- * or refuse with the current head and a recovery action.
+ * Materialize the deploying forces at the authoritative head (the players'
+ * picks, or without a session both creation slots), or refuse with the
+ * current head and a recovery action.
  *
  * Order is deliberate: the head is checked FIRST, before any ownership or
  * unit read, because a stale client's ownership answers describe a world
@@ -444,8 +447,12 @@ function signedMissionForces(
       return invalid();
     forces.add(forceId);
     if (record.choice === 'command-hq') continue;
-    const slot = TACTICAL_PLAYER_SLOTS[slots.length];
-    if (slot === undefined) return invalid();
+    if (slots.length === MISSION_DEPLOY_LIMIT)
+      return refuse(
+        'STALE_OWNERSHIP',
+        `Only ${MISSION_DEPLOY_LIMIT} players can deploy on one mission`,
+        head,
+      );
     const units = unitsForForce(ports, campaign, forceId, input.materializedAt);
     if (
       units === null ||
@@ -469,7 +476,12 @@ function signedMissionForces(
       if (deployedUnits.has(unit.reference.unitId)) return invalid();
       deployedUnits.add(unit.reference.unitId);
     }
-    slots.push({ slot, forceId, ownerParticipantId: record.playerId, units });
+    slots.push({
+      slot: slots.length + 1,
+      forceId,
+      ownerParticipantId: record.playerId,
+      units,
+    });
   }
   if (deployedUnits.size === 0)
     return refuse(

@@ -40,6 +40,15 @@ export function depthUnderSurface(
     : fallWaterDepth(grid, position);
 }
 
+/** The level a unit stands on: the bottom of the water, or a bridge over it. */
+export function footing(
+  grid: IHexGrid,
+  coord: IHexCoordinate,
+  elevation: number,
+): number {
+  return elevation - depthUnderSurface(grid, coord);
+}
+
 /**
  * The drop for a unit that falls while walking from one hex to the next. It
  * lands in the lower hex, and falls the difference between the two hexes,

@@ -211,7 +211,7 @@ export function turnInstruction(
 export function advanceLabel(state: IGameState): string {
   switch (state.phase) {
     case GamePhase.Initiative:
-      return state.firstMover ? 'Start movement' : 'Roll initiative';
+      return state.firstMover ? 'Start movement' : 'Roll Initiative';
     case GamePhase.Movement:
       return 'Lock movement';
     case GamePhase.WeaponAttack:

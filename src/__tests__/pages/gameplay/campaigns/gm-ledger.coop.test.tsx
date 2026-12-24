@@ -41,6 +41,7 @@ import {
   type CampaignSyncFrameHandler,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -179,6 +180,8 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     mockUpdateCampaign.mockClear();
     mockToast.mockClear();
     useCampaignRosterStore.getState().reset();
+    // This browser hosts the session, as one that started it does.
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
     refreshSpy = jest.fn(async () => true);
     markDirtySpy = jest.fn();
     useCampaignPersistenceStore.setState({

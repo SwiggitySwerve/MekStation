@@ -73,7 +73,7 @@ for (const family of ['mech', 'capital'] as const) {
         ).toHaveCount(0);
       } else {
         await page
-          .getByRole('button', { name: 'Open read-only', exact: true })
+          .getByRole('button', { name: 'Open Read-Only', exact: true })
           .click();
       }
       await expect(
@@ -150,7 +150,7 @@ for (const failure of [false, true]) {
       await page.waitForLoadState('networkidle');
       armed = true;
       await page
-        .getByRole('button', { name: 'Open read-only', exact: true })
+        .getByRole('button', { name: 'Open Read-Only', exact: true })
         .click();
       await expect.poll(() => intercepted, { timeout: 20_000 }).toBe(true);
       const opening = page.getByRole('button', {
@@ -171,12 +171,12 @@ for (const failure of [false, true]) {
         ).toBeVisible();
         await expect(heading).toBeVisible();
         await expect(
-          page.getByRole('button', { name: 'Open read-only', exact: true }),
+          page.getByRole('button', { name: 'Open Read-Only', exact: true }),
         ).toBeEnabled();
         await expect(
           page
             .getByRole('navigation', { name: 'Breadcrumb' })
-            .getByRole('link', { name: 'Units', exact: true }),
+            .getByRole('link', { name: 'My Units', exact: true }),
         ).toBeVisible();
         await expect(page).toHaveURL(new RegExp(`/units/${id}$`));
         await page.screenshot({ path: testInfo.outputPath('chunk-error.png') });

@@ -22,6 +22,9 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   // A platoon's gas effusers, on a platoon in its hex.
   'toxin-gas',
   'pheromone-gas',
+  // A squad attaching to the 'Mech in its hex, and letting go of it.
+  'swarm',
+  'stop-swarm',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -81,6 +84,8 @@ export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'leg-attack') return 'Leg Attack';
   if (attackType === 'toxin-gas') return 'Toxin Gas';
   if (attackType === 'pheromone-gas') return 'Pheromone Gas';
+  if (attackType === 'swarm') return 'Swarm Attack';
+  if (attackType === 'stop-swarm') return 'Stop Swarming';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -188,6 +193,7 @@ export type PhysicalAttackInvalidReason =
   | 'SameLimbUsedThisTurn'
   | 'InvalidArmSelection'
   | 'AttackerEvading'
+  | 'AttackerSprinted'
   | 'ShieldRaised'
   | 'AttackerCargoInteraction'
   | 'AttackerStuck'
@@ -277,6 +283,7 @@ export type PhysicalAttackInvalidReason =
   | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
+  | 'SquadNotSwarming'
   | 'TargetNotInWater'
   | 'AttackerHasNoEffuser'
   | 'TargetNotPlatoon'
@@ -333,6 +340,8 @@ export interface IPhysicalDamageResult {
   readonly attackerPSRModifier: number;
   readonly hitTable: PhysicalHitTable;
   readonly targetDisplaced: boolean;
+  /** What reaches a location with working spikes; only previews carry it. */
+  readonly damageOnSpikes?: number;
 }
 
 export interface IPhysicalAttackResult {

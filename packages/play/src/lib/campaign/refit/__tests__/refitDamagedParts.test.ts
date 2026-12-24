@@ -68,6 +68,11 @@ it('keeps an older record’s part while the design has one of that name', () =>
   const twin = [laser('right_arm', 5, 'new-laser-1')];
   expect(damagedPartsAfterRefit([named], twin)).toEqual([named]);
   expect(damagedPartsAfterRefit([named], [])).toEqual([]);
+  // A saved part with an empty list of hits says no more than one without.
+  const empty = { ...broken, hits: [] };
+  const added = [laser('right_arm', 5, 'new-laser-1', true)];
+  expect(damagedPartsAfterRefit([empty], added)).toEqual([empty]);
+  expect(damagedPartsAfterRefit([empty], [])).toEqual([]);
 });
 
 it('keeps everything when the order recorded no parts', () => {

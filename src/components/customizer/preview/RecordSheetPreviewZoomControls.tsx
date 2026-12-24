@@ -106,7 +106,9 @@ export function RecordSheetPreviewZoomControls({
         <button
           ref={trigger}
           type="button"
-          aria-label="Zoom options"
+          // The name holds the visible text, with or without the mode tag
+          // that phones hide (WCAG 2.5.3).
+          aria-label={`Zoom options, ${modeTag ? `${modeTag} · ` : ''}${formatZoomPercent(zoom)}`}
           aria-describedby={`${id}-state`}
           aria-haspopup="menu"
           aria-expanded={open}

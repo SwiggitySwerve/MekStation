@@ -1,3 +1,4 @@
+import { createDefaultStanding } from '@/lib/campaign/factionStanding/standingService';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   disableDiagnosticCapture,
@@ -65,6 +66,33 @@ describe('useCampaignStore.travelToSystem', () => {
           event: 'command_invalid_action_rejected',
           metadata: expect.objectContaining({
             reasonCodes: expect.arrayContaining(['destination-unknown']),
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('refuses a system whose faction outlawed the company', () => {
+    const store = freshStoreWithCampaign();
+    const campaign = store.getState().campaign!;
+    store.setState({
+      campaign: {
+        ...campaign,
+        factionStandings: {
+          Kurita: { ...createDefaultStanding('Kurita'), regard: -50 },
+        },
+      },
+    });
+    const before = store.getState().campaign;
+
+    expect(store.getState().travelToSystem('luthien')).toBe(false);
+    expect(store.getState().campaign).toBe(before);
+    expect(getCapturedDiagnostics()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: 'command_invalid_action_rejected',
+          metadata: expect.objectContaining({
+            reasonCodes: expect.arrayContaining(['system-closed']),
           }),
         }),
       ]),

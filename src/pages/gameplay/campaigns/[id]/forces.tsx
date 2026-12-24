@@ -20,6 +20,7 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
+import { ForceCommand } from '@/pages-modules/gameplay/campaigns/ForceCommand';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
@@ -97,6 +98,7 @@ function ForceNode({
         </span>
       </div>
 
+      <ForceCommand campaign={campaign} force={force} indent={indent} />
       <ForceRolePicker campaign={campaign} force={force} indent={indent} />
 
       {/* Child Forces */}

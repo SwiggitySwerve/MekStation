@@ -24,6 +24,7 @@ const LIMBS: Partial<
 > = {
   kick: ['rightLeg', 'leftLeg'],
   punch: ['rightArm', 'leftArm'],
+  'brush-off': ['rightArm', 'leftArm'],
   ...Object.fromEntries(
     SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES.map((attackType) => [
       attackType,
@@ -54,17 +55,16 @@ export function openAttacks(
       ? [{ attackType, twoHandedZweihander: true }]
       : []),
     { attackType },
+    // The other arm, when the target or the right arm rules that one out.
+    ...(attackType === 'punch'
+      ? [{ attackType, limb: 'leftArm' as const }]
+      : []),
   ];
   if (attackTypes) return attackTypes.flatMap(swings);
 
   const bare: PhysicalAttackType[] = [
     best,
     ...(['kick', 'punch'] as const).filter((attackType) => attackType !== best),
-    // A platoon with gas effusers has nothing else; the rules refuse the rest.
-    ...(hasSPA(abilities, 'gas_effuser_toxin') ? (['toxin-gas'] as const) : []),
-    ...(hasSPA(abilities, 'gas_effuser_pheromone')
-      ? (['pheromone-gas'] as const)
-      : []),
   ];
   if (weapons.length === 0 && !zweihander) return bare.flatMap(swings);
 

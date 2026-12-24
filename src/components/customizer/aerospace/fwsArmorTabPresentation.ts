@@ -265,9 +265,9 @@ export interface FwsArmorTabViewModel {
   readonly canEditArmorTechRating: boolean;
   readonly massLabel: 'Armor Mass (kg)' | 'Armor Tonnage';
   readonly maxMassDisplay: string;
-  readonly installedMassLabel: 'Installed Mass:' | 'Installed Tonnage:';
+  readonly installedMassLabel: 'Installed Mass' | 'Installed Tonnage';
   readonly installedMassDisplay: string;
-  readonly rateLabel: 'kg/Point:' | 'Points/Ton:';
+  readonly rateLabel: 'kg/Point' | 'Points/Ton';
   readonly rateDisplay: string;
   readonly inputStep: number;
   readonly inputMax: number | undefined;
@@ -370,9 +370,9 @@ export function buildFwsArmorTabViewModel(
     canEditArmorTechRating,
     massLabel: isSmallFws ? 'Armor Mass (kg)' : 'Armor Tonnage',
     maxMassDisplay,
-    installedMassLabel: isSmallFws ? 'Installed Mass:' : 'Installed Tonnage:',
+    installedMassLabel: isSmallFws ? 'Installed Mass' : 'Installed Tonnage',
     installedMassDisplay,
-    rateLabel: isSmallFws ? 'kg/Point:' : 'Points/Ton:',
+    rateLabel: isSmallFws ? 'kg/Point' : 'Points/Ton',
     rateDisplay: isSmallFws
       ? formatFwsKgPerPoint(figures.kgPerPoint)
       : formatFwsPointsPerTon(figures.kgPerPoint),

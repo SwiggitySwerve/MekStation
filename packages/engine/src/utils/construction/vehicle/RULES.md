@@ -1004,9 +1004,9 @@ verifier's sum (`TestEntity.getWeightWeapon`, kilogram rounding for the total,
 identity and clip mass rules. On support vehicles under 5 t, the native
 `Machine Gun (Light)` and its converted slug resolve to the infantry registry
 entry (0.007 t, `InfantrySupportMGLightWeapon.java:64–77`). Catalog entry lookup
-gives the native name that entry on every unit; the unit loader applies it only
-to small support vehicles. Explicit battle-armor IDs remain unresolved in
-the support handler.
+gives the native name that entry on every unit, and the unit loader does the
+same on every vehicle. Explicit battle-armor IDs keep the battle-armor gun in
+the loader and remain unresolved in the support handler.
 
 For each infantry weapon the first clip is included. Charge
 `nextKg((size - 1) × ammoWeight)` for additional clips, then sum the rounded

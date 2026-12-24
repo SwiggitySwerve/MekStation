@@ -1017,7 +1017,7 @@ function buildPhysicalSession(
         'phys-defender': {
           id: 'phys-defender',
           side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
+          position: { q: 0, r: -1 },
           facing: 0,
           heat: 0,
           movementThisTurn: 'walk',

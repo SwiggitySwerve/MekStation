@@ -133,9 +133,7 @@ describe('buildCommandRegistry', () => {
   });
 
   it.each([
-    'gm.set-position-facing',
     'gm.set-damage',
-    'gm.set-heat-ammo',
     'gm.set-initiative',
     'gm.set-lifecycle',
     'gm.set-objective',
@@ -148,7 +146,7 @@ describe('buildCommandRegistry', () => {
       expect(command?.availability(ctx)).toEqual({
         available: false,
         reason:
-          'Corrections are temporarily unavailable: the next game action would discard them until correction events are implemented.',
+          'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.',
       });
     }
   });

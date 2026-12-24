@@ -17,6 +17,7 @@ import type {
 } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { type VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
@@ -167,6 +168,22 @@ const SHEET_LOCATIONS: ReadonlySet<string> = new Set<string>([
   'center_leg',
 ]);
 
+const VEHICLE_LOCATION_LABELS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    front: 'Front',
+    front_left: 'Front Left',
+    front_right: 'Front Right',
+    rear_left: 'Rear Left',
+    rear_right: 'Rear Right',
+    left_side: 'Left Side',
+    right_side: 'Right Side',
+    rear: 'Rear',
+    turret: 'Turret',
+    turret_2: 'Front Turret',
+    rotor: 'Rotor',
+  } satisfies Record<(typeof VEHICLE_AIMED_LOCATIONS)[number], string>),
+);
+
 function isSheetLocation(location: string): location is CombatLocation {
   return SHEET_LOCATIONS.has(location);
 }
@@ -181,15 +198,15 @@ export interface IRecordSheetWeaponLocationLabels {
 /**
  * Labels for a weapon's mount location on the live sheet, from the same
  * owners as the armor rows. A location outside the mech set (vehicle and
- * other families) keeps its source string, so nothing is guessed; only a
- * vehicle's second turret, which is its front one, is named.
+ * other families) keeps its source string, so nothing is guessed. A vehicle
+ * location an attack can aim at is named; its second turret is its front one.
  */
 export function recordSheetWeaponLocationLabels(
   location: string,
   isQuad = false,
 ): IRecordSheetWeaponLocationLabels {
-  if (location === 'turret_2')
-    return { short: 'Front Turret', full: 'Front Turret' };
+  const vehicle = VEHICLE_LOCATION_LABELS.get(location);
+  if (vehicle) return { short: vehicle, full: vehicle };
   if (!isSheetLocation(location)) return { short: location, full: location };
   const full = locationLabel(location, { isQuad });
   const quadLeg = isQuad ? quadLegAtLocation(location) : undefined;

@@ -27,11 +27,13 @@ import type {
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
+  composedWeaponIds,
   projectComposerAssignments,
   projectFocusedTargetPreview,
 } from '@/lib/battle-session/planning/attackForecast';
 import {
   selectPrimaryTargetId,
+  assignmentAim,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
 import {
@@ -49,6 +51,7 @@ import {
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
+import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
@@ -56,6 +59,7 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
+import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
@@ -229,7 +233,7 @@ function buildWeaponPaletteRow(
     context.unit!,
     target,
     { ...weapon, mode },
-    assignment && intent.aimedLocations?.[assignment.targetId],
+    assignment && assignmentAim(intent, assignment),
   );
   const { ammoState } = context.unit!;
   return {
@@ -278,6 +282,18 @@ function buildWeaponPaletteRow(
     aimedAt: aimedLocation
       ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
       : null,
+    aimOptions: aimOptions(
+      aimableLocations(context.unit!, target, { ...weapon, mode }),
+      target,
+    ),
+    callOptions:
+      target && context.session
+        ? callableShots(
+            context.session.config?.optionalRules,
+            target,
+            calledShotCover(context.grid, context.unit!, target),
+          )
+        : [],
     // The figures of this shot: the heat of its mode, an MML's loaded missiles.
     listedStats: listedWeaponStats(
       loadedStatus(
@@ -334,11 +350,30 @@ export function buildWeaponPaletteRows(
         !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
     )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
+  const proneFire = {
+    optionalRules: session.config?.optionalRules,
+    declaredWeaponIds: composedWeaponIds(
+      intent,
+      session,
+      context.attackerId ?? unit.id,
+    ),
+    roster: context.weapons,
+  };
   const legalityByWeaponId = new Map(
     [
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
-    ].map((option) => [option.weaponId, option]),
+    ].map((option) => {
+      const prone = proneFireBlockedReason(
+        unit,
+        context.weapons.find(({ id }) => id === option.weaponId) ?? {},
+        proneFire,
+      );
+      return [
+        option.weaponId,
+        prone ? { ...option, available: false, blockedReason: prone } : option,
+      ];
+    }),
   );
   const primaryTargetId = selectPrimaryTargetId(intent);
   const turrets = buildTurretControls(unit, session, intent);
@@ -362,9 +397,20 @@ export function buildWeaponPaletteRows(
   );
 }
 
+/** Each location with the name a player reads. */
+function aimOptions(
+  locations: readonly AimedLocation[],
+  target: IUnitGameState | undefined,
+): IAimControl['options'] {
+  return locations.map((location) => ({
+    location,
+    label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
+  }));
+}
+
 /**
  * What the weapons assigned to the focused target may aim at; null when none
- * of them may aim. One aim serves them all, and the others fire as usual.
+ * of them may aim. It aims them all at once; the others fire as usual.
  */
 export function buildAimControl(
   intent: IAttackIntentState,
@@ -395,11 +441,9 @@ export function buildAimControl(
   return {
     targetId,
     chosen: aim && offered.has(aim) ? aim : null,
-    options: AIMED_LOCATIONS.filter((location) => offered.has(location)).map(
-      (location) => ({
-        location,
-        label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
-      }),
+    options: aimOptions(
+      AIMED_LOCATIONS.filter((location) => offered.has(location)),
+      target,
     ),
   };
 }

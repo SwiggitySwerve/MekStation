@@ -212,16 +212,6 @@ describe('CustomizerTabs', () => {
     const outerContainer = container.firstChild;
     expect(outerContainer).toHaveClass('custom-class');
   });
-
-  it('should render tab icons when provided', () => {
-    const tabs = [
-      { id: 'test', label: 'Test', icon: <span data-testid="icon">Icon</span> },
-    ];
-
-    render(<CustomizerTabs {...defaultProps} tabs={tabs} />);
-
-    expect(screen.getByTestId('icon')).toBeInTheDocument();
-  });
 });
 
 describe('useCustomizerTabs hook', () => {

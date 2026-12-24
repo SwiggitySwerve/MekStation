@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import {
   battleRadiusSchema,
@@ -170,6 +171,17 @@ const CampaignAuthoritativeStateSchema = z
     forceUnits: z
       .record(z.string(), z.array(MultiplayerEntityIdSchema))
       .optional(),
+    forceCommand: z
+      .record(
+        z.string(),
+        z
+          .object({
+            commanderId: MultiplayerEntityIdSchema.optional(),
+            parentForceId: MultiplayerEntityIdSchema.optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     pilots: z.record(z.string(), CampaignRosterPilotSchema),
     contracts: z.record(z.string(), CampaignAcceptedContractSchema),
     factionStanding: z.record(z.string(), z.number().finite()),
@@ -254,7 +266,7 @@ export const CreateCoopMissionMatchBodySchema =
               .strict(),
           )
           .min(1)
-          .max(2),
+          .max(MISSION_DEPLOY_LIMIT),
       })
       .strict(),
   });

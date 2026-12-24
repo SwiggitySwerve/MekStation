@@ -155,6 +155,16 @@ export interface IAIUnitState {
     Record<string, import('@/types/gameplay').IAmmoSlotState>
   >;
   readonly iNarcHomingTeams?: readonly string[];
+  /** The teams with a Narc or a homing iNarc pod on it. */
+  readonly narcPodTeams?: readonly string[];
+  /** Its battle plays the Core rule for Narc pods. */
+  readonly narcHelpsToHit?: boolean;
+  /** Prone, it fires the weapons of one arm: the arm of each arm weapon. */
+  readonly oneArmFires?: ReadonlyMap<string, string>;
+  /** The +1 of a haywire pod it carries. */
+  readonly iNarcHaywire?: import('@/types/gameplay').IToHitModifierDetail;
+  /** A TAG marks it this turn. */
+  readonly tagDesignated?: boolean;
   /** Its Blue Shield is up, which halves PPC hits. */
   readonly blueShieldActive?: boolean;
 

@@ -139,7 +139,10 @@ export function emitPlatoonAttackHit(
  * (BattleArmor.java:635-648). Dice that never name a living one, as scripted
  * dice can, hit the first of them after a hundred rolls.
  */
-function rollTrooper(alive: readonly string[], d6Roller: D6Roller): string {
+export function rollTrooper(
+  alive: readonly string[],
+  d6Roller: D6Roller,
+): string {
   for (let roll = 0; roll < 100; roll++) {
     const location = trooperLocation(d6Roller() - 1);
     if (alive.includes(location)) return location;

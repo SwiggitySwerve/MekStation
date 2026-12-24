@@ -13,6 +13,8 @@ import {
   canGrapplePhysical,
   canKick,
   canLegAttack,
+  canStopSwarm,
+  canSwarmAttack,
   canJumpJetAttackPhysical,
   canMeleeWeapon,
   canPunch,
@@ -223,19 +225,16 @@ export function buildEligibilityAttackOptions(options: {
   } = options;
   const attackOptions: IPhysicalAttackOption[] = [];
 
-  if (baseInput.gasAttack) {
-    // A platoon's only melee attacks are the gases it carries.
-    return (['toxin-gas', 'pheromone-gas'] as const)
-      .filter((type) =>
-        type === 'toxin-gas'
-          ? baseInput.gasAttack?.toxin
-          : baseInput.gasAttack?.pheromone,
-      )
-      .map((attackType) => {
-        const input: IPhysicalAttackInput = { ...baseInput, attackType };
-        return buildOption(attackType, input, canGasAttack(input));
-      });
-  }
+  const gases = (['toxin-gas', 'pheromone-gas'] as const)
+    .filter((type) =>
+      type === 'toxin-gas'
+        ? baseInput.gasAttack?.toxin
+        : baseInput.gasAttack?.pheromone,
+    )
+    .map((attackType) => {
+      const input: IPhysicalAttackInput = { ...baseInput, attackType };
+      return buildOption(attackType, input, canGasAttack(input));
+    });
 
   if (baseInput.legAttack) {
     const legAttackInput: IPhysicalAttackInput = {
@@ -243,9 +242,22 @@ export function buildEligibilityAttackOptions(options: {
       attackType: 'leg-attack',
       weaponsFiredFromArm: context.weaponsFiredThisTurn,
     };
-    // The one melee attack of a squad.
+    // An attached squad can only let go; its damage needs no order.
+    if (baseInput.swarm?.attachedToTarget) {
+      const stopInput: IPhysicalAttackInput = {
+        ...legAttackInput,
+        attackType: 'stop-swarm',
+      };
+      return [buildOption('stop-swarm', stopInput, canStopSwarm(stopInput))];
+    }
+    const swarmInput: IPhysicalAttackInput = {
+      ...legAttackInput,
+      attackType: 'swarm',
+    };
     return [
+      ...gases,
       buildOption('leg-attack', legAttackInput, canLegAttack(legAttackInput)),
+      buildOption('swarm', swarmInput, canSwarmAttack(swarmInput)),
     ];
   }
 

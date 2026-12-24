@@ -56,6 +56,7 @@ const ranged = [
   'Minimum Range',
   'Multi-Tasker',
   'Multi-Trac',
+  'Narc Pod (Core Rule)',
   'Partial Cover',
   'Pilot Wounds',
   'Point-blank burst fire',

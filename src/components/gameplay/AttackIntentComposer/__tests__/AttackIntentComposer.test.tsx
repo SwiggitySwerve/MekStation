@@ -119,6 +119,7 @@ function makeSession(): IGameSession {
         t2: enemyState(0, -3),
       },
     },
+    events: [],
   } as unknown as IGameSession;
 }
 
@@ -457,6 +458,36 @@ describe('AttackIntentComposer', () => {
         'laser-1 (RA) (blocked: out of range)',
       );
     });
+  });
+
+  it("offers a prone 'Mech one arm, whichever the player takes first", () => {
+    const unit = { ...ATTACKER_STATE, prone: true };
+    const session = makeSession();
+    session.currentState.units.a1 = unit;
+    render(
+      <AttackIntentComposer
+        context={context({
+          unit,
+          session,
+          weapons: [
+            weapon('left', { location: 'LA' }),
+            weapon('right', { location: 'RA' }),
+            weapon('leg', { location: 'LL' }),
+          ],
+        })}
+      />,
+    );
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    const toggle = (id: string) => screen.getByTestId(`weapon-toggle-${id}`);
+    expect(toggle('leg')).toBeDisabled();
+    expect(toggle('left')).toBeEnabled();
+    fireEvent.click(toggle('right'));
+    expect(toggle('left')).toBeDisabled();
+    expect(
+      screen.getByText(/fires the weapons of one arm only/),
+    ).toBeInTheDocument();
+    fireEvent.click(toggle('right'));
+    expect(toggle('left')).toBeEnabled();
   });
 
   it('BLOCK AT SOURCE: destroyed and out-of-range weapons render disabled with reasons', () => {

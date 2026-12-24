@@ -30,8 +30,10 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { LifecycleStateBanner } from '@/components/common/LifecycleStateBanner';
 import { Badge, Button, Notice } from '@/components/ui';
+import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { formatCBills } from '@/types/campaign/Money';
 
+import { guestName } from './useCoopParticipants';
 import { VetoConfirmationDialog } from './VetoConfirmationDialog';
 
 // =============================================================================
@@ -174,6 +176,11 @@ export function HostGmReviewSurface({
     );
     onDecide(entry.proposal.proposalId, decision);
   };
+
+  // Proposers the session has no name for, to tell them apart.
+  const unnamed = Array.from(
+    new Set(pending.map((entry) => entry.proposal.proposingPlayerId)),
+  ).filter((playerId) => !playerNames?.has(playerId));
 
   // Any standing refusal, not progression alone: a rebuild disables the
   // approve button the host is standing on just as a convergence refusal
@@ -357,7 +364,7 @@ export function HostGmReviewSurface({
                       )}
                       <CampaignFact icon="pilot" word="Proposing player">
                         {playerNames?.get(proposingPlayerId) ??
-                          `Player ${proposingPlayerId.slice(0, 8)}`}
+                          guestName(proposingPlayerId, unnamed)}
                       </CampaignFact>
                     </>
                   }
@@ -457,7 +464,7 @@ export function HostGmReviewSurface({
               data-testid="host-command-authority-path"
               className="text-text-theme-secondary w-full"
             >
-              {authorityProjection.commandPath}
+              {COMMAND_PATH_LABELS[authorityProjection.commandPath]}
             </p>
             {authorityProjection.canViewPrivateGmMetadata && (
               <Badge

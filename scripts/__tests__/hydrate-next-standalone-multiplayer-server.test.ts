@@ -691,7 +691,9 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       'utf8',
     );
 
-    expect(builderConfig).toContain("from: '.tmp/next-standalone-electron'");
+    // Both file sets read the hydrated build output itself, not a copy of it.
+    expect(builderConfig).toContain("from: '../.next/standalone'");
+    expect(builderConfig).toContain("from: '../.next/standalone/node_modules'");
     expect(builderConfig).not.toContain("from: '../.next/static'");
     expect(builderConfig).not.toContain("to: 'next-standalone/.next/static'");
   });

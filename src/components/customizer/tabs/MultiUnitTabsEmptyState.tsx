@@ -5,6 +5,7 @@ import {
   LoadUnitSource,
 } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
 import { IUnitIndexEntry } from '@/services/core/types';
 
 import type { CreateUnit } from './NewTabModal.constants';
@@ -58,14 +59,14 @@ export function MultiUnitTabsEmptyState({
           />
           Build a Unit
         </h1>
-        <button
+        <Button
           type="button"
           onClick={onOpenLoadDialog}
-          className="border-border-theme-strong hover:bg-surface-base text-text-theme-primary focus-visible:outline-text-theme-primary flex min-h-11 items-center justify-center gap-2 rounded-md border bg-transparent px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 max-[340px]:!px-2 lg:col-start-2 lg:row-start-3 lg:w-full"
+          className="lg:col-start-2 lg:row-start-3 lg:w-full"
         >
           <AppIcon name="list" size="control" aria-hidden="true" />
           Load from Library
-        </button>
+        </Button>
 
         <section className="bg-surface-base border-border-theme col-span-2 min-w-0 rounded-xl border p-4 sm:p-6 lg:col-span-1 lg:col-start-1 lg:row-span-3 lg:row-start-2">
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">

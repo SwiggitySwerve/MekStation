@@ -78,6 +78,26 @@ export interface ICampaignOptions {
   readonly trackAmmunition: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
   readonly playWithoutQuirks?: boolean;
+  /** Set to let weapons call their shots High, Low, Left or Right. */
+  readonly calledShots?: boolean;
+  /** Set to cap what an ammunition explosion does inside a 'Mech. */
+  readonly cappedAmmoExplosions?: boolean;
+  /** The other Core house rules (see `coreRules.ts`), each off unless set. */
+  readonly coreLegDamage?: boolean;
+  readonly coreImmobileCharge?: boolean;
+  readonly coreSeatbelt?: boolean;
+  readonly coreWater?: boolean;
+  readonly walkBackwardsLevels?: boolean;
+  /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
+  readonly tacopsSprint?: boolean;
+  /** Set to give missiles at a target with a Narc pod -1 to hit. */
+  readonly narcImprovesToHit?: boolean;
+  /** Set to land ATM hits in groups of 6 points instead of 5. */
+  readonly atmGroupsOfSix?: boolean;
+  /** Set to let a prone 'Mech fire with one arm left. */
+  readonly proneFireWithOneArm?: boolean;
+  /** Set to count enemy ECM at the two ends of a line only. */
+  readonly ecmLineEndsOnly?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 
@@ -115,6 +135,11 @@ export interface ICampaignOptions {
   readonly turnoverCheckFrequency: TurnoverFrequency;
   readonly turnoverCommanderImmune: boolean;
   readonly turnoverPayoutMultiplier: number;
+
+  /** People tire in battle and rest on Mondays; absent means off. */
+  readonly useFatigue?: boolean;
+  /** Fatigue one battle adds; absent means 1. */
+  readonly fatigueRate?: number;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;

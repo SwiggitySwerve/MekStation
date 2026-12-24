@@ -5,7 +5,8 @@ import type {
 
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
-import { removeSquadSwarmState, releasedGrappleState } from '../attackLinks';
+import { releasedGrappleState } from '../attackLinks';
+import { releaseSwarm } from '../battlearmor/swarmState';
 import { hexNeighbor } from '../hexMath';
 
 function facingToward(
@@ -82,6 +83,11 @@ function applyPhysicalHitPayload(
 ): IGameState['units'] {
   let updatedUnits = applyTargetDamage(units, payload);
 
+  // A squad brushed off is no longer attached (BrushOffAttackHandler).
+  if (payload.attackType === 'brush-off') {
+    updatedUnits = releaseSwarm(updatedUnits, payload.targetId);
+  }
+
   if (payload.attackType === 'grapple') {
     updatedUnits = applyGrappleResolution(updatedUnits, payload);
   }
@@ -123,20 +129,11 @@ function buildBrushOffTargetState(
       : payload.selectedINarcPod
         ? removeEquivalentINarcPod(target.iNarcPods, payload.selectedINarcPod)
         : target.iNarcPods.slice(1);
-  const combatState =
-    target.combatState?.kind === 'squad'
-      ? {
-          ...target.combatState,
-          state: removeSquadSwarmState(target.combatState.state),
-        }
-      : target.combatState;
-
   return {
     isSwarming: false,
     ...(brushOffINarcPods !== undefined
       ? { iNarcPods: brushOffINarcPods }
       : {}),
-    ...(combatState ? { combatState } : {}),
   };
 }
 

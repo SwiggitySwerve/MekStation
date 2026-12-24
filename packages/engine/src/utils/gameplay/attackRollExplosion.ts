@@ -1,24 +1,28 @@
-import type {
-  CombatLocation,
-  IGameSession,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { CombatLocation, IUnitGameState } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GamePhase } from '@/types/gameplay';
 /**
- * Weapons that blow up as they fire, on an attack roll of 2: a laser's RISC
- * pulse module and a Hyper-Velocity autocannon (MegaMek 48fcb2f64a1b).
+ * Weapons lost as they fire: a laser's RISC pulse module and a Hyper-Velocity
+ * autocannon blow up on an attack roll of 2, a weapon with an Ammo Feed Problem
+ * may, and a Clan prototype Ultra firing twice is destroyed on a 3 or less
+ * (MegaMek 48fcb2f64a1b).
  */
 import { entryAt } from '@/utils/indexed';
 
 import type { ICriticalSlotEntry } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
+import { recordWeaponJam } from './autocannonJam';
+import { isClanPrototypeUltra } from './autocannonModes';
 import { resolveCriticalHits } from './criticalHitResolution';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
+import { WEAPON_QUIRK_IDS } from './quirkModifiers/catalog';
+import { getWeaponQuirks } from './quirkModifiers/weaponQuirks';
 import { workingRiscPulseModule } from './riscPulseModule';
+import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
 import { criticalSlotsNow, isHyperVelocityAutocannon } from './weaponExplosion';
 
 interface IShotRoll {
@@ -29,38 +33,79 @@ interface IShotRoll {
   readonly attackRoll: number;
 }
 
-/** What goes off: the module, or the first whole slot of the gun. */
-function explodingSlot(
+/** The first whole slot of the gun. */
+function wholeSlot(
   unit: IUnitGameState,
-  shot: IShotRoll,
+  weaponId: string,
 ): { location: string; entry: ICriticalSlotEntry } | undefined {
-  if (shot.attackRoll !== 2) return undefined;
-  // PulseLaserWeaponHandler.java:72-79.
-  if (shot.mode === 'Pulse') return workingRiscPulseModule(unit, shot.weaponId);
-  // HVACWeaponHandler.java:102-125, whatever rounds are left.
-  if (!isHyperVelocityAutocannon(shot.weaponName)) return undefined;
   const [mount] = Object.entries(unit.criticalSlotManifest ?? {}).flatMap(
     ([location, slots]) =>
       slots
-        .filter((slot) => slot.weaponId === shot.weaponId && !slot.destroyed)
+        .filter((slot) => slot.weaponId === weaponId && !slot.destroyed)
         .map((entry) => ({ location, entry })),
   );
   return mount;
 }
 
-/**
- * The criticals of what goes off on this attack roll, undefined when nothing
- * does. The blast is the one a critical hit causes, so it is resolved as that
- * critical hit. An autocannon that goes off fires nothing.
- */
-export function attackRollBlast(
+/** What goes off: the module, or the first whole slot of the gun. */
+function explodingSlot(
   unit: IUnitGameState,
   shot: IShotRoll,
-): ReturnType<typeof resolveCriticalHits> | undefined {
+): { location: string; entry: ICriticalSlotEntry } | undefined {
+  // PrototypeCLUltraWeaponHandler.java:77-84.
+  const prototype =
+    shot.mode === 'Burst2' &&
+    shot.attackRoll <= 3 &&
+    isClanPrototypeUltra(shot.weaponId);
+  if (shot.attackRoll !== 2 && !prototype) return undefined;
+  // PulseLaserWeaponHandler.java:72-79.
+  if (shot.mode === 'Pulse') return workingRiscPulseModule(unit, shot.weaponId);
+  // HVACWeaponHandler.java:102-125, whatever rounds are left.
+  if (!prototype && !isHyperVelocityAutocannon(shot.weaponName))
+    return undefined;
+  return wholeSlot(unit, shot.weaponId);
+}
+
+/**
+ * The session after the blast, which is the one a critical hit causes, so it
+ * is resolved as that critical hit; the same session when nothing goes off. An
+ * autocannon that goes off fires nothing.
+ */
+export function explodeOnTwo<Log extends ICombatLog>(
+  session: Log,
+  shot: IShotRoll,
+  d6Roller: D6Roller,
+): Log {
+  const unit = entryAt(session.currentState.units, shot.unitId);
   const slot = explodingSlot(unit, shot);
-  if (!unit.componentDamage || !slot) return undefined;
-  return resolveCriticalHits(
-    shot.unitId,
+  if (!unit.componentDamage || !slot) return session;
+  // Edge may roll the module's 2 again (PulseLaserWeaponHandler.java:72-82).
+  const edge =
+    shot.mode === 'Pulse' &&
+    rerollAttackCheck(unit, 'edge_when_risc_fail', d6Roller);
+  if (edge) {
+    session = recordWeaponJam(session, shot.unitId, {
+      weaponId: shot.weaponId,
+      weaponName: shot.weaponName,
+      jammed: false,
+      ...edge,
+    });
+    if (edge.roll !== 2) return session;
+  }
+  return blowUp(session, shot.unitId, slot, d6Roller);
+}
+
+/** The gun's slot destroyed as by a critical hit, with the blast that brings. */
+function blowUp<Log extends ICombatLog>(
+  session: Log,
+  unitId: string,
+  slot: { location: string; entry: ICriticalSlotEntry },
+  d6Roller: D6Roller,
+): Log {
+  const unit = entryAt(session.currentState.units, unitId);
+  if (!unit.componentDamage) return session;
+  const { events } = resolveCriticalHits(
+    unitId,
     slot.location as CombatLocation,
     {
       ...unit.criticalSlotManifest,
@@ -70,30 +115,72 @@ export function attackRollBlast(
     () => 1,
     1,
   );
-}
-
-/** The session after the blast; the same session when nothing goes off. */
-export function explodeOnTwo(
-  session: IGameSession,
-  shot: IShotRoll,
-  d6Roller: D6Roller,
-): IGameSession {
-  const blast = attackRollBlast(
-    entryAt(session.currentState.units, shot.unitId),
-    shot,
-  );
-  if (!blast) return session;
   return appendCritInducedAmmoExplosionEvents({
     session: emitCriticalEvents(
       session,
-      blast.events,
+      events,
       session.currentState.turn,
-      shot.unitId,
+      unitId,
       { phase: GamePhase.WeaponAttack },
     ),
-    criticalEvents: blast.events,
-    targetId: shot.unitId,
+    criticalEvents: events,
+    targetId: unitId,
     d6Roller,
     phase: GamePhase.WeaponAttack,
   });
+}
+
+/** A shot drawn from a bin, as the weapon's feed sees it. */
+interface IFedShot {
+  readonly unitId: string;
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly attackRoll: number;
+  readonly binId: string;
+  /** Rounds left in that bin once this shot's are gone. */
+  readonly roundsLeft: number;
+}
+
+/**
+ * Ammo Feed Problem: a 'Mech's weapon fed with rounds, firing on an attack
+ * roll of 2, rolls 2d6. On 10 or 11 it jams; on 12 a round also goes off in
+ * it, doing a round's explosion damage while its bin holds more
+ * (AmmoWeaponHandler.java:149-213, WeaponMounted.java:125-135). The shot is
+ * lost either way; the same session is returned when nothing happens. Only
+ * such a weapon on that roll draws dice.
+ */
+export function ammoFeedFault<Log extends ICombatLog>(
+  session: Log,
+  shot: IFedShot,
+  d6Roller: D6Roller,
+): Log {
+  const unit = entryAt(session.currentState.units, shot.unitId);
+  if (
+    shot.attackRoll !== 2 ||
+    unit.combatState !== undefined ||
+    !getWeaponQuirks(unit.weaponQuirks, shot.weaponId).includes(
+      WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS,
+    )
+  )
+    return session;
+  const roll = d6Roller() + d6Roller();
+  if (roll < 10) return session;
+  const jammed = recordWeaponJam(session, shot.unitId, {
+    weaponId: shot.weaponId,
+    weaponName: shot.weaponName,
+    jammed: true,
+    roll: shot.attackRoll,
+  });
+  const mount = wholeSlot(unit, shot.weaponId);
+  if (roll < 12 || !mount) return jammed;
+  const damage =
+    shot.roundsLeft > 0
+      ? unit.ammoState?.[shot.binId]?.damagePerRound
+      : undefined;
+  return blowUp(
+    jammed,
+    shot.unitId,
+    { ...mount, entry: { ...mount.entry, explosionDamage: damage } },
+    d6Roller,
+  );
 }

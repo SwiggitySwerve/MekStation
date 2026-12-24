@@ -44,6 +44,7 @@ function buildBaseHostGameUnit(
   entry: IMatchUnitBootstrapEntry,
   side: GameSide,
   adapted: IAdaptedUnit,
+  optionalRules: readonly string[],
 ): IGameUnit {
   return {
     id: entry.unitId,
@@ -53,7 +54,7 @@ function buildBaseHostGameUnit(
     pilotRef: entry.pilotRef ?? `${entry.unitId}-pilot`,
     gunnery: entry.gunnery ?? 4,
     piloting: entry.piloting ?? 5,
-    ...projectSkirmishPilotAbilities(entry),
+    ...projectSkirmishPilotAbilities(entry, optionalRules),
     ...(adapted.customUnitDefinition
       ? {
           customUnitDefinition: detachCustomCombatSnapshot(
@@ -74,7 +75,8 @@ export function buildHostGameUnitFromAdapted(
   entry: IMatchUnitBootstrapEntry,
   side: GameSide,
   adapted: IAdaptedUnit,
+  optionalRules: readonly string[],
 ): IGameUnit {
-  const base = buildBaseHostGameUnit(entry, side, adapted);
+  const base = buildBaseHostGameUnit(entry, side, adapted, optionalRules);
   return itemAt(gameUnitsWithAdaptedCombatSeeds([base], [adapted], []), 0);
 }

@@ -109,6 +109,8 @@ export interface IAttacksRevealedPayload {
  * Carries the real weapon stats so resolveAttack can use actual damage/heat values.
  */
 export interface IWeaponAttackData {
+  /** Where the shot was called; it picks the side or the table it strikes. */
+  readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
   readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
   /** The location the shot was aimed at. */
@@ -135,6 +137,11 @@ export interface IWeaponAttackData {
     readonly modifiers: readonly IToHitModifier[];
   }[];
 }
+
+export type {
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
+} from './GameSessionHexAttackEvents';
 
 /** Damage of one group of projectiles; no location when cover stopped it. */
 export interface IHitGroup {
@@ -346,6 +353,7 @@ export interface IHeatPayload {
     | 'weapons'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
     | 'external';
@@ -372,7 +380,7 @@ export interface IHeatPayload {
    * re-reading terrain state. `baseDissipation` is the heat-sink
    * contribution (count × rating − destroyed × rating), `waterBonus`
    * is the water bonus for the unit's depth, working sinks and posture.
-   * `environmentalModifier` is the net atmosphere/temperature adjustment.
+   * `environmentalModifier` is the temperature adjustment.
    * `heatGenerationReduction` is the per-turn generated-heat reduction
    * from abilities such as Cool Under Fire, capped by generated heat.
    */
@@ -457,6 +465,8 @@ export interface IAmmoExplosionPayload {
   readonly damage: number;
   /** CASE protection that modified downstream damage transfer, when known. */
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
+  /** The most the structure takes; only in a battle with capped explosions. */
+  readonly reducedTo?: number;
   /** Why the bin exploded */
   /** `DumpingHit`: a rear torso hit on a unit dumping the bin. */
   readonly source: 'HeatInduced' | 'CritInduced' | 'DumpingHit';
@@ -722,6 +732,8 @@ export type PhysicalAttackEventType =
   | 'leg-attack'
   | 'toxin-gas'
   | 'pheromone-gas'
+  | 'swarm'
+  | 'stop-swarm'
   | 'hatchet'
   | 'sword'
   | 'mace'

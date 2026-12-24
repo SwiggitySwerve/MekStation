@@ -5,7 +5,6 @@ import {
   decodeBlkArmorType,
   encodeBlkArmorType,
 } from '@/services/conversion/BlkArmorCodes';
-import { mapArmorType as convertArmor } from '@/services/conversion/ValueMappings';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseArmorType } from '@/services/units/EnumParserRegistry';
@@ -41,22 +40,19 @@ beforeAll(async () => {
 
 // MegaMek 48fcb2f64 ArmorType.java:518-540, MiscType.java:1224-1229;
 // TechAdvancement.java:982-989. R1's pinned Java load identifies armor code 9.
-it.each([mapArmorType, convertArmor])(
-  'preserves the native prototype identity',
-  (map) => {
-    const type = map('FERRO_FIBROUS_PROTO', TechBase.INNER_SPHERE);
-    expect(type).toBe('Ferro-Fibrous Prototype');
-    expect(getArmorDefinition(type)).toMatchObject({
-      techBase: TechBase.INNER_SPHERE,
-      rulesLevel: RulesLevel.EXPERIMENTAL,
-      pointsPerTon: 17.92,
-      criticalSlots: 16,
-      costMultiplier: 6,
-      introductionYear: 2552,
-    });
-    expect(getArmorCriticalSlots(type)).toBe(16);
-  },
-);
+it.each([mapArmorType])('preserves the native prototype identity', (map) => {
+  const type = map('FERRO_FIBROUS_PROTO', TechBase.INNER_SPHERE);
+  expect(type).toBe('Ferro-Fibrous Prototype');
+  expect(getArmorDefinition(type)).toMatchObject({
+    techBase: TechBase.INNER_SPHERE,
+    rulesLevel: RulesLevel.EXPERIMENTAL,
+    pointsPerTon: 17.92,
+    criticalSlots: 16,
+    costMultiplier: 6,
+    introductionYear: 2552,
+  });
+  expect(getArmorCriticalSlots(type)).toBe(16);
+});
 
 it('recognizes the prototype in the unit factory parser without changing ordinary Ferro', () => {
   expect(parseArmorType('FERRO_FIBROUS_PROTO')).toBe('Ferro-Fibrous Prototype');

@@ -38,10 +38,10 @@ const ULTRA_MODES: IWeaponFiringModes = {
 
 const MML_MODES: IWeaponFiringModes = {
   kind: 'ammo-mode',
-  defaultModeId: 'lrm',
+  defaultModeId: 'LRM',
   modes: [
     { id: 'srm', damage: 2, heat: 4, shotsPerTurn: 1, ammoWeaponType: 'srm-5' },
-    { id: 'lrm', damage: 1, heat: 4, shotsPerTurn: 1, ammoWeaponType: 'lrm-5' },
+    { id: 'LRM', damage: 1, heat: 4, shotsPerTurn: 1, ammoWeaponType: 'lrm-5' },
   ],
 };
 
@@ -227,7 +227,7 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
 
       expect(shortRange.modeId).toBe('srm');
       expect(shortRange.ammoWeaponType).toBe('srm-5');
-      expect(beyondShort.modeId).toBe('lrm');
+      expect(beyondShort.modeId).toBe('LRM');
       expect(beyondShort.ammoWeaponType).toBe('lrm-5');
     });
   });

@@ -82,7 +82,8 @@ export function isEarlyPhysical(state: IGameState): boolean {
 /**
  * An enemy a physical attack can reach: one hex away, or a platoon or squad in
  * the unit's own hex, which a 'Mech can stomp (KickAttackAction.java:309-313),
- * or any enemy in the hex of a squad, which can attack its legs.
+ * or any enemy in the hex of a platoon or squad, which can attack its legs or
+ * swarm it.
  */
 export function isAdjacentEnemy(
   unit: IUnitGameState,
@@ -93,7 +94,7 @@ export function isAdjacentEnemy(
     target.side !== unit.side &&
     getUnitOperability(target).onField &&
     (hexDistance(unit.position, target.position) === 1 ||
-      ((isSmallUnit(target) || unit.combatState?.kind === 'squad') &&
+      ((isSmallUnit(target) || isSmallUnit(unit)) &&
         hexDistance(unit.position, target.position) === 0))
   );
 }
@@ -101,6 +102,7 @@ export function isAdjacentEnemy(
 export function movementAttack(
   unit: Pick<
     IUnitGameState,
+    | 'combatState'
     | 'prone'
     | 'isStuck'
     | 'hexesMovedThisTurn'
@@ -109,6 +111,8 @@ export function movementAttack(
     | 'usedMechanicalJumpBoosterThisTurn'
   >,
 ): 'charge' | 'dfa' | null {
+  // Infantry.java:396-403 and ProtoMek.java:1024-1031: neither attack.
+  if (isSmallUnit(unit) || unit.combatState?.kind === 'proto') return null;
   if (unit.prone || unit.isStuck || unit.hexesMovedThisTurn <= 0) return null;
   if (unit.movementThisTurn === MovementType.Run && !unit.movedBackwardThisTurn)
     return 'charge';

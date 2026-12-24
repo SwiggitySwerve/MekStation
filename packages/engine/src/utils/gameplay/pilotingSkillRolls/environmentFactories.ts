@@ -24,7 +24,7 @@ interface ISwampBogDownPSROptions {
  * MegaMek 48fcb2f64 Entity.checkRubbleMove (Entity.java:9556-9559): rubble
  * above level 5 (a destroyed Castle Brian or fortress) is +1 "ultra-rubble".
  */
-const ULTRA_RUBBLE_MINIMUM_LEVEL = 6;
+export const ULTRA_RUBBLE_MINIMUM_LEVEL = 6;
 const ULTRA_RUBBLE_PILOTING_MODIFIER = 1;
 
 interface ISwampUnstuckPSROptions {
@@ -153,6 +153,24 @@ export function createRubblePSR(
     reasonCode: PSRTrigger.EnteringRubble,
     additionalModifier: isUltraRubble ? ULTRA_RUBBLE_PILOTING_MODIFIER : 0,
     triggerSource: movementStepSource ?? PSRTrigger.EnteringRubble,
+  };
+}
+
+/**
+ * The +0 roll for walking backwards up or down a level, which only happens
+ * under the optional rule (MegaMek 48fcb2f64 MovePathHandler.java:4629-4652).
+ */
+export function createBackwardLevelPSR(
+  entityId: string,
+  stepIndex?: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason: 'Moving backwards over a level change',
+    reasonCode: PSRTrigger.BackwardLevelChange,
+    additionalModifier: 0,
+    triggerSource:
+      movementStepTriggerSource(stepIndex) ?? PSRTrigger.BackwardLevelChange,
   };
 }
 

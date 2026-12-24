@@ -74,10 +74,10 @@ const cases = [
       ['Max Thrust', '12'],
     ],
     armor: [
-      ['NOSE', '72'],
-      ['LEFT WING', '52'],
-      ['RIGHT WING', '52'],
-      ['AFT', '35'],
+      ['Nose', '72'],
+      ['Left Wing', '52'],
+      ['Right Wing', '52'],
+      ['Aft', '35'],
     ],
   },
   {
@@ -91,11 +91,11 @@ const cases = [
       ['Jump MP', '0'],
     ],
     armor: [
-      ['FRONT', '60'],
-      ['RIGHT', '50'],
-      ['LEFT', '50'],
-      ['REAR', '40'],
-      ['TURRET', '59'],
+      ['Front', '60'],
+      ['Right', '50'],
+      ['Left', '50'],
+      ['Rear', '40'],
+      ['Turret', '59'],
     ],
   },
   {
@@ -108,10 +108,10 @@ const cases = [
       ['Max Thrust', '5'],
     ],
     armor: [
-      ['NOSE', '180'],
-      ['RIGHT SIDE', '180'],
-      ['LEFT SIDE', '180'],
-      ['AFT', '120'],
+      ['Nose', '180'],
+      ['Right Side', '180'],
+      ['Left Side', '180'],
+      ['Aft', '120'],
     ],
   },
 ];
@@ -149,31 +149,32 @@ it.each([
   // Ruling item 3; pinned Tomahawk C.mtf:38 specifies Clan Double sinks.
   [
     'tomahawk-c',
-    '9bbed54baa4692f812bd95a6d0064265ad44c2621a3996330d3e8feecab6242c',
+    '9d4ddbd195f5a6d67204a974e2ae44bf83b4851c84d78471e9ed8da310df51dc',
   ],
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
+  // Exposed Actuators now states its -1 to-hit for leg and swarm attacks.
   [
     'battle-tripod-r-h3l-2x',
-    '8d4e4e6ab1fe8f1a42d02eb6929b8b813520a17935999ea3ce36349f44ca5ff5',
+    'a2cb2a039adb7d667c42b6a078904eb2d7f2825f9a11ddeeb849153af1f1f3e4',
   ],
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
     'archer-arc-6w',
-    'a6b9d691a3cc1c0f9311725064903508bdeffacfa5e3e9b3bd89ad37c05844f8',
+    '18b687dec20efcf221bfdf77db7a5d4c7afa4577a2fd3cce2051e9d5cb56d942',
   ],
   [
     'dervish-dv-1s',
-    '5bc97db3ad614a8ca5dbc1bbb36ed3e67e6a2c7873e3b3cef032a1796a73f987',
+    '17d6ebf4ff4e67147423a4278fdd921169d5c071480f30b4594296000d2363d1',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
   [
     'kintaro-kto-21',
-    'b752fbd40f37850e571cf354a2021f6f3604026df6eb61fa37d0349c6201a47a',
+    '97d4abda6705cc095c69da414701007f64a3a7d5c5516685916a12e6a1cfbca1',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
   [
     'zeus-x-zeu-x4',
-    '89272e636bc56c4fc0b0456d6c76b62879b0eea0bb3cf8a8bd1d6f568ee072e8',
+    'c83371ea4683d33377f252ad9a033f62de71263cf23a66a1dd9f821507e58294',
   ],
 ])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(

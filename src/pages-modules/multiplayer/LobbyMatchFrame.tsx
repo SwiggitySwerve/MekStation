@@ -14,19 +14,43 @@ import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Badge, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
-export function BackToMultiplayerLink(): React.ReactElement {
+/** The head of every page around a hosted match, before the battle opens. */
+export function MatchPageHeader({
+  title,
+  menu,
+  children,
+}: {
+  readonly title: string;
+  /** Rare actions on the whole page, in the top right corner. */
+  readonly menu?: React.ReactNode;
+  /** At the right edge, below the title on a narrow screen. */
+  readonly children?: React.ReactNode;
+}): React.ReactElement {
   return (
-    <div>
-      <Link
-        href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
-      >
-        Back to multiplayer hub
-      </Link>
-      <ModeAvailabilityNotice mode="hosted" />
-    </div>
+    <header className="mb-4 md:mb-6">
+      <div className="mb-4 flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
+        <Link
+          href="/multiplayer"
+          className="text-text-theme-secondary hover:text-accent inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
+        >
+          <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
+          Back to Multiplayer
+        </Link>
+        {menu}
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <h1 className="text-text-theme-primary text-3xl font-bold">
+            {title}
+          </h1>
+          <ModeAvailabilityNotice mode="hosted" />
+        </div>
+        {children}
+      </div>
+    </header>
   );
 }
 
@@ -65,7 +89,7 @@ export function LobbyMatchHeader(
         href="/multiplayer"
         className="text-text-theme-secondary hover:text-text-theme-primary inline-flex h-11 min-w-0 items-center truncate"
       >
-        Back to multiplayer hub
+        Back to Multiplayer
       </Link>
       {notice && (
         <details className="relative shrink-0">

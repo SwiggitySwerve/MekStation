@@ -122,6 +122,9 @@ describe('applyCompletedRepair characterization', () => {
     const damaged = {
       ...state,
       combatReady: true,
+      // Without its center torso the unit gets no tickets at all.
+      currentStructurePerLocation: { CT: 6, LT: 3 },
+      destroyedLocations: [],
       destroyedComponents: [first, second],
     };
     const replacements = buildTicketsFromUnitState({

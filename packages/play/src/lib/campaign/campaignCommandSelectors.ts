@@ -31,7 +31,7 @@ import {
   DEFAULT_DAILY_SALARY,
 } from '@/lib/campaign/dayReportTypes';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getAllUnits } from '@/types/campaign/Force';
@@ -129,7 +129,7 @@ export interface IDailyCostProjection {
 export function selectBillablePilotCount(
   pilots: readonly ICampaignRosterEntry[],
 ): number {
-  return pilots.filter(isRosterPilotSalaryEligible).length;
+  return pilots.filter(isRosterPilotPaid).length;
 }
 
 /**

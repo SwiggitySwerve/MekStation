@@ -12,14 +12,19 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
 
 import type { IClientWebSocket } from '@/lib/multiplayer/client';
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
+import type { ISpectatableMatch } from '@/lib/multiplayer/server/joinableLobbies';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { BattleViewportContext } from '@/components/common/BattleViewport';
+import { rememberRunningMatches } from '@/lib/multiplayer/client/runningMatches';
+import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import SpectatePage from '@/pages/multiplayer/spectate/[matchId]';
 
 class MockSocket implements IClientWebSocket {
@@ -173,10 +178,10 @@ describe('the spectate page after the server drops the spectator seat', () => {
       </BattleViewportContext.Provider>,
     );
     expect(acquire).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByPlaceholderText('Vault password'), {
+    fireEvent.change(screen.getByLabelText('Vault Password'), {
       target: { value: 'vault-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Watch match' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Watch Match' }));
     await waitFor(() => expect(mockSockets).toHaveLength(1));
     act(() => mockSockets[0].onopen?.({}));
     act(() => replayDrained(mockSockets[0]));
@@ -189,13 +194,57 @@ describe('the spectate page after the server drops the spectator seat', () => {
     return { view, acquire, release };
   }
 
+  it('names the match and helps a first-time viewer beside the password', () => {
+    rememberRunningMatches([
+      {
+        matchId: 'match-1',
+        createdAt: ts,
+        sides: [
+          { players: ['Hana'], hasAi: false },
+          { players: ['Gil'], hasAi: false },
+        ],
+      } as unknown as ISpectatableMatch,
+    ]);
+    render(<SpectatePage />);
+    expect(screen.getByTestId('watched-match')).toHaveTextContent(
+      /^Hana vs GilCreated Nov \d+, 2026/,
+    );
+    expect(
+      screen.getByRole('link', { name: /set up your identity/i }),
+    ).toHaveAttribute('href', '/settings#vault');
+  });
+
+  it('asks a player who signed in on the Multiplayer page for no password', async () => {
+    window.history.pushState({}, '', '/multiplayer');
+    const hub = renderHook(() => usePlayerSession());
+    act(() =>
+      hub.result.current[1]({
+        wireToken: 'wire-token',
+        token: { playerId: 'pid_watch' },
+        displayName: 'Watcher',
+      } as unknown as MultiplayerTokenState),
+    );
+    window.history.pushState({}, '', '/multiplayer/spectate/match-1');
+    hub.unmount();
+
+    const view = render(<SpectatePage />);
+    expect(screen.queryByLabelText('Vault Password')).toBeNull();
+    await waitFor(() => expect(mockSockets).toHaveLength(1));
+
+    // Any other page forgets the sign-in.
+    window.history.pushState({}, '', '/');
+    view.unmount();
+    render(<SpectatePage />);
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
+  });
+
   it('uses the full window for watching and releases it and the socket on exit', async () => {
     const { view, acquire, release } = await watch();
     const surface = screen.getByTestId('surface');
     expect(surface).toHaveAttribute('data-fit', 'true');
     expect(surface).toHaveAttribute('data-spectator', 'true');
     expect(acquire).toHaveBeenCalledTimes(1);
-    const exit = screen.getByRole('link', { name: 'Back to multiplayer hub' });
+    const exit = screen.getByRole('link', { name: 'Back to Multiplayer' });
     expect(surface).toContainElement(exit);
     expect(exit).toHaveAttribute('href', '/multiplayer');
     expect(surface).toHaveTextContent('Spectator');
@@ -306,7 +355,7 @@ describe('the spectate page after the server drops the spectator seat', () => {
     expect(
       await screen.findByText('Match is not spectatable (status: completed)'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Cannot spectate')).toBeInTheDocument();
+    expect(screen.getByText('Cannot Watch This Match')).toBeInTheDocument();
     expect(registrations(fetchMock)).toBe(2);
     expect(mockSockets).toHaveLength(1);
   });

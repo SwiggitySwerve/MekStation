@@ -26,6 +26,7 @@ import {
   cancelRefitOrder,
   createRefitOrder,
   getOpenRefitOrders,
+  refitPartsRefusal,
 } from '@/lib/campaign/refit/refitPipeline';
 import {
   orderPriceRefusal,
@@ -112,7 +113,8 @@ function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
  * validation failure the order is still persisted, in `proposed` status,
  * carrying the validation errors so the player can correct the target. A
  * valid order records the saved design the unit will become and is paid for
- * in the same change; one the campaign cannot pay for is refused.
+ * in the same change; one the campaign cannot pay for, or that must buy a part
+ * the campaign may not order, is refused.
  *
  * @param params - the refit parameters
  * @returns the commit result
@@ -204,8 +206,10 @@ export async function commitRefitOrder(
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
       return { applied: false, reason: 'Refit order was not saved.' };
     }
-    const spentMeanwhile = orderPriceRefusal(latest, price);
-    if (spentMeanwhile) return { applied: false, reason: spentMeanwhile };
+    const refusal =
+      orderPriceRefusal(latest, price) ??
+      (before && refitPartsRefusal(latest, before.design, construction.design));
+    if (refusal) return { applied: false, reason: refusal };
     live = latest;
     finances = payForOrder(latest, {
       orderId: finalOrder.id,

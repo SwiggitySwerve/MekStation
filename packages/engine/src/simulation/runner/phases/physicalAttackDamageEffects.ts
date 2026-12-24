@@ -12,12 +12,17 @@ import {
   CHAIN_WHIP_SNARE_PSR,
   rollChainWhipSnare,
 } from '@/utils/gameplay/physicalAttacks/chainWhip';
+import { strikingLimb } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import {
   LANCE_PIERCE_CRITICAL_MODIFIER,
   LANCE_PIERCE_DAMAGE,
   rollLancePierce,
 } from '@/utils/gameplay/physicalAttacks/lancePenetration';
-import { rollRetractableBladeBreak } from '@/utils/gameplay/physicalAttacks/retractableBlade';
+import {
+  bladeCriticalLocations,
+  rollRetractableBladeBreak,
+} from '@/utils/gameplay/physicalAttacks/retractableBlade';
+import { destroysVtolRotor } from '@/utils/gameplay/physicalAttacks/rotorStrike';
 import { hasWorkingSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
 import { entryAt } from '@/utils/indexed';
@@ -37,6 +42,7 @@ import {
   removeOneBrushOffINarcPod,
   zweihanderSelfCriticalLocations,
 } from './physicalAttackHelpers';
+import { applyLegAttackCheck } from './physicalAttackLegCheck';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyGrappleState } from './physicalAttackState';
 
@@ -50,6 +56,7 @@ export function applyPhysicalDamageEffects(
   let currentState = applyTargetPhysicalDamage(options);
   currentState = applyPushSpikes({ ...options, state: currentState });
   currentState = applyBladeBreak({ ...options, state: currentState });
+  currentState = applyLegAttackCheck({ ...options, state: currentState });
   currentState = applyWeakLegsChecks(
     { ...options, state: currentState },
     'target',
@@ -135,17 +142,40 @@ function applyTargetPhysicalDamage(
     manifestsByUnit: options.manifestsByUnit,
     lance: options.attackType === 'lance',
     gas: options.attackType === 'toxin-gas',
+    destroysRotor: destroysVtolRotor(options.attackType),
     spikes: {
       attackType: options.attackType,
       otherId: options.unitId,
-      limb: options.effectiveLimb,
+      limb: strikingLimb(
+        options.attackType,
+        options.effectiveLimb,
+        options.state.units[options.unitId],
+        options.target,
+      ),
     },
   });
   return applyLancePierce({ ...options, state });
 }
 
 function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
-  const { events, state, unitId } = options;
+  const { events, unitId } = options;
+  const state = applyPhysicalCriticalHits({
+    state: options.state,
+    events,
+    gameId: options.gameId,
+    unitId: options.target.id,
+    sourceUnitId: unitId,
+    locations: bladeCriticalLocations(
+      options.attackType,
+      options.result.hit,
+      options.result.hitLocation,
+      options.state.units[options.target.id],
+    ),
+    rollNumber: true,
+    d6Roller: options.d6Roller,
+    optionalRules: options.optionalRules,
+    manifestsByUnit: options.manifestsByUnit,
+  });
   const broken = rollRetractableBladeBreak({
     attackType: options.attackType,
     hit: options.result.hit,

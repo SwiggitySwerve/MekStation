@@ -80,6 +80,7 @@ export function resetPerTurnUnitFields(
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),
+    ...(unit.firedTag ? { firedTag: undefined } : {}),
     ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined
       ? { isLoadingOrUnloadingCargo: false }
       : {}),

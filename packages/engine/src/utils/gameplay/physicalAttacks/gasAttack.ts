@@ -24,8 +24,22 @@ import {
   appendPilotAdvantageModifiers,
 } from './toHitValidationCommon';
 
+type GasAttackType = 'toxin-gas' | 'pheromone-gas';
+
 /** ToxinAttackAction.java:80-83 */
 const TOXIN_DAMAGE_PER_TROOPER = 0.25;
+
+/** The gas attacks a platoon with these abilities carries. */
+export function gasAttackTypes(
+  abilities: readonly string[] = [],
+): readonly GasAttackType[] {
+  return [
+    ...(hasSPA(abilities, 'gas_effuser_toxin') ? (['toxin-gas'] as const) : []),
+    ...(hasSPA(abilities, 'gas_effuser_pheromone')
+      ? (['pheromone-gas'] as const)
+      : []),
+  ];
+}
 
 /** What a gas attack reads from the platoon and from its target. */
 export interface IGasAttackFacts {

@@ -1,16 +1,18 @@
 /**
  * Every reason that counts in a turnover check, in the order the day report
  * lists them. MekHQ `RetirementDefectionTracker.java` (e7adc2c) also counts
- * fatigue, management skill, unit rating, origin and family; this app has none
- * of those (docs/OPEN-WORK.md).
+ * management skill, unit rating, origin, family and Tactical Genius; this app
+ * has none of those (docs/OPEN-WORK.md).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { fatigueOptions } from '../fatigue/fatigue';
 import {
   getAgeModifier,
   getBaseTargetModifier,
+  getFatigueModifier,
   getFounderModifier,
   getHostileTerritoryModifier,
   getInjuryModifier,
@@ -29,6 +31,8 @@ interface TurnoverModifierDefinition {
   readonly id: string;
   /** Shown in the day report. */
   readonly displayName: string;
+  /** Absent: the reason is listed in every campaign. */
+  readonly appliesTo?: (campaign: ICampaign) => boolean;
   readonly evaluate: (
     entry: ICampaignRosterEntry,
     pilot: IPilot | null,
@@ -66,6 +70,13 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
       displayName: 'Recent Promotion',
       evaluate: (entry, pilot, campaign) =>
         getRecentPromotionModifier(entry, pilot, campaign),
+    },
+    {
+      id: 'fatigue',
+      displayName: 'Fatigue',
+      appliesTo: (campaign) => fatigueOptions(campaign).useFatigue,
+      evaluate: (entry, pilot, campaign) =>
+        getFatigueModifier(entry, pilot, campaign),
     },
     {
       id: 'hrStrain',

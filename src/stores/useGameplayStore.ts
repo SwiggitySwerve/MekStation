@@ -26,8 +26,13 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type { IWeapon } from '@/simulation/ai/types';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -37,6 +42,8 @@ import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   setAimedLocationReducer,
+  setWeaponAimReducer,
+  setWeaponCallReducer,
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
@@ -84,6 +91,7 @@ import { logger } from '@/utils/logger';
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
+  commitHexAttackLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
@@ -363,11 +371,19 @@ interface GameplayActions {
   setComposedTwist: (twist: Facing | null, turret?: VehicleTurret) => void;
   /** Aim at one location of a target; null stops aiming. */
   setAimedLocation: (targetId: string, location: AimedLocation | null) => void;
+  /** One assigned weapon's own aim; `null` fires it unaimed. */
+  setWeaponAim: (weaponId: string, location: AimedLocation | null) => void;
+  /** One assigned weapon's called shot; `null` calls none. */
+  setWeaponCall: (weaponId: string, call: CalledShot | null) => void;
   clearAttackIntent: () => void;
   /** Fire: commit the composed twist + volley atomically, then reset. */
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** The weapons of a unit this screen may order to shoot at a hex. */
+  hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** Declare the unit's fire at a hex. */
+  commitHexAttack: (order: IHexAttackOrder) => void;
 }
 
 type GameplayStore = GameplayState & GameplayActions;
@@ -780,6 +796,14 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       attackIntent: setComposedTwistReducer(state.attackIntent, twist, turret),
     })),
+  setWeaponAim: (weaponId, location) =>
+    set((state) => ({
+      attackIntent: setWeaponAimReducer(state.attackIntent, weaponId, location),
+    })),
+  setWeaponCall: (weaponId, call) =>
+    set((state) => ({
+      attackIntent: setWeaponCallReducer(state.attackIntent, weaponId, call),
+    })),
   setAimedLocation: (targetId, location) =>
     set((state) => ({
       attackIntent: setAimedLocationReducer(
@@ -791,6 +815,9 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  hexAttackWeapons: (unitId) =>
+    get().interactiveSession?.getUnitWeapons(unitId) ?? [],
+  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
 });
 
 export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);

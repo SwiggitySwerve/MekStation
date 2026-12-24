@@ -192,7 +192,9 @@ function buildAIMovementContext(options: {
 
 /**
  * Every battle path asks for a move here. `opponents` are the enemies the
- * mover's side can see; an empty list means none is in sight.
+ * mover's side can see; an empty list means none is in sight. One that cannot
+ * be targeted, such as a squad on a 'Mech's back (`nativeDamageTarget.ts`),
+ * is not handed on: the computer neither approaches, faces nor flees it.
  */
 export function requestAIMovement(
   player: IAIPlayer,
@@ -210,15 +212,16 @@ export function requestAIMovement(
     optionalRules: options.optionalRules,
     pilotAbilities: unit.abilities,
   });
+  const enemies = opponents.filter((other) => !other.nativeDamageUnavailable);
   return context
     ? player.playMovementPhase(
         unit,
         grid,
         capability,
-        opponents,
+        enemies,
         undefined,
         undefined,
         context,
       )
-    : player.playMovementPhase(unit, grid, capability, opponents);
+    : player.playMovementPhase(unit, grid, capability, enemies);
 }

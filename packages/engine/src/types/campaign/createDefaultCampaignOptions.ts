@@ -67,6 +67,18 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     autoEject: true,
     trackAmmunition: true,
     playWithoutQuirks: false,
+    calledShots: false,
+    cappedAmmoExplosions: false,
+    coreLegDamage: false,
+    coreImmobileCharge: false,
+    coreSeatbelt: false,
+    coreWater: false,
+    walkBackwardsLevels: false,
+    tacopsSprint: false,
+    narcImprovesToHit: false,
+    atmGroupsOfSix: false,
+    proneFireWithOneArm: false,
+    ecmLineEndsOnly: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,
@@ -94,6 +106,9 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     turnoverCheckFrequency: 'monthly',
     turnoverCommanderImmune: true,
     turnoverPayoutMultiplier: 12,
+
+    useFatigue: false,
+    fatigueRate: 1,
 
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,

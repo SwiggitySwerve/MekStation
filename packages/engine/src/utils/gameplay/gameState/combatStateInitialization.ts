@@ -198,6 +198,8 @@ function buildBattleArmorCombatState(
       hasMyomerBooster: init.hasMyomerBooster,
       hasBodyLauncher: init.hasBodyLauncher,
       cannotClimbLegs: init.cannotClimbLegs,
+      hasMagneticClaws: init.hasMagneticClaws,
+      swarmDamage: init.swarmDamage,
       jumpsOnBooster: init.jumpsOnBooster,
       motion: init.motion,
     }),

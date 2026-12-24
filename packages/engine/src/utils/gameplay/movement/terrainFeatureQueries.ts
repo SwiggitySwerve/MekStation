@@ -6,6 +6,36 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
+import { ULTRA_RUBBLE_MINIMUM_LEVEL } from '@/utils/gameplay/pilotingSkillRolls/environmentFactories';
+
+/**
+ * What the ground adds to a 'Mech's piloting check in its own hex (MegaMek
+ * 48fcb2f64, Terrain.java:310-384, for the terrain this game has). A 'Mech on
+ * a bridge is above the ground (Entity.java:13624).
+ */
+export function terrainPilotingModifier(
+  terrainFeatures: readonly ITerrainFeature[],
+): number {
+  if (hasTerrainFeature(terrainFeatures, TerrainType.Bridge)) return 0;
+  return terrainFeatures.reduce((sum, { type, level }) => {
+    if (level <= 0) return sum;
+    switch (type) {
+      case TerrainType.Ice:
+        return sum + 4;
+      case TerrainType.Sand:
+      case TerrainType.Mud:
+      case TerrainType.Swamp:
+      case TerrainType.HeavyIndustrial:
+        return sum + 1;
+      case TerrainType.Snow:
+        return level === 2 ? sum + 1 : sum;
+      case TerrainType.Rubble:
+        return level >= ULTRA_RUBBLE_MINIMUM_LEVEL ? sum + 1 : sum;
+      default:
+        return sum;
+    }
+  }, 0);
+}
 
 /** Terrain-feature queries shared by the movement and displacement PSR producers. */
 

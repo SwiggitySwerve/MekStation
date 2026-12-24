@@ -3,7 +3,11 @@
  * hit or miss (MegaMek 48fcb2f64a1b HGRHandler.java:76-99,
  * TWRulesWeapons.java:195-200).
  */
-import { GameEventType, type IPSRTriggeredPayload } from '@/types/gameplay';
+import {
+  GameEventType,
+  TerrainType,
+  type IPSRTriggeredPayload,
+} from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';
 
@@ -32,6 +36,31 @@ describe('firing a heavy Gauss rifle', () => {
         additionalModifier: -1,
       }),
     ]);
+  });
+
+  it('rolls when the shot is at the woods ahead', () => {
+    const battle = catalogBattle(HIGHLANDER, 8);
+    const { session, attacker } = battle;
+    const { position } = session.getSession().currentState.units[attacker.id];
+    const hex = { q: position.q, r: position.r - 4 };
+    const { hexes } = session.getGrid();
+    const key = `${hex.q},${hex.r}`;
+    hexes.set(key, { ...hexes.get(key)!, terrain: TerrainType.HeavyWoods });
+    session.applyHexAttack({
+      attackerId: attacker.id,
+      hex,
+      targetKind: 'woods',
+      weaponIds: attacker.weapons
+        .filter(({ name }) => name === 'Heavy Gauss Rifle')
+        .map(({ id }) => id),
+    });
+    session.advancePhase();
+    expect(
+      session
+        .getSession()
+        .events.filter(({ type }) => type === GameEventType.PSRTriggered)
+        .map(({ payload }) => (payload as IPSRTriggeredPayload).reasonCode),
+    ).toContain('heavy_gauss_recoil');
   });
 
   it('asks nothing of a Mech that stood still', () => {

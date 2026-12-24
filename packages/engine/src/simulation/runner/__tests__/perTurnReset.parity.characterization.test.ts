@@ -307,7 +307,7 @@ describe('per-turn reset parity: pinned divergences', () => {
 
   // D2, FIXED in C7 PR3. MegaMek 48fcb2f64 Entity.newRound (Entity.java:~8240)
   // decrements empInterferenceRounds every round. The reducer already did; the
-  // runner set the counter (movementMineDamage.ts) but never decremented it
+  // runner set the counter (its mine damage) but never decremented it
   // (it stayed at 3 on both boundaries).
   it('D2 (fixed): both paths decrement empInterferenceTurns each boundary', () => {
     expect(turn2.reducer.empInterferenceTurns).toBe(2);

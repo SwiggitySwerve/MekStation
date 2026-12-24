@@ -1,8 +1,5 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
-import { MovementType } from '@/types/gameplay';
-
 import type {
   IPhysicalAttackInput,
   IPhysicalAttackRestriction,
@@ -12,73 +9,85 @@ import type {
 
 import { legAttackDamage } from '../battlearmor/baCombat';
 import { getSurvivingTroopers } from '../battlearmor/state';
-import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import {
+  antiMekFacts,
+  antiMekModifiers,
+  antiMekRestriction,
+  type IAntiMekFacts,
+} from './antiMek';
+import {
   blocked,
-  canonicalUnitType,
   knownMekUnitType,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
 
-/** What a leg attack reads from the squad and from the 'Mech it climbs. */
-export interface ILegAttackFacts {
+/** What a leg attack reads from the infantry and from the 'Mech it climbs. */
+export interface ILegAttackFacts extends IAntiMekFacts {
+  /** A conventional platoon, not battle armor. */
+  readonly platoon?: true;
+  /** A platoon without anti-'Mek gear, whose skill is no better than 8. */
+  readonly noAntiMekGear?: true;
   readonly squadSize: number;
   readonly activeTroopers: number;
   readonly vibroClaws: number;
   readonly myomerBooster: boolean;
   /** Too heavy, or without the hands for it. */
   readonly cannotClimb?: boolean;
-  /** Rounds are left for a launcher on the body. */
-  readonly burdened: boolean;
-  /** The squad jumped this turn, and only its booster lets it jump. */
-  readonly jumpedOnBooster: boolean;
-  readonly swarming: boolean;
   readonly motion?: 'vtol' | 'umu';
   readonly targetHasTracks: boolean;
-  readonly targetQuirks: readonly string[];
   readonly targetDestroyedLocations: readonly string[];
 }
 
-/** The facts of a leg attack, or undefined when the attacker is no squad. */
+/** The facts of a leg attack, or undefined when the attacker is no infantry. */
 export function legAttackFacts(
   attacker: IUnitGameState,
   target: IUnitGameState,
 ): ILegAttackFacts | undefined {
-  if (attacker.combatState?.kind !== 'squad') return undefined;
-  const squad = attacker.combatState.state;
-  return {
-    squadSize: squad.squadSize,
-    activeTroopers: getSurvivingTroopers(squad),
-    vibroClaws: squad.vibroClawCount,
-    myomerBooster: squad.hasMyomerBooster === true,
-    cannotClimb: squad.cannotClimbLegs,
-    burdened:
-      squad.hasBodyLauncher === true &&
-      Object.values(attacker.ammoState ?? {}).some(
-        ({ remainingRounds }) => remainingRounds > 0,
-      ),
-    jumpedOnBooster:
-      squad.jumpsOnBooster === true &&
-      attacker.movementThisTurn === MovementType.Jump,
-    swarming: squad.swarmingUnitId !== undefined,
-    motion: squad.motion,
+  const shared = antiMekFacts(attacker, target);
+  if (!shared) return undefined;
+  const climbed = {
+    ...shared,
     targetHasTracks: Object.values(target.criticalSlotManifest ?? {}).some(
       (slots) =>
         slots.some(({ componentName }) =>
           /^(mek |mech )?tracks$/i.test(componentName),
         ),
     ),
-    targetQuirks: target.unitQuirks ?? [],
     targetDestroyedLocations: target.destroyedLocations ?? [],
+  };
+  if (attacker.combatState?.kind === 'platoon') {
+    const platoon = attacker.combatState.state;
+    return {
+      ...climbed,
+      platoon: true,
+      noAntiMekGear: platoon.hasAntiMechTraining ? undefined : true,
+      squadSize: platoon.startingTroopers,
+      activeTroopers: platoon.survivingTroopers,
+      vibroClaws: 0,
+      myomerBooster: false,
+      cannotClimb: platoon.cannotLegAttack,
+      motion: platoon.motion,
+    };
+  }
+  if (attacker.combatState?.kind !== 'squad') return undefined;
+  const squad = attacker.combatState.state;
+  return {
+    ...climbed,
+    squadSize: squad.squadSize,
+    activeTroopers: getSurvivingTroopers(squad),
+    vibroClaws: squad.vibroClawCount,
+    myomerBooster: squad.hasMyomerBooster === true,
+    cannotClimb: squad.cannotClimbLegs,
+    motion: squad.motion,
   };
 }
 
 /**
- * Whether a squad may attack the legs of the 'Mech in its own hex (MegaMek
- * 48fcb2f64, Compute.java:5899-5958 and 6025-6060). MegaMek has it in the
+ * Whether infantry may attack the legs of the 'Mech in its own hex (MegaMek
+ * 48fcb2f64, Compute.java:5899-5958 and 6025-6112). MegaMek has it in the
  * weapon phase, as the unit's only attack; here it is a melee order that a
- * squad may give when it fired nothing this turn.
+ * unit may give when it fired nothing this turn.
  */
 export function canLegAttack(
   input: IPhysicalAttackInput,
@@ -87,7 +96,13 @@ export function canLegAttack(
   if (!shared.allowed) return shared;
   const facts = input.legAttack;
   if (!facts || facts.activeTroopers === 0) {
-    return blocked('Only battle armor can attack legs', 'AttackerNotSquad');
+    return blocked('Only infantry can attack legs', 'AttackerNotSquad');
+  }
+  if (facts.cannotClimb && facts.platoon) {
+    return blocked('This platoon cannot attack legs', 'SquadCannotClimb');
+  }
+  if (facts.platoon && facts.activeTroopers < 5) {
+    return blocked('Fewer than 5 troopers are left', 'SquadCannotClimb');
   }
   if (facts.cannotClimb) {
     return blocked(
@@ -99,11 +114,11 @@ export function canLegAttack(
     return blocked("Leg attacks require a 'Mech target", 'TargetNotMek');
   }
   if ((input.weaponsFiredFromArm?.length ?? 0) > 0) {
-    return blocked('The squad fired weapons this turn', 'SquadFiredThisTurn');
+    return blocked('The unit fired weapons this turn', 'SquadFiredThisTurn');
   }
   // A VTOL squad has no landed state here, so it is always in flight.
   if (facts.motion === 'vtol' || (input.elevationDifference ?? 0) < 0) {
-    return blocked('The squad is above the target', 'SquadFlying');
+    return blocked('The unit is above the target', 'SquadFlying');
   }
   const targetDepth =
     input.targetWaterDepth ?? input.terrainContext?.targetWaterDepth ?? 0;
@@ -113,26 +128,19 @@ export function canLegAttack(
       'TargetNotInWater',
     );
   }
-  if (facts.burdened) {
-    return blocked(
-      'The squad still carries a loaded body launcher',
-      'SquadBurdened',
-    );
-  }
-  if (facts.jumpedOnBooster) {
-    return blocked(
-      'The squad jumped on its mechanical booster',
-      'SquadJumpedOnBooster',
-    );
-  }
-  if (facts.swarming) {
-    return blocked('The squad is swarming a unit', 'SquadSwarming');
-  }
-  return { allowed: true };
+  return antiMekRestriction(facts);
 }
 
-/** Compute.java:6064-6076 */
-function troopersModifier(active: number): number {
+/** A platoon needs far more troopers than a squad (Compute.java:6064-6097). */
+function troopersModifier({
+  activeTroopers: active,
+  platoon,
+}: ILegAttackFacts): number {
+  if (platoon) {
+    if (active >= 22) return 0;
+    if (active >= 16) return 2;
+    return active >= 10 ? 5 : 7;
+  }
   if (active >= 4) return 0;
   if (active === 3) return 2;
   return active === 2 ? 5 : 7;
@@ -162,50 +170,34 @@ export function calculateLegAttackToHit(
   const add = (name: string, value: number, source: string): void => {
     if (value !== 0) modifiers.push({ name, value, source });
   };
-  add('Troopers active', troopersModifier(facts.activeTroopers), 'other');
+  add('Troopers active', troopersModifier(facts), 'other');
   if (facts.targetHasTracks) add('Target has tracks', -2, 'target');
-  if (canonicalUnitType(input.targetUnitType) === 'industrialmech') {
-    add('IndustrialMech target', -1, 'target');
-  }
-  if (hasQuirk(facts.targetQuirks, UNIT_QUIRK_IDS.PROTECTED_ACTUATORS)) {
-    add('Protected actuators', 1, 'quirk');
-  }
-  if (hasQuirk(facts.targetQuirks, UNIT_QUIRK_IDS.EXPOSED_ACTUATORS)) {
-    add('Exposed actuators', -1, 'quirk');
-  }
-  if (
-    hasRepresentedActiveEI(
-      input.pilotAbilities ?? [],
-      input.neuralInterfaceActive,
-    )
-  ) {
-    add('Enhanced Imaging', -1, 'spa');
-  }
-  add(
-    'Target movement modifier',
-    input.targetMovementModifier ?? 0,
-    'movement',
-  );
+  modifiers.push(...antiMekModifiers(input, facts));
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');
+  // ConvInfantry.java:279-285, BVCalculator.java:1321-1322.
+  const skill = facts.noAntiMekGear
+    ? Math.max(input.pilotingSkill, 8)
+    : input.pilotingSkill;
   return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: modifiers.reduce(
-      (sum, { value }) => sum + value,
-      input.pilotingSkill,
-    ),
+    baseToHit: skill,
+    finalToHit: modifiers.reduce((sum, { value }) => sum + value, skill),
     modifiers,
     allowed: true,
   };
 }
 
-/** Boosters and implants count the whole squad (LegAttackHandler.java:107-122). */
+/**
+ * A platoon does 4 points; a squad's claws, boosters and implants add to them,
+ * the last two counting the whole squad (LegAttackHandler.java:105-122).
+ */
 export function calculateLegAttackHitDamage(
   input: IPhysicalAttackInput,
 ): number {
   const facts = input.legAttack;
   if (!facts) return 0;
+  if (facts.platoon) return 4;
   return (
     legAttackDamage(facts.squadSize, {
       vibroClaws: facts.vibroClaws,

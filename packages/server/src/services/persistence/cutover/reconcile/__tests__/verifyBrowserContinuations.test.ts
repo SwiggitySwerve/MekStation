@@ -140,6 +140,7 @@ function startBattle(options: IBattleOptions): InteractiveSession {
         { ...entry, unitRef },
         side,
         adapted,
+        [],
       ),
     };
   });

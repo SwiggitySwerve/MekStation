@@ -11,6 +11,7 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import {
   hasContractLifecycleRule,
@@ -36,9 +37,15 @@ import { logger } from '@/utils/logger';
 
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
-import { battleInjuries, DAYS_PER_WOUND } from '../medical/healing';
+import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
+import {
+  battleInjuries,
+  DAYS_PER_WOUND,
+  healInjuries,
+} from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
 import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
+import { recoverWreck } from '../repair/beyondRepair';
 import { createDailyRandom } from '../utils/campaignRng';
 
 // =============================================================================
@@ -167,12 +174,23 @@ export function applyPilotDelta(context: {
   );
   const newStatus = mappedStatus ?? entry.status;
 
-  // 4. Each new wound is an injury, and every wound takes a week of rest.
+  // 4. Each new wound is an injury. Every wound takes a week of rest, or
+  // under Advanced Medical the time of the longest injury.
   const isWounded =
     delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
     delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
 
+  const { useFatigue, fatigueRate } = fatigueOptions(campaign);
+
   const patch: Partial<ICampaignRosterEntry> = {
+    ...(useFatigue && {
+      fatigue: fatigueAfterBattle(
+        entry,
+        fatigueRate,
+        Math.max(0, newWounds - entry.wounds),
+        newStatus === CampaignPilotStatus.KIA,
+      ),
+    }),
     wounds: newWounds,
     status: newStatus,
     xp: entry.xp + xpDelta,
@@ -203,13 +221,29 @@ export function applyPilotDelta(context: {
                 campaign.currentDate,
                 `injury:${matchId}:${pilotId}`,
               ),
+              medicalSystem: campaign.options.medicalSystem,
+              abilities: pilot?.abilities?.map(({ abilityId }) => abilityId),
             }),
           ],
         }
       : {}),
   };
 
-  return { patch, xpAwarded: xpDelta };
+  if (
+    campaign.options.medicalSystem !== MedicalSystem.ADVANCED ||
+    !patch.injuries
+  )
+    return { patch, xpAwarded: xpDelta };
+  const { recoveryTime } = healInjuries(
+    {
+      injuries: patch.injuries,
+      recoveryTime: entry.recoveryTime,
+      wounds: newWounds,
+    },
+    0,
+    true,
+  );
+  return { patch: { ...patch, recoveryTime }, xpAwarded: xpDelta };
 }
 
 // =============================================================================
@@ -357,7 +391,8 @@ function lessBattleLoss(
  * whole, so its loss is measured from `maxState`.
  *
  * `lostOnField` marks a unit left behind as a wreck the player does not
- * recover (see `isLostOnField`); it is no longer combat ready.
+ * recover (see `isLostOnField`); it is no longer combat ready. A player unit
+ * destroyed but recovered may be repaired (`recoverWreck`).
  * `onSkippedLocation` hears about every armor/structure value that was not
  * a finite number and so was not written.
  */
@@ -424,7 +459,10 @@ export function applyUnitDelta(
       destroyedAt: matchId,
     }));
 
-  return {
+  const knockedOut =
+    delta.finalStatus === UnitFinalStatus.Destroyed || delta.destroyed;
+  const { wreckRecovered } = base;
+  const next: IUnitCombatState = {
     unitId: delta.unitId,
     currentArmorPerLocation: lessBattleLoss(
       base.currentArmorPerLocation,
@@ -449,19 +487,23 @@ export function applyUnitDelta(
       started?.ammo,
       delta.ammoRemaining,
     ),
-    combatReady:
-      base.combatReady &&
-      delta.finalStatus !== UnitFinalStatus.Destroyed &&
-      !delta.destroyed &&
-      !lostOnField,
+    combatReady: base.combatReady && !knockedOut && !lostOnField,
     lastCombatOutcomeId: matchId,
     lastUpdated: nowIso,
+    ...(wreckRecovered && !lostOnField && { wreckRecovered }),
   };
+  // A unit that already could not fight and is not a recovered wreck stays so.
+  return knockedOut &&
+    !lostOnField &&
+    delta.side === GameSide.Player &&
+    (base.combatReady || wreckRecovered)
+    ? recoverWreck(next, maxState)
+    : next;
 }
 
 /**
- * A player unit whose pilot ejected is a wreck left on the field. MekHQ
- * recovers it only when the player controls the field
+ * A destroyed player unit, or one whose pilot ejected, is a wreck on the
+ * field. MekHQ recovers it only when the player controls the field
  * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637);
  * the post-battle winner stands in for control here. A unit that retreated
  * is never lost (ResolveScenarioTracker.java:595).
@@ -474,7 +516,9 @@ export function isLostOnField(
   return (
     delta.side === GameSide.Player &&
     !wonByPlayer &&
-    readDeltaExitReason(outcome, delta) === 'ejected'
+    (delta.destroyed ||
+      delta.finalStatus === UnitFinalStatus.Destroyed ||
+      readDeltaExitReason(outcome, delta) === 'ejected')
   );
 }
 

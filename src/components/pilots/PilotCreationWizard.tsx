@@ -10,8 +10,7 @@
 
 import React from 'react';
 
-import { StepIndicator } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton, Notice, StepIndicator } from '@/components/ui';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import { PilotCreationWizardContent } from './wizard/PilotCreationWizardContent';
@@ -48,24 +47,23 @@ export function PilotCreationWizard({
       preventClose={wizard.isLoading}
       className="max-h-[85vh] w-full overflow-hidden sm:w-[560px]"
     >
-      <div className="flex h-full flex-col">
+      {/* Bounded so that the footer stays above the phone bar. */}
+      <div className="flex max-h-[85vh] flex-col max-md:max-h-[calc(100vh-10rem)]">
         <div className="border-border-theme-subtle bg-surface-deep/50 flex items-center justify-between border-b px-6 py-4">
           <div>
-            <h2 className="text-text-theme-primary text-xl font-bold">
+            <h2 className="text-text-theme-primary text-lg font-bold">
               Create Pilot
             </h2>
             <p className="text-text-theme-secondary text-sm">
               MechWarrior personnel record
             </p>
           </div>
-          <button
+          <IconButton
+            icon="close"
+            label="Close"
             onClick={onClose}
             disabled={wizard.isLoading}
-            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised rounded-lg p-2 transition-colors"
-            aria-label="Close"
-          >
-            <AppIcon name="close" />
-          </button>
+          />
         </div>
 
         <div className="bg-surface-base px-6 pt-4 pb-4">
@@ -90,18 +88,11 @@ export function PilotCreationWizard({
             onTemplateLevelChange={wizard.handleTemplateLevelChange}
           />
 
-          {wizard.error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-600/30 bg-red-900/20 p-3"
-            >
-              <p className="text-sm text-red-400">{wizard.error}</p>
-            </div>
-          )}
+          <Notice className="mt-4">{wizard.error}</Notice>
         </div>
 
         <PilotCreationWizardFooter
-          canProceed={wizard.canProceed}
+          blockedReason={wizard.blockedReason}
           currentStep={wizard.currentStep}
           isLoading={wizard.isLoading}
           hasCreationFailed={wizard.hasCreationFailed}

@@ -8,6 +8,7 @@ import { MovementType } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { paysForSpotting } from './designatorMarkers';
 import { calculateFiringArc } from './firingArc';
 import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { buildTargetGeometryFields } from './gameSessionPhysicalInputGeometry';
@@ -33,6 +34,7 @@ import {
 } from './physicalAttacks';
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
+import { frontLegsFired } from './physicalAttacks/kickLeg';
 import { raisedShieldArms } from './shields';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -168,7 +170,7 @@ function buildAttackerStateFields(
     attackerIsAirborne: attackerState.isAirborne,
     attackerArmsFlipped: attackerState.armsFlipped,
     attackerEvading: attackerState.isEvading,
-    attackerSpotting: attackerState.isSpotting,
+    attackerSpotting: paysForSpotting(attackerState),
     attackerFiredThisTurn: attackerWeaponUsage.attackerFiredThisTurn,
     attackerLoadingOrUnloadingCargo: attackerState.isLoadingOrUnloadingCargo,
     attackerTargetedByDisplacementAttackerId:
@@ -368,6 +370,7 @@ function buildTacOpsFields(
     rightReadyJumpJetCount: context.rightReadyJumpJetCount,
     leftLegWet: context.leftLegWet,
     rightLegWet: context.rightLegWet,
+    ...frontLegsFired(attackerWeaponUsage),
     leftLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
       attackerState,
       context,

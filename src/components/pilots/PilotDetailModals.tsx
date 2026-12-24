@@ -5,9 +5,9 @@
  * - EditIdentityModal – form to edit pilot name / callsign / affiliation
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Dialog, Input } from '@/components/ui';
 import { IPilot } from '@/types/pilot';
 
 // =============================================================================
@@ -36,6 +36,9 @@ export function EditIdentityModal({
   const [name, setName] = useState(pilot.name);
   const [callsign, setCallsign] = useState(pilot.callsign || '');
   const [affiliation, setAffiliation] = useState(pilot.affiliation || '');
+  const formId = useId();
+  const reasonId = useId();
+  const hasName = !!name.trim();
 
   // Reset form when pilot changes
   useEffect(() => {
@@ -43,8 +46,6 @@ export function EditIdentityModal({
     setCallsign(pilot.callsign || '');
     setAffiliation(pilot.affiliation || '');
   }, [pilot]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,81 +59,62 @@ export function EditIdentityModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="bg-surface-deep/80 absolute inset-0 backdrop-blur-sm"
-        onClick={!isSaving ? onCancel : undefined}
-      />
-
-      {/* Modal */}
-      <div className="bg-surface-base border-border-theme relative w-full max-w-md rounded-xl border p-6 shadow-2xl">
-        <h3 className="text-text-theme-primary mb-4 text-xl font-bold">
-          Edit Pilot Identity
-        </h3>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-text-theme-secondary mb-1.5 block text-sm font-medium">
-              Name *
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary placeholder-text-theme-muted focus:border-accent focus:ring-accent/30 w-full rounded-lg border px-4 py-2.5 focus:ring-1 focus:outline-none"
-              placeholder="Pilot name"
-              required
-              autoFocus
-            />
-          </div>
-
-          <div>
-            <label className="text-text-theme-secondary mb-1.5 block text-sm font-medium">
-              Callsign
-            </label>
-            <input
-              type="text"
-              value={callsign}
-              onChange={(e) => setCallsign(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary placeholder-text-theme-muted focus:border-accent focus:ring-accent/30 w-full rounded-lg border px-4 py-2.5 focus:ring-1 focus:outline-none"
-              placeholder="Optional callsign"
-            />
-          </div>
-
-          <div>
-            <label className="text-text-theme-secondary mb-1.5 block text-sm font-medium">
-              Affiliation
-            </label>
-            <input
-              type="text"
-              value={affiliation}
-              onChange={(e) => setAffiliation(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary placeholder-text-theme-muted focus:border-accent focus:ring-accent/30 w-full rounded-lg border px-4 py-2.5 focus:ring-1 focus:outline-none"
-              placeholder="Faction or house"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onCancel}
-              disabled={isSaving}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSaving}
-              disabled={!name.trim()}
-            >
-              Save Changes
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Dialog
+      isOpen={isOpen}
+      onClose={onCancel}
+      preventClose={isSaving}
+      title="Edit Pilot Identity"
+      // No close button in the header: the Name field takes the first focus.
+      hideCloseButton
+      className="max-w-md"
+      footer={
+        <>
+          {!hasName && (
+            <p id={reasonId} className="text-text-theme-secondary text-xs">
+              Enter a name to save.
+            </p>
+          )}
+          <Button variant="ghost" onClick={onCancel} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            isLoading={isSaving}
+            disabled={!hasName}
+            aria-describedby={hasName ? undefined : reasonId}
+          >
+            Save Changes
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label="Name *"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Pilot name"
+          required
+          autoFocus
+        />
+        <Input
+          label="Callsign"
+          type="text"
+          value={callsign}
+          onChange={(e) => setCallsign(e.target.value)}
+          placeholder="Optional callsign"
+        />
+        <Input
+          label="Affiliation"
+          type="text"
+          value={affiliation}
+          onChange={(e) => setAffiliation(e.target.value)}
+          placeholder="Faction or house"
+        />
+      </form>
+    </Dialog>
   );
 }

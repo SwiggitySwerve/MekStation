@@ -36,7 +36,7 @@ export enum InfantryMorale {
  * Infantry platoon combat state.
  *
  * Spec requires: `survivingTroopers`, `morale`, `pinned`, `routed`,
- * `fieldGunOperational`, `antiMechCommitted`.
+ * `fieldGunOperational`.
  *
  * We extend that minimum with fields the damage / morale / field-gun resolvers
  * need: `startingTroopers` (reference for the 25% morale threshold),
@@ -74,12 +74,18 @@ export interface IInfantryCombatState {
   fieldGunCrew: number;
   /** Remaining field-gun ammo rounds. */
   fieldGunAmmo: number;
-  /** True if the platoon has declared an anti-mech leg attack this turn. */
-  antiMechCommitted: boolean;
   /** Preserved anti-mech training flag from construction. */
   readonly hasAntiMechTraining: boolean;
   /** Leg infantry with prosthetic MASC, which is harder to hit. */
   readonly legMasc?: boolean;
+  /** Set at the start for a platoon that may never attack legs. */
+  readonly cannotLegAttack?: true;
+  readonly mountainTroops?: true;
+  readonly motion?: 'umu';
+  /** The platoon's damage per trooper; without it the platoon cannot swarm. */
+  readonly damagePerTrooper?: number;
+  /** The 'Mech the platoon is attached to, while it swarms one. */
+  swarmingUnitId?: string;
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;
 }
@@ -110,6 +116,10 @@ interface ICreateInfantryCombatStateParams {
   readonly hasAntiMechTraining: boolean;
   readonly fieldGunCrew?: number;
   readonly fieldGunAmmo?: number;
+  readonly cannotLegAttack?: true;
+  readonly mountainTroops?: true;
+  readonly motion?: 'umu';
+  readonly damagePerTrooper?: number;
 }
 
 /**
@@ -135,8 +145,13 @@ export function createInfantryCombatState(
     fieldGunOperational,
     fieldGunCrew,
     fieldGunAmmo,
-    antiMechCommitted: false,
     hasAntiMechTraining: params.hasAntiMechTraining,
+    ...(params.cannotLegAttack && { cannotLegAttack: true }),
+    ...(params.mountainTroops && { mountainTroops: true }),
+    ...(params.motion && { motion: params.motion }),
+    ...(params.damagePerTrooper !== undefined && {
+      damagePerTrooper: params.damagePerTrooper,
+    }),
     destroyed: false,
   };
 }
@@ -164,6 +179,10 @@ export function createInfantryCombatStateFromUnit(
     damageDivisor: unit.damageDivisor,
     armorKit: unit.armorKit,
     hasAntiMechTraining: unit.hasAntiMechTraining,
+    cannotLegAttack: unit.canLegAttack ? undefined : true,
+    mountainTroops: unit.isMountainTroops ? true : undefined,
+    motion: unit.motionType === SquadMotionType.UMU ? 'umu' : undefined,
+    damagePerTrooper: unit.damagePerTrooper,
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });

@@ -27,14 +27,9 @@ export function IdentityStep({
 }: IdentityStepProps): React.ReactElement {
   return (
     <div className="space-y-6">
-      <div className="mb-6 text-center">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          Pilot Identity
-        </h3>
-        <p className="text-text-theme-secondary mt-1 text-sm">
-          Enter your pilot&apos;s basic information
-        </p>
-      </div>
+      <h3 className="text-text-theme-primary text-center font-semibold">
+        Pilot Identity
+      </h3>
 
       <div className="space-y-4">
         <Input

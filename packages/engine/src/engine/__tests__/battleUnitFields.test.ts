@@ -60,6 +60,8 @@ const SOURCE = {
   designatedEnvironment: 'pilot',
   pilotingWeather: 'scenario',
   gravity: 'scenario',
+  airConditions: 'scenario',
+  coreLegDamage: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
 
@@ -149,6 +151,8 @@ const SOURCE = {
   radicalHeatSinkUsed: 'battle',
   radicalHeatSinkWentUp: 'battle',
   radicalHeatSinksFailed: 'battle',
+  radicalHeatSinksDamagedInMovement: 'battle',
+  coolingFlawActive: 'battle',
   hasBlueShield: {
     unit: `${MEKS}/6-dark-age/standard/Quasimodo QSM-3D`,
   },
@@ -168,6 +172,7 @@ const SOURCE = {
   infantryMountHeight: 'nothing yet',
 
   isSwarming: 'battle',
+  swarmedByUnitId: 'battle',
   isMakingDFA: 'battle',
   isMakingDisplacementAttack: 'battle',
   isPushing: 'battle',
@@ -180,6 +185,7 @@ const SOURCE = {
   targetedByDisplacementAttackerId: 'battle',
   isEvading: 'battle',
   isSpotting: 'battle',
+  firedTag: 'battle',
   spotTargetId: 'battle',
   evasionBonus: 'battle',
   sprintedThisTurn: 'battle',

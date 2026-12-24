@@ -317,8 +317,15 @@ function rowParts(
       return {
         icon: 'critical',
         actor: unit(blast.unitId),
-        text: ['Ammo explosion', blast.weaponType].filter(Boolean).join(': '),
-        result: damageAt(blast.damage, blast.location),
+        text: [
+          blast.reducedTo === undefined
+            ? 'Ammo explosion'
+            : `Ammo explosion, ${blast.damage} capped`,
+          blast.weaponType,
+        ]
+          .filter(Boolean)
+          .join(': '),
+        result: damageAt(blast.reducedTo ?? blast.damage, blast.location),
       };
     }
     case GameEventType.GameEnded: {

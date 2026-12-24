@@ -25,7 +25,10 @@
 
 import { z } from 'zod';
 
-import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import {
+  AIMED_LOCATIONS,
+  CALLED_SHOTS_DIRECTIONS,
+} from '@/types/gameplay/CombatLocationTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
@@ -49,7 +52,9 @@ export type CombatRangedEventType =
   | GameEventType.AmmoConsumed
   | GameEventType.AMSInterception
   | GameEventType.DesignatorMarkerApplied
-  | GameEventType.WeaponJamChanged;
+  | GameEventType.WeaponJamChanged
+  | GameEventType.HexAttackDeclared
+  | GameEventType.HexAttackResolved;
 
 const finiteNumber = z.number().finite();
 
@@ -84,6 +89,7 @@ const weaponAttackDataSchema = z
     mediumRange: finiteNumber.optional(),
     mode: z.enum(WEAPON_FIRE_MODES).optional(),
     aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
+    calledShotDirection: z.enum(CALLED_SHOTS_DIRECTIONS).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
@@ -275,6 +281,30 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     attackResolvedPublicSchema,
     attackResolvedRedactedSchema,
   ]),
+  [GameEventType.HexAttackDeclared]: z
+    .object({
+      attackerId: z.string(),
+      hex: hexCoordinateSchema,
+      targetKind: z.enum(['woods', 'building']),
+      range: finiteNumber,
+      weaponAttacks: z.array(weaponAttackDataSchema),
+    })
+    .strict(),
+  [GameEventType.HexAttackResolved]: z
+    .object({
+      attackerId: z.string(),
+      hex: hexCoordinateSchema,
+      targetKind: z.enum(['woods', 'building']),
+      weaponId: z.string(),
+      weaponName: z.string(),
+      roll: finiteNumber,
+      toHitNumber: finiteNumber,
+      hit: z.boolean(),
+      damage: finiteNumber,
+      heat: finiteNumber,
+      shotsFired: finiteNumber,
+    })
+    .strict(),
   [GameEventType.SpottingDeclared]: z
     .object({
       unitId: z.string(),
@@ -347,6 +377,8 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       jammed: z.boolean(),
       roll: finiteNumber,
       targetNumber: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
     })
     .strict(),
 } satisfies Record<CombatRangedEventType, z.ZodType>;

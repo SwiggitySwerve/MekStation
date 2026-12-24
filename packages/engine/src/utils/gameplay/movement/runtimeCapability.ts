@@ -12,6 +12,8 @@ import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import { withShields } from '../shields';
+import { withPowerReverse } from './backwardMove';
+import { withBattleMovement } from './conditionsMovement';
 import { withPoorPerformance } from './poorPerformance';
 import {
   applyRuntimeCapabilityAdjustments,
@@ -393,11 +395,9 @@ export function resolveRuntimeMovementCapability(
   capability: IMovementCapability | undefined,
 ): IMovementCapability | undefined {
   if (!capability) return undefined;
-  if (unit.gravity !== undefined && capability.gravity !== unit.gravity) {
-    return resolveRuntimeMovementCapability(unit, {
-      ...capability,
-      gravity: unit.gravity,
-    });
+  const placed = withBattleMovement(unit, capability);
+  if (placed !== capability) {
+    return resolveRuntimeMovementCapability(unit, placed);
   }
 
   const profile = capability.unitHeightProfile;
@@ -421,7 +421,10 @@ export function resolveRuntimeMovementCapability(
   // mode's MP, which no equipment here raises. A LAM's comes from its thrust,
   // so leg damage does not count there.
   const limited = (after: typeof adjusted) =>
-    withPoorPerformance(unit, withAmmoDumpLimits(unit, after));
+    withPowerReverse(
+      unit,
+      withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+    );
   if (converted) return limited(adjusted);
   return limited(
     withLegDamageRunLimits(

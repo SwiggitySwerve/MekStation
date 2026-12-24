@@ -1,10 +1,11 @@
 import React from 'react';
 
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { IPilotIdentity, IPilotSkills, getPilotRating } from '@/types/pilot';
+import { IPilotIdentity, IPilotSkills } from '@/types/pilot';
 
-import { SkillPreview } from './SkillsStep';
+import { CombatSkills } from '../CombatSkills';
+import { PointCost } from './SkillsStep';
 import { CreationMode, MODE_INFO } from './WizardTypes';
 
 interface ReviewStepProps {
@@ -22,14 +23,9 @@ export function ReviewStep({
 }: ReviewStepProps): React.ReactElement {
   return (
     <div className="space-y-6">
-      <div className="mb-6 text-center">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          Review &amp; Confirm
-        </h3>
-        <p className="text-text-theme-secondary mt-1 text-sm">
-          Verify your pilot details before creation
-        </p>
-      </div>
+      <h3 className="text-text-theme-primary text-center font-semibold">
+        Review &amp; Confirm
+      </h3>
 
       <Card variant="accent-left" accentColor="amber" className="p-5">
         <div className="flex items-start gap-4">
@@ -42,7 +38,7 @@ export function ReviewStep({
           </div>
 
           <div className="min-w-0 flex-1">
-            <h4 className="text-text-theme-primary truncate text-xl font-bold">
+            <h4 className="text-text-theme-primary truncate text-lg font-bold">
               {identity.name}
             </h4>
             {identity.callsign && (
@@ -68,32 +64,18 @@ export function ReviewStep({
               </Badge>
             </div>
           </div>
-
-          <div className="flex-shrink-0 text-right">
-            <div className="text-accent text-3xl font-bold tabular-nums">
-              {getPilotRating(currentSkills)}
-            </div>
-            <div className="text-text-theme-secondary text-xs">
-              Gunnery/Piloting
-            </div>
-          </div>
         </div>
       </Card>
 
-      <SkillPreview
-        skills={currentSkills}
-        label="Combat Skills"
-        showPointCost={isCustomMode}
-      />
+      <CombatSkills skills={currentSkills}>
+        {isCustomMode && <PointCost skills={currentSkills} />}
+      </CombatSkills>
 
       {mode === 'statblock' && (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-600/30 bg-amber-900/20 p-3">
-          <AppIcon name="warning" className="mt-0.5 text-amber-400" />
-          <p className="text-sm text-amber-200">
-            Statblock pilots are not saved to the database. They&apos;re
-            intended for quick NPC creation during gameplay.
-          </p>
-        </div>
+        <Notice tone="warning">
+          Statblock pilots are not saved to your roster. They&apos;re intended
+          for quick NPC creation during gameplay.
+        </Notice>
       )}
     </div>
   );

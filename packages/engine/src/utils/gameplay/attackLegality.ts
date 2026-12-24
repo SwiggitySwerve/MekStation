@@ -29,6 +29,7 @@ import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { swarmHostId } from './battlearmor/swarm';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
@@ -48,8 +49,8 @@ import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
+  needsIndirectAskedFor,
 } from './indirectFire';
-import { isMultiMissileLauncher } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
@@ -525,16 +526,25 @@ export function* declaredAttacksForTurn(
   }
 }
 
+/** Every weapon the unit has declared this turn, in order. */
+export function declaredWeaponIdsForTurn(
+  session: Pick<IGameSession, 'events' | 'currentState'>,
+  attackerId: string,
+): readonly string[] {
+  return [...declaredAttacksForTurn(session, attackerId)].flatMap(
+    ({ weapons }) => weapons,
+  );
+}
+
 export function findAlreadyDeclaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
   weaponIds: readonly string[],
 ): string[] {
   if (weaponIds.length === 0) return [];
-  const declaredThisTurn = new Set<string>();
-  for (const payload of declaredAttacksForTurn(session, attackerId)) {
-    for (const declaredId of payload.weapons) declaredThisTurn.add(declaredId);
-  }
+  const declaredThisTurn = new Set(
+    declaredWeaponIdsForTurn(session, attackerId),
+  );
   if (declaredThisTurn.size === 0) return [];
   return [...new Set(weaponIds.filter((id) => declaredThisTurn.has(id)))];
 }
@@ -560,6 +570,12 @@ export function evaluateAttackDeclaration(input: {
   );
   if (!operability.canAttack) {
     return invalidTargetFailure(operability.details!, input.weaponIds[0]);
+  }
+  if (swarmHostId(input.attackerUnit) !== undefined) {
+    return invalidTargetFailure(
+      'A swarming squad attacks only the unit it is swarming',
+      input.weaponIds[0],
+    );
   }
   const blind = sensorsDestroyedReason(input.attackerUnit);
   if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
@@ -696,8 +712,8 @@ export function indirectTrajectoryBlockedReason(
 }
 
 /**
- * Whether a shot in this mode may go without a direct line. An MML must be told
- * to: unasked, it has short-range missiles loaded (mmlRounds.ts).
+ * Whether a shot in this mode may go without a direct line. An MML or an
+ * improved ATM must be told to (`needsIndirectAskedFor`).
  */
 export function canWeaponFireIndirectly(
   weaponId: string,
@@ -708,7 +724,7 @@ export function canWeaponFireIndirectly(
     isIndirectFireCapable(weaponId, weaponName) &&
     requestedMode !== 'Direct' &&
     (requestedMode === 'Indirect' ||
-      !isMultiMissileLauncher(weaponId, weaponName))
+      !needsIndirectAskedFor(weaponId, weaponName))
   );
 }
 

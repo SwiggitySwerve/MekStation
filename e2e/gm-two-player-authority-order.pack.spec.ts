@@ -296,9 +296,7 @@ test('E2E-07 concurrent owned commands serialize into two non-interleaved batche
     );
     identityIds.push(spectator.id);
     await spectatorPage.goto(`/multiplayer/spectate/${launched.match.matchId}`);
-    await spectatorPage
-      .getByPlaceholder('Vault password')
-      .fill(SPECTATOR_PASSWORD);
+    await spectatorPage.getByLabel('Vault Password').fill(SPECTATOR_PASSWORD);
     await spectatorPage.getByRole('button', { name: 'Watch match' }).click();
     await expect(
       spectatorPage.getByTestId('networked-game-surface'),

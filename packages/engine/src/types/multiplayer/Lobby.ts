@@ -58,6 +58,17 @@ export const TeamLayoutSchema = z.enum([
   'ffa-8',
 ]);
 
+/**
+ * The layouts a host can choose. A battle has two sides, so the free-for-all
+ * ones are only read, for matches stored before they left the form.
+ */
+export const HOSTED_LAYOUTS = [
+  '1v1',
+  '2v2',
+  '3v3',
+  '4v4',
+] as const satisfies readonly TeamLayout[];
+
 // =============================================================================
 // Side names
 // =============================================================================

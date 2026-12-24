@@ -17,7 +17,10 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
 import { Badge } from '@/components/ui';
+
+import { guestName } from './useCoopParticipants';
 
 export interface GmScopeAuditListProps {
   /** Events in receipt order; the newest is rendered first. */
@@ -36,7 +39,10 @@ const SCOPE_VARIANTS: Partial<Record<CampaignEventScope, 'amber' | 'emerald'>> =
  * One audit row: sequence, event type, and the scope it was stamped
  * with at emission.
  */
-function auditRow(event: ICampaignEvent): React.ReactElement {
+function auditRow(
+  event: ICampaignEvent,
+  playerName: (participantId: string) => string,
+): React.ReactElement {
   return (
     <li
       key={`${event.sequence}-${event.type}`}
@@ -53,9 +59,8 @@ function auditRow(event: ICampaignEvent): React.ReactElement {
         data-testid={`gm-scope-audit-scope-${event.sequence}`}
         variant={SCOPE_VARIANTS[event.scope] ?? 'sky'}
         size="sm"
-        className="font-mono"
       >
-        {event.scope}
+        {campaignScopeLabel(event.scope, playerName)}
       </Badge>
     </li>
   );
@@ -71,6 +76,17 @@ export function GmScopeAuditList(
   const { events, limit = DEFAULT_LIMIT } = props;
   if (events.length === 0) return null;
   const rows = [...events].reverse().slice(0, limit);
+  // Players named in the stream, in the order it first names them.
+  const guestIds = Array.from(
+    new Set(
+      events.flatMap(({ scope }) =>
+        scope.startsWith('player:') ? [scope.slice('player:'.length)] : [],
+      ),
+    ),
+  );
+  const playerName = (participantId: string): string =>
+    guestName(participantId, guestIds);
+
   return (
     <CampaignPanel
       title="Event Scope Audit"
@@ -78,7 +94,9 @@ export function GmScopeAuditList(
       data-testid="gm-scope-audit"
       className="mt-4"
     >
-      <ul className="space-y-1">{rows.map((event) => auditRow(event))}</ul>
+      <ul className="space-y-1">
+        {rows.map((event) => auditRow(event, playerName))}
+      </ul>
     </CampaignPanel>
   );
 }

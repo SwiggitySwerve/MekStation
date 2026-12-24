@@ -22,6 +22,7 @@ interface IAmmoExplosionEventOptions {
   readonly weaponType?: string;
   readonly roundsDestroyed?: number;
   readonly caseProtection?: IAmmoExplosionPayload['caseProtection'];
+  readonly reducedTo?: number;
 }
 
 export interface ICreateAmmoExplosionEventInput extends IGameplayEventContext {
@@ -90,6 +91,9 @@ export function createAmmoExplosionEvent(
       : {}),
     ...(eventInput.options?.caseProtection !== undefined
       ? { caseProtection: eventInput.options.caseProtection }
+      : {}),
+    ...(eventInput.options?.reducedTo !== undefined
+      ? { reducedTo: eventInput.options.reducedTo }
       : {}),
   };
 

@@ -2,16 +2,32 @@ import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
+import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { gasAttackTypes } from '@/utils/gameplay/physicalAttacks/gasAttack';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
 import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 
 import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 
-/** Points of damage the computer counts for a critical roll in a leg. */
+/** Points of damage the computer counts for a critical roll. */
 const CRITICAL_ROLL_WORTH = 4;
+
+/**
+ * The melee attacks the simulator gives infantry and battle armor; undefined
+ * for any other unit, which may choose among its own.
+ */
+export function smallUnitMeleeTypes(
+  unit: IUnitGameState,
+): readonly PhysicalAttackType[] | undefined {
+  return isSmallUnit(unit)
+    ? [...gasAttackTypes(unit.abilities), 'leg-attack']
+    : undefined;
+}
 
 interface ILegAttackChoice {
   readonly unit: IUnitGameState;
@@ -24,21 +40,76 @@ interface ILegAttackChoice {
   readonly piloting: number | undefined;
   readonly tonnageByUnit?: ReadonlyMap<string, number>;
   readonly grid?: IHexGrid;
+  /** The attacks the caller can order; leg and swarm when left out. */
+  readonly attacks?: readonly AntiMekAttack[];
+}
+
+type AntiMekChoice = Pick<
+  ILegAttackChoice,
+  'unit' | 'enemies' | 'piloting' | 'tonnageByUnit' | 'grid'
+>;
+
+type AntiMekAttack = 'leg-attack' | 'swarm';
+
+/** Average worth of one attack on `enemy`; 0 when the rules refuse it. */
+function antiMekWorth(
+  { unit, grid, piloting, tonnageByUnit }: AntiMekChoice,
+  enemy: IUnitGameState,
+  attackType: AntiMekAttack,
+): number {
+  const context = buildEnginePhysicalContext({
+    unit,
+    grid,
+    target: enemy,
+    attackerTonnage: tonnageByUnit?.get(unit.id),
+    pilotingSkill: piloting,
+  });
+  const option = getEligiblePhysicalAttacks(unit, enemy, {
+    ...context,
+    attackerPilotingSkill: context.pilotingSkill,
+    targetTonnage: tonnageByUnit?.get(enemy.id),
+  }).find((candidate) => candidate.attackType === attackType);
+  if (!option?.toHit.allowed) return 0;
+  const damage =
+    attackType === 'swarm'
+      ? // One turn of swarm damage; what later turns add is not counted.
+        // Only a squad's swarm brings a critical roll with it.
+        swarmDamage(unit) +
+        (unit.combatState?.kind === 'squad' ? CRITICAL_ROLL_WORTH : 0)
+      : option.damage.targetDamage + CRITICAL_ROLL_WORTH;
+  return getProbability(option.toHit.finalToHit) * damage;
+}
+
+function bestWorth(choice: AntiMekChoice, attackType: AntiMekAttack): number {
+  return Math.max(
+    0,
+    ...choice.enemies.map((enemy) => antiMekWorth(choice, enemy, attackType)),
+  );
+}
+
+/** A squad's two attacks on a 'Mech in its hex, the better one first. */
+export function rankAntiMekAttacks(
+  choice: AntiMekChoice,
+): readonly AntiMekAttack[] {
+  return bestWorth(choice, 'swarm') > bestWorth(choice, 'leg-attack')
+    ? ['swarm', 'leg-attack']
+    : ['leg-attack', 'swarm'];
 }
 
 /**
- * Whether the computer's squad holds its fire to attack a 'Mech's legs in the
- * melee phase: the attack is legal now and does more on average than the
- * volley. The volley's chance counts gunnery and how both units moved, which
+ * Whether the computer's squad holds its fire to attack a 'Mech's legs or swarm
+ * it in the melee phase: the attack is legal now and does more on average than
+ * the volley. The volley's chance counts gunnery and how both units moved, which
  * is what fire inside one hex rolls on.
  */
 export function prefersLegAttack(choice: ILegAttackChoice): boolean {
-  const { attack, enemies, grid, gunnery, unit, weapons } = choice;
+  const { attack, enemies, gunnery, unit, weapons } = choice;
   // A squad that leaves the battle gets no melee order (BotPlayer).
   if (unit.isRetreating || unit.isWithdrawing) return false;
   const best = Math.max(
-    0,
-    ...enemies.map((target) => legAttackWorth(choice, target)),
+    ...(choice.attacks ?? (['leg-attack', 'swarm'] as const)).map(
+      (attackType) => bestWorth(choice, attackType),
+    ),
   );
   if (best === 0) return false;
   const target = enemies.find(({ id }) => id === attack?.payload.targetId);
@@ -68,28 +139,4 @@ export function prefersLegAttack(choice: ILegAttackChoice): boolean {
         gunnery + attackerMovementModifier + targetMovementModifier,
       )
   );
-
-  /** Average damage of a leg attack on `enemy`; 0 when the rules refuse it. */
-  function legAttackWorth(
-    { piloting, tonnageByUnit }: ILegAttackChoice,
-    enemy: IUnitGameState,
-  ): number {
-    const context = buildEnginePhysicalContext({
-      unit,
-      grid,
-      target: enemy,
-      attackerTonnage: tonnageByUnit?.get(unit.id),
-      pilotingSkill: piloting,
-    });
-    const option = getEligiblePhysicalAttacks(unit, enemy, {
-      ...context,
-      attackerPilotingSkill: context.pilotingSkill,
-      targetTonnage: tonnageByUnit?.get(enemy.id),
-    }).find(({ attackType }) => attackType === 'leg-attack');
-    if (!option?.toHit.allowed) return 0;
-    return (
-      getProbability(option.toHit.finalToHit) *
-      (option.damage.targetDamage + CRITICAL_ROLL_WORTH)
-    );
-  }
 }

@@ -5,6 +5,7 @@ import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { customizerStyles as cs } from '@/components/customizer/styles';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Select } from '@/components/ui/Input';
 
 import { fieldId } from './FluffFields';
 import {
@@ -66,21 +67,19 @@ export function FluffSectionIndex({
         >
           Jump to Section
         </label>
-        <select
+        <Select
+          variant="compact"
           id="fluff-jump"
-          className={`${cs.select.full} min-h-11 min-w-0 flex-1`}
           value=""
           onChange={(event) => onJump(event.target.value)}
-        >
-          <option value="" disabled>
-            Choose a section
-          </option>
-          {sections.map(({ id, label, status }) => (
-            <option key={id} value={id}>
-              {sectionOptionText(label, status)}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: 'Choose a section', disabled: true },
+            ...sections.map(({ id, label, status }) => ({
+              value: id,
+              label: sectionOptionText(label, status),
+            })),
+          ]}
+        />
       </div>
     );
   }

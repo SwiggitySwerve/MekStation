@@ -19,6 +19,7 @@ import {
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
+import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
@@ -150,6 +151,7 @@ export function buildPhysicalAttackInput(options: {
       ),
       jumpJetAttackSelectedLeg: 'right',
       rightReadyJumpJetCount: selection.movement.attackerJumpJetMP,
+      ...frontLegsFired(selection.weaponUsage),
       leftLegWeaponFiredThisTurn:
         selection.weaponUsage.leftLegWeaponFiredThisTurn,
       rightLegWeaponFiredThisTurn:

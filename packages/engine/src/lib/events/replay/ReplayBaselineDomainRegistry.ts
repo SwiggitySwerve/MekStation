@@ -4,9 +4,10 @@
  * Composes the campaign pack and all nine combat packs into one
  * baseline registration set and proves it exactly covers every
  * canonical replay discriminant: the eight `CampaignEventType` members
- * plus the 82 `GameEventType` members (80 frozen + `PhysicalAttackLocked`
+ * plus the 90 `GameEventType` members (80 frozen + `PhysicalAttackLocked`
  * per the 2026-08-21 schema-pack-inventory amendment, and
- * `UnitControlChanged` for shared battles).
+ * `UnitControlChanged` for shared battles and `GmCorrectionApplied` for
+ * game master corrections).
  *
  * Completeness is guarded twice:
  *

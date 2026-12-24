@@ -172,6 +172,9 @@ describe('pheromone gas', () => {
         attackType: 'pheromone-gas',
         restrictionsFailed: ['TargetAlreadyImpaired'],
       },
+      // A platoon's orders against a 'Mech stay listed, and refused.
+      { attackType: 'leg-attack', restrictionsFailed: ['TargetNotMek'] },
+      { attackType: 'swarm', restrictionsFailed: ['SquadCannotClimb'] },
     ]);
   });
 });

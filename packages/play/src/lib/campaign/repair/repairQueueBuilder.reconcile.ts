@@ -23,6 +23,7 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { isBeyondRepair } from './beyondRepair';
 import { withoutReplacedComponent } from './repairQueueBuilder';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -101,8 +102,9 @@ export function cancelSurplusRepairTickets(
       ticket.source !== 'combat' ||
       kind === 'heat-recovery' ||
       !isActiveRepairTicket(ticket) ||
-      !state?.combatReady ||
+      !state ||
       !maxState ||
+      isBeyondRepair(state, maxState) ||
       !queue.some((other) => repeatsRepair(ticket, other))
     )
       continue;

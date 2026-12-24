@@ -23,6 +23,7 @@ interface IApplyAmmoExplosionPilotDamageOptions {
   readonly phase: GamePhase;
   readonly totalExplosionDamage: number;
   readonly caseProtection: CASEProtectionLevel;
+  readonly optionalRules?: readonly string[];
   readonly d6Roller: () => number;
 }
 
@@ -49,6 +50,7 @@ export function applyAmmoExplosionPilotDamage(
     totalDamage: totalExplosionDamage,
     caseProtection,
     pilotAbilities: target.abilities,
+    optionalRules: options.optionalRules,
   });
   if (wounds <= 0) {
     return { currentState, pilotDestroyed: false };

@@ -71,6 +71,8 @@ export function applyPhysicalDamageClusters(options: {
   gas?: boolean;
   /** Set when spikes on the struck unit answer the unit on the other side. */
   spikes?: ISpikedCluster;
+  /** The blow takes off the rotor of a VTOL it hits. */
+  destroysRotor?: boolean;
 }): IGameState {
   let currentState = options.state;
   for (const [i, cluster] of options.clusters.entries()) {
@@ -211,6 +213,7 @@ function applyNativeMeleeDamage(
     grid: options.grid,
     lance: options.lance,
     gas: options.gas,
+    destroysRotor: options.destroysRotor,
   });
   return resolved
     ? applyNativeRunnerEvents(state, events, resolved)
@@ -229,6 +232,7 @@ export function applyPhysicalCriticalHits(options: {
   optionalRules?: readonly string[];
   sourceUnitId?: string;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  criticalHitModifier?: number;
 }): IGameState {
   let currentState = options.state;
 
@@ -259,6 +263,7 @@ export function applyPhysicalCriticalHits(options: {
         edgePointsRemaining: unitBefore.edgePointsRemaining,
         turn: currentState.turn,
         unitId: options.unitId,
+        criticalHitModifier: options.criticalHitModifier,
       },
     );
 

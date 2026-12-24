@@ -1,3 +1,5 @@
+import type { VehicleHitLocation } from './VehicleCombatInterfaces';
+
 /**
  * Standard biped/quad combat location strings (including rear torso keys).
  */
@@ -20,8 +22,17 @@ export type BipedCombatLocation =
  */
 export type CombatLocation = BipedCombatLocation | 'center_leg';
 
+/** Where a player may call a shot (MegaMek `CalledShot.java:54-59`). */
+export const CALLED_SHOTS_DIRECTIONS = [
+  'high',
+  'low',
+  'left',
+  'right',
+] as const;
+export type CalledShot = (typeof CALLED_SHOTS_DIRECTIONS)[number];
+
 /** What a player may aim at on a 'Mech, in the order a player reads them. */
-export const AIMED_LOCATIONS = [
+export const MEK_AIMED_LOCATIONS = [
   'head',
   'center_torso',
   'left_torso',
@@ -32,7 +43,34 @@ export const AIMED_LOCATIONS = [
   'right_leg',
   'center_leg',
 ] as const;
+export type MekAimedLocation = (typeof MEK_AIMED_LOCATIONS)[number];
+
+/** What a player may aim at on a vehicle or VTOL, in the same order. */
+export const VEHICLE_AIMED_LOCATIONS = [
+  'front',
+  'front_left',
+  'front_right',
+  'left_side',
+  'right_side',
+  'rear_left',
+  'rear_right',
+  'rear',
+  'turret',
+  'turret_2',
+  'rotor',
+] as const satisfies readonly VehicleHitLocation[];
+
+export const AIMED_LOCATIONS = [
+  ...MEK_AIMED_LOCATIONS,
+  ...VEHICLE_AIMED_LOCATIONS,
+] as const;
 export type AimedLocation = (typeof AIMED_LOCATIONS)[number];
+
+export function isMekAimedLocation(
+  location: AimedLocation,
+): location is MekAimedLocation {
+  return (MEK_AIMED_LOCATIONS as readonly string[]).includes(location);
+}
 
 /**
  * Per-location numeric values (armor or internal structure) for a BattleMech.

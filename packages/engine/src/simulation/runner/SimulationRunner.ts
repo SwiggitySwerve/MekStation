@@ -13,6 +13,7 @@ import { torsoResetEvents } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
+import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
 import type { IWeapon } from '../ai/types';
@@ -316,6 +317,15 @@ export class SimulationRunner {
         random,
         manifestsByUnit,
       });
+      currentState = {
+        ...currentState,
+        units: Object.fromEntries(
+          Object.entries(currentState.units).map(([id, unit]) => [
+            id,
+            afterMovementRadicalHeatSinks(unit),
+          ]),
+        ),
+      };
 
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
 
@@ -374,6 +384,7 @@ export class SimulationRunner {
         random,
         weaponsByUnit: this.weaponsByUnit,
         manifestsByUnit,
+        optionalRules: settings.optionalRules,
       });
 
       // MegaMek 48fcb2f64 resolves the heat-shutdown PSR in the phase it is

@@ -16,6 +16,7 @@ import {
   type IDetailEquipmentRow,
   type IParsedUnitFields,
 } from '@/pages-modules/units/detail.parse';
+import { enumWords } from '@/pages-modules/units/unitWords';
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 
 import { asDict, text, type Dict } from './compareRecord';
@@ -217,7 +218,7 @@ function armorTotal(design: IComparableDesign): number | undefined {
 }
 
 function words(value: string | undefined): string | undefined {
-  return value?.replace(/_/g, ' ');
+  return value === undefined ? undefined : enumWords(value);
 }
 
 type StatValue = number | string | undefined;

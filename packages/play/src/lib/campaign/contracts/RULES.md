@@ -67,15 +67,19 @@ Solo operations close after one battle and keep the old rules.
   The company may give up four steps on at most two terms, and two steps buy one
   raise, twice at most. One administrator may haggle once for each offer. A
   contract without `terms` keeps the salvage it was signed with.
+  - Each term of an offer is non-negotiable one time in four
+    (AbstractContractGeneration.java:671-682): it can be neither raised nor
+    lowered, and haggling does not move it. MekHQ can turn this off and can
+    waive a lock with a second kind of negotiation; neither is built.
   - Repair support is taken off the price of parts an open repair lacks, never
     of spares, and transport off a journey to the contract's system
     (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
     cost parts instead.
   - From step 9, support also pays part of a lost unit's purchase price (10, 20,
     30, 40, 50, 75 and then 100%) from the contract of that battle, once per
-    match and unit (`battleLossCompensation.ts`). Every unit the battle
-    destroyed counts, because no destroyed unit gets a repair order. Only
-    'Mechs have a price; another lost unit is reported in the day's events.
+    match and unit (`battleLossCompensation.ts`). Only a unit beyond repair
+    counts (`../repair/RULES.md`): a recovered wreck is repaired instead. A
+    lost unit with no price is reported in the day's events.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.
