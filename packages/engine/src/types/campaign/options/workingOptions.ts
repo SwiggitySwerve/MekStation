@@ -26,6 +26,7 @@ import type {
 
 import { OPTION_META } from '../CampaignOptionGroup';
 import { awardSwitches } from './awardSwitches';
+import { withPartLimits } from './partLimits';
 
 export type { CampaignOptionValue } from './workingOption';
 export type { IOptionChoice } from './workingOption';
@@ -313,11 +314,12 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   readonly title: string;
   readonly fields: readonly ICampaignOptionField[];
 }[] {
+  const current = withPartLimits(options);
   return SECTIONS.map(({ title, options: section }) => ({
     title,
     fields: section
-      .filter(({ appliesWhen }) => appliesWhen?.(options) ?? true)
-      .map((option) => fieldOf(options, option)),
+      .filter(({ appliesWhen }) => appliesWhen?.(current) ?? true)
+      .map((option) => fieldOf(current, option)),
   }));
 }
 
@@ -334,9 +336,10 @@ export function campaignOptionsWith(
 ): ICampaignOptions {
   const option = workingOption(id);
   if (!option) return options;
+  const current = withPartLimits(options);
   return option.part
-    ? option.part.write(options, value === true)
-    : { ...options, [option.key]: value };
+    ? option.part.write(current, value === true)
+    : { ...current, [option.key]: value };
 }
 
 /** The value a preset file holds for a field, or undefined when it has none. */
