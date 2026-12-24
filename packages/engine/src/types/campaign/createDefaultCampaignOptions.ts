@@ -67,6 +67,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     autoEject: true,
     trackAmmunition: true,
     playWithoutQuirks: false,
+    cappedAmmoExplosions: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

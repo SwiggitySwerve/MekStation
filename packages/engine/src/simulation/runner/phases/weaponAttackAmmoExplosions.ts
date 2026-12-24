@@ -13,6 +13,7 @@ import {
   type IAmmoSlotState,
 } from '@/types/gameplay';
 import {
+  cappedExplosionField,
   caseProtectionForLocation,
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
@@ -205,6 +206,11 @@ export function applyExplosion(
       : {}),
     damage: explosion.damage,
     caseProtection,
+    ...cappedExplosionField(
+      context.optionalRules,
+      explosion.damage,
+      caseProtection,
+    ),
     source,
   });
   if (
@@ -337,6 +343,7 @@ export function applyExplosion(
     phase,
     totalExplosionDamage: explosion.damage,
     caseProtection,
+    optionalRules: context.optionalRules,
     d6Roller,
   }).currentState;
 }

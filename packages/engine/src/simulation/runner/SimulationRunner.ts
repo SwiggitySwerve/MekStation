@@ -362,6 +362,7 @@ export class SimulationRunner {
         random,
         weaponsByUnit: this.weaponsByUnit,
         manifestsByUnit,
+        optionalRules: settings.optionalRules,
       });
 
       // MegaMek 48fcb2f64 resolves the heat-shutdown PSR in the phase it is

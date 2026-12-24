@@ -21,7 +21,7 @@ import {
 } from '@/components/multiplayer/CustomRosterFields';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Checkbox, Input, Select } from '@/components/ui';
-import { PLAY_WITHOUT_QUIRKS } from '@/constants/scenario/battleSetupRules';
+import { HOSTED_BATTLE_RULES } from '@/constants/scenario/battleSetupRules';
 import {
   buildMatchUnitBootstrapForCustomRoster,
   buildMatchUnitBootstrapForPreset,
@@ -88,7 +88,7 @@ export function CreateMatchForm(
   const [displayName, setDisplayName] = useState<string>('MechWarrior');
   const [mapRadius, setMapRadius] = useState<number>(8);
   const [turnLimit, setTurnLimit] = useState<number>(20);
-  const [withoutQuirks, setWithoutQuirks] = useState<boolean>(false);
+  const [battleRules, setBattleRules] = useState<readonly string[]>([]);
   const [rosterMode, setRosterMode] = useState<MatchRosterMode>('preset');
   const [rosterPresetId, setRosterPresetId] = useState<MatchRosterPresetId>(
     DEFAULT_MATCH_ROSTER_PRESET_ID,
@@ -105,7 +105,7 @@ export function CreateMatchForm(
           mapRadius,
           turnLimit,
           fogOfWar: false,
-          ...(withoutQuirks ? { optionalRules: [PLAY_WITHOUT_QUIRKS.id] } : {}),
+          ...(battleRules.length > 0 ? { optionalRules: battleRules } : {}),
           rosterMode,
           rosterPresetId,
           unitBootstrap:
@@ -218,12 +218,19 @@ export function CreateMatchForm(
           onChange={(e) => setTurnLimit(Number(e.target.value))}
         />
       </div>
-      <Checkbox
-        label={PLAY_WITHOUT_QUIRKS.label}
-        description={PLAY_WITHOUT_QUIRKS.description}
-        checked={withoutQuirks}
-        onChange={setWithoutQuirks}
-      />
+      {HOSTED_BATTLE_RULES.map(({ id, label, description }) => (
+        <Checkbox
+          key={id}
+          label={label}
+          description={description}
+          checked={battleRules.includes(id)}
+          onChange={(checked) =>
+            setBattleRules((held) =>
+              checked ? [...held, id] : held.filter((rule) => rule !== id),
+            )
+          }
+        />
+      ))}
       <Checkbox
         label="Double-blind (fog of war)"
         description="Fog of war is unavailable in multiplayer in this release."

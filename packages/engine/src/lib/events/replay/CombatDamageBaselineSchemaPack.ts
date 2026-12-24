@@ -199,6 +199,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       roundsDestroyed: finiteNumber.optional(),
       damage: finiteNumber,
       caseProtection: z.enum(['none', 'case', 'case_ii']).optional(),
+      reducedTo: finiteNumber.optional(),
       source: z.enum(['HeatInduced', 'CritInduced', 'DumpingHit']),
     })
     .strict(),
