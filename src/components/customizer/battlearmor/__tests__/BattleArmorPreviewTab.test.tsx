@@ -7,13 +7,6 @@
  * record-sheet kind.
  */
 
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import { render } from '@testing-library/react';
 import React from 'react';
 

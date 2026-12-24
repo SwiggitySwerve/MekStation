@@ -137,4 +137,9 @@ export interface IMovementIntentState {
   readonly items: readonly IIntentItem[];
   /** The mode committed at Lock-In; `null` until the player locks in. */
   readonly lockedMode: MovementType | null;
+  /**
+   * The unit walks backwards. The legs and final facing are then kept as they
+   * are planned: for a unit facing the way it travels (`backwardMove.ts`).
+   */
+  readonly backward?: true;
 }

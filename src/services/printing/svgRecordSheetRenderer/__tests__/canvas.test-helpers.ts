@@ -7,6 +7,7 @@ export interface MockCanvasContext {
   scale: jest.Mock;
   setTransform: jest.Mock;
   fillRect: jest.Mock;
+  getImageData: jest.Mock;
   fillStyle: string;
   imageSmoothingEnabled: boolean;
   imageSmoothingQuality: string;
@@ -30,6 +31,14 @@ export function createMockCanvas(): MockCanvas {
     scale: jest.fn(),
     setTransform: jest.fn(),
     fillRect: jest.fn(),
+    // The size asked for, with a one-pixel stand-in for the pixels themselves.
+    getImageData: jest.fn(
+      (_x: number, _y: number, width: number, height: number) => ({
+        width,
+        height,
+        data: new Uint8ClampedArray(4),
+      }),
+    ),
     fillStyle: '',
     imageSmoothingEnabled: false,
     imageSmoothingQuality: 'low',

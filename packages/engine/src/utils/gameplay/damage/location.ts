@@ -5,6 +5,8 @@ import {
   isRearCombatLocation,
 } from '@/types/gameplay';
 
+import type { ArmorHitKind } from './specialArmor';
+
 import {
   addDestroyedLocation,
   getRearArmorLocation,
@@ -22,14 +24,16 @@ export function applyDamageToLocation(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
+  hitKind?: ArmorHitKind,
 ): ILocationDamageResult {
-  return applyDamageToLocationCore(state, location, damage);
+  return applyDamageToLocationCore(state, location, damage, hitKind);
 }
 
 export function applyDamageWithTransfer(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
+  hitKind?: ArmorHitKind,
 ): IDamageWithTransferResult {
   const results: IDamageWithTransferResult['results'] = [];
   let currentState = state;
@@ -41,6 +45,7 @@ export function applyDamageWithTransfer(
       currentState,
       currentLocation,
       currentDamage,
+      hitKind,
     );
     currentState = newState;
     results.push(result);

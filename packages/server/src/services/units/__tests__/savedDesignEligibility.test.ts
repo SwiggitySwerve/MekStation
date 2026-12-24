@@ -62,10 +62,8 @@ function save(
   return created.data.id;
 }
 
-function savedVehicle(): string {
-  const unit = getNodeCanonicalUnitService().getByIdSync(
-    'vehicles:schrek-ppc-carrier',
-  );
+function savedVehicle(reference = 'vehicles:schrek-ppc-carrier'): string {
+  const unit = getNodeCanonicalUnitService().getByIdSync(reference);
   if (!unit) throw new Error('Missing vehicle fixture');
   const data = serializeCustomVehicleState(mapToVehicleState(unit), {
     id: 'custom-vehicle',
@@ -189,8 +187,7 @@ describe('readSavedDesignEligibility', () => {
     const id = savedVehicle();
     const result = readSavedDesignEligibility(id)!;
     expect(result.combat).toMatchObject({ eligible: true });
-    // The Quick Game picker and Solo still require saved BattleMechs.
-    expect(result.combat.message).not.toMatch(/Quick Game|campaign battles/i);
+    // Solo still requires saved BattleMechs.
     expect(result.solo.eligible || result.solo.nextStep).not.toMatch(
       /Quick Game/i,
     );
@@ -200,6 +197,19 @@ describe('readSavedDesignEligibility', () => {
       message: expect.any(String),
       nextStep: expect.any(String),
     });
+    expectAgreesWithOwners(id);
+  });
+
+  it('refuses a vehicle with six armor sides, which no battle can use', () => {
+    const id = savedVehicle('vehicles:soarece-superheavy-mbt');
+    const result = readSavedDesignEligibility(id)!;
+    expect(result.combat).toEqual({
+      eligible: false,
+      reason: SavedDesignEligibilityReason.SIX_ARMOR_SIDES,
+      message: expect.stringContaining('six armor sides'),
+      nextStep: expect.any(String),
+    });
+    expect(listServerCustomCombatRefs()).toEqual([]);
     expectAgreesWithOwners(id);
   });
 

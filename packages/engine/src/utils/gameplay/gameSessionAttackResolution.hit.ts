@@ -15,15 +15,18 @@ import {
   projectileDamageGroups,
   weaponClusterModifier,
 } from './clusterWeapons';
+import { autocannonDamageGroups } from './clusterWeapons/autocannonFire';
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
+import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
+import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {
   resolveMissileClusterDamage,
   resolveSelectedAMSCluster,
@@ -68,6 +71,10 @@ export interface IResolveWeaponHitInput {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly weaponToHitNumber: number;
+  /** Shots an Ultra or Rotary autocannon fired; one for any other weapon. */
+  readonly shotsFired: number;
+  /** An LB-X autocannon fired a cluster round, not a slug. */
+  readonly clusterRound: boolean;
   readonly firingArc: ReturnType<typeof calculateFiringArc>;
   readonly arcString: 'front' | 'rear' | 'left' | 'right';
   readonly ammoBinIdForResolved: string | null;
@@ -131,23 +138,49 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       },
     };
   }
+  const shotContext = () =>
+    missileShotContext(
+      currentSession.currentState,
+      input.attackerId,
+      input.targetId,
+      input.attackRollTotal,
+      input.weaponToHitNumber,
+      input.ammoBinIdForResolved ?? undefined,
+    );
+  if (input.clusterRound || input.shotsFired > 1) {
+    const damageGroups = autocannonDamageGroups({
+      weapon: {
+        id: input.weaponId,
+        name: input.weaponName,
+        damage: weaponDamage,
+        shortRange: input.weaponData.shortRange ?? 0,
+        mediumRange: input.weaponData.mediumRange ?? 0,
+      },
+      shotsFired: input.shotsFired,
+      clusterRound: input.clusterRound,
+      targetIsPlatoon: input.targetState.combatState?.kind === 'platoon',
+      d6Roller: d6RollerFromDice(input.diceRoller),
+      clusterContext: { ...shotContext(), attackRange: distance },
+    });
+    const damage = damageGroups.reduce((sum, group) => sum + group, 0);
+    return {
+      session: currentSession,
+      prepared: {
+        weaponData: { ...resolvedWeaponData, damage },
+        damageGroups,
+        isClusterRack: true,
+        isIndirectFire: false,
+      },
+    };
+  }
   const guidance = input.weaponData.guidance;
   const isIndirectFire = isExplicitIndirectWeapon(
     input.payload,
     input.weaponData,
     input.weaponId,
   );
-  const rackSize = clusterRackSize(input.weaponId, input.weaponName);
-  const shot = rackSize
-    ? missileShotContext(
-        currentSession.currentState,
-        input.attackerId,
-        input.targetId,
-        input.attackRollTotal,
-        input.weaponToHitNumber,
-        input.ammoBinIdForResolved ?? undefined,
-      )
-    : undefined;
+  const rackSize = clusterRackSize(input.weaponId, input.weaponName, distance);
+  const shot = rackSize ? shotContext() : undefined;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(
@@ -175,6 +208,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       )
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
+    range: distance,
     clusterModifier,
     streakLockBroken: shot?.streakLockBroken,
     session: currentSession,
@@ -197,6 +231,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     };
   } else {
     const clusterDamage = resolveMissileClusterDamage({
+      range: distance,
       clusterModifier,
       streakLockBroken: shot?.streakLockBroken,
       weaponId: input.weaponId,
@@ -401,6 +436,15 @@ function applyHitGroup(
     }),
   );
 
+  // Before the hit's own damage (TWDamageManager.java:950-960).
+  currentSession = appendDumpingAmmoExplosions({
+    session: currentSession,
+    unitId: input.targetId,
+    locations: [location],
+    phase: currentSession.currentState.phase,
+    d6Roller: () => input.diceRoller().dice[0],
+  });
+
   const preAttackDamageThisPhase =
     currentSession.currentState.units[input.targetId]?.damageThisPhase ?? 0;
   const targetStateForDamage =
@@ -439,7 +483,11 @@ function applyHitGroup(
     location as CombatLocation,
     damage,
     d6Roller,
-    { rollCriticalHits: false },
+    {
+      rollCriticalHits: false,
+      hitKind: weaponHitKind(input.weaponId, input.weaponName),
+      shields: true,
+    },
   );
 
   currentSession = emitLocationDamageEvents({
@@ -459,6 +507,10 @@ function applyHitGroup(
     hitLocationRollTotal: hitLocationResult.roll.total,
     d6Roller,
     buildTargetCriticalEdgeOptions,
+    roundBin:
+      currentSession.currentState.units[input.attackerId]?.ammoState?.[
+        input.ammoBinIdForResolved ?? ''
+      ],
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,

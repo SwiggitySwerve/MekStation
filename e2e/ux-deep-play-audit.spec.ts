@@ -1,7 +1,7 @@
 /**
  * UX Deep-Play Audit - long-form campaign, multiplayer, and GM journeys.
  *
- * Run via `npm run qc:ux-audit:deep` (see scripts/qc/run-ux-walkthrough.mjs).
+ * Run via `npm run qc:ux-audit -- --deep` (see scripts/qc/run-ux-walkthrough.mjs).
  * These tests keep setup/navigation strict and capture known-fragile product
  * outcomes through soft steps plus structured findings.
  */

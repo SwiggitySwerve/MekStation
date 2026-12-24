@@ -3,7 +3,6 @@
 The dev-port and run-dev modules own development port selection and startup ordering.
 
 - `npm run dev` defaults to port 3600 and starts the custom multiplayer server.
-- `npm run dev:e2e` uses Next's webpack development mode on the same selected port.
 - Set `PORT` to an integer from 1 through 65535 to select another port. In
   PowerShell: `$env:PORT = '3687'; npm run dev`.
 - Port 3773 is refused everywhere a caller can pick a port: it is T3 Code's

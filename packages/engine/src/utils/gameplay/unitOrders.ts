@@ -1,6 +1,7 @@
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
- * Variable Range Targeting is set to, shutting down or starting up, and dodging. MegaMek 48fcb2f64a1b.
+ * Variable Range Targeting is set to, shutting down or starting up, dodging, and
+ * clearing a jam. MegaMek 48fcb2f64a1b.
  */
 import {
   GameEventType,
@@ -12,6 +13,7 @@ import {
   type UnitOrder,
 } from '@/types/gameplay';
 
+import { clearableRotaryJams } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import {
   ecmSuiteMode,
@@ -95,6 +97,10 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * (MovementDisplay.java:4172-4197); infantry has neither, and nothing shuts
  * down in the air here, where no crash is played. A dodge takes the place of the
  * unit's physical attack, in either part of the physical phase.
+ *
+ * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
+ * its attacks (MovePathHandler.java:3068). MegaMek lets the unit walk first
+ * (MoveStep.java:2862); here the order is its movement, so it stands still.
  */
 export function mayGiveUnitOrder(
   session: IGameSession,
@@ -136,6 +142,12 @@ export function mayGiveUnitOrder(
       );
     case 'start-up':
       return phase === GamePhase.Movement && unit.manualShutdown === true;
+    case 'clear-jam':
+      return (
+        phase === GamePhase.Movement &&
+        !unit.shutdown &&
+        clearableRotaryJams(unit).length > 0
+      );
     case 'dodge':
       return (
         phase === GamePhase.PhysicalAttack &&
@@ -209,6 +221,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
     );
   }
   if (unit.isDodging) lines.push('Dodging');
+  if (unit.clearingJams) lines.push('Clearing a Jam');
   if (hasPoorPerformance(unit)) {
     lines.push(
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
@@ -248,5 +261,7 @@ export function unitAfterOrder(
       };
     case 'dodge':
       return { ...unit, isDodging: true };
+    case 'clear-jam':
+      return { ...unit, clearingJams: true };
   }
 }

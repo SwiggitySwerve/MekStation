@@ -41,8 +41,11 @@ function stated(facts: ConstructionFacts): ConstructionFacts {
   );
 }
 
-/** A 'Mech names the damper in its slots, a vehicle in its equipment. */
-function hasBlueShield(fullUnit: IFullUnit): boolean {
+/**
+ * Whether the unit mounts gear of this name: a 'Mech names it in its slots, a
+ * vehicle in its equipment.
+ */
+function mounts(fullUnit: IFullUnit, gear: string): boolean {
   const { equipment, criticalSlots } = fullUnit as Record<string, unknown>;
   const names = [
     ...(Array.isArray(equipment) ? equipment : []).map(
@@ -56,7 +59,7 @@ function hasBlueShield(fullUnit: IFullUnit): boolean {
       name
         .toLowerCase()
         .replace(/[^a-z]/g, '')
-        .includes('blueshield'),
+        .includes(gear),
   );
 }
 
@@ -64,7 +67,8 @@ function hasBlueShield(fullUnit: IFullUnit): boolean {
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
-    hasBlueShield: hasBlueShield(fullUnit),
+    hasBlueShield: mounts(fullUnit, 'blueshield'),
+    hasRadicalHeatSinks: mounts(fullUnit, 'radicalheatsink'),
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),

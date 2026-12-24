@@ -7,15 +7,6 @@
  * dialogs and add feedback outlive the unit they were created for.
  */
 
-// PreviewTab transitively imports jspdf (ESM-only). Stub it so the descriptor
-// import chain resolves under jest.
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 // The vehicle customizer throws for one unit only, so the error fallback can
 // be checked against a healthy unit of the same family.
 jest.mock('@/components/customizer/vehicle/VehicleCustomizer', () => {

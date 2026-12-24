@@ -1,18 +1,30 @@
 import type { ILocationDamage } from '@/types/gameplay';
 
 /**
- * Hardened and Ferro-Lamellor armor: the one owner of what they do to a hit,
- * for BattleMechs and vehicles. MegaMek 48fcb2f64 TWDamageManager.java:3482-3745
- * (applyEntityArmorDamage).
+ * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
+ * owner of what they do to a hit, for BattleMechs and vehicles. MegaMek
+ * 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage). The heat
+ * that reflective armor keeps out is in targetHeat.ts.
  *
  * Hardened armor loses half a point per point of damage. MegaMek stores that
  * half as a flag beside a rounded-up total; here the armor value itself is
  * fractional (7.5 is MegaMek's 8 with the flag set).
  *
- * Armor-piercing ammunition and re-engineered lasers, which ignore both
- * reductions, are not modelled as damage types, so every hit is reduced.
+ * Armor-piercing ammunition is not modelled as a damage type, so hardened and
+ * Ferro-Lamellor armor reduce every hit.
  */
+import { isEnergyWeapon } from '../ammoTracking/weapons';
+import { weaponTypeText } from '../weaponTypeText';
+import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
+
 type SpecialArmor = 'hardened' | 'ferrolamellor';
+
+/**
+ * What a hit is, where armor cares: a hit of an energy or heat weapon, or an
+ * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233).
+ * Every other hit has no kind.
+ */
+export type ArmorHitKind = 'energy' | 'physical';
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -37,11 +49,39 @@ export function specialArmorFor(
   return name === 'hardened' || name === 'ferrolamellor' ? name : undefined;
 }
 
+/** The armor whose effect depends on the kind of hit, if the type is one. */
+export function hitKindArmorFor(
+  armorType: string | undefined,
+): 'impactresistant' | 'reflective' | undefined {
+  const name = armorType?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
+  if (name === 'impactresistant') return name;
+  return name.includes('reflective') ? 'reflective' : undefined;
+}
+
+/**
+ * The kind of a weapon's hit: energy for weapons that fire without ammunition
+ * and for plasma weapons. A re-engineered laser ignores armor reductions
+ * (ReengineeredLaserWeaponHandler.java:54), so it has no kind.
+ */
+export function weaponHitKind(
+  weaponId: string,
+  weaponName: string | undefined,
+): ArmorHitKind | undefined {
+  const text = weaponTypeText(weaponId, weaponName);
+  if (/re-?engineered/i.test(text)) return undefined;
+  return isEnergyWeapon(text) ||
+    isPlasmaRifle(weaponId, text) ||
+    isPlasmaCannon(weaponId, text)
+    ? 'energy'
+    : undefined;
+}
+
 /** Take `damage` on `armor` points of the given type. */
 export function absorbWithArmor(
   armor: number,
   damage: number,
   armorType?: string,
+  hitKind?: ArmorHitKind,
 ): IArmorAbsorption {
   if (armor <= 0) return { armorDamage: 0, remainingDamage: damage };
 
@@ -56,11 +96,46 @@ export function absorbWithArmor(
     };
   }
 
-  const reduced =
-    special === 'ferrolamellor' ? Math.floor((damage * 4) / 5) : damage;
+  const resistance = hitKindArmorFor(armorType);
+  if (hitKind === 'physical' && resistance === 'impactresistant') {
+    // Two points for every three, at least one (TWRulesArmor.java:163).
+    const reduced = Math.max(1, 2 * Math.floor(damage / 3) + (damage % 3));
+    const armorDamage = Math.min(armor, reduced);
+    return {
+      armorDamage,
+      remainingDamage: reduced - armorDamage,
+      armorPhaseDamage: armorDamage,
+    };
+  }
+  if (hitKind === 'physical' && resistance === 'reflective') {
+    // An impact hurts more, by up to half the armor left (:3520-3534).
+    const raised = damage + Math.min(damage, Math.floor(armor / 2));
+    if (armor >= raised) {
+      return {
+        armorDamage: raised,
+        remainingDamage: 0,
+        armorPhaseDamage: raised,
+      };
+    }
+    // Armor that breaks stops half of itself, counted twice (:3698-3708).
+    const stopped = Math.ceil(armor / 2);
+    return {
+      armorDamage: armor,
+      remainingDamage: damage - stopped,
+      armorPhaseDamage: 2 * stopped,
+    };
+  }
+
+  // Half of an energy hit, one point staying one (:3548-3559).
+  const halved = hitKind === 'energy' && resistance === 'reflective';
+  let reduced = damage;
+  if (special === 'ferrolamellor') reduced = Math.floor((damage * 4) / 5);
+  else if (halved && damage > 1) reduced = Math.floor(damage / 2);
   const armorDamage = Math.min(armor, reduced);
   const remainingDamage = reduced - armorDamage;
-  if (special === undefined) return { armorDamage, remainingDamage };
+  if (special === undefined && !halved) {
+    return { armorDamage, remainingDamage };
+  }
   return {
     armorDamage,
     remainingDamage,
@@ -83,9 +158,11 @@ export function armorNegatedHit(
         | 'transferredDamage'
         | 'destroyed'
         | 'cowlDamage'
+        | 'shieldAbsorbed'
       >
     | undefined,
 ): boolean {
+  if (hit?.shieldAbsorbed && hit.damage === 0) return true;
   return (
     hit !== undefined &&
     hit.damage > 0 &&
@@ -134,17 +211,21 @@ export function phaseDamageOf(
 }
 
 /**
- * What a DamageApplied event records beside its `damage`: what a cowl stopped,
- * and `phaseDamage` when what the location adds to the phase total differs.
+ * What a DamageApplied event records beside its `damage`: what a cowl or a
+ * shield stopped, and `phaseDamage` when what the location adds to the phase total differs.
  * That includes what the location passes on, which the next location's event
  * counts, so a location adds only what it keeps (TWDamageManager.java:1083).
  */
 export function phaseDamageField(
   hit: Pick<
     ILocationDamage,
-    'damage' | 'transferredDamage' | 'phaseDamage' | 'cowlDamage'
+    | 'damage'
+    | 'transferredDamage'
+    | 'phaseDamage'
+    | 'cowlDamage'
+    | 'shieldAbsorbed'
   >,
-): Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage'> {
+): Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage' | 'shieldAbsorbed'> {
   const phaseDamage =
     hit.phaseDamage ??
     (hit.transferredDamage > 0
@@ -153,5 +234,18 @@ export function phaseDamageField(
   return {
     ...(phaseDamage === undefined ? {} : { phaseDamage }),
     ...(hit.cowlDamage === undefined ? {} : { cowlDamage: hit.cowlDamage }),
+    ...(hit.shieldAbsorbed ? { shieldAbsorbed: hit.shieldAbsorbed } : {}),
   };
+}
+
+/**
+ * The same for exploding ammunition: a location adds the armor blown off and
+ * the structure lost (TWRulesExplosions.java:118-119, TWDamageManager.java:1012
+ * and 1086), not what CASE vents or what moves on.
+ */
+export function explosionPhaseDamageField(
+  hit: Pick<ILocationDamage, 'armorDamage' | 'damage' | 'structureDamage'>,
+): { readonly phaseDamage?: number } {
+  const kept = hit.armorDamage + hit.structureDamage;
+  return kept === hit.damage ? {} : { phaseDamage: kept };
 }

@@ -25,11 +25,13 @@ const attack = {
   weaponIds: ['left'],
   secondaryFacing: 5,
   modesByWeaponId: { left: 'Direct' as const },
+  aimedLocation: 'head' as const,
   secondaryTargets: [
     {
       targetId: 'green',
       weaponIds: ['right'],
       modesByWeaponId: { right: 'Indirect' as const },
+      aimedLocation: 'left_leg' as const,
     },
   ],
 };
@@ -103,6 +105,20 @@ it('preserves the exact path across both command boundaries', () => {
     path,
   );
 });
+it('carries a walk backwards across both command boundaries', () => {
+  const order = {
+    unitId: 'red',
+    to: { q: 0, r: 2 },
+    facing: 0,
+    movementType: MovementType.Walk,
+    backward: true as const,
+  };
+  const intent = MoveIntentSchema.parse(
+    toServerIntent(declareMovementIntent('guest', order)),
+  );
+  expect(intent).toEqual({ kind: 'Move', ...order });
+  expect(campaignActionSchema.parse(intent)).toEqual(intent);
+});
 it('delivers a twisted split volley with its modes as one ordered engine call', () => {
   const intent = AttackIntentSchema.parse(
     toServerIntent(declareAttackIntent('guest', attack)),
@@ -118,6 +134,7 @@ it('delivers a twisted split volley with its modes as one ordered engine call', 
       targetId: 'blue',
       weaponIds: ['left'],
       modesByWeaponId: { left: 'Direct' },
+      aimedLocation: 'head',
     },
     ...attack.secondaryTargets,
   ]);

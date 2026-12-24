@@ -10,6 +10,7 @@ import {
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
   movementAnimationModeForType,
   normalizeMovementEventPath,
@@ -36,6 +37,8 @@ type MovementDeclaredLegacyArgs = [
 ];
 
 export interface IMovementDeclaredEventOptions {
+  /** The unit walked backwards. Recorded only when it entered a hex. */
+  readonly backward?: boolean;
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
@@ -128,6 +131,7 @@ export function movementDeclaredPayload(
     movementType,
     ...(mode ? { mode } : {}),
     path: normalizeMovementEventPath(from, to, path),
+    ...(options?.backward && !hexEquals(from, to) ? { backward: true } : {}),
     mpUsed,
     heatGenerated,
     ...(conversionStepCount > 0

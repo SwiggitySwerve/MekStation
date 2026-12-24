@@ -1,10 +1,6 @@
 import net from 'node:net';
 
-import {
-  resolveDevPort,
-  assertDevPortAvailable,
-  devServerArguments,
-} from '../next/dev-port.cjs';
+import { resolveDevPort, assertDevPortAvailable } from '../next/dev-port.cjs';
 
 describe('development port boundary', () => {
   it('defaults to 3600 and honors an explicit PORT', () => {
@@ -65,18 +61,5 @@ describe('development port boundary', () => {
     } finally {
       await new Promise<void>((resolve) => listener.close(() => resolve()));
     }
-  });
-
-  it('keeps the custom server and explicitly ports Next webpack mode', () => {
-    expect(devServerArguments(false, 3687, '/checkout')).toEqual([
-      expect.stringMatching(/[/\\]server\.js$/),
-    ]);
-    expect(devServerArguments(true, 3687, '/checkout')).toEqual([
-      expect.stringMatching(/[/\\]next[/\\]dist[/\\]bin[/\\]next$/),
-      'dev',
-      '--webpack',
-      '--port',
-      '3687',
-    ]);
   });
 });

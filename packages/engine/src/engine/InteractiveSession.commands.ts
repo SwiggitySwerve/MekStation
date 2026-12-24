@@ -79,6 +79,7 @@ export type ApplyMovementArgs = [
   options?: {
     readonly hullDownEntryAttempt?: boolean;
     readonly goProneAttempt?: boolean;
+    readonly backward?: boolean;
   },
 ];
 
@@ -122,6 +123,7 @@ export function applyInteractiveSessionMovementCommand(
       standUpMode,
       hullDownEntryAttempt: options?.hullDownEntryAttempt,
       goProneAttempt: options?.goProneAttempt,
+      backward: options?.backward,
       diceRoller: diceRollerForInteractiveSessionResolvers(context),
     }),
   );

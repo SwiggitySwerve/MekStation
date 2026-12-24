@@ -3,12 +3,10 @@
  * mounted, so a critical hit there takes that gun. MegaMek builds each mount
  * from the name in its slot (MtfFile.java:1052-1056, 48fcb2f64).
  */
-import {
-  stripSlotTagMarkers,
-  TRAILING_SLOT_TAG_REGEX,
-} from '@/simulation/runner/UnitHydrationCatalogSlots';
+import { stripSlotTagMarkers } from '@/simulation/runner/UnitHydrationCatalogSlots';
 import { isNonWeaponCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotClassification';
 import { GameEventType } from '@/types/gameplay';
+import { TRAILING_SLOT_TAG_REGEX } from '@/utils/gameplay/criticalSlotMarkers';
 
 import {
   adaptUnitFromData,

@@ -62,7 +62,7 @@ const LETTER = {
 const A4 = { width: 595, height: 842, backingWidth: 2380, backingHeight: 3368 };
 const LETTER_RATIO = LETTER.width / LETTER.height;
 const A4_RATIO = A4.width / A4.height;
-/** jsPDF page boxes for the two supported formats, in points. */
+/** PDF page boxes for the two supported formats, in points. */
 const LETTER_PAGE_BOX = { width: 612, height: 792 };
 const A4_PAGE_BOX = { width: 595.28, height: 841.89 };
 const PAPERS = [

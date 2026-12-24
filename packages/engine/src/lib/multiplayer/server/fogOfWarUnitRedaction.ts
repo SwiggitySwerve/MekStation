@@ -87,6 +87,7 @@ const UNIT_FIELDS = {
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
+  hasRadicalHeatSinks: 'owner',
   capacitorWeaponIds: 'owner',
   hasSupercharger: 'owner',
   hasTSM: 'owner',

@@ -27,6 +27,8 @@ export interface ILateralShiftUnitContext {
 }
 
 export interface IMovementCostContext {
+  /** The planned move goes backwards (see `backwardMove.ts`). */
+  readonly backward?: true;
   readonly declaredMovementType?: MovementType;
   readonly isFirstStep?: boolean;
   readonly movementTerrainProfile?: MovementTerrainProfile;
@@ -89,6 +91,7 @@ export function movementCostContextForCapability(
 ): IMovementCostContext {
   return {
     declaredMovementType: movementType,
+    ...(capability.backward ? { backward: true } : {}),
     ...(stepContext.isFirstStep !== undefined
       ? { isFirstStep: stepContext.isFirstStep }
       : {}),

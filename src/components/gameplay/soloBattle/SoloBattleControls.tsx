@@ -11,11 +11,13 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button } from '@/components/ui/Button';
-import { Facing, GamePhase } from '@/types/gameplay';
+import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { canWalkBackwards } from '@/utils/gameplay/movement/backwardMove';
 
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
+import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
 import {
@@ -43,6 +45,8 @@ export interface IMovementControlsProps {
   readonly movement: IMovementCapability;
   readonly unit: IUnitGameState;
   readonly movementType: SoloMovementType;
+  readonly backward: boolean;
+  readonly onBackward: (backward: boolean) => void;
   readonly destinations: readonly IMovementRangeHex[];
   readonly chosen?: IMovementRangeHex;
   readonly facing: Facing;
@@ -81,6 +85,18 @@ export function MovementControls(
           ),
         }))}
       />
+      {props.movementType === MovementType.Walk &&
+        canWalkBackwards(movement) && (
+          <label className={optionClass}>
+            <input
+              type="checkbox"
+              checked={props.backward}
+              onChange={(event) => props.onBackward(event.target.checked)}
+              className="accent-accent h-4 w-4 shrink-0"
+            />
+            {WALK_BACKWARDS_LABEL}
+          </label>
+        )}
       <div className={fieldsetClass}>
         <label htmlFor={selectId} className={legendClass}>
           Destination
@@ -143,7 +159,13 @@ export function MovementControls(
           onClick={() =>
             chosen &&
             props.onAction(
-              moveAction(unit.id, chosen.hex, facing, props.movementType),
+              moveAction(
+                unit.id,
+                chosen.hex,
+                facing,
+                props.movementType,
+                props.backward,
+              ),
             )
           }
         >

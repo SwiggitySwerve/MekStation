@@ -166,6 +166,7 @@ interface ICreatePhysicalAttackResolvedEventInput {
   readonly automaticHit?: boolean;
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'];
+  readonly fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'];
 }
 
 export function createPhysicalAttackResolvedEvent(
@@ -188,6 +189,7 @@ export function createPhysicalAttackResolvedEvent(
         automaticHit?: boolean,
         automaticHitReason?: string,
         selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'],
+        fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'],
       ]
 ): IGameEvent {
   const [
@@ -206,6 +208,7 @@ export function createPhysicalAttackResolvedEvent(
     automaticHit,
     automaticHitReason,
     selectedINarcPod,
+    fallsOnUnits,
   ] = legacy as [
     number,
     number,
@@ -222,6 +225,7 @@ export function createPhysicalAttackResolvedEvent(
     boolean | undefined,
     string | undefined,
     IPhysicalAttackResolvedPayload['selectedINarcPod'] | undefined,
+    IPhysicalAttackResolvedPayload['fallsOnUnits'] | undefined,
   ];
   const eventInput =
     typeof input !== 'string'
@@ -243,6 +247,7 @@ export function createPhysicalAttackResolvedEvent(
           automaticHit,
           automaticHitReason,
           selectedINarcPod,
+          fallsOnUnits,
         };
   const payload: IPhysicalAttackResolvedPayload = {
     attackerId: eventInput.attackerId,
@@ -258,6 +263,9 @@ export function createPhysicalAttackResolvedEvent(
     automaticHit: eventInput.automaticHit,
     automaticHitReason: eventInput.automaticHitReason,
     selectedINarcPod: eventInput.selectedINarcPod,
+    ...(eventInput.fallsOnUnits
+      ? { fallsOnUnits: eventInput.fallsOnUnits }
+      : {}),
   };
   return {
     ...createEventBase(

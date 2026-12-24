@@ -3,15 +3,13 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotMap } from '@/simulation/runner/UnitHydrationTypes';
 
 import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
-import {
-  bindCriticalSlotWeaponsForLocation,
-  isCriticalSlotRearMarked,
-} from '@/simulation/runner/criticalSlotWeaponIdentity';
+import { bindCriticalSlotWeaponsForLocation } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import {
   artemisLinksInSlots,
   withArtemisGuidance,
 } from '@/simulation/runner/UnitHydrationArtemis';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
+import { isCriticalSlotRearMarked } from '@/utils/gameplay/criticalSlotMarkers';
 import {
   linkMachineGunArrays,
   type WeaponIdsBySlot,

@@ -1,4 +1,5 @@
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type {
@@ -7,6 +8,7 @@ import type {
 } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
@@ -110,9 +112,17 @@ export function declareInteractiveSessionAttackGroup(
   if (initialInvalidSession) return initialInvalidSession;
   if (!attackerUnit || !targetUnit) return input.session;
 
-  const weaponAttacks = selectedAttacks.filter(
-    (weapon) => platoonAttackAmmoRemaining(attackerUnit, weapon) !== 0,
-  );
+  const weaponAttacks = selectedAttacks
+    .filter((weapon) => platoonAttackAmmoRemaining(attackerUnit, weapon) !== 0)
+    .map((weapon) => {
+      const aimedLocation = aimedLocationOf(
+        attackerUnit,
+        targetUnit,
+        { id: weapon.weaponId, name: weapon.weaponName, mode: weapon.mode },
+        input.aimedLocation,
+      );
+      return aimedLocation ? { ...weapon, aimedLocation } : weapon;
+    });
   if (selectedAttacks.length && !weaponAttacks.length) {
     return appendAttackInvalid(
       input.session,
@@ -328,11 +338,16 @@ export interface IVolleyGroup {
   readonly targetId: string;
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
+  readonly aimedLocation?: AimedLocation;
 }
 
 type VolleyBase = Omit<
   IApplyAttackInput,
-  'targetId' | 'weaponIds' | 'weaponModesByWeaponId' | 'targetHex'
+  | 'targetId'
+  | 'weaponIds'
+  | 'weaponModesByWeaponId'
+  | 'aimedLocation'
+  | 'targetHex'
 >;
 
 /**
@@ -355,6 +370,7 @@ export function stageAttackGroups(
         targetId: group.targetId,
         weaponIds: group.weaponIds,
         weaponModesByWeaponId: group.modesByWeaponId,
+        aimedLocation: group.aimedLocation,
         targetHex: session.currentState.units[group.targetId]?.position,
       },
       options,

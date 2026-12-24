@@ -320,6 +320,8 @@ export function resolveSelectedAMSCluster(input: {
   readonly weaponId: string;
   readonly weaponName: string;
   readonly damage: number;
+  /** Hexes to the target, for an Extended LRM's minimum range. */
+  readonly range?: number;
   readonly attackerId: string;
   readonly targetId: string;
   readonly incomingArc: ReturnType<typeof calculateFiringArc>;
@@ -385,7 +387,7 @@ export function resolveSelectedAMSCluster(input: {
       roll: [roll],
     };
   } else {
-    const rack = missileRackSize(input.weaponId, input.weaponName);
+    const rack = missileRackSize(input.weaponId, input.weaponName, input.range);
     if (rack === undefined) return undefined;
     rackSize = rack;
 
@@ -506,6 +508,7 @@ export function resolveMissileClusterDamage(input: {
   readonly weaponId: string;
   readonly weaponName: string;
   readonly damage: number;
+  readonly range?: number;
   readonly diceRoller: DiceRoller;
 }): number | undefined {
   if (
@@ -514,7 +517,11 @@ export function resolveMissileClusterDamage(input: {
   )
     return undefined;
 
-  const rackSize = clusterRackSize(input.weaponId, input.weaponName);
+  const rackSize = clusterRackSize(
+    input.weaponId,
+    input.weaponName,
+    input.range,
+  );
   if (rackSize === undefined) return undefined;
 
   return damageForProjectiles(

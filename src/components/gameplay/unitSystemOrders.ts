@@ -71,6 +71,11 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       '+2 to physical attacks against it this turn. It makes no physical attack.',
   },
+  'clear-jam': {
+    label: 'Clear Jam',
+    detail:
+      'This is its movement. It makes no attacks this turn and rolls to free each jammed Rotary autocannon.',
+  },
 };
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({

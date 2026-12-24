@@ -96,9 +96,17 @@ export function normalizeAmmoWeaponType(weaponType: string): string {
 interface IAmmunitionType {
   /** MegaMek's ammunition type and rack size, `LRM:20`. */
   readonly group: string;
-  /** The half of an MML's ammunition, when the key names one. */
-  readonly missile?: 'lrm' | 'srm';
+  /** The missile of an MML or the round of an LB-X, when the key names one. */
+  readonly round?: string;
 }
+
+/** The ammunition of one kind of LB-X round, `lb-10-x-cluster`. */
+export function lbxRoundType(rack: number, round: 'slug' | 'cluster'): string {
+  return `lb-${rack}-x-${round}`;
+}
+
+/** An LB-X bin that does not name cluster rounds holds slugs. */
+const LBX_GROUP = /^AC_LBX(?:_THB)?:/;
 
 const ammunitionTypes = new Map<string, IAmmunitionType>();
 
@@ -121,10 +129,12 @@ function ammunitionTypeOf(key: string): IAmmunitionType {
       getMachineGunArrayBVGroup(candidate) ??
       getMechDiagnosticAmmoBVGroup(candidate);
   }
-  const missile = /^mml-?\d+.*(lrm|srm)/.exec(normalized)?.[1];
+  const round = (
+    LBX_GROUP.test(group ?? '') ? /(slug|cluster)/ : /^mml-?\d+.*(lrm|srm)/
+  ).exec(normalized)?.[1];
   const type: IAmmunitionType = {
     group: group ?? normalized,
-    ...(missile === 'lrm' || missile === 'srm' ? { missile } : {}),
+    ...(round ? { round } : {}),
   };
   ammunitionTypes.set(key, type);
   return type;
@@ -207,9 +217,11 @@ function takenPerRound(
 
 /** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
 export function roundsInBin(
-  bin: Pick<IAmmoSlotState, 'weaponType' | 'remainingRounds'>,
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'remainingRounds' | 'dump'>,
   weaponType: string,
 ): number {
+  // Nothing fires from a bin that is dumping (ComputeToHitIsImpossible.java:189).
+  if (bin.dump === 'dumping') return 0;
   return Math.floor(bin.remainingRounds / takenPerRound(bin, weaponType));
 }
 
@@ -219,9 +231,8 @@ function isSameAmmunition(weaponType: string, binType: string): boolean {
     return srmTubes(weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
-  return (
-    a.group === b.group && (!a.missile || !b.missile || a.missile === b.missile)
-  );
+  const held = b.round ?? (LBX_GROUP.test(b.group) ? 'slug' : undefined);
+  return a.group === b.group && (!a.round || !held || a.round === held);
 }
 
 /** Whether the weapon can draw from this bin. */

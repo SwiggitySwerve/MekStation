@@ -6,13 +6,6 @@
  * cause tooltip when carrying weight cannot be computed.
  */
 
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 

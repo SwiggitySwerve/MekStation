@@ -17,7 +17,9 @@ export function resolveWeaponAttackMiss(options: {
   readonly targetId: string;
   readonly weaponId: string;
   readonly weapon: IWeapon;
-  readonly shotHeat: number;
+  /** Heat and shots of the mode, a shot that had no round left included. */
+  readonly modeHeat: number;
+  readonly modeShots: number;
   readonly shotsFired: number;
   readonly ammoWeaponType: string;
   readonly attackRoll: number;
@@ -31,7 +33,8 @@ export function resolveWeaponAttackMiss(options: {
     events,
     firingArc,
     gameId,
-    shotHeat,
+    modeHeat,
+    modeShots,
     shotsFired,
     targetId,
     toHitNumber,
@@ -46,7 +49,7 @@ export function resolveWeaponAttackMiss(options: {
       currentState,
       attackerId,
       weapon.id,
-      shotsFired,
+      modeShots,
     );
   }
 
@@ -61,7 +64,7 @@ export function resolveWeaponAttackMiss(options: {
       roll: attackRoll,
       toHitNumber,
       hit: false,
-      heat: spendOnMiss ? shotHeat * shotsFired : 0,
+      heat: spendOnMiss ? modeHeat : 0,
       attackerArc: firingArc,
     },
     actorId: attackerId,

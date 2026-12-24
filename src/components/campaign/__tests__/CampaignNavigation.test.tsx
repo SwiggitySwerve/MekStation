@@ -1,5 +1,4 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import { axe } from 'jest-axe';
 /**
  * Campaign Navigation — Bays group tests
  *
@@ -9,6 +8,7 @@ import { axe } from 'jest-axe';
  */
 import React from 'react';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 import {

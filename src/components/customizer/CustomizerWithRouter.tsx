@@ -14,8 +14,6 @@ import React, {
   useState,
   type MutableRefObject,
 } from 'react';
-import { DndProvider } from 'react-dnd';
-import { HTML5Backend } from 'react-dnd-html5-backend';
 
 import { CampaignSaveIndicator } from '@/components/campaign/CampaignSaveIndicator';
 import { ErrorBoundary } from '@/components/common';
@@ -450,32 +448,30 @@ export default function CustomizerWithRouter(): React.ReactElement {
 
   return (
     <ErrorBoundary componentName="CustomizerWithRouter">
-      <DndProvider backend={HTML5Backend}>
-        <CampaignCustomizerSessionProvider session={campaignSession}>
-          <CustomizerConfirmationProvider
-            scope={{
-              unitId: activeTab?.id ?? null,
-              unitType: activeTab?.unitType ?? null,
-            }}
-          >
-            <div className="bg-surface-deep flex h-full min-h-0 flex-col overflow-hidden">
-              {campaignSaveIndicator}
-              <MultiUnitTabs>
-                <ErrorBoundary
-                  key={activeTab?.id ?? 'none'}
-                  componentName="UnitTypeRouter"
-                >
-                  <UnitTypeRouter
-                    activeTab={activeTab}
-                    activeTabId={effectiveTabId}
-                    onTabChange={handleTabChange}
-                  />
-                </ErrorBoundary>
-              </MultiUnitTabs>
-            </div>
-          </CustomizerConfirmationProvider>
-        </CampaignCustomizerSessionProvider>
-      </DndProvider>
+      <CampaignCustomizerSessionProvider session={campaignSession}>
+        <CustomizerConfirmationProvider
+          scope={{
+            unitId: activeTab?.id ?? null,
+            unitType: activeTab?.unitType ?? null,
+          }}
+        >
+          <div className="bg-surface-deep flex h-full min-h-0 flex-col overflow-hidden">
+            {campaignSaveIndicator}
+            <MultiUnitTabs>
+              <ErrorBoundary
+                key={activeTab?.id ?? 'none'}
+                componentName="UnitTypeRouter"
+              >
+                <UnitTypeRouter
+                  activeTab={activeTab}
+                  activeTabId={effectiveTabId}
+                  onTabChange={handleTabChange}
+                />
+              </ErrorBoundary>
+            </MultiUnitTabs>
+          </div>
+        </CustomizerConfirmationProvider>
+      </CampaignCustomizerSessionProvider>
     </ErrorBoundary>
   );
 }

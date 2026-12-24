@@ -200,8 +200,13 @@ describe('simulation runner recorded opening', () => {
     expect(session.config).toEqual(opening(result.events).config);
     expect(session.currentState).toEqual(deriveState(gameId, result.events));
     expect(session.currentState.rangedRules).toEqual(endState?.rangedRules);
+    // The battle may be decided after the last End phase the runner reached.
+    const atEndPhase = hydrateGameSessionFromEvents(
+      gameId,
+      serialized.filter(({ turn }: IGameEvent) => turn <= endState!.turn),
+    );
     for (const unit of Object.values(endState!.units)) {
-      expect(session.currentState.units[unit.id].facing).toBe(unit.facing);
+      expect(atEndPhase.currentState.units[unit.id].facing).toBe(unit.facing);
     }
   });
 

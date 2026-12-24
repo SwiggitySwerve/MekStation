@@ -57,17 +57,18 @@ import { getEraForYear } from '@/utils/temporal/eraUtils';
 import oldMainSaves from './fixtures/old-main-ammo-identity/manifest.json';
 
 let mockNextOldSaveUUID: string | undefined;
-jest.mock('uuid', () => {
-  const actual = jest.requireActual<typeof import('uuid')>('uuid');
+jest.mock('@/utils/uuid', () => {
+  const actual =
+    jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid');
   return {
     ...actual,
-    v4: () => {
+    generateUUID: () => {
       if (mockNextOldSaveUUID) {
         const value = mockNextOldSaveUUID;
         mockNextOldSaveUUID = undefined;
         return value;
       }
-      return actual.v4();
+      return actual.generateUUID();
     },
   };
 });

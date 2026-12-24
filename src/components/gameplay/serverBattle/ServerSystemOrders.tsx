@@ -1,6 +1,7 @@
 /**
  * The jam orders, Stealth Armor, MASC and Supercharger beside the unit in a
- * server battle, whose dock leaves out the other commands. Each shows only
+ * server battle, whose dock leaves out the other commands. Dumping ammunition
+ * stands among the unit actions. Each shows only
  * while the unit may do it.
  */
 import React from 'react';
@@ -8,6 +9,7 @@ import React from 'react';
 import type {
   CommandAvailability,
   IGameSession,
+  ITacticalCommand,
   ITacticalCommandContext,
   TacticalActionHandler,
 } from '@/types/gameplay';
@@ -17,7 +19,10 @@ import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { BattleOutlet } from '../compactBattle/BattleSurface';
-import { buildUnitSystemCommands } from '../TacticalActionDock/commands/facingCommands';
+import {
+  buildUnitSystemCommands,
+  isAmmoDumpCommand,
+} from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
 import {
   CommandButton,
@@ -61,18 +66,27 @@ export function ServerSystemOrders({
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
   ];
+  const button = (command: ITacticalCommand) => (
+    <CommandButton
+      key={command.id}
+      command={command}
+      availability={resolveAvailability(command, ctx, commandGate)}
+      onActivate={(trigger) => dispatchCommand(command, trigger)}
+    />
+  );
+  const dumps = commands.filter(isAmmoDumpCommand);
   return (
     <>
       <BattleOutlet into="systems">
-        {commands.map((command) => (
-          <CommandButton
-            key={command.id}
-            command={command}
-            availability={resolveAvailability(command, ctx, commandGate)}
-            onActivate={(trigger) => dispatchCommand(command, trigger)}
-          />
-        ))}
+        {commands.filter((command) => !dumps.includes(command)).map(button)}
       </BattleOutlet>
+      {dumps.length > 0 && (
+        <BattleOutlet into="actions">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {dumps.map(button)}
+          </div>
+        </BattleOutlet>
+      )}
       {confirmationDialog}
     </>
   );

@@ -55,7 +55,7 @@ it('uses Sandblaster UAC/RAC shot-count resolution for runner selected rate-of-f
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'rof-3'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Burst3'),
     // Attack 12, cluster 2 + 4 for Sandblaster = 6: two of three shots land.
     random: new SequenceRandom([6, 6, 1, 1, 3, 4, 3, 4]),
   });
@@ -79,7 +79,7 @@ it('uses Sandblaster UAC/RAC shot-count resolution for runner selected rate-of-f
   expect(consumed).toHaveLength(3);
   expect(
     playerDeclared.every(
-      (event) => event.payload.weaponModes?.[weapon.id] === 'rof-3',
+      (event) => event.payload.weaponModes?.[weapon.id] === 'Burst3',
     ),
   ).toBe(true);
   expect(playerResolved.map((event) => event.payload.damage)).toEqual([2, 2]);
@@ -94,21 +94,21 @@ it('uses Sandblaster UAC/RAC shot-count resolution for runner selected rate-of-f
   ).toBe(7);
 });
 
-it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapid-fire modes', () => {
-  const weapon = toAIWeapon(weaponLookup('ac-20') as ICatalogWeaponStats, 0);
+it('uses Sandblaster shot-count resolution for a catalog Ultra autocannon', () => {
+  const weapon = toAIWeapon(weaponLookup('uac-20') as ICatalogWeaponStats, 0);
   expect(weapon.firingModes?.modes.map((mode) => mode.id)).toEqual([
-    'single',
-    'rapid-fire',
+    'Direct',
+    'Burst2',
   ]);
   const ammoBin = createAmmoBin({
-    weaponType: 'ac-20',
+    weaponType: 'uac-20',
     remainingRounds: 10,
   });
   const { state, weaponsByUnit } = buildScenario({
     attackerWeapons: [weapon],
     attackerStateOverride: {
       abilities: ['sandblaster'],
-      designatedClusterWeaponType: 'AC/20',
+      designatedClusterWeaponType: 'Ultra AC/20',
       gunnery: 0,
       ammoState: { [ammoBin.binId]: ammoBin },
     },
@@ -117,7 +117,7 @@ it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapi
   const result = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'rapid-fire'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Burst2'),
     // Attack 12, cluster 2 + 4 for Sandblaster = 6: one of two shots lands.
     random: new SequenceRandom([6, 6, 1, 1, 3, 4]),
   });
@@ -139,9 +139,9 @@ it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapi
   expect(playerDeclared).toHaveLength(1);
   expect(playerResolved).toHaveLength(1);
   expect(consumed).toHaveLength(2);
-  expect(playerDeclared[0].payload.weaponModes?.[weapon.id]).toBe('rapid-fire');
+  expect(playerDeclared[0].payload.weaponModes?.[weapon.id]).toBe('Burst2');
   expect(playerResolved[0].payload.damage).toBe(20);
-  expect(playerResolved[0].payload.heat).toBe(14);
+  expect(playerResolved[0].payload.heat).toBe(16);
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([
     weapon.id,
     weapon.id,

@@ -3,8 +3,6 @@
  * Utilities for creating events in the unified event store.
  */
 
-import { v4 as uuidv4 } from 'uuid';
-
 import {
   IBaseEvent,
   ICreateEventParams,
@@ -12,6 +10,7 @@ import {
   IEventContext,
   ICausedBy,
 } from '@/types/events';
+import { generateUUID } from '@/utils/uuid';
 
 // =============================================================================
 // Sequence Management
@@ -60,7 +59,7 @@ export function setSequence(value: number): void {
  * Generate a unique event ID.
  */
 export function createEventId(): string {
-  return uuidv4();
+  return generateUUID();
 }
 
 // =============================================================================

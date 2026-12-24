@@ -76,6 +76,8 @@ export interface IUnitDamageState {
    * fires. Optional + last so existing callers compile unchanged.
    */
   readonly criticalContext?: ICriticalContext;
+  /** The unit's shields, when it carries any. */
+  readonly shields?: import('../shields').HoldingUnit;
 }
 
 export interface ILocationDamageResult {

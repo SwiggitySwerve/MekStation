@@ -1,7 +1,8 @@
 /**
- * Which quirks the customizer offers a BattleMech and its weapons: those that
- * do something and that MegaMek 48fcb2f64 allows (Quirks.java:220-277,
- * WeaponQuirks.java:123-228). A unit file keeps whatever quirks it came with.
+ * Which quirks the customizer offers a BattleMech and its weapons, a combat
+ * vehicle and an aircraft: those that do something and that MegaMek 48fcb2f64
+ * allows (Quirks.java:220-356, WeaponQuirks.java:123-228). A unit file keeps
+ * whatever quirks it came with.
  */
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
@@ -9,6 +10,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 import { MechLocation } from '@/types/construction';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { EquipmentCategory } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { hasNativeWeaponBVFlag } from '@/utils/construction/equipmentBV/nativeWeaponFlags';
 import {
   findQuirk,
@@ -30,6 +32,45 @@ const IMPROVED_TARGETING = [
   'improved_targeting_short',
   'improved_targeting_medium',
   'improved_targeting_long',
+];
+
+const TARGETING = [
+  ...IMPROVED_TARGETING,
+  'poor_targeting_short',
+  'poor_targeting_medium',
+  'poor_targeting_long',
+  'sensor_ghosts',
+];
+
+/**
+ * A combat vehicle's quirks that our battle or campaign applies to it, out of
+ * MegaMek's list for tanks (Quirks.java:276-309). Its hard_pilot, prototype,
+ * low_profile and good_rep act only on other unit types here.
+ */
+const VEHICLE_QUIRKS = [
+  ...TARGETING,
+  'anti_air',
+  'battle_computer',
+  'difficult_maintain',
+  'easy_maintain',
+  'poor_performance',
+];
+
+/**
+ * The same for fighters and small craft (Quirks.java:323-356). Life support,
+ * piloting, prototype and good_rep quirks change nothing for an aircraft here.
+ */
+const AIRCRAFT_QUIRKS = [
+  ...TARGETING,
+  ...AIRCRAFT_ONLY,
+  'combat_computer',
+  'cramped_cockpit',
+  'difficult_maintain',
+  'easy_maintain',
+  'no_eject',
+  'poor_performance',
+  'rugged_1',
+  'rugged_2',
 ];
 
 /** Quirks a unit cannot have together. */
@@ -138,5 +179,26 @@ export function offeredWeaponQuirks(
     present,
     ({ id, category }) =>
       category === 'weapon' && allowedOnWeapon(id, unit, weapon),
+  );
+}
+
+/** The quirks the player may add to a combat vehicle, by name. */
+export function offeredVehicleQuirks(
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  return offered(present, ({ id }) => VEHICLE_QUIRKS.includes(id));
+}
+
+/** The quirks the player may add to a fighter or small craft, by name. */
+export function offeredAerospaceQuirks(
+  unitType: UnitType,
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  return offered(
+    present,
+    ({ id }) =>
+      AIRCRAFT_QUIRKS.includes(id) &&
+      // A conventional fighter keeps no heat for the computer to sink.
+      (id !== 'combat_computer' || unitType !== UnitType.CONVENTIONAL_FIGHTER),
   );
 }

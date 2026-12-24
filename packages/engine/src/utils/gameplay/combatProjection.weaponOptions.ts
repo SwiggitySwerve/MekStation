@@ -9,12 +9,17 @@ import type {
 
 import { RangeBracket } from '@/types/gameplay';
 
+import { shotsOfMode } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
 import {
   minimumRangePenaltyForWeapon,
   weaponBracketAtDistance,
   weaponCanCoverTargetArc,
 } from './combatProjection.targeting';
+import {
+  averageAutocannonDamage,
+  type IClusterPilot,
+} from './damage/expectedDamage';
 import { damageAtRange } from './damage/rangeDamage';
 import { averageHitDamage } from './damage/targetHeat';
 import { determineArc, firingArcProjectionLabel } from './firingArcs';
@@ -25,16 +30,29 @@ import {
   evaluateWeaponMountArc,
 } from './weaponMountFiringArc';
 
-/** What one shot costs and does, over `distance` hexes and to `target` when
- * they are known. */
+/** What one shot costs and does, over `distance` hexes, to `target` and from
+ * `shooter` when they are known. A hit that rolls on the cluster table with an
+ * autocannon counts its average. */
 export function weaponImpactForStatus(
   weapon: IWeaponStatus,
   distance?: number,
   target?: IUnitGameState,
+  shooter?: IClusterPilot,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
   const damage = ppcHitDamage(
-    damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
+    averageAutocannonDamage(
+      {
+        id: weapon.id,
+        name: weapon.name,
+        damage: damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
+        shortRange: weapon.ranges.short,
+        mediumRange: weapon.ranges.medium,
+      },
+      weapon.mode,
+      distance,
+      shooter,
+    ),
     weapon.name,
     weapon.capacitor === 'charged',
     target,
@@ -45,7 +63,9 @@ export function weaponImpactForStatus(
     heat: weapon.heat,
     damage: target ? averageHitDamage({ ...weapon, damage }, target) : damage,
     ammoConsumed:
-      ammoRemaining === undefined ? 0 : roundsPerShot(weapon.id, weapon.name),
+      ammoRemaining === undefined
+        ? 0
+        : roundsPerShot(weapon.id, weapon.name) * shotsOfMode(weapon.mode),
     ammoRemaining,
   };
 }
@@ -62,6 +82,7 @@ import { ppcHitDamage } from './gameState/switchedEquipmentState';
 
 interface IWeaponRangeOptions {
   readonly target?: IUnitGameState;
+  readonly shooter?: IClusterPilot;
   readonly targetFootprint?: readonly IHexCoordinate[];
   readonly sensorCheck?: SensorRangeCheck;
   readonly weapons: readonly IWeaponStatus[];
@@ -102,6 +123,7 @@ export function deriveCombatWeaponRangeOptions(
 
 function weaponRangeOptionForStatus({
   target,
+  shooter,
   weapon,
   distance,
   targetArc,
@@ -114,6 +136,7 @@ function weaponRangeOptionForStatus({
   sensorCheck,
 }: {
   readonly target?: IUnitGameState;
+  readonly shooter?: IClusterPilot;
   readonly sensorCheck?: SensorRangeCheck;
   readonly weapon: IWeaponStatus;
   readonly distance: number;
@@ -156,7 +179,7 @@ function weaponRangeOptionForStatus({
   );
 
   return {
-    ...weaponImpactForStatus(weapon, distance, target),
+    ...weaponImpactForStatus(weapon, distance, target, shooter),
     rangeBracket,
     inRange,
     inArc,
