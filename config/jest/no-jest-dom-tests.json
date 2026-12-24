@@ -3690,6 +3690,7 @@
   "src/components/gameplay/AttackIntentComposer/__tests__/WeaponPalette.riscPulse.test.tsx",
   "src/components/gameplay/AttackIntentComposer/__tests__/forecastBoardAgreement.test.ts",
   "src/components/gameplay/AttackIntentComposer/__tests__/weaponMountFiringArc.attackIntentComposer.integration.test.ts",
+  "src/components/gameplay/BattleView3D/__tests__/BattleView3D.pins.test.tsx",
   "src/components/gameplay/BattleView3D/__tests__/bandGeometry.test.ts",
   "src/components/gameplay/BattleView3D/__tests__/battleView3d.model.test.ts",
   "src/components/gameplay/BattleView3D/__tests__/orbitPointer.test.ts",
