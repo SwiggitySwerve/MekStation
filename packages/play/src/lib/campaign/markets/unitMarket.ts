@@ -11,6 +11,9 @@
  * own unit table and the salvage roll from the enemy's, where the game has one; no
  * table names vehicles, so those come from the general list.
  *
+ * A campaign with unit price settings multiplies an offer by the one for its
+ * technology and group, when the offer is made (UnitMarketOffer.java:140-165).
+ *
  * @module lib/campaign/markets/unitMarket
  */
 
@@ -23,7 +26,9 @@ import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { groupMayBuy, statedMultiplier } from '@/lib/finances/priceSettings';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import {
@@ -33,7 +38,7 @@ import {
   MARKET_TYPE_QUALITY,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
-import { withPartLimits } from '@/types/campaign/options/partLimits';
+import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
@@ -93,15 +98,17 @@ const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
 /**
  * Calculate the number of items available for a given rarity.
  *
- * Formula: max(0, d6roll + RARITY_VALUES[rarity] - 3)
- * where d6roll = floor(random() * 6) + 1
+ * Formula: max(0, d6roll + RARITY_VALUES[rarity] + modifier - 3)
+ * where d6roll = floor(random() * 6) + 1 and `modifier` is the campaign's
+ * Units On Offer setting (AtBMonthlyUnitMarket.java:113, 387-396).
  */
 export function calculateItemCount(
   rarity: UnitMarketRarity,
   random: RandomFn,
+  modifier = 0,
 ): number {
   const d6roll = Math.floor(random() * 6) + 1;
-  return Math.max(0, d6roll + RARITY_VALUES[rarity] - 3);
+  return Math.max(0, d6roll + RARITY_VALUES[rarity] + modifier - 3);
 }
 
 /**
@@ -217,10 +224,10 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
  * A draw of one design for a roll: by the weights of the faction's own table,
  * else evenly from the general list of the company's technology. Both sell a
  * design only from its introduction year. Absent when there is nothing to sell.
- * A draw gives nothing for a Clan design when the campaign's options do not
- * allow Clan equipment, with or without a roll for parts
- * (AbstractUnitMarket.java:200-207), or when a company that is not Clan may not
- * be offered one yet.
+ * A draw gives nothing for a design whose group the campaign may not buy
+ * (`groupMayBuy`, which reads the Clan and Inner Sphere limits, with or without
+ * a roll for parts; AbstractUnitMarket.java:200-207), or for a Clan design when
+ * a company that is not Clan may not be offered one yet.
  */
 function designDraw(
   campaign: ICampaign,
@@ -228,12 +235,15 @@ function designDraw(
   faction: string | undefined,
   random: RandomFn,
 ): (() => IUnitMarketDesign | undefined) | undefined {
-  const { allowClanEquipment } = withPartLimits(campaign.options);
   const isClan = campaign.campaignType === CampaignType.CLAN;
   const tooEarly =
     !isClan && campaign.currentDate.getTime() < BATTLE_OF_TUKAYYID;
   const offerable = (drawn: IUnitMarketDesign) =>
-    drawn.clan && (tooEarly || !allowClanEquipment) ? undefined : drawn;
+    (drawn.clan && tooEarly) ||
+    !groupMayBuy(campaign.options, unitPriceGroup(drawn), unitPriceTech(drawn))
+      .value
+      ? undefined
+      : drawn;
   const year = campaign.currentDate.getUTCFullYear();
   const built = new Map(
     UNIT_MARKET_DESIGNS.filter(
@@ -255,6 +265,22 @@ function designDraw(
   if (general.length === 0) return undefined;
   return () =>
     offerable(itemAt(general, Math.floor(random() * general.length)));
+}
+
+/**
+ * A design's price new in this campaign. A save from before the unit price
+ * settings never multiplied an offer, and still does not.
+ */
+function newOfferPrice(
+  { options }: ICampaign,
+  design: IUnitMarketDesign,
+): number {
+  const stated = statedMultiplier(
+    options,
+    unitPriceGroup(design),
+    unitPriceTech(design),
+  );
+  return design.baseCost * (stated?.value ?? 1);
 }
 
 /**
@@ -287,7 +313,11 @@ export function generateUnitOffers(
   ]) {
     const draw = designDraw(campaign, isVehicle, faction, random);
     if (!draw) continue;
-    const count = calculateItemCount(rarity, random);
+    const count = calculateItemCount(
+      rarity,
+      random,
+      campaign.options.unitMarketRarityModifier ?? 0,
+    );
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
     if (count <= 1) continue;
     for (let i = 0; i < count; i++) {
@@ -304,7 +334,7 @@ export function generateUnitOffers(
         marketType,
         quality,
         pricePercent,
-        baseCost: drawn.baseCost,
+        baseCost: newOfferPrice(campaign, drawn),
         expirationDate,
       });
     }
@@ -312,7 +342,7 @@ export function generateUnitOffers(
   return offers;
 }
 
-/** What an offer costs. */
+/** What an offer costs: the list shows it and the purchase charges it. */
 export function unitOfferPrice(
   offer: Pick<IUnitMarketOffer, 'baseCost' | 'pricePercent'>,
 ): number {

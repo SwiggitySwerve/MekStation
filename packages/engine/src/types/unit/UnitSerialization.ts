@@ -67,6 +67,9 @@ export interface ISerializedUnit {
    */
   readonly riscHeatSinkOverrideKit?: boolean;
 
+  /** Full Head Ejection System installed. Present only when true. */
+  readonly fullHeadEjection?: boolean;
+
   // Movement
   readonly movement: ISerializedMovement;
 

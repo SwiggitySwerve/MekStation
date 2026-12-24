@@ -195,5 +195,6 @@
   },
   "mulId": 7295,
   "role": "Brawler",
-  "source": "XTR:RotS 1"
+  "source": "XTR:RotS 1",
+  "fullHeadEjection": true
 }

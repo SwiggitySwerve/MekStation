@@ -1,4 +1,3 @@
-import { standardEquipmentCost } from '@/services/equipment/EquipmentCalculatorService';
 import { resolveUnitChassisTechBase } from '@/types/construction/TechBaseConfiguration';
 /**
  * The price of a BattleMech's weapons, equipment, ammunition and Clan CASE:
@@ -29,24 +28,26 @@ import {
   type IMechCostSlot,
   type IMechCostUnit,
 } from './mechCostSlots';
+import { VARIABLE_PRICES } from './mechVariablePrices';
+import { FREE_NAMES } from './unpricedItems';
 
 /**
  * Slots that add no equipment price: armor and structure crits, and the heat
- * sinks, jump jets and myomer priced as systems. Cargo and liquid storage cost
+ * sinks, jump jets, jump booster and myomer priced as systems. Cargo and liquid storage cost
  * nothing (common/equipment/MiscType.java createCargo, createLiquidCargo).
  */
 const PRICED_ELSEWHERE =
-  /^(is|clan)(endo|ferro|lightferro|heavyferro|stealth|reactive|reflective|antipenetrative|heatdissipating|ballisticreinforced|impactresistant|hardened)|heatsinks?(prototype)?$|jumpjet|^umu$|myomer$|^issupercooledmyomer$|^cargo|^liquidstorage/;
+  /^(is|clan)(endo|ferro|lightferro|heavyferro|stealth|reactive|reflective|antipenetrative|heatdissipating|ballisticreinforced|impactresistant|hardened)|heatsinks?$|jumpjet|^umu$|^mechanicaljumpbooster|myomer$|^issupercooledmyomer$|^cargo|^liquidstorage/;
 
 export const AMMUNITION = /ammo|pods$|^coolantpod$|c3sensors$/;
 
 /** Weapons and equipment MegaMek flags explosive, which Clan CASE covers. */
 export const EXPLOSIVE_ITEM =
-  /gauss|hag\d|magshot|sbgr|improved\w*heavy\w*laser|hyperlaser|ppccapacitor|blueshield|boobytrap|emergencycoolant/;
+  /tsemp|taser|risclaserpulsemodule|gauss|hag\d|magshot|sbgr|improved\w*heavy\w*laser|hyperlaser|ppccapacitor|blueshield|boobytrap|emergencycoolant/;
 
 /** Items installed once however many locations their slots are spread over. */
 const ONE_PER_UNIT =
-  /masc$|^supercharger$|targetingcomputer$|partialwing$|^tracks$|^quadveewheels$|^environmentalsealingmech$|^blueshield|signaturesystem$|^chameleon|^mechanicaljumpbooster|^ramplate$/;
+  /masc$|^supercharger$|targetingcomputer$|partialwing$|^tracks$|^quadveewheels$|^environmentalsealingmech$|^blueshield|signaturesystem$|^chameleon|^ramplate$|^talons$/;
 
 /**
  * The catalog item of one slot name. "LRT 15" names one launcher on a Clan
@@ -59,115 +60,6 @@ export function catalogItem(
 ) {
   const name = token === 'Dumper' ? 'Dumper (Rear)' : token;
   return getEquipmentEntry(techRouteId(name, unit.techBase === 'CLAN') ?? name);
-}
-
-interface IVariableContext {
-  readonly unit: IMechCostUnit;
-  readonly location: string;
-  readonly size: number | undefined;
-  /** Tons of weapons a targeting computer aims. */
-  readonly aimedTons: number;
-  /** Tons in the turret at a location; undefined when a weight is unknown. */
-  readonly turretTons: (location: string) => number | undefined;
-}
-
-/** A price, or undefined when the unit file does not give what it needs. */
-type VariablePrice = (context: IVariableContext) => number | undefined;
-
-/** The engine's formula price of one item on this unit. */
-function formulaPrice(
-  id: Parameters<typeof standardEquipmentCost>[0],
-  unit: IMechCostUnit,
-  techBase?: TechBase,
-  aimed = 0,
-): number {
-  return standardEquipmentCost(
-    id,
-    {
-      tonnage: unit.tonnage,
-      engineRating: unit.engine?.rating ?? 0,
-      directFireWeaponTonnage: aimed,
-    },
-    techBase,
-  );
-}
-
-/**
- * Prices that depend on the unit (MiscType.java:907-1086 at 48fcb2f64), by slot
- * name. Those with an engine formula come from VARIABLE_EQUIPMENT_FORMULAS.
- */
-const VARIABLE_PRICES: ReadonlyArray<readonly [RegExp, VariablePrice]> = [
-  [/^ismasc$/, ({ unit }) => formulaPrice('masc-is', unit)],
-  [/^clmasc$/, ({ unit }) => formulaPrice('masc-clan', unit)],
-  [/^supercharger$/, ({ unit }) => formulaPrice('supercharger', unit)],
-  [
-    /^istargetingcomputer$/,
-    ({ unit, aimedTons }) =>
-      formulaPrice('targeting-computer-is', unit, undefined, aimedTons),
-  ],
-  [
-    /^cltargetingcomputer$/,
-    ({ unit, aimedTons }) =>
-      formulaPrice('targeting-computer-clan', unit, undefined, aimedTons),
-  ],
-  [/^hatchet$/, ({ unit }) => formulaPrice('hatchet', unit)],
-  [/^sword$/, ({ unit }) => formulaPrice('sword', unit)],
-  [/^retractableblade$/, ({ unit }) => formulaPrice('retractable-blade', unit)],
-  [/^(is)?lance$/, ({ unit }) => formulaPrice('lance', unit)],
-  [/^spikes$/, ({ unit }) => Math.ceil(unit.tonnage * 50)],
-  [/^(is)?claw$/, ({ unit }) => formulaPrice('claw', unit)],
-  [/^talons$/, ({ unit }) => formulaPrice('talons', unit)],
-  [
-    /^(is)?aes$/,
-    ({ unit, location }) =>
-      Math.ceil(unit.tonnage * (location.includes('LEG') ? 700 : 500)),
-  ],
-  [
-    /^ispartialwing$/,
-    ({ unit }) => formulaPrice('partial-wing', unit, TechBase.INNER_SPHERE),
-  ],
-  [
-    /^clpartialwing$/,
-    ({ unit }) => formulaPrice('partial-wing', unit, TechBase.CLAN),
-  ],
-  [/^environmentalsealingmech$/, ({ unit }) => 225 * unit.tonnage],
-  [/^tracks$/, ({ unit }) => trackPrice(unit, 500)],
-  [/^quadveewheels$/, ({ unit }) => trackPrice(unit, 750)],
-  [/^communicationsequipment/, ({ size }) => (size ?? 0) * 10_000],
-  [
-    /^mechanicaljumpbooster/,
-    ({ unit }) =>
-      unit.tonnage >= 80
-        ? 300_000
-        : unit.tonnage >= 60
-          ? 150_000
-          : unit.tonnage >= 40
-            ? 75_000
-            : 50_000,
-  ],
-  // A turret costs 10000 a ton. A head turret is installed in the center torso
-  // but carries the head's weapons (MiscType.java:544-567).
-  [
-    /^is(quad|shoulder|head)turret$/,
-    ({ location, turretTons }) => {
-      const tons = turretTons(location);
-      return tons === undefined ? undefined : tons * 10_000;
-    },
-  ],
-  // 10% of the unit's tons plus half a ton (MiscType.java:728).
-  [
-    /^isdroneoperatingsystem$/,
-    ({ unit }) => (unit.tonnage / 10 + 0.5) * 10_000 + 5_000,
-  ],
-  // Not in the catalog (MiscType.java:12436).
-  [/^lamfueltank$/, () => 200],
-  // A tenth of the unit, to the next ton (MiscType.java:849).
-  [/^ramplate$/, ({ unit }) => Math.ceil(unit.tonnage / 10) * 10_000],
-];
-
-/** MiscType.java:985-988: tracks and QuadVee wheels. */
-function trackPrice(unit: IMechCostUnit, rate: number): number {
-  return Math.ceil((rate * (unit.engine?.rating ?? 0) * unit.tonnage) / 75);
 }
 
 /** All slots of one name, and how many separate mounts they make. */
@@ -262,6 +154,12 @@ export function oneShotAmmoPrice(
       token,
     )?.[1];
   if (rocket) return Number(rocket) * 100;
+  // A fusillade launcher holds two iATM 3 shots, each in a bin of its own
+  // (weapons/other/clan/CLFussilade.java, Entity.java:5171-5180).
+  if (/^fus+il+ade$/i.test(token)) {
+    const bin = priceOf('clan-ammo-iatm-3', 'ammunition');
+    return bin && 2 * bin;
+  }
   if (!/OS$|\((I-?)?OS\)/.test(token)) return 'not one-shot';
   const id = /streak.*srm/i.test(token)
     ? 'streak-srm-ammo'
@@ -276,9 +174,10 @@ export function oneShotAmmoPrice(
 }
 
 /**
- * Bins the catalog has no record of, by slot name: AmmoType.java:6143, 6165,
- * 13315, 12083, and the Artemis and cluster rounds MegaMek derives from
- * standard ones (10085, 10118, createCLArrowIVAmmo).
+ * Bins the catalog has no record of, or only the other technology's record, by
+ * slot name: AmmoType.java:5812 and 5844 (Clan rotary), 6143, 6165, 13315,
+ * 12083, and the Artemis and cluster rounds MegaMek derives from standard ones
+ * (10085, 10118, createCLArrowIVAmmo).
  */
 const UNLISTED_BINS: Readonly<Record<string, number>> = {
   isfluidgunammo: 500,
@@ -288,7 +187,29 @@ const UNLISTED_BINS: Readonly<Record<string, number>> = {
   isammomml3lrmartemiscapable: 60_000,
   isammomml3srmartemiscapable: 54_000,
   clarrowivclusterammo: 10_000,
+  clrotaryac2ammo: 5_000,
+  clrotaryac5ammo: 13_000,
 };
+
+/**
+ * A missile round made for a guidance system costs twice the standard one;
+ * a torpedo does not.
+ */
+const GUIDANCE_CAPABLE = /^(?!.*torpedo).*(artemisv?|narc)capable/;
+
+/**
+ * The catalog price of a bin. The catalog answers a guidance-capable name with
+ * the standard round, which AmmoType.java:16847-16873 doubles.
+ */
+function listedBinPrice(
+  key: string,
+  id: string,
+  priceOf: EquipmentPriceLookup,
+): number | undefined {
+  const price = priceOf(id, 'ammunition');
+  const doubled = GUIDANCE_CAPABLE.test(key) && !/artemis|capable/.test(id);
+  return price && doubled ? 2 * price : price;
+}
 
 /** One bin per slot; a superheavy slot's two bins arrive as two slots. */
 export function ammunitionCost(
@@ -301,9 +222,9 @@ export function ammunitionCost(
   for (const bin of bins) {
     const entry =
       getAmmunitionWeightEntry(bin.token) ?? getAmmunitionEntry(bin.token);
-    const price = entry
-      ? priceOf(entry.id, 'ammunition')
-      : UNLISTED_BINS[bin.key];
+    const price =
+      UNLISTED_BINS[bin.key] ??
+      (entry && listedBinPrice(bin.key, entry.id, priceOf));
     if (price) cost += price;
     else unpriced.add(bin.token);
     if (!isNonExplosiveAmmo(`${bin.token} ${entry?.id ?? ''}`))
@@ -349,6 +270,7 @@ function itemCost(
       cost += armored;
       continue;
     }
+    if (FREE_NAMES.mechItems.test(first.key)) continue;
     const price = entry && priceOf(entry.id, 'equipment');
     if (!entry || !price) {
       unpriced.add(first.token);
@@ -366,22 +288,60 @@ function itemCost(
 }
 
 /**
- * A Clan chassis, or a mek carrying Clan CASE, pays 50000 for each location
- * with something explosive beyond the CASE it mounts
- * (common/units/Mek.java:4044-4065, CostCalculator.java:184-191). Opted-out
- * locations are not recorded in unit files.
+ * A Clan chassis, or a mek carrying Clan CASE, pays 50000 twice over: for each
+ * explosive location without CASE, which the loader fills with Clan CASE
+ * (common/units/Mek.java:3391-3420, called at MekFileParser.java:706), and for
+ * each explosive location beyond the CASE then mounted (Mek.java:4044-4065,
+ * CostCalculator.java:184-191). An uncharged PPC capacitor is explosive to the
+ * loader only. Mounted CASE is priced as equipment; opted-out locations are not
+ * recorded in unit files.
  */
 function clanCaseCost(
   unit: IMechCostUnit,
   slots: readonly IMechCostSlot[],
+  loaderExplosive: ReadonlySet<string>,
   explosive: ReadonlySet<string>,
 ): number {
   const clanChassis =
     unit.techBase === 'CLAN' ||
     resolveUnitChassisTechBase('battlemechs', unit) === TechBase.CLAN;
   if (!clanChassis && !slots.some((s) => s.key === 'clcase')) return 0;
-  const mounted = slots.filter((s) => /^(is|cl)case$/.test(s.key)).length;
-  return 50_000 * Math.max(0, explosive.size - mounted);
+  const cased = slots.filter((s) => /^(is|cl)case(ii)?$/.test(s.key));
+  const covered = new Set(cased.map((s) => s.location));
+  const added = Array.from(loaderExplosive).filter(
+    (location) => !covered.has(location),
+  ).length;
+  const mounted = cased.filter((s) => !s.key.endsWith('ii')).length;
+  return 50_000 * (added + Math.max(0, explosive.size - mounted - added));
+}
+
+/**
+ * A smart robotic control system weighs 5% of a unit of 10 t or more, up to the
+ * half ton, and costs 10000 a ton plus 5000 (MiscType.java:745-750, 1008-1009).
+ */
+function smartRoboticPrice(tonnage: number): number {
+  const tons =
+    tonnage >= 10 ? ceilComponentTons(tonnage * 0.05, 'half-ton') : 0;
+  return tons * 10_000 + 5_000;
+}
+
+/** Gear without a critical slot, listed with the location "Unallocated". */
+function unallocatedCost(
+  unit: IMechCostUnit,
+  priceOf: EquipmentPriceLookup,
+  unpriced: Set<string>,
+): number {
+  let cost = 0;
+  for (const { id, location } of unit.equipment ?? []) {
+    if (location !== 'Unallocated') continue;
+    const price =
+      id === 'smartroboticcontrolsystem'
+        ? smartRoboticPrice(unit.tonnage)
+        : priceOf(id, 'equipment');
+    if (price) cost += price;
+    else unpriced.add(id);
+  }
+  return cost;
 }
 
 /**
@@ -397,25 +357,31 @@ export function mechEquipmentCost(
   const equipment = slots.filter(
     (slot) => !isSystemSlot(slot) && !PRICED_ELSEWHERE.test(slot.key),
   );
-  const explosive = new Set(
-    equipment
+  const locations = (items: readonly IMechCostSlot[]) =>
+    items
       .filter((slot) => EXPLOSIVE_ITEM.test(slot.key))
       .filter((slot) => !AMMUNITION.test(slot.key))
-      .map((slot) => slot.location),
+      .map((slot) => slot.location);
+  const explosive = new Set(
+    locations(equipment.filter((slot) => slot.key !== 'ppccapacitor')),
   );
+  const items = itemCost(
+    unit,
+    equipment.filter((slot) => !AMMUNITION.test(slot.key)),
+    priceOf,
+    unpriced,
+  );
+  const ammunition = ammunitionCost(
+    equipment.filter((slot) => AMMUNITION.test(slot.key)),
+    priceOf,
+    unpriced,
+    explosive,
+  );
+  const loaderExplosive = new Set([...explosive, ...locations(equipment)]);
   return (
-    itemCost(
-      unit,
-      equipment.filter((slot) => !AMMUNITION.test(slot.key)),
-      priceOf,
-      unpriced,
-    ) +
-    ammunitionCost(
-      equipment.filter((slot) => AMMUNITION.test(slot.key)),
-      priceOf,
-      unpriced,
-      explosive,
-    ) +
-    clanCaseCost(unit, slots, explosive)
+    items +
+    ammunition +
+    unallocatedCost(unit, priceOf, unpriced) +
+    clanCaseCost(unit, slots, loaderExplosive, explosive)
   );
 }

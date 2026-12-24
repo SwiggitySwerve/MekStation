@@ -258,7 +258,7 @@ it('refuses a refit the campaign cannot pay for before saving its design', async
 });
 
 it.each([
-  ['returns the price of a refit cancelled before work starts', 0],
+  ['returns half the price of a refit cancelled before work starts', 0],
   ['keeps the price once work has started', 1],
 ])('%s', async (_name, days) => {
   const { order } = await orderRefit();
@@ -269,7 +269,7 @@ it.each([
     applied: true,
   });
   expect(live().finances.balance.amount - before).toBe(
-    days === 0 ? order!.estimatedCost : 0,
+    days === 0 ? order!.estimatedCost / 2 : 0,
   );
 });
 

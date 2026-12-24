@@ -31,6 +31,7 @@ describe('RefitOrdersPanel', () => {
     const onCancel = jest.fn().mockResolvedValue({ applied: true });
     render(
       <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
         orders={[
           order,
           { ...order, id: 'second', status: 'proposed' },
@@ -60,12 +61,17 @@ describe('RefitOrdersPanel', () => {
       .mockResolvedValueOnce({ applied: false, reason: 'Save failed.' })
       .mockResolvedValueOnce({ applied: true });
     const { rerender } = render(
-      <RefitOrdersPanel orders={[order]} onCancel={onCancel} />,
+      <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
+        orders={[order]}
+        onCancel={onCancel}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Refit' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Save failed.');
     rerender(
       <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
         orders={[{ ...order, status: 'cancelled' }]}
         onCancel={onCancel}
       />,
@@ -79,7 +85,14 @@ describe('RefitOrdersPanel', () => {
 
   it('disables guest controls and explains authority', () => {
     const onCancel = jest.fn();
-    render(<RefitOrdersPanel orders={[order]} readOnly onCancel={onCancel} />);
+    render(
+      <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
+        orders={[order]}
+        readOnly
+        onCancel={onCancel}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Cancel Refit' })).toBeDisabled();
     expect(
       screen.getByText('Only the host can cancel refit orders.'),
@@ -95,7 +108,13 @@ describe('RefitOrdersPanel', () => {
           rejectSave = reject;
         }),
     );
-    render(<RefitOrdersPanel orders={[order]} onCancel={onCancel} />);
+    render(
+      <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
+        orders={[order]}
+        onCancel={onCancel}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Refit' }));
     expect(screen.getByRole('button', { name: 'Cancel Refit' })).toBeDisabled();
     rejectSave(new Error('Offline.'));
@@ -105,11 +124,16 @@ describe('RefitOrdersPanel', () => {
 
   it('has an empty state, names the unit, wraps a long name and shows no ids', () => {
     const { rerender } = render(
-      <RefitOrdersPanel orders={[]} onCancel={jest.fn()} />,
+      <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
+        orders={[]}
+        onCancel={jest.fn()}
+      />,
     );
     expect(screen.getByText('No open refit orders.')).toBeInTheDocument();
     rerender(
       <RefitOrdersPanel
+        refundOf={(paid) => paid * 0.4}
         orders={[{ ...order, id: 'x'.repeat(300), unitId: 'y'.repeat(300) }]}
         unitNames={new Map([['y'.repeat(300), 'n'.repeat(300)]])}
         onCancel={jest.fn()}
@@ -120,4 +144,29 @@ describe('RefitOrdersPanel', () => {
     );
     expect(screen.queryByText('x'.repeat(300))).not.toBeInTheDocument();
   });
+});
+
+it('says before the click what a cancelled order gives back', () => {
+  render(
+    <RefitOrdersPanel
+      refundOf={(paid) => paid / 2}
+      orders={[
+        { ...order, id: 'new', hoursCompleted: 0, price: 80_000 },
+        { ...order, id: 'started', price: 80_000 },
+        { ...order, id: 'free', hoursCompleted: 0 },
+      ]}
+      onCancel={jest.fn()}
+    />,
+  );
+  const cancelIn = (id: string) =>
+    within(screen.getByTestId(`refit-order-${id}`)).getByRole('button', {
+      name: 'Cancel Refit',
+    });
+  expect(cancelIn('new')).toHaveAccessibleDescription('Refund: 40,000 C-bills');
+  expect(cancelIn('started')).toHaveAccessibleDescription(
+    'No refund: work has started.',
+  );
+  expect(screen.getByTestId('refit-order-free')).not.toHaveTextContent(
+    /refund/i,
+  );
 });

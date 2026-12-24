@@ -15,6 +15,14 @@ function repeat(count: number, ...lines: readonly string[]): string[] {
 }
 
 describe('BattleMech header', () => {
+  it('records full head ejection only for its exact name', () => {
+    expect(convert('ejection:Full Head Ejection System').fullHeadEjection).toBe(
+      true,
+    );
+    expect(convert('ejection:Ejection Seat').fullHeadEjection).toBeUndefined();
+    expect(convert().fullHeadEjection).toBeUndefined();
+  });
+
   it('writes the fields in a fixed order and leaves out what is absent', () => {
     expect(Object.keys(convert())).toStrictEqual(
       (

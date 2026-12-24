@@ -307,13 +307,20 @@ it.each([
   [
     'other price settings',
     { quality: PartQuality.D },
-    { combatReady: false },
-    { usedEquipmentMultiplier: 0.4, damagedEquipmentMultiplier: 0.5 },
+    { combatReady: false, wreckRecovered: true },
+    { usedPriceQualityD: 0.4, damagedEquipmentMultiplier: 0.5 },
     0.4 * 0.5,
+  ],
+  [
+    'a wreck nobody can repair',
+    { quality: PartQuality.D },
+    { combatReady: false },
+    { unrepairablePartsValueMultiplier: 0.2 },
+    0.5 * 0.2,
   ],
 ])('with %s', async (_what, kept, state, options, share) => {
   own({
-    unitCombatStates: { 'unit-1': damage(state) },
+    unitCombatStates: { 'unit-1': damage(state as Partial<IUnitCombatState>) },
     unitMaintenance: { 'unit-1': { ...kept, cycleDays: 0 } },
   });
   campaignStore()
@@ -322,6 +329,18 @@ it.each([
   expect(await sellUnit('unit-1', Math.round(LOCUST_PRICE * share))).toEqual({
     applied: true,
   });
+});
+
+it('disables selling and says why when the campaign sells no units', () => {
+  own();
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...live().options, sellUnits: false } });
+  render(<UnitMarketPage />);
+  expect(screen.getByTestId('price-unit-unit-1')).toBeDisabled();
+  expect(screen.getByTestId('owned-unit-unit-1')).toHaveTextContent(
+    "Selling units is off in this campaign's options.",
+  );
 });
 
 it('multiplies the used price with the Clan and the mixed technology price', async () => {
@@ -337,11 +356,17 @@ it('multiplies the used price with the Clan and the mixed technology price', asy
     return quote.price / quote.newPrice;
   };
   own();
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      options: {
+        ...live().options,
+        clanUnitPriceMultiplier: 2,
+        mixedTechUnitPriceMultiplier: 1.5,
+      },
+    });
   expect(await price('CLAN')).toBeCloseTo(0.5 * 2, 5);
-  expect(await price('MIXED')).toBeCloseTo(
-    0.5 * live().options.mixedTechPriceMultiplier,
-    5,
-  );
+  expect(await price('MIXED')).toBeCloseTo(0.5 * 1.5, 5);
 });
 
 it('does not sell a unit in refit', async () => {

@@ -10,6 +10,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import {
   DEFAULT_UNIT_QUALITY,
   PartQuality,
@@ -20,7 +21,6 @@ import { consumeRequiredParts, countParts } from '../partsInventory';
 import { partsNeeded } from '../repair/partsNeeded';
 import { orderedPartPrice } from '../repair/supplyPrice';
 import { localMarketRefusal } from './offerLifecycle';
-import { usedPriceShare } from './unitSale';
 
 export interface IStoredPart {
   readonly partId: string;
@@ -85,6 +85,8 @@ export function partSaleRefusal(
 ): string | undefined {
   const blocked = localMarketRefusal(campaign, dayAdvanceInFlight);
   if (blocked) return blocked;
+  if (campaign.options.sellParts === false)
+    return "Selling parts is off in this campaign's options.";
   if (!Number.isInteger(quantity) || quantity < 1)
     return 'Sell one part or more.';
   const part = storedParts(campaign).find((one) => one.partId === partId);
