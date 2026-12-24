@@ -6,10 +6,7 @@ import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipmen
  * Extracts slot calculation logic from useUnitValidation hook.
  */
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import type {
-  ISlotsByLocation,
-  ISlotLocationEntry,
-} from '@/types/validation/UnitValidationInterfaces';
+import type { ISlotsByLocation } from '@/types/validation/UnitValidationInterfaces';
 
 import {
   MechLocation,
@@ -111,62 +108,4 @@ export function buildSlotsByLocation(
  */
 export function getLocationDisplayName(location: MechLocation): string {
   return LOCATION_DISPLAY_NAMES[location] || location;
-}
-
-/**
- * Create a single slot location entry
- *
- * @param used - Number of slots used
- * @param max - Maximum slots available
- * @param displayName - Display name for the location
- * @returns Slot location entry
- */
-export function createSlotLocationEntry(
-  used: number,
-  max: number,
-  displayName: string,
-): ISlotLocationEntry {
-  return { used, max, displayName };
-}
-
-/**
- * Calculate total slots used across all locations
- *
- * @param slotsByLocation - Per-location slot usage data
- * @returns Total slots used
- */
-export function getTotalSlotsUsed(slotsByLocation: ISlotsByLocation): number {
-  return Object.values(slotsByLocation).reduce(
-    (total, entry) => total + entry.used,
-    0,
-  );
-}
-
-/**
- * Calculate total slots available across all locations
- *
- * @param slotsByLocation - Per-location slot usage data
- * @returns Total slots available
- */
-export function getTotalSlotsAvailable(
-  slotsByLocation: ISlotsByLocation,
-): number {
-  return Object.values(slotsByLocation).reduce(
-    (total, entry) => total + entry.max,
-    0,
-  );
-}
-
-/**
- * Check if any location has exceeded its slot capacity
- *
- * @param slotsByLocation - Per-location slot usage data
- * @returns Array of locations that are over capacity
- */
-export function getOverflowLocations(
-  slotsByLocation: ISlotsByLocation,
-): string[] {
-  return Object.entries(slotsByLocation)
-    .filter(([_, entry]) => entry.used > entry.max)
-    .map(([location, entry]) => entry.displayName || location);
 }

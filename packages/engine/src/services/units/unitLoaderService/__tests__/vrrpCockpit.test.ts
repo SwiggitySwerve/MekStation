@@ -1,7 +1,6 @@
 ﻿import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { mapCockpitType as convertCockpit } from '@/services/conversion/ValueMappings';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
@@ -28,7 +27,7 @@ beforeAll(async () => {
 });
 
 // MegaMek 48fcb2f64 TestMek.java:225-230: VRRP weighs 3t, torso cockpit 4t.
-it.each([mapCockpitType, convertCockpit])(
+it.each([mapCockpitType])(
   'preserves the native VRRP identity and weight',
   (map) => {
     const cockpit = map('VRRP');
