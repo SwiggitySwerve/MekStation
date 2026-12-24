@@ -2200,6 +2200,7 @@
   "packages/play/src/lib/p2p/__tests__/roomCodes.test.ts",
   "packages/play/src/lib/p2p/__tests__/unitExitLatch.c11.intentTranslation.test.ts",
   "packages/play/src/lib/p2p/__tests__/visibility.rulesParity.f3.intentTranslation.test.ts",
+  "packages/play/src/lib/quick-game/__tests__/quickGameConvoyRoad.test.ts",
   "packages/play/src/lib/scenarioPacks/__tests__/coopPackCoverage.test.ts",
   "packages/play/src/lib/scenarioPacks/__tests__/matchLogSeeding.test.ts",
   "packages/play/src/lib/scenarioPacks/__tests__/packSchemas.test.ts",

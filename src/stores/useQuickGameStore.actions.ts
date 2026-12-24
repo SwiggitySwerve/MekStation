@@ -8,6 +8,7 @@ import {
 } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { asFought } from '@/lib/quick-game/quickGameAsFought';
+import { withConvoyRoad } from '@/lib/quick-game/quickGameConvoyRoad';
 import {
   quickGameConditions,
   quickGameMinefields,
@@ -55,7 +56,14 @@ function createEngineForQuickGame(
 ): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
   const mapRadius = game.scenario?.mapPreset.radius ?? 7;
   const grid = game.scenario?.generatedMap
-    ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
+    ? createGridFromGeneratedMap(
+        mapRadius,
+        withConvoyRoad(
+          game.scenario.generatedMap,
+          mapRadius,
+          game.scenarioConfig,
+        ),
+      )
     : undefined;
 
   const seed = seedOverride ?? Date.now();

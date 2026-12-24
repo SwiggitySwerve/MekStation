@@ -36,7 +36,7 @@ export interface IQuickGameScenario {
 }
 
 const WIPE_OUT = 'Destroying a whole force also decides the battle.';
-/** Trucks are wheeled and cannot enter woods, so a convoy keeps to the plains. */
+/** Open ground beside the convoy's road (`quickGameConvoyRoad.ts`). */
 const CONVOY_BIOME = BiomeType.Plains;
 
 export const QUICK_GAME_SCENARIOS: Readonly<
@@ -85,7 +85,7 @@ export const QUICK_GAME_SCENARIOS: Readonly<
     objective: ScenarioObjectiveType.Escort,
     mission: { kind: 'convoy', attacker: 'player' },
     summary:
-      'Your side gets 4 Convoy Trucks, outside the Battle Value balance. 3 of them must leave over the far (north) edge before the turns run out.',
+      'Your side gets 4 Convoy Trucks, outside the Battle Value balance, and a road to the far (north) edge. 3 of them must leave over that edge before the turns run out.',
     wipeOut: WIPE_OUT,
     biome: CONVOY_BIOME,
   },
@@ -94,7 +94,7 @@ export const QUICK_GAME_SCENARIOS: Readonly<
     objective: ScenarioObjectiveType.Escort,
     mission: { kind: 'convoy', attacker: 'opponent' },
     summary:
-      'The enemy gets 4 Convoy Trucks, outside the Battle Value balance. It wins if 3 of them leave over the far (south) edge before the turns run out.',
+      'The enemy gets 4 Convoy Trucks, outside the Battle Value balance, and a road to the far (south) edge. It wins if 3 of them leave over that edge before the turns run out.',
     wipeOut: WIPE_OUT,
     biome: CONVOY_BIOME,
   },
