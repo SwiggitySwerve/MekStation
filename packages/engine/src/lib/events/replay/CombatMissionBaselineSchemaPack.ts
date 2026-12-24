@@ -251,6 +251,9 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       ]),
       targetNumber: finiteNumber.optional(),
       roll: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.ObjectiveCaptured]: z

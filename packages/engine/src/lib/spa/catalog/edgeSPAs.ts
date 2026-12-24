@@ -1,5 +1,5 @@
 /**
- * Edge triggers — reroll abilities for specific failure types (13).
+ * Edge triggers — reroll abilities for specific failure types (14).
  * Source: MegaMek OptionsConstants.java — edge trigger block.
  */
 
@@ -42,6 +42,11 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
     id: 'edge_when_risc_fail',
     displayName: 'Edge: RISC Malfunction',
     description: 'Reroll the attack roll that blows up a RISC pulse module.',
+  }),
+  edge({
+    id: 'edge_when_eject_fails',
+    displayName: 'Edge: Failed Ejection',
+    description: 'Reroll a failed ejection roll.',
   }),
   edge({
     id: 'edge_when_aero_alt_loss',

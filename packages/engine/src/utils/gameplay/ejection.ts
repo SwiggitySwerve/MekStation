@@ -22,12 +22,13 @@ import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
-import { roll2d6, type D6Roller } from './diceTypes';
+import { defaultD6Roller, roll2d6, type D6Roller } from './diceTypes';
 import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
 import { hexNeighbor } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { createGridFromHexTerrain, terrainFeaturesAt } from './sessionTerrain';
+import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { applyTerrainOverridesToGrid } from './terrainState';
 import { getUnitOperability } from './unitOperability';
 
@@ -167,13 +168,28 @@ export function resolveEjection(
 ): IEjection | undefined {
   if (!getUnitOperability(unit).onField || !hasEjectionSystem(unit))
     return undefined;
-  const { d6Roller, reason, turn } = input;
+  const { d6Roller = defaultD6Roller, reason, turn } = input;
   if (!rollsToEject(unit))
     return { ejected: { unitId: unit.id, turn, reason } };
 
   const targetNumber = ejectionTargetNumber(unit, input);
-  const { total } = roll2d6(d6Roller);
-  const ejected = { unitId: unit.id, turn, reason, targetNumber, roll: total };
+  const first = roll2d6(d6Roller).total;
+  const reroll =
+    first < targetNumber
+      ? rerollWithEdge(unit, 'edge_when_eject_fails', d6Roller)
+      : undefined;
+  const total = reroll?.roll ?? first;
+  const ejected = {
+    unitId: unit.id,
+    turn,
+    reason,
+    targetNumber,
+    ...reroll,
+    roll: total,
+    ...(reroll ? { edgeSupersededRoll: first } : {}),
+  };
+  const edgePointsRemaining =
+    reroll?.edgePointsRemaining ?? unit.edgePointsRemaining;
   const wounds = ejectionHits(unit, targetNumber - total);
   if (wounds === 0) return { ejected };
 
@@ -185,7 +201,7 @@ export function resolveEjection(
     d6Roller,
     unit.pilotToughness,
     {
-      edgePointsRemaining: unit.edgePointsRemaining,
+      edgePointsRemaining,
       turn,
       unitId: unit.id,
       pilotConscious: unit.pilotConscious,

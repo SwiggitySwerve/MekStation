@@ -34,7 +34,7 @@ import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { WEAPON_QUIRK_IDS } from './quirkModifiers/catalog';
 import { getWeaponQuirks } from './quirkModifiers/weaponQuirks';
 import { workingRiscPulseModule } from './riscPulseModule';
-import { rerollAttackCheck } from './spaModifiers/edgeTriggers';
+import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import {
   criticalSlotsNow,
   explosionDamageNow,
@@ -98,7 +98,7 @@ export function explodeOnTwo<Log extends ICombatLog>(
   // Edge may roll the module's 2 again (PulseLaserWeaponHandler.java:72-82).
   const edge =
     shot.mode === 'Pulse' &&
-    rerollAttackCheck(unit, 'edge_when_risc_fail', d6Roller);
+    rerollWithEdge(unit, 'edge_when_risc_fail', d6Roller);
   if (edge) {
     session = recordWeaponJam(session, shot.unitId, {
       weaponId: shot.weaponId,

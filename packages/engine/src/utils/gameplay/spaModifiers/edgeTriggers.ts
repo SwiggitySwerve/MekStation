@@ -12,7 +12,8 @@ export type EdgeBattleMechTriggerType =
   | 'edge_when_aero_ko'
   | 'edge_when_explosion'
   | 'edge_when_uac_jams_or_malfunctions'
-  | 'edge_when_risc_fail';
+  | 'edge_when_risc_fail'
+  | 'edge_when_eject_fails';
 
 type RepresentedBattleMechEdgeTriggerType =
   | EdgeBattleMechTriggerType
@@ -87,6 +88,10 @@ export const EDGE_TRIGGERS: Record<
     name: 'RISC Malfunction',
     description: 'Reroll the attack roll that blows up a RISC pulse module',
   },
+  edge_when_eject_fails: {
+    name: 'Failed Ejection',
+    description: 'Reroll a failed ejection roll',
+  },
   edge_when_aero_alt_loss: {
     name: 'Aero Altitude Loss',
     description: 'Reroll an aerospace altitude-loss check',
@@ -121,6 +126,7 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
   'edge_when_masc_fails',
   'edge_when_uac_jams_or_malfunctions',
   'edge_when_risc_fail',
+  'edge_when_eject_fails',
 ] as const satisfies readonly RepresentedBattleMechEdgeTriggerType[];
 
 export const OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS = [
@@ -280,19 +286,22 @@ export function resolveEdgeBattleMechTrigger(
 }
 
 /**
- * Edge on a weapon's own check of its attack roll: with the trigger and a
- * point left, one is spent and two new dice are rolled
- * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100). The
- * caller judges the new roll against the same range. No dice are drawn
- * otherwise.
+ * Edge on a weapon's own check of its attack roll, or on a failed ejection:
+ * with the trigger and a point left, one is spent and two new dice are rolled
+ * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100,
+ * TWGameManager.java:30004-30020). The caller judges the new roll as it judged
+ * the first. No dice are drawn otherwise.
  */
-export function rerollAttackCheck(
+export function rerollWithEdge(
   unit: {
     readonly id: string;
     readonly abilities?: readonly string[];
     readonly edgePointsRemaining?: number;
   },
-  trigger: 'edge_when_uac_jams_or_malfunctions' | 'edge_when_risc_fail',
+  trigger:
+    | 'edge_when_uac_jams_or_malfunctions'
+    | 'edge_when_risc_fail'
+    | 'edge_when_eject_fails',
   d6: () => number,
 ):
   | {

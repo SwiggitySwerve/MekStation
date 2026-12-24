@@ -96,6 +96,35 @@ describe('leaving a unit', () => {
     });
   });
 
+  it('rolls a failure again with Edge, once', () => {
+    const edge = {
+      abilities: ['edge_when_eject_fails'],
+      edgePointsRemaining: 1,
+    };
+    const saved = eject([1, 1, 4, 4], plain(UNIT), { ...edge, piloting: 8 });
+    expect(saved.ejected).toMatchObject({
+      roll: 8,
+      targetNumber: 6,
+      edgeTrigger: 'edge_when_eject_fails',
+      edgeSupersededRoll: 2,
+      edgePointsRemaining: 0,
+    });
+    expect(saved.hits).toEqual([]);
+    expect(saved.state.edgePointsRemaining).toBe(0);
+    // The second roll stands, a good first one costs no point, and neither
+    // does a pilot without the ability.
+    const twice = eject([1, 1, 1, 1, 6, 6], plain(UNIT), {
+      ...edge,
+      piloting: 8,
+    });
+    expect(twice.hits).toMatchObject([{ wounds: 2 }]);
+    expect(eject([4, 4], plain(UNIT), edge).state.edgePointsRemaining).toBe(1);
+    expect(
+      eject([1, 1, 4, 4], plain(UNIT), { edgePointsRemaining: 1, piloting: 8 })
+        .ejected!.roll,
+    ).toBe(2);
+  });
+
   it('takes the whole margin in a fighter', () => {
     const { hits } = eject(
       [1, 1, 6, 6, 6, 6, 6, 6],

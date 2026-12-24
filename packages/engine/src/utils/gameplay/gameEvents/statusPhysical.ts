@@ -372,7 +372,7 @@ export function createUnitEjectedEvent(
   phase: GamePhase,
   unitId: string,
   reason: IUnitEjectedPayload['reason'],
-  roll: Pick<IUnitEjectedPayload, 'roll' | 'targetNumber'> = {},
+  roll: Omit<IUnitEjectedPayload, 'unitId' | 'turn' | 'reason'> = {},
 ): IGameEvent {
   const payload: IUnitEjectedPayload = { unitId, turn, reason, ...roll };
   return {

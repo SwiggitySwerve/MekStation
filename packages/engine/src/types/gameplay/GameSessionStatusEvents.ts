@@ -412,6 +412,10 @@ export interface IUnitEjectedPayload {
   /** The piloting roll to leave unhurt; absent for a crew that climbs out. */
   readonly targetNumber?: number;
   readonly roll?: number;
+  /** Present when Edge replaced a failed roll. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
 }
 
 export interface INeuralInterfaceStateChangedPayload {
