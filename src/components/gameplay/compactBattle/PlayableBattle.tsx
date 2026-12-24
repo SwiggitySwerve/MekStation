@@ -18,7 +18,7 @@ import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
 import { movementDecision } from '../MovementIntentComposer/movementDecision';
 import { attackPassReason } from '../turnSequence/turnPresentation';
-import { BattleControls } from './BattleControls';
+import { BattleControls, passStandsInRow } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { BattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
@@ -141,6 +141,15 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     )
       dismiss();
   }, [panel, decision?.rollCount, loggedShot, dismiss]);
+  const passBeside =
+    !!game.passControl &&
+    passStandsInRow({
+      view,
+      desktop: !compact,
+      choosing,
+      shooting: !!shots.shooting,
+      passOnly: !!passReason,
+    });
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
     <BattleControls
@@ -185,6 +194,8 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         data-panel={panel ?? undefined}
         data-turning={surface.turning || undefined}
         data-compact-ready={direct || undefined}
+        data-pass-beside={passBeside || undefined}
+        data-asking={panels.asking || undefined}
         data-fullscreen-available={game.fullscreen.supported || undefined}
         data-shooting={shots.shooting ? true : undefined}
         data-orbit={controls.view3d.active || undefined}

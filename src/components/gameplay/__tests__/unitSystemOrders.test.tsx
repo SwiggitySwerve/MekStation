@@ -114,6 +114,23 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     expect(screen.queryByRole('button', JAM)).toBeNull();
   });
 
+  it('gives the question the room of the orders only while it is asked', async () => {
+    const battle = tankBattle();
+    jamTurret(battle);
+    open(battle);
+    const root = document.querySelector('[data-battle-root]');
+    const asking = () => root?.hasAttribute('data-asking') ?? false;
+    expect(asking()).toBe(false);
+    for (const answer of ['Cancel', 'Confirm Clear Turret Jam']) {
+      await userEvent.click(screen.getByRole('button', JAM));
+      expect(asking()).toBe(surface === 'board');
+      await userEvent.click(
+        within(question()).getByRole('button', { name: answer }),
+      );
+      expect(asking()).toBe(false);
+    }
+  });
+
   it('switches stealth armor off, and then offers to switch it on', async () => {
     const battle = stealthBattle();
     open(battle);
