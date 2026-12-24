@@ -102,6 +102,13 @@ export default function ContractMarketPage(): React.ReactElement {
     if (!offer) return;
     setActionError(null);
     setBusyOfferId(offerId);
+    // The campaign host signs the offer it has stored, so agreed terms go first.
+    const { dirty, saveCampaign } = useCampaignPersistenceStore.getState();
+    if (dirty && (await saveCampaign()).status !== 'saved') {
+      setActionError('The campaign could not be saved, so nothing was signed.');
+      setBusyOfferId(null);
+      return;
+    }
     const refusal = await sendCoopAcceptContract(campaign, offer);
     if (refusal === null) {
       await useCampaignPersistenceStore
@@ -165,7 +172,11 @@ export default function ContractMarketPage(): React.ReactElement {
           offers={offers}
           onAccept={handleAccept}
           onDecline={(offerId) => void handleDecline(offerId)}
-          onNegotiate={campaign.coopSession ? undefined : setNegotiatingId}
+          onNegotiate={
+            campaign.coopSession?.mode === 'guest'
+              ? undefined
+              : setNegotiatingId
+          }
           busyOfferId={busyOfferId}
           blockedReason={blockedReason}
           marketOff={campaign.options.contractMarketMethod === 'none'}

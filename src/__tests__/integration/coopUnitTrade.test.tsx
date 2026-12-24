@@ -22,6 +22,7 @@ import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { IContractTermSteps } from '@/types/campaign/contracts/contractTerms';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
@@ -32,6 +33,13 @@ import {
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { moveTerm } from '@/lib/campaign/contracts/contractTerms';
+import {
+  _resetCampaignSyncTransportsForTest,
+  registerCampaignSyncTransport,
+  type ICampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -53,6 +61,7 @@ import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
 } from '@/stores/campaign/__fixtures__/commandFixtures';
+import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
 import {
   buyUnit,
   quoteUnitSale,
@@ -413,6 +422,41 @@ describe('co-op unit trade', () => {
       expect(row().body.contractMarket?.declinedOfferIds).toEqual([offer.id]),
     );
     expect(screen.queryByTestId(`offer-card-${offer.id}`)).toBeNull();
+  });
+
+  it('saves negotiated terms before the campaign host signs the contract', async () => {
+    await hostSession();
+    const [offer] = generateAtBContracts(live());
+    void campaignStore()
+      .getState()
+      .updateCampaign({
+        contractMarket: { offers: [offer], declinedOfferIds: [] },
+      } as Partial<ICampaignWithCommand>);
+    useCampaignPersistenceStore.getState().markDirty();
+    await save();
+    const agreed = moveTerm(
+      offer.terms!,
+      offer.terms!.agreed,
+      'pay',
+      -1,
+    ) as IContractTermSteps;
+    expect(agreeContractTerms(offer.id, agreed)).toEqual({ applied: true });
+    let signedOver: unknown;
+    const transport = {
+      matchId: MATCH,
+      role: 'host',
+      onFrame: () => () => {},
+      onError: () => () => {},
+      close: () => {},
+      sendHostIntent: () => {
+        signedOver = row().body.contractMarket?.offers[0].terms?.agreed;
+      },
+    } as unknown as ICampaignSyncTransport;
+    registerCampaignSyncTransport(transport);
+    render(<ContractMarketPage />);
+    fireEvent.click(screen.getByTestId(`offer-accept-${offer.id}`));
+    await waitFor(() => expect(signedOver).toEqual(agreed));
+    _resetCampaignSyncTransportsForTest();
   });
 
   it("refuses a guest's own save of a purchase", async () => {

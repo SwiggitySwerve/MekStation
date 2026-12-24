@@ -102,5 +102,7 @@ live campaign. Declined, ended, consumed and unaffordable offers are refused.
   Sell are disabled with the reason, and the server takes no guest save.
 - The co-op host's Decline of a contract is a save of its own, made at once so
   that the campaign host refuses the offer from then on (`offer-declined`).
+  Negotiated terms are saved the same way, at the latest before Accept is sent,
+  because the campaign host signs the offer as stored.
 - An enabled co-op host market exists before the first save. First-open
   recovery remains local-only.
