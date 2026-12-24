@@ -1,27 +1,32 @@
 /**
  * Prisoners of war, through the real store: capture after a won battle,
- * release and recruit, ransom offers, prisoner events and the reload.
+ * release and recruit, ransom offers, holding capacity, the matters the player
+ * answers, prisoner events and the reload.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 
+import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   deserializeCampaignBody,
   serializeCampaign as serializeBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
 import { applyPreset } from '@/lib/campaign/presetService';
+import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
@@ -39,6 +44,7 @@ import { usePilotStore } from '../../usePilotStore';
 import { acceptContractOffer } from '../campaignCommandActions';
 import { campaignDayStores } from '../campaignDayStores';
 import {
+  answerPrisonerDecision,
   ransomCaptives,
   ransomPrisoner,
   recruitPrisoner,
@@ -526,4 +532,315 @@ it('lists the switch under Contracts', () => {
   expect(contracts?.fields.map(({ meta }) => meta.label)).toContain(
     'Prisoners Of War',
   );
+});
+
+/** People of ours in one role, fit unless a status says otherwise. */
+function enlist(
+  role: CampaignPersonnelRole,
+  count: number,
+  status = CampaignPilotStatus.Active,
+): void {
+  for (let index = 0; index < count; index += 1)
+    useCampaignRosterStore.getState().addPilot({
+      ...recruitRosterEntry(
+        {
+          id: `${role}-${status}-${index}`,
+          name: `${role} ${index}`,
+          role,
+          skills: { gunnery: 4, piloting: 5 },
+          experienceLevel: MarketExperienceLevel.REGULAR,
+        },
+        campaign().currentDate,
+      ),
+      status,
+    });
+}
+const capacity = () => prisonerCapacity(campaign(), pilots()).total;
+const custody = () => campaign().prisonerCustody;
+const decision = () => custody()?.decision;
+const overflow = () => {
+  const open = decision();
+  return open?.kind === 'overflow' ? open : undefined;
+};
+const regard = () => campaign().factionStandings?.Kurita?.regard ?? 0;
+const enemyMorale = () =>
+  (campaign().missions.get(CONTRACT) as { moraleLevel?: AtBMoraleLevel })
+    .moraleLevel ?? AtBMoraleLevel.STALEMATE;
+
+/** Holds more than can be guarded and advances until the choice is offered. */
+function overcrowd(count = 130): void {
+  hold(held(count));
+  advanceUntil(() => !!overflow());
+}
+
+it('counts fit guards into the capacity and never goes below 100', () => {
+  expect(capacity()).toBe(100);
+  enlist(CampaignPersonnelRole.SOLDIER, 3);
+  enlist(CampaignPersonnelRole.BATTLE_ARMOUR, 2);
+  enlist(CampaignPersonnelRole.SOLDIER, 4, CampaignPilotStatus.Wounded);
+  enlist(CampaignPersonnelRole.PILOT, 5);
+  expect(capacity()).toBe(100 + 3 * 5 + 2 * 20);
+  state().updateCampaign({ prisonerCustody: { capacityPercent: 80 } });
+  expect(capacity()).toBe(124);
+});
+
+it('offers the choice only when more are held than can be guarded', () => {
+  enlist(CampaignPersonnelRole.BATTLE_ARMOUR, 3);
+  hold(held(130));
+  for (let day = 0; day < 120; day += 1) {
+    state().advanceDay();
+    expect(overflow()).toBeUndefined();
+  }
+  sign();
+  useCampaignRosterStore.getState().reset();
+  overcrowd();
+  const count = prisoners().length;
+  expect(overflow()!.freeIds).toHaveLength(
+    Math.max(1, Math.round((count - capacity()) * 1.1)),
+  );
+  expect(overflow()!.executeIds).toHaveLength(Math.round(count * 0.1));
+});
+
+it('frees the drawn prisoners once, and they may give away intelligence', () => {
+  overcrowd();
+  const { openedOn, freeIds } = overflow()!;
+  const count = prisoners().length;
+  const morale = enemyMorale();
+  const result = answerPrisonerDecision(openedOn, 'free');
+  expect(result.applied).toBe(true);
+  expect(result.note).toContain(`${freeIds.length} prisoner(s) were freed.`);
+  expect(prisoners()).toHaveLength(count - freeIds.length);
+  expect(prisoners().some(({ id }) => freeIds.includes(id))).toBe(false);
+  expect(decision()).toBeUndefined();
+  expect(enemyMorale() !== morale).toBe(result.note!.includes('intelligence:'));
+  expect(answerPrisonerDecision(openedOn, 'free').applied).toBe(false);
+  expect(prisoners()).toHaveLength(count - freeIds.length);
+});
+
+it('raises enemy morale on a breach in some campaigns and not in others', () => {
+  const seen = new Set<AtBMoraleLevel>();
+  for (let seed = 1; seed <= 40; seed += 1) {
+    sign({ seed });
+    hold(held(130));
+    state().updateCampaign({
+      prisonerCustody: {
+        decision: {
+          kind: 'overflow',
+          openedOn: '3025-01-01',
+          freeIds: held(10).map(({ id }) => id),
+          executeIds: [],
+        },
+      },
+    });
+    answerPrisonerDecision('3025-01-01', 'free');
+    seen.add(enemyMorale());
+  }
+  expect(seen).toEqual(
+    new Set([AtBMoraleLevel.STALEMATE, AtBMoraleLevel.ADVANCING]),
+  );
+});
+
+it('executes with its backfire, its notice and the lost standing', () => {
+  const executeIds = held(13).map(({ id }) => id);
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 200 && seen.size < 4; seed += 1) {
+    sign({ seed });
+    const ask = () =>
+      state().updateCampaign({
+        rngSeed: seed,
+        options: { ...campaign().options, trackFactionStanding: true },
+        factionStandings: {},
+        prisoners: held(130),
+        prisonerCustody: {
+          decision: {
+            kind: 'overflow',
+            openedOn: '3025-01-01',
+            freeIds: [],
+            executeIds,
+          },
+        },
+      });
+    ask();
+    const result = answerPrisonerDecision('3025-01-01', 'execute');
+    expect(result.applied).toBe(true);
+    expect(prisoners()).toHaveLength(117);
+    expect(answerPrisonerDecision('3025-01-01', 'execute').applied).toBe(false);
+    expect(prisoners()).toHaveLength(117);
+    const backfired = result.note!.includes('backfired');
+    const noticed = result.note!.includes('Word got out.');
+    expect(custody()!.capacityPercent).toBe(backfired ? 74 : 126);
+    expect(regard()).toBeCloseTo(noticed ? -1.3 : 0);
+    seen.add(`${backfired}-${noticed}`);
+    // The same matter asked again rolls the same.
+    ask();
+    expect(answerPrisonerDecision('3025-01-01', 'execute').note).toBe(
+      result.note,
+    );
+  }
+  expect(seen.size).toBe(4);
+});
+
+it('leaves everyone held when the player does nothing', () => {
+  overcrowd();
+  const before = prisoners();
+  const { openedOn } = overflow()!;
+  expect(answerPrisonerDecision(openedOn, 'wait').applied).toBe(true);
+  expect(answerPrisonerDecision(openedOn, 'free').applied).toBe(false);
+  expect(prisoners()).toEqual(before);
+  expect(decision()).toBeUndefined();
+});
+
+it('draws the same choice when the same day is run again', () => {
+  overcrowd();
+  const first = overflow()!;
+  const count = prisoners().length;
+  state().updateCampaign({ currentDate: new Date(first.openedOn) });
+  state().advanceDay();
+  expect(overflow()).toEqual(first);
+  expect(prisoners()).toHaveLength(count);
+
+  sign();
+  hold(held(130));
+  advanceUntil(() => campaign().currentDate >= new Date(first.openedOn));
+  const saved = campaign();
+  state().advanceDay();
+  const drawn = decision();
+  state().switchCampaign(saved);
+  state().advanceDay();
+  expect(decision()).toEqual(drawn);
+});
+
+it('lets the overflow choice lapse at the next check', () => {
+  overcrowd();
+  const { openedOn } = overflow()!;
+  advanceUntil(() => decision()?.openedOn !== openedOn, 15);
+});
+
+it('drops the choice once all can be guarded again', () => {
+  overcrowd();
+  const { openedOn } = overflow()!;
+  hold(held(50));
+  expect(answerPrisonerDecision(openedOn, 'execute').applied).toBe(false);
+  expect(prisoners()).toHaveLength(50);
+  state().advanceDay();
+  expect(decision()).toBeUndefined();
+});
+
+function askEvent(eventType: PrisonerEventType, count = 10): void {
+  hold(held(count));
+  state().updateCampaign({
+    prisonerCustody: {
+      decision: { kind: 'event', openedOn: '3025-01-01', eventType },
+    },
+  });
+}
+
+it('takes the mildest answer for an event nobody answered', () => {
+  askEvent(PrisonerEventType.HOLIDAY);
+  const before = balance();
+  advanceUntil(() => !decision(), 20);
+  expect(custody()!.capacityPercent).toBe(95);
+  expect(balance()).toBe(before);
+  // Two points back each Monday.
+  advanceUntil(() => custody()!.capacityPercent === 97, 7);
+  advanceUntil(() => custody()!.capacityPercent === 100, 14);
+});
+
+it('pays for an answer once, and refuses one the company cannot pay for', () => {
+  askEvent(PrisonerEventType.HOLIDAY);
+  const rich = campaign().finances;
+  state().updateCampaign({ finances: { ...rich, balance: new Money(999) } });
+  expect(answerPrisonerDecision('3025-01-01', 'celebrate').applied).toBe(false);
+  expect(decision()).toBeDefined();
+  state().updateCampaign({ finances: { ...rich, balance: new Money(5_000) } });
+  const result = answerPrisonerDecision('3025-01-01', 'celebrate');
+  expect(result.note).toContain('1000 C-bills spent.');
+  expect(answerPrisonerDecision('3025-01-01', 'celebrate').applied).toBe(false);
+  expect(balance()).toBe(4_000);
+  expect(custody()!.capacityPercent).toBe(110);
+});
+
+it('lets every listed answer be given', () => {
+  state().updateCampaign({
+    finances: { ...campaign().finances, balance: new Money(100_000) },
+  });
+  for (const [eventType, responses] of Array.from(EVENT_RESPONSES))
+    for (const { id } of responses) {
+      askEvent(eventType);
+      expect(answerPrisonerDecision('3025-01-01', id).applied).toBe(true);
+      expect(decision()).toBeUndefined();
+    }
+});
+
+it('leaves the matters to the co-op host', () => {
+  askEvent(PrisonerEventType.HOLIDAY);
+  state().updateCampaign({
+    coopSession: { mode: 'guest' } as ReturnType<
+      typeof campaign
+    >['coopSession'],
+  });
+  expect(answerPrisonerDecision('3025-01-01', 'routine').applied).toBe(false);
+  expect(decision()).toBeDefined();
+});
+
+it('asks about events as they come up over capacity', () => {
+  hold(held(400));
+  advanceUntil(() => decision()?.kind === 'event', 300);
+});
+
+it('loads an old save without the fields and keeps them through both saves', () => {
+  hold(held(2));
+  const load = () => {
+    const local = deserializeCampaign(
+      JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
+      campaign().forces,
+      campaign().missions,
+    );
+    const server = deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeBody(campaign()))),
+    );
+    return [local, server];
+  };
+  for (const loaded of load()) {
+    expect(loaded.prisonerCustody).toBeUndefined();
+    expect(prisonerCapacity(loaded, []).total).toBe(100);
+  }
+  state().switchCampaign(load()[0]);
+  hold(held(20));
+  for (let day = 0; day < 60; day += 1) state().advanceDay();
+  expect(prisoners()).toHaveLength(20);
+  expect(custody()?.decision).toBeUndefined();
+
+  const prisonerCustody = {
+    capacityPercent: 74,
+    mondayOn: '3025-01-06',
+    decision: {
+      kind: 'overflow' as const,
+      openedOn: '3025-01-06',
+      freeIds: ['prisoner-0'],
+      executeIds: ['prisoner-1'],
+    },
+  };
+  state().updateCampaign({ prisonerCustody });
+  for (const loaded of load())
+    expect(loaded.prisonerCustody).toEqual(prisonerCustody);
+});
+
+it('punishes once when the day of an event is run again', () => {
+  hold(held(400));
+  const lost = () => prisoners().length < 400 && balance() < 0;
+  let day = campaign().currentDate;
+  for (let index = 0; index < 370 && !lost(); index += 1) {
+    hold(held(400));
+    state().updateCampaign({
+      finances: { ...campaign().finances, balance: new Money(0) },
+    });
+    day = campaign().currentDate;
+    state().advanceDay();
+  }
+  expect(lost()).toBe(true);
+  const after = { held: prisoners().length, funds: balance() };
+  state().updateCampaign({ currentDate: day });
+  state().advanceDay();
+  expect({ held: prisoners().length, funds: balance() }).toEqual(after);
 });

@@ -1,7 +1,8 @@
 /**
- * The company's prisoners of war, with what can be done for each: release,
- * recruit a willing one, or accept the ransom on offer. Renders nothing when
- * there are none.
+ * The company's prisoners of war: how many are held against how many it can
+ * guard, the open matter awaiting an answer, and for each prisoner release,
+ * recruit a willing one or accept the ransom on offer. A co-op guest sees no
+ * buttons. Renders nothing when there are none and no answer was just given.
  */
 import React, { useState } from 'react';
 
@@ -11,11 +12,17 @@ import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { Badge, Button, Card } from '@/components/ui';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
+import { openPrisonerDecision } from '@/lib/campaign/prisoners/decisions';
 import {
+  answerPrisonerDecision,
   ransomPrisoner,
   recruitPrisoner,
   releasePrisoner,
 } from '@/stores/campaign/prisonerActions';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+
+import { PrisonerMatter } from './PrisonerMatter';
 
 const skillsLine = ({ gunnery, piloting }: IPrisoner): string =>
   gunnery === undefined || piloting === undefined
@@ -29,18 +36,52 @@ export function PrisonersCard({
 }): React.ReactElement | null {
   const [releasing, setReleasing] = useState<IPrisoner | null>(null);
   const [refusal, setRefusal] = useState<string>();
+  const [outcome, setOutcome] = useState<string>();
+  const roster = useCampaignRosterStore((state) => state.pilots);
   const prisoners = campaign.prisoners ?? [];
   const offer = campaign.prisonerRansomOffer;
-  if (!prisoners.length) return null;
+  if (!prisoners.length && !outcome) return null;
+  const guest = campaign.coopSession?.mode === 'guest';
+  const capacity = prisonerCapacity(campaign, roster);
+  const decision = openPrisonerDecision(campaign, roster);
 
-  const run = (result: ICommandActionResult): void =>
+  const run = (result: ICommandActionResult): void => {
     setRefusal(result.applied ? undefined : result.reason);
+    setOutcome(undefined);
+  };
+  const answer = (openedOn: string, answerId: string): void => {
+    const result = answerPrisonerDecision(openedOn, answerId);
+    run(result);
+    setOutcome(result.note);
+  };
 
   return (
     <Card className="mb-4 p-4" data-testid="prisoners-card">
       <h2 className="text-text-theme-primary text-lg font-semibold">
         Prisoners
       </h2>
+      {campaign.options.usePrisonerEvents !== false && (
+        <p className="text-text-theme-secondary text-sm">
+          <span className="text-text-theme-primary font-medium">
+            Held / Capacity: {prisoners.length} / {capacity.total}
+          </span>{' '}
+          (Base {capacity.base}, Soldiers {capacity.soldiers} × 5, Battle Armour{' '}
+          {capacity.battleArmour} × 20, at {capacity.percent}%)
+        </p>
+      )}
+      {decision && (
+        <PrisonerMatter
+          campaign={campaign}
+          decision={decision}
+          capacity={capacity.total}
+          onAnswer={(answerId) => answer(decision.openedOn, answerId)}
+        />
+      )}
+      {outcome && (
+        <p className="text-text-theme-primary mt-2 text-sm" role="status">
+          {outcome}
+        </p>
+      )}
       {offer && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-text-theme-secondary text-sm">
@@ -48,13 +89,15 @@ export function PrisonersCard({
             {offer.prisonerIds.length} of {prisoners.length}. The offer lapses
             at the start of next month.
           </p>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => run(ransomPrisoner())}
-          >
-            Accept Ransom
-          </Button>
+          {!guest && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => run(ransomPrisoner())}
+            >
+              Accept Ransom
+            </Button>
+          )}
         </div>
       )}
       {refusal && (
@@ -83,19 +126,21 @@ export function PrisonersCard({
                 {skillsLine(prisoner)}
               </p>
             </div>
-            <div className="flex gap-2">
-              {prisoner.willingToDefect && (
-                <Button
-                  size="sm"
-                  onClick={() => run(recruitPrisoner(prisoner.id))}
-                >
-                  Recruit
+            {!guest && (
+              <div className="flex gap-2">
+                {prisoner.willingToDefect && (
+                  <Button
+                    size="sm"
+                    onClick={() => run(recruitPrisoner(prisoner.id))}
+                  >
+                    Recruit
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => setReleasing(prisoner)}>
+                  Release
                 </Button>
-              )}
-              <Button size="sm" onClick={() => setReleasing(prisoner)}>
-                Release
-              </Button>
-            </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>

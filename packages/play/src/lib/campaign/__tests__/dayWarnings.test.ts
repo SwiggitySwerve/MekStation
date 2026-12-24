@@ -6,6 +6,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { dayAdvanceWarnings } from '@/lib/campaign/dayWarnings';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums';
+import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
@@ -97,4 +98,31 @@ it('warns when a ransom offer would lapse at the first of the month', () => {
   // 30 and 31 January pass, then 1 February.
   expect(ids(campaign, 2)).toEqual([]);
   expect(ids(campaign, 3)).toEqual(['ransom-offer']);
+});
+
+it('warns when an open prisoner matter would lapse at the next check', () => {
+  // The fortnightly check of Monday 3025-01-10 passes when that day is run.
+  const campaign = base({
+    currentDate: new Date('3025-01-09T00:00:00.000Z'),
+    prisoners: [
+      {
+        id: 'p',
+        name: 'Captive',
+        faction: 'Kurita',
+        capturedOn: '3025-01-01',
+        matchId: 'm',
+        contractId: 'c',
+        willingToDefect: false,
+      },
+    ],
+    prisonerCustody: {
+      decision: {
+        kind: 'event',
+        openedOn: '3024-12-27',
+        eventType: PrisonerEventType.HOLIDAY,
+      },
+    },
+  });
+  expect(ids(campaign, 1)).toEqual([]);
+  expect(ids(campaign, 2)).toEqual(['prisoner-choice']);
 });
