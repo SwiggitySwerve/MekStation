@@ -488,8 +488,9 @@ export class EncounterService {
       return result;
     }
 
-    // Copy configuration
-    this.repository.updateEncounter(result.id, {
+    // Copy configuration only: the new row has no session or status of the
+    // source. A failed copy removes that row, so none is left half made.
+    const copied = this.repository.updateEncounter(result.id, {
       playerForceId: encounter.playerForce?.forceId,
       opponentForceId: encounter.opponentForce?.forceId,
       opForConfig: encounter.opForConfig,
@@ -497,6 +498,10 @@ export class EncounterService {
       victoryConditions: encounter.victoryConditions,
       optionalRules: encounter.optionalRules,
     });
+    if (!copied.success) {
+      this.repository.deleteEncounter(result.id);
+      return copied;
+    }
 
     return result;
   };

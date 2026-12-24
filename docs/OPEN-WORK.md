@@ -118,7 +118,6 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Damage feedback for every unit type.** Floating damage numbers, the critical-hit burst and the pilot-wound flash appear only on BattleMechs. Nothing announces critical hits, explosions or destruction to a screen reader. _Where:_ `src/components/gameplay/UnitToken/`, `src/utils/accessibility.ts`.
 - **Find things on the map faster.** Click the "pending" count to jump to the next unit that must act, click a log entry to centre on its unit, and put your own pins on hexes. _Where:_ `src/components/gameplay/TacticalTurnRail/`, `onRowFocus` in `EventLogDisplay.tsx`.
 - **A right-click menu on the map.** Right-clicking a hex or a unit offers no orders. _Where:_ `src/components/gameplay/HexMapDisplay/`.
-- **Copy an encounter or a force.** The server and the stores can; there is no button. _Where:_ `src/stores/useEncounterStore.apiActions.ts`.
 - **Replays of solo and co-op campaign battles.** The library lists campaign battles fought through an ordinary encounter under Campaign. Battles the server runs for a solo campaign, and hosted co-op missions, are refused by the publication gate and are not saved there. PvP battles are not saved either. _Where:_ `canPublishEncounter` in `packages/server/src/services/encounter/EncounterBattleOpening.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.
