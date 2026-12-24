@@ -138,7 +138,9 @@ function squadMovement(
     );
   const weight = normalizedKey(unitData.weightClass);
   const heavy = weight === 'heavy' || weight === 'assault';
-  const motion = normalizedKey(unitData.motionType);
+  const motion = normalizedKey(
+    stringField(unitData, 'motionType', 'motiveType'),
+  );
   const detachablePack = equipment.some((item) => item?.isDWPMounted === true);
   const jumpBooster = mounts('mechanicaljumpbooster');
 
@@ -179,7 +181,9 @@ function squadMovement(
   if (burdened || detachablePack) jumpMP = 0;
 
   if (motion === 'vtol') {
-    return { walkMP: jumpMP, jumpMP: 0, movementMode: 'vtol' };
+    // It flies on its jump MP; without any it has only its ground MP
+    // (MoveStep.java:2419-2423).
+    return { walkMP: jumpMP || walk, jumpMP: 0, movementMode: 'vtol' };
   }
   return {
     walkMP: walk,
