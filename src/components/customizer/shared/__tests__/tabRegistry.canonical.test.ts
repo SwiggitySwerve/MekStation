@@ -16,15 +16,6 @@
  *     – Scenario: ProtoMech unit shows ProtoMech tab set
  */
 
-// PreviewTab transitively imports jspdf (ESM-only module). Stub it so the
-// tabRegistry import chain resolves without requiring jest to parse jspdf.
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import {
   AEROSPACE_TABS,
   BATTLE_ARMOR_TABS,

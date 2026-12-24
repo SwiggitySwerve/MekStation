@@ -12,12 +12,11 @@
  */
 import type Database from 'better-sqlite3';
 
-import { v4 as uuidv4 } from 'uuid';
-
 import type { CampaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 
 import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { PilotStatus, PilotType } from '@/types/pilot';
+import { generateUUID } from '@/utils/uuid';
 
 /**
  * Apply `records` in one transaction. Pilots without a record who are not
@@ -76,7 +75,7 @@ export function applyCampaignPilotRecords(
       const { implants = [], veteranAbility } = given;
       for (const ability of [...implants, veteranAbility]) {
         if (!ability) continue;
-        addAbility.run(uuidv4(), pilotId, ability, now);
+        addAbility.run(generateUUID(), pilotId, ability, now);
         changed.add(pilotId);
       }
       const credited = readCredited.get(pilotId, campaignId) as

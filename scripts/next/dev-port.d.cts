@@ -3,8 +3,3 @@ export function assertDevPortAvailable(
   port: number,
   options: { findOwner: (port: number) => number | string },
 ): Promise<void>;
-export function devServerArguments(
-  nextOnly: boolean,
-  port: number,
-  repoRoot: string,
-): string[];

@@ -4,22 +4,6 @@ import { UnitSearchService } from '@/services/units/UnitSearchService';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 
-// Mock MiniSearch
-jest.mock('minisearch', () => {
-  const mockIndex = {
-    addAll: jest.fn(),
-    add: jest.fn(),
-    remove: jest.fn(),
-    discard: jest.fn(),
-    search: jest.fn(),
-  };
-
-  return {
-    __esModule: true,
-    default: jest.fn().mockImplementation(() => mockIndex),
-  };
-});
-
 // Mock services
 jest.mock('@/services/units/CanonicalUnitService', () => {
   const _mock_canonicalUnitService = {
@@ -36,18 +20,8 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   },
 }));
 
-import MiniSearch from 'minisearch';
-
-interface MockSearchIndex {
-  addAll: jest.Mock;
-  search: jest.Mock;
-  add: jest.Mock;
-  discard: jest.Mock;
-}
-
 describe('UnitSearchService', () => {
   let service: UnitSearchService;
-  let mockSearchIndex: MockSearchIndex;
 
   const mockCanonicalUnit = {
     id: 'atlas-as7-d',
@@ -77,17 +51,6 @@ describe('UnitSearchService', () => {
     jest.clearAllMocks();
     service = new UnitSearchService();
 
-    mockSearchIndex = {
-      addAll: jest.fn(),
-      add: jest.fn(),
-      // @ts-expect-error - Including remove method for testing compatibility
-      remove: jest.fn(),
-      discard: jest.fn(),
-      search: jest.fn().mockReturnValue([{ id: 'battlemechs:atlas-as7-d' }]),
-    };
-
-    // @ts-expect-error - Mocking MiniSearch constructor for testing
-    (MiniSearch as jest.Mock).mockReturnValue(mockSearchIndex);
     (getCanonicalUnitService().getIndex as jest.Mock).mockResolvedValue([
       mockCanonicalUnit,
     ]);
@@ -97,12 +60,6 @@ describe('UnitSearchService', () => {
   });
 
   describe('initialize()', () => {
-    it('should create search index', async () => {
-      await service.initialize();
-
-      expect(MiniSearch).toHaveBeenCalled();
-    });
-
     it('should load canonical units', async () => {
       await service.initialize();
 
@@ -115,30 +72,22 @@ describe('UnitSearchService', () => {
       expect(customUnitApiService.list).toHaveBeenCalled();
     });
 
-    it('should add units to search index', async () => {
-      await service.initialize();
-
-      expect(mockSearchIndex.addAll).toHaveBeenCalled();
-    });
-
     it('should not reinitialize if already initialized', async () => {
       await service.initialize();
       await service.initialize();
 
-      expect(MiniSearch).toHaveBeenCalledTimes(1);
+      expect(getCanonicalUnitService().getIndex).toHaveBeenCalledTimes(1);
+      expect(customUnitApiService.list).toHaveBeenCalledTimes(1);
     });
 
     it('should share a single in-flight init across concurrent callers', async () => {
-      // Regression (e2e triage RC16): ForceDetailPage's mount effect can run
-      // twice concurrently (React StrictMode dev double-effect). Without an
-      // in-flight guard the second entrant re-created the index and both
-      // callers addAll'd the same units onto it — MiniSearch threw
-      // "duplicate ID battle-tripod-r-h3l-2x" (the first index entry) into
-      // the Next dev overlay, which then intercepted all pointer events.
+      // ForceDetailPage's mount effect can run twice concurrently (React
+      // StrictMode dev double-effect).
       await Promise.all([service.initialize(), service.initialize()]);
 
-      expect(MiniSearch).toHaveBeenCalledTimes(1);
-      expect(mockSearchIndex.addAll).toHaveBeenCalledTimes(1);
+      expect(getCanonicalUnitService().getIndex).toHaveBeenCalledTimes(1);
+      expect(customUnitApiService.list).toHaveBeenCalledTimes(1);
+      expect(service.getAllUnits()).toHaveLength(2);
     });
   });
 
@@ -186,107 +135,27 @@ describe('UnitSearchService', () => {
     });
   });
 
-  describe('search()', () => {
-    beforeEach(async () => {
-      await service.initialize();
-    });
-
-    it('should return empty array if not initialized', () => {
-      const uninitializedService = new UnitSearchService();
-      const results = uninitializedService.search('Atlas');
-
-      expect(results).toEqual([]);
-    });
-
-    it('should search units by query', () => {
-      service.search('Atlas');
-
-      expect(mockSearchIndex.search).toHaveBeenCalledWith(
-        'Atlas',
-        expect.any(Object),
-      );
-    });
-
-    it('should return matching units', () => {
-      const results = service.search('Atlas');
-
-      expect(results.length).toBeGreaterThan(0);
-    });
-
-    it('should filter by tech base when provided', () => {
-      // @ts-expect-error - Testing filter option that may not be in public interface
-      service.search('Atlas', { techBase: TechBase.INNER_SPHERE });
-
-      expect(mockSearchIndex.search).toHaveBeenCalled();
-    });
-
-    it('should filter by weight class when provided', () => {
-      // @ts-expect-error - Testing filter option that may not be in public interface
-      service.search('Atlas', { weightClass: WeightClass.ASSAULT });
-
-      expect(mockSearchIndex.search).toHaveBeenCalled();
-    });
-
-    it('should limit results when maxResults is provided', () => {
-      mockSearchIndex.search.mockReturnValue([
-        { id: 'battlemechs:atlas-as7-d' },
-        { id: 'battlemechs:custom-1' },
-      ]);
-
-      const results = service.search('Atlas', { limit: 1 });
-
-      expect(results).toHaveLength(1);
-      expect(results[0]?.id).toBe('atlas-as7-d');
-    });
-
-    it('should drop unknown ids returned by index', () => {
-      mockSearchIndex.search.mockReturnValue([
-        { id: 'missing' },
-        { id: 'battlemechs:atlas-as7-d' },
-      ]);
-
-      const results = service.search('Atlas');
-
-      expect(results).toHaveLength(1);
-      expect(results[0]?.id).toBe('atlas-as7-d');
-    });
-
-    it('should forward custom search options', () => {
-      service.search('Atlas', { fuzzy: false, fields: ['name'] });
-
-      expect(mockSearchIndex.search).toHaveBeenCalledWith(
-        'Atlas',
-        expect.objectContaining({
-          fuzzy: false,
-          fields: ['name'],
-          prefix: true,
-        }),
-      );
-    });
-  });
-
   describe('addToIndex()', () => {
     beforeEach(async () => {
       await service.initialize();
     });
 
-    it('should add unit to search index', () => {
+    it('should add a unit', () => {
       // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-      service.addToIndex(mockCanonicalUnit);
+      service.addToIndex({ ...mockCanonicalUnit, id: 'atlas-as7-k' });
 
-      expect(mockSearchIndex.add).toHaveBeenCalledWith(mockCanonicalUnit);
+      expect(service.getUnitById('atlas-as7-k')).toMatchObject({
+        id: 'atlas-as7-k',
+      });
+      expect(service.getAllUnits()).toHaveLength(3);
     });
 
-    it('should discard existing entry before adding', () => {
-      // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
-      service.addToIndex(mockCanonicalUnit);
+    it('should replace the entry with the same id', () => {
       // @ts-expect-error - Partial mock of IUnitIndexEntry for testing
       service.addToIndex({ ...mockCanonicalUnit, name: 'Updated Atlas' });
 
-      expect(mockSearchIndex.discard).toHaveBeenCalledWith(
-        'battlemechs:atlas-as7-d',
-      );
-      expect(mockSearchIndex.add).toHaveBeenCalledTimes(2);
+      expect(service.getUnitById('atlas-as7-d')?.name).toBe('Updated Atlas');
+      expect(service.getAllUnits()).toHaveLength(2);
     });
 
     it('should be a no-op when index is uninitialized', () => {
@@ -301,10 +170,11 @@ describe('UnitSearchService', () => {
       await service.initialize();
     });
 
-    it('should remove unit from search index', () => {
+    it('should remove the unit', () => {
       service.removeFromIndex('atlas-as7-d');
 
-      expect(mockSearchIndex.discard).toHaveBeenCalled();
+      expect(service.getUnitById('atlas-as7-d')).toBeUndefined();
+      expect(service.getAllUnits().map(({ id }) => id)).toEqual(['custom-1']);
     });
 
     it('should be a no-op when index is uninitialized', () => {
@@ -331,12 +201,7 @@ describe('UnitSearchService', () => {
 
       await service.rebuildIndex();
 
-      expect(mockSearchIndex.addAll).toHaveBeenCalledTimes(2);
-      const lastCall = mockSearchIndex.addAll.mock.calls.at(-1) as
-        | [Array<{ id: string }>]
-        | undefined;
-      const latestCallArgs = lastCall?.[0] ?? [];
-      const ids = latestCallArgs.map((entry) => entry.id);
+      const ids = service.getAllUnits().map((entry) => entry.id);
       expect(ids).toContain('new-id');
       expect(ids).not.toContain('custom-1');
     });

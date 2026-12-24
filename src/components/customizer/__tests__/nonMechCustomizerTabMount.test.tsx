@@ -24,15 +24,6 @@
  * "iterative coverage and discovery" requirement from the bug report.
  */
 
-// PreviewTab (mech) and the per-type preview tabs transitively import jspdf,
-// an ESM-only module jest cannot parse. Stub it so the registry import chain
-// resolves.
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () =>
     jest

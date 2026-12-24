@@ -3,7 +3,7 @@
  * Orchestrates complete scenario generation including templates, OpFor, and modifiers.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { IGeneratedMap } from '../../utils/gameplay/terrainGenerator';
 
@@ -118,7 +118,7 @@ export class ScenarioGeneratorService {
     this.clearSeed();
 
     return {
-      id: uuidv4(),
+      id: generateUUID(),
       template,
       mapPreset,
       opFor,

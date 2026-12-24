@@ -15,14 +15,6 @@ import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 
 import legacyVehicleDrafts from '../../../../stores/__tests__/fixtures/vehicle-legacy-drafts-00cbe6479.json';
 
-// The tab registry's preview chain imports jspdf, an ESM-only module.
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(

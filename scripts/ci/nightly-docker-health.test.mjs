@@ -208,7 +208,7 @@ test('a healthy image without its prebuilt server runtime fails', (t) => {
       'boot warning in the log',
       {
         CONTAINER_LOG:
-          '[mp-boot] prebuilt server runtime missing: /app/server-runtime/x.cjs; compiling',
+          '[mp-boot] prebuilt server runtime missing: /app/server-runtime/x.cjs. This',
       },
       /prebuilt server runtime missing/,
     ],

@@ -20,10 +20,9 @@
  * Hold mode (design D3) targets an already-running `node server.js` dev
  * server instead of spawning/killing one. Start it first with:
  *   NEXT_PUBLIC_E2E_MODE=true PLAYWRIGHT_E2E_RUN_ID=mekstation-flow-hold npm run dev
- * (must be the `node server.js` dev script, not `npm run dev:e2e`, which
- * bypasses the custom readiness handler entirely). The runner probes that
- * exact readiness token before spawning Playwright so `reuseExistingServer`
- * in playwright.config.ts is guaranteed to skip its `command` (which would
+ * (must be the `node server.js` dev script, which holds the custom readiness
+ * handler). The runner probes that exact readiness token before spawning
+ * Playwright so `reuseExistingServer` in playwright.config.ts is guaranteed to skip its `command` (which would
  * otherwise refuse the occupied port) — see design D3 + proposal.md's
  * `reuseExistingServer` risk note.
  *

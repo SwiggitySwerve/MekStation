@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import type { UnitFamily } from '@/types/unit/UnitIndex';
+
 import {
   CanonicalUnitService,
   getCanonicalUnitService,
@@ -25,7 +27,10 @@ import { logger } from '@/utils/logger';
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: async () => [], getById: jest.fn() },
 }));
-jest.mock('uuid', () => ({ v4: () => 'ul-10-fixed-editor' }));
+jest.mock('@/utils/uuid', () => ({
+  ...jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid'),
+  generateUUID: () => 'ul-10-fixed-editor',
+}));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
     JSON.parse(
@@ -331,21 +336,21 @@ it('loads a family-qualified custom definition without requiring a canonical cat
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('searches, updates and removes by family without hiding the other Tomahawk', async () => {
+it('lists, updates and removes by family without hiding the other Tomahawk', async () => {
   const search = new UnitSearchService();
   await search.initialize();
-  expect(search.search('Tomahawk', { family: 'all' })).toHaveLength(2);
-  expect(search.search('Tomahawk')).toHaveLength(1);
-  expect(search.search('Tomahawk', { family: 'aerospace' })).toHaveLength(1);
+  const named = (name: string, family?: UnitFamily | 'all') =>
+    search.getAllUnits(family).filter((unit) => unit.name.includes(name));
+  expect(named('Tomahawk', 'all')).toHaveLength(2);
+  expect(named('Tomahawk')).toHaveLength(1);
+  expect(named('Tomahawk', 'aerospace')).toHaveLength(1);
   const fighter = search.getUnitById('tomahawk-c', 'aerospace')!;
   expect(fighter.unitType).toBe('Aerospace');
   expect(search.getUnitById('tomahawk-c')?.unitType).toBe('BattleMech');
   search.addToIndex({ ...fighter, name: 'Renamed Tomahawk' });
-  expect(search.search('Renamed', { family: 'aerospace' })[0].family).toBe(
-    'aerospace',
-  );
+  expect(named('Renamed', 'aerospace')[0].family).toBe('aerospace');
   search.removeFromIndex('tomahawk-c', 'aerospace');
-  expect(search.search('Tomahawk', { family: 'all' })).toHaveLength(1);
+  expect(named('Tomahawk', 'all')).toHaveLength(1);
 });
 
 it('derives converted-family eras from year', async () => {

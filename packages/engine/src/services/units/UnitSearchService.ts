@@ -1,10 +1,8 @@
 /**
  * Unit Search Service
  *
- * MiniSearch-powered full-text search across all units.
+ * One list of every canonical and custom unit, looked up by family and id.
  */
-
-import MiniSearch from 'minisearch';
 
 import {
   isUnitFamily,
@@ -14,7 +12,7 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 
-import { IUnitIndexEntry, ISearchOptions } from '../core/types';
+import { IUnitIndexEntry } from '../core/types';
 import { getCanonicalUnitService } from './CanonicalUnitService';
 import { customUnitApiService } from './CustomUnitApiService';
 import { getFamilyForUnitType } from './unitLoaderService/definitionTypes';
@@ -119,7 +117,6 @@ export interface IUnitSearchService {
   initialize(): Promise<void>;
   getAllUnits(family?: UnitFamily | 'all'): readonly IUnitIndexEntry[];
   getUnitById(id: string, family?: UnitFamily): IUnitIndexEntry | undefined;
-  search(query: string, options?: ISearchOptions): IUnitIndexEntry[];
   addToIndex(unit: IUnitIndexEntry): void;
   removeFromIndex(id: string, family?: UnitFamily): void;
   rebuildIndex(): Promise<void>;
@@ -129,20 +126,13 @@ export interface IUnitSearchService {
  * Unit Search Service implementation
  */
 export class UnitSearchService implements IUnitSearchService {
-  private searchIndex: MiniSearch<IUnitIndexEntry> | null = null;
   private allUnits: Map<string, IUnitIndexEntry> = new Map();
   private initialized = false;
   private initPromise: Promise<void> | null = null;
 
   /**
-   * Initialize the search index.
-   *
-   * Concurrent callers share ONE in-flight initialization. Without this
-   * guard, two overlapping calls (e.g. React StrictMode running a mount
-   * effect twice) each created a MiniSearch instance and both `addAll`'d
-   * the full unit list onto whichever instance won the `this.searchIndex`
-   * assignment — MiniSearch then threw "duplicate ID <first-unit>"
-   * (e2e triage RC16, force.spec dev-overlay interception).
+   * Load the index. Concurrent callers share one in-flight load (React
+   * StrictMode runs a mount effect twice), so the units are fetched once.
    */
   initialize = async (): Promise<void> => {
     if (this.initialized) {
@@ -161,34 +151,11 @@ export class UnitSearchService implements IUnitSearchService {
   };
 
   /**
-   * The actual index build — only ever one in flight (see initialize()).
+   * The actual load — only ever one in flight (see initialize()).
    */
   private async doInitialize(): Promise<void> {
-    // Build the full index locally and commit atomically so failed or in-flight
+    // Build the full map locally and commit it at the end so failed or in-flight
     // loads never leak partial canonical state.
-    const nextSearchIndex = new MiniSearch<IUnitIndexEntry>({
-      extractField: (unit, field) =>
-        field === 'id'
-          ? unitFamilyKey(unit.id, unit.family)
-          : unit[field as keyof IUnitIndexEntry],
-      fields: ['name', 'chassis', 'variant'],
-      storeFields: [
-        'name',
-        'chassis',
-        'variant',
-        'tonnage',
-        'techBase',
-        'era',
-        'weightClass',
-        'unitType',
-        'filePath',
-      ],
-      searchOptions: {
-        boost: { name: 2, chassis: 1.5 },
-        fuzzy: 0.2,
-        prefix: true,
-      },
-    });
     const nextAllUnits = new Map<string, IUnitIndexEntry>();
 
     // Load canonical units
@@ -239,9 +206,6 @@ export class UnitSearchService implements IUnitSearchService {
       nextAllUnits.set(key, unit);
     }
 
-    // Add all to search index and commit atomically
-    nextSearchIndex.addAll(Array.from(nextAllUnits.values()));
-    this.searchIndex = nextSearchIndex;
     this.allUnits = nextAllUnits;
     this.initialized = true;
   }
@@ -279,78 +243,40 @@ export class UnitSearchService implements IUnitSearchService {
   };
 
   /**
-   * Search units by query string
-   */
-  search = (query: string, options?: ISearchOptions): IUnitIndexEntry[] => {
-    assertValidFamilyFilter(options?.family);
-    if (!this.initialized || !this.searchIndex) {
-      return [];
-    }
-
-    const searchOptions = {
-      fuzzy: options?.fuzzy ?? 0.2,
-      prefix: true,
-      fields: options?.fields as string[] | undefined,
-    };
-
-    const results = this.searchIndex.search(query, searchOptions);
-
-    let units = results
-      .map((result) => this.allUnits.get(result.id))
-      .filter(
-        (unit): unit is IUnitIndexEntry =>
-          unit !== undefined && matchesUnitFamily(unit, options?.family),
-      );
-
-    if (options?.limit !== undefined) {
-      units = units.slice(0, options.limit);
-    }
-
-    return units;
-  };
-
-  /**
-   * Add a unit to the search index
+   * Add a unit, replacing the one with the same family and id
    */
   addToIndex = (unit: IUnitIndexEntry): void => {
     const normalized = normalizeIndexEntry(unit, {
       rejectUnitTypeConflict: true,
     });
-    if (!this.initialized || !this.searchIndex) {
+    if (!this.initialized) {
       return;
     }
 
-    // Remove if exists (for updates)
-    const key = unitFamilyKey(normalized.id, normalized.family);
-    if (this.allUnits.has(key)) {
-      this.searchIndex.discard(key);
-    }
-
-    this.allUnits.set(key, normalized);
-    this.searchIndex.add(normalized);
+    this.allUnits.set(
+      unitFamilyKey(normalized.id, normalized.family),
+      normalized,
+    );
   };
 
   /**
-   * Remove a unit from the search index
+   * Remove a unit
    */
   removeFromIndex = (id: string, family?: UnitFamily): void => {
     assertValidLookupFamily(family);
     const reference = parseUnitReference(id, family);
-    const key = unitFamilyKey(reference.id, reference.family);
-    if (!this.initialized || !this.searchIndex || !this.allUnits.has(key)) {
+    if (!this.initialized) {
       return;
     }
 
-    this.searchIndex.discard(key);
-    this.allUnits.delete(key);
+    this.allUnits.delete(unitFamilyKey(reference.id, reference.family));
   };
 
   /**
-   * Rebuild the entire search index
+   * Load the index again from scratch
    */
   rebuildIndex = async (): Promise<void> => {
     this.initialized = false;
-    this.searchIndex = null;
     this.allUnits.clear();
     await this.initialize();
   };

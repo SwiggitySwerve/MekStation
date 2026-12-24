@@ -1,6 +1,6 @@
 import { render, screen, cleanup } from '@testing-library/react';
-import { axe } from 'jest-axe';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 
 import { ReplayRow } from '../ReplayLibraryList';

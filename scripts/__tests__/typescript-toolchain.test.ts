@@ -110,9 +110,13 @@ describe('TypeScript compiler gates', () => {
     }
   });
 
-  it('keeps the desktop compiler unaliased on TypeScript 7', () => {
+  it("compiles the desktop app with the root's TypeScript 7", () => {
     const desktop = JSON.parse(read('desktop/package.json'));
-    expect(desktop.devDependencies.typescript).toMatch(/^\^7\./);
-    expect(desktop.devDependencies.typescript).not.toContain('npm:');
+    expect(desktop.devDependencies).not.toHaveProperty('typescript');
+    const tsc = 'node ../node_modules/typescript7/bin/tsc';
+    expect(desktop.scripts.build).toBe(tsc);
+    expect(desktop.scripts['type-check']).toBe(
+      `${tsc} --noEmit && ${tsc} -p tsconfig.test.json --noEmit`,
+    );
   });
 });
