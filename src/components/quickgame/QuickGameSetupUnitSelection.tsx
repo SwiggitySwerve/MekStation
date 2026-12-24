@@ -4,7 +4,7 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
 import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import {
@@ -26,6 +26,12 @@ import {
   loadQuickGameStockDesign,
   SMALL_STARTER_SECTIONS,
 } from './quickGameSetup.helpers';
+
+const PILOT_SKILLS = [
+  { value: '3/4', label: 'Elite (3/4)' },
+  { value: '4/5', label: 'Regular (4/5)' },
+  { value: '5/6', label: 'Green (5/6)' },
+];
 
 /** Platoons and squads have no tonnage to show and no miniature to choose. */
 function isSmallUnit(reference: string): boolean {
@@ -159,19 +165,18 @@ export function UnitSelectionStep(): React.ReactElement {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <select
-                      aria-label={'Pilot skill for ' + unit.name}
-                      value={`${unit.gunnery}/${unit.piloting}`}
-                      onChange={(e) => {
-                        const [g, p] = e.target.value.split('/').map(Number);
-                        updateUnitSkills(unit.instanceId, g, p);
-                      }}
-                      className="border-border-theme bg-surface-raised text-text-theme-secondary rounded border px-2 py-1 text-xs"
-                    >
-                      <option value="3/4">Elite (3/4)</option>
-                      <option value="4/5">Regular (4/5)</option>
-                      <option value="5/6">Green (5/6)</option>
-                    </select>
+                    <div className="w-36">
+                      <Select
+                        variant="compact"
+                        aria-label={'Pilot skill for ' + unit.name}
+                        value={`${unit.gunnery}/${unit.piloting}`}
+                        onChange={(e) => {
+                          const [g, p] = e.target.value.split('/').map(Number);
+                          updateUnitSkills(unit.instanceId, g, p);
+                        }}
+                        options={PILOT_SKILLS}
+                      />
+                    </div>
                     <button
                       onClick={() => removeUnit(unit.instanceId)}
                       className="p-1 text-red-400 hover:text-red-300"
