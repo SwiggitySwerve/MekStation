@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'cb66bb42c449f82a9642062f4957d9240a15b6b7b361f544a3b4da6579f241f6'
-            : '11356d95ca4e1ed6d9dcf216e305f8b3f24b041b26dc318af43561d0fd0a9e5d',
+            ? 'c3b45285fd121f960091f79889feda12263fafd933843191ab0f3df253f86f8c'
+            : '27fc5acfda825ab36407bf1a7553175225ce64c3412313166f7cbb67de017db6',
         );
         const actual = {
           seed,
@@ -668,13 +668,14 @@ describe('GameEngine', () => {
         // Seed 42 on 2026-12-24: a kick reaches the front leg's arc only, a prone
         // 'Mech does not punch and fires only with both arms, and the computer aims
         // at the weakest location of an immobile 'Mech.
+        // Both again: each try to stand up adds one heat (TWRulesHeat.java:52).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 56,
               events:
-                '86c33123009b4fafcfbbe3469f578bfd81621c1dc6c3933e7f659c4b2872ec61',
+                'aee88d24a9a0e95e9dc52bcfb940d9d136c9e4775879cc7c2d0bf0639da3e33d',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
@@ -687,7 +688,7 @@ describe('GameEngine', () => {
               seed: 111,
               declarations: 8,
               events:
-                'f38b62239ed5f181ff71b9ed5934d27bd068584f28da829bd74e667fd2720859',
+                '7b4659f06f43d589fce73a72277784f6a888b72993c5ea7bf7d07d5d304444f2',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
