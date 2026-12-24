@@ -763,7 +763,7 @@ it('pays for an answer once, and refuses one the company cannot pay for', () => 
   expect(decision()).toBeDefined();
   state().updateCampaign({ finances: { ...rich, balance: new Money(5_000) } });
   const result = answerPrisonerDecision('3025-01-01', 'celebrate');
-  expect(result.note).toContain('1000 C-bills spent.');
+  expect(result.note).toContain('1,000 C-bills spent.');
   expect(answerPrisonerDecision('3025-01-01', 'celebrate').applied).toBe(false);
   expect(balance()).toBe(4_000);
   expect(custody()!.capacityPercent).toBe(110);

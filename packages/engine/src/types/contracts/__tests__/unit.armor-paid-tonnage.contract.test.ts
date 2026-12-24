@@ -69,7 +69,7 @@ export const forbiddenMechSnapshotPaidTonnage: MechCombatSnapshot['armor']['paid
 export const forbiddenAeroSnapshotPaidTonnage: AeroCombatSnapshot['armor']['paidTonnage'] = 15.5;
 
 const ATLAS_RECORDED_SHA256 =
-  'cdae21a4bd666705bcce2957dcefd5a7f3a84a4519dab403c89da57e04201061';
+  '21e3958939280f60889a7d0793b50c50b6c9e31a2bed61db3838a48c59dd6a34';
 
 function readJson(relPath: string): Record<string, unknown> {
   return JSON.parse(
