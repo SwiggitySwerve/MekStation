@@ -5,22 +5,15 @@ Changes to `main` go through pull requests. One check is required,
 unless every job it needs succeeded or was gated off, so a skipped job cannot
 slip through as a pass (`scripts/ci/required-check.mjs`).
 
-## Setup
+## Settings
 
-With the [GitHub CLI](https://cli.github.com/) authenticated:
+Set by hand on GitHub under **Settings** → **Branches**, for `main`:
 
-```bash
-bash .github/scripts/setup-branch-protection.sh      # Linux, macOS
-.\.github\scripts\setup-branch-protection.ps1        # Windows PowerShell
-```
-
-The script sets these rules on `main`; set the same ones by hand under
-**Settings** → **Branches** if preferred.
-
-- Pull request required, 1 approval, stale approvals dismissed on new commits.
-- Required status check: `Lint and Test`, with the branch up to date with `main`.
+- Pull request required, no approvals needed; an approval goes stale on new commits.
+- Required status check: `Lint and Test`. The branch need not be up to date with `main`.
 - Conversations resolved before merging.
-- Enforced for administrators; no force pushes, no branch deletion.
+- No force pushes, no branch deletion.
+- Administrators may bypass these rules.
 
 ## When the check does not arrive
 

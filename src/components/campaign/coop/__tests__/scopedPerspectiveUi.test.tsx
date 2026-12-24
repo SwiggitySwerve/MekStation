@@ -86,7 +86,7 @@ describe('scoped-perspective UI', () => {
     }
   });
 
-  it('never renders the GM scope audit on a guest surface', () => {
+  it('never renders the GM review surface or scope audit on a guest surface', () => {
     render(
       <CampaignCoopRouteSurface
         campaign={guestCampaign()}
@@ -95,6 +95,9 @@ describe('scoped-perspective UI', () => {
         auditEvents={[event(1, 'FundsChanged', 'gm')]}
       />,
     );
+    expect(
+      screen.queryByTestId('host-gm-review-surface'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('gm-scope-audit')).not.toBeInTheDocument();
   });
 

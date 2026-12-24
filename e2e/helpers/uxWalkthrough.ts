@@ -49,11 +49,6 @@ export interface WalkthroughStepOptions {
   readonly surface?: string;
 }
 
-export type WalkthroughSoftStepOptions = Omit<
-  WalkthroughStepOptions,
-  'tolerant'
->;
-
 export interface WalkthroughStepRecord {
   readonly index: number;
   readonly slug: string;
@@ -148,9 +143,6 @@ const SAFE_JOURNEY_LABELS = new Set([
   '05-customizer-new-unit',
   '06-campaign-create-to-launch',
   '07-mobile-navigation',
-  '08-sp-campaign-deep-loop',
-  '09-coop-multiplayer-two-client',
-  '10-gm-surfaces',
 ]);
 
 const SAFE_PERSONA_LABELS = new Set([
@@ -162,9 +154,6 @@ const SAFE_PERSONA_LABELS = new Set([
   'player building their first custom BattleMech',
   'player starting a mercenary campaign',
   'phone user finding their way around',
-  'player pushing a campaign from creation through a battle attempt and full sweep',
-  'host and guest proving co-op campaign and 1v1 lobby handoff surfaces',
-  'campaign GM validating ledger interventions and the tactical GM dock',
 ]);
 
 const SAFE_CHECKPOINT_LABELS = new Set(
@@ -335,11 +324,6 @@ export interface WalkthroughRecorder {
     options?: WalkthroughStepOptions,
   ): Promise<number>;
   markCheckpointNotRun(name: string): void;
-  softStep(
-    title: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughSoftStepOptions,
-  ): Promise<void>;
   finding(finding: WalkthroughFindingRecord): void;
   registerEntity(kind: string, id: string): void;
   registerHoldUrl(label: string, url: string): void;
@@ -425,7 +409,7 @@ export function createWalkthroughRecorder(
   /**
    * Execute one user-visible action, then settle + screenshot + record it.
    * Strict mode remains the shell-journey default; tolerant mode uses the same
-   * failure evidence path but lets deep-play audits keep walking.
+   * failure evidence path but does not rethrow.
    */
   function step(
     title: string,
@@ -497,22 +481,6 @@ export function createWalkthroughRecorder(
       stepIndex: null,
       status: 'not-run',
       viewport: resolveViewport(),
-    });
-  }
-
-  /**
-   * Record a known-fragile action without aborting the rest of the catalog.
-   * Findings still carry the product interpretation; the failed step is just
-   * the screenshot and runtime evidence.
-   */
-  async function softStep(
-    title: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughSoftStepOptions,
-  ): Promise<void> {
-    await recordStep(title, action, {
-      ...options,
-      tolerant: true,
     });
   }
 
@@ -718,7 +686,6 @@ export function createWalkthroughRecorder(
     step,
     checkpoint,
     markCheckpointNotRun,
-    softStep,
     finding,
     registerEntity,
     registerHoldUrl,

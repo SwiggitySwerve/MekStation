@@ -45,6 +45,9 @@ if (isStandaloneRuntime) {
     );
     process.env.__NEXT_PRIVATE_STANDALONE_CONFIG =
       JSON.stringify(standaloneNextConfig);
+    // The version and fingerprints of this build. Next writes them into the
+    // code it builds itself; the match server is bundled separately.
+    Object.assign(process.env, standaloneNextConfig.env);
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error('[mp-boot] failed to read standalone Next config', err);

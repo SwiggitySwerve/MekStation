@@ -1,9 +1,9 @@
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { restockProcessor } from '../acquisition/autoLogistics';
-import { getDayPipeline } from '../dayPipeline';
+import { getDayPipeline, type IDayProcessor } from '../dayPipeline';
 import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
-import { registerAcquisitionProcessor } from './acquisitionProcessor';
+import { acquisitionProcessor } from './acquisitionProcessor';
 import { createAgingProcessor } from './agingProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractEventsProcessor } from './contractEventsProcessor';
@@ -36,7 +36,8 @@ import { createVocationalTrainingProcessor } from './vocationalTrainingProcessor
 let registered = false;
 
 /**
- * Register every built-in day processor with the pipeline registry.
+ * Every built-in day processor: the one list a campaign day runs, whether it
+ * is played, jumped over by the game master or rehearsed (dayRehearsal).
  *
  * The pipeline executes processors sorted by `phase` (ascending), so
  * registration order here is purely cosmetic — the canonical execution
@@ -68,80 +69,88 @@ let registered = false;
  * standing (EVENTS = 800, last EVENTS step per MekHQ's end-of-day
  * `performFactionStandingChecks`).
  *
- * `stores` is the roster and vault every day reads and writes. Only the first
- * call registers, so its stores stay until `_resetBuiltinRegistration`.
+ * `stores` is the roster and vault every day reads and writes.
+ */
+export function builtinProcessors(
+  stores: ICampaignDayStores,
+): readonly IDayProcessor[] {
+  return [
+    createPostBattleProcessor(stores),
+    salvageProcessor,
+    repairQueueBuilderProcessor,
+    // Maintenance takes its hours from the shift before repairs use the rest.
+    createMaintenanceProcessor(stores),
+    repairProgressProcessor,
+    createHealingProcessor(stores),
+    createAgingProcessor(stores),
+    contractProcessor,
+    // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the
+    // expiry pass, before scenario generation reads the level. CampaignNewDayManager
+    // .java:1264-1271 (e7adc2c).
+    contractMoraleProcessor,
+    contractEventsProcessor,
+    createServiceProcessor(stores),
+    createProfitShareProcessor(stores),
+    createDailyCostsProcessor(stores),
+    // Per audit finding D-2 (2026-06-09): the role-based financial
+    // processor (phase FINANCES, same as dailyCosts) was shipped and
+    // unit-tested but never registered here. The two finance processors
+    // are mutually exclusive via `options.useRoleBasedSalaries` —
+    // dailyCosts no-ops when the flag is true, financial no-ops when it
+    // is false — so registering both never double-charges. This mirrors
+    // MekHQ's `finances.newDay` running after personnel/markets/units.
+    createFinancialProcessor(stores),
+    createAutoAwardsProcessor(stores),
+    // Per audit finding D-2: turnover (phase PERSONNEL) registers after
+    // healing and auto-awards so departures are evaluated against the
+    // day's settled personnel state — MekHQ runs retirement/turnover
+    // bookkeeping inside personnel processing after per-person medical
+    // work, and turnover payouts must debit the balance before the
+    // FINANCES phase settles the day's books.
+    createTurnoverProcessor(stores),
+    // Orders for stores are placed before the day's orders are looked for.
+    restockProcessor,
+    acquisitionProcessor,
+    // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
+    // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
+    // the morale processor runs in DayPhase.EVENTS, after the battle-effects
+    // block and daily costs so the day's victory/defeat/pay/desertion
+    // signals are settled before morale is evaluated.
+    refitProcessor,
+    moraleProcessor,
+    // Per audit finding D-2: vocational training (phase EVENTS per the
+    // module's own contract) registers after morale — it is independent
+    // personnel-progression bookkeeping (roster-store timer/XP patches)
+    // with no dependency on the day's other EVENTS processors.
+    createVocationalTrainingProcessor(stores),
+    createRandomEventsProcessor(stores),
+    unitMarketProcessor,
+    personnelMarketProcessor,
+    contractMarketProcessor,
+    // Per `add-campaign-combat-loop`: scenario generation (phase EVENTS)
+    // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
+    // those events into launchable encounters. Both are registered here
+    // so the campaign combat loop is wired by default. The inventory
+    // projection (phase CLEANUP) runs last, after the battle-effects block.
+    scenarioGenerationProcessor,
+    // Per audit finding D-2: faction standing (phase EVENTS) registers
+    // last among EVENTS-phase processors, mirroring MekHQ where
+    // `performFactionStandingChecks` is the final processing step of the
+    // day (after random events and finances). The bridge (EVENTS + 10)
+    // and inventory projection (CLEANUP) still sort after it by phase.
+    factionStandingProcessor,
+    scenarioEncounterBridgeProcessor,
+    createInventoryProjectionProcessor(stores),
+  ];
+}
+
+/**
+ * Register `builtinProcessors` with the pipeline registry. Only the first call
+ * registers, so its stores stay until `_resetBuiltinRegistration`.
  */
 export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   if (registered) return;
-
-  const pipeline = getDayPipeline();
-  pipeline.register(createPostBattleProcessor(stores));
-  pipeline.register(salvageProcessor);
-  pipeline.register(repairQueueBuilderProcessor);
-  // Maintenance takes its hours from the shift before repairs use the rest.
-  pipeline.register(createMaintenanceProcessor(stores));
-  pipeline.register(repairProgressProcessor);
-  pipeline.register(createHealingProcessor(stores));
-  pipeline.register(createAgingProcessor(stores));
-  pipeline.register(contractProcessor);
-  // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the
-  // expiry pass, before scenario generation reads the level. CampaignNewDayManager
-  // .java:1264-1271 (e7adc2c).
-  pipeline.register(contractMoraleProcessor);
-  pipeline.register(contractEventsProcessor);
-  pipeline.register(createServiceProcessor(stores));
-  pipeline.register(createProfitShareProcessor(stores));
-  pipeline.register(createDailyCostsProcessor(stores));
-  // Per audit finding D-2 (2026-06-09): the role-based financial
-  // processor (phase FINANCES, same as dailyCosts) was shipped and
-  // unit-tested but never registered here. The two finance processors
-  // are mutually exclusive via `options.useRoleBasedSalaries` —
-  // dailyCosts no-ops when the flag is true, financial no-ops when it
-  // is false — so registering both never double-charges. This mirrors
-  // MekHQ's `finances.newDay` running after personnel/markets/units.
-  pipeline.register(createFinancialProcessor(stores));
-  pipeline.register(createAutoAwardsProcessor(stores));
-  // Per audit finding D-2: turnover (phase PERSONNEL) registers after
-  // healing and auto-awards so departures are evaluated against the
-  // day's settled personnel state — MekHQ runs retirement/turnover
-  // bookkeeping inside personnel processing after per-person medical
-  // work, and turnover payouts must debit the balance before the
-  // FINANCES phase settles the day's books.
-  pipeline.register(createTurnoverProcessor(stores));
-  // Orders for stores are placed before the day's orders are looked for.
-  pipeline.register(restockProcessor);
-  registerAcquisitionProcessor();
-  // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
-  // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
-  // the morale processor runs in DayPhase.EVENTS, after the battle-effects
-  // block and daily costs so the day's victory/defeat/pay/desertion
-  // signals are settled before morale is evaluated.
-  pipeline.register(refitProcessor);
-  pipeline.register(moraleProcessor);
-  // Per audit finding D-2: vocational training (phase EVENTS per the
-  // module's own contract) registers after morale — it is independent
-  // personnel-progression bookkeeping (roster-store timer/XP patches)
-  // with no dependency on the day's other EVENTS processors.
-  pipeline.register(createVocationalTrainingProcessor(stores));
-  pipeline.register(createRandomEventsProcessor(stores));
-  pipeline.register(unitMarketProcessor);
-  pipeline.register(personnelMarketProcessor);
-  pipeline.register(contractMarketProcessor);
-  // Per `add-campaign-combat-loop`: scenario generation (phase EVENTS)
-  // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
-  // those events into launchable encounters. Both are registered here
-  // so the campaign combat loop is wired by default. The inventory
-  // projection (phase CLEANUP) runs last, after the battle-effects block.
-  pipeline.register(scenarioGenerationProcessor);
-  // Per audit finding D-2: faction standing (phase EVENTS) registers
-  // last among EVENTS-phase processors, mirroring MekHQ where
-  // `performFactionStandingChecks` is the final processing step of the
-  // day (after random events and finances). The bridge (EVENTS + 10)
-  // and inventory projection (CLEANUP) still sort after it by phase.
-  pipeline.register(factionStandingProcessor);
-  pipeline.register(scenarioEncounterBridgeProcessor);
-  pipeline.register(createInventoryProjectionProcessor(stores));
-
+  builtinProcessors(stores).forEach(getDayPipeline().register);
   registered = true;
 }
 

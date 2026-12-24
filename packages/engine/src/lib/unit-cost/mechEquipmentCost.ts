@@ -38,10 +38,10 @@ import {
 const PRICED_ELSEWHERE =
   /^(is|clan)(endo|ferro|lightferro|heavyferro|stealth|reactive|reflective|antipenetrative|heatdissipating|ballisticreinforced|impactresistant|hardened)|heatsinks?(prototype)?$|jumpjet|^umu$|myomer$|^issupercooledmyomer$|^cargo|^liquidstorage/;
 
-const AMMUNITION = /ammo|pods$|^coolantpod$|c3sensors$/;
+export const AMMUNITION = /ammo|pods$|^coolantpod$|c3sensors$/;
 
 /** Weapons and equipment MegaMek flags explosive, which Clan CASE covers. */
-const EXPLOSIVE_ITEM =
+export const EXPLOSIVE_ITEM =
   /gauss|hag\d|magshot|sbgr|improved\w*heavy\w*laser|hyperlaser|ppccapacitor|blueshield|boobytrap|emergencycoolant/;
 
 /** Items installed once however many locations their slots are spread over. */
@@ -53,7 +53,10 @@ const ONE_PER_UNIT =
  * 'Mech and another, larger one elsewhere. The slot reader takes a dumper's
  * direction for a mount mark; all four directions cost the same.
  */
-function catalogItem(token: string, unit: IMechCostUnit) {
+export function catalogItem(
+  token: string,
+  unit: Pick<IMechCostUnit, 'techBase'>,
+) {
   const name = token === 'Dumper' ? 'Dumper (Rear)' : token;
   return getEquipmentEntry(techRouteId(name, unit.techBase === 'CLAN') ?? name);
 }
@@ -250,8 +253,8 @@ function turretTonnage(
  * AmmoType.java:10351,10381,10410. Prototype rocket launchers are one-shot
  * (weapons/prototypes/PrototypeRLWeapon.java:68-69) and take the same bins.
  */
-function oneShotAmmoPrice(
-  { token }: IMechCostSlot,
+export function oneShotAmmoPrice(
+  { token }: Pick<IMechCostSlot, 'token'>,
   priceOf: EquipmentPriceLookup,
 ): number | undefined | 'not one-shot' {
   const rocket =
@@ -288,8 +291,8 @@ const UNLISTED_BINS: Readonly<Record<string, number>> = {
 };
 
 /** One bin per slot; a superheavy slot's two bins arrive as two slots. */
-function ammunitionCost(
-  bins: readonly IMechCostSlot[],
+export function ammunitionCost(
+  bins: readonly Pick<IMechCostSlot, 'key' | 'token' | 'location'>[],
   priceOf: EquipmentPriceLookup,
   unpriced: Set<string>,
   explosive: Set<string>,

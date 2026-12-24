@@ -24,21 +24,23 @@ import { logger } from '@/utils/logger';
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import type {
   CampaignCommitResult,
+  CampaignGet,
+  CampaignSet,
   CampaignStore,
 } from './useCampaignStore.types';
 
 import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import {
   commitDay,
-  computeDays,
   errorMessage,
   installDays,
   toastNotSaved,
-  type CampaignGet,
-  type CampaignSet,
+} from './campaignDayCommit';
+import {
+  computeDays,
   type ICampaignAdvance,
   type IComputedDay,
-} from './campaignDayCommit';
+} from './campaignDayCompute';
 import {
   captureDayAdvanceSnapshot,
   recordPipelineWrites,

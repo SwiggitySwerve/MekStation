@@ -25,8 +25,9 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   allowPilotCapture: {
     key: 'allowPilotCapture',
     group: OptionGroupId.Combat,
-    label: 'Allow Pilot Capture',
-    description: 'Whether pilots can be captured',
+    label: 'Enemy Captures Your Pilots',
+    description:
+      'After a lost contract battle the enemy may take pilots who were left on the field. You can buy them back.',
     type: 'boolean',
     defaultValue: defaults.allowPilotCapture,
   },
@@ -98,8 +99,9 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   maxUnitsPerLance: {
     key: 'maxUnitsPerLance',
     group: OptionGroupId.ForceOrganization,
-    label: 'Max Units Per Lance',
-    description: 'Maximum units per lance',
+    label: 'Units Per Lance',
+    description:
+      'A lance with more units than this is warned about. A Clan star holds one more, a ComStar Level II two more.',
     type: 'number',
     min: 1,
     max: 12,
@@ -121,7 +123,8 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'enforceFormationRules',
     group: OptionGroupId.ForceOrganization,
     label: 'Enforce Formation Rules',
-    description: 'Whether to enforce formation rules',
+    description:
+      'A lance refuses a unit that would break the two rules above. Off, the Forces page only warns. Lances that already break them stay as they are.',
     type: 'boolean',
     defaultValue: defaults.enforceFormationRules,
   },
@@ -129,7 +132,8 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'allowMixedFormations',
     group: OptionGroupId.ForceOrganization,
     label: 'Allow Mixed Formations',
-    description: 'Whether to allow mixed unit types in formations',
+    description:
+      'A lance may hold both Inner Sphere and Clan technology. Off, a lance that mixes them is warned about.',
     type: 'boolean',
     defaultValue: defaults.allowMixedFormations,
   },

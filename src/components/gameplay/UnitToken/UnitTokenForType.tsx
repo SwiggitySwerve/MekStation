@@ -204,7 +204,7 @@ function KnownUnitToken({
   // Hook MUST be called BEFORE the conditional BA-mounted early return
   // below so React's rules-of-hooks ordering invariant is preserved.
   // `useElectedSpotters` returns [] when no TacticalCommandShell is in
-  // the ancestry — token degrades to no-ring in storybook / standalone.
+  // the ancestry — token degrades to no-ring when standalone.
   const shellSpotters = useElectedSpotters();
   const isSpotter =
     visibleToViewer && shellSpotters.some((s) => s.spotterId === token.unitId);

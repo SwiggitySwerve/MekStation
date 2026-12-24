@@ -1,0 +1,104 @@
+/** The activity log entries a campaign day leaves. */
+
+import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+
+import type { CampaignGet, CampaignStore } from './useCampaignStore.types';
+
+import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
+import { appendDayEventActivityEntries } from './dayEventActivity';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
+
+export function campaignDayFor(campaign: ICampaign): number {
+  const startDate = campaign.campaignStartDate ?? campaign.currentDate;
+  return campaignDaysBetween(startDate, campaign.currentDate);
+}
+
+export function emitDailyActivityEntries(
+  get: CampaignGet,
+  report: DayReport,
+  postPipeline: { readonly dayNumber?: number },
+  events: readonly IDayEvent[],
+): void {
+  const dayNumber = postPipeline.dayNumber ?? campaignDayFor(report.campaign);
+  const dayId =
+    postPipeline.dayNumber?.toString() ??
+    report.date.toISOString().slice(0, 10);
+  const campaignId = report.campaign.id;
+  const append: CampaignStore['appendActivityLogEntry'] = (entry) =>
+    get().appendActivityLogEntry({
+      ...entry,
+      campaignId,
+      campaignDate: report.date.toISOString().slice(0, 10),
+    });
+  const isoNow = new Date().toISOString();
+  for (const heal of report.healedPersonnel) {
+    append({
+      id: `act-medical-${heal.personId}-${dayId}`,
+      category: 'medical',
+      timestamp: isoNow,
+      campaignDay: dayNumber,
+      message: `${heal.personName} recovered`,
+      payload: {
+        pilotId: heal.personId,
+        pilotName: heal.personName,
+        event: 'recovered',
+      },
+    });
+  }
+  for (const exp of report.expiredContracts) {
+    append({
+      id: `act-finances-contract-expiry-${exp.contractId}-${dayId}`,
+      category: 'finances',
+      timestamp: isoNow,
+      campaignDay: dayNumber,
+      message: `Contract "${exp.contractName}" expired`,
+      payload: {
+        event: 'contract-expiry',
+        amount: 0,
+        currency: 'C-bills',
+        memo: exp.contractName,
+      },
+    });
+  }
+  appendContractPaymentActivityEntries(append, report.campaign, events, {
+    campaignDay: dayNumber,
+    dayId,
+    timestamp: isoNow,
+  });
+  emitDailyCostEntry(append, report, dayNumber, dayId, isoNow);
+  appendDayEventActivityEntries(
+    append,
+    events,
+    { campaignId, campaignDay: dayNumber, dayId, timestamp: isoNow },
+    useCampaignRosterStore.getState().units,
+  );
+}
+
+function emitDailyCostEntry(
+  append: CampaignStore['appendActivityLogEntry'],
+  report: DayReport,
+  dayNumber: number,
+  dayId: string,
+  timestamp: string,
+): void {
+  const totalAmount = report.costs.total?.amount ?? 0;
+  if (totalAmount === 0) {
+    return;
+  }
+  append({
+    id: `act-finances-daily-costs-${dayId}`,
+    category: 'finances',
+    timestamp,
+    campaignDay: dayNumber,
+    message: `Daily costs: ${totalAmount.toLocaleString()} C-bills`,
+    payload: {
+      event: 'daily-costs',
+      amount: -totalAmount,
+      currency: 'C-bills',
+    },
+  });
+}

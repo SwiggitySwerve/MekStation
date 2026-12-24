@@ -10,6 +10,7 @@ import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
@@ -68,6 +69,8 @@ function outcome(matchId: string): ICombatOutcome {
 
 const first = outcome('battle-before-snapshot');
 const late = outcome('battle-after-snapshot');
+
+beforeAll(loadStarMap);
 
 describe('outcomes across failed campaign commits', () => {
   let store: ReturnType<typeof createCampaignStore>;

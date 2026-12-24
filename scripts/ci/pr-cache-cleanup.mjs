@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Delete a closed pull request's Actions caches (PR Cache Cleanup workflow).
+// Delete a closed pull request's Actions caches, and the `gh api` transport
+// actions-cache-prune.mjs uses.
 // A PR's runs save caches under refs/pull/<n>/merge, which only that PR can
 // read; once it closes they only push live caches toward the 10 GB cap.
 // Only entries whose ref is exactly refs/pull/<n>/merge are deleted, even if

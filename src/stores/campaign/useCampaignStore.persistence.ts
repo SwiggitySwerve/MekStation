@@ -36,6 +36,7 @@ import type {
   ICapturedPerson,
   ICapturedRansomOffer,
   IPrisoner,
+  IPrisonerCustody,
   IPrisonerRansomOffer,
 } from '@/types/campaign/Prisoner';
 import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
@@ -206,6 +207,7 @@ export interface SerializedCampaignState {
   /** Prisoners of war and the ransom offer open on them. */
   prisoners?: readonly IPrisoner[];
   prisonerRansomOffer?: IPrisonerRansomOffer;
+  prisonerCustody?: IPrisonerCustody;
   /** Our own people in enemy hands and the enemy's price. */
   capturedPeople?: readonly ICapturedPerson[];
   capturedRansomOffer?: ICapturedRansomOffer;
@@ -368,6 +370,7 @@ export function serializeCampaign(
     arrivesOn: campaign.arrivesOn,
     prisoners: campaign.prisoners,
     prisonerRansomOffer: campaign.prisonerRansomOffer,
+    prisonerCustody: campaign.prisonerCustody,
     capturedPeople: campaign.capturedPeople,
     capturedRansomOffer: campaign.capturedRansomOffer,
     // Audit D-10 (W3.4): the replayability seed travels with the campaign.
@@ -483,6 +486,7 @@ export function deserializeCampaign(
     arrivesOn: serialized.arrivesOn,
     prisoners: serialized.prisoners,
     prisonerRansomOffer: serialized.prisonerRansomOffer,
+    prisonerCustody: serialized.prisonerCustody,
     capturedPeople: serialized.capturedPeople,
     capturedRansomOffer: serialized.capturedRansomOffer,
     // Audit D-10 (W3.4): rehydrate the replayability seed. Absent on

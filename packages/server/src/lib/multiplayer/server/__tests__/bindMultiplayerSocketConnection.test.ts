@@ -269,6 +269,8 @@ describe('bindMultiplayerSocketConnection', () => {
       undefined,
       // No held generation on a legacy join.
       undefined,
+      // An older client does not name its rules.
+      undefined,
     );
     expect(socket.closes).toEqual([]);
   });

@@ -1,28 +1,40 @@
 /**
- * One campaign day for the prisoners: ransom offers lapse and arrive, and the
- * fortnightly events change who is held, the funds and company morale.
+ * One campaign day for the prisoners: ransom offers lapse and arrive, temporary
+ * capacity recovers, an open choice lapses or is taken for the player, and the
+ * fortnightly check brings events or the overflow choice.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  IRandomEvent,
-  IRandomEventEffect,
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRandomEvent } from '@/types/campaign/events/randomEventTypes';
+import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
+
+import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
+import {
+  RandomEventCategory,
+  RandomEventSeverity,
 } from '@/types/campaign/events/randomEventTypes';
 
-import { recordTransaction } from '@/lib/finances/FinanceService';
-import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
-import { MORALE_DEFAULT } from '@/types/campaign/Prestige';
-
+import { EVENT_RESPONSES } from '../events/prisoner/eventResponses';
+import { isPrisonerEventDay } from '../events/prisoner/prisonerEventProcessor';
 import { processPrisonerEvents } from '../events/prisonerEvents';
-import { evaluateMoraleTransition } from '../prestige/moraleStateMachine';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
+import {
+  DEFAULT_CAPACITY_PERCENT,
+  degradeTemporaryCapacity,
+  prisonerCapacity,
+} from './capacity';
+import {
+  openPrisonerDecision,
+  overflowDecision,
+  resolvePrisonerDecision,
+  withoutDecision,
+} from './decisions';
+import { applyPrisonerEffect } from './effects';
 import {
   contractEndRansomOffer,
   hasActiveContract,
   isMonthlyOfferMade,
   monthlyRansomOffer,
-  withoutPrisoners,
 } from './ransom';
 
 /** One contract end in 20 brings no offer (PrisonerMissionEndEvent.java:74,150-151). */
@@ -85,102 +97,92 @@ function contractEndOffer(
       };
 }
 
-/** Applies one event effect and says what it did, if it needs saying. */
-function applyEffect(
-  campaign: ICampaign,
-  effect: IRandomEventEffect,
-  date: Date,
-  eventId: string,
-  random: RandomFn,
-): { readonly campaign: ICampaign; readonly note?: string } {
-  if (effect.type === 'financial') {
-    return {
-      campaign: {
-        ...campaign,
-        finances: {
-          ...campaign.finances,
-          ...recordTransaction(campaign.finances, {
-            id: eventId,
-            type: TransactionType.Expense,
-            amount: new Money(-effect.amount),
-            date,
-            description: effect.description,
-          }),
-        },
-      },
-      note: `${-effect.amount} C-bills spent.`,
-    };
-  }
-  if (effect.type === 'morale_change') {
-    // Company morale moves one step at a time.
-    const { to, transition } = evaluateMoraleTransition(
-      campaign.moraleState ?? MORALE_DEFAULT,
-      { recentVictories: 0, recentDefeats: 1, payMet: null, desertions: 0 },
-      date.toISOString(),
-    );
-    if (!transition) return { campaign };
-    return {
-      campaign: {
-        ...campaign,
-        moraleState: to,
-        moraleTransitions: [
-          ...(campaign.moraleTransitions ?? []),
-          { ...transition, reason: 'Morale fell: trouble among the prisoners' },
-        ],
-      },
-      note: 'Company morale fell.',
-    };
-  }
-  if (effect.type !== 'prisoner_escape' && effect.type !== 'prisoner_casualty')
-    return { campaign };
-  const ids = (campaign.prisoners ?? []).map(({ id }) => id);
-  const count = Math.min(
-    ids.length,
-    effect.type === 'prisoner_casualty'
-      ? effect.count
-      : Math.max(1, Math.round(ids.length * effect.percentage)),
-  );
-  const gone = Array.from(
-    { length: count },
-    () => ids.splice(Math.floor(random() * ids.length), 1)[0],
-  );
-  return {
-    campaign: { ...campaign, ...withoutPrisoners(campaign, gone) },
-    note: `${count} prisoner(s) ${effect.type === 'prisoner_escape' ? 'escaped' : 'died'}.`,
-  };
-}
-
 /**
- * Runs on the prisoner option alone. Returns the same campaign when the day
- * changes nothing.
+ * Settles what is left open before today's check. On a later event day an
+ * unanswered event takes its first response and an overflow choice lapses; a
+ * choice whose overflow is gone is dropped on any day.
  */
-export function processPrisonerDay(
+function settleDecision(
   campaign: ICampaign,
   date: Date,
+  roster: readonly ICampaignRosterEntry[],
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];
 } {
-  if (
-    campaign.options.usePrisonerEvents === false ||
-    !campaign.prisoners?.length
-  )
-    return { campaign, events: [] };
+  const stored = campaign.prisonerCustody?.decision;
+  if (!stored) return { campaign, events: [] };
+  const open = openPrisonerDecision(campaign, roster);
+  if (!open) return { campaign: withoutDecision(campaign), events: [] };
   const day = date.toISOString().slice(0, 10);
-  const random = createDailyRandom(campaign, date, 'prisoners');
-  let next = monthlyOffer(
-    contractEndOffer(lapseOffer(campaign, day), day, random),
-    day,
-    random,
-  );
-  if (!hasActiveContract(next)) return { campaign: next, events: [] };
-  const events = processPrisonerEvents(
-    next.prisoners?.length ?? 0,
+  if (!isPrisonerEventDay(date) || open.openedOn >= day)
+    return { campaign, events: [] };
+  const mildest =
+    open.kind === 'event'
+      ? EVENT_RESPONSES.get(open.eventType)?.[0]
+      : undefined;
+  const settled = mildest
+    ? resolvePrisonerDecision(campaign, open, mildest.id, date)
+    : undefined;
+  if (!settled || typeof settled === 'string')
+    return { campaign: withoutDecision(campaign), events: [] };
+  return {
+    campaign: settled.campaign,
+    events: [
+      {
+        id: `prisoner-decision-${open.openedOn}`,
+        category: RandomEventCategory.PRISONER,
+        severity: RandomEventSeverity.MINOR,
+        title: 'Prisoner Matter Settled',
+        description: `Nobody answered, so the guards chose. ${settled.note}`,
+        effects: [],
+        timestamp: date.toISOString(),
+      },
+    ],
+  };
+}
+
+/**
+ * The fortnightly check: an event applies at once or opens its choice, and with
+ * no event more prisoners than capacity open the overflow choice.
+ */
+function fortnightlyCheck(
+  campaign: ICampaign,
+  date: Date,
+  roster: readonly ICampaignRosterEntry[],
+  random: RandomFn,
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IRandomEvent[];
+} {
+  const day = date.toISOString().slice(0, 10);
+  const held = campaign.prisoners?.length ?? 0;
+  const { total } = prisonerCapacity(campaign, roster);
+  let next: ICampaign = {
+    ...campaign,
+    prisonerCustody: { ...campaign.prisonerCustody, mondayOn: day },
+  };
+  const ask = (decision: IPrisonerDecision) => {
+    next = {
+      ...next,
+      prisonerCustody: { ...next.prisonerCustody, decision },
+    };
+  };
+  const events: IRandomEvent[] = processPrisonerEvents(
+    held,
     date,
     random,
+    total,
   ).map((event) => {
+    if (EVENT_RESPONSES.has(event.eventType)) {
+      ask({ kind: 'event', openedOn: day, eventType: event.eventType });
+      return {
+        ...event,
+        description: `${event.description} Answer on the Personnel page before the next check.`,
+      };
+    }
     const notes = event.effects.flatMap((effect, index) => {
-      const applied = applyEffect(
+      const applied = applyPrisonerEffect(
         next,
         effect,
         date,
@@ -192,5 +194,67 @@ export function processPrisonerDay(
     });
     return { ...event, description: [event.description, ...notes].join(' ') };
   });
+  if (!events.length && held > total) {
+    ask(overflowDecision(next, total, day));
+    events.push({
+      id: `prisoner-overflow-${day}`,
+      category: RandomEventCategory.PRISONER,
+      severity: RandomEventSeverity.MAJOR,
+      title: 'Too Many Prisoners',
+      description: `You hold ${held} prisoners and can guard ${total}. Decide what to do on the Personnel page before the next check.`,
+      effects: [],
+      timestamp: date.toISOString(),
+    });
+  }
   return { campaign: next, events };
+}
+
+/**
+ * Temporary capacity recovers on Mondays; the rest runs on the prisoner option
+ * alone. A Monday already worked through is not worked again. Returns the same
+ * campaign when the day changes nothing.
+ */
+export function processPrisonerDay(
+  campaign: ICampaign,
+  date: Date,
+  roster: readonly ICampaignRosterEntry[],
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IRandomEvent[];
+} {
+  const day = date.toISOString().slice(0, 10);
+  const custody = campaign.prisonerCustody;
+  const doneToday = custody?.mondayOn === day;
+  const percent = custody?.capacityPercent ?? DEFAULT_CAPACITY_PERCENT;
+  const recovered =
+    date.getUTCDay() === 1 && !doneToday && percent !== DEFAULT_CAPACITY_PERCENT
+      ? {
+          ...campaign,
+          prisonerCustody: {
+            ...custody,
+            capacityPercent: degradeTemporaryCapacity(percent),
+            mondayOn: day,
+          },
+        }
+      : campaign;
+  if (campaign.options.usePrisonerEvents === false)
+    return {
+      campaign: custody?.decision ? withoutDecision(recovered) : recovered,
+      events: [],
+    };
+  const settled = settleDecision(recovered, date, roster);
+  if (!settled.campaign.prisoners?.length) return settled;
+  const random = createDailyRandom(campaign, date, 'prisoners');
+  const next = monthlyOffer(
+    contractEndOffer(lapseOffer(settled.campaign, day), day, random),
+    day,
+    random,
+  );
+  if (!hasActiveContract(next) || doneToday || !isPrisonerEventDay(date))
+    return { campaign: next, events: settled.events };
+  const checked = fortnightlyCheck(next, date, roster, random);
+  return {
+    campaign: checked.campaign,
+    events: [...settled.events, ...checked.events],
+  };
 }

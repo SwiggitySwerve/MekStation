@@ -36,7 +36,7 @@ const TERM: Record<
   pay: { label: 'Pay', help: 'The share of the full pay you receive.' },
   support: {
     label: 'Repair Support',
-    help: 'The share the employer pays of parts your repairs need.',
+    help: 'The share the employer pays of parts your repairs need. On the best terms it also pays part of the price of units destroyed in battle.',
   },
   transport: {
     label: 'Transport',
@@ -145,7 +145,7 @@ export function NegotiateDialog({
                 >
                   −
                 </Button>
-                <span className="w-24 text-center text-sm">
+                <span className="w-32 text-center text-sm">
                   <span
                     className="text-text-theme-primary block font-semibold"
                     data-testid={`term-${term}`}

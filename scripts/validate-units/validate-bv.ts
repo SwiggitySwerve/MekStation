@@ -9,7 +9,6 @@ import type {
 
 import { calculateUnitBV } from './validate-bv-calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';
-import { MUL_BV_OVERRIDES } from './validate-bv-mul-overrides';
 import { writeValidationReportArtifacts } from './validate-bv-reporting';
 
 interface IndexUnit {
@@ -173,7 +172,7 @@ async function main(): Promise<void> {
   const excluded: Array<{ unit: string; reason: string }> = [];
 
   // Load MegaMek BV cache: authoritative BV reference extracted from MegaMek's
-  // runtime engine. Supersedes MUL data and eliminates need for BV overrides.
+  // runtime engine. Supersedes MUL data.
   const megamekBVMap = new Map<string, number>();
   {
     const megamekCachePath = path.join(referenceDir, 'megamek-bv-cache.json');
@@ -232,11 +231,6 @@ async function main(): Promise<void> {
       `BV reference dataset is missing or empty. Expected megamek-bv-cache.json or mul-bv-cache.json under ${referenceDir}.`,
     );
     process.exit(VALIDATE_BV_EXIT_CODES.missingReferenceData);
-  }
-
-  // Legacy MUL fallback values live outside the CLI orchestrator.
-  for (const [id, bv] of Object.entries(MUL_BV_OVERRIDES)) {
-    mulBVMap.set(id, bv);
   }
 
   // Build suspect BV set: units where 3+ variants of same chassis share the same index BV value

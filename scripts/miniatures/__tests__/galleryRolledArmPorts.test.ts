@@ -125,7 +125,9 @@ itWithModels(
         expect(crosses(rack, cut(opposite))).toBe(true);
         expect(crosses(rack, cut(limb))).toBe(true);
         expect(crosses(rack, cut(fullArm))).toBe(true);
-        const arms = table.hardpoints.filter((s) => s.location === arm);
+        const arms = table.hardpoints.filter(
+          (s) => s.location === arm && !s.extraPoint,
+        );
         expect(arms).toHaveLength(2);
         const lens = arms.find((s) => s.barrelFit)!;
         const pod = arms.find((s) => s.podFace)!;

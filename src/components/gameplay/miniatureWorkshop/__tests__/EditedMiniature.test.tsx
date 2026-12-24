@@ -11,6 +11,7 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { logger } from '@/utils/logger';
 
 import type { IMiniatureSurface } from '../../miniatureAssets/format';
 import type { IMountBodyFiles } from '../../miniatureAssets/pack';
@@ -187,6 +188,39 @@ it('live-assembles custom weapons on a v2 bare body via assembleCustomMount when
     'studio',
     expect.any(AbortSignal),
   );
+});
+
+it('shows the artist print when the bare body cannot be loaded', async () => {
+  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  jest.mocked(mountBodyForBase).mockReturnValue({
+    id: 'panther-alley-cat-1-bare',
+    baseId: 'panther-alley-cat-1',
+  } as IMountBodyFiles);
+  jest.mocked(loadBodySurfaces).mockRejectedValue(Error('Unavailable body'));
+  jest.mocked(useSelectedModel).mockImplementation((asset) => ({
+    parts: asset ? [{ ...artistPart, assetId: asset.id }] : undefined,
+    loading: false,
+    failed: false,
+    retry: jest.fn(),
+  }));
+  const { container } = render(
+    <EditedMiniature
+      chassis="Panther"
+      tonnage={35}
+      configuration={MechConfiguration.BIPED}
+      angle={30}
+      loadout={loadout}
+    />,
+  );
+  await waitFor(() =>
+    expect(
+      container.querySelector(
+        'svg[data-miniature-asset="panther-alley-cat-1"]',
+      ),
+    ).toBeTruthy(),
+  );
+  expect(loadBodySurfaces).toHaveBeenCalled();
+  warn.mockRestore();
 });
 
 it('shows a clean unavailable placeholder with zero blocky procedural fallback when no artist model exists', async () => {

@@ -21,7 +21,6 @@ const browserJobs = [
   ['pr', 'e2e'],
   ['nightly', 'e2e-full-shard'],
   ['nightly', 'scenario-pack-recapture'],
-  ['nightly', 'subsystem-lanes'],
 ];
 
 test('Linux native/browser namespaces separate both OS releases and architectures', () => {
@@ -86,7 +85,7 @@ test('all Linux browser legs use supported Ubuntu 24.04', () => {
       legs++;
     }
   }
-  assert.equal(legs, 18);
+  assert.equal(legs, 12);
 });
 
 test('browser caches consume the same release-scoped namespace as native modules', () => {

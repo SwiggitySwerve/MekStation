@@ -11,6 +11,7 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { isVehicleReference } from '@/types/unit/UnitIndex';
 
 function readinessStatusVariant(
   status: IMissionReadinessUnitProjection['status'],
@@ -193,7 +194,7 @@ export function MissionReadinessPanel({
                   unitId={unit.unitId}
                   reasons={unitProjection.reasons}
                 />
-                {buildCustomizeHref ? (
+                {buildCustomizeHref && !isVehicleReference(unit.unitRef) ? (
                   // Real button affordance at AA contrast (re-audit UXF-02:
                   // the old sky-100-on-10%-tint label washed out inside the
                   // warning card) — but still visually SECONDARY to the

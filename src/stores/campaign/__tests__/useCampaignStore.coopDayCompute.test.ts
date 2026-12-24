@@ -39,6 +39,7 @@ import {
 } from '@/lib/campaign/processors';
 import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
@@ -570,6 +571,8 @@ const recordDayMs = (server: IFakeServer): number =>
 // =============================================================================
 // Tests
 // =============================================================================
+
+beforeAll(loadStarMap);
 
 describe('T6 co-op host computes the day before the host commits it', () => {
   beforeEach(resetWorld);

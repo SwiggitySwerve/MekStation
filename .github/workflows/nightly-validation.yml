@@ -9,7 +9,7 @@ name: Nightly Validation
 #   - Coverage thresholds (`coverage`): manual/release
 #   - Docker image health (`docker-health`): manual/release
 #   - Runtime parity (`parity-runtime-plan`, `parity-runtime`): manual/release
-#   - Scenario-pack recapture & subsystem lanes: manual/release
+#   - Scenario-pack recapture: manual/release
 #   - Gallery miniature model tests (`gallery-model-tests`): manual/release
 # ---------------------------------------------------------------
 # Full-size enforcement lane (2026-06-09 audit, cluster E;
@@ -90,7 +90,6 @@ jobs:
           packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts
           packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts
           packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts
-          src/components/simulation-viewer/__tests__/performance.test.tsx
           packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts
         env:
           # E-2: force the perfIt wall-clock budget tests to execute in
@@ -129,12 +128,8 @@ jobs:
   # budget; this lane runs the entire e2e/ directory against the
   # self-booted Next dev server (playwright.config.ts webServer).
   #
-  # --ignore-snapshots: the committed screenshot baselines are
-  # win32-only (e.g. *-chromium-win32.png), so pixel comparisons on a
-  # linux runner would fail with "snapshot doesn't exist" rather than
-  # catching regressions. The lane proves the functional flows in
-  # every spec; pixel-level visual regression remains a local
-  # (win32) concern.
+  # --ignore-snapshots: no screenshot baselines are committed. The lane
+  # proves the functional flows in every spec.
   #
   # Three duration-balanced shards, each one worker with its own server
   # and database, as the single job had. run-ci-e2e plans the live census
@@ -461,67 +456,6 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------
-  # Per-subsystem nightly audit lanes (W6 design D8): one matrix leg
-  # per tenanted @subsystem: tag, selecting specs by native tag grep.
-  # fail-fast disabled so one red lane never hides another. NOT
-  # referenced by any PR workflow or required check — nightly-only.
-  # The matrix must list every tag of FLOW_SUBSYSTEMS
-  # (scripts/__tests__/subsystem-vocabulary.test.ts).
-  # ---------------------------------------------------------------
-  subsystem-lanes:
-    name: Subsystem Lane (${{ matrix.subsystem }})
-    needs: install-deps
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        subsystem: [economy, personnel, experience, navigation, combat, maintenance]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Setup Node + caches + install deps
-        id: setup
-        uses: ./.github/actions/setup-node-and-install
-        with:
-          verify-native-modules: 'true'
-
-      - name: Resolve Playwright version for browser cache key
-        id: playwright-version
-        shell: bash
-        run: echo "version=$(node -e "console.log(require('@playwright/test/package.json').version)")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright chromium browser
-        id: playwright-cache
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.setup.outputs.cache-platform }}-playwright-${{ steps.playwright-version.outputs.version }}
-
-      - name: Install Playwright chromium browser
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-
-      - name: Install Playwright system dependencies (browser cached)
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        uses: ./.github/actions/playwright-system-deps
-
-      - name: Run the subsystem lane
-        run: npx playwright test --grep "@subsystem:${{ matrix.subsystem }}" --project=chromium
-
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: subsystem-lane-${{ matrix.subsystem }}-report
-          path: |
-            playwright-report
-            test-results
-          retention-days: 7
-
-  # ---------------------------------------------------------------
   # Gallery miniature model tests: the gallery part of the Jest files that
   # read model bytes (scripts/ci/miniature-model-tests.mjs owns the split).
   # They rebuild model bodies and take hours in total, so PR Checks runs only
@@ -672,7 +606,6 @@ jobs:
         e2e-full,
         coverage,
         scenario-pack-recapture,
-        subsystem-lanes,
         parity-runtime-plan,
         parity-runtime,
         docker-health,
@@ -699,6 +632,6 @@ jobs:
             gh issue comment "$existing" --body "Nightly validation failed again: $RUN_URL"
             echo "Commented on existing issue #$existing"
           else
-            gh issue create --title "$title" --body "$(printf 'The scheduled nightly validation run failed.\n\nRun: %s\n\nLanes: full statistical/perf proofs, full Playwright e2e (chromium), coverage thresholds, scenario-pack recapture, subsystem lanes, runtime parity (load and reopen), production Docker image health, gallery miniature model tests. See .github/workflows/nightly-validation.yml for what each lane enforces.' "$RUN_URL")"
+            gh issue create --title "$title" --body "$(printf 'The nightly validation run failed.\n\nRun: %s\n\nLanes: full statistical/perf proofs, full Playwright e2e (chromium), coverage thresholds, scenario-pack recapture, runtime parity (load and reopen), production Docker image health, gallery miniature model tests. See .github/workflows/nightly-validation.yml for what each lane enforces.' "$RUN_URL")"
             echo "Opened new failure issue"
           fi

@@ -6,11 +6,11 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
 
+import { COMBAT_PROOF_TEST } from '../ci/ci-changes.mjs';
 import { STATIC_CHECKS } from '../ci/static-checks.mjs';
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
 import {
   BV_PROVENANCE_FILES,
-  COMBAT_SUITE_FILES,
   JOB_ENVS,
   MODELED_ENV_VARS,
 } from '../qc/wall-clock-gate-env.mjs';
@@ -40,8 +40,6 @@ afterEach(() => {
 // (also as path.join parts) or a spawn of `npx` with `['jest', …]`.
 const JEST_LAUNCH_RE =
   /\bnpx jest\b|jest[/\\'",\s]+bin[/\\'",\s]+jest\.js|\[\s*['"]jest['"]\s*,/;
-// Starts Jest only through a module it loads (cached-tests.js).
-const JEST_LAUNCHER_FILES = new Set(['scripts/jest/seed-tests.js']);
 const RUN_FILE_RE =
   /\b(?:node|npx tsx|tsx)\s+(?:-[\w-]+(?:=\S+)?\s+)*([\w./-]+\.[cm]?[jt]sx?)\b/g;
 const NPM_RUN_RE =
@@ -56,8 +54,7 @@ function startsJest(command, scripts, readFile, seen = new Set()) {
   for (const [, file] of command.matchAll(RUN_FILE_RE)) {
     // node --test files run node:test, not Jest.
     if (/(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/.test(file)) continue;
-    if (JEST_LAUNCHER_FILES.has(file) || JEST_LAUNCH_RE.test(readFile(file)))
-      return true;
+    if (JEST_LAUNCH_RE.test(readFile(file))) return true;
   }
   for (const [, name = 'test'] of command.matchAll(NPM_RUN_RE)) {
     if (seen.has(name) || !Object.hasOwn(scripts, name)) continue;
@@ -103,8 +100,8 @@ function assertJestStepsModeled(
     'pr-checks.yml › catalog-and-model-tests › Run corpus tests': [
       JOB_ENVS.corpus,
     ],
-    'pr-checks.yml › catalog-and-model-tests › Validate Combat Suite': [
-      JOB_ENVS.combatSuite,
+    'pr-checks.yml › catalog-and-model-tests › Run full-size combat proofs': [
+      JOB_ENVS.combatProofs,
     ],
     // The model tests are ordinary unit files, run again with the model
     // pack present, so they keep the package tests' env: the PR part in PR
@@ -172,23 +169,10 @@ function assertJestStepsModeled(
     bvProvenance.split('--runTestsByPath ')[1].trim().split(/\s+/),
     BV_PROVENANCE_FILES,
   );
-  // The combat step runs Jest over exactly COMBAT_SUITE_FILES.
+  // The combat step runs exactly the file the guard and the combat gate name.
   assert.equal(
-    steps['Validate Combat Suite'].trim(),
-    'npm run validate:combat',
-  );
-  assert.equal(
-    scripts['validate:combat'],
-    'node scripts/qc/validate-combat-suite.mjs',
-  );
-  assert.match(
-    readFile('scripts/qc/validate-combat-suite.mjs'),
-    /'node_modules\/jest\/bin\/jest\.js',\s*'--runTestsByPath',\s*\.\.\.COMBAT_VALIDATION_TESTS,?\s*\]/,
-  );
-  assert.ok(
-    COMBAT_SUITE_FILES.has(
-      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
-    ),
+    steps['Run full-size combat proofs'].trim(),
+    `npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath ${COMBAT_PROOF_TEST}`,
   );
 }
 
@@ -502,30 +486,26 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     ]);
   });
 
-  it('models Unit Tests 3/4 "Validate Combat Suite", which runs its files with no perf env', () => {
+  it('models "Run full-size combat proofs", which runs its file with no perf env', () => {
     const excludeGate =
       "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);";
     const hits = wallClockHits({
       // Perf-sensitive: no unit shard or coverage job runs it, but this step does.
-      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts':
-        [
-          clocked(['expect(elapsed).toBeLessThan(5);']), // 5
-          clocked([excludeGate]), // 11
-          clocked([
-            "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
-          ]),
-        ].join(''),
-      // Closed in the unit shard and coverage, open in this step.
+      [COMBAT_PROOF_TEST]: [
+        clocked(['expect(elapsed).toBeLessThan(5);']), // 5
+        clocked([excludeGate]), // 11
+        clocked([
+          "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
+        ]),
+      ].join(''),
+      // Not that file: closed in every job that runs it.
       'packages/engine/src/utils/gameplay/__tests__/heat.test.ts': clocked([
         excludeGate,
-      ]), // 5
-      // Not on COMBAT_VALIDATION_TESTS: closed in every job that runs it.
-      'src/utils/gameplay/__tests__/heatOther.test.ts': clocked([excludeGate]),
+      ]),
     });
     assert.deepEqual(hits, [
-      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts:11',
-      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts:5',
-      'packages/engine/src/utils/gameplay/__tests__/heat.test.ts:5',
+      `${COMBAT_PROOF_TEST}:11`,
+      `${COMBAT_PROOF_TEST}:5`,
     ]);
   });
 
@@ -585,26 +565,21 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       step.env = { ...step.env, ...env };
     };
     const cases = {
-      // package.json validate:combat → validate-combat-suite.mjs → jest/bin/jest.js
-      'planted `npm run validate:combat`': plant('npm run validate:combat'),
       'planted `node node_modules/jest/bin/jest.js`': plant(
         'node node_modules/jest/bin/jest.js --ci',
       ),
       // test is `jest`.
       'planted `npm test`': plant('npm test -- --ci'),
-      'planted seed-tests.js': plant(
-        'node scripts/jest/seed-tests.js --import seed.json',
-      ),
       // test:coverage is `jest --coverage`.
       'planted `npm run test:coverage`': plant('npm run test:coverage'),
-      // verify:full → … && npm run validate:combat && …
+      // verify:full → verify → … && npm run test:stable → run-jest-lane.mjs
       'planted `npm run verify:full`': plant('npm run verify:full'),
       'planted `npx tsx` of a script that spawns Jest': plant(
         'npx tsx scripts/jest/run-jest-lane.mjs stable',
       ),
-      'Validate Combat Suite sets JEST_EXCLUDE_PERF_SENSITIVE': withEnv(
+      'the combat proofs set JEST_EXCLUDE_PERF_SENSITIVE': withEnv(
         'catalog-and-model-tests',
-        'Validate Combat Suite',
+        'Run full-size combat proofs',
         { JEST_EXCLUDE_PERF_SENSITIVE: 'true' },
       ),
       'the package tests set VIRTUALIZED_RENDER_BUDGET_MS': withEnv(
@@ -619,12 +594,12 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           'Miniature model tests',
         ).env;
       },
-      'Validate Combat Suite runs another script': (workflows) => {
+      'the combat proofs run another file': (workflows) => {
         stepOf(
           workflows,
           'catalog-and-model-tests',
-          'Validate Combat Suite',
-        ).run = 'npm run lint && npm run validate:combat';
+          'Run full-size combat proofs',
+        ).run = 'npx jest --selectProjects unit --runTestsByPath x.test.ts';
       },
     };
     const real = readWorkflows();
@@ -638,30 +613,6 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         name,
       );
     }
-    // The script must run Jest over the list the guard reads.
-    assert.throws(
-      () =>
-        assertJestStepsModeled(real, scripts, (rel) =>
-          readRepoFile(rel).replace(
-            '...COMBAT_VALIDATION_TESTS,',
-            "...COMBAT_VALIDATION_TESTS.slice(1), 'x.test.ts',",
-          ),
-        ),
-      assert.AssertionError,
-    );
-    assert.throws(
-      () =>
-        assertJestStepsModeled(
-          real,
-          {
-            ...scripts,
-            'validate:combat':
-              'node scripts/qc/validate-combat-suite.mjs && npx jest --ci',
-          },
-          readRepoFile,
-        ),
-      assert.AssertionError,
-    );
   });
 
   it('rejects legacy imports, forbidden ServiceImpl/V2 suffixes, and production test-reset hooks', () => {

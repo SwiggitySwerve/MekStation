@@ -9,6 +9,7 @@
 import {
   assetFile,
   assetPath,
+  isValidMountBodyFiles,
   mountPartFile,
   mountPartPath,
   mountPartsErrors,
@@ -47,6 +48,7 @@ export const MANIFEST_NAME = 'manifest.json';
 export { galleryBundleName, mountsBundleName, THUMBNAILS_BUNDLE };
 
 const MESHES: readonly MiniatureFile[] = ['board', 'studio'];
+const BODY_MESHES: readonly MountPartFile[] = ['board', 'studio'];
 const BODY_PART_KINDS: readonly MountPartFile[] = [
   'board',
   'studio',
@@ -109,11 +111,21 @@ function mountBodyFiles(value: unknown, where: string): IMountBodyFiles {
       `${where}.id "${id}" is not a safe body file name`,
     );
   }
-  return {
+  const body = {
     id,
     baseId: ownedId(fields, 'baseId', where),
     board: mountBodyLevel(fields.board, `${id}.board`),
     studio: mountBodyLevel(fields.studio, `${id}.studio`),
+  };
+  if (fields.points !== undefined) {
+    if (!isValidMountBodyFiles(fields))
+      throw new PackCheckError(
+        `${id} has its own connection points, so it takes no pieces`,
+      );
+    return { ...body, points: true };
+  }
+  return {
+    ...body,
     boardPieces: digestOf(
       record(fields.boardPieces, `${id}.boardPieces`),
       `${id}.boardPieces`,
@@ -273,7 +285,8 @@ const bodyMember = (
   body: IMountBodyFiles,
   kind: MountPartFile,
 ): IPackMember => {
-  const digest: IAssetDigest = body[kind];
+  const digest: IAssetDigest | undefined = body[kind];
+  if (!digest) throw new PackCheckError(`${body.id} has no ${kind}`);
   return {
     path: mountPartPath(body.id, kind).replace(/^\//, ''),
     sha256: digest.sha256,
@@ -285,7 +298,9 @@ const meshes = (model: IMiniatureAsset): IPackMember[] =>
   MESHES.map((kind) => member(model, kind));
 
 const bodyMembers = (body: IMountBodyFiles): IPackMember[] =>
-  BODY_PART_KINDS.map((kind) => bodyMember(body, kind));
+  (body.points ? BODY_MESHES : BODY_PART_KINDS).map((kind) =>
+    bodyMember(body, kind),
+  );
 
 /** Every model both manifests describe, gallery first. */
 export const allAssets = (manifests: IPackManifests): IMiniatureAsset[] => [
@@ -299,9 +314,16 @@ export const namedPaths = (manifests: IPackManifests): Set<string> =>
     expectedBundles(manifests).flatMap((b) => b.files.map((f) => f.path)),
   );
 
-/** Distinct mount base ids in manifest order. */
+/** Gallery bodies carry their own points and stand without any mount. */
+const galleryBodies = ({ mountBodies }: IPackManifests) =>
+  mountBodies.filter((body) => body.points);
+
+/** Distinct mount base ids in manifest order: mounts, then gallery bodies. */
 export const mountBases = (manifests: IPackManifests): string[] => [
-  ...new Set(manifests.mounts.map((m) => m.mountTrial.baseId)),
+  ...new Set([
+    ...manifests.mounts.map((m) => m.mountTrial.baseId),
+    ...galleryBodies(manifests).map((body) => body.baseId),
+  ]),
 ];
 
 /** Every bundle of the pack, in contract order: gallery, mounts, thumbnails. */
@@ -332,6 +354,8 @@ export function expectedBundles(manifests: IPackManifests): IExpectedBundle[] {
         files.push(...meshes(m));
       }
     }
+    for (const body of galleryBodies(manifests))
+      if (body.baseId === baseId) files.push(...bodyMembers(body));
     return {
       name: mountsBundleName(baseId),
       kind: BundleKind.Mounts,

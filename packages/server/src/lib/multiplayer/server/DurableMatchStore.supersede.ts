@@ -31,14 +31,20 @@ import {
   needsCommandReceiptMigration,
   RECEIPTS_SUPERSEDED_TABLE,
 } from './DurableMatchStore.commandReceipts';
+import {
+  ENTRY_PROOF_COLUMNS,
+  cutMatchRecord,
+} from './DurableMatchStore.record';
 
 export { RECEIPTS_SUPERSEDED_TABLE };
 
 /**
  * The match database's version, stamped on every open. A schema change that an
  * older build must not open raises it; such a build then refuses the file.
+ * 2: entries are signed. A version 1 build would add unsigned entries to a
+ * signed match.
  */
-export const MATCH_STORE_SUPERSESSION_USER_VERSION = 1;
+export const MATCH_STORE_USER_VERSION = 2;
 
 /** Payload and delivery metadata shared by the live and archived outcome. */
 export const COMBAT_OUTCOME_COLUMNS = `
@@ -123,7 +129,7 @@ export function matchStoreNeedsSupersessionMigrate(
 }
 
 function stampSupersessionUserVersion(db: Database.Database): void {
-  db.pragma(`user_version = ${MATCH_STORE_SUPERSESSION_USER_VERSION}`);
+  db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
 }
 
 export function migrateMatchStoreSupersession(db: Database.Database): void {
@@ -203,8 +209,9 @@ export function supersedeMatchStoreFrom(
 
     db.prepare(
       `INSERT INTO ${EVENTS_SUPERSEDED_TABLE}
-         (match_id, sequence, event_json, superseded_at)
-       SELECT match_id, sequence, event_json, ?
+         (match_id, sequence, event_json, superseded_at,
+          ${ENTRY_PROOF_COLUMNS})
+       SELECT match_id, sequence, event_json, ?, ${ENTRY_PROOF_COLUMNS}
          FROM mp_match_events
         WHERE match_id = ? AND sequence >= ?`,
     ).run(at, matchId, fromSequence);
@@ -212,6 +219,7 @@ export function supersedeMatchStoreFrom(
       `DELETE FROM mp_match_events
         WHERE match_id = ? AND sequence >= ?`,
     ).run(matchId, fromSequence);
+    cutMatchRecord(db, matchId, fromSequence);
 
     db.prepare(
       `INSERT INTO ${OUTBOX_SUPERSEDED_TABLE}

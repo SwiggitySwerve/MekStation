@@ -3,12 +3,7 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import {
-  findSystemById,
-  loadInnerSphereSeed,
-  resolveSystemId,
-} from './loadInnerSphereSeed';
-import { distanceBetweenSystems } from './starmapTravelRoute';
+import { starMap } from './starMap';
 import {
   DEFAULT_STARMAP_TRAVEL_RULES,
   type IStarmapTravelRules,
@@ -21,73 +16,61 @@ export interface IStarmapSystemLens {
   readonly systemId: string;
   readonly systemName: string;
   readonly faction: string;
-  readonly directDistanceLy: number;
-  readonly jumpsRequired: number;
-  readonly inSingleJumpRange: boolean;
+  /** Undefined when no JumpShip can get there. */
+  readonly jumpsRequired?: number;
   readonly withinTravelOrderRange: boolean;
   readonly contractCount: number;
   readonly nearestDeadlineDate?: string;
   readonly marketQuality: StarmapMarketQuality;
-  readonly supplyQuality: StarmapMarketQuality;
   readonly riskLevel: StarmapRiskLevel;
-  readonly badges: readonly string[];
 }
 
-export function buildStarmapSystemLenses(
-  campaign: ICampaign,
-  systems: readonly IStarSystem[] = loadInnerSphereSeed().systems,
-  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
-): readonly IStarmapSystemLens[] {
-  const current = findSystemById(campaign.currentSystemId ?? 'terra');
-  if (!current) return [];
+/** MegaMek's codes for the faction names campaigns and contracts use. */
+const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
+  davion: ['FS', 'FC'],
+  steiner: ['LA', 'FC'],
+  lyran: ['LA', 'FC'],
+  liao: ['CC'],
+  marik: ['FWL'],
+  kurita: ['DC'],
+  comstar: ['CS'],
+};
 
-  return systems.map((system) => {
-    const directDistanceLy =
-      system.id === current.id ? 0 : distanceBetweenSystems(current, system);
-    const jumpsRequired =
-      directDistanceLy === 0
-        ? 0
-        : Math.max(1, Math.ceil(directDistanceLy / rules.maxJumpDistanceLy));
-    const contracts = Array.from(campaign.missions.values()).filter(
-      (mission) =>
-        resolveSystemId(mission.systemId) === system.id &&
-        !isTerminalMissionStatus(mission.status),
-    );
-    const nearestDeadlineDate = contracts
+/** What one system means to the company. Needs the star map (loadStarMap). */
+export function buildStarmapSystemLens(
+  campaign: ICampaign,
+  systemId: string,
+  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
+): IStarmapSystemLens | undefined {
+  const map = starMap();
+  const system = map.findSystem(systemId, campaign.currentDate);
+  if (!system) return undefined;
+  const jumpsRequired = map.jumpsBetween(
+    campaign.currentSystemId ?? 'terra',
+    systemId,
+    rules.maxJumpDistanceLy,
+  );
+  const contracts = Array.from(campaign.missions.values()).filter(
+    (mission) =>
+      map.resolveId(mission.systemId) === systemId &&
+      !isTerminalMissionStatus(mission.status),
+  );
+  return {
+    systemId,
+    systemName: system.name,
+    faction: system.faction,
+    jumpsRequired,
+    withinTravelOrderRange:
+      jumpsRequired !== undefined &&
+      jumpsRequired <= rules.maxJumpsPerTravelOrder,
+    contractCount: contracts.length,
+    nearestDeadlineDate: contracts
       .map((mission) => mission.endDate)
       .filter((date): date is string => typeof date === 'string')
-      .sort()[0];
-    const marketQuality = marketQualityFor(system);
-    const riskLevel = riskLevelFor(campaign, system, contracts.length);
-    const badges = [
-      jumpsRequired === 1 ? '1 jump' : `${jumpsRequired} jumps`,
-      contracts.length > 0
-        ? `${contracts.length} contract${contracts.length === 1 ? '' : 's'}`
-        : null,
-      nearestDeadlineDate ? 'deadline' : null,
-      riskLevel === 'high'
-        ? 'high risk'
-        : riskLevel === 'medium'
-          ? 'medium risk'
-          : null,
-    ].filter((badge): badge is string => Boolean(badge));
-
-    return {
-      systemId: system.id,
-      systemName: system.name,
-      faction: system.faction,
-      directDistanceLy,
-      jumpsRequired,
-      inSingleJumpRange: directDistanceLy <= rules.maxJumpDistanceLy,
-      withinTravelOrderRange: jumpsRequired <= rules.maxJumpsPerTravelOrder,
-      contractCount: contracts.length,
-      nearestDeadlineDate,
-      marketQuality,
-      supplyQuality: marketQuality,
-      riskLevel,
-      badges,
-    };
-  });
+      .sort()[0],
+    marketQuality: marketQualityFor(system),
+    riskLevel: riskLevelFor(campaign, system, contracts.length),
+  };
 }
 
 function marketQualityFor(system: IStarSystem): StarmapMarketQuality {
@@ -103,11 +86,11 @@ function riskLevelFor(
   contractCount: number,
 ): StarmapRiskLevel {
   if (contractCount > 0) return 'high';
-  if (
-    system.faction.toLowerCase() === campaign.factionId.toLowerCase() ||
-    system.faction === 'ComStar'
-  ) {
+  const own = FACTION_CODES[campaign.factionId.toLowerCase()] ?? [];
+  if (system.factionCodes.some((code) => own.includes(code) || code === 'CS')) {
     return 'low';
   }
-  return system.faction === 'Independent' ? 'medium' : 'high';
+  return system.isAbandoned || system.factionCodes.includes('IND')
+    ? 'medium'
+    : 'high';
 }

@@ -2,6 +2,7 @@
 import React, { useMemo } from 'react';
 
 import { availableModels, stockModel, modelCredit } from './catalog';
+import { liveStockBody } from './liveBody';
 import { ModelThumbnail } from './ModelThumbnail';
 import {
   effectiveChoices,
@@ -58,7 +59,12 @@ export function AppearanceSelect({
               {'Automatic · Fitted weapons (' + mount.name + ')'}
             </option>
           ) : (
-            <option value="">Automatic · {preferred?.name}</option>
+            <option value="">
+              {'Automatic · ' +
+                (liveStockBody(designId, undefined, tonnage)
+                  ? 'Stock Weapons'
+                  : preferred?.name)}
+            </option>
           )}
           {models.map((m) => (
             <option key={m.id} value={m.id}>

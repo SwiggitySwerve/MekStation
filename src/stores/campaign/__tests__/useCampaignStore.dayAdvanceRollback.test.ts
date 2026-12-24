@@ -33,6 +33,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
@@ -392,6 +393,8 @@ function observe(world: IWorld) {
 // =============================================================================
 // R5: the saved day is what it was before rollback existed
 // =============================================================================
+
+beforeAll(loadStarMap);
 
 describe('K13 saved day (success path unchanged)', () => {
   beforeEach(resetWorld);

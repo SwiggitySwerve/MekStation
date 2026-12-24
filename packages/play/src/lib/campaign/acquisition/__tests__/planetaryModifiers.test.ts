@@ -1,5 +1,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 
 import {
@@ -39,10 +40,13 @@ describe('getPlanetaryModifiers', () => {
 });
 
 describe('acquisitionModifiers', () => {
+  beforeAll(loadStarMap);
+
   const at = (
     currentSystemId: string | undefined,
     options: Partial<ICampaign['options']> = {},
   ) => ({
+    currentDate: new Date('3025-01-01T00:00:00.000Z'),
     currentSystemId,
     options: {
       ...createDefaultCampaignOptions(),
@@ -73,8 +77,8 @@ describe('acquisitionModifiers', () => {
 
   it('is nothing until the campaign turns it on', () => {
     const { planetAffectsParts: _, ...older } = createDefaultCampaignOptions();
-    expect(acquisitionModifiers({ options: older }, 'medium-laser')).toEqual(
-      [],
-    );
+    expect(
+      acquisitionModifiers({ ...at('terra'), options: older }, 'medium-laser'),
+    ).toEqual([]);
   });
 });

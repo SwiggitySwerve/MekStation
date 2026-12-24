@@ -1,3 +1,4 @@
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   disableDiagnosticCapture,
   enableDiagnosticCapture,
@@ -5,6 +6,8 @@ import {
 } from '@/utils/logger';
 
 import { createCampaignStore } from '../useCampaignStore';
+
+beforeAll(loadStarMap);
 
 describe('useCampaignStore.travelToSystem', () => {
   beforeEach(() => {

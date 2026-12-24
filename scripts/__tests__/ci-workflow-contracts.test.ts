@@ -125,7 +125,7 @@ describe('required CI jobs and checks', () => {
     fs.rmSync(tempDir, { force: true, recursive: true });
   });
 
-  it('validates the current PR workflow, branch protection, and package wiring', () => {
+  it('validates the current PR workflow, required check, and package wiring', () => {
     const result = runValidator();
 
     expect(result.status).toBe(0);
@@ -152,33 +152,30 @@ describe('required CI jobs and checks', () => {
     );
   });
 
-  it('rejects branch protection that drops the required aggregator context', () => {
-    const branchProtection = fs
+  it('rejects an aggregator job that no longer reports the required check', () => {
+    const workflow = fs
       .readFileSync(
-        path.join(repoRoot, '.github', 'scripts', 'setup-branch-protection.sh'),
+        path.join(repoRoot, '.github', 'workflows', 'pr-checks.yml'),
         'utf-8',
       )
-      .replace('"Lint and Test"', '"Lint and Docs"');
-    const branchProtectionPath = path.join(
-      tempDir,
-      'setup-branch-protection.sh',
-    );
-    writeText(branchProtectionPath, branchProtection);
+      .replace(/^( {4}name: .*)'Lint and Test'/m, "$1'Lint and Docs'");
+    const workflowPath = path.join(tempDir, 'pr-checks.yml');
+    writeText(workflowPath, workflow);
 
     const result = runValidator(['--json'], {
-      MEKSTATION_BRANCH_PROTECTION_PATH: branchProtectionPath,
+      MEKSTATION_PR_WORKFLOW_PATH: workflowPath,
     });
 
     expect(result.status).toBe(1);
     const manifest = JSON.parse(result.stdout) as {
       errors: Array<{ code: string; context?: string }>;
     };
-    expect(manifest.errors).toContainEqual(
+    expect(manifest.errors).toEqual([
       expect.objectContaining({
-        code: 'branch-protection-context-missing',
+        code: 'protected-context-missing',
         context: 'Lint and Test',
       }),
-    );
+    ]);
   });
 
   it('rejects package wiring that omits the CI workflow check from verify:qc', () => {
