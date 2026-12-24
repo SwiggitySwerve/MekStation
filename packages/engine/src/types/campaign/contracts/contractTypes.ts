@@ -2,7 +2,7 @@
  * Against the Bot (AtB) Contract Types and Definitions
  *
  * Defines 19 contract types organized into 4 groups (Garrison, Raid, Guerrilla, Special),
- * with operational tempo ranges, negotiation clause types, and clause levels.
+ * with operational tempo ranges.
  *
  * Based on MekHQ's AtB contract system.
  *
@@ -330,168 +330,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
 };
 
 // =============================================================================
-// Contract Clause Type Enum
-// =============================================================================
-
-/**
- * Types of negotiation clauses for contracts.
- *
- * Each clause type has 4 levels (0-3) representing increasing commitment
- * or benefit to the player unit.
- *
- * @example
- * const clauseType: ContractClauseType = ContractClauseType.COMMAND;
- */
-export enum ContractClauseType {
-  /** Command authority and tactical autonomy */
-  COMMAND = 'command',
-
-  /** Salvage rights and equipment recovery */
-  SALVAGE = 'salvage',
-
-  /** Support and logistics provided by employer */
-  SUPPORT = 'support',
-
-  /** Transport and deployment logistics */
-  TRANSPORT = 'transport',
-}
-
-// =============================================================================
-// Contract Clause Interface
-// =============================================================================
-
-/**
- * A negotiation clause for a contract.
- *
- * Clauses define specific terms and conditions of the contract.
- *
- * @example
- * const clause: IContractClause = {
- *   type: ContractClauseType.COMMAND,
- *   level: 2,
- * };
- */
-export interface IContractClause {
-  /** Type of clause */
-  readonly type: ContractClauseType;
-
-  /** Level of the clause (0-3) */
-  readonly level: 0 | 1 | 2 | 3;
-}
-
-// =============================================================================
-// Clause Level Definitions
-// =============================================================================
-
-/**
- * Definition of a clause level.
- *
- * @example
- * const level = CLAUSE_LEVELS[ContractClauseType.COMMAND][2];
- * logger.debug(level.name); // 'Liaison'
- */
-export interface IClauseLevelDefinition {
-  /** Display name of the level */
-  readonly name: string;
-
-  /** Description of what this level provides */
-  readonly description: string;
-}
-
-/**
- * Definitions for all clause levels by type.
- *
- * Each clause type has 4 levels (0-3) with increasing benefits/commitment.
- *
- * @example
- * const commandLevels = CLAUSE_LEVELS[ContractClauseType.COMMAND];
- * logger.debug(commandLevels[0].name); // 'Integrated'
- */
-export const CLAUSE_LEVELS: Record<
-  ContractClauseType,
-  Record<0 | 1 | 2 | 3, IClauseLevelDefinition>
-> = {
-  [ContractClauseType.COMMAND]: {
-    0: {
-      name: 'Integrated',
-      description: 'Unit is fully integrated into employer command structure',
-    },
-    1: {
-      name: 'House',
-      description:
-        'Employer provides strategic direction, unit handles tactics',
-    },
-    2: {
-      name: 'Liaison',
-      description: 'Liaison officer coordinates with employer',
-    },
-    3: {
-      name: 'Independent',
-      description: 'Unit has full tactical autonomy',
-    },
-  },
-
-  [ContractClauseType.SALVAGE]: {
-    0: {
-      name: 'None',
-      description: 'No salvage rights (employer keeps all)',
-    },
-    1: {
-      name: 'Exchange',
-      description: 'Unit can exchange salvage for cash at a percentage',
-    },
-    2: {
-      name: 'Employer',
-      description: 'Employer provides salvage from their stores',
-    },
-    3: {
-      name: 'Integrated',
-      description: 'Unit keeps a percentage of salvage directly',
-    },
-  },
-
-  [ContractClauseType.SUPPORT]: {
-    0: {
-      name: 'None',
-      description: 'No support provided by employer',
-    },
-    1: {
-      name: 'Supplies Only',
-      description: 'Employer provides ammunition and supplies',
-    },
-    2: {
-      name: 'Partial',
-      description: 'Employer provides supplies and repair facilities',
-    },
-    3: {
-      name: 'Full',
-      description: 'Employer provides full logistics and medical support',
-    },
-  },
-
-  [ContractClauseType.TRANSPORT]: {
-    0: {
-      name: 'None',
-      description: 'Unit provides own transport',
-    },
-    1: {
-      name: 'Limited',
-      description: 'Employer provides limited transport for personnel',
-    },
-    2: {
-      name: 'Partial',
-      description:
-        'Employer provides transport for personnel and light equipment',
-    },
-    3: {
-      name: 'Full',
-      description:
-        'Employer provides full transport for all personnel and equipment',
-    },
-  },
-};
-
-// =============================================================================
 // Type Guards
 // =============================================================================
 
@@ -508,25 +346,6 @@ export const CLAUSE_LEVELS: Record<
  */
 export function isAtBContractType(value: unknown): value is AtBContractType {
   return Object.values(AtBContractType).includes(value as AtBContractType);
-}
-
-/**
- * Type guard to check if a value is a ContractClauseType.
- *
- * @param value - The value to check
- * @returns true if the value is a valid ContractClauseType
- *
- * @example
- * if (isContractClauseType(value)) {
- *   // value is ContractClauseType
- * }
- */
-export function isContractClauseType(
-  value: unknown,
-): value is ContractClauseType {
-  return Object.values(ContractClauseType).includes(
-    value as ContractClauseType,
-  );
 }
 
 // =============================================================================

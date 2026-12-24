@@ -37,7 +37,10 @@ export interface IStarmapTravelPreview {
   readonly elapsedDays: number;
   readonly departureDate: string;
   readonly arrivalDate: string;
+  /** What the company pays; an employer's share is already taken off. */
   readonly travelFees: Money;
+  /** The share of the journey an employer there pays, 0 to 1. */
+  readonly employerShare?: number;
   readonly dailyCosts: Money;
   readonly projectedFunds: Money;
   readonly deadlineWarnings: readonly IStarmapDeadlineWarning[];

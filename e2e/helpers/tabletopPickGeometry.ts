@@ -6,8 +6,6 @@
  * owners come from `document.elementFromPoint` or real click targets. None of
  * the app's projection helpers are re-implemented, so a projection bug shows
  * up as a mismatch instead of being copied into the expectation.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { expect, type Page } from '@playwright/test';
 

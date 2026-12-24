@@ -1,8 +1,6 @@
 /**
  * Tag sizing for the tabletop layout: plate metrics, the fallback silhouette,
  * zoom thresholds, plate width (measured or estimated) and chip size.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   ILabelModelBounds,

@@ -6,8 +6,8 @@ import { runInNewContext } from 'node:vm';
 import type { IGalleryJob } from '../gallery/inputs';
 
 import { measureGallery } from '../gallery/batch';
-import { MARAUDER_STOCK_IDS } from '../gallery/marauderHardware';
 import { prepareBody } from '../gallery/prepare';
+import { WARHAMMER_STOCK_IDS } from '../gallery/warhammerHardware';
 
 jest.mock('../gallery/prepare', () => ({ prepareBody: jest.fn() }));
 jest.mock('node:worker_threads', () => ({
@@ -145,13 +145,13 @@ describe('gallery measurement queue', () => {
     expect(receive).not.toHaveBeenCalledWith(0, reported);
   });
   it('replays missing stock adjustments on the measured carrier', async () => {
-    const input = inventory('marauder-mad-3r', 'b');
+    const input = inventory('warhammer-whm-6r', 'b');
     const job = input.jobs[0];
     input.jobs[0] = {
       ...job,
       body: {
         ...job.body,
-        variantIds: ['marauder-mad-3r', MARAUDER_STOCK_IDS[0]],
+        variantIds: ['warhammer-whm-6r', WARHAMMER_STOCK_IDS[0]],
       },
     };
     const canonical = { record: { variants: [{}, { stockAdjustment: {} }] } };
@@ -165,7 +165,7 @@ describe('gallery measurement queue', () => {
     const reply = { record: { variants: [{}, {}] } };
     pool[0].emit('message', reply);
     pool[1].emit('message', { record: { variants: [] } });
-    await expect(done).rejects.toThrow(/stock adjustment on marauder-mad-3r/);
+    await expect(done).rejects.toThrow(/stock adjustment on warhammer-whm-6r/);
     expect(prepareBody).toHaveBeenCalledTimes(1);
     expect(receive).not.toHaveBeenCalledWith(0, reply);
   });

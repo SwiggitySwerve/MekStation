@@ -2,8 +2,6 @@
  * Token display boundary on the tabletop board: placement on raised tiles,
  * a moving-heading arrow for visible units, and fog redaction of contacts
  * the viewer cannot see.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import type { IHexCoordinate, MovementAnimationMode } from '@/types/gameplay';

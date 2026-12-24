@@ -44,6 +44,7 @@ import {
   purchaseUnit,
   RandomFn,
 } from '../unitMarket';
+import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
 
 // =============================================================================
 // Test Fixtures
@@ -344,6 +345,38 @@ describe('Unit Market', () => {
   // generateUnitOffers
   // ===========================================================================
   describe('generateUnitOffers', () => {
+    const offered = (date: string, campaignType: CampaignType) => {
+      const campaign = { ...createTestCampaign(date), campaignType };
+      const ids = new Set(
+        Array.from({ length: 60 }, (_, seed) =>
+          generateUnitOffers(campaign, createSeededRandom(seed + 1)),
+        )
+          .flat()
+          .map(({ unitId }) => unitId),
+      );
+      return UNIT_MARKET_DESIGNS.filter(({ id }) => ids.has(id));
+    };
+
+    it('offers later designs once they are built, and older ones still', () => {
+      const { MERCENARY } = CampaignType;
+      const early = offered('3025-06-15T00:00:00Z', MERCENARY);
+      expect(early.every(({ year }) => year <= 3025)).toBe(true);
+      const late = offered('3065-06-15T00:00:00Z', MERCENARY);
+      expect(late.some(({ year }) => year > 3050)).toBe(true);
+      expect(late.some(({ year }) => year < 3025)).toBe(true);
+      expect(late.every(({ year }) => year <= 3065)).toBe(true);
+    });
+
+    it('offers Clan designs to a Clan company and to nobody else', () => {
+      const date = '3052-06-15T00:00:00Z';
+      const clan = offered(date, CampaignType.CLAN);
+      expect(clan.length).toBeGreaterThan(5);
+      expect(clan.every((design) => design.clan)).toBe(true);
+      expect(
+        offered(date, CampaignType.MERCENARY).some((design) => design.clan),
+      ).toBe(false);
+    });
+
     it('should produce an array of IUnitMarketOffer objects', () => {
       const campaign = createTestCampaign();
       const offers = generateUnitOffers(campaign, createSeededRandom(42));

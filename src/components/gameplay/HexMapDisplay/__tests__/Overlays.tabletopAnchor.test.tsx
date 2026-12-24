@@ -2,8 +2,6 @@
  * Tabletop anchoring for the per-hex map overlays (movement cost, cover,
  * LOS line, sensor rings, objective markers): lifted centres from the
  * projection owner, upright text, unchanged legacy output and names.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -104,7 +102,6 @@ describe('per-hex overlays in tabletop mode', () => {
     expect(group.querySelector('path')).toHaveAttribute('fill', 'none');
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it.each([0, 1, 2, 3, 4, 5] as const)(
     'traces the three complete lower edges after tabletop rotation %i',
     (step) => {

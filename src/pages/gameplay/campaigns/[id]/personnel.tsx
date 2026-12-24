@@ -22,6 +22,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
+import { CapturedPeopleCard } from '@/components/campaign/personnel/CapturedPeopleCard';
 import { PersonnelSidePanel } from '@/components/campaign/personnel/PersonnelSidePanel';
 import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker';
@@ -236,6 +237,7 @@ export default function PersonnelPage(): React.ReactElement {
       {intent === 'assign-pilot' && typeof intentUnitId === 'string' && (
         <UnitPilotPicker unitId={intentUnitId} />
       )}
+      <CapturedPeopleCard campaign={campaign} />
       <PrisonersCard campaign={campaign} />
       {pilots.length === 0 ? (
         <EmptyState

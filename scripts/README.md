@@ -6,18 +6,18 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 
 ## Units and equipment
 
-| Folder               | What it does                                                                                                | Commands                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `unit-conversion/`   | Turns MegaMek unit files into the catalog in `public/data/units`                                            | `units:convert`, `units:validate`                               |
-| `unit-sources/`      | Records where each unit came from                                                                           | `units:provenance`, `units:inventory`, `units:reference-policy` |
-| `equipment-catalog/` | Builds the equipment files from MegaMek and checks them against it                                          | `node scripts/equipment-catalog/generate.mjs`                   |
-| `schema/`            | Generates the types in `packages/engine/src/types/contracts/generated` and the unit examples in `docs/data` | `schema:gen`, `schema:gen-check`                                |
-| `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                                  | `fetch:assets`, `validate:assets`, `audit:megamek-boards`       |
-| `validate-units/`    | Compares Battle Value and unit data with MegaMek's published numbers                                        | `validate:bv`, `validate:parity`                                |
-| `unit-parity/`       | Compares our construction and Battle Value with MegaMek's, unit by unit                                     | [`unit-bv-parity.md`](./unit-parity/unit-bv-parity.md)          |
-| `runtime-parity/`    | The same comparison on the units the app has loaded, saved and opened again                                 | [`shared/README.md`](./runtime-parity/shared/README.md)         |
-| `java-reference/`    | Exports the reference numbers from MegaMek itself; needs Java                                               | [`README.md`](./java-reference/README.md)                       |
-| `data-migration/`    | `megamek-bv-cache.json`, MegaMek's Battle Values. The app reads it from this path                           |                                                                 |
+| Folder               | What it does                                                                                          | Commands                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `unit-conversion/`   | Turns MegaMek unit files into the catalog in `public/data/units`                                      | `units:convert`, `units:validate`                               |
+| `unit-sources/`      | Records where each unit came from                                                                     | `units:provenance`, `units:inventory`, `units:reference-policy` |
+| `equipment-catalog/` | Builds the equipment files from MegaMek and checks them against it                                    | `node scripts/equipment-catalog/generate.mjs`                   |
+| `schema/`            | Generates the types in `packages/engine/src/types/contracts/generated`; prints example unit documents | `schema:gen`, `schema:gen-check`                                |
+| `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                            | `fetch:assets`, `validate:assets`, `audit:megamek-boards`       |
+| `validate-units/`    | Compares Battle Value and unit data with MegaMek's published numbers                                  | `validate:bv`, `validate:parity`                                |
+| `unit-parity/`       | Compares our construction and Battle Value with MegaMek's, unit by unit                               | [`unit-bv-parity.md`](./unit-parity/unit-bv-parity.md)          |
+| `runtime-parity/`    | The same comparison on the units the app has loaded, saved and opened again                           | [`shared/README.md`](./runtime-parity/shared/README.md)         |
+| `java-reference/`    | Exports the reference numbers from MegaMek itself; needs Java                                         | [`README.md`](./java-reference/README.md)                       |
+| `data-migration/`    | `megamek-bv-cache.json`, MegaMek's Battle Values, which `validate:bv` compares against                |                                                                 |
 
 ## Battles and campaigns
 

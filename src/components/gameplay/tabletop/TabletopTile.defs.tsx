@@ -3,8 +3,6 @@
  * seeded texture patterns. Every tile draws around its own local origin,
  * so a single clip and one pattern set serve the whole board and each
  * tile adds only references, never its own defs.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

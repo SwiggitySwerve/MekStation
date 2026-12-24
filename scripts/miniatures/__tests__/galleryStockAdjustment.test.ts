@@ -35,7 +35,7 @@ for (const [reference, targets, plain] of [
     [],
     ['atlas-as7-k', 'atlas-as7-k2', 'atlas-as7-s3', 'atlas-as8-d'],
   ],
-  ['marauder-mad-3r', ['marauder-mad-9m', 'marauder-mad-9m2'], []],
+  ['marauder-mad-3r', [], ['marauder-mad-9m', 'marauder-mad-9m2']],
   [
     'warhammer-whm-6r',
     [
@@ -108,7 +108,7 @@ for (const [reference, targets, plain] of [
         ).toBe(false);
         // A hand fit answers for its own seat and the gun on it, and for no
         // other gun.
-        const hand = reference === 'marauder-mad-3r' ? 'lt-front' : 'rt-front';
+        const hand = 'rt-front';
         const gun = placedGuns(row.weapons, row.studio)[
           proof.studio.hardpointIds.indexOf(hand)
         ].instanceId;

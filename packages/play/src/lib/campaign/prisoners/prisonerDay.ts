@@ -9,11 +9,8 @@ import type {
 } from '@/types/campaign/events/randomEventTypes';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
-import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
-import { MissionStatus } from '@/types/campaign/enums';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { MORALE_DEFAULT } from '@/types/campaign/Prestige';
 
@@ -22,22 +19,14 @@ import { evaluateMoraleTransition } from '../prestige/moraleStateMachine';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import {
   contractEndRansomOffer,
+  hasActiveContract,
+  isMonthlyOfferMade,
   monthlyRansomOffer,
   withoutPrisoners,
 } from './ransom';
 
-/** A monthly offer needs this on 2d6 (PrisonerEventManager.java:74,654-661). */
-const RANSOM_TARGET = 10;
 /** One contract end in 20 brings no offer (PrisonerMissionEndEvent.java:74,150-151). */
 const NO_END_OFFER_CHANCE = 20;
-
-const hasActiveContract = (campaign: ICampaign): boolean =>
-  Array.from(campaign.missions.values()).some(
-    (mission) =>
-      isContract(mission) &&
-      mission.status === MissionStatus.ACTIVE &&
-      !isContractInert(mission),
-  );
 
 /** On the 1st an offer from an earlier day lapses. */
 function lapseOffer(campaign: ICampaign, date: string): ICampaign {
@@ -53,13 +42,12 @@ function monthlyOffer(
   date: string,
   random: RandomFn,
 ): ICampaign {
-  const die = () => Math.floor(random() * 6) + 1;
   if (
     !date.endsWith('-01') ||
     campaign.prisonerRansomOffer ||
     !campaign.prisoners?.length ||
     !hasActiveContract(campaign) ||
-    die() + die() < RANSOM_TARGET
+    !isMonthlyOfferMade(random)
   )
     return campaign;
   return {

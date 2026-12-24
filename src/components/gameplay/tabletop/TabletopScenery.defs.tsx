@@ -3,8 +3,6 @@
  * gradients and screen-upright faceted trees and stones. Round props look
  * the same from every heading and the light is fixed to the screen, so one
  * symbol per variant serves every camera turn; each hex adds only `<use>`.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

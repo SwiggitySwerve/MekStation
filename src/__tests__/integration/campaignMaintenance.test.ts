@@ -18,6 +18,7 @@ import {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
@@ -60,7 +61,10 @@ const advance = async (days: number): Promise<void> => {
 const units = (count: number) =>
   Array.from({ length: count }, (_, i) => `unit-${i + 1}`);
 const pilots = (
-  ...entries: Pick<ICampaignRosterEntry, 'status' | 'primaryRole'>[]
+  ...entries: Pick<
+    ICampaignRosterEntry,
+    'status' | 'primaryRole' | 'experienceLevel'
+  >[]
 ) =>
   createMaintenanceProcessor({
     roster: {
@@ -227,6 +231,115 @@ describe('regular maintenance', () => {
     seed({}, units(3), { repairQueue: [ticket] } as Partial<ICampaign>);
     await advance(1);
     expect(live().repairQueue?.[0].remainingHours).toBe(15);
+  });
+
+  it('uses the skill of the technicians, the best of them first', () => {
+    const tech = (experienceLevel?: MarketExperienceLevel) => ({
+      status: CampaignPilotStatus.Active,
+      primaryRole: CampaignPersonnelRole.MEK_TECH,
+      experienceLevel,
+    });
+    seed({}, units(17));
+    const targets = (...hired: ReturnType<typeof tech>[]) => {
+      const { unitMaintenance } = pilots(...hired).process(
+        live(),
+        DAY,
+      ).campaign;
+      return units(17).map(
+        (id) => unitMaintenance![id].lastCheck!.targetNumber,
+      );
+    };
+    const { GREEN, REGULAR, VETERAN, ELITE } = MarketExperienceLevel;
+    // Two dice against 9 minus the level, one easier for every check.
+    expect(targets(tech(GREEN), tech(ELITE))).toEqual([
+      ...Array<number>(8).fill(3),
+      ...Array<number>(8).fill(7),
+      6,
+    ]);
+    expect(targets(tech(REGULAR))[0]).toBe(5);
+    expect(targets(tech(VETERAN))[0]).toBe(4);
+    // Someone hired before staff had levels works as they did.
+    expect(targets(tech())[0]).toBe(6);
+  });
+
+  it('damages a badly kept unit, and orders the repair', async () => {
+    seed({ payForMaintenance: true }, ['unit-1'], {
+      finances: { transactions: [], balance: new Money(-1_000_000) },
+      unitMaintenance: { 'unit-1': { quality: PartQuality.A, cycleDays: 0 } },
+      unitMaxStates: {
+        'unit-1': {
+          unitId: 'unit-1',
+          maxArmorPerLocation: { left_arm: 10 },
+          maxStructurePerLocation: { left_arm: 5 },
+          maxAmmoPerBin: {},
+        },
+      },
+    });
+    let hurt: ICampaign | undefined;
+    for (let day = 0; day < 20 && !hurt; day++) {
+      await advance(1);
+      if (live().unitCombatStates['unit-1']) hurt = live();
+    }
+    const state = hurt!.unitCombatStates['unit-1'];
+    const { damage, roll, targetNumber } =
+      hurt!.unitMaintenance!['unit-1'].lastCheck!;
+    expect(roll).toBeLessThan(targetNumber - 1);
+    const lost =
+      10 +
+      5 -
+      state.currentArmorPerLocation.left_arm -
+      state.currentStructurePerLocation.left_arm;
+    expect(lost).toBeGreaterThan(0);
+    expect(damage).toMatchObject({ location: 'left_arm', points: lost });
+    expect(state.combatReady).toBe(true);
+    expect(hurt!.repairQueue).toEqual([
+      expect.objectContaining({
+        unitId: 'unit-1',
+        location: 'left_arm',
+        kind: damage!.kind,
+        pointsToRestore: lost,
+        source: 'maintenance',
+        matchId: null,
+      }),
+    ]);
+    expect(
+      campaignStore()
+        .getState()
+        .activityLog.some(
+          ({ campaignId, message }) =>
+            campaignId === live().id && /damaged/.test(message),
+        ),
+    ).toBe(true);
+  });
+
+  it('never destroys a location, and repeats no damage for the same day', () => {
+    const limits = {
+      unitId: 'unit-1',
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: { center_torso: 2 },
+      maxAmmoPerBin: {},
+    };
+    seed({}, ['unit-1'], {
+      finances: { transactions: [], balance: new Money(-1) },
+      unitMaintenance: { 'unit-1': { quality: PartQuality.A, cycleDays: 0 } },
+      unitMaxStates: { 'unit-1': limits },
+    });
+    const step = pilots();
+    let campaign = live();
+    for (let day = 2; day < 30; day++) {
+      const date = new Date(Date.UTC(3025, 0, day));
+      campaign = {
+        ...step.process(campaign, date).campaign,
+        currentDate: date,
+      };
+      expect(step.process(campaign, date).campaign.repairQueue).toEqual(
+        campaign.repairQueue,
+      );
+    }
+    expect(
+      campaign.unitCombatStates['unit-1'].currentStructurePerLocation,
+    ).toEqual({ center_torso: 1 });
+    expect(campaign.repairQueue).toHaveLength(1);
   });
 
   it('is saved and loaded', () => {

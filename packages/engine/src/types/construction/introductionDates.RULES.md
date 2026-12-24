@@ -10,17 +10,16 @@ An approximate prototype is five years earlier (`TechAdvancement.java:95,
 691-698,720-731`). The separate BattleMech verifier margin is applied once
 by [the component rule](../../services/validation/rules/battlemech/BattleMechRules.RULES.md#component-introduction-years).
 
-- Command Console: 2620 (`Mek.java:3740-3749`).
-- Heavy Ferro-Fibrous: 3051 (`ArmorType.java:487-510`). Its definition and the
-  existing vehicle introduction lookup share the same constant.
-- Compact Gyro: 3050 (`Mek.java:3685-3694`).
-- Small Cockpit: IS 3055, Clan 3080 (`Mek.java:3730-3739`).
-- XL Gyro: 3050 (`Mek.java:3677-3684`).
-- Inner Sphere Triple Strength Myomer has a 3028 approximate prototype and
-  3050 production date (`MiscType.java:10035-10062`). For construction,
-  `getEnhancementPrototypeYear` reads the effective 3023 date from the
-  movement enhancement definition. The equipment catalog retains 3050 for
-  production availability. Industrial TSM and prototype TSM are separate IDs.
+Each definition cites its pinned source beside the year (Command Console, Small
+Cockpit with separate IS and Clan years, XL and Compact Gyro, Heavy
+Ferro-Fibrous). The Heavy Ferro-Fibrous definition and the existing vehicle
+introduction lookup share the same constant.
 
-Other definition dates retain their current scope. Validate changes against
-the pinned sources without substituting per-unit dates or adding chassis exceptions.
+Inner Sphere Triple Strength Myomer has a 3028 approximate prototype and 3050
+production date (`MiscType.java:10035-10062`). For construction,
+`getEnhancementPrototypeYear` reads the effective 3023 date from the movement
+enhancement definition. The equipment catalog retains 3050 for production
+availability. Industrial TSM and prototype TSM are separate IDs.
+
+Validate changes against the pinned sources without substituting per-unit dates
+or adding chassis exceptions.

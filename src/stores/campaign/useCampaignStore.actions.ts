@@ -303,7 +303,18 @@ function appendActivityLogEntryAction(
 ): CampaignStore['appendActivityLogEntry'] {
   return (entry: IActivityLogEntry) => {
     const filtered = get().activityLog.filter((e) => e.id !== entry.id);
-    const next = [...filtered, entry];
+    const { campaign } = get();
+    const isOpenCampaign =
+      campaign && (entry.campaignId ?? campaign.id) === campaign.id;
+    const next = [
+      ...filtered,
+      isOpenCampaign
+        ? {
+            campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+            ...entry,
+          }
+        : entry,
+    ];
     set({
       activityLog:
         next.length > ACTIVITY_LOG_MAX_ENTRIES

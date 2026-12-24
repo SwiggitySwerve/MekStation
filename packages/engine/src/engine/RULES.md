@@ -31,4 +31,4 @@ Browser recovery checks the opening before resolving units. [`InteractiveSession
 
 Anyone who knows the seed can construct consistent dice evidence. The reader checks AI draw counts for safe integers and order only. Removing an entire final batch leaves a valid earlier boundary unless another record proves a later head. Draws without an event are reflected in the next recorded batch. A reload before that batch resumes before those draws. The first batch includes any initial AI offset.
 
-See [reload continuation](__tests__/InteractiveSession.localRandomResume.test.ts), [invalid evidence](__tests__/InteractiveSession.localRandomEvidence.test.ts) and [stale writes and prefix work](__tests__/InteractiveSession.localRandom.perf.test.ts).
+See [reload continuation](../../../play/src/lib/p2p/__tests__/InteractiveSession.localRandomResume.test.ts), [invalid evidence](__tests__/InteractiveSession.localRandomEvidence.test.ts) and [stale writes and prefix work](__tests__/InteractiveSession.localRandom.perf.test.ts).

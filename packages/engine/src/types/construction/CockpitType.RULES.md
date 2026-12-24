@@ -17,14 +17,13 @@ Source identity is explicit. Never infer a Tripod cockpit from configuration:
 Legacy Standard-tagged tripods remain Standard until their source data is
 corrected. Existing VRRP recovery requires its complete native system layout.
 
-New identity metadata follows the pinned advancement table. Existing cockpit
-introduction-year values remain unchanged here; FU-102 owns the broader year
-correction. The legacy loader's abbreviated aliases and unknown-to-Standard
-fallback are retained.
+New identity metadata follows the pinned advancement table. Older cockpit
+introduction-year values are not all checked against it. The legacy loader's
+abbreviated aliases and unknown-to-Standard fallback are retained.
 
 Dual is unofficial in Java; the app's four-level rules vocabulary represents
 it as Experimental, following `EnumParserRegistry`'s existing mapping.
 
 Recognizing an existing catalog tag needs no catalog rewrite. Regenerating a
-lost tag is a separate owner decision; measured scratch overlays must preserve
+lost tag is a separate owner decision; any correction must preserve
 every byte outside the cockpit value.

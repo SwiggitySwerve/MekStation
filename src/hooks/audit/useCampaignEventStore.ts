@@ -22,18 +22,36 @@ const CATEGORY: Partial<Record<IActivityLogEntry['category'], EventCategory>> =
     technical: EventCategory.Repair,
   };
 
+const DAY_MS = 86_400_000;
+
+/**
+ * The date of an entry. One saved without it counts from the campaign's first
+ * day, and can be a day late: a finished day was counted as the next one.
+ */
+function dateOf(entry: IActivityLogEntry, start?: Date): string | undefined {
+  if (entry.campaignDate) return entry.campaignDate;
+  return start
+    ? new Date(start.getTime() + entry.campaignDay * DAY_MS)
+        .toISOString()
+        .slice(0, 10)
+    : undefined;
+}
+
 /** One activity entry in the timeline's event shape; its id is kept. */
 function toEvent(
   entry: IActivityLogEntry,
   campaignId: string,
+  start?: Date,
 ): Omit<IBaseEvent, 'sequence'> {
+  const campaignDate = dateOf(entry, start);
   return {
     id: entry.id,
     timestamp: entry.timestamp,
     category: CATEGORY[entry.category] ?? EventCategory.Campaign,
     type: `campaign.${entry.category}`,
     payload: {
-      message: `Day ${entry.campaignDay}: ${entry.message}`,
+      message: `${campaignDate ?? `Day ${entry.campaignDay}`}: ${entry.message}`,
+      ...(campaignDate ? { campaignDate } : {}),
       ...entry.payload,
     },
     context: {
@@ -47,6 +65,8 @@ function toEvent(
 export interface ICampaignEventStore {
   /** Both sources, numbered oldest to newest. */
   readonly eventStore: EventStoreService;
+  /** Today in the open campaign, as an ISO day. */
+  readonly campaignToday?: string;
   /** False once the page has loaded and no campaign is open. */
   readonly hasNoCampaign: boolean;
   /** Read the event store again. */
@@ -57,6 +77,11 @@ export function useCampaignEventStore(): ICampaignEventStore {
   const store = useCampaignStore();
   const campaignId = useStore(store, (state) => state.campaign?.id);
   const activityLog = useStore(store, (state) => state.activityLog);
+  const startDate = useStore(
+    store,
+    (state) => state.campaign?.campaignStartDate,
+  );
+  const currentDate = useStore(store, (state) => state.campaign?.currentDate);
   const [revision, setRevision] = useState(0);
   // The saved campaign is only in the browser: the server render has none.
   const [isMounted, setIsMounted] = useState(false);
@@ -73,7 +98,7 @@ export function useCampaignEventStore(): ICampaignEventStore {
       ? activityLog
           .filter((entry) => (entry.campaignId ?? campaignId) === campaignId)
           .filter((entry) => !ids.has(entry.id))
-          .map((entry) => toEvent(entry, campaignId))
+          .map((entry) => toEvent(entry, campaignId, startDate))
       : [];
     // Stable sort: entries of one instant keep the order they were written.
     const ordered = [...saved, ...recorded].sort((a, b) =>
@@ -84,10 +109,13 @@ export function useCampaignEventStore(): ICampaignEventStore {
       merged.append({ ...event, sequence: index + 1 }),
     );
     return merged;
-  }, [activityLog, campaignId, revision]);
+  }, [activityLog, campaignId, startDate, revision]);
 
   return {
     eventStore,
+    campaignToday: isMounted
+      ? currentDate?.toISOString().slice(0, 10)
+      : undefined,
     hasNoCampaign: isMounted && !campaignId,
     reload: () => setRevision((value) => value + 1),
   };

@@ -9,6 +9,7 @@
  * make a unit damaged, as they do not in MekHQ.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import {
   equipmentPriceMultiplier,
@@ -40,6 +41,12 @@ const QUALITY_PRICE: Readonly<Record<PartQuality, number>> = {
   [PartQuality.E]: 1.4,
   [PartQuality.F]: 1.8,
 };
+
+/** The part of its new price that something of this quality sells for. */
+export const usedPriceShare = (
+  options: Pick<ICampaignOptions, 'usedEquipmentMultiplier'>,
+  quality: PartQuality,
+): number => (options.usedEquipmentMultiplier ?? 0.5) * QUALITY_PRICE[quality];
 
 export interface IUnitSaleValue {
   readonly price: number;
@@ -89,8 +96,7 @@ export function unitSaleValue(
     price: Math.round(
       newPrice *
         equipmentPriceMultiplier(options, '', design) *
-        (options.usedEquipmentMultiplier ?? 0.5) *
-        QUALITY_PRICE[quality] *
+        usedPriceShare(options, quality) *
         (damaged ? (options.damagedEquipmentMultiplier ?? 0.33) : 1) *
         quirks.reduce((product, { multiplier }) => product * multiplier, 1),
     ),

@@ -153,8 +153,8 @@ export const personnelMarketProcessor: IDayProcessor = {
 /**
  * Refreshes the contract market on the first of each month.
  *
- * Checks `campaign.options.contractMarketMethod` — skips if 'none' or
- * undefined. Only generates contracts on the first day of the month using
+ * Checks `campaign.options.contractMarketMethod`: undefined skips, and 'none'
+ * takes the last month's offers away without new ones. Only generates contracts on the first day of the month using
  * `isFirstOfMonth`. The refresh REPLACES `campaign.contractMarket.offers`
  * and clears `declinedOfferIds` — per the `ICampaignContractMarket`
  * contract, declined offers stay hidden only "until the next
@@ -168,12 +168,18 @@ export const contractMarketProcessor: IDayProcessor = {
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
     campaign = normalizeMarketOffers(campaign, date);
     const method = campaign.options.contractMarketMethod;
-    if (!method || method === 'none') {
-      return { events: [], campaign };
-    }
-
     if (!isFirstOfMonth(date)) {
       return { events: [], campaign };
+    }
+    if (!method || method === 'none') {
+      const { contractMarket } = campaign as ICampaignWithCommand;
+      if (method !== 'none' || !contractMarket?.offers.length)
+        return { events: [], campaign };
+      const closed: ICampaignWithCommand = {
+        ...campaign,
+        contractMarket: { offers: [], declinedOfferIds: [] },
+      };
+      return { events: [], campaign: closed };
     }
 
     // D-10: seeded stream threaded through the generator's trailing

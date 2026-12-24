@@ -47,7 +47,12 @@ import type {
 import type { IMission } from './Mission';
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IMoraleTransition, IUnitPrestige, MoraleState } from './Prestige';
-import type { IPrisoner, IPrisonerRansomOffer } from './Prisoner';
+import type {
+  ICapturedPerson,
+  ICapturedRansomOffer,
+  IPrisoner,
+  IPrisonerRansomOffer,
+} from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
 import type { IRefitOrder } from './Refit';
 import type { IRepairTicket } from './RepairTicket';
@@ -264,9 +269,13 @@ export interface SerializedCampaignBody {
   readonly moraleCountedMatchIds?: readonly string[];
   /** Starmap "you are here" pin (`wire-starmap-into-campaign`). */
   readonly currentSystemId?: string;
+  readonly arrivesOn?: string;
   /** Prisoners of war and the ransom offer open on them (`ICampaign`). */
   readonly prisoners?: readonly IPrisoner[];
   readonly prisonerRansomOffer?: IPrisonerRansomOffer;
+  /** Our own people in enemy hands and the enemy's price (`ICampaign`). */
+  readonly capturedPeople?: readonly ICapturedPerson[];
+  readonly capturedRansomOffer?: ICapturedRansomOffer;
   /**
    * Co-op session metadata (`wire-coop-campaign-route`, Wave 6.1). Absent
    * on single-player campaigns; present on host or guest mirror campaigns

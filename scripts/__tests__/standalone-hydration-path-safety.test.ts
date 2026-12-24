@@ -54,10 +54,6 @@ function prepareFixture(root: string): void {
   );
   writeFile(path.join(root, 'public/data/units/battlemechs/index.json'), '[]');
   writeFile(
-    path.join(root, 'scripts/data-migration/megamek-bv-cache.json'),
-    '{}',
-  );
-  writeFile(
     path.join(root, '.next/standalone/server.next-config.json'),
     'preserve-before-preflight',
   );

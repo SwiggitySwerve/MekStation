@@ -4,9 +4,7 @@
  * Drawn in screen-aligned (upright) units and clipped where foreground high
  * ground overlaps it; the figure itself is never clipped.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Side Tint and Selection Ring
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

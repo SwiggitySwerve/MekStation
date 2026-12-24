@@ -11,8 +11,6 @@
  * HEX_SIZE (the same space as `hexPath`). Wall points are screen-aligned
  * world units around the tile's lifted centre (the `projection.upright`
  * space), produced by the caller's projector.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';

@@ -8,7 +8,7 @@
 
 ## Recorded and alternating battles
 
-Producer 4 retains both producer 3 rules and adds `sequencedTurns`. The opening must carry `turnSequence: 'alternating'`. The initiative winner chooses which side acts first. Eligible units alternate declarations. Early melee resolves before simultaneous shooting, and a unit that attacks early cannot attack again in regular melee. The [turn tests](../../utils/gameplay/__tests__/sequencedTurns.test.ts) exercise the order and recovery boundaries. The [reader tests](../../lib/events/replay/__tests__/RecordedBattleReaders.test.ts) compare the same saved events across replay surfaces.
+Producer 4 retains both producer 3 rules and adds `sequencedTurns`. The opening must carry `turnSequence: 'alternating'`. The initiative winner chooses which side acts first. Eligible units alternate declarations. Early melee resolves before simultaneous shooting, and a unit that attacks early cannot attack again in regular melee. The [turn tests](../../utils/gameplay/__tests__/sequencedTurns.test.ts) exercise the order and recovery boundaries. The [reader tests](../../../../play/src/lib/multiplayer/__tests__/RecordedBattleReaders.test.ts) compare the same saved events across replay surfaces.
 
 Producer 3 retains the following two rules. Its opening cannot carry a turn sequence.
 
@@ -21,12 +21,10 @@ Public replay admission requires the standalone selection or an ordinary encount
 
 ## Historical continuation
 
-The historical source at `d5b4184e848829c6f087996691178522d7d90f72` and the later Phase 2 source both stamped 2. The former counted uncovered hull-down as +2. The latter counted zero. A bare 2 cannot identify the calculation.
+The source at `d5b4184e848829c6f087996691178522d7d90f72` and a later source both stamped 2. The former counted uncovered hull-down as +2. The latter counted zero. A bare 2 cannot identify the calculation.
 
-An explicit continuation with [externally verified provenance](../../utils/gameplay/battleOpening.ts) supports a producer 2 BattleMech opening from that exact revision. A mixed-family opening or an unknown source fails this check. The review helper reports “Rules not recorded” and preserves the event bytes. The historical comparison (`git show 718d1917c:docs/audits/2026-12-14-phase-3-campaign-encounters.md`) covers the measured shots only.
+An explicit continuation with [externally verified provenance](../../utils/gameplay/battleOpening.ts) supports a producer 2 BattleMech opening from that exact revision. A mixed-family opening or an unknown source fails this check. The review helper reports “Rules not recorded” and preserves the event bytes.
 
 Legacy compatibility paths still exist. Successful playback alone cannot guarantee a historical next shot. The [offline rehearsal](../../../../server/src/services/persistence/cutover/rehearsal/README.md) allows review of a completed log with missing provenance and blocks an active battle whose continuation it cannot prove.
 
 A stamp never rewrites a stored history: import, storage, recovery and the live mirror keep an absent or explicit stamp as it is. A stored log above the requester's reader maximum is refused, whatever other stamps surround it. People who play or watch together therefore need the same version of the app, and release notes for a new writer version must say so.
-
-The lock proofs are in the old audit (`git show 718d1917c:docs/audits/2026-12-11-r11a-fidelity-writer.md`).

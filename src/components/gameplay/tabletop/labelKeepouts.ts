@@ -5,9 +5,6 @@
  * geometry comes from the chip's one owner
  * (`compactMovementChip`), so the layout keeps names off exactly what the
  * cells draw.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { IHexCoordinate, IMovementRangeHex } from '@/types/gameplay';
 

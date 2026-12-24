@@ -60,26 +60,7 @@ Non-zero only if the census did not complete: `S0A_REFERENCE_MISSING`, `S0B_MANI
 `MISSING_MANIFEST_ROWS`, `ZERO_UNITS_MEASURED`, `UNSUPPORTED_FAMILY`, `CAPTURE_INCOMPLETE`,
 `CAPTURE_INFRASTRUCTURE_FAILURE`, `POPULATION_MISMATCH` (a capture must give exactly one record per planned unit), or
 `NONDETERMINISTIC_ROWS` (two fresh capture processes must give byte-identical rows).
-The `--runs` captures (default 2) are fresh Jest processes, each over the whole plan in its own `work/run-N/`, and they run
-**concurrently when `CI` is set** (the hosted runner), so wall time is about one capture's. Locally the default stays
-**sequential**, one after another as before, because each capture is a full Jest process and running them together needs
-roughly `--runs` times one capture's `resources.maxRSS` (recorded per run in `receipt.json`; a local load capture peaks at about
-2.9 GB). `--concurrent` opts in locally, `--sequential` opts out on CI, and the two together are an error. Rows, summary and facts are byte-identical either way, and `receipt.captureMode` records which
-was used. Each run's `durationSeconds` is its own wall time, so concurrent runs overlap and do not add up to the invocation's.
-Because concurrent captures share a wall clock, each run after the first starts `CONCURRENT_START_OFFSET_MS` (4 s) after the
-one before it and runs under a different `TZ` (`Pacific/Kiritimati`, or `Pacific/Pago_Pago` when that is already the inherited
-zone), so a row that carries a time- or zone-derived value still fails `NONDETERMINISTIC_ROWS`. `receipt.captureOffsetMs` and
-`receipt.captureTimeZones` record both; a sequential run changes neither.
-
-`--shards N` (default 1) splits every capture into N fresh Jest processes, in
-`work/run-N/shard-M/`, started together. Run 1 is split into consecutive parts and run 2 by stride (unit i to process i mod N), so
-the two determinism captures never share a partition and a row that depends on which units shared its process fails
-the gate. Completeness fails closed (`POPULATION_MISMATCH`): the parts must partition the plan and each process must
-return exactly its own units. Records are joined in plan order and the byte-identity gate compares the runs exactly as
-before, so rows, summary and facts are byte-identical to an unsharded run. Peak memory is about N times one
-process's `maxRSS`, and with concurrent captures N times `--runs` processes run at once, so the default stays one process
-per capture. `receipt.captureShards` and each run's `shards` (units, wall time and resources per process, in shard order)
-and each run's `shardLayout` record a sharded run; the run's `resources` is then each field summed over its shards. An unsharded receipt is unchanged.
+`--runs`, `--sequential`, `--concurrent` and `--shards` work as in the reopen port: see `scripts/runtime-parity/roundtrip/README.md`.
 
 Parity differences never fail the run. `--units` narrows the run for local work (ids are sorted and de-duplicated) and is
 recorded in `receipt.scope` with `populationCount`, so a narrowed run can never pass as the whole population.

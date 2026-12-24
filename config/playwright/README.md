@@ -77,14 +77,9 @@ reseed from). The `Full E2E Suite (chromium)` job then runs
 shards' executed tests equal a fresh census of the same head exactly, and it
 prints merged first-attempt and retry-only lists.
 
-The first seed comes from one unsharded run (44284322346, converted from its
-HTML report). After the first green sharded Nightly, reseed from the three
-`nightly-e2e-timings-I/nightly.json` reports, adding green runs as they come.
-The current seed (2026-12-11) is the per-test median of four sharded runs:
-three green, plus red 48676409396, whose one failing test contributes no
-duration because the recorder keeps first-attempt passes only. The three
-`awards.spec.ts` "Awards From the Pilot Vault" keys were spliced in alone from
-48765965896's reports; every other weight is unchanged.
+Reseed from the three `nightly-e2e-timings-I/nightly.json` reports of green
+sharded Nightly runs, adding green runs as they come. The recorder keeps
+first-attempt passes only, so a failing test contributes no duration.
 
 A test with no weight still runs. The runner prints one `Unknown E2E weights`
 `::warning` naming each one (the first 20 and a count past that), and the plan
@@ -92,7 +87,7 @@ lists them in `unknownKeys`. It never fails the run.
 
 ## Shared-flow map schema
 
-`shared-flows.json` records the C3/C4-reviewed flow inventory, and Detect
+`shared-flows.json` records the flow inventory, and Detect
 Changes selects PR browser specs from it (`flowSpecsForChanges` in
 `scripts/playwright/shared-flows.mjs`):
 
@@ -141,7 +136,7 @@ Each by-design entry is `{ spec, reason }`, with an existing exact spec path
 and a non-empty reason. This list accounts for every spec outside the shared
 flows. Its historical name does not remove existing fixed PR coverage: entries
 already in PR gates/smoke say so explicitly. A spec cannot be both mapped and
-by-design. `customizer-layout-workbench` stays here per C3's review.
+by-design.
 
 Two env-gated tooling specs are excluded explicitly by the guard:
 `e2e/flow-audits.spec.ts` (`MEKSTATION_FLOW_ID`) and
@@ -160,7 +155,7 @@ files directly, including untracked specs, without a browser or census:
 node --test scripts/playwright/*.test.mjs
 ```
 
-The C3 fail-open rule for shared customizer, stores and unit services is the
+The fail-open rule for shared customizer, stores and unit services is the
 `unit-save-load`, `unit-open` and `editor-commit` globs: a change under
 `src/components/customizer/**`, `src/stores/unit*` or `src/services/units/**`
 selects all three.

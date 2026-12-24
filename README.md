@@ -156,9 +156,8 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 
 | Topic            | Location                               |
 | ---------------- | -------------------------------------- |
-| Project Overview | `docs/overview.md`                     |
 | Getting Started  | `docs/development/getting-started.md`  |
-| Architecture     | `docs/architecture/`                   |
+| Code Layout      | `packages/README.md`                   |
 | Coding Standards | `docs/development/coding-standards.md` |
 | BattleTech Rules | The code and its `RULES.md` files      |
 | Open Work        | `docs/OPEN-WORK.md`                    |

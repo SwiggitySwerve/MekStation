@@ -8,7 +8,7 @@
  * preserving valid construction hand edits, explicit zeros, unavailable results (`NaN`,
  * never falling back to a stale class cap), and metadata.
  *
- * Independent of `docs/data/examples/*.json`: constructs representative pre-Phase-2
+ * Constructs representative pre-Phase-2
  * snapshots directly from canonical catalog units and custom drafts.
  *
  * Pinned authority (`config/reference-policy/derivation.json` `goalPins`):

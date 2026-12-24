@@ -117,13 +117,17 @@ describe.each(LEVELS)('left torso bays on %s', (level) => {
       const [x, z] = [0, 2].map((d) => found.map((t) => t.at[d]));
       expect(Math.abs(middle(x) - plate[0])).toBeLessThan(0.1);
       expect(Math.abs(middle(z) - plate[2])).toBeLessThan(0.1);
-      const heights = [...z].sort((a, b) => a - b);
-      const steps = heights.slice(1).map((v, i) => v - heights[i]);
-      expect(steps.filter((step) => step > 0.2)).toHaveLength(rows - 1);
-      // Within a row every tube is level, though the shield slopes.
-      expect(Math.max(...steps.filter((step) => step <= 0.2))).toBeLessThan(
-        0.002,
-      );
+      // Tubes less than a fifth of a unit apart in height share a row.
+      const levels: number[][] = [];
+      for (const height of [...z].sort((a, b) => a - b)) {
+        const row = levels.at(-1);
+        if (row && height - row.at(-1)! <= 0.2) row.push(height);
+        else levels.push([height]);
+      }
+      expect(levels).toHaveLength(rows);
+      // Every tube of a row is level, though the shield slopes.
+      for (const row of levels)
+        expect(row.at(-1)! - row[0]).toBeLessThan(0.002);
     },
   );
 

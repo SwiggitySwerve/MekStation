@@ -59,7 +59,7 @@ server closure (today yjs, zod, ws, js-sha256, y-indexeddb, y-webrtc).
 Do not rely on `instanceof` or module-level state of these packages across the
 boundary between Next and the server's own module graph; extend forwarding to
 CommonJS-resolvable closure packages before adding such a dependency.
-Forwarding non-native closure packages is follow-up work for PR C or later.
+Forwarding non-native closure packages is not implemented.
 
 Do not replace this discovery with a hand-maintained package list or change the
 server's imports to accommodate a bundler. One exception: hydration may prebuild
@@ -82,6 +82,4 @@ destructuring (`const { mainModule } = process`), destructuring assignment
 `export { mainModule } from`. It goes by the name, whatever the source; a
 non-constant key (`process[k]`, `{ [k]: m }`) is not refused. Type-only code,
 including body-less signatures and `import type`, is ignored.
-Without all three checks there is no exception. Keep
-the frozen built-server A1 and combined 34-row proofs unchanged; both must pass
-for packaging changes.
+Without all three checks there is no exception.
