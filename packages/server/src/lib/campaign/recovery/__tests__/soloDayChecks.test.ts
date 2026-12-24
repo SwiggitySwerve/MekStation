@@ -35,7 +35,7 @@ const body = (access: Access) =>
 /** With no contract a day counts a quarter, so each unit is due every fourth.
  *
  * A rest from 25 January to 8 February, over the monthly turnover check. */
-function enroll(mode: SoloMode, flag = true) {
+function enroll(mode: SoloMode, flag = true, allHurt = false) {
   const access = freshAccess();
   enrollSoloWorkspace(access, twoUnitCompany(), mode);
   const [, patient] = soloOperationDesk(access).pilots.map((p) => p.pilotId);
@@ -55,12 +55,12 @@ function enroll(mode: SoloMode, flag = true) {
       rosterProjection: {
         ...roster,
         pilots: roster.pilots.map((entry) =>
-          entry.pilotId === patient
+          entry.pilotId === patient || allHurt
             ? {
                 ...entry,
                 status: CampaignPilotStatus.Wounded,
                 wounds: 2,
-                recoveryTime: 14,
+                recoveryTime: entry.pilotId === patient ? 14 : 3,
               }
             : entry,
         ),
@@ -134,11 +134,20 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     const payouts = after.desk.transactions
       .filter((row) => row.id.startsWith('turnover-payout-'))
       .reduce((sum, row) => sum + row.amount, 0);
-    expect(after.desk.balance).toBe(
+    // Whoever left on the 1st is out of the salaries the quote counted.
+    expect(after.desk.transactions.some((row) => row.type === 'salary')).toBe(
+      true,
+    );
+    expect(after.desk.balance).toBeGreaterThan(
       offered.desk.balance - offered.quote.upkeep - payouts,
     );
     accept(access, offered);
     expect(facts(access)).toEqual(after);
+  });
+
+  it('names a turnover check for people who recover before it', () => {
+    const { quote } = restQuote(enroll(mode, true, true));
+    expect(quote.checks?.lines).toContain('Turnover checks on 3025-02-01.');
   });
 
   it('leaves everything as it was when the campaign write fails', () => {

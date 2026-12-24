@@ -12,7 +12,6 @@ import type {
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
-import type { Transaction } from '@/types/campaign/Transaction';
 import type { IPilot } from '@/types/pilot';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
@@ -105,11 +104,24 @@ function maintenanceDates(
   });
 }
 
+/** A roster entry after the days' rest. The order treats its own pilot. */
+function restedEntry(
+  entry: SerializedCampaignRosterState['pilots'][number],
+  campaign: ICampaign,
+  days: number,
+  orderedPilotId?: string,
+) {
+  return entry.pilotId === orderedPilotId
+    ? entry
+    : recoverPilotOverTime(entry, days, campaign.options.medicalSystem);
+}
+
 /** What will be rolled or happen over the next `days` days, without doing it. */
 export function previewSoloDayChecks(
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
   days: number,
+  orderedPilotId?: string,
 ): ISoloRecoveryQuote['checks'] {
   const { options } = campaign;
   if (!options.soloDayChecks) return undefined;
@@ -124,11 +136,16 @@ export function previewSoloDayChecks(
         ? `Maintenance checks on ${due.length} days from ${day(due[0]!)} to ${day(due.at(-1)!)}.`
         : `Maintenance checks on ${due.map(day).join(', ')}.`,
     );
-  const turnover = roster.pilots.some(
-    ({ status }) => status === CampaignPilotStatus.Active,
-  )
-    ? dates.filter((date) => shouldRunTurnover(options, date))
-    : [];
+  // Someone who recovers during the order is checked from that day on.
+  const turnover = dates.filter(
+    (date, index) =>
+      shouldRunTurnover(options, date) &&
+      roster.pilots.some(
+        (entry) =>
+          restedEntry(entry, campaign, index + 1, orderedPilotId).status ===
+          CampaignPilotStatus.Active,
+      ),
+  );
   if (turnover.length)
     lines.push(`Turnover checks on ${turnover.map(day).join(', ')}.`);
   let seizure = false;
@@ -146,8 +163,8 @@ export function previewSoloDayChecks(
 }
 
 interface ISoloDayOutcome {
-  /** Charged on top of the order's price and the days' pay. */
-  readonly expenses: readonly Transaction[];
+  /** The finances and loans once the days and their checks are paid. */
+  readonly company: ICampaign;
   readonly notes: readonly string[];
   readonly changes: Pick<
     SerializedCampaignBody,
@@ -157,8 +174,8 @@ interface ISoloDayOutcome {
 
 /**
  * Run the days' checks for an accepted order. `after` is the campaign with the
- * order's result and the days' rest; `afterDays` has pay and upkeep. The
- * unit under order that was not ready for battle is in the workshop, so it is
+ * order's result and the days' rest; `payDay` charges one day's pay and
+ * upkeep, so whoever left that day or earlier is no longer paid. The unit under order that was not ready for battle is in the workshop, so it is
  * not checked. A unit that was ready is checked, and damage from a bad check
  * lands on top of the order's result.
  */
@@ -168,7 +185,7 @@ export function runSoloDayChecks({
   vault,
   ordered,
   after,
-  afterDays,
+  payDay,
 }: {
   readonly campaign: ICampaign;
   readonly roster: SerializedCampaignRosterState;
@@ -179,7 +196,7 @@ export function runSoloDayChecks({
     readonly pilot?: { readonly pilotId: string };
   };
   readonly after: SerializedCampaignBody;
-  readonly afterDays: (days: number) => ICampaign;
+  readonly payDay: (today: ICampaign, stores: ICampaignDayStores) => ICampaign;
 }): ISoloDayOutcome {
   const { unitId } = ordered;
   const before = unitId ? campaign.unitCombatStates[unitId] : undefined;
@@ -192,7 +209,6 @@ export function runSoloDayChecks({
     repairQueue: after.repairQueue,
   };
   const patches = new Map<string, Departure>();
-  const expenses: Transaction[] = [];
   const notes: string[] = [];
   const unitName = new Map(
     roster.units.map((unit) => [unit.unitId, unit.unitName]),
@@ -204,39 +220,19 @@ export function runSoloDayChecks({
     const entries = roster.pilots.map((entry) =>
       deserializeRosterEntry(
         fatigueAfterDays(
-          entry.pilotId === ordered.pilot?.pilotId
-            ? entry
-            : recoverPilotOverTime(
-                entry,
-                index + 1,
-                campaign.options.medicalSystem,
-              ),
+          restedEntry(entry, campaign, index + 1, ordered.pilot?.pilotId),
           campaign,
           index + 1,
         ),
       ),
     );
     const stores = soloDayStores(entries, vault, patches, roster.units);
-    // The company's balance once this day is paid, less what the checks took.
-    const paid = afterDays(index + 1).finances;
-    const finances = expenses.reduce(
-      (books, row) => ({
-        ...books,
-        balance: books.balance.subtract(row.amount),
-      }),
-      paid,
-    );
-    let today: ICampaign = { ...current, currentDate: date, finances };
-    const take = (next: ICampaign) => {
-      expenses.push(
-        ...next.finances.transactions.slice(finances.transactions.length),
-      );
-      today = { ...next, finances };
-    };
 
-    // Turnover runs before maintenance, as the pipeline's phases order them.
-    const turnover = createTurnoverProcessor(stores).process(today, date);
-    take(turnover.campaign);
+    // The order of the day pipeline: turnover, maintenance, pay, events.
+    const turnover = createTurnoverProcessor(stores).process(
+      { ...current, currentDate: date },
+      date,
+    );
     for (const event of turnover.events) {
       const payout = Number(event.data?.payout ?? 0);
       notes.push(
@@ -244,21 +240,23 @@ export function runSoloDayChecks({
           (payout > 0 ? ` Paid ${formatCBills(payout)} on leaving.` : ''),
       );
     }
-    const maintenance = createMaintenanceProcessor(stores).process(today, date);
-    take(maintenance.campaign);
+    const maintenance = createMaintenanceProcessor(stores).process(
+      turnover.campaign,
+      date,
+    );
     for (const event of maintenance.events) {
       const id = String(event.data?.unitId);
       notes.push(
         `${day(date)}: ${event.description.replaceAll(id, unitName.get(id) ?? id)}`,
       );
     }
+    current = payDay(maintenance.campaign, stores);
     if (campaign.options.useRandomEvents !== false) {
-      const calendar = processCalendarEvents(today, date);
-      take(calendar.campaign);
+      const calendar = processCalendarEvents(current, date);
+      current = calendar.campaign;
       for (const event of calendar.events)
         notes.push(`${day(date)}: ${event.title}: ${event.description}`);
     }
-    current = today;
   }
 
   const unitCombatStates = { ...current.unitCombatStates };
@@ -266,7 +264,7 @@ export function runSoloDayChecks({
   if (inShop) unitCombatStates[inShop] = after.unitCombatStates[inShop]!;
   const projection = after.rosterProjection!;
   return {
-    expenses,
+    company: current,
     notes: notes.length
       ? notes
       : ['The checks during these days found nothing to report.'],
