@@ -14,6 +14,7 @@ import { attachedGroups } from './attach';
 import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { goliath, GOLIATH_PRINT } from './goliath';
+import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
@@ -65,6 +66,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
     ]),
   ),
   goliath: fromPrint(GOLIATH_PRINT, goliath),
+  javelin: fromPrint(JAVELIN_PRINT, javelin),
   shadowhawk: { make: () => shadowHawk() },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
