@@ -314,7 +314,6 @@ it.each([
     const { attacker, target } = state(catalogBattle(BOOSTED, 0)).units;
     expect(
       chooseAntiMekOrder({
-        attacks: ['leg-attack'],
         unit: { ...attacker, ...leaving },
         enemies: [target],
         attack: null,

@@ -16,7 +16,7 @@ import type {
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { GameEventType } from '@/types/gameplay';
-import { swarmDamage, swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
@@ -33,6 +33,7 @@ import {
   chooseAntiMekOrder,
   type IAntiMekOrder,
   smallUnitMeleeTypes,
+  letGoOrder,
 } from './aiLegAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
@@ -148,8 +149,7 @@ export function chooseAIPhysicalAttack(
 /**
  * The computer's leg or swarm attack in place of `volley`; null when its
  * infantry keeps to its weapons or the unit is no infantry. A squad that is
- * swarming lets go when it is leaving the battle or does no damage
- * (Princess.java:1844-1850; 1884 and 2019-2034), and else holds on.
+ * swarming only lets go or holds on (`letGoOrder`).
  */
 export function chooseAIAntiMekOrder(
   input: AntiMekTurn,
@@ -159,12 +159,7 @@ export function chooseAIAntiMekOrder(
 ): IAntiMekOrder | null {
   const { unit } = input;
   if (!isSmallUnit(unit)) return null;
-  const hostId = swarmHostId(unit);
-  if (hostId !== undefined) {
-    return unit.isWithdrawing || unit.isRetreating || swarmDamage(unit) === 0
-      ? { targetId: hostId, attackType: 'stop-swarm' }
-      : null;
-  }
+  if (swarmHostId(unit) !== undefined) return letGoOrder(unit);
   const order = chooseAntiMekOrder({
     unit,
     enemies,

@@ -21,6 +21,7 @@ import {
   type IRunnerPhysicalDeclaration,
   resolveRunnerPhysicalAttack,
 } from './physicalAttackTurn';
+import { applyRunnerSwarmDamage } from './swarmTurn';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -115,8 +116,8 @@ export function runAttackPhase(options: {
   // Every unit declares on the undamaged board, then all the fire resolves in
   // the order declared, as in a player's battle (TWPhaseEndManager.java:193-199).
   const shots: IDeclaredWeaponShot[] = [];
-  const legAttacks: IRunnerPhysicalDeclaration[] = [];
-  const legAttackOptions = (unitId: string) => ({
+  const antiMek: IRunnerPhysicalDeclaration[] = [];
+  const antiMekOptions = (unitId: string) => ({
     currentState,
     unitId,
     botPlayer,
@@ -128,7 +129,6 @@ export function runAttackPhase(options: {
     optionalRules,
     manifestsByUnit,
     environmentalConditions,
-    attackTypes: ['leg-attack'] as const,
   });
   for (const unitId of Object.keys(currentState.units)) {
     const allAIUnits = Object.values(currentState.units).map((unit) =>
@@ -151,30 +151,45 @@ export function runAttackPhase(options: {
     });
     currentState = declared.state;
     shots.push(...declared.shots);
-    if (declared.attacksLegs) {
-      const legAttack = inWeaponPhase(events, () =>
-        declareRunnerPhysicalAttack(legAttackOptions(unitId)),
+    if (declared.antiMek) {
+      const order = inWeaponPhase(events, () =>
+        declareRunnerPhysicalAttack({
+          ...antiMekOptions(unitId),
+          antiMek: declared.antiMek,
+        }),
       );
-      if (legAttack) legAttacks.push(legAttack);
+      if (order) antiMek.push(order);
     }
   }
-  // Legs first, as in `resolveWeaponPhaseAttacks`.
-  for (const legAttack of legAttacks) {
-    currentState = inWeaponPhase(events, () =>
-      resolveRunnerPhysicalAttack(
-        legAttackOptions(legAttack.unitId),
-        legAttack,
-      ),
-    ).state;
-  }
+  // Legs, fire, the squads already attached, then those that attach or let go,
+  // as in `resolveWeaponPhaseAttacks`.
+  const resolveOrders = (legs: boolean) => {
+    for (const order of antiMek) {
+      if ((order.selection.attackType === 'leg-attack') !== legs) continue;
+      currentState = inWeaponPhase(events, () =>
+        resolveRunnerPhysicalAttack(antiMekOptions(order.unitId), order),
+      ).state;
+    }
+  };
+  resolveOrders(true);
+  const swarmContext = {
+    events,
+    gameId,
+    grid,
+    manifestsByUnit,
+    optionalRules,
+    environmentalConditions,
+  };
   currentState = clearRunnerJams(currentState, events, gameId, d6Roller);
   currentState = assignRunnerAMS(currentState, shots).reduce(
     resolveDeclaredWeaponShot,
     currentState,
   );
+  currentState = applyRunnerSwarmDamage(currentState, swarmContext, d6Roller);
+  resolveOrders(false);
   currentState = applyRunnerImplantReactions(
     currentState,
-    { events, gameId, grid, manifestsByUnit },
+    swarmContext,
     from,
     d6Roller,
   );

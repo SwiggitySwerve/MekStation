@@ -8,6 +8,7 @@ import {
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay';
+import { followSwarmHosts } from '@/utils/gameplay/battlearmor/swarmState';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
@@ -17,6 +18,7 @@ import type { IViolation } from '../../invariants/types';
 
 import { runStuckRecoveryRolls } from './movementStuckRecovery';
 import { runMovementUnitTurn } from './movementUnitTurn';
+import { applyRunnerJumpShakeOff } from './swarmTurn';
 import { runnerTurnOrder } from './turnOrder';
 import { createD6Roller } from './utils';
 
@@ -67,7 +69,7 @@ export function runMovementPhase(options: {
   });
 
   for (const unitId of runnerTurnOrder(currentState)) {
-    currentState = runMovementUnitTurn({
+    const moved = runMovementUnitTurn({
       currentState,
       unitId,
       botPlayer,
@@ -81,7 +83,20 @@ export function runMovementPhase(options: {
       d6Roller,
       manifestsByUnit: options.manifestsByUnit,
     });
+    currentState = followSwarmHosts(moved);
   }
+  currentState = applyRunnerJumpShakeOff(
+    currentState,
+    {
+      events,
+      gameId,
+      grid,
+      environmentalConditions,
+      optionalRules,
+      manifestsByUnit: options.manifestsByUnit,
+    },
+    d6Roller,
+  );
 
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;
