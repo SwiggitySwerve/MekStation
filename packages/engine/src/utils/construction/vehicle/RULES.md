@@ -439,9 +439,11 @@ same owner; no equipment-count estimate is introduced here.
 `TestTank.java:178-226` defines the turret mechanisms. `TestEntity.java:147-150`
 routes combat VTOLs through TestTank, and `CVChassisView.java:297-300` labels
 their installed turret Chin. There is no separate 5% chin rule. Small support
-turrets round up to the kilogram (`TestTank.java:198-203,858-865`).
+turrets round up to the kilogram (`TestTank.java:198-204`), except a support
+vehicle's second turret, which rounds up to the half ton under 5 t too
+(`TestTank.java:210-226`); `turret.ts:turretRoundsToKilogram` owns this.
 
-Primary patchwork armor-mount exclusion and upstream secondary/Omni asymmetries
+Primary patchwork armor-mount exclusion and upstream Omni asymmetries
 are not modelled: they need richer resolved equipment facts.
 
 ### Explicit Omni allowances

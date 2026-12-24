@@ -1,6 +1,7 @@
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';
 import { getNativeEquipmentLookupToken } from '../equipmentBV/normalization';
 import { SOURCE_LOOKUP_ALIASES } from '../equipmentBV/sourceLookupAliases';
+import clipAmmo from './supportClipAmmo.json';
 import { roundSupportComponentWeight } from './supportRounding';
 import { getMountSourceSize } from './variableEquipmentMass';
 
@@ -16,12 +17,13 @@ export function smallSupportEquipmentId(sourceId: string): string {
     : sourceId;
 }
 
-// Tons per clip, by resolved registry identity at MegaMek 48fcb2f64.
-const CLIP_TONS = new Map<string, number>([
-  ['infantryassaultrifle-registry', 0.00048], // InfantryRifleAutoRifleWeapon.java:80
-  ['support-laser-registry', 0.003], // InfantrySupportLaserWeapon.java:77
-  [INFANTRY_LIGHT_MG, 0.002], // InfantrySupportMGLightWeapon.java:77
-]);
+// Tons per clip of every infantry weapon in the registry, by resolved identity:
+// InfantryWeapon.ammoWeight, inherited where the class named by the entry's
+// subType does not set it (weapons/infantry/**.java at MegaMek 48fcb2f64; the
+// last assignment in a constructor wins).
+const CLIP_TONS: ReadonlyMap<string, number> = new Map(
+  Object.entries(clipAmmo),
+);
 
 /** TestSupportVehicle.java:858–866,980–988. Round each mount separately.
  * The included first clip adds no mass. Additional clips never increase
@@ -36,6 +38,7 @@ export function smallSupportClipWeight(
   if (!Number.isFinite(size)) return undefined;
   if (size <= 1 || hasNativeWeaponBVFlag(id, 'infantry') === false) return 0;
   const tons = CLIP_TONS.get(id);
+  // An infantry weapon outside the registry has no pinned clip mass.
   if (tons === undefined) return undefined;
   return roundSupportComponentWeight((size - 1) * tons, tonnage, true);
 }
