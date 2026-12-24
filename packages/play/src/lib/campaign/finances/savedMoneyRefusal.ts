@@ -50,17 +50,22 @@ const sameEntry = (
 const signed = ({ type, amount }: SerializedTransaction): number =>
   signFor(type as TransactionType) * amount;
 
-/** Why the save's money does not follow from what is stored, if it does not. */
+/**
+ * Why the save's money does not follow from what is stored, if it does not.
+ * `hosted` says that a live co-op host holds the campaign, whatever the records
+ * say of a session.
+ */
 export function savedMoneyRefusal(
   stored: SerializedCampaignBody,
   incoming: SerializedCampaignBody,
   salePriceOf: StoredUnitSalePrice,
+  hosted: boolean,
 ): string | undefined {
   const before = stored.finances.transactions;
   const known = new Set(before.map(({ id }) => id));
   // The co-op ledger also moves by commands of the campaign host, which the
   // stored row can lag behind; there only the trades are checked.
-  const shared = !!(stored.coopSession ?? incoming.coopSession);
+  const shared = hosted || !!(stored.coopSession ?? incoming.coopSession);
   const added = shared
     ? incoming.finances.transactions.filter(({ id }) => !known.has(id))
     : incoming.finances.transactions.slice(before.length);

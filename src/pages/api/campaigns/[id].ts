@@ -476,6 +476,7 @@ export default async function handler(
           stored.record.body,
           body.envelope.body,
           storedSalePrice,
+          live !== null,
         );
       if (moneyRefusal) {
         res.status(403).json({
