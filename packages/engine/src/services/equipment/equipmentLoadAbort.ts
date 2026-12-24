@@ -11,6 +11,8 @@
  * @module services/equipment/equipmentLoadAbort
  */
 
+import { getBrowserPage } from '@/utils/browserPage';
+
 /**
  * Sentinel returned by a read that was cancelled rather than attempted-and-failed.
  *
@@ -52,16 +54,17 @@ const NO_ABORT: IEquipmentLoadAbort = {
  * so the loader keeps its existing unsignalled behaviour.
  */
 export function createEquipmentLoadAbort(): IEquipmentLoadAbort {
-  if (typeof window === 'undefined' || typeof AbortController === 'undefined') {
+  const page = getBrowserPage();
+  if (page === undefined || typeof AbortController === 'undefined') {
     return NO_ABORT;
   }
 
   const controller = new AbortController();
   const abort = (): void => controller.abort();
-  window.addEventListener('pagehide', abort);
+  page.addEventListener('pagehide', abort);
 
   return {
     signal: controller.signal,
-    dispose: (): void => window.removeEventListener('pagehide', abort),
+    dispose: (): void => page.removeEventListener('pagehide', abort),
   };
 }

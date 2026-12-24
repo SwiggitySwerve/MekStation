@@ -19,6 +19,7 @@ import {
   type UnitIndexOptions,
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
+import { getBrowserPage } from '@/utils/browserPage';
 
 import { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
@@ -69,7 +70,7 @@ export interface ICanonicalUnitService {
  * On client-side, relative URLs work fine
  */
 function getBaseUrl(): string {
-  if (typeof window !== 'undefined') {
+  if (getBrowserPage() !== undefined) {
     // Client-side: use relative URL
     return '';
   }

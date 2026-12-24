@@ -10,7 +10,18 @@ const manifest = (): {
   devDependencies: Record<string, string>;
   'lint-staged': Record<string, string[]>;
 } => JSON.parse(read('package.json'));
-const compiler = 'node node_modules/tsrs/bin/tsrs';
+const projects = (): [string, string[]][] => {
+  const listed = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "import { PROJECTS } from './scripts/qc/typecheck.mjs'; console.log(JSON.stringify(PROJECTS));",
+    ],
+    { cwd: root, encoding: 'utf8' },
+  );
+  return JSON.parse(listed.stdout);
+};
 const installedVersion = (name: string): string =>
   JSON.parse(read(`node_modules/${name}/package.json`)).version;
 
@@ -34,12 +45,44 @@ describe('TypeScript compiler gates', () => {
     );
   });
 
-  it('checks the root, scripts and script-test projects with the explicit compiler', () => {
-    expect(manifest().scripts.typecheck).toBe(
-      `${compiler} --noEmit --skipLibCheck && ${compiler} -p scripts/tsconfig.json --noEmit && ${compiler} -p scripts/tsconfig.test.json --noEmit`,
-    );
+  it('checks the root, every package, scripts and script tests with the explicit compiler', () => {
+    expect(manifest().scripts.typecheck).toBe('node scripts/qc/typecheck.mjs');
+    expect(projects().map(([name]) => name)).toEqual([
+      'root',
+      'engine',
+      'play',
+      'server',
+      'scripts',
+      'script tests',
+    ]);
+    const runner = read('scripts/qc/typecheck.mjs');
+    expect(runner).toContain("COMPILER = 'node_modules/tsrs/bin/tsrs'");
     // `--fast` and TSRS_FAST do not promise the same errors for every program.
-    expect(manifest().scripts.typecheck).not.toMatch(/fast/i);
+    expect(runner).not.toMatch(/--fast|TSRS_FAST/);
+  });
+
+  it('refuses browser objects in the engine', () => {
+    const probe = path.join(root, 'packages/engine/src/browserProbe.ts');
+    const config = path.join(root, 'packages/engine/tsconfig.probe.json');
+    fs.writeFileSync(probe, 'export const width = window.innerWidth;\n');
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        extends: './tsconfig.json',
+        include: ['src/browserProbe.ts'],
+      }),
+    );
+    try {
+      const result = spawnSync(
+        process.execPath,
+        ['node_modules/tsrs/bin/tsrs', '-p', config, '--noEmit'],
+        { cwd: root, encoding: 'utf8' },
+      );
+      expect(result.stdout).toContain("Cannot find name 'window'");
+    } finally {
+      fs.rmSync(probe);
+      fs.rmSync(config);
+    }
   });
 
   it('leaves no TypeScript file outside every project', () => {
