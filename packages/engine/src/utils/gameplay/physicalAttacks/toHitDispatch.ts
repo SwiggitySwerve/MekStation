@@ -4,6 +4,7 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+import { calculateLegAttackToHit } from './legAttack';
 import {
   calculateChargeToHit,
   calculateDFAToHit,
@@ -39,6 +40,7 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   'brush-off': calculateBrushOffToHit,
   grapple: calculateGrappleToHit,
   'break-grapple': calculateBreakGrappleToHit,
+  'leg-attack': calculateLegAttackToHit,
   hatchet: calculateMeleeWeaponToHit,
   sword: calculateMeleeWeaponToHit,
   mace: calculateMeleeWeaponToHit,

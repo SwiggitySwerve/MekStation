@@ -18,7 +18,9 @@ import {
 import { REASON_COPY } from '../../PhysicalAttackPanel.helpers';
 
 export function buildPhysicalAttackCommands(
-  ctx?: ITacticalCommandContext,
+  ctx?: ITacticalCommandContext & {
+    readonly activeUnitSmallKind?: 'platoon' | 'squad';
+  },
 ): readonly ITacticalCommand[] {
   // Equipment-reality gate (battle-armor-combat "Vibroclaw Attack", per
   // `wire-vibroclaw-attack-dispatch`): the vibro-claw button is HIDDEN —
@@ -46,9 +48,30 @@ export function buildPhysicalAttackCommands(
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
+    ...(ctx?.activeUnitSmallKind === 'squad' ? [PhysicalLegAttackCommand] : []),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
 }
+
+/** Shown for battle armor squads only. */
+const PhysicalLegAttackCommand: ITacticalCommand = {
+  id: 'physical.leg-attack',
+  category: 'physical',
+  label: 'Leg Attack',
+  phaseConstraints: [GamePhase.PhysicalAttack],
+  requiresConfirmation: true,
+  undoable: false,
+  targetsEnemy: true,
+  availability(ctx) {
+    return requireProjectedPhysicalAttack(ctx, ['leg-attack']);
+  },
+  commit() {
+    return {
+      actionId: 'physical-attack',
+      payload: { attackType: 'leg-attack' },
+    };
+  },
+};
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',

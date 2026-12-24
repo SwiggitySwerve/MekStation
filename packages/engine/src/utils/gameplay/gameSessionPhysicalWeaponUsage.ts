@@ -236,7 +236,11 @@ export function resolveWeaponsFiredForPhysicalAttack(
   if (explicitWeaponsFiredFromArm !== undefined) {
     return explicitWeaponsFiredFromArm;
   }
-  if (attackType === 'thrash' || attackType === 'grapple') {
+  if (
+    attackType === 'thrash' ||
+    attackType === 'grapple' ||
+    attackType === 'leg-attack'
+  ) {
     return usage.weaponsFiredThisTurn;
   }
   if (attackType === 'push') {

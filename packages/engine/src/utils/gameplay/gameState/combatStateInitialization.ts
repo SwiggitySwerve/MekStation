@@ -182,6 +182,10 @@ function buildBattleArmorCombatState(
       hasMagneticClamp: init.hasMagneticClamp,
       hasVibroClaws: init.hasVibroClaws,
       vibroClawCount: init.vibroClawCount,
+      hasMyomerBooster: init.hasMyomerBooster,
+      hasBodyLauncher: init.hasBodyLauncher,
+      jumpsOnBooster: init.jumpsOnBooster,
+      motion: init.motion,
     }),
   };
 }
