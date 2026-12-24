@@ -13,6 +13,7 @@ import type { IAIUnitState, IWeapon } from './types';
 import { computeAmmoRunway } from './AIAmmoRunway';
 import { maximumWeaponRange } from './AILoadedWeapon';
 import {
+  canHit,
   estimateAIAttackToHit,
   hasEngageablePlannedWeapons,
   type IAITargetEstimateOptions,
@@ -196,7 +197,8 @@ export class AttackAI {
       attacker,
       target,
       options.grid !== undefined ? { grid: options.grid } : undefined,
-    );
+      // A shot that needs 13 or more cannot hit; it only makes heat.
+    ).filter((weapon) => canHit(attacker, target, weapon, options.grid));
     const distance = weaponAttackDistance(attacker, target);
 
     const pilot = {
