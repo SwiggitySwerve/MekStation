@@ -1,33 +1,21 @@
-import { type AddPart, add, lerp } from '../mesh';
+import { type AddPart, type Vec3, add, lerp } from '../mesh';
 import { xdrum, ball, slab, beam } from '../shapes';
 import { hull } from '../solids';
 
-// The right knee leads and the left foot trails. The greaves follow the ankle axes.
+// Both feet flare out from the hips. The stance is 32 units wide,
+// with an eight-unit step and both knees six units ahead of the ankle.
 export function legs(part: AddPart): void {
-  for (const { side, s, hip, knee, ankle, heel, toe } of [
-    {
-      side: 'right',
-      s: 1,
-      hip: [9.4, 1, 54],
-      knee: [11.8, 10.6, 33],
-      ankle: [13, 10.2, 9],
-      heel: 4.6,
-      toe: 24.4,
-    },
-    {
-      side: 'left',
-      s: -1,
-      hip: [-9.4, 1, 54],
-      knee: [-11.8, 2.6, 33],
-      ankle: [-11, -5, 9],
-      heel: -13.4,
-      toe: 8.6,
-    },
-  ] as const) {
+  for (const s of [1, -1] as const) {
+    const side = s > 0 ? 'right' : 'left';
+    const hip: Vec3 = [10 * s, 0, 54];
+    const ankle: Vec3 = [16 * s, 4 * s, 9];
+    const knee: Vec3 = [14 * s, ankle[1] + 6, 30];
+    const heel = ankle[1] - 7;
+    const toe = ankle[1] + 13;
     const addLeg: AddPart = (name, mesh) => part(name + '-' + side, mesh),
       x = ankle[0],
       fy = 3.6;
-    addLeg('hip-drum', xdrum([7.4 * s, 1, 54], 3.5, 6.8, s, 20));
+    addLeg('hip-drum', xdrum([7 * s, hip[1], hip[2]], 3.5, 8, s, 20));
     addLeg('hip-ball', ball(hip, 3.5, 16));
     // Centre the actuator below the hip cut so a lost leg takes it.
     // The top still sits inside the hip ball.
