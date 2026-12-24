@@ -29,6 +29,7 @@ import {
   chargeTarget,
   obstaclesFor,
 } from './gameSessionSlideUnits';
+import { pilotMovementFacts } from './movement/costContext';
 import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
 import {
   gridForForcedMovement,
@@ -232,6 +233,7 @@ export function slideUnit(
     isMek: input.isMek,
     tonnage: unitMass(unit, session.units),
     amphibious: input.amphibious,
+    driver: pilotMovementFacts(unit),
     altitude: input.altitude,
     start,
     direction: input.direction,

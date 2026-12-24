@@ -1,0 +1,197 @@
+/**
+ * The ground a tracked, wheeled or hover vehicle may not enter, and what
+ * Cross-Country and Scout Bike change about it (MegaMek 48fcb2f64,
+ * Tank.java:838-933, SupportTank.java:235-266, and Mek.java:5090-5125 for
+ * 'Mechs on tracks). Water is ruled elsewhere; these maps have no jungle,
+ * magma or geysers. Only the hex entered is asked: MegaMek also forbids
+ * leaving such a hex (MoveStep.java:4262-4285) since it never puts a unit
+ * there, but deployment here may, so leaving stays allowed.
+ */
+import {
+  TerrainType,
+  type ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
+import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+
+import type { IMovementCostContext } from './costContext';
+import type { UnitMovementType } from './types';
+
+type VehicleMotive = 'tracked' | 'wheeled' | 'hover';
+
+/** What a vehicle's chassis changes about the ground it may enter. */
+export interface IVehicleTerrainFacts {
+  /** Its own motive type, which a jump does not say. */
+  readonly motive: VehicleMotive;
+  readonly support?: true;
+  readonly superheavy?: true;
+  readonly scoutBike?: true;
+}
+
+/** A combat vehicle heavier than this is superheavy (BLKTankFile.java:94-120). */
+const SUPERHEAVY_OVER_TONS = { tracked: 100, wheeled: 80, hover: 50 } as const;
+
+const isMotive = (type: string | undefined): type is VehicleMotive =>
+  type === 'tracked' || type === 'wheeled' || type === 'hover';
+
+/** The facts of a tracked, wheeled or hover vehicle; none for other units. */
+export function vehicleTerrainFacts(unit: {
+  readonly unitType?: string;
+  readonly motionType?: string;
+  readonly tonnage?: number;
+  readonly unitQuirks?: readonly string[];
+}): IVehicleTerrainFacts | undefined {
+  const support = unit.unitType === UnitType.SUPPORT_VEHICLE;
+  const motive = unit.motionType?.toLowerCase();
+  if (!(support || unit.unitType === UnitType.VEHICLE) || !isMotive(motive)) {
+    return undefined;
+  }
+  return {
+    motive,
+    ...(support && { support }),
+    ...((unit.tonnage ?? 0) > SUPERHEAVY_OVER_TONS[motive] && {
+      superheavy: true,
+    }),
+    ...(hasQuirk(unit.unitQuirks ?? [], 'scout_bike') && { scoutBike: true }),
+  };
+}
+
+/**
+ * Whether the feature stops this motive type, before any road or ability.
+ * Mechanized infantry have the same table (ConvInfantry.java:1861-1958).
+ */
+export function motiveBars(
+  { type, level }: ITerrainFeature,
+  movementType: UnitMovementType,
+): boolean {
+  const wheeled = movementType === 'wheeled';
+  switch (type) {
+    case TerrainType.LightWoods:
+      return movementType !== 'tracked';
+    case TerrainType.HeavyWoods:
+      return true;
+    case TerrainType.Rough:
+      return wheeled || level >= 2;
+    case TerrainType.Rubble:
+      return wheeled || level >= 6;
+    case TerrainType.Snow:
+      return wheeled && level >= 2;
+    default:
+      return false;
+  }
+}
+
+type MoverContext = Pick<
+  IMovementCostContext,
+  'pilotAbilities' | 'vehicleTerrain'
+>;
+
+/** A combat vehicle's driver with Cross-Country. */
+function crossCountry({
+  pilotAbilities,
+  vehicleTerrain,
+}: MoverContext): boolean {
+  return (
+    vehicleTerrain !== undefined &&
+    !vehicleTerrain.support &&
+    hasSPA(pilotAbilities ?? [], 'cross_country')
+  );
+}
+
+/**
+ * The feature that keeps the mover out of a hex, if any. A mover with no facts
+ * is an ordinary combat vehicle. A road in the hex opens it to a combat vehicle
+ * (not rough under tracks); support vehicles get no such help.
+ */
+export function vehicleBarringFeature(
+  features: readonly ITerrainFeature[],
+  movementType: UnitMovementType,
+  context: MoverContext,
+): ITerrainFeature | undefined {
+  if (!isMotive(movementType)) return undefined;
+  const facts = context.vehicleTerrain;
+  const combat = facts?.support !== true;
+  const road = features.some(({ type }) => type === TerrainType.Road);
+  const superheavy = combat && facts?.superheavy === true;
+  const trained = !superheavy && crossCountry(context);
+  return features.find((feature) => {
+    const { type, level } = feature;
+    if (!motiveBars(feature, movementType)) return false;
+    const rough = type === TerrainType.Rough;
+    if (combat && road && !(rough && movementType === 'tracked')) return false;
+    // Cross-Country leaves only deep snow under wheels.
+    if (trained) return type === TerrainType.Snow;
+    if (superheavy) {
+      return movementType === 'wheeled'
+        ? type !== TerrainType.Snow
+        : !rough && type !== TerrainType.Rubble;
+    }
+    return !(
+      combat &&
+      facts?.scoutBike &&
+      type === TerrainType.LightWoods &&
+      level === 1 &&
+      movementType !== 'tracked'
+    );
+  });
+}
+
+const KEEPS: Partial<Record<TerrainType, string>> = {
+  [TerrainType.LightWoods]: 'Light woods keep',
+  [TerrainType.HeavyWoods]: 'Heavy woods keep',
+  [TerrainType.Rough]: 'Rough ground keeps',
+  [TerrainType.Rubble]: 'Rubble keeps',
+  [TerrainType.Snow]: 'Deep snow keeps',
+};
+
+/**
+ * Why a vehicle may not enter, or land in, a hex. A paved hex counts as moving
+ * along the road (MoveStep.java:4170-4192). Mechanized infantry have their own
+ * rule in `infantryTerrain.ts`.
+ */
+export function vehicleEntryBlockedReason({
+  movementType,
+  terrain,
+  context,
+}: {
+  readonly movementType: UnitMovementType;
+  readonly terrain: {
+    readonly terrainFeatures: readonly ITerrainFeature[];
+    readonly hasPavementSurfaceFeature: boolean;
+  };
+  readonly context: IMovementCostContext;
+}): string | undefined {
+  if (
+    terrain.hasPavementSurfaceFeature ||
+    context.pavementRoadBonusProfile === 'tacops_infantry'
+  ) {
+    return undefined;
+  }
+  const motive =
+    movementType === 'jump' ? context.vehicleTerrain?.motive : movementType;
+  if (!motive) return undefined;
+  const barring = vehicleBarringFeature(
+    terrain.terrainFeatures,
+    motive,
+    context,
+  );
+  return barring && `${KEEPS[barring.type]} ${motive} vehicles out`;
+}
+
+/**
+ * Cross-Country pays double for the woods, rough and rubble that would
+ * otherwise stop the vehicle (Terrain.java:411-433, 455-460, 555-560).
+ */
+export function vehicleTerrainCostFactor(
+  feature: ITerrainFeature,
+  movementType: UnitMovementType,
+  context: IMovementCostContext,
+): 1 | 2 {
+  return isMotive(movementType) &&
+    feature.type !== TerrainType.Snow &&
+    motiveBars(feature, movementType) &&
+    crossCountry(context)
+    ? 2
+    : 1;
+}

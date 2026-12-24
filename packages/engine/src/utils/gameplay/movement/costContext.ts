@@ -14,6 +14,11 @@ import {
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
+import {
+  vehicleTerrainFacts,
+  type IVehicleTerrainFacts,
+} from './vehicleTerrain';
+
 /**
  * Explicit typed unit/chassis facts for single-step forward lateral shift
  * legality (`MovePath.java:271-292`, `SideStepStep.java:47-58`). Omitted when
@@ -55,6 +60,8 @@ export interface IMovementCostContext {
   readonly environmentalSpecialty?: string;
   /** The mover's searchlight is on. */
   readonly searchlightOn?: true;
+  /** Set for a tracked, wheeled or hover vehicle (`vehicleTerrain.ts`). */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
   /** What a platoon's motion and beast change about terrain. */
@@ -72,14 +79,21 @@ export function pilotMovementFacts(unit: {
   readonly isQuad?: boolean;
   readonly unitQuirks?: readonly string[];
   readonly designatedEnvironment?: string;
+  readonly unitType?: string;
+  readonly motionType?: string;
+  readonly tonnage?: number;
 }): Pick<
   IMovementCostContext,
-  'pilotAbilities' | 'animalMimicGait' | 'environmentalSpecialty'
+  | 'pilotAbilities'
+  | 'animalMimicGait'
+  | 'environmentalSpecialty'
+  | 'vehicleTerrain'
 > {
   const specialty = environmentalSpecialtyOf(
     unit.abilities ?? [],
     unit.designatedEnvironment,
   );
+  const vehicleTerrain = vehicleTerrainFacts(unit);
   return {
     pilotAbilities: unit.abilities,
     ...(hasSPA(unit.abilities ?? [], 'animal_mimic') &&
@@ -87,6 +101,7 @@ export function pilotMovementFacts(unit: {
       ? { animalMimicGait: true }
       : {}),
     ...(specialty ? { environmentalSpecialty: specialty } : {}),
+    ...(vehicleTerrain ? { vehicleTerrain } : {}),
   };
 }
 
@@ -99,6 +114,7 @@ type MovementStepContextDefaults = Pick<
   | 'lateralShiftUnit'
   | 'optionalRules'
   | 'pilotAbilities'
+  | 'vehicleTerrain'
 >;
 
 /**
@@ -194,6 +210,9 @@ export function movementCostContextForCapability(
     ...(stepContext.environmentalSpecialty !== undefined
       ? { environmentalSpecialty: stepContext.environmentalSpecialty }
       : {}),
+    ...(stepContext.vehicleTerrain !== undefined
+      ? { vehicleTerrain: stepContext.vehicleTerrain }
+      : {}),
     ...(stepContext.lateralShiftUnit !== undefined
       ? { lateralShiftUnit: stepContext.lateralShiftUnit }
       : {}),
@@ -235,6 +254,8 @@ export function resolveMovementCostContextForCapability(
     environmentalSpecialty:
       movementContext?.environmentalSpecialty ??
       fallbackStepContext?.environmentalSpecialty,
+    vehicleTerrain:
+      movementContext?.vehicleTerrain ?? fallbackStepContext?.vehicleTerrain,
     lateralShiftUnit:
       movementContext?.lateralShiftUnit ??
       fallbackStepContext?.lateralShiftUnit,

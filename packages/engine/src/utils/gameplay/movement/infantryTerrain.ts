@@ -14,6 +14,7 @@ import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
 
 import { hasDirectionalCliffTopTowards } from './cliffTerrain';
+import { motiveBars } from './vehicleTerrain';
 
 /** Whether the mover is infantry that walks or jumps on its own terms. */
 function isFootBound(
@@ -39,28 +40,6 @@ function isMechanized(
       movementType === 'wheeled' ||
       movementType === 'hover')
   );
-}
-
-/** Whether a mechanized motive cannot cross this feature. */
-function stopsVehicleInfantry(
-  { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
-): boolean {
-  const wheeled = movementType === 'wheeled';
-  switch (type) {
-    case TerrainType.LightWoods:
-      return movementType !== 'tracked';
-    case TerrainType.HeavyWoods:
-      return true;
-    case TerrainType.Rough:
-      return wheeled || level >= 2;
-    case TerrainType.Rubble:
-      return wheeled || level >= 6;
-    case TerrainType.Snow:
-      return wheeled && level >= 2;
-    default:
-      return false;
-  }
 }
 
 /**
@@ -90,9 +69,7 @@ export function infantryEntryBlockedReason(input: {
   }
   if (
     isMechanized(movementType, context) &&
-    terrain.terrainFeatures.some((feature) =>
-      stopsVehicleInfantry(feature, movementType),
-    )
+    terrain.terrainFeatures.some((feature) => motiveBars(feature, movementType))
   ) {
     return 'Terrain blocks mechanized infantry';
   }

@@ -15,6 +15,7 @@ import type {
  * Interfaces for bot behavior, movement, and weapon handling.
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IVehicleTerrainFacts } from '@/utils/gameplay/movement/vehicleTerrain';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import type { IAIAttackSight } from './AIAttackSight';
@@ -265,6 +266,8 @@ export interface IAIUnitState {
   readonly animalMimicGait?: boolean;
   /** What this mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** Set for a vehicle, for the ground it may enter. */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.2: fraction of

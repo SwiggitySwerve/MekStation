@@ -2035,6 +2035,7 @@
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.exitReason.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.launchManifest.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.pilotAttribution.test.ts",
+  "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.refitDuringBattle.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.retryIdempotency.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.terminalContract.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.test.ts",

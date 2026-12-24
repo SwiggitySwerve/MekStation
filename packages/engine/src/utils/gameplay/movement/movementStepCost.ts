@@ -33,6 +33,7 @@ import {
   requiresRailTerrain,
   requiresWaterTerrain,
 } from './terrainRules';
+import { vehicleTerrainCostFactor } from './vehicleTerrain';
 import { wigeBuildingClimbModeCost } from './wigeClimbModeCost';
 
 type TerrainFeature = ReturnType<typeof terrainFeaturesFromString>[number];
@@ -231,7 +232,8 @@ export function terrainFeatureMovementCost(input: {
     if (feature.type === TerrainType.Water) return total;
     const featureCost =
       infantryFeatureCost(feature, input.movementType, input.context) ??
-      getTerrainFeatureMovementCostModifier(feature, input.movementType);
+      getTerrainFeatureMovementCostModifier(feature, input.movementType) *
+        vehicleTerrainCostFactor(feature, input.movementType, input.context);
     const relief = pilotTerrainRelief(
       feature.type,
       input.movementType,
