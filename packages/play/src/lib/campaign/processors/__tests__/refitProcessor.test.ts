@@ -10,6 +10,7 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { Money } from '@/types/campaign/Money';
+import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { RefitClass } from '@/types/campaign/Refit';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -143,6 +144,34 @@ describe('refitProcessor', () => {
     expect(refitProcessor.id).toBe('refit');
     expect(refitProcessor.phase).toBe(DayPhase.UNITS);
   });
+
+  it.each([
+    [undefined, true, PartQuality.C],
+    [PartQuality.A, true, PartQuality.A],
+    [PartQuality.D, undefined, PartQuality.D],
+  ] as const)(
+    'a finished refit takes quality %s (costs quality: %s) to %s',
+    (quality, costsQuality, after) => {
+      const kept = quality && { quality, cycleDays: 3 };
+      const campaign = {
+        ...makeCampaign([makeOrder({ estimatedHours: 16, costsQuality })]),
+        ...(kept && { unitMaintenance: { 'unit-1': kept } }),
+      };
+      const half = refitProcessor.process(campaign, TEST_DATE).campaign;
+      expect(half.unitMaintenance).toEqual(campaign.unitMaintenance);
+      const { campaign: done, events } = refitProcessor.process(
+        half,
+        TEST_DATE,
+      );
+      expect(done.unitMaintenance).toEqual({
+        'unit-1': { cycleDays: kept?.cycleDays ?? 0, quality: after },
+      });
+      expect(events.map(({ type }) => type)).toEqual([
+        'refit-completed',
+        ...(after === PartQuality.C ? ['refit-quality-lost'] : []),
+      ]);
+    },
+  );
 
   it('advances an in-progress refit by the day tech-hours', () => {
     const campaign = makeCampaign([makeOrder({ estimatedHours: 100 })]);

@@ -160,9 +160,9 @@ export interface IGmRecoveryAction {
  *
  * `GM_MESSAGES` has to be total over `LifecycleState` to be a Record, and
  * a total map reads as a claim that all ten are reachable here - they are
- * not. `deriveGmLifecyclePosture` returns exactly these five: a campaign
+ * not. `deriveGmLifecyclePosture` returns exactly these six: a campaign
  * has no declare-then-reveal phase (`sealed`), the host is the authority
- * rather than a replica of it (`syncing` / `reconnecting` / `behind`), and
+ * rather than a replica of it (`syncing` / `behind`), and
  * nothing on this surface reports a decision as `finalized`. Naming the
  * reachable set makes the compiler enforce what a comment could only
  * assert; the branch work widens this alias in one visible line rather
@@ -170,7 +170,7 @@ export interface IGmRecoveryAction {
  */
 export type GmReachableState = Extract<
   LifecycleState,
-  'pending' | 'blocked' | 'rewound' | 'rebuilding' | 'live'
+  'pending' | 'blocked' | 'reconnecting' | 'rewound' | 'rebuilding' | 'live'
 >;
 
 /** The GM posture. */
@@ -202,7 +202,12 @@ export interface IGmLifecyclePosture {
   readonly recovery: IGmRecoveryAction | null;
 }
 
+/** Why the host's window does not hear the session's server right now. */
+export type GmConnectionGap = 'signed-out' | 'reconnecting' | 'closed';
+
 export interface IGmLifecycleInput {
+  /** Absent while the window is connected. */
+  readonly connectionGap?: GmConnectionGap;
   readonly refusal: ICampaignCommandRefusal | null;
   readonly pendingProposalCount: number;
 }
@@ -229,10 +234,23 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
  * the two to drift apart silently. The compiler rejects the copy.
  */
 const GM_MESSAGES: Readonly<
-  Record<Exclude<GmReachableState, RefusalPostureState>, string>
+  Record<
+    Exclude<GmReachableState, RefusalPostureState | 'reconnecting'>,
+    string
+  >
 > = {
   pending: 'Guest proposals are awaiting your review.',
   live: 'Campaign is up to date.',
+};
+
+/** What the host reads while the window does not hear the server. */
+const GM_GAP_MESSAGES: Readonly<Record<GmConnectionGap, string>> = {
+  'signed-out':
+    'You are not signed in as the host here. Proposals and other news do not arrive until you sign in.',
+  reconnecting:
+    'The connection was lost and is being restored. Changes may be missing here.',
+  closed:
+    'This window is no longer connected to the session. Changes may be missing here.',
 };
 
 /**
@@ -573,6 +591,18 @@ function deriveGuestLifecycleState(
 export function deriveGmLifecyclePosture(
   input: IGmLifecycleInput,
 ): IGmLifecyclePosture {
+  // Outranks everything: without a connection nothing below is known. A
+  // decision made while reconnecting is sent when the connection is back.
+  if (input.connectionGap !== undefined) {
+    const returns = input.connectionGap === 'reconnecting';
+    return {
+      state: returns ? 'reconnecting' : 'blocked',
+      message: GM_GAP_MESSAGES[input.connectionGap],
+      progressionEnabled: returns,
+      commandsEnabled: returns,
+      recovery: null,
+    };
+  }
   if (input.refusal !== null) {
     const state = refusalState(input.refusal.code);
     return {

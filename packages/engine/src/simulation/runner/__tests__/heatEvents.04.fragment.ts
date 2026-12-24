@@ -89,6 +89,7 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
         // A standard engine: the lost side torso takes no engine slot with it.
         criticalSlotManifest: buildStructuralCriticalSlotManifest({
           engineType: EngineType.STANDARD,
+          engineRating: 250,
         }),
       },
     );

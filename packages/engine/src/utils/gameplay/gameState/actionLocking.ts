@@ -25,6 +25,7 @@ import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovemen
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
 import { isTagDesignatorWeapon } from '../designatorMarkers';
+import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 import { withWeaponJamCleared } from '../vehicleWeaponJam';
 
@@ -87,6 +88,7 @@ export function applyMovementDeclared(
     clearPendingConversionMovementCost({
       ...applyJumpUnstick(unit, payload.movementType),
       ...declaredMovementState(payload, unit),
+      ...movingOnAfterOrder(unit, payload),
       // MegaMek builds movement heat up and adds it in the Heat phase
       // (Entity.java:6125, HeatResolver.java:503). The runner does the same and
       // its HeatGenerated event carries the total; a player's battle shows it
@@ -177,6 +179,7 @@ export function applyMovementLocked(
       [unitId]: {
         ...unit,
         lockState: LockState.Locked,
+        ...(unit.movingOnAfterFall ? { movingOnAfterFall: undefined } : {}),
       },
     },
     activationIndex: state.activationIndex + 1,

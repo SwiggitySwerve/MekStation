@@ -1,0 +1,285 @@
+import type { AppIconName } from '@/components/ui/AppIcon';
+import type {
+  IBlueShieldCheckedPayload,
+  IC3NetworkChosenPayload,
+  ICoolingFlawCheckedPayload,
+  IDesignatorMarkerAppliedPayload,
+  IEmpMinefieldEffectAppliedPayload,
+  IEquipmentSwitchedPayload,
+  IGameEvent,
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
+  IHexCoordinate,
+  IMinefieldChangedPayload,
+  IRadicalHeatSinksCheckedPayload,
+  IStealthArmorSwitchedPayload,
+  IUnitOrderGivenPayload,
+  IWeaponJamChangedPayload,
+  UnitOrder,
+} from '@/types/gameplay';
+
+import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import { rollComparison } from '@/components/gameplay/rollReadout';
+import { GameEventType } from '@/types/gameplay';
+import {
+  ammoDumpOrderBin,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  shieldOrder,
+  vibrobladeOrderArm,
+} from '@/types/gameplay/GameSessionStatusEvents';
+import { plural } from '@/utils/formatting/plural';
+import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
+
+import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
+
+type SystemRow = Pick<
+  IReplayLogRow,
+  'icon' | 'sign' | 'actor' | 'text' | 'target' | 'roll' | 'result' | 'muted'
+>;
+
+const NEXT_TURN = 'next turn';
+
+const ORDER_ROWS: Readonly<
+  Record<UnitOrder, Pick<SystemRow, 'sign' | 'text' | 'result'>>
+> = {
+  ecm: { sign: 'sensors', text: 'ECM', result: NEXT_TURN },
+  eccm: { sign: 'sensors', text: 'ECCM', result: NEXT_TURN },
+  'ecm-eccm': { sign: 'sensors', text: 'ECM & ECCM', result: NEXT_TURN },
+  'ecm-off': { sign: 'sensors', text: 'ECM off', result: NEXT_TURN },
+  'target-long': { sign: 'range', text: 'Long range', result: NEXT_TURN },
+  'target-short': { sign: 'range', text: 'Short range', result: NEXT_TURN },
+  'shut-down': { sign: 'power', text: 'Shut down' },
+  'start-up': { sign: 'power', text: 'Started up' },
+  dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
+  'clear-jam': { text: 'Jam: clearing' },
+};
+
+const EMP_RESULT: Readonly<
+  Record<IEmpMinefieldEffectAppliedPayload['effect'], string>
+> = {
+  none: 'no effect',
+  interference: 'systems disrupted',
+  shutdown: 'shut down',
+};
+
+const passed = (ok: boolean): Pick<SystemRow, 'result' | 'muted'> => ({
+  result: ok ? 'Passed' : 'Failed',
+  muted: ok,
+});
+
+const rolled = (roll: number, target?: number): string =>
+  rollComparison(roll, target).trim();
+
+/** The ground a shot was aimed at, with its hex. */
+const ground = (kind: 'woods' | 'building', hex: IHexCoordinate) => ({
+  name: `${kind === 'woods' ? 'Woods' : 'Building'} ${hex.q},${hex.r}`,
+});
+
+/** An order that switches one device; the other equipment orders keep their sentence. */
+function switchedRow(
+  { weaponId, on }: IEquipmentSwitchedPayload,
+  actor?: IReplayLogUnit,
+): SystemRow | undefined {
+  const row = (device: string, result?: string): SystemRow => ({
+    icon: 'status',
+    sign: 'power',
+    actor,
+    text: `${device} ${on ? 'on' : 'off'}`,
+    result,
+  });
+  if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
+  if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
+    return row('Radical heat sinks');
+  return vibrobladeOrderArm(weaponId) ? row('Vibroblade') : undefined;
+}
+
+/** The icon of an equipment order that is told as a sentence. */
+export function equipmentOrderSign({
+  type,
+  payload,
+}: IGameEvent): AppIconName | undefined {
+  if (type !== GameEventType.EquipmentSwitched) return undefined;
+  const { weaponId } = (payload ?? {}) as Partial<IEquipmentSwitchedPayload>;
+  if (!weaponId) return undefined;
+  if (isMountOrder(weaponId)) return 'rotate-right';
+  if (shieldOrder(weaponId)) return 'shield';
+  return ammoDumpOrderBin(weaponId) === undefined ? 'power' : 'trash';
+}
+
+/** What a marker is called on a row that shows the sensor icon. */
+function markerText(p: IDesignatorMarkerAppliedPayload): string {
+  if (p.marker === 'tag') return 'TAG';
+  if (p.marker === 'narc') return 'Narc pod';
+  const pod = p.podType ?? 'homing';
+  return `iNarc ${pod === 'ecm' ? 'ECM' : pod} pod`;
+}
+
+function buildRow(
+  event: IGameEvent,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
+): SystemRow | undefined {
+  const actor = unit((event.payload as { unitId?: string }).unitId);
+  switch (event.type) {
+    // Only a detonation is public. Laying, finding and clearing mines stays
+    // unspecific so the row cannot give a hidden field away.
+    case GameEventType.MinefieldChanged: {
+      const p = event.payload as IMinefieldChangedPayload;
+      const exploded =
+        p.operation === 'detonate' || p.reason === 'movement_detonation';
+      return exploded && p.hex
+        ? {
+            icon: 'status',
+            text: `Minefield exploded: ${p.hex.q},${p.hex.r}`,
+          }
+        : { icon: 'status', text: 'Minefield: changed' };
+    }
+    case GameEventType.EmpMinefieldEffectApplied: {
+      const p = event.payload as IEmpMinefieldEffectAppliedPayload;
+      return {
+        icon: 'status',
+        actor,
+        text: 'Minefield: EMP',
+        roll: rolled(p.modifiedRoll),
+        result: EMP_RESULT[p.effect],
+      };
+    }
+    case GameEventType.WeaponJamChanged: {
+      const p = event.payload as IWeaponJamChangedPayload;
+      return {
+        icon: 'status',
+        actor,
+        text: `Jam: ${p.weaponName}`,
+        roll: rolled(p.roll, p.targetNumber),
+        // The jam itself needs no outcome beside its icon.
+        ...(p.jammed && p.targetNumber === undefined ? {} : passed(!p.jammed)),
+      };
+    }
+    case GameEventType.HexAttackDeclared: {
+      const p = event.payload as IHexAttackDeclaredPayload;
+      return {
+        icon: 'attack',
+        actor: unit(p.attackerId),
+        text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
+        target: ground(p.targetKind, p.hex),
+      };
+    }
+    case GameEventType.HexAttackResolved: {
+      const p = event.payload as IHexAttackResolvedPayload;
+      return {
+        icon: p.hit ? 'attack' : 'miss',
+        actor: unit(p.attackerId),
+        text: p.weaponName,
+        target: ground(p.targetKind, p.hex),
+        roll: rolled(p.roll, p.toHitNumber),
+        result: p.hit ? `Damage ${p.damage}` : 'Miss',
+        muted: !p.hit,
+      };
+    }
+    case GameEventType.UnitOrderGiven: {
+      const { order } = event.payload as IUnitOrderGivenPayload;
+      const row = ORDER_ROWS[order];
+      return row && { icon: 'status', actor, ...row };
+    }
+    case GameEventType.C3NetworkChosen: {
+      const { peerId } = event.payload as IC3NetworkChosenPayload;
+      return {
+        icon: 'status',
+        sign: peerId === null ? 'unlink' : 'link',
+        actor,
+        text: 'C3',
+        target: unit(peerId),
+      };
+    }
+    case GameEventType.StealthArmorSwitched: {
+      const { on } = event.payload as IStealthArmorSwitchedPayload;
+      if (typeof on !== 'boolean') return undefined;
+      return {
+        icon: 'status',
+        sign: 'power',
+        actor,
+        text: `Stealth armor ${on ? 'on' : 'off'}`,
+        result: NEXT_TURN,
+      };
+    }
+    case GameEventType.EquipmentSwitched: {
+      const order = event.payload as IEquipmentSwitchedPayload;
+      return typeof order.on === 'boolean'
+        ? switchedRow(order, actor)
+        : undefined;
+    }
+    case GameEventType.DesignatorMarkerApplied: {
+      const p = event.payload as IDesignatorMarkerAppliedPayload;
+      if (!p.marker) return undefined;
+      return {
+        icon: 'status',
+        sign: 'sensors',
+        actor: unit(p.attackerId),
+        text: markerText(p),
+        target: unit(p.targetId),
+        result: p.fromNextTurn ? NEXT_TURN : undefined,
+      };
+    }
+    case GameEventType.CoolingFlawChecked: {
+      const p = event.payload as ICoolingFlawCheckedPayload;
+      if (typeof p.active !== 'boolean') return undefined;
+      return {
+        icon: 'heat',
+        actor,
+        text: 'Flawed cooling',
+        roll: rolled(p.roll),
+        ...passed(!p.active),
+      };
+    }
+    case GameEventType.RadicalHeatSinksChecked: {
+      const p = event.payload as IRadicalHeatSinksCheckedPayload;
+      if (typeof p.failed !== 'boolean') return undefined;
+      return {
+        icon: 'heat',
+        actor,
+        text: 'Radical heat sinks',
+        roll: rolled(p.roll, p.targetNumber),
+        ...passed(!p.failed),
+      };
+    }
+    case GameEventType.BlueShieldChecked: {
+      const p = event.payload as IBlueShieldCheckedPayload;
+      return {
+        icon: 'status',
+        sign: 'shield',
+        actor,
+        text: 'Blue Shield',
+        ...(p.roll === undefined
+          ? { result: `turn ${p.turnsUsed}` }
+          : {
+              roll: rolled(p.roll, p.targetNumber),
+              ...passed(!p.burnedOut),
+            }),
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The short row of a minefield, a jam, a shot at a hex, an order to a unit or
+ * a check of its equipment. Undefined for any other event, and for one a
+ * viewer may not read in full: its label tells it then.
+ */
+export function systemRowParts(
+  event: IGameEvent,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
+): SystemRow | undefined {
+  try {
+    const row = buildRow(event, unit);
+    return row &&
+      [row.text, row.target?.name, row.result].every(
+        (part) => part === undefined || isCompleteSentence(part),
+      )
+      ? row
+      : undefined;
+  } catch {
+    // A missing nested field.
+    return undefined;
+  }
+}

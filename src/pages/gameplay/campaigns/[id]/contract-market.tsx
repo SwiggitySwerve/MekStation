@@ -26,6 +26,7 @@ import {
   coopMarketActionRefusal,
   localMarketRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -39,6 +40,8 @@ import {
   declineContractOffer,
 } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { plural } from '@/utils/formatting/plural';
 
 const CONTRACT_MARKET_LOADING = {
@@ -78,7 +81,18 @@ export default function ContractMarketPage(): React.ReactElement {
       shellCampaign.options.contractMarketMethod === 'none'
     )
       return;
-    const offers = generateAtBContracts(shellCampaign);
+    const offers = generateAtBContracts(
+      shellCampaign,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        entries: useCampaignRosterStore.getState().pilots,
+        pilots: buildPilotLookup(usePilotStore.getState().pilots),
+      },
+    );
     store.getState().updateCampaign({
       contractMarket: { offers, declinedOfferIds: [] },
     } as Partial<ICampaign>);

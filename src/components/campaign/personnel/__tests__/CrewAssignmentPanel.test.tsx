@@ -5,6 +5,7 @@ import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -15,6 +16,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { CrewAssignmentPanel } from '../CrewAssignmentPanel';
+import { UnitPilotPicker } from '../UnitPilotPicker';
 
 const roster = () => useCampaignRosterStore.getState();
 
@@ -115,6 +117,71 @@ it('keeps a pilot whose unit still runs in it until they are unassigned', () => 
   roster().assignPilot('mine', 'ann');
   render(<CrewAssignmentPanel pilotId="ann" />);
   expect(screen.queryByTestId('available-slots')).not.toBeInTheDocument();
+});
+
+describe('trades', () => {
+  beforeEach(() => {
+    addUnit('mech');
+    addUnit('tank');
+    const limits = {
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: {},
+      maxAmmoPerBin: {},
+    };
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        unitMaxStates: {
+          mech: {
+            ...limits,
+            unitId: 'mech',
+            crewRole: CampaignPersonnelRole.PILOT,
+          },
+          tank: {
+            ...limits,
+            unitId: 'tank',
+            crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+          },
+        },
+      });
+    roster().applyPilotPatches(
+      new Map([['bo', { primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER }]]),
+    );
+  });
+
+  it('offers a person the units of their trade and names the others', () => {
+    render(<CrewAssignmentPanel pilotId="bo" />);
+    expect(screen.getByTestId('assign-button-tank')).toBeInTheDocument();
+    expect(screen.queryByTestId('assign-button-mech')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "bo's trade is Vehicle Driver. Units that need another trade: Atlas mech (Pilot).",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('offers a unit the people of its trade and names the others', () => {
+    render(<UnitPilotPicker unitId="mech" />);
+    expect(screen.getByTestId('assign-pilot-ann')).toBeInTheDocument();
+    expect(screen.queryByTestId('assign-pilot-bo')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Atlas mech needs the trade Pilot. Free, but of another trade: bo (Vehicle Driver).',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('refuses the wrong trade in the store, and keeps one already seated', () => {
+    expect(assignCampaignPilot('mech', 'bo')).toEqual({
+      applied: false,
+      reason: "bo's trade is Vehicle Driver. Atlas mech needs the trade Pilot.",
+    });
+    expect(roster().units[0].pilotId).toBeUndefined();
+    // An older save: the driver is in the 'Mech already.
+    roster().assignPilot('mech', 'bo');
+    render(<UnitPilotPicker unitId="mech" />);
+    expect(screen.getByText('bo is assigned to Atlas mech.')).toBeVisible();
+  });
 });
 
 it('shows why an assignment was refused and changes nothing', () => {

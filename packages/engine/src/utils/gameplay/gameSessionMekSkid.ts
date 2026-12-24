@@ -55,6 +55,7 @@ export function slidingAfter(fall: MidMoveCheckHandler): MidMoveCheckHandler {
         walked: {
           path: ended.path,
           hexesMoved: ended.hexesMoved,
+          mpSpent: ended.mpSpent,
           facing: unit.facing,
         },
         mode: 'walk',

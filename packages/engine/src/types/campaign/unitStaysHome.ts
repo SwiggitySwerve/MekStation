@@ -12,12 +12,16 @@
  * - an aircraft without structural integrity, or without movement, which three
  *   engine hits cause (Aero.java:470-475).
  *
- * The record lacks two facts, so they are not judged: a VTOL's cruise MP, which
- * rotor damage criticals can use up without any hit saying so, and an
- * aircraft's safe thrust, which fewer than three engine hits can use up
- * (2 each, Aero.java:477-481). A small craft takes six (SmallCraft.java:809),
- * but a battle here destroys it at three. ProtoMechs (torso gone in MekHQ)
- * cannot fight in a campaign, so they have no record.
+ * Movement can also be used up by damage, against the design's value kept with
+ * the limits (`IUnitMaxState`):
+ * - a VTOL's cruise MP, by 1 for each rotor hit (TWGameManager.java:31603-31632)
+ *   and each rotor damage critical (TWGameManager.java:22709-22717);
+ * - an aircraft's safe thrust, by 2 for each engine hit, or by 1 on a small
+ *   craft (Aero.java:477-481).
+ * Limits saved without the value are not judged by it. A small craft takes six
+ * engine hits (SmallCraft.java:809), but a battle here destroys it at three.
+ * ProtoMechs (torso gone in MekHQ) cannot fight in a campaign, so they have no
+ * record.
  *
  * A 'Mech without its center torso, a vehicle without a side and an aircraft
  * without structure can never be repaired (`beyondRepair.ts`). Every other
@@ -73,6 +77,7 @@ function whyVehicleStaysHome(
   { destroyedComponents }: IUnitCombatState,
   lost: ReadonlySet<string>,
   vtol: boolean,
+  cruiseMP: number | undefined,
 ): string | undefined {
   const side = Array.from(lost).find((place) => !TURRETS_AND_ROTOR.has(place));
   if (side)
@@ -83,13 +88,24 @@ function whyVehicleStaysHome(
     return 'The rotor of this VTOL is gone. Repair it before it goes out.';
   if (destroyedComponents.some((part) => isSystem(part, 'engine', 'Engine')))
     return 'The engine of this VTOL is hit. Repair it before it goes out.';
-  // A battle marks the rotor hit that used up the last cruise MP.
-  const grounded = destroyedComponents.some(
-    ({ componentType, hits = [] }) =>
-      (componentType === MOTIVE_SYSTEM &&
-        hits.some(({ effect }) => effect === 'immobilized')) ||
-      hits.some(({ effect }) => effect === 'rotor_destroyed'),
-  );
+  const mpLost = destroyedComponents
+    .flatMap(({ hits = [] }) => hits)
+    .reduce(
+      (total, { componentType, effect, mpPenalty = 0 }) =>
+        total +
+        (componentType === MOTIVE_SYSTEM ? mpPenalty : 0) +
+        (effect === 'rotor_damage' ? 1 : 0),
+      0,
+    );
+  // Without the cruise MP, only a hit that says it grounded the VTOL tells.
+  const grounded =
+    (cruiseMP !== undefined && mpLost > 0 && mpLost >= cruiseMP) ||
+    destroyedComponents.some(
+      ({ componentType, hits = [] }) =>
+        (componentType === MOTIVE_SYSTEM &&
+          hits.some(({ effect }) => effect === 'immobilized')) ||
+        hits.some(({ effect }) => effect === 'rotor_destroyed'),
+    );
   return grounded
     ? 'The rotor of this VTOL can no longer lift it. Repair it before it goes out.'
     : undefined;
@@ -99,14 +115,22 @@ function whyVehicleStaysHome(
 function whyAircraftStaysHome(
   { destroyedComponents }: IUnitCombatState,
   lost: ReadonlySet<string>,
+  { safeThrust, thrustPerEngineHit = 2 }: Partial<IUnitMaxState>,
 ): string | undefined {
   if (lost.has(STRUCTURAL_INTEGRITY))
     return 'The structure of this aircraft is gone, so it cannot go out.';
+  // A life boat is built without any (Unit.java:1056-1066).
+  if (safeThrust === 0)
+    return 'This aircraft has no thrust, so it cannot go out.';
   // One record entry holds every hit on the engine.
   const engineHits = destroyedComponents
     .filter((part) => isSystem(part, 'engine', 'Engine'))
     .reduce((total, part) => total + (part.hits?.length ?? 1), 0);
-  return engineHits >= MAX_ENGINE_HITS
+  const thrustGone =
+    safeThrust !== undefined &&
+    engineHits > 0 &&
+    engineHits * thrustPerEngineHit >= safeThrust;
+  return engineHits >= MAX_ENGINE_HITS || thrustGone
     ? 'The engine of this aircraft is wrecked. Repair it before it goes out.'
     : undefined;
 }
@@ -137,9 +161,10 @@ export function whyUnitStaysHome(
         state,
         lost,
         places.includes(VTOLLocation.ROTOR),
+        maxState?.cruiseMP,
       );
     return places.includes(STRUCTURAL_INTEGRITY)
-      ? whyAircraftStaysHome(state, lost)
+      ? whyAircraftStaysHome(state, lost, maxState ?? {})
       : undefined;
   }
   if (Array.from(lost).some(isCenterTorso))

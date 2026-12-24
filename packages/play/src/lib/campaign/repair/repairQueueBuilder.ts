@@ -271,7 +271,13 @@ export function buildTicketsFromUnitState(
         ? []
         : [
             {
-              partId: component.name,
+              // A 'Mech asks for its own engine when its rating is known.
+              partId:
+                (component.componentType === 'engine' ||
+                  component.name === 'Engine') &&
+                maxState.newPrice?.enginePart
+                  ? maxState.newPrice.enginePart
+                  : component.name,
               quantity: 1,
               matched: false,
             },

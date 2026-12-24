@@ -55,6 +55,10 @@ import {
   calculateAttackerMovementModifier,
   calculateMovementHeat,
 } from '@/utils/gameplay/movement/modifiers';
+import {
+  movingOnRefusal,
+  mpSpentBeforeFall,
+} from '@/utils/gameplay/movement/movingOnAfterFall';
 import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
@@ -439,6 +443,7 @@ export function selectBudgetOptions(
     ) {
       continue;
     }
+    if (resolvedUnit && movingOnRefusal(resolvedUnit, mode)) continue;
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,
@@ -471,7 +476,9 @@ export function selectBudgetOptions(
         mode,
         budgetMp,
         ledgerMp:
-          selectLedgerTotalMpForMode(state, mode) + implicitStandingCost,
+          selectLedgerTotalMpForMode(state, mode) +
+          implicitStandingCost +
+          (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,

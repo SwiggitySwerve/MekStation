@@ -13,6 +13,7 @@ import type { MobileLoadoutStats } from '@/components/customizer/mobile';
 import type { UnitStats } from '@/components/customizer/shared/UnitInfoBanner';
 import type { UnitCalculations } from '@/hooks/useUnitCalculations';
 
+import { useRefitPartLimits } from '@/components/customizer/campaign/refitWorkOf';
 import {
   useUnitValidation,
   type UnitValidationState,
@@ -70,7 +71,8 @@ export function useEditorBuildSummary(): IEditorBuildSummary {
   const jumpJetType = useUnitStore((s) => s.jumpJetType);
 
   // The budgets, readiness rows and issue links must describe the same edit.
-  const validation = useUnitValidation({ debounceMs: 0 });
+  const campaignPartLimits = useRefitPartLimits();
+  const validation = useUnitValidation({ debounceMs: 0, campaignPartLimits });
 
   const { unitStats, calculations, equipmentWeight, mobileLoadoutStats } =
     useUnitEditorRoutingStats({

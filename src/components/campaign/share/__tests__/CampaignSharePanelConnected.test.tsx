@@ -13,11 +13,18 @@
  * not ask, a host source still does, and a replica still does not.
  */
 
-import { render, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 
+import { CoopSessionControls } from '@/components/campaign/coop';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 import { CampaignSharePanelConnected } from '../CampaignSharePanelConnected';
@@ -131,4 +138,30 @@ describe('CampaignSharePanelConnected grants request', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
+
+  it.each<readonly [string, () => void]>([
+    ['its own campaign', () => seedAuthority({ role: 'source' })],
+    [
+      'a legacy copy',
+      () => useCampaignPersistenceStore.setState({ legacyUnadopted: true }),
+    ],
+  ])(
+    'keeps an open dialog when the save turns out to be %s',
+    async (_, arrive) => {
+      render(
+        <CampaignSharePanelConnected campaignId={CAMPAIGN_ID}>
+          <CoopSessionControls />
+        </CampaignSharePanelConnected>,
+      );
+      fireEvent.click(screen.getByTestId('host-coop-session-btn'));
+      const password =
+        screen.getByLabelText<HTMLInputElement>('Vault Password');
+      fireEvent.change(password, { target: { value: 'typed early' } });
+
+      await act(async () => arrive());
+
+      expect(screen.getByLabelText('Vault Password')).toBe(password);
+      expect(password.value).toBe('typed early');
+    },
+  );
 });

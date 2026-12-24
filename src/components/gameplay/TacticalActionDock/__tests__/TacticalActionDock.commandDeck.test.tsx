@@ -127,11 +127,9 @@ describe('describeDockInstruction', () => {
     ).toMatch(/target/i);
   });
 
-  // Live Quick Skirmish: the map click on an adjacent enemy does nothing in
-  // Physical Attack, and the panel's target choice never reaches the dock,
-  // so the dock points at the Physical Attacks panel without claiming either.
+  // The Physical Attacks panel stands right above the dock and gives the hint.
   it.each([null, 'enemy-1'])(
-    'points to the Physical Attacks panel whatever the dock target (%s)',
+    'leaves the hint to the Physical Attacks panel whatever the dock target (%s)',
     (targetUnitId) => {
       const text = describeDockInstruction({
         phase: GamePhase.PhysicalAttack,
@@ -141,10 +139,7 @@ describe('describeDockInstruction', () => {
         targetUnitId,
         pendingUnitCount: 1,
       });
-      expect(text).toBe(
-        'In the Physical Attacks panel, choose a target and declare an attack, or skip this unit.',
-      );
-      expect(text).not.toMatch(/map|select an adjacent target/i);
+      expect(text).toBe('');
     },
   );
 

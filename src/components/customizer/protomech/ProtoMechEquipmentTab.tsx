@@ -37,6 +37,7 @@ export function ProtoMechEquipmentTab({
   className = '',
 }: ProtoMechEquipmentTabProps): React.ReactElement {
   const viewOwner = useProtoMechStoreApi();
+  const unitType = useProtoMechStore((state) => state.unitType);
   const unitId = useProtoMechStore((s) => s.id);
   const controls = useProtoMechEquipmentTabControls(readOnly);
 
@@ -53,7 +54,7 @@ export function ProtoMechEquipmentTab({
       >
         <EquipmentBrowser
           viewOwner={viewOwner}
-          unitType={useProtoMechStore((state) => state.unitType)}
+          unitType={unitType}
           key={unitId}
           readOnly={readOnly}
           addHint="Added to the Torso. Choose a location in the loadout."
@@ -78,6 +79,7 @@ export function ProtoMechEquipmentTab({
           <MountedEquipmentRow
             key={mount.id}
             name={mount.name}
+            catalog={{ unitType, equipmentId: mount.equipmentId }}
             location={mount.location}
             locations={controls.locationOptionsFor(mount)}
             onLocationChange={(location) =>

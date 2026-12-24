@@ -584,3 +584,56 @@ it('can withdraw an unlaunched order and continue with the same roster', async (
     missions: [],
   });
 });
+it('hires by offer id alone, and tells the owner why an offer is refused', async () => {
+  const credential = await create();
+  const desk: ISoloOperationDesk = (await call(undefined, credential)).body
+    .desk;
+  const [offer] = desk.hiring!;
+  const proposal = { kind: 'Hire', expected: desk.head, offerId: offer.id };
+  expect(await call({ ...proposal, hireCost: 0 }, credential)).toMatchObject({
+    status: 400,
+  });
+  expect(
+    await call({ ...proposal, offerId: 'nobody' }, credential),
+  ).toMatchObject({
+    status: 422,
+    body: { code: 'HIRING_REFUSED', error: 'Offer not found' },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
+  const hired = await call(proposal, credential);
+  expect(hired.body.desk.balance).toBe(desk.balance - offer.hireCost);
+  restart();
+  expect((await call(proposal, credential)).body.desk).toEqual(hired.body.desk);
+});
+
+it('tells the owner why a recruit of another trade cannot take a Mech', async () => {
+  const credential = await create();
+  const desk: ISoloOperationDesk = (await call(undefined, credential)).body
+    .desk;
+  const other = desk.hiring!.find((offer) => offer.role !== 'Pilot')!;
+  const hired: ISoloOperationDesk = (
+    await call(
+      { kind: 'Hire', expected: desk.head, offerId: other.id },
+      credential,
+    )
+  ).body.desk;
+  const [{ unit }] = hired.units;
+  expect(
+    await call(
+      {
+        kind: 'AssignPilot',
+        expected: hired.head,
+        unitId: unit.unitId,
+        pilotId: hired.pilots.at(-1)!.pilotId,
+      },
+      credential,
+    ),
+  ).toMatchObject({
+    status: 422,
+    body: {
+      code: 'SEAT_REFUSED',
+      error: `${other.name}'s trade is ${other.role}. ${unit.unitName} needs the trade Pilot.`,
+    },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(hired);
+});

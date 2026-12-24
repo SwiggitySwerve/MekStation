@@ -12,11 +12,15 @@ import { markSwitchedGear } from './gameState/switchedEquipmentState';
  * ISLGaussRifle.java:88, ISMagshotGaussRifle.java:77, CLAPGaussRifle.java:78,
  * CLHAG20.java:76, CLImprovedHeavyLaserLarge.java:79, Medium and Small beside
  * it, ISRISCHyperLaser.java:90, TSEMPWeapon.java:71, ISMekTaser.java:86).
+ * A loaded anti-personnel pod does too (TWRulesExplosions.java:189-194,
+ * BPodWeapon.java:84, MPodWeapon.java:78); no order here fires one.
  * Guns that explode only in some state are `explosionDamageNow`'s.
  */
 export function weaponExplosionDamage(weaponName: string): number {
   const hag = /^HAG\/(\d+)/i.exec(weaponName);
   if (hag) return Number(hag[1]) / 2;
+  if (/^B-Pod/i.test(weaponName)) return 2;
+  if (/^M-Pod/i.test(weaponName)) return 5;
   if (/tsemp|risc hyper laser/i.test(weaponName)) return 10;
   if (/mech taser/i.test(weaponName)) return 6;
   if (/improved heavy .*laser/i.test(weaponName)) {

@@ -256,9 +256,9 @@ function selectPulseMode(
  */
 const MML_SRM_REACH = 5;
 
-function selectAmmoMode(
+export function selectAmmoMode(
   modes: readonly IWeaponFiringMode[],
-  ctx: IWeaponModeContext,
+  ctx: Pick<IWeaponModeContext, 'distance' | 'hasRounds'>,
 ): IWeaponFiringMode {
   const srm = modes.find((m) => m.id === MML_SRM_MODE_ID) ?? itemAt(modes, 0);
   const lrm = modes.find((m) => m.id === MML_LRM_MODE_ID) ?? srm;
@@ -300,7 +300,8 @@ export function selectWeaponMode(
   const defaultMode =
     modes.modes.find((m) => m.id === modes.defaultModeId) ?? firstMode;
 
-  if (!enabled) {
+  // Every tier loads an MML for the range: it is no finer skill.
+  if (!enabled && modes.kind !== 'ammo-mode') {
     return modeToSelection(weapon, defaultMode, ctx);
   }
 

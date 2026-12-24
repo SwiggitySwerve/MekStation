@@ -15,26 +15,22 @@ import type {
 
 import { partPriceTech } from '@/lib/finances/equipmentPrice';
 import { starMap } from '@/lib/starmap/starMap';
+import { CampaignType } from '@/types/campaign/CampaignType';
+import {
+  PLANET_RATINGS,
+  type PlanetRatingId,
+} from '@/types/campaign/options/planetRatings';
 
 import type { IAcquisitionModifier } from './acquisitionRoll';
 
-const TECH_MODIFIER: Readonly<Record<TechRating, number>> = {
-  Advanced: -2,
-  A: -1,
-  B: 0,
-  C: 1,
-  D: 2,
-  F: 8,
-  Regressed: 16,
-};
-
-const OUTPUT_MODIFIER: Readonly<Record<PlanetaryRating, number>> = {
-  A: -1,
-  B: 0,
-  C: 1,
-  D: 2,
-  F: 8,
-};
+/** The campaign's number for a rating, or MekHQ's where it has none. */
+function ratingModifier(options: ICampaignOptions, id: PlanetRatingId): number {
+  return (
+    options[`partSearch${id}`] ??
+    PLANET_RATINGS.find((one) => one.id === id)?.adds ??
+    0
+  );
+}
 
 /**
  * For a planet nobody has rated. SocioIndustrialData.java:77-84, from Campaign
@@ -55,19 +51,25 @@ const CLAN_PART_PENALTY = 4;
 /** No roll of two dice reaches this. */
 export const IMPOSSIBLE = 99;
 
-/** Industry changes nothing until it is so low that there is none. */
 export function getPlanetaryModifiers(
-  ratings: IPlanetaryRatings,
+  { tech, industry, output }: IPlanetaryRatings,
+  options: ICampaignOptions,
 ): readonly IAcquisitionModifier[] {
-  if (
-    ratings.tech === 'Regressed' ||
-    ratings.industry === 'F' ||
-    ratings.output === 'F'
-  )
+  if (tech === 'Regressed' || industry === 'F' || output === 'F')
     return [{ name: 'Planet Without Industry', value: IMPOSSIBLE }];
   return [
-    { name: 'Planet Technology', value: TECH_MODIFIER[ratings.tech] },
-    { name: 'Planet Output', value: OUTPUT_MODIFIER[ratings.output] },
+    {
+      name: 'Planet Technology',
+      value: ratingModifier(options, `Tech${tech}`),
+    },
+    {
+      name: 'Planet Industry',
+      value: ratingModifier(options, `Industry${industry}`),
+    },
+    {
+      name: 'Planet Output',
+      value: ratingModifier(options, `Output${output}`),
+    },
   ];
 }
 
@@ -91,36 +93,33 @@ function technologyModifiers(
 }
 
 /**
- * Everything that changes the roll to find `partId` for this campaign. The
- * planet's part is off unless the campaign turns it on, as in MekHQ
- * (USE_PLANETARY_ACQUISITION); when it is on this needs the star map
- * (loadStarMap). Clan parts on a planet no Clan holds are impossible or
- * penalized, Planet.java:925-936.
+ * What the planet of `systemId` adds to the roll: whether its people trade
+ * with this force at all, its ratings, and what a Clan part costs on a planet
+ * no Clan holds (Planet.java:887-958). MekHQ lets a force's own faction trade
+ * anyway; only a Clan force can be told apart here, by its campaign type.
  */
-export function acquisitionModifiers(
+function planetModifiers(
   {
     options,
     currentDate,
-    currentSystemId,
-  }: Pick<ICampaign, 'currentDate' | 'currentSystemId' | 'options'>,
-  partId: string,
+    campaignType,
+  }: Pick<ICampaign, 'campaignType' | 'currentDate' | 'options'>,
+  tech: PriceTech,
+  systemId: string,
 ): readonly IAcquisitionModifier[] {
-  const tech = partPriceTech(partId);
-  const ordered = technologyModifiers(options, tech);
-  if (!options.planetAffectsParts) return ordered;
-  const systemId = currentSystemId ?? 'terra';
-  const found = [
-    ...ordered,
-    ...getPlanetaryModifiers(
-      starMap().planetOn(systemId, currentDate).ratings ?? DEFAULT_RATINGS,
-    ),
-  ];
-  if (
-    !options.clanPartsPenalty ||
-    tech !== 'clan' ||
-    starMap().findSystem(systemId, currentDate)?.isClan
-  )
-    return found;
+  const clanHeld = !!starMap().findSystem(systemId, currentDate)?.isClan;
+  // Planet.java:907-909,923-926.
+  const crossover =
+    campaignType === CampaignType.CLAN
+      ? !clanHeld
+      : starMap().isClanOnly(systemId, currentDate);
+  if (options.noClanTradeWithOthers && crossover)
+    return [{ name: 'Clans And Inner Sphere Do Not Trade', value: IMPOSSIBLE }];
+  const found = getPlanetaryModifiers(
+    starMap().planetOn(systemId, currentDate).ratings ?? DEFAULT_RATINGS,
+    options,
+  );
+  if (!options.clanPartsPenalty || tech !== 'clan' || clanHeld) return found;
   return [
     ...found,
     options.noClanPartsFromInnerSphere
@@ -129,5 +128,28 @@ export function acquisitionModifiers(
           name: 'Clan Part',
           value: options.clanPartsFromInnerSpherePenalty ?? CLAN_PART_PENALTY,
         },
+  ];
+}
+
+/**
+ * Everything that changes the roll to find `partId` for this campaign on the
+ * planet it is on; pass another `currentSystemId` to ask about another planet.
+ * The planet's part is off unless the campaign turns it on, as in MekHQ
+ * (USE_PLANETARY_ACQUISITION); when it is on this needs the star map
+ * (loadStarMap).
+ */
+export function acquisitionModifiers(
+  campaign: Pick<
+    ICampaign,
+    'campaignType' | 'currentDate' | 'currentSystemId' | 'options'
+  >,
+  partId: string,
+): readonly IAcquisitionModifier[] {
+  const tech = partPriceTech(partId);
+  const ordered = technologyModifiers(campaign.options, tech);
+  if (!campaign.options.planetAffectsParts) return ordered;
+  return [
+    ...ordered,
+    ...planetModifiers(campaign, tech, campaign.currentSystemId ?? 'terra'),
   ];
 }

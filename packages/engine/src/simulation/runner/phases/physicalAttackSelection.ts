@@ -12,7 +12,6 @@ import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
   chooseBestPhysicalAttack,
-  isPhysicalAirborneVtolOrWigeTarget,
   isTargetDirectlyAhead,
   physicalTargetObjectTypeForUnitType,
   thrashBlockingTerrainsForHexTerrain,
@@ -23,6 +22,8 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
+import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { itemAt } from '@/utils/indexed';
 
@@ -381,12 +382,13 @@ function automaticPhysicalAttackSelection(options: {
         terrainAtPosition(options.grid, options.unit.position),
       ),
       targetIsAirborne: circumstances.targetIsAirborne,
-      targetIsAirborneVTOLorWIGE: isPhysicalAirborneVtolOrWigeTarget(
-        target.unitType,
-        target.motionType,
-        target.isAirborne,
-      ),
       attackerJumpMP: options.movement.attackerJumpMP,
+      flightFacts: physicalFlightFacts(
+        options.unit,
+        target,
+        options.grid &&
+          buildPhysicalTerrainContext(options.unit, target, options.grid),
+      ),
     },
   );
   if (!attackType) return undefined;

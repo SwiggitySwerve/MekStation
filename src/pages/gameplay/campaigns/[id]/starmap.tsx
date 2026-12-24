@@ -213,7 +213,9 @@ function CampaignStarmap({
                 label: 'Travel Fees',
                 value: (
                   <span data-testid="starmap-travel-fees">
-                    {travelPreview.travelFees.format()}
+                    {campaign.options.payForTransport === false
+                      ? 'Free'
+                      : travelPreview.travelFees.format()}
                   </span>
                 ),
               },

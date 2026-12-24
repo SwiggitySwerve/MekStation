@@ -137,6 +137,7 @@ it('previews without mutation, commits once and restores the same instance throu
       mounted,
       before.configuration,
       before.engineType,
+      before.engineRating,
       before.gyroType,
     ),
   ).toEqual([]);
@@ -216,6 +217,7 @@ it('revalidates occupied space at confirmation and preserves fixed OmniMech moun
   const free = getAvailableSlotIndices(
     MechLocation.LEFT_ARM,
     unit.getState().engineType,
+    unit.getState().engineRating,
     unit.getState().gyroType,
     [],
   );

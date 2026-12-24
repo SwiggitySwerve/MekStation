@@ -2,6 +2,8 @@ import type { ICampaignOptions } from './CampaignOptions';
 
 import { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import { PersonnelMarketStyle } from './markets/marketTypes';
+import { PAY_ROLES, type PayRole } from './options/payRoles';
+import { PLANET_RATINGS, type PlanetRatingId } from './options/planetRatings';
 
 export function createDefaultCampaignOptions(): ICampaignOptions {
   return {
@@ -85,10 +87,73 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     combatMaintenanceCostMultiplier: 0.25,
     transitMaintenanceCostMultiplier: 1,
     unitMarketRarityModifier: 0,
+    instantUnitMarketDelivery: false,
+    payForUnits: true,
+    payForRecruitment: true,
+    hirePriceRule: 'salary',
+    hireTrainingMultiplier: 1.5,
+    trainingCostsMoney: false,
+    trainingCostMultiplier: 1,
+    payForTransport: true,
+    contractBasePayMultiplier: 1,
+    contractSupportMultiplier: 1,
+    contractBattleLossMultiplier: 1,
+    contractTransportMultiplier: 1,
+    contractSalvageMultiplier: 1,
+    // MekHQ e7adc2c6f CampaignOption.java, lines in options/supplyOptions.ts
+    // and options/payOptions.ts.
+    // MekHQ starts at 'Tech' with a hired staff; a company here starts without one.
+    partSearchSkill: 'nobody',
+    partSearchPeople: 'support',
+    partSearchWaitDays: 7,
+    noExtinctParts: false,
+    partSearchJumps: 2,
+    noClanTradeWithOthers: true,
+    reportEveryPlanetSearched: false,
+    holdDeliveriesInTransit: false,
+    techniciansMaintainInfantry: false,
+    maintenanceCheckModifier: -1,
+    maintenanceByQuality: true,
+    gentleMaintenanceDamage: false,
+    logMaintenance: false,
+    qualityNamesReversed: false,
+    randomUnitQuality: true,
+    reportMarketRestock: true,
+    ...(Object.fromEntries(
+      PLANET_RATINGS.map(({ id, adds }) => [`partSearch${id}`, adds]),
+    ) as Record<`partSearch${PlanetRatingId}`, number>),
+    compatibleAmmunition: false,
+    ...(Object.fromEntries(
+      PAY_ROLES.map(({ id, monthly }) => [`baseSalary${id}`, monthly]),
+    ) as Record<`baseSalary${PayRole}`, number>),
+    salaryExperienceRule: 'skill',
+    salaryGreenMultiplier: 0.6,
+    salaryRegularMultiplier: 1,
+    salaryVeteranMultiplier: 1.6,
+    salaryEliteMultiplier: 3.2,
+    payoutMonthsOfficer: 3,
+    payoutMonthsOthers: 3,
+    payoutServiceBonus: true,
+    payoutServiceBonusPercent: 10,
+    sharesForAll: true,
+    peacetimeCosts: false,
+    peacetimeCostsShown: false,
+    runningCostsByTechnology: false,
+    // The game's own rule; MekHQ starts from the payroll.
+    contractPayBasis: 'work',
+    contractEquipmentPercent: 5,
+    contractDropShipPercent: 1,
+    contractJumpShipPercent: 0,
+    contractWarShipPercent: 0,
+    contractPayBySaleValue: false,
+    contractPayDiminishing: false,
+    contractPayWithoutInfantry: false,
+    battleLossPaysSaleValue: false,
+    standingChangesHousing: true,
+    standingChangesUnitMarket: true,
+    standingChangesContractPay: true,
     damagedEquipmentMultiplier: 0.33,
 
-    useAutoResolve: false,
-    autoResolveCasualtyRate: 1.0,
     allowPilotCapture: true,
     autoEject: true,
     playWithoutQuirks: false,
@@ -143,7 +208,22 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     acquisitionTransitUnit: 'month',
     clanPartsPenalty: true,
     restockParts: false,
+    // Only older saves are read by it; the levels below replace it.
     restockLevelPercent: 100,
+    // MekHQ e7adc2c6f campaignOptions/CampaignOption.java:238-263.
+    restockHeatSinkPercent: 50,
+    restockMekHeadPercent: 40,
+    restockMekLocationPercent: 25,
+    restockNonRepairableLocationPercent: 0,
+    restockArmorPercent: 100,
+    restockAmmunitionPercent: 100,
+    restockActuatorPercent: 100,
+    restockJumpJetPercent: 50,
+    restockEnginePercent: 0,
+    restockWeaponPercent: 50,
+    restockGyroPercent: 0,
+    restockHeadComponentPercent: 15,
+    restockOtherPercent: 0,
 
     rankSystemCode: 'MERC',
 

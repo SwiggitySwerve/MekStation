@@ -31,17 +31,21 @@ import {
   calculateRatedWalkMP,
   calculateWalkMP,
 } from '@/utils/construction/engineCalculations';
+import {
+  getWalkMPRange,
+  MAX_ENGINE_RATING,
+} from '@/utils/construction/mechWalkRange';
 import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
 import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import {
   createJumpJetEquipmentList,
   filterOutJumpJets,
+  resizeJumpJetEquipment,
   createInternalStructureEquipmentList,
   filterOutInternalStructure,
   createArmorEquipmentList,
   filterOutArmorSlots,
-  createHeatSinkEquipmentList,
-  filterOutHeatSinks,
+  resizeHeatSinkEquipment,
   createEnhancementEquipmentList,
   filterOutEnhancementEquipment,
 } from '@/utils/equipment/equipmentListUtils';
@@ -66,8 +70,10 @@ interface EngineTypeChangeInput {
 
 interface EngineRatingChangeInput {
   equipment: readonly IMountedEquipmentInstance[];
+  oldEngineRating: number;
   engineRating: number;
   engineType: EngineType;
+  gyroType: GyroType;
   heatSinkType: HeatSinkType;
   heatSinkCount: number;
   enhancement: MovementEnhancementType | null;
@@ -91,7 +97,9 @@ export function applyEngineTypeChange({
   const displaced = getEquipmentDisplacedByEngineChange(
     equipment,
     oldEngineType,
+    engineRating,
     newEngineType,
+    engineRating,
     gyroType,
   );
   let updatedEquipment = applyDisplacement(
@@ -100,17 +108,13 @@ export function applyEngineTypeChange({
   );
 
   // Re-sync heat sinks (integral capacity may change)
-  const integralHeatSinks = calculateIntegralHeatSinks(
+  updatedEquipment = fitHeatSinks(
+    updatedEquipment,
     engineRating,
     newEngineType,
-  );
-  const externalHeatSinks = Math.max(0, heatSinkCount - integralHeatSinks);
-  const nonHeatSinkEquipment = filterOutHeatSinks(updatedEquipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
     heatSinkType,
-    externalHeatSinks,
+    heatSinkCount,
   );
-  updatedEquipment = [...nonHeatSinkEquipment, ...heatSinkEquipment];
 
   // Re-sync enhancement equipment (Supercharger depends on engine weight)
   const engineWeight = calculateEngineWeight(engineRating, newEngineType);
@@ -127,34 +131,56 @@ export function applyEngineTypeChange({
   return updatedEquipment;
 }
 
+/** Take equipment out of the slots a new rating needs (above or below 400). */
+function displaceForRating(
+  equipment: readonly IMountedEquipmentInstance[],
+  engineType: EngineType,
+  oldRating: number,
+  newRating: number,
+  gyroType: GyroType,
+): readonly IMountedEquipmentInstance[] {
+  return applyDisplacement(
+    equipment,
+    getEquipmentDisplacedByEngineChange(
+      equipment,
+      engineType,
+      oldRating,
+      engineType,
+      newRating,
+      gyroType,
+    ).displacedEquipmentIds,
+  );
+}
+
 export function applyEngineRatingChange({
   equipment,
+  oldEngineRating,
   engineRating,
   engineType,
+  gyroType,
   heatSinkType,
   heatSinkCount,
   enhancement,
   tonnage,
   techBase,
 }: EngineRatingChangeInput): readonly IMountedEquipmentInstance[] {
-  // Re-sync heat sinks
-  const integralHeatSinks = calculateIntegralHeatSinks(
-    engineRating,
-    engineType,
-  );
-  const externalHeatSinks = Math.max(0, heatSinkCount - integralHeatSinks);
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
-    heatSinkType,
-    externalHeatSinks,
-  );
-
   // Re-sync enhancement equipment
   const engineWeight = calculateEngineWeight(engineRating, engineType);
-  const nonEnhancementEquipment = filterOutEnhancementEquipment([
-    ...nonHeatSinkEquipment,
-    ...heatSinkEquipment,
-  ]);
+  const nonEnhancementEquipment = filterOutEnhancementEquipment(
+    fitHeatSinks(
+      displaceForRating(
+        equipment,
+        engineType,
+        oldEngineRating,
+        engineRating,
+        gyroType,
+      ),
+      engineRating,
+      engineType,
+      heatSinkType,
+      heatSinkCount,
+    ),
+  );
   const enhancementEquipment = createEnhancementEquipmentList(
     enhancement,
     tonnage,
@@ -172,12 +198,14 @@ export function applyEngineRatingChange({
 export function applyGyroTypeChange(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   oldGyroType: GyroType,
   newGyroType: GyroType,
 ): readonly IMountedEquipmentInstance[] {
   const displaced = getEquipmentDisplacedByGyroChange(
     equipment,
     engineType,
+    engineRating,
     oldGyroType,
     newGyroType,
   );
@@ -201,48 +229,20 @@ export function applyInternalStructureTypeChange(
 // Heat Sink Logic
 // =============================================================================
 
-export function applyHeatSinkTypeChange(
-  equipment: readonly IMountedEquipmentInstance[],
-  engineRating: number,
-  engineType: EngineType,
-  newHeatSinkType: HeatSinkType,
-  heatSinkCount: number,
-): readonly IMountedEquipmentInstance[] {
-  const integralHeatSinks = calculateIntegralHeatSinks(
-    engineRating,
-    engineType,
-  );
-  const externalHeatSinks = Math.max(0, heatSinkCount - integralHeatSinks);
-
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
-    newHeatSinkType,
-    externalHeatSinks,
-  );
-
-  return [...nonHeatSinkEquipment, ...heatSinkEquipment];
-}
-
-export function applyHeatSinkCountChange(
+/** Mounts the heat sinks the engine does not hold; see resizeHeatSinkEquipment. */
+export function fitHeatSinks(
   equipment: readonly IMountedEquipmentInstance[],
   engineRating: number,
   engineType: EngineType,
   heatSinkType: HeatSinkType,
-  newHeatSinkCount: number,
-): readonly IMountedEquipmentInstance[] {
-  const integralHeatSinks = calculateIntegralHeatSinks(
-    engineRating,
-    engineType,
-  );
-  const externalHeatSinks = Math.max(0, newHeatSinkCount - integralHeatSinks);
-
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
+  heatSinkCount: number,
+): IMountedEquipmentInstance[] {
+  const integral = calculateIntegralHeatSinks(engineRating, engineType);
+  return resizeHeatSinkEquipment(
+    equipment,
     heatSinkType,
-    externalHeatSinks,
+    Math.max(0, heatSinkCount - integral),
   );
-
-  return [...nonHeatSinkEquipment, ...heatSinkEquipment];
 }
 
 // =============================================================================
@@ -310,15 +310,13 @@ export function applyJumpMPChange(
   const maxJump = getMaxJumpMP(walkMP, jumpJetType);
   const clampedJumpMP = Math.max(0, Math.min(newJumpMP, maxJump));
 
-  const nonJumpEquipment = filterOutJumpJets(equipment);
-  const jumpJetEquipment = createJumpJetEquipmentList(
-    tonnage,
-    clampedJumpMP,
-    jumpJetType,
-  );
-
   return {
-    equipment: [...nonJumpEquipment, ...jumpJetEquipment],
+    equipment: resizeJumpJetEquipment(
+      equipment,
+      tonnage,
+      clampedJumpMP,
+      jumpJetType,
+    ),
     jumpMP: clampedJumpMP,
   };
 }
@@ -335,15 +333,13 @@ export function applyJumpJetTypeChange(
   const maxJump = getMaxJumpMP(walkMP, newJumpJetType);
   const clampedJumpMP = Math.min(currentJumpMP, maxJump);
 
-  const nonJumpEquipment = filterOutJumpJets(equipment);
-  const jumpJetEquipment = createJumpJetEquipmentList(
-    tonnage,
-    clampedJumpMP,
-    newJumpJetType,
-  );
-
   return {
-    equipment: [...nonJumpEquipment, ...jumpJetEquipment],
+    equipment: resizeJumpJetEquipment(
+      equipment,
+      tonnage,
+      clampedJumpMP,
+      newJumpJetType,
+    ),
     jumpMP: clampedJumpMP,
   };
 }
@@ -358,6 +354,7 @@ interface TonnageChangeInput {
   newTonnage: number;
   engineRating: number;
   engineType: EngineType;
+  gyroType: GyroType;
   cockpitType: CockpitType;
   enhancement: MovementEnhancementType | null;
   techBase: TechBase;
@@ -371,6 +368,7 @@ export function applyTonnageChange({
   newTonnage,
   engineRating,
   engineType,
+  gyroType,
   cockpitType,
   enhancement,
   techBase,
@@ -382,18 +380,30 @@ export function applyTonnageChange({
 } {
   // Keep the walk: read it with the cockpit rule (Mek.java:1720-1734), then size the
   // engine for the new tonnage the way MegaMekLab does (BMStructureTab.java:618-622).
-  const walkMP = calculateWalkMP(engineRating, oldTonnage, cockpitType);
-  const newEngineRating = calculateEngineRating(
-    newTonnage,
-    walkMP,
-    cockpitType,
+  // A walk whose engine would pass the maximum drops to the highest that fits.
+  const range = getWalkMPRange(newTonnage, cockpitType);
+  const keptWalk = Math.max(
+    range.min,
+    calculateWalkMP(engineRating, oldTonnage, cockpitType),
   );
-  const clampedRating = Math.max(10, Math.min(400, newEngineRating));
+  const keptRating = calculateEngineRating(newTonnage, keptWalk, cockpitType);
+  const newEngineRating =
+    keptRating <= MAX_ENGINE_RATING
+      ? keptRating
+      : calculateEngineRating(newTonnage, range.max, cockpitType);
 
   // Re-sync enhancement equipment since MASC depends on tonnage
-  const engineWeight = calculateEngineWeight(clampedRating, engineType);
+  const engineWeight = calculateEngineWeight(newEngineRating, engineType);
 
-  let updatedEquipment = filterOutEnhancementEquipment(equipment);
+  let updatedEquipment = filterOutEnhancementEquipment(
+    displaceForRating(
+      equipment,
+      engineType,
+      engineRating,
+      newEngineRating,
+      gyroType,
+    ),
+  );
   updatedEquipment = filterOutJumpJets(updatedEquipment);
 
   const enhancementEquipment = createEnhancementEquipmentList(
@@ -416,6 +426,6 @@ export function applyTonnageChange({
       ...enhancementEquipment,
       ...jumpJetEquipment,
     ],
-    engineRating: clampedRating,
+    engineRating: newEngineRating,
   };
 }

@@ -50,7 +50,7 @@ export function soloSettlementNewPrice(
  * the battle recorded, else the catalog design. One that cannot be read or
  * priced is left out.
  */
-export function soloOpponentNewPrices(
+export function readOpponentNewPrices(
   units: readonly IGameUnit[],
   deltas: readonly IUnitCombatDelta[],
 ): SalvageNewPrices {

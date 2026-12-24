@@ -20,7 +20,7 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
-import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { recordedCondition } from '@/lib/campaign/battle/battleCondition';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import {
   labelSoloSalvage,
@@ -106,8 +106,7 @@ export function attributeSoloDeployment(
       (current.unitId !== id ||
         hashState(condition) !==
           hashState(
-            battleCondition(design, {
-              name: unit.unitName,
+            recordedCondition(design, {
               state: current,
               pilotWounds: pilot.wounds,
               heat: current.heatEnd,
@@ -121,6 +120,7 @@ export function attributeSoloDeployment(
     const newPrice = newPrices?.get(id) ?? prior?.newPrice;
     unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
       ...(newPrice && { newPrice }),
+      ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });

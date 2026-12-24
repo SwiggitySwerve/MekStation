@@ -22,8 +22,10 @@ import {
 } from '@/engine/adapters/adaptAssignedDesign';
 import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
-import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
-import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
+import {
+  designFacts,
+  unitMaxStateFromAdapted,
+} from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
@@ -42,7 +44,6 @@ import {
   campaignDateFrom,
   DEFAULT_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import {
   type SoloEnrollment,
@@ -119,12 +120,11 @@ function enrollDesign(
       (!snapshot || !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)))
     )
       throw unavailable();
-    const newPrice = unitNewPrice(design);
     maxState = unitMaxStateFromAdapted(unit.id, adapted, {
       ...(unitSource === 'custom' && {
         designRevision: { unitRef, version: sourceVersion },
       }),
-      ...(newPrice && { newPrice }),
+      ...designFacts(design),
     });
   } catch (error) {
     if (error instanceof SoloEnrollmentError) throw error;
@@ -190,10 +190,18 @@ function rosterPilot(
   index: number,
   hireDate: string,
   assignments: PilotAssignments,
+  limits: Readonly<Record<string, IUnitMaxState>>,
 ): SerializedCampaignRosterEntry {
   const assignedUnitId = getAssignedUnitIdForPilot({ ...assignments }, pilotId);
   return {
-    ...initialRosterPilotEntry(pilotId, wizardPilotName(index), hireDate),
+    ...initialRosterPilotEntry(
+      pilotId,
+      wizardPilotName(index),
+      hireDate,
+      assignedUnitId === undefined
+        ? undefined
+        : limits[assignedUnitId]?.crewRole,
+    ),
     ...(assignedUnitId === undefined ? {} : { assignedUnitId }),
   };
 }
@@ -232,8 +240,7 @@ export function buildSoloEnrollment(
     enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
-      // The Solo desk has no hiring and no unit market.
-      personnelMarketStyle: PersonnelMarketStyle.DISABLED,
+      // The Solo desk has no unit market.
       unitMarketMethod: 'none',
       soloDailyCosts: true,
       soloDayChecks: true,
@@ -250,14 +257,15 @@ export function buildSoloEnrollment(
     createdAt: created.createdAt,
     updatedAt: created.updatedAt,
   });
+  const unitMaxStates = Object.fromEntries(
+    designs.map(({ maxState }) => [maxState.unitId, maxState]),
+  );
   const campaign = initializePersonnelMarket({
     ...created,
     id,
     ...(description ? { description } : {}),
     forces: new Map([[force.id, force]]),
-    unitMaxStates: Object.fromEntries(
-      designs.map(({ maxState }) => [maxState.unitId, maxState]),
-    ),
+    unitMaxStates,
   });
   const hireDate = created.currentDate.toISOString();
   const hostInstanceId = getOrCreateHostInstanceId(db);
@@ -272,7 +280,7 @@ export function buildSoloEnrollment(
         pilotId: assignments[unit.unitId],
       })),
       pilots: [...vaultIds.values()].map((pilotId, index) =>
-        rosterPilot(pilotId, index, hireDate, assignments),
+        rosterPilot(pilotId, index, hireDate, assignments, unitMaxStates),
       ),
       missions: [],
       activeMissionId: null,

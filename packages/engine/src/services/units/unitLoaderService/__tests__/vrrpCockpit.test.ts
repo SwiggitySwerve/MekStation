@@ -48,6 +48,7 @@ it('recovers Wildfire VRRP from complete native system evidence', () => {
     getFixedSlotNames(
       location,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,
@@ -59,6 +60,7 @@ it('recovers Wildfire VRRP from complete native system evidence', () => {
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

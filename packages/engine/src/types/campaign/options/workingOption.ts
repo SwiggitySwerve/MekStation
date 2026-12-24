@@ -8,11 +8,20 @@ export interface IOptionChoice {
   readonly label: string;
 }
 
+/** One thing to set before an option changes anything. */
+export interface IOptionNeed {
+  /** What to do, as a sentence. */
+  readonly text: string;
+  /** The options that sentence names, so the page can lead to them. */
+  readonly waitsFor: readonly (keyof ICampaignOptions)[];
+}
+
 export interface IWorkingOption {
   readonly key: keyof ICampaignOptions;
   /** What to pick from. A saved value not listed acts as the last choice. */
   readonly choices?: readonly IOptionChoice[];
-  readonly appliesWhen?: (options: ICampaignOptions) => boolean;
+  /** What to do first; undefined while the option changes something. */
+  readonly needs?: (options: ICampaignOptions) => IOptionNeed | undefined;
   /** What a campaign from before this option does; else the default. */
   readonly whenAbsent?: CampaignOptionValue;
   /**
@@ -22,8 +31,6 @@ export interface IWorkingOption {
   readonly legacy?: (
     options: Partial<ICampaignOptions>,
   ) => CampaignOptionValue | undefined;
-  /** What to do first while `appliesWhen` is false, as a sentence. */
-  readonly needs?: string;
   /** What the option is about, for the filters of the Options page. */
   readonly about?: readonly OptionSubject[];
   /** One switch inside an option that holds several. */

@@ -64,6 +64,7 @@ it.each([
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

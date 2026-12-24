@@ -131,7 +131,10 @@ const HEAT_EFFECTS: Record<IHeatEffectAppliedPayload['effect'], string> = {
   ammo_explosion_risk: 'Ammo may explode from heat',
 };
 
-const IMMOBILIZED_BY: Record<IVehicleImmobilizedPayload['cause'], string> = {
+export const IMMOBILIZED_BY: Record<
+  IVehicleImmobilizedPayload['cause'],
+  string
+> = {
   motive_roll: 'motive damage',
   aggravation: 'worsening motive damage',
   rotor_destroyed: 'rotor destroyed',
@@ -139,7 +142,7 @@ const IMMOBILIZED_BY: Record<IVehicleImmobilizedPayload['cause'], string> = {
   crew_killed: 'crew killed',
 };
 
-const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
+export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   dismount_roll: 'shaken off',
   go_prone_dislodgement: 'knocked loose',
   squad_destroyed: 'squad destroyed',

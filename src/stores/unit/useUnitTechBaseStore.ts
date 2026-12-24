@@ -14,13 +14,8 @@ import {
   IComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import {
-  calculateIntegralHeatSinks,
-  calculateEngineWeight,
-} from '@/utils/construction/engineCalculations';
-import {
-  filterOutHeatSinks,
-  createHeatSinkEquipmentList,
   filterOutEnhancementEquipment,
   createEnhancementEquipmentList,
 } from '@/utils/equipment/equipmentListUtils';
@@ -31,6 +26,8 @@ import {
 } from '@/utils/techBaseValidation';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
+
+import { fitHeatSinks } from './useUnitStructureStore.helpers';
 
 // =============================================================================
 // Types
@@ -160,20 +157,13 @@ function syncHeatSinkEquipment(
     return equipment;
   }
 
-  const integralHeatSinks = calculateIntegralHeatSinks(
+  return fitHeatSinks(
+    equipment,
     state.engineRating,
     state.engineType,
-  );
-  const externalHeatSinks = Math.max(
-    0,
-    state.heatSinkCount - integralHeatSinks,
-  );
-  const nonHeatSinkEquipment = filterOutHeatSinks(equipment);
-  const heatSinkEquipment = createHeatSinkEquipmentList(
     selectionUpdates.heatSinkType,
-    externalHeatSinks,
+    state.heatSinkCount,
   );
-  return [...nonHeatSinkEquipment, ...heatSinkEquipment];
 }
 
 function syncEnhancementEquipment(

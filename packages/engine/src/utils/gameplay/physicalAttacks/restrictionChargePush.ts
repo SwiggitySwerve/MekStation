@@ -68,8 +68,9 @@ export function canDFA(
       reasonCode: 'AttackerProne',
     };
   }
-  if (input.targetIsAirborneVTOLorWIGE) {
-    const attackerJumpMP = input.attackerJumpMP ?? 0;
+  // DfaAttackAction.java:264-268. A caller that knows no jump MP does not ask.
+  const { attackerJumpMP } = input;
+  if (input.targetIsAirborneVTOLorWIGE && attackerJumpMP !== undefined) {
     const targetAboveAttackerTop =
       (input.elevationDifference ?? 0) -
       (input.attackerHeight ?? DEFAULT_STANDING_MEK_HEIGHT);
@@ -138,7 +139,8 @@ function pushAttackerCapabilityRestriction(
     return blocked('Quad BattleMechs cannot push', 'AttackerQuad');
   }
 
-  if (input.attackerIsAirborne) {
+  // PushAttackAction.java:170
+  if (input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE) {
     return blocked('Cannot push while airborne', 'AttackerAirborne');
   }
 

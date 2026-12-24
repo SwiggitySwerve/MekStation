@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import type { BattleResult } from '@/types/gameplay/BattleResult';
 import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 
 import {
@@ -37,9 +38,18 @@ function winnerLabel(winner: string | null | undefined): string {
   }
 }
 
-function endReasonLabel(reason: string | undefined): string {
+/** The player's own result: the list is always read from the player's side. */
+function playerResult(winner: string): BattleResult {
+  if (winner === 'draw') return 'draw';
+  return winner === 'opponent' ? 'defeat' : 'victory';
+}
+
+function endReasonLabel({ reason, winner }: MatchLogSummary): string {
   if (!reason) return 'Battle logged';
-  return victoryReasonLabel(reason as IPostBattleReport['reason']);
+  return victoryReasonLabel(
+    reason as IPostBattleReport['reason'],
+    playerResult(winner),
+  );
 }
 
 function mapMatchLogToGame(summary: MatchLogSummary): GameSummary {
@@ -51,7 +61,7 @@ function mapMatchLogToGame(summary: MatchLogSummary): GameSummary {
     })}`,
     turn: summary.turnCount,
     resultLabel: winnerLabel(summary.winner),
-    reasonLabel: endReasonLabel(summary.reason),
+    reasonLabel: endReasonLabel(summary),
   };
 }
 

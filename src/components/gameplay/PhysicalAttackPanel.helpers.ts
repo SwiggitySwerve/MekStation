@@ -49,12 +49,12 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   NoRunThisTurn: 'Charge requires running this turn',
   ChargeBackwardMovement: 'Charge cannot include backward movement',
   AttackerInfantry: 'Infantry cannot perform DFA',
-  AttackerNotMek: 'Attacker must be a Mek',
+  AttackerNotMek: "Attacker must be a 'Mech",
   AttackerNotProne: 'Attacker must be prone',
   AttackerQuad: 'Quad BattleMechs cannot punch or push',
   AttackerAirborne: 'Attacker is airborne',
   ArmsFlipped: 'Rear-flipped arms cannot punch or push',
-  TargetNotMek: 'Target must be a Mek',
+  TargetNotMek: "Target must be a 'Mech",
   TargetNotInfantry: 'Target must be infantry',
   TargetInfantryOrProtoMek: 'Cannot charge Infantry or ProtoMech targets',
   LimbMissing: 'Limb is missing',
@@ -96,9 +96,9 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetNotInFrontArc: 'Target must be in the front arc',
   InvalidBrushOffTarget: 'Brush-off requires swarming infantry or an iNARC pod',
   TerrainNotClearOrPavement: 'Thrash requires clear or pavement terrain',
-  TacOpsTripDisabled: 'TacOps Trip Attack option is disabled',
+  TacOpsTripDisabled: 'Trip Attacks is switched off in this battle',
   TacOpsJumpJetAttackDisabled: 'TacOps Jump Jet Attack option is disabled',
-  TacOpsGrapplingDisabled: 'TacOps Grappling option is disabled',
+  TacOpsGrapplingDisabled: 'Grappling is switched off in this battle',
   CommonImpossible: 'Common physical attack state blocks this attack',
   ChainWhipGrappled: 'Chain-whip grapple must use chain-whip release rules',
   InvalidLegSelection: 'Jump jet attack must select a leg',
@@ -109,9 +109,9 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   LandAirMekNotMekMode: 'LAM must be in Mek mode',
   AttackerAlreadyGrappled: 'Attacker is already grappled',
   AlreadyGrappled: 'Unit is already grappled',
-  AttackerNotBipedMekOrProtoMek: 'Attacker must be a biped Mek or ProtoMek',
-  AttackerNotMekOrProtoMek: 'Attacker must be a Mek or ProtoMek',
-  TargetNotMekOrProtoMek: 'Target must be a Mek or ProtoMek',
+  AttackerNotBipedMekOrProtoMek: "Attacker must be a biped 'Mech or ProtoMek",
+  AttackerNotMekOrProtoMek: "Attacker must be a 'Mech or ProtoMek",
+  TargetNotMekOrProtoMek: "Target must be a 'Mech or ProtoMek",
   NotGrappledToTarget: 'Target is not the grappled unit',
   TripLimbUnavailable: 'No usable trip limb',
   ThrashLimbUnavailable: 'No working arm or leg available',
@@ -184,3 +184,14 @@ export function intentVariantFor(
       return null;
   }
 }
+
+/** Letting go needs no roll (StopSwarmAttackHandler.java). */
+export const needsNoRoll = (attackType: string): boolean =>
+  attackType === 'stop-swarm';
+
+/**
+ * A swarm order damages nothing itself: attaching is DAMAGE_NONE
+ * (SwarmAttackHandler.java:64) and the squad's hits follow turn by turn.
+ */
+export const dealsNoDamage = (attackType: string): boolean =>
+  attackType === 'swarm' || attackType === 'stop-swarm';

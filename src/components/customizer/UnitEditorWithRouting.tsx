@@ -78,6 +78,7 @@ export function UnitEditorWithRouting({
   const configuration = useUnitStore((s) => s.configuration);
   const armActuators = useUnitStore((s) => s.armActuators);
   const engineType = useUnitStore((s) => s.engineType);
+  const engineRating = useUnitStore((s) => s.engineRating);
   const gyroType = useUnitStore((s) => s.gyroType);
   const cockpitType = useUnitStore((s) => s.cockpitType);
   const tonnage = useUnitStore((s) => s.tonnage);
@@ -124,6 +125,7 @@ export function UnitEditorWithRouting({
     configuration,
     equipment,
     engineType,
+    engineRating,
     gyroType,
     removeEquipment,
     clearAllEquipment,
@@ -253,6 +255,7 @@ export function UnitEditorWithRouting({
       equipment,
       configuration,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
@@ -296,7 +299,10 @@ export function UnitEditorWithRouting({
         data-testid="customizer-workbench"
         data-preview={activeTabId === 'preview' || undefined}
       >
-        <CampaignRefitCommandBar onTabChange={handleTabChange} />
+        <CampaignRefitCommandBar
+          onTabChange={handleTabChange}
+          issues={validation.result}
+        />
         {!phonePreview && (
           <div className="bg-surface-base border-border-theme shrink-0 border-b">
             <UnitInfoBanner stats={unitStats} compact status={mobileStatus} />

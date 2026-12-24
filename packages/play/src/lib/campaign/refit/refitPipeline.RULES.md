@@ -21,17 +21,19 @@ use its predicates instead of repeating status classifications.
 - Orders from before designs were recorded cannot be finished without guessing
   weapons and armor placement. The day step cancels them with a warning.
 - Work is paid for when it is ordered, in the same campaign change, at the
-  order's estimate under the campaign's price options
+  price of the parts it fits under the campaign's price options
   ([prices](../repair/supplyPrice.ts), [payment](../repair/orderPayment.ts)).
   An order the campaign cannot pay for is refused before its design is saved.
   The order keeps what was paid (`price`); an older order has none.
   Cancelling before any hour of work returns it. Afterwards nothing comes
-  back, as in MekHQ. Orders reserve no parts.
+  back, as in MekHQ. An order takes the stored parts it uses at once.
 - A refit that must still buy a part the campaign may not order is refused,
   naming each part once; parts in stores can still be fitted
-  (`refitPartsRefusal`, which asks `partOrderRefusal`). It is checked when the
-  order is placed, from the saved design's critical slots, so the design stays
-  in the library. A running order is not asked again. The server has no refit
+  (`refitPartLimits`, which asks `partOrderRefusal` and `systemPartRefusal`).
+  The refit bar, the editor's issue list and the order read the same answer.
+  In a campaign refit it takes the place of the editor's check against the
+  design's own year (`BattleMechIntroductionYear`), so with the campaign's year
+  limit off no year is asked about. A running order is not asked again. The server has no refit
   admission check.
 - Old saves may contain duplicate open orders. Reads and serialization
   preserve every order. The day processor pauses all orders for that unit,
@@ -40,6 +42,44 @@ use its predicates instead of repeating status classifications.
 - Campaign actions refuse guest writes and stale campaign contexts before
   mutation. Host changes use the existing versioned campaign save path.
   Refits have no dedicated journal intent; no protocol is introduced here.
+
+## Class, time and price
+
+[refitWork](refitWork.ts) compares the unit as it is with its new design and
+answers all three, as MekHQ does (`Refit.java` 544-1137, 1735-1833,
+`RefitClassGrader.java`). An order keeps the answer it was placed with, so a
+later rule never changes a running refit. Orders from before MekHQ's classes
+keep their old class, price and time.
+
+- The class is that of the biggest change. A: parts off, armor. B: a part where
+  another came out, a turned part, the heat sinks inside the engine. C: a part
+  where nothing came out, or moved to another location. D: a part across
+  locations, CASE where there was none, the gyro. E: the engine or the cockpit.
+  F: the internal structure, the myomer, or a fixed part of an Omni. An Omni
+  that changes only pods is a pod swap: 30 minutes for each location.
+- The time is every part's own time, in and out, times the class: 2, 3, 5, 8, 9
+  and 10 for A to F, in whole hours.
+- The price is that of the parts the unit did not have
+  ([refitParts](refitParts.ts)). Taking off, moving and labor are free. Armor
+  is bought only for the points the whole unit gains.
+- Work beyond Class B costs the unit one quality level when it is done, as no
+  refit kit is used (`Refit.java` 1670-1701), whether or not the campaign
+  checks maintenance: quality also sets the price the unit sells for. The order
+  records it (`costsQuality`), so older orders cost nothing.
+- Quirks, and other slots inside the same location, need no work. A refit that
+  changes nothing else is refused, as MekHQ grades it as no change.
+- A new engine, gyro, cockpit, armor or structure obeys the same limits as a
+  part order: price groups, technology, level and year. The bar says so before
+  the order.
+- Parts in stores go in first and are not paid for ([refitStores](refitStores.ts),
+  `Refit.java` 1373-1405); the part limits ask only about what is bought. The
+  order takes them out of stores at once and puts them back when it is
+  cancelled before work starts. A stored part must say that it fits: equipment,
+  heat sinks, standard armor and an engine with its rating and tons. A gyro,
+  cockpit, actuator or frame names no unit, so a refit buys it.
+- Not taken over: waiting for a part that is on its way to stores, stored
+  ammunition, a refit's difficulty, and the quality a unit loses in a big refit
+  without a kit.
 
 ## Pinned MekHQ
 

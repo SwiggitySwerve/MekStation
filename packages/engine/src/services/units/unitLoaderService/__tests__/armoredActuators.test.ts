@@ -22,6 +22,7 @@ it.each([devastator, muse])(
       const fixed = getFixedSlotNames(
         location,
         state.engineType,
+        state.engineRating,
         state.gyroType,
         state.armActuators,
       );

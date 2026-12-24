@@ -10,8 +10,14 @@ import {
   type IUnitSaleOffer,
 } from '@/components/campaign/command/UnitMarketPanel';
 import { Notice } from '@/components/ui';
+import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { unitTradeRefusal } from '@/lib/campaign/markets/offerLifecycle';
+import {
+  unitArrivalDay,
+  unitDeliveryDays,
+} from '@/lib/campaign/markets/unitDelivery';
+import { unitOfferCharge } from '@/lib/campaign/markets/unitMarket';
 import { SELL_UNITS_OFF } from '@/lib/campaign/markets/unitSale';
 import {
   CampaignPageFrameFromShell,
@@ -91,9 +97,24 @@ export default function UnitMarketPage(): React.ReactElement {
       {feedback ?? (
         <UnitMarketPanel
           offers={offers}
+          priceOf={(offer) => unitOfferCharge(campaign, offer)}
+          arrivalOf={(offer) => {
+            const days = unitDeliveryDays(campaign, offer);
+            return days > 0
+              ? shownArrival(
+                  campaign,
+                  unitArrivalDay(campaign.currentDate, days),
+                )
+              : undefined;
+          }}
+          onTheWay={campaign.unitDeliveries?.map((delivery) => ({
+            ...delivery,
+            arrivesOn: shownArrival(campaign, delivery.arrivesOn),
+          }))}
           marketOpen={(campaign.options.unitMarketMethod ?? 'none') !== 'none'}
           balance={campaign.finances.balance.amount}
           units={units}
+          qualityNamesReversed={campaign.options.qualityNamesReversed}
           sale={sale}
           busy={busy}
           blockedReason={blockedReason}

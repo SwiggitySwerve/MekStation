@@ -16,6 +16,7 @@ import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
   administrationSkill,
   isAdministrator,
+  NEGOTIATION_BASE,
   SUPPORT_SKILL_LEVEL,
 } from '@/lib/campaign/personnel/supportSkills';
 import {
@@ -30,6 +31,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { MERCENARY_EMPLOYERS } from './contractMarketConstants';
 import { buildOutcomePaymentTerms } from './contractPayment';
+import { scaledShare } from './contractPayOptions';
 import { pickRandom, type RandomFn } from './contractRandomHelpers';
 
 const LAST_STEP = 17;
@@ -87,14 +89,27 @@ function commandRightsAt(step: number): CommandRights {
   return step <= 10 ? 'Liaison' : 'Independent';
 }
 
-/** What a term is worth on a step, as the player reads it. */
-export function describeTerm(term: ContractTerm, step: number): string {
+/**
+ * What a term is worth on a step, as the player reads it. With `terms`, under
+ * that offer's multipliers; without, the step alone.
+ */
+export function describeTerm(
+  term: ContractTerm,
+  step: number,
+  terms?: IContractTerms,
+): string {
   if (term === 'command') return commandRightsAt(step);
-  const share = termShare(term, step);
-  if (!share) return 'None';
+  const share =
+    term === 'pay'
+      ? termShare(term, step)
+      : scaledShare(terms, term, termShare(term, step));
+  const loss =
+    term === 'support'
+      ? scaledShare(terms, 'battleLoss', battleLossShare(step))
+      : 0;
+  if (!share && !loss) return 'None';
   const percent = `${Math.round(share * 100)}%`;
   if (term === 'salvage' && step === EXCHANGE_STEP) return `${percent} in Cash`;
-  const loss = term === 'support' ? battleLossShare(step) : 0;
   return loss
     ? `${percent} + ${Math.round(loss * 100)}% of Lost Units`
     : percent;
@@ -212,7 +227,11 @@ export function contractFieldsFromTerms(
   >
 > {
   const { agreed, fullPay } = terms;
-  const salvage = termShare('salvage', agreed.salvage);
+  const salvage = scaledShare(
+    terms,
+    'salvage',
+    termShare('salvage', agreed.salvage),
+  );
   const salvagePercent = Math.round(salvage * 100);
   return {
     terms,
@@ -221,7 +240,7 @@ export function contractFieldsFromTerms(
       salvagePercent,
     ),
     salvagePercent,
-    salvageRights: !salvage
+    salvageRights: !salvagePercent
       ? 'None'
       : agreed.salvage === EXCHANGE_STEP
         ? 'Exchange'
@@ -328,9 +347,6 @@ export const stepsToBetter = (
 };
 
 // Haggling -------------------------------------------------------------------
-
-/** What a level 0 negotiator needs on two dice (SkillType.java:2343-2345). */
-const NEGOTIATION_BASE = 10;
 
 /** Mercenary employers send a Regular, the powers a Veteran (EmployerNegotiator). */
 function employerLevel(employer: string): number {

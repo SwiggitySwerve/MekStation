@@ -239,7 +239,6 @@ it('reports roster disagreement before campaign readiness, as the launch does', 
   ).toEqual([
     'blocker:pilot_assignment_mismatch',
     'blocker:unit_condition_invalid',
-    'warning:unit_damaged',
     'blocker:repair_blocking',
   ]);
   const verdict = selectSoloUnitReadiness({

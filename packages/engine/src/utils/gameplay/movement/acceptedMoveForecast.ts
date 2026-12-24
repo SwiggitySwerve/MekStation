@@ -42,6 +42,7 @@ import { pendingConversionMovementCost } from './conversionAccounting';
 import { pendingRuntimeMovementOptions } from './declaredOptions';
 import { getHullDownExitCost } from './hullDownExit';
 import { hexesMovedSinceGearChange } from './mixedMove';
+import { orderOfTheTurn } from './movingOnAfterFall';
 import { standingMover } from './sprint';
 import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
 
@@ -105,6 +106,13 @@ export function forecastAcceptedMove({
   // Price the route conditional on standing. The first roll is resolved
   // separately, before the engine can declare this movement.
 
+  const ofTheTurn = orderOfTheTurn(session, unit, {
+    heatGenerated: validated.heatGenerated,
+    hexesMoved: hexesMovedSinceGearChange(
+      validated.path,
+      validated.backwardHexes,
+    ),
+  });
   const declared = movementDeclaredPayload({
     unitId: unit.id,
     from: unit.position,
@@ -112,17 +120,15 @@ export function forecastAcceptedMove({
     facing,
     movementType,
     mpUsed: validated.mpCost,
-    heatGenerated: validated.heatGenerated,
+    heatGenerated: ofTheTurn.heatGenerated,
     path: validated.path,
     options: {
       ...pendingRuntimeMovementOptions(
         pendingConversionMovementCost(unit),
         pendingAltitudeControlMovementCost(unit),
       ),
-      hexesMoved: hexesMovedSinceGearChange(
-        validated.path,
-        validated.backwardHexes,
-      ),
+      hexesMoved: ofTheTurn.hexesMoved,
+      afterFall: ofTheTurn.afterFall,
       backward: validated.backward,
       backwardHexes: validated.backwardHexes,
       standUpAttempt,

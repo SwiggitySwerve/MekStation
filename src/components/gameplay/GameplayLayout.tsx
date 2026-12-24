@@ -237,8 +237,12 @@ export function GameplayLayout({
         combatGrid,
         unitWeapons,
         events: session.events,
+        attackerJumpMP: attackerId
+          ? source?.getMovementCapability?.(attackerId)?.jumpMP
+          : undefined,
       }),
     [
+      source,
       serverBattle?.tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,
@@ -487,6 +491,7 @@ export function GameplayLayout({
     () =>
       buildTacticalActionContext({
         session,
+        grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
           ? actingUnitId
           : selectedUnitId,
@@ -506,6 +511,7 @@ export function GameplayLayout({
         selectedMovementCapability,
       }),
     [
+      combatGrid,
       session,
       activeTargetId,
       attackIntent.focusedTargetId,

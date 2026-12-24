@@ -71,7 +71,11 @@ afterEach(() => {
 
 describe('restocking', () => {
   it('tops up armor and ammunition on Monday and pays once', async () => {
-    seed({ restockParts: true, restockLevelPercent: 50 });
+    seed({
+      restockParts: true,
+      restockArmorPercent: 50,
+      restockAmmunitionPercent: 50,
+    });
     expect(live().currentDate.getUTCDay()).toBe(0);
     for (let day = 0; day < 9; day += 1)
       await campaignStore().getState().advanceDay();
@@ -155,7 +159,12 @@ it('a part is harder to find where the option counts the planet', async () => {
     store.updateCampaign({
       currentDate: new Date('3025-01-02T00:00:00.000Z'),
       shoppingList: { items: [] },
-      options: { ...live().options, planetAffectsParts },
+      options: {
+        ...live().options,
+        planetAffectsParts,
+        // This planet alone; others in reach would add chances.
+        partSearchJumps: 0,
+      },
     });
     for (let one = 0; one < 100; one += 1)
       addAcquisitionRequest({

@@ -85,10 +85,10 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // -------------------------------------------------------------------------
   // Skill / wound / ability mutations (delegated to usePilotStore.skills)
   // -------------------------------------------------------------------------
-  improveGunnery: (pilotId, terms) =>
-    improveSkillLogic('gunnery', pilotId, terms, set, get),
-  improvePiloting: (pilotId, terms) =>
-    improveSkillLogic('piloting', pilotId, terms, set, get),
+  improveGunnery: (pilotId, terms, onSpent) =>
+    improveSkillLogic('gunnery', pilotId, terms, set, get, onSpent),
+  improvePiloting: (pilotId, terms, onSpent) =>
+    improveSkillLogic('piloting', pilotId, terms, set, get, onSpent),
   applyWound: (pilotId) => applyWoundLogic(pilotId, set, get),
   healWounds: (pilotId) => healWoundsLogic(pilotId, set, get),
   purchaseSPA: (pilotId, spaId, options) =>

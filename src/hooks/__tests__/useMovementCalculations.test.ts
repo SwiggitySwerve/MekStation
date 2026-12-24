@@ -20,34 +20,34 @@ describe('useMovementCalculations', () => {
     describe('getWalkMPRange', () => {
       it('returns correct range for 20-ton mech', () => {
         const range = getWalkMPRange(20);
-        // Min: ceil(10/20) = 1, Max: min(12, floor(400/20)) = 12
+        // Min: ceil(10/20) = 1, Max: min(12, floor(500/20)) = 12
         expect(range.min).toBe(1);
         expect(range.max).toBe(12);
       });
 
       it('returns correct range for 100-ton mech', () => {
         const range = getWalkMPRange(100);
-        // Min: ceil(10/100) = 1, Max: min(12, floor(400/100)) = 4
+        // Min: ceil(10/100) = 1, Max: min(12, floor(500/100)) = 5
         expect(range.min).toBe(1);
-        expect(range.max).toBe(4);
+        expect(range.max).toBe(5);
       });
 
       it('returns correct range for 50-ton mech', () => {
         const range = getWalkMPRange(50);
-        // Min: ceil(10/50) = 1, Max: min(12, floor(400/50)) = 8
+        // Min: ceil(10/50) = 1, Max: min(12, floor(500/50)) = 10
         expect(range.min).toBe(1);
-        expect(range.max).toBe(8);
+        expect(range.max).toBe(10);
       });
 
       // A primitive cockpit needs walk x tonnage x 1.2 rounded up to five (MegaMekLab 62bf193
       // BMStructureTab.java:618-622); MegaMekLab refuses a speed whose engine exceeds the
-      // maximum (:626-632), so the spinner stops at the top walk the 400 cap allows.
+      // maximum (:626-632), so the spinner stops at the top walk the 500 cap allows.
       it.each([
         // [tonnage, standard max, primitive max]
-        [100, 4, 3], // primitive walk 4 would need 480
-        [70, 5, 4], // 420 at walk 5
-        [50, 8, 6], // 420 at walk 7
-        [35, 11, 9], // 420 at walk 10
+        [100, 5, 4], // primitive walk 5 would need 600
+        [70, 7, 5], // 505 at walk 6
+        [50, 10, 8], // 540 at walk 9
+        [35, 12, 11], // 505 at walk 12
         [20, 12, 12], // 288 at walk 12: the walk cap binds first
       ])(
         '%i t: standard max walk %i, primitive max walk %i',
@@ -118,7 +118,7 @@ describe('useMovementCalculations', () => {
       );
 
       expect(result.current.walkMPRange.min).toBe(1);
-      expect(result.current.walkMPRange.max).toBe(4);
+      expect(result.current.walkMPRange.max).toBe(5);
     });
 
     it('detects max engine rating', () => {
@@ -204,9 +204,9 @@ describe('useMovementCalculations', () => {
           }),
         );
 
-        // Range for 100t is 1-4
+        // Range for 100t is 1-5
         expect(result.current.clampWalkMP(0)).toBe(1);
-        expect(result.current.clampWalkMP(10)).toBe(4);
+        expect(result.current.clampWalkMP(10)).toBe(5);
         expect(result.current.clampWalkMP(3)).toBe(3);
       });
 
@@ -276,7 +276,7 @@ describe('useMovementCalculations', () => {
         },
       );
 
-      it('caps the walk spinner for a primitive 100 t mech at the 400 engine limit', () => {
+      it('caps the walk spinner for a primitive 100 t mech at the 500 engine limit', () => {
         const { result } = renderHook(() =>
           useMovementCalculations({
             tonnage: 100,
@@ -288,20 +288,21 @@ describe('useMovementCalculations', () => {
           }),
         );
 
-        expect(result.current.walkMPRange.max).toBe(3);
-        expect(result.current.clampWalkMP(4)).toBe(3);
+        expect(result.current.walkMPRange.max).toBe(4);
+        expect(result.current.clampWalkMP(5)).toBe(4);
         expect(
           result.current.getEngineRatingForWalkMP(
-            result.current.clampWalkMP(4),
+            result.current.clampWalkMP(5),
           ),
-        ).toBe(360);
+        ).toBe(480);
       });
     });
   });
 
   describe('constants', () => {
     it('exports correct engine rating limits', () => {
-      expect(MAX_ENGINE_RATING).toBe(400);
+      // MegaMek 48fcb2f64 Engine.java:255: ratings run to 500.
+      expect(MAX_ENGINE_RATING).toBe(500);
       expect(MIN_ENGINE_RATING).toBe(10);
     });
   });

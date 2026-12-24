@@ -106,7 +106,7 @@ describe('unitMarketProcessor', () => {
     });
     const result = unitMarketProcessor.process(campaign, campaign.currentDate);
 
-    expect(result.events).toHaveLength(1);
+    expect(result.events).toHaveLength(2);
     expect(result.events[0].type).toBe('market_refresh');
     expect(result.events[0].severity).toBe('info');
     expect(result.events[0].description).toContain('Unit market refreshed');

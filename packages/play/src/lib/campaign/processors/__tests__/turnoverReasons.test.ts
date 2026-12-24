@@ -18,6 +18,14 @@ import {
 
 const DAY = '3030-02-01T00:00:00.000Z';
 
+/** A campaign from before salaries by role and by skill had options. */
+const OLD_SALARIES: Partial<ICampaignOptions> = {
+  baseSalaryMekPilot: undefined,
+  baseSalaryDoctor: undefined,
+  baseSalaryAdministrator: undefined,
+  salaryExperienceRule: undefined,
+};
+
 /** Everyone leaves: no roll reaches the target number. */
 function leaveDay(
   people: readonly ICampaignRosterEntry[],
@@ -174,7 +182,7 @@ it('counts missing office staff only when that is on', () => {
 });
 
 it('pays from the real salary, and nothing to someone who breaks a contract', () => {
-  const roleBased = { useRoleBasedSalaries: true };
+  const roleBased = { ...OLD_SALARIES, useRoleBasedSalaries: true };
   // Low target numbers keep them from deserting: 2d6 is below 13, not below 9.
   const options = { ...roleBased, turnoverFixedTargetNumber: 13 };
   const pay = (overrides: Partial<ICampaignRosterEntry>, extra = {}) => {
@@ -220,6 +228,7 @@ it('pays a second job in the monthly salaries', () => {
     resetCampaignDays([person({ secondaryRole })]);
     const { campaign } = playDay({
       ...createCampaign('Payday', 'mercenary', {
+        ...OLD_SALARIES,
         useRoleBasedSalaries: true,
         useTurnover: false,
       }),

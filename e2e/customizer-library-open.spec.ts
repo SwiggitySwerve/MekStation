@@ -2556,14 +2556,14 @@ test.describe('library persistence and printing', () => {
       await section(page, 'Equipment');
       const mounted = page.getByTestId('protomech-equipment-mounted');
       await page.getByLabel('Search equipment').fill('Heavy Flamer');
-      // The catalog has two ProtoMech Heavy Flamers (energy-other and the Java
-      // registry record); either is a legal pick.
+      // The catalog has an Inner Sphere and a Clan ProtoMech Heavy Flamer, so
+      // their names carry the technology; either is a legal pick.
       const addFlamer = page
-        .getByRole('button', { name: 'Add Heavy Flamer', exact: true })
+        .getByRole('button', { name: /^Add Heavy Flamer, / })
         .first();
       await expect(addFlamer).toBeVisible();
       await addFlamer.click();
-      const location = mounted.getByLabel('Location of Heavy Flamer');
+      const location = mounted.getByLabel(/^Location of Heavy Flamer, /);
       await expect(location).toHaveValue('Torso');
       await location.selectOption('Right Arm');
       await expect(location).toHaveValue('Right Arm');
@@ -2596,7 +2596,7 @@ test.describe('library persistence and printing', () => {
       await expect(
         page
           .getByTestId('protomech-equipment-mounted')
-          .getByLabel('Location of Heavy Flamer'),
+          .getByLabel(/^Location of Heavy Flamer, /),
       ).toHaveValue('Right Arm');
 
       // Close the draft so the library must fetch the saved server copy.
@@ -2611,7 +2611,7 @@ test.describe('library persistence and printing', () => {
       await expect(
         page
           .getByTestId('protomech-equipment-mounted')
-          .getByLabel('Location of Heavy Flamer'),
+          .getByLabel(/^Location of Heavy Flamer, /),
       ).toHaveValue('Right Arm');
       await noOverflow(page);
     } finally {

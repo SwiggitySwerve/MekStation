@@ -793,6 +793,7 @@ describe('useGameplayStore utility actions', () => {
           },
         };
       },
+      getGrid: () => undefined,
       getSession: () => snapshot,
     } as unknown as InteractiveSession;
 

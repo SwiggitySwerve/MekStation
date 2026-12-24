@@ -6,7 +6,10 @@
 import Link from 'next/link';
 import React from 'react';
 
-import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
+import type {
+  IUnitDelivery,
+  IUnitMarketOffer,
+} from '@/types/campaign/markets/marketTypes';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
@@ -30,8 +33,8 @@ const SELLER: Readonly<Record<UnitMarketType, string>> = {
 };
 
 const cbills = (amount: number): string => new Money(amount).format();
-const quality = (grade: string): string =>
-  getQualityDisplayName(grade as PartQuality);
+const quality = (grade: string, reversed?: boolean): string =>
+  getQualityDisplayName(grade as PartQuality, reversed);
 
 /** A unit the player asked the price of. */
 export interface IUnitSaleOffer {
@@ -46,9 +49,17 @@ export interface IUnitSaleOffer {
 
 export interface UnitMarketPanelProps {
   readonly offers: readonly IUnitMarketOffer[];
+  /** What buying an offer charges; its listed price without this. */
+  readonly priceOf?: (offer: IUnitMarketOffer) => number;
+  /** The day an offer bought now would arrive; none when it joins at once. */
+  readonly arrivalOf?: (offer: IUnitMarketOffer) => string | undefined;
+  /** Bought units that have not arrived. */
+  readonly onTheWay?: readonly IUnitDelivery[];
   /** False while the campaign's unit market is off. */
   readonly marketOpen: boolean;
   readonly balance: number;
+  /** The campaign shows quality letters turned around. */
+  readonly qualityNamesReversed?: boolean;
   readonly units: readonly IRosterUnitProjection[];
   readonly sale: IUnitSaleOffer | null;
   /** True while a purchase, a valuation or a sale runs. */
@@ -68,6 +79,9 @@ const line = 'text-text-theme-secondary mt-1 text-xs';
 
 export function UnitMarketPanel({
   offers,
+  priceOf = unitOfferPrice,
+  arrivalOf,
+  onTheWay = [],
   marketOpen,
   balance,
   units,
@@ -80,6 +94,7 @@ export function UnitMarketPanel({
   onSell,
   onKeep,
   campaignHref,
+  qualityNamesReversed,
 }: UnitMarketPanelProps): React.ReactElement {
   const held = busy || !!blockedReason;
   return (
@@ -109,8 +124,9 @@ export function UnitMarketPanel({
         ) : (
           <ul className="space-y-2">
             {offers.map((offer) => {
-              const price = unitOfferPrice(offer);
-              const short = price > balance;
+              const price = priceOf(offer);
+              const short = price > 0 && price > balance;
+              const arrives = arrivalOf?.(offer);
               const whyId = `buy-unit-why-${offer.id}`;
               return (
                 <CampaignRow
@@ -122,10 +138,13 @@ export function UnitMarketPanel({
                       <CampaignFact icon="players" word="Seller">
                         {SELLER[offer.marketType]}
                       </CampaignFact>
-                      <span>Quality: {quality(offer.quality)}</span>
+                      <span>
+                        Quality: {quality(offer.quality, qualityNamesReversed)}
+                      </span>
                       <CampaignFact icon="calendar" word="Until">
                         {offer.expirationDate}
                       </CampaignFact>
+                      {arrives ? <span>Arrives: {arrives}</span> : null}
                     </>
                   }
                   actions={
@@ -173,6 +192,25 @@ export function UnitMarketPanel({
           </ul>
         )}
       </CampaignPanel>
+
+      {onTheWay.length > 0 ? (
+        <CampaignPanel title="On The Way">
+          <ul className="space-y-2">
+            {onTheWay.map((delivery) => (
+              <CampaignRow
+                key={delivery.unitId}
+                title={delivery.unitName}
+                data-testid={`unit-delivery-${delivery.unitId}`}
+                facts={
+                  <CampaignFact icon="calendar" word="Arrives">
+                    {delivery.arrivesOn}
+                  </CampaignFact>
+                }
+              />
+            ))}
+          </ul>
+        </CampaignPanel>
+      ) : null}
 
       <CampaignPanel title="Your Units">
         {units.length === 0 ? (
@@ -256,7 +294,7 @@ export function UnitMarketPanel({
                     <div data-testid={`unit-price-${unit.unitId}`}>
                       <p className={line}>
                         {cbills(quote.newPrice)} new | Quality:{' '}
-                        {quality(quote.quality)}
+                        {quality(quote.quality, qualityNamesReversed)}
                       </p>
                       {quote.quirks.length > 0 ? (
                         <p className={line}>

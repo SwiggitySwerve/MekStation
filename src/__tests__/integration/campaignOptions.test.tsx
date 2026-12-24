@@ -214,7 +214,7 @@ describe('the page', () => {
     const rate = screen.getByLabelText('Tax Rate (%)');
     expect(rate).toBeDisabled();
     expect(rate).toHaveAccessibleDescription(
-      /Turn on Salaries By Role and Taxes first\./,
+      /Turn on Salaries By Role first\./,
     );
     fireEvent.click(screen.getByLabelText('Salaries By Role'));
     expect(rate).toBeEnabled();

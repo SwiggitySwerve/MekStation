@@ -13,6 +13,8 @@ import { Checkbox, IconButton } from '@/components/ui';
 
 import { OptionControl, type OptionControlProps } from './OptionControl';
 
+export const optionElementId = (id: string): string => `campaign-option-${id}`;
+
 /** A value as the page writes it. */
 export function optionValueText(
   { choices }: ICampaignOptionState,
@@ -26,6 +28,8 @@ export interface OptionRowProps {
   readonly field: ICampaignOptionState;
   /** Nothing on the page can be changed. */
   readonly locked: boolean;
+  /** The id of a line above the row that says why it cannot be changed. */
+  readonly whyId?: string;
   readonly refusal: OptionControlProps['refusal'];
   readonly onChange: (value: CampaignOptionValue) => void;
   readonly onReset?: () => void;
@@ -34,19 +38,20 @@ export interface OptionRowProps {
 export function OptionRow({
   field,
   locked,
+  whyId,
   refusal,
   onChange,
   onReset,
 }: OptionRowProps): React.ReactElement {
   const { label, description, type } = field.meta;
   const { unavailable } = field;
-  const id = `campaign-option-${field.id}`;
+  const id = optionElementId(field.id);
   const disabled = locked || unavailable !== undefined;
   const checkbox = type === 'boolean' && !field.choices;
-  const describedBy = [`${id}-about`, unavailable && `${id}-why`]
+  const describedBy = [`${id}-about`, unavailable && (whyId ?? `${id}-why`)]
     .filter(Boolean)
     .join(' ');
-  const why = unavailable && (
+  const why = unavailable && !whyId && (
     <p id={`${id}-why`} className="text-text-theme-primary text-xs">
       {unavailable}
     </p>

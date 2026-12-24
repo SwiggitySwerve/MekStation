@@ -23,6 +23,7 @@ import {
   physicalAttackUnitHeight,
 } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
+import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import { isAirborneVTOLOrWiGEForPhysicalAttack } from '@/utils/gameplay/physicalAttacks/unitState';
@@ -189,6 +190,8 @@ interface BuildPhysicalAttackOptionsArgs {
   targetTonnage?: number;
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
+  /** The engine's jump MP, which limits a DFA on a flying target. */
+  attackerJumpMP?: number;
 }
 
 export function buildPhysicalAttackOptions({
@@ -201,6 +204,7 @@ export function buildPhysicalAttackOptions({
   targetTonnage,
   physicalGrid,
   attackerWeapons,
+  attackerJumpMP,
 }: BuildPhysicalAttackOptionsArgs): readonly IPhysicalAttackOption[] {
   if (!selected || !targetState) return [];
 
@@ -225,6 +229,7 @@ export function buildPhysicalAttackOptions({
       targetIsINarcPod: selectedTargetIsINarcPod,
       ...attackerWeaponUsage.eligibility,
       limbsUsedThisTurn: undefined,
+      attackerJumpMP,
       attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
       attackerJumpedThisTurn:
         selected.state.movementThisTurn === MovementType.Jump,
@@ -251,6 +256,7 @@ export function buildPhysicalAttackForecastInput({
   targetTonnage,
   physicalGrid,
   attackerWeapons,
+  attackerJumpMP,
   emptyDamage,
 }: BuildForecastInputArgs): IPhysicalAttackInput | null {
   if (!selected || !physicalAttackPlan.attackType) return null;
@@ -316,6 +322,13 @@ export function buildPhysicalAttackForecastInput({
       selected.state.movementThisTurn === MovementType.Jump,
     elevationContext: buildOptionalElevationContext(envArgs),
     terrainContext: buildOptionalTerrainContext(envArgs),
+    attackerJumpMP,
+    ...(targetState &&
+      physicalFlightFacts(
+        selected.state,
+        targetState,
+        buildOptionalTerrainContext(envArgs),
+      )),
   };
 }
 
@@ -442,10 +455,10 @@ export function physicalAttackAnnouncement(
   eligibleCount: number,
 ): string {
   if (meleeTargetCount === 0) {
-    return 'Physical Attack phase — no eligible targets in adjacent hexes';
+    return 'Physical Attack phase — no eligible targets in reach';
   }
   if (!hasTarget) {
-    return `Physical Attack phase — ${meleeTargetCount} adjacent target${meleeTargetCount === 1 ? '' : 's'}`;
+    return `Physical Attack phase — ${meleeTargetCount} target${meleeTargetCount === 1 ? '' : 's'} in reach`;
   }
   return `Physical Attack phase — ${eligibleCount} eligible option${eligibleCount === 1 ? '' : 's'}`;
 }

@@ -45,15 +45,20 @@ this module.
 
 A wreck is worth its design's new price (`unitNewPrice`) times the campaign's
 price setting, then the recovery share for its damage. A caller that can read
-unit designs hands those prices to `applySalvage`, keyed by design reference;
-they are not saved on the campaign. A design without one is valued at battle
-value times `CBILLS_PER_BATTLE_VALUE`. Exchange and percentage contracts value
-the same pool.
+unit designs hands those prices to `applySalvage`, keyed by design reference.
+A design without one is valued at battle value times
+`CBILLS_PER_BATTLE_VALUE`. Exchange and percentage contracts value the same
+pool.
 
-Solo settlement (`soloOpponentNewPrices`, server) prices each opponent from the
-saved design the battle recorded, else the bundled catalog.
+`readOpponentNewPrices` (server) prices each opponent from the saved design the
+battle recorded, else the bundled catalog. Solo settlement hands the answer to
+`applySalvage`. A hosted co-op battle carries it on the outcome
+(`opponentNewPrices`), saved with the queued and applied battle, and the day
+advance (`salvageProcessor`) values the wrecks from it.
 
-The day advance (`salvageProcessor`, including a co-op battle, which only
-reaches salvage there) still uses the estimate: it runs synchronously in the
-host's browser, a battle result names a design only by reference, and the
-browser catalog loads asynchronously. Salvage already saved does not change.
+The day advance runs synchronously in the browser, where the catalog loads
+asynchronously. So `advanceOneDay` first loads the enemies' designs of the
+queued battles (`wreckDesigns.ts`), and the wrecks of any battle, hosted or
+played in this browser, get their design's name, tonnage and price. Prices on
+the outcome win. A design that cannot be read keeps the estimate and does not
+stop the day. Salvage already saved does not change.

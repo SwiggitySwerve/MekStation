@@ -45,6 +45,7 @@ import {
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
+import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
 import {
   coopRecordAuthHeaders,
@@ -84,6 +85,7 @@ import {
   CampaignOperationsCard,
   CampaignRosterCard,
 } from './CampaignDashboardPage.sections';
+import { finishedMissionCount } from './CampaignDashboardPage.utils';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
@@ -351,6 +353,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       }
 
       clearLiveCampaign();
+      forgetUnsavedCopy(campaign.id);
       setShowDeleteConfirm(false);
       await router.push('/gameplay/campaigns');
     } catch (error) {
@@ -484,7 +487,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       <CampaignDashboard />
 
       <CampaignOperationsCard
-        missionCount={missionCount}
+        finishedCount={finishedMissionCount(missions, liveCampaign?.missions)}
         missions={missions}
         isGenerating={isGenerating}
         isGenerateDisabled={
@@ -519,7 +522,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
           )
         }
       />
-      <DailyBattleAuditFeed entries={auditEntries} />
+      <DailyBattleAuditFeed
+        entries={auditEntries}
+        contracts={liveCampaign?.missions}
+      />
 
       <CampaignSaveStatusCard
         onResynced={() => setResyncs((count) => count + 1)}

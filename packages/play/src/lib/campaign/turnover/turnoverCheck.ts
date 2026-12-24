@@ -3,6 +3,8 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
+import { isOfficer } from '@/lib/campaign/ranks/rankService';
+import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
 import { monthlySalary } from '@/lib/finances/salaryService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { Money } from '@/types/campaign/Money';
@@ -23,9 +25,10 @@ export type RandomFn = () => number;
 
 const DEFAULT_PAYOUT_MULTIPLIER = 12;
 const DESERTION_THRESHOLD = 4;
-/** Months paid to someone who leaves early, and more for each year served. */
+/** MekHQ CampaignOption.java:747-756 (e7adc2c): months paid to someone who
+ * leaves, and how much of a month each year served adds, in percent. */
 const LEAVING_MONTHS = 3;
-const LEAVING_MONTHS_PER_YEAR = 0.1;
+const SERVICE_BONUS_PERCENT = 10;
 
 export interface TurnoverCheckResult {
   readonly personId: string;
@@ -50,25 +53,31 @@ export function roll2d6(random: RandomFn): number {
 }
 
 /**
- * Months of salary paid to someone who leaves in good order: the full payout
- * at retirement age or with a permanent injury, else three months and a tenth
- * for every year served. MekHQ `RetirementDefectionTracker.Payout` (e7adc2c).
+ * Months of salary paid to someone who retires. At retirement age or with a
+ * permanent injury: turnoverPayoutMultiplier months. Otherwise the months set
+ * for officers or for everyone else, plus, with the service bonus on, the
+ * bonus percent of a month for every full year served. MekHQ
+ * `RetirementDefectionTracker.getPayoutOrBonusValue` (e7adc2c).
  */
 function payoutMonths(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   campaign: ICampaign,
 ): number {
+  const { options } = campaign;
   const age = ageOn(entry, pilot, campaign);
   if (
     (age !== null && age >= RETIREMENT_AGE) ||
     getInjuryModifier(entry, pilot) > 0
   )
-    return (
-      campaign.options.turnoverPayoutMultiplier ?? DEFAULT_PAYOUT_MULTIPLIER
-    );
+    return options.turnoverPayoutMultiplier ?? DEFAULT_PAYOUT_MULTIPLIER;
+  const months = isOfficer(entry, campaignRankSystem(options.rankSystemCode))
+    ? (options.payoutMonthsOfficer ?? LEAVING_MONTHS)
+    : (options.payoutMonthsOthers ?? LEAVING_MONTHS);
+  if (options.payoutServiceBonus === false) return months;
   const years = Math.floor(monthsOfService(entry, campaign) / 12);
-  return LEAVING_MONTHS + years * LEAVING_MONTHS_PER_YEAR;
+  const percent = options.payoutServiceBonusPercent ?? SERVICE_BONUS_PERCENT;
+  return months + years * (percent / 100);
 }
 
 /**

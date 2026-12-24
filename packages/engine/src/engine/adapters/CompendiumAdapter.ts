@@ -85,6 +85,7 @@ import {
   battleWeapons,
   type AdaptableEquipmentItem,
   extractWeapons,
+  vehiclePods,
 } from './CompendiumAdapter.weapons';
 import { mekWeaponTechnology } from './CompendiumAdapter.weaponTechnology';
 
@@ -223,6 +224,7 @@ export function adaptUnitFromData(
         fullUnit.id,
         vehicle ? { ...unitData, ...vehicle } : unitData,
       );
+  const pods = vehicle ? vehiclePods(vehicle.equipment, fullUnit.id) : [];
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const c3Equipment = hydrateC3EquipmentFromFullUnit(fullUnit);
   const movement = {
@@ -260,6 +262,7 @@ export function adaptUnitFromData(
       ? { conversionMode: explicitConversionMode }
       : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
+    ...(pods.length > 0 ? { vehiclePods: pods } : {}),
     side,
     position,
     facing,

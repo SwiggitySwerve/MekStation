@@ -335,6 +335,9 @@ describe('SoloBattleReview', () => {
       target: { value: String(moved) },
     });
     expect(cursor).toHaveTextContent(`Event ${moved + 1} of ${total}`);
+    // The move is told by the log's own row: icons, and the MP as the value.
+    expect(cursor.querySelector('[data-icon-name]')).not.toBeNull();
+    expect(cursor).toHaveTextContent(/\d MP/);
     const expected = deriveState(seeded.id, seeded.events.slice(0, moved + 1))
       .units[playerId];
     const values = cells(stateRow(playerId));

@@ -16,6 +16,7 @@ import {
 } from '@/types/campaign/CoopSession';
 import { IForce } from '@/types/campaign/Force';
 
+import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
 import type {
   CampaignCommitResult,
   CampaignGet,
@@ -73,9 +74,21 @@ function initializeChildStores(campaignId: string, rootForce: IForce) {
   return { forcesStore, missionsStore };
 }
 
-function initializeChildStoresFromCampaign(campaign: ICampaign) {
+/**
+ * The campaign's forces and missions as stores, added to what this browser
+ * stored for it. A server install replaces that instead: the browser's copy can
+ * hold a force or mission the server refused.
+ */
+function initializeChildStoresFromCampaign(
+  campaign: ICampaign,
+  pendingSource?: CampaignPendingOutcomeSource,
+) {
   const forcesStore = createForcesStore(campaign.id);
   const missionsStore = createMissionsStore(campaign.id);
+  if (pendingSource === 'server') {
+    forcesStore.getState().clear();
+    missionsStore.getState().clear();
+  }
   campaign.forces.forEach((force) => {
     forcesStore.getState().addForce(force);
   });
@@ -188,8 +201,10 @@ function switchCampaignAction(
   get: CampaignGet,
 ): CampaignStore['switchCampaign'] {
   return (campaign, pendingSource) => {
-    const { forcesStore, missionsStore } =
-      initializeChildStoresFromCampaign(campaign);
+    const { forcesStore, missionsStore } = initializeChildStoresFromCampaign(
+      campaign,
+      pendingSource,
+    );
     set({
       ...hydrateCampaignBattleState(campaign, get(), pendingSource),
       forcesStore,

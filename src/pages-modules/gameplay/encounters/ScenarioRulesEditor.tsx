@@ -39,23 +39,29 @@ export const SCENARIO_OPTIONAL_RULES: readonly IBattleSetupRule[] = [
   ...BATTLE_SETUP_RULES,
   {
     id: 'tacops_los1',
-    label: 'TacOps LOS diagram',
-    description: 'Use the represented TacOps line-of-sight diagram branch.',
+    label: 'Diagrammed Line of Sight',
+    description:
+      'Hills, woods and buildings block a shot only when they rise into the straight line between the two units.',
   },
+  // MegaMek's leg damage option also adds up hip and leg actuator damage for
+  // every 'Mech (BipedMek.java:109,251). Only this landing roll is built.
   {
     id: 'tacops_leg_damage',
-    label: 'TacOps leg damage',
-    description: 'Carry the TacOps leg-damage flag into movement validation.',
+    label: 'Hip Damage in AirMek Landings',
+    description:
+      "Affects only Land-Air 'Mechs: landing from AirMek mode with a destroyed hip takes a piloting roll, and a failed roll means a fall.",
   },
   {
     id: 'tacops_trip_attack',
-    label: 'TacOps trip attacks',
-    description: 'Allow represented trip attack eligibility checks.',
+    label: 'Trip Attacks',
+    description:
+      "In the physical attack phase a 'Mech may trip a standing 'Mech next to it: a hit does no damage, but the target falls unless it makes a piloting roll.",
   },
   {
     id: 'tacops_grappling',
-    label: 'TacOps grappling',
-    description: 'Allow represented grappling attack eligibility checks.',
+    label: 'Grappling',
+    description:
+      "In the physical attack phase a 'Mech may grab a 'Mech next to it: a hit does no damage, but moves the attacker into that hex and turns the target to face it.",
   },
 ];
 

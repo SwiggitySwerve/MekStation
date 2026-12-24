@@ -123,8 +123,8 @@ export const SCENARIO_PACK_MANIFEST: readonly ManifestEntry[] = [
     payloadPath: 'campaign/economy-midcampaign.campaign.json',
     provenance: {
       genesisSource: 'fast-forward:economy-midcampaign',
-      mintedAt: '2026-12-23T08:00:23.592Z',
-      baseCommit: '55f144a696147f5bb8e3c9a06c57b4f0431d27c7',
+      mintedAt: '2026-12-24T12:27:01.324Z',
+      baseCommit: 'fc4d977bc6403ad30dd904e47f35d970f8c5f343',
     },
     pins: { schemaVersion: 2 },
     postLoadActions: [],
@@ -141,8 +141,8 @@ export const SCENARIO_PACK_MANIFEST: readonly ManifestEntry[] = [
     payloadPath: 'campaign/maintenance-repairbay.campaign.json',
     provenance: {
       genesisSource: 'fast-forward:maintenance-repairbay',
-      mintedAt: '2026-12-23T08:00:30.869Z',
-      baseCommit: '55f144a696147f5bb8e3c9a06c57b4f0431d27c7',
+      mintedAt: '2026-12-24T12:27:02.953Z',
+      baseCommit: 'fc4d977bc6403ad30dd904e47f35d970f8c5f343',
     },
     pins: { schemaVersion: 2 },
     // Design D8 — the repair-bay projection is populated only by the

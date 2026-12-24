@@ -14,7 +14,13 @@ import type { ISoloRecoveryStock } from '@/types/campaign/SoloRecovery';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { partIdFor } from '@/lib/campaign/partIdentity';
-import { countParts } from '@/lib/campaign/partsInventory';
+import {
+  countFitting,
+  countParts,
+  coverNeeds,
+  exactNeedsFirst,
+  takeFromCounts,
+} from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -202,13 +208,25 @@ function stockFor(
     }
   }
   const onHand = new Map(countParts(campaign.partsInventory));
-  return [...needed].map(([partId, { kind, quantity }]) => {
-    const stocked = partIdFor(partId);
-    const available = onHand.get(stocked) ?? 0;
-    const use = Math.min(available, quantity);
-    // Two ticket names can mean one part; its stock is used once.
-    onHand.set(stocked, available - use);
-    const buy = quantity - use;
+  const needs = [...needed].map(([partId, need]) => ({ partId, ...need }));
+  const compatibleAmmo = campaign.options.compatibleAmmunition ?? false;
+  // Two ticket names can mean one part; its stock is used once.
+  const wanted = exactNeedsFirst(needs).map((need) => ({
+    ...need,
+    stocked: partIdFor(need.partId),
+  }));
+  const short = coverNeeds(
+    new Map(onHand),
+    wanted.map(({ stocked, quantity }) => ({ partId: stocked, quantity })),
+    compatibleAmmo,
+  );
+  return wanted.map(({ partId, stocked, kind, quantity }, index) => {
+    const buy = short[index] ?? 0;
+    const use = quantity - buy;
+    // Compatible ammunition on hand counts as available to the bin.
+    const exact = countFitting(onHand, stocked);
+    const available = compatibleAmmo ? Math.max(exact, use) : exact;
+    takeFromCounts(onHand, stocked, quantity);
     const cost = supplyPrice(campaign.options, kind, partId, buy, design);
     return { partId, available, use, buy, cost };
   });

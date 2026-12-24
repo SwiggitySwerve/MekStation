@@ -12,6 +12,8 @@ import {
   campaignSkillUpgradeCost,
   type CampaignSkillTerms,
 } from '@/lib/campaign/progression/combatSkillUpgrade';
+import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
+import { payForSkillTraining } from '@/stores/campaign/campaignTrainingActions';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
   IPilot,
@@ -51,10 +53,20 @@ export function PilotProgressionPanel({
     ? (campaignSkillUpgradeCost('piloting', piloting, campaignTerms) ?? null)
     : getPilotingImprovementCost(piloting);
 
+  const training = {
+    gunnery: skillTrainingPrice('gunnery', gunnery, campaignTerms ?? {}),
+    piloting: skillTrainingPrice('piloting', piloting, campaignTerms ?? {}),
+  };
+
   const handleUpgrade = async (skill: SkillName) => {
     const improve = skill === 'gunnery' ? improveGunnery : improvePiloting;
     setUpgrading(skill);
-    const success = await improve(pilot.id, campaignTerms);
+    const fee = training[skill];
+    const success = await improve(
+      pilot.id,
+      campaignTerms,
+      fee > 0 ? () => payForSkillTraining(pilot, skill, fee) : undefined,
+    );
     setUpgrading(null);
     if (success) {
       onUpdate?.();
@@ -84,6 +96,8 @@ export function PilotProgressionPanel({
         upgrades={{
           costs: { gunnery: gunneryCost, piloting: pilotingCost },
           availableXp,
+          training,
+          funds: campaignTerms?.funds,
           upgrading,
           onUpgrade: handleUpgrade,
         }}

@@ -9,9 +9,9 @@ import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
 import { physicalAttackUnitHeight } from './elevation';
 import { frontLegsFired } from './kickLeg';
+import { physicalFlightFacts } from './targetFlight';
 import {
   type IPhysicalAttackInput,
-  isPhysicalAirborneVtolOrWigeTarget,
   physicalTargetObjectTypeForUnitType,
 } from './types';
 import {
@@ -52,19 +52,6 @@ function attackerAirborneVtolOrWige(
       context.attackerMovementMode,
       context.terrainContext?.attackerTerrainFeatures,
     )
-  );
-}
-
-function targetAirborneVtolOrWigeReachable(
-  target: IUnitGameState,
-  context: IEligibilityContext,
-): boolean {
-  if (context.attackerJumpMP === undefined) return false;
-  if (context.elevationDifference === undefined) return false;
-  return isPhysicalAirborneVtolOrWigeTarget(
-    target.unitType,
-    target.motionType,
-    target.isAirborne,
   );
 }
 
@@ -225,10 +212,6 @@ export function buildEligibilityBaseInput(options: {
     targetIsPushing: target.isPushing,
     targetDisplacementAttackTargetId: target.displacementAttackTargetId,
     targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
-    targetIsAirborneVTOLorWIGE: targetAirborneVtolOrWigeReachable(
-      target,
-      context,
-    ),
     attackerJumpMP: context.attackerJumpMP,
     attackerOccupiedBuildingId: attacker.occupiedBuildingId,
     targetOccupiedBuildingId: target.occupiedBuildingId,
@@ -291,6 +274,7 @@ export function buildEligibilityBaseInput(options: {
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,
     terrainContext: context.terrainContext,
+    ...physicalFlightFacts(attacker, target, context.terrainContext),
   } as const;
 
   return baseInput;

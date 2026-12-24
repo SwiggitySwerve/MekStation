@@ -1,3 +1,5 @@
+import type { IEquipmentTechSide } from '@/utils/equipment/equipmentTechSide';
+
 import { MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 
@@ -21,6 +23,8 @@ export interface LoadoutEquipmentItem {
   isRemovable: boolean;
   isOmniPodMounted?: boolean;
   targetingComputerCompatible?: boolean;
+  /** Set when another technology has an item of the same name. */
+  techTwin?: IEquipmentTechSide;
 }
 
 export interface AvailableLocation {

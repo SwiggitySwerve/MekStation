@@ -173,10 +173,18 @@ export function buildStarmapTravelPreview(
     campaign.currentDate,
     elapsedDays,
   ).toISOString();
-  const employerShare = transportShareTo(campaign, destinationSystem.id);
-  const travelFees = calculateTravelFee(distanceLy, jumpCount, rules).multiply(
-    1 - employerShare,
-  );
+  // A campaign that does not pay for travel is charged nothing, and no
+  // employer share applies (MekHQ e7adc2c CampaignOption.java:805). Unset
+  // means it pays.
+  const pays = campaign.options.payForTransport !== false;
+  const employerShare = pays
+    ? transportShareTo(campaign, destinationSystem.id)
+    : 0;
+  const travelFees = pays
+    ? calculateTravelFee(distanceLy, jumpCount, rules).multiply(
+        1 - employerShare,
+      )
+    : Money.ZERO;
   const projectionBlockedReasons: string[] = [];
   // Priced like any journey: one already made is finished from this preview.
   const closed = closedSystemReason(campaign, destinationSystem.id);
@@ -265,7 +273,8 @@ export function buildStarmapTravelPreview(
 
 /**
  * `campaign` as it leaves on the journey `preview` describes: the fee paid
- * and the destination set, the date unchanged. The caller advances the days.
+ * (no ledger entry when there is none) and the destination set, the date
+ * unchanged. The caller advances the days.
  */
 export function departForSystem(
   campaign: ICampaign,
@@ -289,20 +298,22 @@ export function departForSystem(
       campaign.currentDate,
       preview.elapsedDays,
     ).toISOString(),
-    finances: {
-      ...campaign.finances,
-      transactions: [
-        ...campaign.finances.transactions,
-        {
-          id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
-          type: TransactionType.Overhead,
-          amount: travelFees,
-          date: campaign.currentDate,
-          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+    finances: travelFees.isZero()
+      ? campaign.finances
+      : {
+          ...campaign.finances,
+          transactions: [
+            ...campaign.finances.transactions,
+            {
+              id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
+              type: TransactionType.Overhead,
+              amount: travelFees,
+              date: campaign.currentDate,
+              description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+            },
+          ],
+          balance: campaign.finances.balance.subtract(travelFees),
         },
-      ],
-      balance: campaign.finances.balance.subtract(travelFees),
-    },
     updatedAt: generatedAt,
   };
 }

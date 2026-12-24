@@ -55,13 +55,9 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
-import {
-  CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-  type ICampaignEventStore,
-} from '@/lib/campaign/sync/ICampaignEventStore';
+import { type ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import {
   campaignIntentIdentityDeps,
-  intentCommandIdentity,
   replayCommittedIntent,
 } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { CampaignSavedThrough } from '@/lib/multiplayer/server/campaignSavedThrough';
@@ -69,7 +65,6 @@ import { CampaignSavedThrough } from '@/lib/multiplayer/server/campaignSavedThro
 import type {
   CampaignCommitOutcome,
   ICampaignBatchCommitHost,
-  ICampaignCommitControls,
 } from './campaignHostBatchCommit';
 
 import {
@@ -79,7 +74,6 @@ import {
 } from './campaignHostBatchCommit';
 import {
   chooseMissionForceLocked,
-  type CampaignDoorOutcome,
   type ICampaignMatchHostLockedContext,
   announceMissionLaunchedLocked,
   applyHostIntentLocked,
@@ -242,8 +236,7 @@ export class CampaignMatchHost {
       },
       readState: () => this.state,
       nextSequence: () => this.log.nextSequence(),
-      commitEvents: (events, identity, controls) =>
-        this.commitEvents(events, identity, controls),
+      commitEvents: (events, identity) => this.commitEvents(events, identity),
     };
   }
 
@@ -448,51 +441,6 @@ export class CampaignMatchHost {
     );
 
   /**
-   * P2CG1B: `applyHostIntent` with server-only controls (no production
-   * caller yet), answering with the classified outcome. `afterRelease` runs
-   * once after the lock is released; its failure hides no other failure.
-   */
-  applyHostIntentWithControls = async (
-    intent: CampaignHostCommand,
-    controls: ICampaignCommitControls,
-  ): Promise<CampaignDoorOutcome> => {
-    const settled = await this.runExclusive(() =>
-      applyHostIntentLocked(this.doorContext(), intent, controls),
-    ).then(
-      (outcome) => ({ outcome }),
-      (error: unknown) => ({ error }),
-    );
-    let cleanupError: { readonly error: unknown } | undefined;
-    try {
-      controls.afterRelease?.();
-    } catch (error) {
-      cleanupError = { error };
-    }
-    if ('error' in settled) {
-      throw cleanupError === undefined
-        ? settled.error
-        : new AggregateError([settled.error, cleanupError.error]);
-    }
-    const { outcome } = settled;
-    if (cleanupError === undefined) return outcome;
-    if (outcome.kind === 'committed') {
-      return {
-        kind: 'committed-unsettled',
-        commandId:
-          intentCommandIdentity(this.campaignId, intent)?.commandId ?? null,
-        events: outcome.events,
-        errors: [cleanupError.error],
-      };
-    }
-    if (outcome.kind === 'committed-unsettled') {
-      return { ...outcome, errors: [...outcome.errors, cleanupError.error] };
-    }
-    throw new AggregateError([cleanupError.error], 'Door cleanup failed', {
-      cause: outcome,
-    });
-  };
-
-  /**
    * Adopt the host browser's whole-campaign save (roadmap unit U96).
    *
    * Runs `save` (the item route's record write, which appends a
@@ -633,7 +581,6 @@ export class CampaignMatchHost {
   private async commitEvents(
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
-    controls?: ICampaignCommitControls,
   ): Promise<CampaignCommitOutcome> {
     // The enforcement of the single-writer claim the collision throw
     // below already asserts. Reaching a commit without the lock means a
@@ -643,30 +590,6 @@ export class CampaignMatchHost {
     if (this.lockDepth === 0) {
       throw new Error(
         'CampaignMatchHost.commitEvents reached without the single-writer lock held',
-      );
-    }
-    const { guard, onCommitted, onNotCommitted } = controls ?? {};
-    if (
-      guard !== undefined ||
-      onCommitted !== undefined ||
-      onNotCommitted !== undefined
-    ) {
-      const appendControlled = this.eventStore.appendControlledCommandBatch;
-      // Fail closed before any event, the per-event fallback included.
-      if (appendControlled === undefined) {
-        const reason = CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED;
-        return { kind: 'refused', refusal: { kind: 'refused', reason } };
-      }
-      return commitCampaignEventBatch(
-        this.batchHost(),
-        events,
-        (campaignId, input) =>
-          appendControlled(campaignId, input, {
-            guard,
-            onCommitted,
-            onNotCommitted,
-          }),
-        identity,
       );
     }
     if (this.eventStore.appendCommandBatch) {

@@ -32,7 +32,10 @@ import {
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { motiveRollFor } from '@/utils/gameplay/vehicleDamage';
 
+import aresMk3 from '../../../../../../../public/data/units/aerospace/Ares Assault Craft Mk.III.json';
 import drake from '../../../../../../../public/data/units/aerospace/Drake Medium Stealth Fighter.json';
+import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
+import lifeBoat from '../../../../../../../public/data/units/aerospace/Life Boat.json';
 import stingray from '../../../../../../../public/data/units/aerospace/Stingray F-90.json';
 import minotaur from '../../../../../../../public/data/units/protomechs/Minotaur.json';
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
@@ -62,6 +65,8 @@ const tank = catalogUnit(scorpion);
 const vtol = catalogUnit(warrior);
 const fighter = catalogUnit(stingray);
 const conventional = catalogUnit(drake);
+// Safe thrust 4: two engine hits use it up.
+const slow = catalogUnit(gotha);
 
 function open({ unit }: Subject): IGameSession {
   return createGameSession(
@@ -165,6 +170,21 @@ function rotorHits(count: number) {
     ];
   }).flat();
 }
+
+/** Rotor damage criticals: each costs 1 cruise MP without a motive hit. */
+const rotorCriticals = (count: number) =>
+  Array.from({ length: count }, () => ({
+    type: GameEventType.CriticalHitResolved,
+    payload: {
+      unitId: vtol.unit.id,
+      location: VTOLLocation.ROTOR,
+      slotIndex: 0,
+      componentType: 'rotor',
+      componentName: 'rotor',
+      effect: 'rotor_damage',
+      destroyed: false,
+    },
+  }));
 
 /** Engine hits on an aircraft, as its damage events record them. */
 function aircraftHits(subject: Subject, engineHits: number, si?: number) {
@@ -316,6 +336,22 @@ describe('a VTOL', () => {
     expectHomeUntilRepaired(vtol, fought(vtol, rotorHits(cruise)), CANNOT_FLY);
   });
 
+  it('stays home once hits and rotor damage criticals use up its cruise MP', () => {
+    const cruise = vtol.design.vehicleInit!.originalCruiseMP;
+    const mixed = (criticals: number) =>
+      fought(vtol, [...rotorHits(2), ...rotorCriticals(criticals)]);
+    expect(whyUnitStaysHome(mixed(cruise - 3), vtol.limits)).toBeUndefined();
+    const state = mixed(cruise - 2);
+    // A record kept with limits saved before the cruise MP is not judged.
+    const { cruiseMP: _cruiseMP, ...older } = vtol.limits;
+    expect(whyUnitStaysHome(state, older)).toBeUndefined();
+    expectHomeUntilRepaired(vtol, state, CANNOT_FLY);
+  });
+
+  it('goes out fresh from the catalog', () => {
+    expect(whyUnitStaysHome(fought(vtol, []), vtol.limits)).toBeUndefined();
+  });
+
   it('stays home after its rotor is destroyed by a critical hit', () => {
     const state = fought(vtol, [
       {
@@ -381,11 +417,73 @@ describe.each([
     expectHomeUntilRepaired(aircraft, state, ENGINE);
   });
 
+  it('goes out fresh from the catalog', () => {
+    expect(
+      whyUnitStaysHome(fought(aircraft, []), aircraft.limits),
+    ).toBeUndefined();
+  });
+
   it('cannot go out with no structural integrity', () => {
     const state = fought(aircraft, aircraftHits(aircraft, 0, 0));
     expect(state.currentStructurePerLocation).toEqual({ si: 0 });
     expect(whyUnitStaysHome(state, aircraft.limits)).toBe(
       'The structure of this aircraft is gone, so it cannot go out.',
+    );
+  });
+});
+
+describe('an aircraft with 4 safe thrust', () => {
+  const ENGINE =
+    'The engine of this aircraft is wrecked. Repair it before it goes out.';
+
+  it('goes out after one engine hit and stays home after two', () => {
+    expect(
+      whyUnitStaysHome(fought(slow, aircraftHits(slow, 1)), slow.limits),
+    ).toBeUndefined();
+    const state = fought(slow, aircraftHits(slow, 2));
+    // A record kept with limits saved before the safe thrust is not judged.
+    const { safeThrust: _safeThrust, ...older } = slow.limits;
+    expect(whyUnitStaysHome(state, older)).toBeUndefined();
+    expectHomeUntilRepaired(slow, state, ENGINE);
+  });
+});
+
+describe('a small craft', () => {
+  // Safe thrust 3 in the catalog; 2 is what a heavier design would keep.
+  const craft = catalogUnit(aresMk3);
+  const heavy = catalogUnit({
+    ...aresMk3,
+    movement: { ...aresMk3.movement, safeThrust: 2, maxThrust: 3 },
+  });
+  const ENGINE =
+    'The engine of this aircraft is wrecked. Repair it before it goes out.';
+
+  it('loses one thrust for each engine hit, where a fighter loses two', () => {
+    expect(craft.limits).toMatchObject({
+      safeThrust: 3,
+      thrustPerEngineHit: 1,
+    });
+    const state = fought(craft, aircraftHits(craft, 2));
+    expect(whyUnitStaysHome(state, craft.limits)).toBeUndefined();
+    expect(whyUnitStaysHome(state, { ...slow.limits, safeThrust: 3 })).toBe(
+      ENGINE,
+    );
+  });
+
+  it('stays home once its thrust is used up, until it is repaired', () => {
+    const once = fought(heavy, aircraftHits(heavy, 1));
+    expect(whyUnitStaysHome(once, heavy.limits)).toBeUndefined();
+    expectHomeUntilRepaired(
+      heavy,
+      fought(heavy, aircraftHits(heavy, 2)),
+      ENGINE,
+    );
+  });
+
+  it('stays home when it is built without thrust', () => {
+    const boat = catalogUnit(lifeBoat);
+    expect(whyUnitStaysHome(fought(boat, []), boat.limits)).toBe(
+      'This aircraft has no thrust, so it cannot go out.',
     );
   });
 });

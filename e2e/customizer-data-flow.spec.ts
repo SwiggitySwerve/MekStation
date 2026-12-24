@@ -288,12 +288,12 @@ test('library save failures preserve the draft and successful saves reload the s
   await panel
     .getByRole('textbox', { name: 'History', exact: true })
     .fill('Customizer integration history');
-  // Walk 2 shrinks the engine to 200, which holds 8 of the 20 heat sinks, so
-  // 12 heat sinks and the new MASC are unplaced: the draft keeps saving, but
-  // the library only accepts the unit once they are placed.
+  // Walk 2 shrinks the engine to 200, which holds 8 of the 20 heat sinks. The
+  // 8 already placed stay, so 4 more and the new MASC are unplaced: the draft
+  // keeps saving, but the library only accepts the unit once they are placed.
   const unplaced = await readDraft(page);
   expect(unplaced.enhancement).toBe('MASC');
-  expect(unplaced.equipment.filter((item) => !item.location)).toHaveLength(13);
+  expect(unplaced.equipment.filter((item) => !item.location)).toHaveLength(5);
   const saveButton = page.getByRole('button', {
     name: 'Save active unit to library',
     exact: true,
@@ -301,7 +301,7 @@ test('library save failures preserve the draft and successful saves reload the s
   await saveButton.click();
   const dialog = page.getByRole('dialog', { name: 'Save Unit', exact: true });
   await expect(dialog.getByRole('alert')).toHaveText(
-    'Fix 13 construction errors before saving. Cancel to keep editing your draft.',
+    'Fix 5 construction errors before saving. Cancel to keep editing your draft.',
   );
   await expect(
     dialog.getByRole('button', { name: 'Save', exact: true }),
@@ -313,9 +313,7 @@ test('library save failures preserve the draft and successful saves reload the s
     name: 'Equipment to place',
     exact: true,
   });
-  await expect(toPlace).toContainText(
-    '13 items to place: Heat Sink and 12 more',
-  );
+  await expect(toPlace).toContainText('5 items to place: Heat Sink and 4 more');
   // MASC needs five contiguous slots; the Left Arm has six free below its laser.
   await page.getByRole('button', { name: /^Fixed Systems/ }).click();
   await page
@@ -328,7 +326,7 @@ test('library save failures preserve the draft and successful saves reload the s
     .getByRole('group', { name: 'Left Arm critical slots', exact: true })
     .getByRole('gridcell', { name: 'Empty slot 7', exact: true })
     .click();
-  for (let placed = 0; placed < 12; placed += 1) {
+  for (let placed = 0; placed < 4; placed += 1) {
     await toPlace
       .getByRole('button', { name: 'Select Heat Sink', exact: true })
       .click();

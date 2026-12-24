@@ -42,6 +42,8 @@ export interface ICampaignOptionState extends ICampaignOptionField {
   readonly about: readonly OptionSubject[];
   /** What to do first, while the option changes nothing. */
   readonly unavailable?: string;
+  /** The ids of the options that have to be set for that. */
+  readonly waitsFor: readonly string[];
 }
 
 export interface ICampaignOptionSection {
@@ -101,7 +103,7 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   return CAMPAIGN_OPTION_SECTIONS.map(({ title, options: section }) => ({
     title,
     fields: section
-      .filter(({ appliesWhen }) => appliesWhen?.(current) ?? true)
+      .filter(({ needs }) => !needs?.(current))
       .map((option) => fieldOf(current, option)),
   }));
 }
@@ -117,15 +119,14 @@ export function allCampaignOptionSections(
     fields: section.map((option) => {
       const field = fieldOf(current, option);
       const defaultValue = fieldOf(fresh, option).value;
+      const need = option.needs?.(current);
       return {
         ...field,
         defaultValue,
         isDefault: field.value === defaultValue,
         about: option.about ?? [],
-        unavailable:
-          (option.appliesWhen?.(current) ?? true)
-            ? undefined
-            : (option.needs ?? 'Another option has to be turned on first.'),
+        waitsFor: need?.waitsFor ?? [],
+        unavailable: need?.text,
       };
     }),
   }));

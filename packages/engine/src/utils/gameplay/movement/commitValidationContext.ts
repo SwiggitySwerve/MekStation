@@ -3,6 +3,8 @@ import type {
   IMovementCapability,
   IUnitGameState,
   StandUpMode,
+  IHexCoordinate,
+  Facing,
 } from '@/types/gameplay';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
@@ -22,6 +24,7 @@ import {
 } from './conversionAccounting';
 import { movementDeclarationLockInvalidState } from './declarationEligibility';
 import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
+import { mpSpentBeforeFall, movingOnRefusal } from './movingOnAfterFall';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getEnvironmentalMaxMP } from './validation';
@@ -50,6 +53,9 @@ type CommitReadinessFailure = {
 export function validateCommitReadiness(input: {
   readonly unit: IUnitGameState;
   readonly movementType: MovementType;
+  readonly standUpMode?: StandUpMode;
+  readonly to?: IHexCoordinate;
+  readonly facing?: Facing;
 }): CommitReadinessFailure | null {
   const alreadyMoved = movementDeclarationLockInvalidState(
     input.unit.lockState,
@@ -66,6 +72,22 @@ export function validateCommitReadiness(input: {
 
   // Checked before the reachability projection, which commit treats as the
   // canonical authority: a stuck unit may only make an eligible jump.
+  const movingOn = movingOnRefusal(
+    input.unit,
+    input.movementType,
+    input.standUpMode,
+    input,
+  );
+  if (movingOn) {
+    return {
+      valid: false,
+      reason: 'InvalidDestination',
+      details: movingOn,
+      mpCost: 0,
+      heatGenerated: 0,
+    };
+  }
+
   const immobileReason =
     representedUnitImmobileReason(input.unit) ??
     (isStuckMovementBlocked(input.unit, input.movementType)
@@ -106,7 +128,10 @@ export function buildCommittedMovementContext(input: {
   const pendingConversion = pendingConversionMovementCost(input.unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
   const reservedCost =
-    standingCost + pendingConversion.mpCost + pendingAltitudeControl.mpCost;
+    standingCost +
+    pendingConversion.mpCost +
+    pendingAltitudeControl.mpCost +
+    mpSpentBeforeFall(input.unit);
 
   return {
     movementCapability,
@@ -124,6 +149,7 @@ export function buildCommittedMovementContext(input: {
     pendingAltitudeControl,
     reservedCost,
     reservedCostLabel: movementReservedCostLabel(
+      mpSpentBeforeFall(input.unit),
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
@@ -201,11 +227,13 @@ export function committedMovementDeclaredReserveOptions(
 }
 
 function movementReservedCostLabel(
+  spentBeforeFall: number,
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
 ): string {
   const parts: string[] = [];
+  if (spentBeforeFall > 0) parts.push('the move before the fall');
   if (standingCost > 0) parts.push('stand-up');
   if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
     parts.push('conversion');

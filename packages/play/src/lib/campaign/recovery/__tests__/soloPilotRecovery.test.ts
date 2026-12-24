@@ -349,6 +349,20 @@ describe('soloPilotOrders: who gets orders', () => {
   });
 });
 
+describe('soloPilotOrders: paid training', () => {
+  const train = (rules: ICampaignOptions) =>
+    soloPilotOrders(entry, pilot, rules).find((o) => o.kind === 'train');
+
+  it('adds the C-bill price of a new level to the order', () => {
+    const free = train({ ...options, trainingCostsMoney: false });
+    const paid = train({ ...options, trainingCostsMoney: true });
+    expect(free?.cost).toBe(SOLO_PILOT_DAY_PRICE);
+    // The pilot's gunnery 4 to 3 reaches Veteran: 200 support points.
+    expect(paid?.cost).toBe(SOLO_PILOT_DAY_PRICE + 2_000_000);
+    expect(paid?.details.join(' ')).toContain('Training costs');
+  });
+});
+
 describe('soloPilotOrders: practice', () => {
   it('does not charge for an award that cannot be recorded exactly', () => {
     for (const patch of [

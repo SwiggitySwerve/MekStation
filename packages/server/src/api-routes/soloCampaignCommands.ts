@@ -7,6 +7,7 @@ import type { SoloCommand, SoloReply } from '@/lib/campaign/battle/soloCommand';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { assignSoloPilot } from '@/lib/campaign/authority/soloAssignment';
+import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { publishSoloReplay } from '@/lib/campaign/battle/publishSoloReplay';
@@ -49,6 +50,9 @@ export async function executeSoloRequest(
       break;
     case 'AssignPilot':
       assignSoloPilot(access, command);
+      break;
+    case 'Hire':
+      hireSoloRecruit(access, command);
       break;
     case 'Recover':
       recoverSoloCampaign(access, command);

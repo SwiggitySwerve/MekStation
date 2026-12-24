@@ -70,7 +70,7 @@ cancelledOrderRefundMultiplier repairCostMultiplier
 useAcquisitionSystem acquisitionTransitUnit planetAffectsParts clanPartsPenalty
 noClanPartsFromInnerSphere clanPartsFromInnerSpherePenalty clanAcquisitionPenalty
 innerSphereAcquisitionPenalty maxAcquisitions techLevel limitByYear allowClanEquipment
-allowInnerSpherePurchases restockParts restockLevelPercent unitMarketMethod
+allowInnerSpherePurchases restockParts unitMarketMethod
 unitMarketRarityModifier innerSphereUnitPriceMultiplier clanUnitPriceMultiplier
 mixedTechUnitPriceMultiplier innerSpherePartPriceMultiplier clanPartPriceMultiplier
 commonPartPriceMultiplier sellUnits sellParts usedPriceQualityA usedPriceQualityB
@@ -98,13 +98,14 @@ describe('the list of options', () => {
   });
 
   it('says what to do first for every option that needs another', () => {
-    for (const { options } of CAMPAIGN_OPTION_SECTIONS)
-      for (const { key, appliesWhen, needs } of options)
-        if (appliesWhen)
-          expect([key, needs]).toEqual([
-            key,
-            expect.stringMatching(/^(Turn on|Set) .+\.$/),
-          ]);
+    const waiting = fields().filter((field) => field.unavailable);
+    expect(waiting.length).toBeGreaterThan(50);
+    for (const { id, unavailable, waitsFor } of waiting)
+      expect([id, unavailable, waitsFor.length > 0]).toEqual([
+        id,
+        expect.stringMatching(/^(Turn on|Turn off|Set) .+ first\.$/),
+        true,
+      ]);
   });
 
   it('marks as unavailable exactly what the short list leaves out', () => {
@@ -127,7 +128,7 @@ describe('resetting through the store', () => {
   it('refuses an unavailable option with its sentence, and a guest', () => {
     const refused = {
       applied: false,
-      reason: 'Turn on Salaries By Role and Taxes first.',
+      reason: 'Turn on Salaries By Role first.',
     };
     expect(changeCampaignOption('taxRate', 5)).toEqual(refused);
     expect(resetCampaignOptions(['taxRate'])).toEqual(refused);
@@ -190,6 +191,33 @@ describe('the page', () => {
     expect(section('healing')).not.toHaveAttribute('open');
     open('Pay And Upkeep');
     expect(row('salaryMultiplier')).toBeInTheDocument();
+  });
+
+  it('says once what a run of options waits for, and leads there', () => {
+    render(<CampaignOptionsPage />);
+    open('Stock Levels');
+    const line = screen.getByText('Turn on Restock Stores first.');
+    for (const name of ['Stock Of Armor (%)', 'Stock Of Gyros (%)'])
+      expect(
+        screen.getByLabelText(name).getAttribute('aria-describedby'),
+      ).toContain(line.id);
+    // The switch is in Buying Parts, which is closed.
+    expect(row('restockParts')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Go To Restock Stores' }),
+    );
+    expect(screen.getByLabelText('Restock Stores')).toHaveFocus();
+  });
+
+  it('leads to a switch that the search hides', () => {
+    render(<CampaignOptionsPage />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search options' }), {
+      target: { value: 'spare' },
+    });
+    const go = screen.getAllByRole('button', { name: /^Go To / })[0];
+    const label = go.textContent.replace('Go To ', '');
+    fireEvent.click(go);
+    expect(screen.getByLabelText(label)).toHaveFocus();
   });
 
   it('puts a section on the page only once it is opened', () => {

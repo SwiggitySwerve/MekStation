@@ -267,6 +267,8 @@ export function GameplayMapPanel({
     isOriginWitnessed,
   ]);
   const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
+  // After a fall a unit cannot turn where it lies: it stands and moves, or ends.
+  const liesAfterFall = selectedUnit?.movingOnAfterFall !== undefined;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // Orbit unmounts on context loss. Its toggle may have moved back into
@@ -408,17 +410,19 @@ export function GameplayMapPanel({
                 helpOpen={!surface && controls.helpOpen}
                 onCloseHelp={controls.handleCloseHelp}
               />
-              {intentComposer?.composerActive && facingAnchor && (
-                <BattleOutlet into="facing">
-                  <FacingPickerOverlay
-                    key={selectedUnit?.id}
-                    anchorHex={facingAnchor}
-                    inPlace={!intentComposer.lastWaypointHex}
-                    selected={intentComposer.finalFacing}
-                    onSelect={intentComposer.onFacingSelect}
-                  />
-                </BattleOutlet>
-              )}
+              {intentComposer?.composerActive &&
+                facingAnchor &&
+                (intentComposer.lastWaypointHex || !liesAfterFall) && (
+                  <BattleOutlet into="facing">
+                    <FacingPickerOverlay
+                      key={selectedUnit?.id}
+                      anchorHex={facingAnchor}
+                      inPlace={!intentComposer.lastWaypointHex}
+                      selected={intentComposer.finalFacing}
+                      onSelect={intentComposer.onFacingSelect}
+                    />
+                  </BattleOutlet>
+                )}
               {surface?.hud}
             </>
           }

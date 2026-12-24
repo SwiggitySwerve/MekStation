@@ -15,11 +15,14 @@
 
 import Link from 'next/link';
 import React from 'react';
+import { useStore } from 'zustand';
 
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
+import { hiringPrice } from '@/lib/campaign/markets/offerLifecycle';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   CampaignPersonnelRole,
   getRoleCategory,
@@ -44,6 +47,8 @@ interface CandidateCardProps {
   /** True while a hire for this candidate is in flight. */
   readonly isHiring: boolean;
   readonly blockedReason?: string;
+  /** What the hire costs now; 0 reads "Free". */
+  readonly price: number;
 }
 
 /** "battle_armor" or "gunnery" as words with capitals. */
@@ -91,6 +96,7 @@ function CandidateCard({
   onHire,
   isHiring,
   blockedReason,
+  price,
 }: CandidateCardProps): React.ReactElement {
   // The candidate skill set is a `{ skill: level }` record — flatten it
   // into "Gunnery 3 / Piloting 4" for display.
@@ -126,7 +132,7 @@ function CandidateCard({
             data-testid={`candidate-salary-${offer.id}`}
           >
             <span className="sr-only">Hire cost: </span>
-            {new Money(offer.hireCost).format()}
+            {price === 0 ? 'Free' : new Money(price).format()}
           </span>
           <Button
             type="button"
@@ -174,6 +180,11 @@ export function HiringPanel({
   blockedReason,
   campaignHref,
 }: HiringPanelProps): React.ReactElement {
+  const options = useStore(
+    useCampaignStore(),
+    (state) => state.campaign?.options,
+  );
+
   if (candidates.length === 0) {
     return (
       <EmptyState
@@ -217,6 +228,7 @@ export function HiringPanel({
                   onHire={onHire}
                   isHiring={hiringOfferId === offer.id}
                   blockedReason={blockedReason}
+                  price={hiringPrice(options, offer)}
                 />
               ))}
             </ul>

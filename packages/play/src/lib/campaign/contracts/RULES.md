@@ -71,6 +71,18 @@ Solo operations close after one battle and keep the old rules.
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
     lowered, and haggling does not move it. MekHQ can turn this off and can
     waive a lock with a second kind of negotiation; neither is built.
+  - The campaign's contract multipliers (`contractPayOptions.ts`) are taken
+    once, when a market offer is made, and saved with its terms. A later change
+    of the option changes no offer and no contract; MekHQ applies the current
+    option to support, battle loss and salvage. No share goes above 100%.
+    Bargaining still counts steps.
+  - The base pay (`contractBase.ts`) is a monthly rate for the kind of work, or
+    by the campaign's choice a month of salaries or a share of what its combat
+    units cost, as in MekHQ (Accountant.java:1038-1113). It is worked out when
+    the offer is made. A company with nothing to count keeps the rate by kind
+    of work; MekHQ would pay nothing.
+  - A lost unit is paid at its new price or, by the campaign's choice, at what
+    it would have sold for before the battle.
   - Repair support is taken off the price of parts an open repair lacks, never
     of spares, and transport off a journey to the contract's system
     (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here

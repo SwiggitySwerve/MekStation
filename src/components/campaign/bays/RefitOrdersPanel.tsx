@@ -5,6 +5,7 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import { refitClassLabel } from '@/lib/campaign/refit/refitClass';
 import {
   getConflictingRefitUnitIds,
   getOpenRefitOrders,
@@ -32,6 +33,19 @@ type CancellationState =
       readonly orderId: string;
       readonly message: string;
     };
+
+/** What cancelling the order returns, in words. */
+function whatComesBack(
+  { price, storedParts, hoursCompleted }: IRefitOrder,
+  refundOf: RefitOrdersPanelProps['refundOf'],
+): string {
+  if (hoursCompleted > 0) return 'No refund: work has started.';
+  const money = price ? `Refund: ${formatCBills(refundOf(price))}` : '';
+  if (!storedParts) return money;
+  return money
+    ? `${money} and the parts from stores`
+    : 'The parts from stores come back.';
+}
 
 /** Display refit history without owning campaign mutations or rules. */
 export function RefitOrdersPanel({
@@ -122,6 +136,7 @@ export function RefitOrdersPanel({
                   <span>
                     {order.status === 'proposed' ? 'Proposed' : 'In Progress'}
                   </span>
+                  <span>{refitClassLabel(order.refitClass)}</span>
                   <CampaignFact icon="clock" word="Time">
                     {order.hoursCompleted}/{order.estimatedHours}h
                   </CampaignFact>
@@ -129,14 +144,12 @@ export function RefitOrdersPanel({
               }
               actions={
                 <>
-                  {order.price ? (
+                  {order.price || order.storedParts ? (
                     <span
                       id={`${noteId}-${order.id}`}
                       className="text-text-theme-secondary text-sm"
                     >
-                      {order.hoursCompleted > 0
-                        ? 'No refund: work has started.'
-                        : `Refund: ${formatCBills(refundOf(order.price))}`}
+                      {whatComesBack(order, refundOf)}
                     </span>
                   ) : null}
                   <Button
@@ -145,7 +158,8 @@ export function RefitOrdersPanel({
                     disabled={readOnly || busy || operation.status === 'error'}
                     aria-describedby={
                       [
-                        order.price && `${noteId}-${order.id}`,
+                        (order.price || order.storedParts) &&
+                          `${noteId}-${order.id}`,
                         readOnly
                           ? noteId
                           : operation.status === 'error' && errorId,

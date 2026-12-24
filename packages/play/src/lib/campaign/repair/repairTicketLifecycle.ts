@@ -237,6 +237,8 @@ export function completeRepairTicket(
   state: IUnitCombatState | undefined,
   maxState: IUnitMaxState | undefined,
   updatedAt: string,
+  /** The campaign's `compatibleAmmunition` option. */
+  compatibleAmmo = false,
 ):
   | {
       readonly kind: 'blocked';
@@ -250,7 +252,7 @@ export function completeRepairTicket(
     } {
   if (!canTransitionRepairTicketStatus(ticket.status, 'completed'))
     return { kind: 'blocked', reason: 'ticket-terminal' };
-  if (!hasRequiredParts(inventory, ticket.partsRequired))
+  if (!hasRequiredParts(inventory, ticket.partsRequired, compatibleAmmo))
     return { kind: 'blocked', reason: 'missing-parts' };
   return {
     kind: 'completed',
@@ -260,7 +262,11 @@ export function completeRepairTicket(
       remainingHours: 0,
       completedAt: updatedAt,
     },
-    inventory: consumeRequiredParts(inventory, ticket.partsRequired),
+    inventory: consumeRequiredParts(
+      inventory,
+      ticket.partsRequired,
+      compatibleAmmo,
+    ),
     state: state
       ? applyCompletedRepair(state, ticket, maxState, updatedAt)
       : undefined,

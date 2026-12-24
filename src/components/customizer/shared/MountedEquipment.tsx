@@ -1,12 +1,17 @@
 /** The list of mounted equipment under the catalog of a unit type. */
 import React from 'react';
 
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { Select } from '@/components/ui/Input';
+import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
 
 import type { SelectOption } from '../tabs/SelectOptions';
 
+import { mountedTechTwin } from '../equipment/mountedTechTwin';
 import { ClearButton, EditorCard } from './EditorParts';
 
 export function MountedEquipmentCard({
@@ -71,17 +76,20 @@ export function MountedEquipmentCard({
 
 export function MountedEquipmentRow<Location extends string>({
   name,
+  catalog,
   tags,
   location,
   locations,
   onLocationChange,
   onRemove,
-  removeLabel = `Remove ${name}`,
+  removeLabel,
   readOnly,
   children,
   testIds,
 }: {
   name: string;
+  /** Which record the row mounts, so that a name two technologies share says which. */
+  catalog?: { unitType: UnitType; equipmentId: string };
   /** Coloured words under the name, such as Turret. */
   tags?: React.ReactNode;
   location?: Location;
@@ -95,6 +103,9 @@ export function MountedEquipmentRow<Location extends string>({
   children?: React.ReactNode;
   testIds?: { row?: string; name?: string; location?: string; remove?: string };
 }): React.ReactElement {
+  const twin =
+    catalog && mountedTechTwin(catalog.unitType, catalog.equipmentId, name);
+  const rowName = equipmentRowName(name, twin);
   return (
     <li
       className="bg-surface-raised/50 border-border-theme-subtle flex flex-wrap items-center gap-2 rounded border px-2 py-1"
@@ -109,13 +120,19 @@ export function MountedEquipmentRow<Location extends string>({
         >
           {name}
         </span>
+        {twin && (
+          <TechBaseBadge
+            techBase={twin.techBase}
+            sharedTechBase={twin.sharedTechBase}
+          />
+        )}
         {tags && <div className="flex items-center gap-2 text-xs">{tags}</div>}
       </div>
       {locations && (
         <div className="w-32 shrink-0 max-sm:flex-1">
           <Select
             variant="compact"
-            aria-label={`Location of ${name}`}
+            aria-label={`Location of ${rowName}`}
             value={location}
             onChange={(event) =>
               onLocationChange?.(event.target.value as Location)
@@ -135,7 +152,7 @@ export function MountedEquipmentRow<Location extends string>({
       <IconButton
         icon="trash"
         iconSize="inline"
-        label={removeLabel}
+        label={removeLabel ?? `Remove ${rowName}`}
         onClick={onRemove}
         disabled={readOnly}
         data-testid={testIds?.remove}

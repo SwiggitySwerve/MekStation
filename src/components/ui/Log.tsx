@@ -32,18 +32,22 @@ export function LogSign({
   word,
   className = '',
   marked = false,
+  title,
 }: {
   readonly icon: AppIconName;
   readonly word: string;
   readonly className?: string;
   /** A search found the word. */
   readonly marked?: boolean;
+  /** The word on hover. */
+  readonly title?: string;
 }): React.ReactElement {
   const Sign = marked ? 'mark' : 'span';
   // `relative` keeps the hidden word inside a scrolling table around it;
   // without it the word widens the whole page.
   return (
     <Sign
+      title={title}
       className={`relative ${
         marked
           ? 'bg-tactical-primary text-tactical-surface rounded-sm'
@@ -64,6 +68,8 @@ interface ILogRowProps
   extends
     ILogLine,
     Omit<React.HTMLAttributes<HTMLElement>, 'onSelect' | 'color'> {
+  /** The word on hover of the row's icon. */
+  readonly iconTitle?: string;
   /** The line the reader is at. */
   readonly current?: boolean;
   /** Makes the whole line a button. */
@@ -105,6 +111,7 @@ export function LogHeading({
 export function LogRow({
   icon,
   iconClassName = '',
+  iconTitle,
   actor,
   text,
   target,
@@ -132,7 +139,7 @@ export function LogRow({
       {...rest}
     >
       {icon && (
-        <span className={`shrink-0 ${iconClassName}`}>
+        <span className={`shrink-0 ${iconClassName}`} title={iconTitle}>
           <AppIcon name={icon} size="inline" aria-hidden="true" />
         </span>
       )}{' '}

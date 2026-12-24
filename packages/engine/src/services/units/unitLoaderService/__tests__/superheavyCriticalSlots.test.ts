@@ -77,6 +77,7 @@ it('restores Omega SHP-5R weapons into their native superheavy entries', () => {
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,
@@ -169,6 +170,7 @@ it('reserves native superheavy system entries while retaining standard systems',
     ...getFixedSlotNames(
       MechLocation.CENTER_TORSO,
       EngineType.XL_IS,
+      250,
       GyroType.SUPERHEAVY,
     ).keys(),
   ]).toEqual([0, 1, 2, 3, 4]);
@@ -176,6 +178,7 @@ it('reserves native superheavy system entries while retaining standard systems',
     ...getFixedSlotNames(
       MechLocation.LEFT_TORSO,
       EngineType.XL_IS,
+      250,
       GyroType.SUPERHEAVY,
     ).keys(),
   ]).toEqual([0, 1]);
@@ -183,6 +186,7 @@ it('reserves native superheavy system entries while retaining standard systems',
     ...getFixedSlotNames(
       MechLocation.LEFT_TORSO,
       EngineType.XL_CLAN,
+      250,
       GyroType.SUPERHEAVY,
     ).keys(),
   ]).toEqual([0]);
@@ -190,6 +194,7 @@ it('reserves native superheavy system entries while retaining standard systems',
     ...getFixedSlotNames(
       MechLocation.CENTER_TORSO,
       EngineType.XL_IS,
+      250,
       GyroType.STANDARD,
     ).keys(),
   ]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -240,6 +245,7 @@ describe('ammunition bins sharing a superheavy slot', () => {
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,
@@ -294,6 +300,7 @@ describe('ammunition bins sharing a superheavy slot', () => {
     const { assignments, unassigned } = compactEquipmentSlots(
       state.equipment,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.configuration,
       state.isOmni,

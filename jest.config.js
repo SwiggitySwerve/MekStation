@@ -122,10 +122,8 @@ const unitJestConfig = {
   coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
   transform: sharedTransform,
-  // The body builder uses Three's ESM ConvexHull implementation.
-  transformIgnorePatterns: [
-    'node_modules/(?!three/examples/jsm/math/|svg-pathdata/)',
-  ],
+  // The body builder uses Three's ESM ConvexHull implementation, the record sheet svg-pathdata.
+  transformIgnorePatterns: require('./config/jest/transform-ignore'),
 };
 
 // =============================================================================

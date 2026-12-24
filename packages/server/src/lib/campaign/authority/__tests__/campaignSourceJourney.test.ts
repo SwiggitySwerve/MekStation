@@ -1,6 +1,8 @@
 /** The server co-op host judges a journey against the saved campaign. */
 import Database from 'better-sqlite3';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { createDefaultStanding } from '@/lib/campaign/factionStanding/standingService';
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -36,3 +38,38 @@ it('closes the systems of a faction that outlawed the saved company', () => {
   ).toBe(false);
   db.close();
 });
+
+it.each([
+  [undefined, 40_000],
+  [true, 40_000],
+  [false, 0],
+])(
+  'prices a hire by the saved payForRecruitment %s',
+  (payForRecruitment, cost) => {
+    const db = new Database(':memory:');
+    db.exec('CREATE TABLE campaigns (id TEXT, version INTEGER, payload TEXT)');
+    const saved = createCampaign('Saved Company', 'Davion');
+    const campaign = {
+      ...saved,
+      options: { ...saved.options, payForRecruitment },
+      personnelMarket: [
+        {
+          id: 'recruit-1',
+          name: 'Ada',
+          hireCost: 40_000,
+          expirationDate: '9999-01-01',
+        },
+      ],
+    };
+    db.prepare('INSERT INTO campaigns VALUES (?, 1, ?)').run(
+      'saved',
+      JSON.stringify({ body: serializeCampaign(campaign as ICampaign) }),
+    );
+    const context = sourceRowMarketIntentContext('saved', () => db);
+
+    expect(context.personnelOffer?.('recruit-1')).toMatchObject({
+      hireCost: cost,
+    });
+    db.close();
+  },
+);

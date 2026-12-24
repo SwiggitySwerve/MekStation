@@ -22,7 +22,12 @@ import {
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { backwardLabel } from '../movementTypeLabels';
-import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import { PhysicalAttackEffect } from '../PhysicalAttackEffect';
+import {
+  attackTypeLabel,
+  dealsNoDamage,
+  needsNoRoll,
+} from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
@@ -343,18 +348,32 @@ export function PhysicalControls(
             label: (
               <span className="flex w-full flex-wrap justify-between gap-x-2">
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
-                <span className="text-text-theme-secondary text-xs">
-                  <RollText
-                    text={
-                      option.toHit.automaticHit
-                        ? 'Automatic hit'
-                        : `TN ${option.toHit.finalToHit}`
-                    }
-                  />{' '}
-                  · {option.damage.targetDamage} dmg
-                  {option.damage.damageOnSpikes !== undefined &&
-                    ` (${option.damage.damageOnSpikes} on spikes)`}
-                </span>
+                {!needsNoRoll(option.attackType) && (
+                  <span className="text-text-theme-secondary text-xs">
+                    <RollText
+                      text={
+                        option.toHit.automaticHit
+                          ? 'Automatic hit'
+                          : `TN ${option.toHit.finalToHit}`
+                      }
+                    />{' '}
+                    {!dealsNoDamage(option.attackType) &&
+                      option.damage.targetDamage > 0 && (
+                        <>
+                          ·{' '}
+                          <RollText
+                            text={`${option.damage.targetDamage} dmg`}
+                          />
+                        </>
+                      )}
+                    <PhysicalAttackEffect
+                      attackType={option.attackType}
+                      separator="· "
+                    />
+                    {option.damage.damageOnSpikes !== undefined &&
+                      ` (${option.damage.damageOnSpikes} on spikes)`}
+                  </span>
+                )}
               </span>
             ),
           }))}

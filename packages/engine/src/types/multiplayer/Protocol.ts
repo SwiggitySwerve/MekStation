@@ -37,7 +37,6 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { itemAt } from '@/utils/indexed';
 
 import {
   CampaignGrantAckSchema,
@@ -633,7 +632,8 @@ export const CampaignParticipationSchema = z.object({
 });
 
 /**
- * Legacy numeric observation only; never durable application evidence.
+ * The revision a client has been handed. A frame naming `appliedView` is
+ * refused, not stripped down to a numeric acknowledgement.
  */
 const CampaignAckSchema = z.object({
   kind: z.literal('CampaignAck'),
@@ -644,30 +644,6 @@ const CampaignAckSchema = z.object({
   revision: z.number().int().nonnegative(),
   appliedView: z.never().optional(),
 });
-
-export const CampaignAppliedViewSchema = z
-  .object({
-    viewId: z.string().min(1),
-    receiptId: z.string().min(1),
-    previousReceiptId: z.string().min(1).nullable(),
-  })
-  .strict();
-export type ICampaignAppliedView = z.infer<typeof CampaignAppliedViewSchema>;
-
-/** Same opaque receipt in both directions; server confirmation follows commit. */
-export const CampaignApplicationAckSchema = z
-  .object({
-    kind: z.literal('CampaignAck'),
-    matchId: matchIdSchema,
-    ts: tsSchema,
-    playerId: z.string().min(1),
-    campaignId: z.string().min(1),
-    appliedView: CampaignAppliedViewSchema,
-  })
-  .strict();
-export type ICampaignApplicationAck = z.infer<
-  typeof CampaignApplicationAckSchema
->;
 
 const CampaignSyncClientKindSchema = z.enum([
   'CampaignJoin',
@@ -1108,60 +1084,22 @@ const HostMigratedSchema = z.object({
   hostPlayerId: z.string().min(1),
 });
 
-const CampaignSnapshotMessageSchema = z
-  .object({
-    kind: z.literal('CampaignSnapshot'),
-    matchId: matchIdSchema,
-    ts: tsSchema,
-    event: CampaignEventEnvelopeSchema,
-    appliedView: CampaignAppliedViewSchema.optional(),
-    hydrationFacts: z.array(CampaignEventEnvelopeSchema).optional(),
-  })
-  .superRefine((frame, ctx) => {
-    if (!frame.appliedView) return;
-    const facts = frame.hydrationFacts;
-    if (
-      frame.event.type !== 'CampaignSnapshotPublished' ||
-      (frame.event.sequence === -1) !==
-        (frame.appliedView.previousReceiptId === null) ||
-      (frame.appliedView.previousReceiptId === null &&
-        (frame.event.sequence !== -1 || !facts)) ||
-      facts?.some(
-        (fact, i) =>
-          fact.type !== 'CampaignMissionLaunched' ||
-          fact.campaignId !== frame.event.campaignId ||
-          fact.sequence < 0 ||
-          (i > 0 && fact.sequence <= itemAt(facts, i - 1).sequence),
-      )
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Invalid application snapshot or hydration bundle',
-      });
-    }
-  });
+const CampaignSnapshotMessageSchema = z.object({
+  kind: z.literal('CampaignSnapshot'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  event: CampaignEventEnvelopeSchema,
+});
 export type ICampaignSnapshotMessage = z.infer<
   typeof CampaignSnapshotMessageSchema
 >;
 
-export const CampaignEventMessageSchema = z
-  .object({
-    kind: z.literal('CampaignEvent'),
-    matchId: matchIdSchema,
-    ts: tsSchema,
-    event: CampaignEventEnvelopeSchema,
-    appliedView: CampaignAppliedViewSchema.optional(),
-  })
-  .superRefine((frame, ctx) => {
-    if (
-      frame.appliedView &&
-      (frame.event.type === 'CampaignSnapshotPublished' ||
-        frame.event.sequence < 0 ||
-        frame.appliedView.previousReceiptId === null)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Invalid application event' });
-    }
-  });
+export const CampaignEventMessageSchema = z.object({
+  kind: z.literal('CampaignEvent'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  event: CampaignEventEnvelopeSchema,
+});
 export type ICampaignEventMessage = z.infer<typeof CampaignEventMessageSchema>;
 
 const CampaignProposalMessageSchema = z.object({
@@ -1234,20 +1172,6 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   CampaignRulesChangedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
-
-/** Staged campaign composition preserves the generic client/server kind sets. */
-export const CampaignApplicationClientMessageSchema = z.union([
-  CampaignApplicationAckSchema,
-  ClientMessageSchema,
-]);
-export const CampaignApplicationServerMessageSchema = z.union([
-  CampaignApplicationAckSchema,
-  ServerMessageSchema,
-]);
-export type ICampaignApplicationOffer = (
-  | ICampaignSnapshotMessage
-  | ICampaignEventMessage
-) & { appliedView: ICampaignAppliedView };
 
 // =============================================================================
 // Constants

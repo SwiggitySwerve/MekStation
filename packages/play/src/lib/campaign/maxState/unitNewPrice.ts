@@ -6,12 +6,14 @@
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
 
 import { partIdFor } from '../partIdentity';
 import { isStandInPrice, listPrice, supplyKindOf } from '../repair/supplyPrice';
+import { unitUpkeepFacts } from './unitUpkeepFacts';
 
 /** Parts repairs ask for that the critical slots may not spell out. */
 const SYSTEM_PARTS = [
@@ -73,10 +75,17 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
     const partPrices = unitPartPrices(design);
+    const priceGroup = unitPriceGroup(design);
+    const enginePart = priceGroup.startsWith('mech')
+      ? ratedEngineName(design)
+      : undefined;
+    const upkeep = unitUpkeepFacts(design);
     return {
       cBills: total,
+      ...(enginePart && { enginePart }),
+      ...(upkeep && { upkeep }),
       ...(Object.keys(partPrices).length > 0 && { partPrices }),
-      priceGroup: unitPriceGroup(design),
+      priceGroup,
       ...(typeof techBase === 'string' && { techBase }),
       ...(typeof techBaseMode === 'string' && { techBaseMode }),
     };

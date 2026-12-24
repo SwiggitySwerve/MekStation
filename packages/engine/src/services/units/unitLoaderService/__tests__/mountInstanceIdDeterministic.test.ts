@@ -52,6 +52,7 @@ function slotRuleFields(unit: unknown): string[] {
         state.equipment,
         state.configuration,
         state.engineType,
+        state.engineRating,
         state.gyroType,
         state.armActuators,
         state.cockpitType,

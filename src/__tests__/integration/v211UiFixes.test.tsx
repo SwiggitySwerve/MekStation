@@ -148,7 +148,7 @@ describe('L0-10 Games list labels', () => {
       'Opponent victory',
     );
     expect(screen.getByText('Reason:').parentElement?.textContent).toContain(
-      'Last side standing',
+      'Your side has no units left',
     );
   });
 });

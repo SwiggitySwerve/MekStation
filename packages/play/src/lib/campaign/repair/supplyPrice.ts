@@ -17,6 +17,7 @@ import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedEnginePrice } from '@/lib/unit-cost/ratedEngine';
 import {
   systemPartCost,
   type IPartDesign,
@@ -28,6 +29,7 @@ import {
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBV/catalogData';
 
+import { BIN_PART } from '../compatibleAmmunition';
 import { partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -58,9 +60,6 @@ const SHOTS_PER_BIN = new Map(
   ),
 );
 
-/** A repair's ammunition part: `ammo-<location>-<index>-<catalog ammo id>`. */
-const BIN_PART = /^ammo-[a-z-]+?-\d+-(.+)$/;
-
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 
 /**
@@ -87,8 +86,11 @@ function knownPrice(
     const shots = SHOTS_PER_BIN.get(bin);
     return price && shots ? price / shots : undefined;
   }
+  // A rated engine is priced by its own name, with or without a unit.
   const listed =
-    kind === 'component' ? catalogPrice(partId, 'equipment') : undefined;
+    kind === 'component'
+      ? (catalogPrice(partId, 'equipment') ?? ratedEnginePrice(partId))
+      : undefined;
   return listed || (design && systemPartCost(partId, design));
 }
 

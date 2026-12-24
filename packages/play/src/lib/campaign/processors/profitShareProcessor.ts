@@ -41,12 +41,18 @@ const news = (
 function sharesHeld(campaign: ICampaign, stores: ICampaignDayStores): number {
   const pilots = buildPilotLookup(stores.vault.getState().pilots);
   const rankSystem = campaignRankSystem(campaign.options.rankSystemCode);
+  const sharesForAll = campaign.options.sharesForAll ?? true;
   return stores.roster
     .getState()
     .pilots.reduce(
       (sum, entry) =>
         sum +
-        getNumShares(entry, pilots.get(entry.pilotId) ?? null, rankSystem),
+        getNumShares(
+          entry,
+          pilots.get(entry.pilotId) ?? null,
+          rankSystem,
+          sharesForAll,
+        ),
       0,
     );
 }

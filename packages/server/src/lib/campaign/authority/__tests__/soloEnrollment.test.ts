@@ -186,7 +186,6 @@ describe('buildSoloEnrollment', () => {
       expect(body.campaignType).toBe(CampaignType.HOUSE_COMMAND);
       const options = {
         ...applyPreset(CampaignPreset.STANDARD, CampaignType.HOUSE_COMMAND),
-        personnelMarketStyle: 'disabled',
         unitMarketMethod: 'none',
         soloDailyCosts: true,
         soloDayChecks: true,
@@ -306,6 +305,27 @@ describe('buildSoloEnrollment', () => {
     const roster = envelope.body.rosterProjection!;
     expect(roster.units[0].pilotId).toBe(roster.pilots[0].pilotId);
     expect(roster.pilots[0].assignedUnitId).toBe('unit-a');
+  });
+
+  it('gives each crew the trade of their unit, and a reserve that of a Mech pilot', () => {
+    const input = company('unused');
+    const { envelope } = enroll({
+      ...input,
+      selectedUnits: [
+        input.selectedUnits[0],
+        {
+          id: 'tank',
+          unitRef: 'vehicles:scorpion-light-tank',
+          name: 'Scorpion Light Tank',
+          tonnage: 25,
+        },
+      ],
+      selectedPilots: input.selectedPilots.slice(0, 3),
+      pilotAssignments: { 'unit-a': 'pilot-local-2', tank: 'pilot-local-1' },
+    });
+    expect(
+      envelope.body.rosterProjection!.pilots.map((p) => p.primaryRole),
+    ).toEqual(['Vehicle Driver', 'Pilot', 'Pilot']);
   });
 
   // Ids such as `constructor` pass the id grammar but name inherited keys.

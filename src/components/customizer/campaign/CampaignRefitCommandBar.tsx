@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +15,7 @@ import {
   describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
+import { NO_REFIT_WORK } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
@@ -25,8 +27,14 @@ import {
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+import {
+  getPrimaryFixTab,
+  TAB_LABELS,
+} from '@/utils/validation/validationNavigation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import { RefitClassReasons } from './RefitClassReasons';
+import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
@@ -48,7 +56,10 @@ function validationTabFor(message: string): CustomizerTabId {
 
 export function CampaignRefitCommandBar({
   onTabChange,
+  issues,
 }: {
+  /** What the editor's issue list shows, so the two always agree. */
+  readonly issues: UnitValidationState['result'];
   readonly onTabChange: (tabId: CustomizerTabId) => void;
 }): React.ReactElement | null {
   const session = useCampaignCustomizerSession();
@@ -66,13 +77,7 @@ export function CampaignRefitCommandBar({
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const loadout = useUnitStore(
-    useShallow(({ equipment, armorAllocation, enhancement }) => ({
-      equipment,
-      armorAllocation,
-      enhancement,
-    })),
-  );
+  const edited = useUnitStore((state) => state);
   const changes = useMemo(
     () =>
       session
@@ -80,27 +85,47 @@ export function CampaignRefitCommandBar({
             session.currentConfiguration,
             targetConfiguration,
             session.openedDesign,
-            loadout,
+            edited,
           )
         : null,
-    [session, targetConfiguration, loadout],
+    [session, targetConfiguration, edited],
   );
   const changeCount = changes?.count ?? 0;
   const unplaced = changes?.unplaced ?? [];
   // The build configuration holds no weapons, so its validation misses theirs.
   const weight = useWeightValidation();
   const isLegal = validation.isValid && weight.isValid && unplaced.length === 0;
-  const canOrder = isLegal && changeCount > 0;
+  const work = useMemo(
+    () =>
+      session && isLegal && changeCount > 0
+        ? refitWorkOf(session, edited)
+        : null,
+    [session, isLegal, changeCount, edited],
+  );
+  const canOrder = Boolean(work?.refitClass);
   const quote =
-    session && canOrder && pendingOrderId === null
-      ? quoteRefit(
-          session.currentConfiguration,
-          targetConfiguration,
-          changes?.loadoutChanged,
-        )
-      : null;
+    work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
+  // A part limit has its own sentence in the price line.
+  const editorErrors = (issues?.results ?? [])
+    .flatMap(({ errors }) => errors)
+    .filter(({ message }) => !quote?.limits.includes(message));
+  const isOrderable =
+    isLegal && editorErrors.length === 0 && !quote?.limits.length;
+  const toResolve = validation.isValid
+    ? isLegal
+      ? editorErrors.map(({ category, message }) => ({
+          tab: getPrimaryFixTab(category),
+          message,
+        }))
+      : []
+    : validation.errors.map((message) => ({
+        tab: validationTabFor(message),
+        message,
+      }));
   const canSaveRefit =
-    (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
+    (pendingOrderId !== null || (canOrder && isOrderable)) &&
+    !quote?.refusal &&
+    !isSaving;
 
   // Single muted context string: campaign, plain campaign date (never raw ISO),
   // budget, rules level, and the refit constraint label. Shown truncated with a
@@ -157,9 +182,8 @@ export function CampaignRefitCommandBar({
         const result = await commitRefitOrder({
           campaignId: session.route.campaignId,
           unitId: session.route.unitId,
-          currentConfiguration: session.currentConfiguration,
           targetConfiguration: latestTarget,
-          loadoutChanged: latest.loadoutChanged,
+          work: refitWorkOf(session, store.getState()),
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -209,8 +233,8 @@ export function CampaignRefitCommandBar({
           <h2 className="text-text-theme-primary text-sm font-semibold">
             Campaign Refit: {session.unit.unitName}
           </h2>
-          <Badge variant={isLegal ? 'success' : 'red'} size="sm">
-            {isLegal ? 'Valid Target' : 'Blocked Target'}
+          <Badge variant={isOrderable ? 'success' : 'red'} size="sm">
+            {isOrderable ? 'Valid Target' : 'Blocked Target'}
           </Badge>
           {isModified ? (
             <Badge variant="warning" size="sm">
@@ -240,6 +264,29 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
+        {quote?.fromStores.length ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-stores"
+          >
+            From your stores:{' '}
+            {quote.fromStores
+              .map(({ name, quantity }) =>
+                quantity > 1 ? `${quantity} × ${name}` : name,
+              )
+              .join(', ')}
+            .
+          </p>
+        ) : null}
+        {work?.refitClass ? <RefitClassReasons work={work} /> : null}
+        {work && !work.refitClass ? (
+          <p
+            className="mt-0.5 text-xs text-rose-200"
+            data-testid="campaign-refit-no-work"
+          >
+            {NO_REFIT_WORK}
+          </p>
+        ) : null}
         <p
           className="text-text-theme-secondary mt-0.5 max-w-full truncate text-xs"
           data-testid="campaign-refit-context"
@@ -248,27 +295,24 @@ export function CampaignRefitCommandBar({
           {refitContextSummary}
         </p>
 
-        {!validation.isValid ? (
+        {toResolve.length > 0 ? (
           <Notice
             className="mt-2"
             title="Resolve before saving"
             data-testid="campaign-refit-validation"
           >
             <ul className="mt-1 flex flex-wrap gap-2">
-              {validation.errors.slice(0, 4).map((error) => {
-                const tab = validationTabFor(error);
-                return (
-                  <li key={error}>
-                    <button
-                      type="button"
-                      onClick={() => onTabChange(tab)}
-                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
-                    >
-                      {tab}: {error}
-                    </button>
-                  </li>
-                );
-              })}
+              {toResolve.slice(0, 4).map(({ tab, message }) => (
+                <li key={message}>
+                  <button
+                    type="button"
+                    onClick={() => onTabChange(tab)}
+                    className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
+                  >
+                    {TAB_LABELS[tab]}: {message}
+                  </button>
+                </li>
+              ))}
             </ul>
           </Notice>
         ) : null}

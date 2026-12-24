@@ -46,8 +46,8 @@ export function contractTermFacts({
   if (!terms) return [];
   const { support, transport, command } = terms.agreed;
   return [
-    { label: 'Repair Support', value: describeTerm('support', support) },
-    { label: 'Transport', value: describeTerm('transport', transport) },
+    { label: 'Repair Support', value: describeTerm('support', support, terms) },
+    { label: 'Transport', value: describeTerm('transport', transport, terms) },
     { label: 'Command Rights', value: describeTerm('command', command) },
   ];
 }

@@ -18,6 +18,7 @@ import type Database from 'better-sqlite3';
 
 import type { ICampaignIntentContext } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
@@ -79,7 +80,14 @@ export function sourceRowMarketIntentContext(
       const stored = source.storedOffers.find((one) => one.id === offerId);
       return stored === undefined
         ? null
-        : authoritativePersonnelOfferOf(stored, source.campaignDate);
+        : authoritativePersonnelOfferOf(
+            stored,
+            source.campaignDate,
+            // The saved campaign's own options, never the caller's.
+            source.storedBody.options as
+              | Pick<ICampaignOptions, 'payForRecruitment'>
+              | undefined,
+          );
     },
     contractOffer: (contractId) => {
       const source = readCampaignSourceMarket(database(), campaignId);

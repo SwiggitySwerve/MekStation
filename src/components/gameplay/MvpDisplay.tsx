@@ -16,6 +16,8 @@ import React from 'react';
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { recordedUnitName } from './recordedUnitName';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -94,7 +96,7 @@ export function MvpDisplay({
           }
           data-testid="mvp-unit-name"
         >
-          {mvp.designation}
+          {recordedUnitName(mvp.designation)}
         </div>
       </div>
       <dl className="grid grid-cols-3 gap-4 text-center">

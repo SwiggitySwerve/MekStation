@@ -11,7 +11,9 @@ import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
+import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
+import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
 import { selectDailyCostProjection } from '../../campaignCommandSelectors';
 import { processDailyCosts } from '../../dailyCostsProcessing';
@@ -76,6 +78,23 @@ const byUnit = { maintenanceCostMethod: 'byUnit' } as const;
 const byPrice = { maintenanceCostMethod: 'byPrice' } as const;
 const flat = { maintenanceCostMethod: 'flat' } as const;
 
+/** A unit's price and upkeep facts alone, which is all a charge reads. */
+function priced(path: string): IUnitMaxState {
+  const newPrice = unitNewPrice(unitFile(path));
+  expect(newPrice).toBeDefined();
+  return {
+    unitId: 'unit',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+    newPrice,
+  };
+}
+
+const achileus = 'battlearmor/Achileus Light Battle Armor [David]';
+const platoon = 'infantry/clan-jump-point-er-laser-advanced';
+const madCat = 'battlemechs/3-succession-wars/advanced/Mad Cat Prime';
+
 describe('maintenance cost method', () => {
   it('is MekHQ by kind for a new campaign, and flat for an older save', () => {
     const mech = limits(locust);
@@ -121,6 +140,67 @@ describe('maintenance cost method', () => {
     for (const method of [flat, byUnit, byPrice])
       expect(charged(company(undefined, method))).toBe(100);
     expect(charged(company(limits(locust), flat))).toBe(100);
+  });
+
+  it.each([
+    ['a battle armor squad of 4', `${achileus}(Sqd4)`, 200],
+    ['a battle armor squad of 5', `${achileus}(Sqd5)`, 250],
+    ['an infantry platoon of 4 squads', platoon, 40],
+    ["an Omni 'Mech", madCat, 100],
+    ['an aerospace fighter', 'aerospace/Aeshna Heavy Drone Fighter', 65],
+    ['an OmniFighter', 'aerospace/Avar A', 125],
+    [
+      'a conventional fighter',
+      'aerospace/Bluehawk Combat Support Fighter MSF-42',
+      50,
+    ],
+  ])('charges %s its own week', (_what, path, weekly) => {
+    // A new campaign does not maintain conventional infantry; this one does.
+    const options = { ...byUnit, techniciansMaintainInfantry: true };
+    expect(charged(company(priced(path), options))).toBe(cents(weekly / 28));
+  });
+
+  it('takes 3 percent a year of a conventional fighter', () => {
+    const fighter = priced('aerospace/Bluehawk Combat Support Fighter MSF-42');
+    expect(charged(company(fighter, byPrice))).toBe(
+      cents((fighter.newPrice!.cBills * 0.03) / 52 / 28),
+    );
+  });
+
+  it('takes the share of the sale value when contracts pay by it', () => {
+    const mech = limits(locust);
+    const worn: ICampaign = {
+      ...company(mech, { ...byPrice, contractPayBySaleValue: true }),
+      unitMaintenance: { unit: { quality: PartQuality.A, cycleDays: 0 } },
+    };
+    const share = usedPriceShare(worn.options, PartQuality.A);
+    expect(share).not.toBe(1);
+    expect(charged(worn)).toBe(
+      cents((Math.round(mech.newPrice!.cBills * share) * 0.02) / 52 / 28),
+    );
+  });
+
+  it('charges nothing for infantry nobody has to maintain', () => {
+    const off = { techniciansMaintainInfantry: false };
+    for (const method of [flat, byUnit, byPrice])
+      expect(charged(company(priced(platoon), { ...method, ...off }))).toBe(0);
+    expect(
+      charged(company(priced(`${achileus}(Sqd4)`), { ...byUnit, ...off })),
+    ).toBe(cents(200 / 28));
+    expect(
+      charged(
+        company(priced(platoon), {
+          ...byUnit,
+          techniciansMaintainInfantry: undefined,
+        }),
+      ),
+    ).toBe(cents(40 / 28));
+  });
+
+  it('charges the flat amount for a squad without a known count', () => {
+    const squad = priced(`${achileus}(Sqd4)`);
+    const { upkeep: _, ...newPrice } = squad.newPrice!;
+    expect(charged(company({ ...squad, newPrice }, byUnit))).toBe(100);
   });
 
   it('spares large craft the transit number', () => {

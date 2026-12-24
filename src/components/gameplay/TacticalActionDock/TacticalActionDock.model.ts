@@ -147,7 +147,10 @@ function phaseCompleteInstruction(
     : PHASE_COMPLETE_INSTRUCTION[phase];
 }
 
-/** One short line telling the player what the board is waiting for. */
+/**
+ * One short line telling the player what the board is waiting for, or an empty
+ * one where the open panel already says it.
+ */
 export function describeDockInstruction({
   phase,
   interactivePhase,
@@ -183,10 +186,8 @@ export function describeDockInstruction({
         : 'Select a target on the map.';
     case GamePhase.PhysicalAttack:
       if (!activeUnitId) return 'Select a unit for physical attacks.';
-      // Targets are chosen in the panel, not on the map, and the panel's
-      // choice is not mirrored into `targetUnitId`, so the copy names the
-      // panel and makes no claim about the current target.
-      return 'In the Physical Attacks panel, choose a target and declare an attack, or skip this unit.';
+      // The Physical Attacks panel above the dock says what to do next.
+      return '';
     case GamePhase.Heat:
       return 'Heat is resolving. Continue when ready.';
     case GamePhase.End:
