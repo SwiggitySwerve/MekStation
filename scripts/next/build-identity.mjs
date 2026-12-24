@@ -1,0 +1,52 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * One digest over the names and contents of the files under `dir`, the same
+ * on every operating system: .gitattributes keeps line endings, and names are
+ * sorted with forward slashes. Undefined where the folder does not exist.
+ * @param {string} dir
+ * @param {RegExp} included tested against the name relative to `dir`
+ * @param {RegExp} [excluded]
+ * @returns {string | undefined}
+ */
+export function fingerprintFiles(dir, included, excluded) {
+  if (!fs.existsSync(dir)) return undefined;
+  const names = fs
+    .readdirSync(dir, { recursive: true })
+    .map((name) => String(name).replaceAll(path.sep, '/'))
+    .filter((name) => included.test(name) && !excluded?.test(name))
+    .sort();
+  const all = createHash('sha256');
+  for (const name of names) {
+    const content = createHash('sha256')
+      .update(fs.readFileSync(path.join(dir, name)))
+      .digest('hex');
+    all.update(`${name}\n${content}\n`);
+  }
+  return all.digest('hex');
+}
+
+/**
+ * What this build plays by, as environment variables: the rules engine's
+ * sources and the unit and equipment catalog. The browser gets only the
+ * first, to say it when it joins a match. Values already set are kept, so the
+ * worker processes of one build do not read the files again.
+ * @param {string} root the repository
+ * @returns {Record<string, string | undefined>}
+ */
+export function buildIdentity(root) {
+  return {
+    NEXT_PUBLIC_RULES_FINGERPRINT:
+      (process.env.NEXT_PUBLIC_RULES_FINGERPRINT ??= fingerprintFiles(
+        path.join(root, 'packages/engine/src'),
+        /\.(ts|tsx|json)$/,
+        /(^|\/)__[a-z]+__\/|\.test[.-]/,
+      )),
+    CATALOG_FINGERPRINT: (process.env.CATALOG_FINGERPRINT ??= fingerprintFiles(
+      path.join(root, 'public/data'),
+      /\.json$/,
+    )),
+  };
+}

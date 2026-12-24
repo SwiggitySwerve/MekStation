@@ -1365,6 +1365,7 @@ export class ServerMatchHost {
     deliveryCursor?: number,
     replayFidelityReaderMaxVersion?: number,
     heldGeneration?: string,
+    rulesFingerprint?: string,
   ): Promise<void> =>
     this.queueCommand(async () => {
       // A replay and the assignment of its delivery numbers must belong to
@@ -1437,6 +1438,7 @@ export class ServerMatchHost {
           )
             this.attachSocket(socket, playerId);
         },
+        rulesFingerprint,
       );
       if (!joined) this.tearDownRefusedJoin(socket);
       if (joined) {

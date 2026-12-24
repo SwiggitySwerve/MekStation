@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
 import { buildSecurityHeaders } from './desktop/electron/securityPolicy';
+import { buildIdentity } from './scripts/next/build-identity.mjs';
 import { deploymentTraceExcludes } from './scripts/next/deployment-files.mjs';
 
 const FALLBACK_APP_VERSION = '0.0.0';
@@ -267,6 +268,7 @@ const nextConfig = (phase: string): NextConfig => ({
     NEXT_PUBLIC_BUILD_NUMBER: buildNumber,
     NEXT_PUBLIC_BUILD_VERSION: buildVersion,
     NEXT_PUBLIC_GIT_SHA: gitSha,
+    ...buildIdentity(process.cwd()),
   },
 });
 

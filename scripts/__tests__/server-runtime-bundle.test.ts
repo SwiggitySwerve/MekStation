@@ -94,7 +94,10 @@ function writeStandaloneLayout(imageDir: string): void {
     path.join(repoRoot, 'server.js'),
     path.join(imageDir, 'server.js'),
   );
-  fs.writeFileSync(path.join(imageDir, 'server.next-config.json'), '{}');
+  fs.writeFileSync(
+    path.join(imageDir, 'server.next-config.json'),
+    '{"env":{"CATALOG_FINGERPRINT":"catalog-of-this-build"}}',
+  );
   fs.mkdirSync(path.join(imageDir, '.next'));
   for (const helper of [
     'devClientMiddlewareManifest.js',
@@ -117,7 +120,7 @@ function writeStandaloneLayout(imageDir: string): void {
   fs.writeFileSync(
     path.join(bundles, 'multiplayer-runtime.cjs'),
     [
-      "exports.bootstrapMultiplayerServer = async () => { console.log('PREBUILT_RUNTIME_BOOTSTRAPPED'); };",
+      "exports.bootstrapMultiplayerServer = async () => { console.log('PREBUILT_RUNTIME_BOOTSTRAPPED', process.env.CATALOG_FINGERPRINT); };",
       'exports.bindMultiplayerSocketConnection = async () => ({});',
       'exports.bindCampaignSyncConnection = async () => ({});',
       'exports.createCampaignSessionMembershipPort = () => ({});',
@@ -205,7 +208,10 @@ describe('prebuilt standalone server runtime', () => {
   it('boots a standalone server.js from the prebuilt bundles without tsx', async () => {
     const output = await bootStandalone(makeStandaloneLayout());
 
-    expect(output).toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
+    // With the values of its build, which the match record names.
+    expect(output).toContain(
+      'PREBUILT_RUNTIME_BOOTSTRAPPED catalog-of-this-build',
+    );
     expect(output).not.toContain('runtime load failed');
     expect(output).not.toContain('run-time TypeScript load');
     expect(output).not.toContain('prebuilt server runtime missing');
