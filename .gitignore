@@ -269,7 +269,7 @@ release-upload*/
 # Verified Electron native bindings, keyed by source and toolchain
 desktop/.electron-native-cache/
 
-# Jest per-file result cache (npm run test:cached)
+# Jest per-file result cache (scripts/jest/cached-tests.js)
 .jest-result-cache/
 
 # Temporary directories created by filesystem-backed Jest tests

@@ -19,8 +19,11 @@
 ## Quick Start
 
 ```bash
+# Run the specs of one screen (without a flow name it lists them)
+npm run test:e2e -- --flow unit-import
+
 # Run all E2E tests
-npm run test:e2e
+npm run test:e2e -- --all
 
 # Run smoke tests only
 npx playwright test --grep @smoke --project=chromium
@@ -34,7 +37,7 @@ npx playwright test --grep-invert @slow
 npx playwright test campaign.spec.ts
 
 # Run with browser visible
-npm run test:e2e:headed
+npm run test:e2e:headed -- campaign.spec.ts
 
 # Run with Playwright UI (interactive debugging)
 npm run test:e2e:ui

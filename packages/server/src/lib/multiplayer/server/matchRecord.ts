@@ -1,15 +1,22 @@
 /**
  * The record of a hosted match: what its first entry names, the digest of the
- * state after an entry and the text a signature covers.
+ * state after an entry, the text a signature covers, and how entries are
+ * checked and two copies compared.
  *
  * The chain itself is `matchEventChainDigest`, the one checkpoints already
  * use. `DurableMatchStore.record.ts` stores all of it in the row of the event.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IMatchRecordHeader } from '@/lib/multiplayer/server/matchRecordTypes';
+import type {
+  IMatchRecordEntry,
+  IMatchRecordHeader,
+  IMatchRecordStretch,
+  MatchRecordCheck,
+  MatchRecordComparison,
+} from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -18,6 +25,7 @@ import {
   rulesFingerprint,
 } from '@/constants/appVersion';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
@@ -119,4 +127,114 @@ export function matchEntrySigningBytes(entry: {
       entry.stateDigest ?? '-',
     ].join('\n'),
   );
+}
+
+function signatureFits(
+  entry: IMatchRecordEntry,
+  headerDigest: string,
+): boolean {
+  if (!entry.signer || !entry.signature || !entry.digest) return false;
+  try {
+    return verify(
+      null,
+      matchEntrySigningBytes({
+        headerDigest,
+        sequence: entry.sequence,
+        digest: entry.digest,
+        stateDigest: entry.stateDigest,
+      }),
+      createPublicKey({
+        key: Buffer.from(entry.signer, 'base64'),
+        format: 'der',
+        type: 'spki',
+      }),
+      Buffer.from(entry.signature, 'base64'),
+    );
+  } catch {
+    // A signer or signature that is not even one.
+    return false;
+  }
+}
+
+/**
+ * The first of `entries` that is missing, moved, changed or not signed by the
+ * key it names, or null. They must run from the entry after `after` (null:
+ * from the first) to `lastSequence`.
+ */
+export function findBrokenEntry(
+  entries: readonly IMatchRecordEntry[],
+  expected: {
+    readonly headerDigest: string;
+    readonly after: {
+      readonly sequence: number;
+      readonly digest: string;
+    } | null;
+    readonly lastSequence: number;
+  },
+): Extract<MatchRecordCheck, { kind: 'broken' }> | null {
+  const broken = (
+    problem: Extract<MatchRecordCheck, { kind: 'broken' }>['problem'],
+    sequence: number,
+    detail: string,
+  ) => ({
+    kind: 'broken' as const,
+    problem,
+    sequence,
+    message: `Entry ${sequence} ${detail}.`,
+  });
+
+  let previous = expected.after?.digest ?? null;
+  let sequence = (expected.after?.sequence ?? -1) + 1;
+  for (const entry of entries) {
+    if (entry.sequence !== sequence)
+      return entries.some((other) => other.sequence === sequence)
+        ? broken('moved', sequence, 'is not in its place')
+        : broken('missing', sequence, 'is missing');
+    if (entry.event.sequence !== sequence)
+      return broken(
+        'moved',
+        sequence,
+        `holds what was written as entry ${entry.event.sequence}`,
+      );
+    if (sequence > expected.lastSequence || entry.digest === null)
+      return broken('changed', sequence, 'was added outside the game');
+    if (matchEventChainDigest(previous, entry.event) !== entry.digest)
+      return broken('changed', sequence, 'was changed after it was written');
+    previous = entry.digest;
+    sequence += 1;
+  }
+  if (sequence <= expected.lastSequence)
+    return broken('missing', sequence, 'is missing');
+
+  // Every one, though the last covers the events before it: the state
+  // digest of an entry is covered only by the entry's own signature.
+  const forged = entries.find(
+    (entry) => !signatureFits(entry, expected.headerDigest),
+  );
+  return forged
+    ? broken('signature', forged.sequence, 'does not fit its signature')
+    : null;
+}
+
+/**
+ * Compares two whole copies of a record, each from its first entry. A digest
+ * stands for everything before it, so the first two that differ are where the
+ * copies part. It trusts the digests: `findBrokenEntry` is what proves them.
+ */
+export function compareMatchRecords(
+  mine: IMatchRecordStretch,
+  theirs: IMatchRecordStretch,
+): MatchRecordComparison {
+  if (mine.headerDigest !== theirs.headerDigest)
+    return { kind: 'other-record' };
+  const shared = Math.min(mine.entries.length, theirs.entries.length);
+  for (let at = 0; at < shared; at += 1) {
+    if (mine.entries[at].digest !== theirs.entries[at].digest)
+      return { kind: 'split', at };
+  }
+  if (mine.entries.length === theirs.entries.length) return { kind: 'same' };
+  return {
+    kind: mine.entries.length < theirs.entries.length ? 'behind' : 'ahead',
+    from: shared,
+  };
 }

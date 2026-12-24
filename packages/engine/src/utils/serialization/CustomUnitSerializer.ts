@@ -577,6 +577,7 @@ export function serializeCustomVehicleState(
     state.fuelTonnage !== undefined
       ? { fuel: state.fuelTonnage }
       : {}),
+    ...(state.fuelType === undefined ? {} : { fuelType: state.fuelType }),
     ...(state.transporters === undefined
       ? {}
       : { transporters: [...state.transporters] }),

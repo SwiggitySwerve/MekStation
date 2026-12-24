@@ -9,10 +9,24 @@ import React from 'react';
 
 import { AcquisitionsPanel } from '../AcquisitionsPanel';
 
+const PARTS = [
+  {
+    partId: 'medium-laser',
+    partName: 'Medium Laser',
+    techSide: 'Inner Sphere',
+  },
+  {
+    partId: 'clan-er-ppc',
+    partName: 'ER PPC (Clan)',
+    techSide: 'Clan',
+  },
+] as const;
+
 function renderPanel(isAdvancing?: boolean) {
   const onAdvanceDay = jest.fn();
   render(
     <AcquisitionsPanel
+      parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       currentDate={new Date('3025-01-01T00:00:00.000Z')}

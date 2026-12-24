@@ -33,10 +33,13 @@ let frames: FrameRequestCallback[] = [];
 /** The names written since the last frame started. */
 let names: string[] = [];
 let scales: number[] = [];
+/** Where the lines drawn since the last frame started end. */
+let lineEnds: string[] = [];
 
 function flushFrames(): void {
   act(() => {
     names = [];
+    lineEnds = [];
     const due = frames;
     frames = [];
     for (const frame of due) frame(0);
@@ -48,10 +51,12 @@ function fakeContext(): Partial<CanvasRenderingContext2D> {
   return {
     arc: nothing,
     beginPath: nothing,
+    closePath: nothing,
     fill: nothing,
     fillRect: nothing,
     fillText: (text: string) => void names.push(text),
-    lineTo: nothing,
+    lineTo: (x: number, y: number) =>
+      void lineEnds.push(`${Math.round(x)},${Math.round(y)}`),
     measureText: (text: string) =>
       ({ width: text.length * 7 }) as unknown as TextMetrics,
     moveTo: nothing,
@@ -301,6 +306,21 @@ describe('StarmapDisplay', () => {
       expect(clientY).toBeGreaterThan(0);
       expect(clientY).toBeLessThan(SIZE.height);
     }
+  });
+
+  it('draws a line to each system one jump from the selected one', () => {
+    openMap({
+      systems: [
+        system('home', 0, 0),
+        system('chosen', 40, 0),
+        system('reached', 69, 0),
+        system('too-far', 71, 5),
+      ].map((shown) => ({ ...shown, isAbandoned: true })),
+      selectedSystem: 'chosen',
+      jumpRangeLy: 30,
+    });
+    // Home is in the middle at 3 pixels for each light-year.
+    expect(lineEnds).toEqual([`${400 + 69 * 3},300`]);
   });
 
   it('leaves out a name that would cover a more important one', () => {

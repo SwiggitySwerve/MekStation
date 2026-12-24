@@ -13,6 +13,9 @@ import boundary. Canonical JSON identifiers are not native MTF spellings.
 including an empty map when no explicit donor types exist. Missing and scalar
 Hybrid entries retain Java's Standard default. Non-Hybrid scalar entries use
 the global native type. Existing donor-tonnage payloads remain unchanged.
+The configuration is the plain one (`Biped`): the structure map is what makes
+a unit a FrankenMek, for the writer (`formatStructureLines`), the battle
+(`mechStructureByLocation`) and the record sheet.
 
 Old documents without this map retain global structure behavior. Do not infer
 donor types from critical slots or rewrite old saves/catalogs. The unit JSON

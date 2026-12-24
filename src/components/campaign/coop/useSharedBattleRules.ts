@@ -1,6 +1,6 @@
 /**
  * Reads and changes the shared battle rules for one co-op session. It reads
- * on mount, on `refreshKey` (a saved campaign frame), on window focus and on
+ * on mount, on `refreshKey` (counts `promptsRulesRead` frames), on window focus and on
  * request; it never polls. Only the newest answer is shown.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,8 +10,10 @@ import type {
   SharedRulesView,
 } from '@/types/campaign/SharedBattleRules';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { sameCampaignHead } from '@/lib/campaign/authority/campaignHeadEquality';
+import { campaignEventFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import {
@@ -29,6 +31,21 @@ export interface ISharedBattleRules {
   readonly refresh: () => void;
   readonly save: (command: SetHouseRules) => Promise<boolean>;
   readonly acknowledge: () => Promise<boolean>;
+}
+
+/**
+ * A saved campaign frame, or this match's notice that the rules or their
+ * reviews changed. It is only a prompt to read them again: never applied,
+ * acknowledged or trusted for the rules themselves.
+ */
+export function promptsRulesRead(
+  message: IServerMessage,
+  matchId: string | undefined,
+): boolean {
+  return (
+    campaignEventFromMessage(message) !== null ||
+    (message.kind === 'CampaignRulesChanged' && message.matchId === matchId)
+  );
 }
 
 /** Keeps the head's identity while it is unchanged, so a review stays valid. */

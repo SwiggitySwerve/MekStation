@@ -21,6 +21,7 @@ import {
 import { partIdFor } from '../partIdentity';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
+import { partOrderRefusal } from './orderableParts';
 import {
   addRequest,
   createAcquisitionRequest,
@@ -80,7 +81,9 @@ export const restockProcessor: IDayProcessor = {
         need.partId,
         need.quantity,
       );
-      const refusal = orderPriceRefusal({ finances }, price);
+      const refusal =
+        partOrderRefusal({ ...campaign, currentDate: date }, need.partId) ??
+        orderPriceRefusal({ finances }, price);
       const what = `${need.quantity} ${need.partName}`;
       if (refusal) {
         events.push({

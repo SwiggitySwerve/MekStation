@@ -333,6 +333,10 @@ export function normalizeVehicleConfiguration(
     ...(unitType === UnitType.SUPPORT_VEHICLE && definition.fuel !== undefined
       ? { fuelTonnage: definition.fuel }
       : {}),
+    // Any vehicle states it: BLKTankFile, BLKVTOLFile and the support loaders.
+    ...(definition.fuelType === undefined
+      ? {}
+      : { fuelType: definition.fuelType }),
     ...(definition.transporters === undefined
       ? {}
       : { transporters: [...definition.transporters] }),

@@ -4,7 +4,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 export type CampaignOptionValue = boolean | number | string;
 
 export interface IOptionChoice {
-  readonly value: string;
+  readonly value: string | number;
   readonly label: string;
 }
 

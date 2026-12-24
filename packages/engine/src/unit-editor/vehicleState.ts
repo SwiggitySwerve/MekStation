@@ -300,6 +300,11 @@ export interface VehicleState
 
   /** Support-vehicle fuel allocation in tons (BLK `<fuel>`); omitted when unstated. */
   fuelTonnage?: number;
+  /**
+   * What a combustion engine burns (BLK `<fuelType>`, a MegaMek `FuelType`
+   * name such as `PETROCHEMICALS`); omitted when unstated.
+   */
+  fuelType?: string;
 
   /** Explicit support protection (2–10). Null means no authored rating. */
   barRating: number | null;

@@ -15,6 +15,7 @@ import {
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { legAttackFacts } from './legAttack';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -36,6 +37,7 @@ export function physicalAttackCircumstances(
   | 'attackerCriticalSlots'
   | 'targetArcFromTorso'
   | 'muleKick'
+  | 'legAttack'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -55,8 +57,10 @@ export function physicalAttackCircumstances(
   if (!target) return own;
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
+  const legAttack = legAttackFacts(attacker, target);
   return {
     ...own,
+    ...(legAttack && { legAttack }),
     targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
     // The legs' facing, not the torso's (KickAttackAction.java:269-273).
     muleKick:

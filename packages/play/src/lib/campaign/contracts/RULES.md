@@ -50,6 +50,8 @@ Solo operations close after one battle and keep the old rules.
 - **Ending early** (`endContract`) is a breach. Payments already received stay,
   nothing more is paid, and standing falls. It is final, and refused while a
   battle result of the contract waits to be applied.
+- **Gravity** of a battle is the planet's (`contractGravity`), set when the battle
+  is offered; one already offered keeps what it has.
 - **Monthly events** (`contractEventsProcessor.ts`) come on the 1st, on contracts
   with weekly battles whose enemy is not routed. Each kind in
   `contractEvents.ts` has a 5% chance. The list is our own: MekHQ at the pin has

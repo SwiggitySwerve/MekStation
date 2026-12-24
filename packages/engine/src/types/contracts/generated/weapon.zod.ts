@@ -201,7 +201,7 @@ export const WeaponContract = z
       .gte(1000)
       .lte(9999)
       .describe(
-        'Year the Clans introduced a shared item, when it is earlier than introductionYear',
+        'Year the Clans introduced a shared item, when it differs from introductionYear',
       )
       .optional(),
     extinctionYear: z

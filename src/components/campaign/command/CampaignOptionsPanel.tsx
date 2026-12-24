@@ -72,15 +72,21 @@ function NumberField({
 
 function OptionControl(props: FieldProps): React.ReactElement {
   const { field, id, disabled, onChange } = props;
-  if (field.choices)
+  const { choices } = field;
+  if (choices)
     return (
       <Select
         id={id}
         value={String(field.value)}
         disabled={disabled}
         aria-describedby={`${id}-about`}
-        options={[...field.choices]}
-        onChange={(event) => onChange(event.target.value)}
+        options={choices.map(({ value, label }) => ({
+          value: String(value),
+          label,
+        }))}
+        onChange={(event) =>
+          onChange(choices[event.target.selectedIndex].value)
+        }
       />
     );
   if (field.meta.type === 'boolean')

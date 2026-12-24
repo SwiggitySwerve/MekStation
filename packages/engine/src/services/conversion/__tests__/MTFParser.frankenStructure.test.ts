@@ -1,12 +1,15 @@
-import { UnitContract } from '@/types/contracts';
 /**
  * FrankenMek per-location structure tonnage in the in-app MTF importer.
  * Same rule and cases as the converter (scripts/unit-conversion/__tests__/battlemech.test.ts):
  * MegaMek 48fcb2f6 MtfFile.java:362-411,669-702. Internal points per location
  * come only from calcTotalStructure (Mek.java:1062-1087).
  */
+import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
+import { UnitContract } from '@/types/contracts';
 import { calcTotalStructure } from '@/utils/construction/validate-bv-unit-derived';
 
+import { formatStructureLines, getLocationOrder } from '../MTFExportHelpers';
+import { MTFExportService } from '../MTFExportService';
 import { MTFParserService } from '../MTFParserService';
 import fixtures from './MTFParser.pinned-sources.json';
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -174,5 +177,46 @@ describe('MTF importer FrankenMek structure tonnage', () => {
     expect(
       calcTotalStructure(60, 'Biped', importStructure(text).locationTonnage),
     ).toBe(101);
+  });
+
+  it('reads the Sneede II, fights it with those internals and writes it back', () => {
+    const source = fixtures.rows.find((row) =>
+      row.path.endsWith('(Sneede II).mtf'),
+    );
+    if (!source) throw new Error('Missing pinned FrankenMek fixture');
+    const { unit: definition } = new MTFParserService().parse(
+      Buffer.from(source.base64, 'base64').toString('utf8'),
+    );
+    if (!definition) throw new Error('Expected a parsed unit');
+    expect(definition.configuration).toBe('Biped');
+    // Mek.java:1062-1135: a 70-ton left arm and a 65-ton left torso.
+    expect(
+      mechStructureByLocation(60, 'Biped', definition.structure),
+    ).toMatchObject({
+      left_arm: 11,
+      right_arm: 10,
+      left_torso: 15,
+      right_torso: 14,
+    });
+
+    const written = new MTFExportService().export(definition);
+    if (!written.content) throw new Error(written.errors.join('; '));
+    expect(written.content).toContain('Config:Biped FrankenMek\n');
+    expect(importStructure(written.content)).toEqual(definition.structure);
+  });
+
+  it('writes the type of each location of a Hybrid structure', () => {
+    const structure = importStructure(GUSTAV.join('\n'));
+    const lines = formatStructureLines(
+      { tonnage: 100, structure },
+      getLocationOrder('Biped'),
+    );
+    expect(lines.slice(0, 5)).toEqual([
+      'structure:Hybrid',
+      'LA structure:IS Endo Steel:65',
+      'RA structure:IS Endo Steel:65',
+      'LT structure:IS Standard:100',
+      'RT structure:IS Endo Steel:70',
+    ]);
   });
 });

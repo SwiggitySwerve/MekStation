@@ -1,6 +1,6 @@
 # Shared games between devices
 
-Status: proposal of 23 December 2026. Step 1 of the [order of work](#order-of-work) is built; the rest is not. The owner's words are in [Owner decisions](OWNER-DECISIONS.md#campaign-and-shared-play).
+Status: proposal of 23 December 2026. Step 1 of the [order of work](#order-of-work) is built, and the core of [catching up](#how-it-is-built-so-far) without a network; the rest is not. The owner's words are in [Owner decisions](OWNER-DECISIONS.md#campaign-and-shared-play).
 
 ## What it should do
 
@@ -67,6 +67,16 @@ An order carries its own id, so sending it twice does nothing the second time.
 
 A device says how far its list goes and the fingerprint at the end. Any other device sends what is missing. Every entry proves itself, so it does not matter who sent it. When the lists disagree, both devices go back to the last entry they share, and the GM's signature settles which one continues.
 
+### How it is built so far
+
+Two copies of one match record can be compared, and a device can take the missing entries from another copy. Nothing calls this yet: no device sends or asks for anything. _Where:_ `compareMatchRecords` in `matchRecord.ts`, and `copyMatchRecord` and `receiveMatchRecord` of the match store, built in `DurableMatchStore.recordExchange.ts`.
+
+- The entries are checked with the same code that checks a record at a restart, and written all together or not at all. An entry the device already has is compared and skipped.
+- A device trusts only the key that signed the newest entry it holds. So it must already hold the start of the record; giving it the first entry is part of joining. A game that went on under another key is refused until an entry can say so.
+- Two records that split are named with the first entry that differs. Neither is changed; going back to the last shared entry is not built.
+- Hidden parts cannot be locked yet, so a record that hides anything is neither sent nor taken, and the refusal says so: a match with fog of war, or with hidden minefields. An order that is not shown yet holds back everything from that order on until it is shown. This also keeps back the state fingerprints that cover it.
+- It is for a copy nobody on this device is playing, because a running game keeps its own state.
+
 For a long campaign a device can start from a signed snapshot and fetch the older entries later. A replay is only offered for the part a device really holds.
 
 ## When the GM's device is gone
@@ -96,6 +106,7 @@ A browser that opens the game from another computer's plain `http` address has n
 | Deciding what each viewer may see            | Partly built; fog of war is refused because it is not complete         |
 | A replay from an incomplete view             | Missing, and the hardest part                                          |
 | Fingerprint chain and signatures             | Works on the server; players' devices do not receive them yet          |
+| Comparing two records and catching up        | Works between two match databases; nothing sends the entries yet       |
 | Sealed parts                                 | Missing                                                                |
 | Comparing states between devices             | The server compares its live game with the record, no other device yet |
 | Joining from another computer                | Refused; the server answers only its own machine                       |

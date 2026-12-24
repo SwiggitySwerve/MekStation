@@ -80,6 +80,14 @@ export interface IBattleArmorCombatState {
   readonly hasVibroClaws: boolean;
   /** Number of vibro-claws per trooper (0, 1, or 2). */
   readonly vibroClawCount: number;
+  /** The suits have myomer boosters. */
+  readonly hasMyomerBooster?: true;
+  /** A squad not of the Clans with a missile launcher on the body. */
+  readonly hasBodyLauncher?: true;
+  /** Its only jump comes from a mechanical jump booster. */
+  readonly jumpsOnBooster?: true;
+  /** How the squad moves when it does not walk or jump. */
+  readonly motion?: 'vtol' | 'umu';
 
   // --- Destruction ---
   /** True once every trooper is dead. */

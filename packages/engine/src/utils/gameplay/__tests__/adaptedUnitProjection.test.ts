@@ -33,6 +33,7 @@ describe('toMovementCapability', () => {
       hardenedLegArmor: true,
       jumpMP: 3,
       movementMode: 'tracked',
+      landMP: 1,
       movementHeatProfile: 'none',
       movementTerrainProfile: 'infantry',
       turnsAreFree: true,

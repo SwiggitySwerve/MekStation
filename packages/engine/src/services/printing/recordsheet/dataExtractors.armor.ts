@@ -10,6 +10,7 @@ import { getMaxHeadArmor } from '@/utils/construction/armorCalculations/limits';
 
 import type { IUnitConfig } from './types';
 
+import { frankenLocationPoints } from './dataExtractors.structure';
 import { getMechType } from './mechTypeUtils';
 
 export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
@@ -143,7 +144,18 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     ];
   }
 
-  const locations = [...baseLocations, ...limbLocations];
+  const locations = [...baseLocations, ...limbLocations].map((entry) => {
+    const points = frankenLocationPoints(unit, entry.abbreviation);
+    // The head's limit does not follow from its structure.
+    return points === undefined ||
+      entry.abbreviation === LOCATION_ABBREVIATIONS[MechLocation.HEAD]
+      ? entry
+      : {
+          ...entry,
+          maximum: points * 2,
+          ...(entry.rearMaximum === undefined ? {} : { rearMaximum: points }),
+        };
+  });
 
   const totalPoints = locations.reduce((sum, loc) => {
     return sum + loc.current + (loc.rear || 0);

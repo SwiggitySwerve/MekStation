@@ -291,7 +291,11 @@ function explicitWeaponsFiredFromArmForCommit(
   limb: PhysicalAttackLimb | null,
   args: ICommitPhysicalAttackArgs,
 ): readonly string[] | undefined {
-  if (attackType === 'thrash' || attackType === 'grapple') {
+  if (
+    attackType === 'thrash' ||
+    attackType === 'grapple' ||
+    attackType === 'leg-attack'
+  ) {
     return undefined;
   }
   if (attackType === 'push') {

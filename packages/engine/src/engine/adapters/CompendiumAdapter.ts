@@ -4,6 +4,7 @@
  */
 
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import {
   type IFullUnit,
@@ -96,6 +97,7 @@ function adaptedUnitOptionalState(
   c3Equipment: IAdaptedUnit['c3Equipment'],
 ): Partial<IAdaptedUnit> {
   const {
+    landMP,
     hardenedLegArmor,
     movementMode,
     movementHeatProfile,
@@ -109,6 +111,7 @@ function adaptedUnitOptionalState(
   } = movement;
 
   return {
+    ...(landMP !== undefined ? { landMP } : {}),
     ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
@@ -191,6 +194,7 @@ export function adaptUnitFromData(
     mechStructureByLocation(
       tonnage,
       isTripod ? MechConfiguration.TRIPOD : unitData.configuration,
+      unitData.structure as ISerializedStructure | undefined,
     );
   const rawEquipment =
     vehicle?.equipment ??

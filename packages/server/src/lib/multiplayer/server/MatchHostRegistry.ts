@@ -24,6 +24,7 @@ import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { repairHostedEncounterCompletions } from './matchCompletion';
 import { recoverActiveMatches } from './MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from './matchUnitBootstrap';
+import { restorePlayerNames } from './restorePlayerNames';
 import { ServerMatchHost } from './ServerMatchHost';
 
 /**
@@ -386,6 +387,7 @@ export async function bootstrapMultiplayerServer(
     return { recovered: 0, failed: 0 };
   }
   slot.recoveryRan = true;
+  await restorePlayerNames();
   const result = await getMatchHostRegistry().recoverActiveMatches(
     undefined,
     options,
