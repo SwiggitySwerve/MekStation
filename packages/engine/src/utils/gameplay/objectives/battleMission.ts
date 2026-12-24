@@ -30,7 +30,6 @@ import type {
   ObjectiveSide,
 } from '@/types/scenario/ScenarioInterfaces';
 
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
@@ -39,6 +38,7 @@ import { isUnitCrippled } from '../crippledUnit';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployRows';
 import { hasReinforcementsComing } from '../gameState/reinforcementState';
 import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
+import { hasReachedEdge } from '../mapEdge';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';
 import { getUnitOperability } from '../unitOperability';

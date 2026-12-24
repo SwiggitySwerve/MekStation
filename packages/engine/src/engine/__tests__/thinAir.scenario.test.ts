@@ -30,13 +30,13 @@ import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
   resolveSuffocation,
-  thinAirDamage,
   withHullBreaches,
 } from '@/utils/gameplay/hullBreach';
 import {
   getMaxMP,
   resolveRuntimeMovementCapability,
 } from '@/utils/gameplay/movement';
+import { thinAirDamage } from '@/utils/gameplay/thinAir';
 
 import { adapted, catalogBattle } from './catalogBattle';
 

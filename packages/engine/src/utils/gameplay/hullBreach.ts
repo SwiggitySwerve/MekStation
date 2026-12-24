@@ -42,24 +42,11 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
-
-/** Atmosphere.java:47-49: lighter than thin air. */
-function airTooThin(unit: Pick<IUnitGameState, 'airConditions'>): boolean {
-  const atmosphere = unit.airConditions?.atmosphere;
-  return atmosphere === 'trace' || atmosphere === 'vacuum';
-}
+import { airTooThin } from './thinAir';
 
 /** Whether this battle's hits can breach at all. */
 export function breachesHulls(session: IGameSession): boolean {
   return airTooThin({ airConditions: session.config.environmentalConditions });
-}
-
-/** TWDamageManager.java:2206-2214: what a battle armor trooper takes. */
-export function thinAirDamage(
-  unit: Pick<IUnitGameState, 'airConditions'>,
-  damage: number,
-): number {
-  return airTooThin(unit) ? damage * 2 : damage;
 }
 
 /**

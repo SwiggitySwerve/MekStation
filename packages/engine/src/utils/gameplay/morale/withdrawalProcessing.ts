@@ -16,13 +16,13 @@
  *
  * Each function is pure with respect to the session: it returns the
  * next `IGameSession`. They reuse the existing `appendEvent` +
- * `RetreatAI.hasReachedEdge` machinery — no parallel retreat code path
+ * `hasReachedEdge` machinery — no parallel retreat code path
  * (design D6).
  */
 
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { hasReachedEdge, resolveEdge } from '@/simulation/ai/RetreatAI';
+import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import { type IGameSession } from '@/types/gameplay';
 import {
   createForcedWithdrawalTriggeredEvent,
@@ -30,6 +30,7 @@ import {
   createWithdrawalDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import { missionExitEdge } from '../objectives/battleMission';

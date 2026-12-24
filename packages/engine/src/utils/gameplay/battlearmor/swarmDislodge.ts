@@ -18,12 +18,12 @@ import { createEventBase } from '../gameEvents/base';
 import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionEvents';
 import { rollTrooper } from '../gameSessionSmallUnitResolution';
-import { thinAirDamage } from '../hullBreach';
 import { platoonCasualties } from '../infantry/platoonDamage';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
 } from '../infantry/smallUnitLocations';
+import { thinAirDamage } from '../thinAir';
 import { swarmHostId } from './swarm';
 
 function livingTroopers(log: ICombatLog, squadId: string): string[] {

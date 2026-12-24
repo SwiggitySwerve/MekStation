@@ -7,7 +7,6 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   type D6Roller,
@@ -23,6 +22,7 @@ import {
   resolveAllPhysicalAttacks,
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { entryAt } from '@/utils/indexed';

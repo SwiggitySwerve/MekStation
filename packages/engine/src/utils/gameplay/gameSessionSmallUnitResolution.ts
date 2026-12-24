@@ -21,7 +21,6 @@ import {
   createDamageAppliedEvent,
 } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
-import { thinAirDamage } from './hullBreach';
 import { isPlatoonInOpen, platoonCasualties } from './infantry/platoonDamage';
 import {
   PLATOON_LOCATION,
@@ -29,6 +28,7 @@ import {
   trooperLocation,
 } from './infantry/smallUnitLocations';
 import { terrainFeaturesAt } from './sessionTerrain';
+import { thinAirDamage } from './thinAir';
 
 /** Record that the shot hit, where, and what it did there. */
 function reportHit(

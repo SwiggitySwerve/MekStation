@@ -11,7 +11,6 @@ import {
   chooseGearOrders,
   type GearOrder,
 } from '@/simulation/ai/AISwitchedGear';
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
   type GameSide,
@@ -34,6 +33,7 @@ import {
   lockPhysicalAttack,
 } from '@/utils/gameplay/gameSessionCore';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
