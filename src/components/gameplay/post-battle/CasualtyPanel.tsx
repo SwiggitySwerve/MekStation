@@ -29,6 +29,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { plural } from '@/utils/formatting/plural';
 
 import { humanLocation } from '../damageFeedback';
+import { recordedUnitName } from '../recordedUnitName';
 
 export interface CasualtyPanelProps {
   /** Hand-off shape from the engine. */
@@ -78,7 +79,7 @@ const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
  */
 function designationFor(outcome: ICombatOutcome, unitId: string): string {
   const report = outcome.report.units.find((u) => u.unitId === unitId);
-  return report?.designation ?? unitId;
+  return recordedUnitName(report?.designation ?? unitId);
 }
 
 /**

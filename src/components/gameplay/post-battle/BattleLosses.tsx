@@ -28,6 +28,7 @@ import {
 } from '@/utils/gameplay/postBattleReport';
 
 import { humanCause } from '../damageFeedback';
+import { recordedUnitName } from '../recordedUnitName';
 
 interface IBattleLossesProps {
   /** Units as the screen names them. Counts are checked only when stored. */
@@ -108,7 +109,9 @@ export function BattleLosses({
       countedDifferently: !reportUsesCurrentCounting({ log, units: stored }),
     };
   }, [log, units, openingState]);
-  const names = new Map(units.map((u) => [u.unitId, u.designation]));
+  const names = new Map(
+    units.map((u) => [u.unitId, recordedUnitName(u.designation)]),
+  );
 
   return (
     <section
@@ -131,7 +134,8 @@ export function BattleLosses({
         </p>
       )}
       <ul className="divide-border-theme-subtle mt-2 divide-y">
-        {units.map(({ unitId, designation }) => {
+        {units.map(({ unitId }) => {
+          const designation = names.get(unitId);
           const kill = view.kills.get(unitId);
           const loss = view.losses.get(unitId);
           const heat = view.heat.get(unitId);
