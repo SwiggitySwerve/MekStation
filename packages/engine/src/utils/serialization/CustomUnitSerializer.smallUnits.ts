@@ -41,6 +41,8 @@ import {
 import type { CustomUnitSaveIdentity } from './CustomUnitSerializer';
 
 import { smallUnitEquipmentRows } from './CustomUnitSerializer.smallUnitMounts';
+import { carriedQuirkFacts } from './designQuirks';
+import { smallUnitQuirks } from './smallUnitQuirks';
 
 type Row = Record<string, unknown>;
 
@@ -233,11 +235,18 @@ export function serializeCustomSmallUnitState(
     clearedSourceFields.hasModularTurret = undefined;
   }
   // The editor's recorded original replaces any record the source carried.
-  const { sourceDefinition: _sourceLineage, ...sourceFacts } = source ?? {};
+  // Quirks come from the editor, which may have removed the source's.
+  const {
+    sourceDefinition: _sourceLineage,
+    quirks: _sourceQuirks,
+    weaponQuirks: _sourceWeaponQuirks,
+    ...sourceFacts
+  } = source ?? {};
   const definition = UnitContract.parse({
     ...sourceFacts,
     ...patch,
     ...clearedSourceFields,
+    ...carriedQuirkFacts(smallUnitQuirks(state)),
     ...savedSourceDefinition(state.sourceDefinition),
     schemaVersion: CURRENT_UNIT_SCHEMA_VERSION,
     id: identity.id,
