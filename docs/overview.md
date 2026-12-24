@@ -52,7 +52,7 @@ TypeScript Types → Services → Components
 | UI        | React 19 + Tailwind CSS 4    |
 | State     | Zustand 5                    |
 | Database  | SQLite (better-sqlite3)      |
-| PDF       | jsPDF                        |
+| PDF       | Own writer (`imagePdf.ts`)   |
 | Testing   | Jest + React Testing Library |
 | Language  | TypeScript 7                 |
 
