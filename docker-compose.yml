@@ -1,7 +1,6 @@
 # MekStation - Docker Compose Configuration
 #
 # Usage:
-#   Development:  docker-compose up dev
 #   Production:   docker-compose up app
 #   Build:        docker-compose build
 #
@@ -57,33 +56,6 @@ services:
     # WebSocket upgrade. Proxy and remote deployments are unsupported.
 
   # ==========================================================================
-  # Development Server with Hot Reload
-  # UNSUPPORTED: this service cannot serve. The development server accepts only
-  # a localhost/127.0.0.1 HOSTNAME (server.js, since c9bc06ef3) and the
-  # container opt-in applies to the production image only, so nothing in this
-  # container is reachable through the published port. Run `npm run dev` on
-  # the host instead.
-  # ==========================================================================
-  dev:
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-    container_name: mekstation-dev
-    ports:
-      - '127.0.0.1:${DEV_PORT:-3600}:3600'
-    environment:
-      - NODE_ENV=development
-      - WATCHPACK_POLLING=true
-    volumes:
-      # Mount source code for hot reload
-      - .:/app
-      - /app/node_modules
-      - /app/.next
-      # Persist dev database
-      - mekstation-data-dev:/app/data
-    command: npm run dev
-
-  # ==========================================================================
   # Database Backup Service (optional)
   # ==========================================================================
   backup:
@@ -109,9 +81,6 @@ volumes:
   mekstation-data:
     driver: local
     name: mekstation-data
-  mekstation-data-dev:
-    driver: local
-    name: mekstation-data-dev
 
 # ==========================================================================
 # Networks

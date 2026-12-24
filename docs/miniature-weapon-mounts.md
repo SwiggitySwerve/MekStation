@@ -395,6 +395,20 @@ The [Ostscout gun tests](../scripts/miniatures/__tests__/galleryOstscoutGuns.tes
 
 On the Catapult C1 (`catapult-cplt-c1`), each arm keeps its printed launcher face. The outside brackets carry Jenny Butterbee's second SRM 6, the C6's second plasma rifle and the H2's extra rockets and PPC. The H2's torso rockets sit on the shoulders, clear of the cockpit. The Arrow IV has a separate shoulder position on the C3 and C5. The lower guns of the K2, K3 and K6 rest on the outer chest plates. The [Catapult gun tests](../scripts/miniatures/__tests__/galleryCatapultGuns.test.ts) check the 19 stock loadouts, all 47 forward slots and the chest supports with both arms removed. They also check the C3 and K3 draft bodies on their own prints at both detail levels.
 
+The prepared Panther (`panther-alley-cat-1`) keeps the printed center bay and the right forearm cradle. The PNT-10K2, PNT-12A and PNT-16K use the upper chest plate (`ct-upper`) for the second center gun. The PNT-14S carries its second Rocket Launcher 15 vertically below the first on the left chest. The chin gun clears the visor. The left forearm gun angles out past the fist, and the arm launchers lie along the sleeves and shoulders. The [Panther tests](../scripts/miniatures/__tests__/galleryPantherGuns.test.ts) check 40 ranged weapons across 19 designs on both levels, 47 separate Medium Lasers, torso support after both arms come off, and two LRM 15s plus a third launcher on either arm.
+
+The Assassin family (`assassin-asn-21`) uses the ASN-22 print. Alice's second right arm laser lies along the outside of the forearm, parallel to the printed bore. The first launchers lie on their sides on the shoulder ridges, while torso guns use the matching chest plates. The chin gun clears the visor. The ASN-101 and Servitor carry their small lasers on the knee guards, with a spare point on each thigh. The [Assassin gun tests](../scripts/miniatures/__tests__/galleryAssassinGuns.test.ts) check all 33 ranged weapons across ten designs, mixed racks and 47 separate forward lasers on both meshes. All 24 side torso lasers keep their support without the arms or head. The three rear seats remain separate.
+
+On the Wasp (`wasp-wsp-1l`), the chin gun sits below the visor, the second leg guns sit on the knee guards and the shoulder brackets stay with the torso when an arm comes off. The WSP-3S carries its second ER Medium Laser on the outside of the right forearm. The WSP-3X carries its second Thunderbolt 5 above the left shin. The prepared body's `splitPairs` entries give the first gun of a former twin bracket an offset in the seat's frame. The other gun takes a separate point in the same location and facing. The generator preserves the single-gun poses from the recipe. The [Wasp gun tests](../scripts/miniatures/__tests__/galleryWaspGuns.test.ts) check all 54 ranged guns across 21 designs, mixed launcher banks and 47 separate Medium Lasers on both meshes.
+
+The UrbanMech (`urbanmech-metro-1`, reference UM-R60) keeps the right cannon bore and the upper left lens. The lower lens plate leaves room for the R96's Small X-Pulse Laser even in a review of fewer variants. The R27 carries one SRM 6 outside each arm and another on top of the right arm. The R60B's second Heavy Machine Gun sits outside the left arm. The R60R has two Machine Guns on each arm, one outside and one on top. The R68's MRM 30 rests on the right arm ridge. The R60G's SRM 4s stand on their sides on the shoulder ridges, clear of the dome. Saddles back the outer corners of the chest guns, including the UM-AIV's Arrow IV. The [UrbanMech tests](../scripts/miniatures/__tests__/galleryUrbanmechGuns.test.ts) check 49 stock guns across 16 designs, mixed launcher banks and all 47 forward slots on both meshes. The three rear seats remain separate.
+
+The Jenner (`jenner-jr7-d`) uses the JR7-F print. The JR10-X has two lasers below the visor. Brackets on the sloping outer arm walls carry Webster’s third laser on each arm, Samuli’s right LRM 15 and the C2 and C4 arm MML 5s. Each bracket leaves with its arm. The C, D, K and N keep their dorsal SRM 4. A second custom center torso gun fits on the grille above the cockpit. The [Jenner gun tests](../scripts/miniatures/__tests__/galleryJennerGuns.test.ts) check 62 stock guns across 15 designs, the 47 forward slots and the support of all 24 side torso lasers after both arms come off. The original rear points remain separate.
+
+The Whitworth (`whitworth-wth-1`) keeps its printed chest bays. The WTH-2A and WTH-3 each put one launcher on a framed plate in each bay and a second on the roof above it. The WTH-1H carries eight Rocket Launcher 10s on the right torso, one in the bay, two on the roof, two down the chest and three along the flank. The other seven variants keep their original fittings. The forearm brackets follow the roll and aim of each wrist. A second point on the center chest and on each shin brings the total to 47 forward places. The three rear points remain separate.
+
+The [Whitworth gun tests](../scripts/miniatures/__tests__/galleryWhitworthGuns.test.ts) check all ten stock variants, the full battery of Medium Lasers and mixed launcher banks on both meshes. They also check that the guns clear the visor and that the torso brackets still meet armor after both arms come off.
+
 The Clint (`clint-clnt-2-3t`) carries the second gun of its right arm on the outer wall of the forearm (`ra-side`), parallel to the printed bore and clear of the raised strip. The inner wall has a second bracket (`ra-wing`). On the hanging left arm, the front and upper plates and the outer bracket all belong to the forearm. The 5U and 6S carry their second left torso laser on the lower chest plate (`lt-lower`). The first right torso gun sits on the printed laser port. The lower point (`rt-lower`) follows the armor beneath it. The roof brackets (`lt-top`, `rt-top`) hold the launchers on their sides beside the head. The center torso and both shins have a second point below the first.
 
 The fourth point on each forearm and side torso also takes an SRM 4. Later points hold smaller guns on the forearm walls, chest and roof. Where a row extends past the armor, a measured saddle joins the gun to the same section. The right forearm's upper saddle stands behind the raised strip. The last right chest gun turns on its side to clear the lower launcher.
@@ -402,6 +416,8 @@ The fourth point on each forearm and side torso also takes an SRM 4. Later point
 [Clint gun tests](../scripts/miniatures/__tests__/galleryClintGuns.test.ts) check all ten stock variants at both detail levels, representative pairs and triples, and head clearance for the MRM 30 and 40. Each arm and side torso also takes every ordering of four guns drawn from SRM 4s and Medium Lasers, and four SRM 4s followed by Medium Lasers in all remaining slots. The front mount test fills each section one Medium Laser at a time and then all 47 slots together. It checks one point on the head, two each on the center torso and shins, eight on each forearm and twelve on each side torso. This checks geometry only. Larger weapons can exhaust the wide points, and a second rear gun in the left torso can still be left off.
 
 The Hermes II (`hermes-ii-her-4k`) keeps both printed torso collars. On the HER-2M Mercury the second right torso laser sits above the collar and the two Machine Guns lie on the shoulder ridge. The HER-5C carries three ER Medium Lasers on the right arm at the forearm, elbow and upper arm. Its iNARC launcher rests beside the left elbow. The head gun sits below the visor. The [Hermes II tests](../scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts) check all 38 stock guns across 12 designs, four racks per arm and side torso, and 47 separate Medium Lasers. The 24 side torso lasers keep their support when both arms are removed.
+
+The Dervish (`dervish-dv-6m`) keeps the original wrist optics, two-tube bays and sloping torso doors. The DV-8D2 Lightbringer carries its second ER Medium Laser on each outer forearm wall, parallel to the wrist. The DV-9D has one MML 5 on each door and one on the roof beside it. The other ten stock designs keep their original fits. The custom head gun sits below the visor. Brackets along the doors and saddles on the torso walls carry the outer guns even after both arms come off. The [Dervish gun tests](../scripts/miniatures/__tests__/galleryDervishGuns.test.ts) check 73 stock guns across twelve designs, all 47 forward positions together, and mixed guns and launcher banks at both detail levels.
 
 #### Scenario: A bay holds both launchers
 
@@ -582,6 +598,22 @@ Sizes, connection points and left-off guns SHALL be worked out only for loadouts
 
 - **WHEN** a released stock unit is shown intact or after a section loss with the version 1 mount pack
 - **THEN** the game SHALL draw both from the same installed pack file
+
+### Requirement: A gallery body in a pack draws every build
+
+A mount pack (manifest version 2) MAY hold a gallery body without any prepared mount. Its entry SHALL say `points: true` and name no piece libraries, and each of its two bare GLBs SHALL carry the connection points measured at that detail level. The game SHALL refuse a file whose points are missing, invalid or those of another print, and SHALL then show what it shows without the body.
+
+With such a body installed the battle map and the Workshop SHALL draw a stock version from its disclosed loadout on the bare body, intact and damaged alike. A version with an artist print of its own SHALL keep that print while intact, and a print or mount the player chose SHALL be kept. Custom builds SHALL use the same body. The pack command SHALL leave out a body with a stock gun the game cannot draw from the points alone.
+
+#### Scenario: A stock version without its own print
+
+- **WHEN** the pack holds the Orion body and an ON1-M with a disclosed loadout is shown
+- **THEN** its guns SHALL be drawn on the bare body at their table sizes, and none of the ON1-K print's guns SHALL be shown
+
+#### Scenario: The version the artist printed
+
+- **WHEN** an intact ON1-K is shown with the same pack
+- **THEN** the artist's print SHALL be drawn
 
 ## Artist bodies: section cuts and weapon swaps
 

@@ -1,98 +1,64 @@
-/**
- * Battle Armor stealth / mimetic to-hit bonus tests.
- */
+/** What a squad's concealment adds to a shot, against MegaMek's figures. */
 
 import type { BattleArmorStealthKind } from '@/types/gameplay';
 
-import { createBattleArmorCombatState, setMimeticActive } from '../state';
-import { computeBattleArmorStealthBonus } from '../stealth';
+import { RangeBracket } from '@/types/gameplay';
 
-function makeState(kind: BattleArmorStealthKind, mimeticActive = false) {
-  const base = createBattleArmorCombatState({
-    unitId: 'ba-stealth',
-    squadSize: 5,
-    armorPointsPerTrooper: 10,
-    stealthKind: kind,
-  });
-  return setMimeticActive(base, mimeticActive);
+import { squadConcealmentModifiers } from '../stealth';
+
+const { Short, Medium, Long, Extreme } = RangeBracket;
+
+/** The summed modifier of a shot at a squad of this kind. */
+function total(
+  stealthKind: BattleArmorStealthKind,
+  {
+    range = Short,
+    moved = 0,
+    camo = false,
+    platoon = false,
+  }: {
+    range?: RangeBracket;
+    moved?: number;
+    camo?: boolean;
+    platoon?: boolean;
+  } = {},
+): number {
+  return squadConcealmentModifiers(
+    { stealthKind, hasCamoSystem: camo },
+    moved,
+    range,
+    platoon,
+  ).reduce((sum, { value }) => sum + value, 0);
 }
 
-describe('computeBattleArmorStealthBonus — none', () => {
-  it('returns 0 bonus / none source', () => {
-    const s = makeState('none');
-    expect(computeBattleArmorStealthBonus(s, 'short')).toEqual({
-      toHitBonus: 0,
-      source: 'none',
-    });
-    expect(computeBattleArmorStealthBonus(s, 'medium')).toEqual({
-      toHitBonus: 0,
-      source: 'none',
-    });
-    expect(computeBattleArmorStealthBonus(s, 'long')).toEqual({
-      toHitBonus: 0,
-      source: 'none',
-    });
-  });
-});
-
-describe('computeBattleArmorStealthBonus — mimetic', () => {
-  it('active (did not move) → +1 at all ranges', () => {
-    const s = makeState('mimetic', true);
-    for (const range of ['short', 'medium', 'long'] as const) {
-      expect(computeBattleArmorStealthBonus(s, range)).toEqual({
-        toHitBonus: 1,
-        source: 'mimetic',
-      });
-    }
-  });
-
-  it('inactive (moved) → 0', () => {
-    const s = makeState('mimetic', false);
-    expect(computeBattleArmorStealthBonus(s, 'short')).toEqual({
-      toHitBonus: 0,
-      source: 'none',
-    });
-  });
-});
-
-describe('computeBattleArmorStealthBonus — basic stealth', () => {
-  it('+1 at all ranges (regardless of movement)', () => {
-    const s = makeState('stealth_basic', false);
-    for (const range of ['short', 'medium', 'long'] as const) {
-      expect(computeBattleArmorStealthBonus(s, range)).toEqual({
-        toHitBonus: 1,
-        source: 'stealth_basic',
-      });
-    }
-  });
-});
-
-describe('computeBattleArmorStealthBonus — improved stealth', () => {
-  it('+2 short', () => {
+it.each<[BattleArmorStealthKind, readonly number[]]>([
+  ['none', [0, 0, 0, 0]],
+  ['stealth_basic', [0, 1, 2, 2]],
+  ['stealth_prototype', [0, 1, 2, 2]],
+  ['stealth_standard', [1, 1, 2, 2]],
+  ['stealth_improved', [1, 2, 3, 3]],
+])('%s goes by range and not by movement', (kind, expected) => {
+  for (const moved of [0, 3]) {
     expect(
-      computeBattleArmorStealthBonus(makeState('stealth_improved'), 'short'),
-    ).toEqual({ toHitBonus: 2, source: 'stealth_improved' });
-  });
-  it('+2 medium', () => {
-    expect(
-      computeBattleArmorStealthBonus(makeState('stealth_improved'), 'medium'),
-    ).toEqual({ toHitBonus: 2, source: 'stealth_improved' });
-  });
-  it('+3 long', () => {
-    expect(
-      computeBattleArmorStealthBonus(makeState('stealth_improved'), 'long'),
-    ).toEqual({ toHitBonus: 3, source: 'stealth_improved' });
-  });
+      [Short, Medium, Long, Extreme].map((range) =>
+        total(kind, { range, moved }),
+      ),
+    ).toEqual(expected);
+  }
 });
 
-describe('computeBattleArmorStealthBonus — prototype stealth', () => {
-  it('+1 at all ranges', () => {
-    const s = makeState('stealth_prototype');
-    for (const range of ['short', 'medium', 'long'] as const) {
-      expect(computeBattleArmorStealthBonus(s, range)).toEqual({
-        toHitBonus: 1,
-        source: 'stealth_prototype',
-      });
-    }
-  });
+it('mimetic armor and the camo system fade with each hex moved', () => {
+  const moves = [0, 1, 2, 3, 4];
+  expect(moves.map((moved) => total('mimetic', { moved }))).toEqual([
+    3, 2, 1, 0, 0,
+  ]);
+  expect(moves.map((moved) => total('none', { moved, camo: true }))).toEqual([
+    2, 1, 0, 0, 0,
+  ]);
+});
+
+it('conventional infantry see through stealth armor only', () => {
+  expect(total('stealth_improved', { range: Long, platoon: true })).toBe(0);
+  expect(total('mimetic', { platoon: true })).toBe(3);
+  expect(total('stealth_improved', { camo: true, platoon: true })).toBe(2);
 });

@@ -221,6 +221,8 @@ export function GameplayLayoutView(
       actorLookup={eventActorLookup}
       weaponLookup={eventWeaponLookup}
       floating={!!liveControls || !isNarrow}
+      locatedUnitIds={controls.locatedUnitIds}
+      onCenterUnit={controls.centerOnUnit}
     />
   );
   const supplemental = {

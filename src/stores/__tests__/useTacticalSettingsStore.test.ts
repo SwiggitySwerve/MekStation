@@ -46,9 +46,9 @@ describe('useTacticalSettingsStore — defaults', () => {
     expect(result.current.panelDensity).toBe('standard');
   });
 
-  it('autoCycleActiveUnit defaults to false', () => {
+  it('centerOnActiveUnit defaults to false', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
-    expect(result.current.autoCycleActiveUnit).toBe(false);
+    expect(result.current.centerOnActiveUnit).toBe(false);
   });
 
   it('quickMovement defaults to false when reducedMotion media query is not set', () => {
@@ -86,10 +86,10 @@ describe('useTacticalSettingsStore — setters', () => {
     expect(result.current.panelDensity).toBe('compact');
   });
 
-  it('setAutoCycleActiveUnit updates autoCycleActiveUnit', () => {
+  it('setCenterOnActiveUnit updates centerOnActiveUnit', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setAutoCycleActiveUnit(true));
-    expect(result.current.autoCycleActiveUnit).toBe(true);
+    act(() => result.current.setCenterOnActiveUnit(true));
+    expect(result.current.centerOnActiveUnit).toBe(true);
   });
 
   it('setQuickMovement updates quickMovement independently', () => {
@@ -143,13 +143,13 @@ describe('useTacticalSettingsStore — resetToDefaults', () => {
       result.current.setMinimapSize('small');
       result.current.setTooltipDelay(0);
       result.current.setPanelDensity('comfortable');
-      result.current.setAutoCycleActiveUnit(true);
+      result.current.setCenterOnActiveUnit(true);
     });
     act(() => result.current.resetToDefaults());
     expect(result.current.minimapSize).toBe('medium');
     expect(result.current.tooltipDelay).toBe(400);
     expect(result.current.panelDensity).toBe('standard');
-    expect(result.current.autoCycleActiveUnit).toBe(false);
+    expect(result.current.centerOnActiveUnit).toBe(false);
   });
 });
 

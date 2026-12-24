@@ -25,3 +25,18 @@ export function readVerifiedAsset(
     throw Error(`${path} does not match its manifest digest`);
   return bytes;
 }
+
+/** Extract `asset.copyright` from a GLB binary's JSON chunk. */
+export function readGlbCopyright(glb: Uint8Array): string {
+  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const jsonLength = view.getUint32(12, true);
+  const text = Buffer.from(
+    glb.buffer,
+    glb.byteOffset + 20,
+    jsonLength,
+  ).toString('utf8');
+  const doc = JSON.parse(text) as { asset?: { copyright?: unknown } };
+  if (typeof doc.asset?.copyright !== 'string')
+    throw Error('GLB lacks asset.copyright');
+  return doc.asset.copyright;
+}

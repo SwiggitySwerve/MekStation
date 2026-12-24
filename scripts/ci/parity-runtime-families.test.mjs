@@ -8,6 +8,10 @@ import { test } from 'node:test';
 import { setFactNames } from '../runtime-parity/shared/facts.mjs';
 import * as familyNames from '../runtime-parity/shared/family-names.mjs';
 import {
+  coreDeriverSha,
+  familyDeriverSha,
+} from '../runtime-parity/shared/fingerprints.mjs';
+import {
   baselinePath,
   baselineSetsPath,
 } from '../runtime-parity/shared/gate.mjs';
@@ -214,7 +218,7 @@ test('resolve: names and flags for a leg; a non-default family must carry its re
   });
   assert.throws(
     () => resolveLeg(two, { family: 'vehicles', measure: 'reopen' }),
-    /11-minute timeout, not none; dispatch it through parity-census\.yml/,
+    /11-minute timeout, not none; run it through Nightly Validation/,
   );
   assert.deepEqual(
     resolveLeg(two, {
@@ -376,4 +380,25 @@ test('CLI: plan writes the matrix output; a disabled family fails the step by na
     fs.readFileSync(output, 'utf8'),
     /census-artifact=parity-runtime-reopen\nlast-green-artifact=parity-runtime-last-green-reopen\nout-dir=parity-runtime\n$/,
   );
+});
+
+// A PR that changes a deriver (facts-core.mjs or facts-<family>.mjs) must regenerate EVERY measure's baseline of every
+// family it fingerprints, not only the measure it worked on: #3598 rebaselined battlemechs reopen and left load on the
+// old fingerprint, so the Nightly load gate failed closed with FACTS_DERIVER_CHANGED (row 2.2.36).
+test("the committed baselines carry this checkout's deriver fingerprints for every measure of every enabled family", () => {
+  const registry = readRegistry();
+  for (const family of enabledFamilies(registry))
+    for (const measure of MEASURES) {
+      const header = JSON.parse(
+        fs.readFileSync(
+          registry.families[family].baselines[measure].main,
+          'utf8',
+        ),
+      );
+      assert.deepEqual(
+        [header[DERIVER_FIELDS.core], header[DERIVER_FIELDS.family]],
+        [coreDeriverSha(), familyDeriverSha(family)],
+        `${family} ${measure} needs a header-only rebaseline`,
+      );
+    }
 });

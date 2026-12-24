@@ -7,7 +7,7 @@
  * predicate that reads infantryMotive from the store.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StoreApi } from 'zustand';
 
 import { INFANTRY_TABS } from '@/components/customizer/shared/tabRegistry';
@@ -31,6 +31,7 @@ import { formatTons } from '@/utils/formatting';
 
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 import { getInfantryBuildGuidance } from './infantryBuildGuidance';
+import { InfantryBVBreakdownDialog } from './InfantryBVBreakdownDialog';
 
 // =============================================================================
 // Types
@@ -93,6 +94,7 @@ function InfantryCustomizerInner({
     visibleSpecs.find((s) => s.id === activeTab) ?? visibleSpecs[0];
   const TabComponent = activeSpec?.component;
   const carryingWeight = computeInfantryStateCarryingWeight(state);
+  const [bvDialogOpen, setBvDialogOpen] = useState(false);
   const fieldGunsTabVisible = visibleSpecs.some(
     (spec) => spec.id === 'fieldGuns',
   );
@@ -120,13 +122,36 @@ function InfantryCustomizerInner({
           label="Movement"
           value={`${state.groundMP}/${state.jumpMP}J/${state.umuMP ?? 0}U`}
         />
-        <StatusItem
-          label="BV"
-          value={state.bvBreakdown?.final ?? 'Unavailable'}
-          status={state.bvBreakdown ? 'success' : 'warning'}
-          title={state.bvUnavailableReason}
-        />
+        {state.bvBreakdown ? (
+          <button
+            type="button"
+            onClick={() => setBvDialogOpen(true)}
+            className="hover:bg-surface-hover focus:ring-accent-theme min-h-11 rounded !p-0 transition focus:ring-2 focus:outline-none"
+            aria-label="Show Battle Value breakdown"
+            data-testid="infantry-bv-status-item"
+          >
+            <StatusItem
+              label="BV"
+              value={state.bvBreakdown.final}
+              status="success"
+            />
+          </button>
+        ) : (
+          <StatusItem
+            label="BV"
+            value="Unavailable"
+            status="warning"
+            title={state.bvUnavailableReason}
+          />
+        )}
       </UnitStatusBar>
+      {/* Outside the bar, which lays out by counting its children. */}
+      {bvDialogOpen && state.bvBreakdown && (
+        <InfantryBVBreakdownDialog
+          breakdown={state.bvBreakdown}
+          onClose={() => setBvDialogOpen(false)}
+        />
+      )}
       <PersonnelTabs
         familyLabel="infantry"
         unitName={state.chassis}

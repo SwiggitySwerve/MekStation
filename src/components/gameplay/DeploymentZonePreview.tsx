@@ -2,10 +2,10 @@
  * DeploymentZonePreview
  *
  * Non-interactive hex grid preview for the pre-battle setup screen.
- * Renders all hexes within the chosen radius, applies a uniform terrain
- * color from the selected preset, and overlays per-side deployment
- * zones (Player = west edge band in blue, Opponent = east edge band in
- * red) with semi-transparent tints.
+ * Colors each hex with the terrain `createGridFromTerrainPreset` gives it
+ * (the function the battle builds its grid with; it takes no seed), and
+ * overlays per-side deployment zones (Player = west edge band in blue,
+ * Opponent = east edge band in red) with semi-transparent tints.
  *
  * The preview is intentionally simple: it does not load tokens, does
  * not respond to clicks, and uses a self-contained SVG so it can sit
@@ -14,13 +14,12 @@
 
 import { useMemo, useState } from 'react';
 
-import type { IHexCoordinate } from '@/types/gameplay';
-
 import { Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
 
 // =============================================================================
 // Public Props
@@ -47,48 +46,13 @@ const ZONE_BAND_WIDTH = 2;
 const PLAYER_OVERLAY = 'rgba(59, 130, 246, 0.35)';
 /** Opponent overlay color (red) per spec § Zone Overlay. */
 const OPPONENT_OVERLAY = 'rgba(239, 68, 68, 0.35)';
+/** Solid zone outlines, so a zone stays visible over dark terrain. */
+const PLAYER_OUTLINE = 'rgb(59, 130, 246)';
+const OPPONENT_OUTLINE = 'rgb(239, 68, 68)';
 
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/**
- * Map a terrain preset to its primary `TerrainType`. Mixed presets
- * (Woods, Urban, Mountains) use the dominant feature for visualization;
- * the engine renders per-hex variation at game start.
- */
-function presetToTerrainType(preset: TerrainPreset): TerrainType {
-  switch (preset) {
-    case TerrainPreset.LightWoods:
-      return TerrainType.LightWoods;
-    case TerrainPreset.HeavyWoods:
-      return TerrainType.HeavyWoods;
-    case TerrainPreset.Urban:
-      return TerrainType.Building;
-    case TerrainPreset.Rough:
-      return TerrainType.Rough;
-    case TerrainPreset.Clear:
-    default:
-      return TerrainType.Clear;
-  }
-}
-
-/**
- * Generate every axial hex coordinate within `radius` of origin.
- * Mirrors `generateHexesInRadius` in HexMapDisplay/renderHelpers but
- * inlined here to keep this preview component self-contained.
- */
-function generateHexes(radius: number): IHexCoordinate[] {
-  const hexes: IHexCoordinate[] = [];
-  for (let q = -radius; q <= radius; q++) {
-    const r1 = Math.max(-radius, -q - radius);
-    const r2 = Math.min(radius, -q + radius);
-    for (let r = r1; r <= r2; r++) {
-      hexes.push({ q, r });
-    }
-  }
-  return hexes;
-}
 
 /** Generate the SVG `points` attribute for a flat-top hexagon. */
 function hexPolygonPoints(cx: number, cy: number): string {
@@ -141,10 +105,21 @@ export function DeploymentZonePreview({
 }: DeploymentZonePreviewProps): React.ReactElement {
   // Recompute everything when radius or preset changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
-  const hexes = useMemo(() => generateHexes(radius), [radius]);
+  const hexes = useMemo(
+    () =>
+      Array.from(
+        createGridFromTerrainPreset(radius, preset).hexes.values(),
+        // The generator only writes `TerrainType` values.
+        (hex) => ({ ...hex.coord, terrain: hex.terrain as TerrainType }),
+      ),
+    [radius, preset],
+  );
   const zones = useMemo(() => computeZones(radius), [radius]);
-  const baseTerrain = presetToTerrainType(preset);
-  const baseColor = TERRAIN_COLORS[baseTerrain];
+  // Terrain types on this map, in `TerrainType` declaration order.
+  const terrains = useMemo(() => {
+    const present = new Set(hexes.map((hex) => hex.terrain));
+    return Object.values(TerrainType).filter((type) => present.has(type));
+  }, [hexes]);
 
   const [hoveredZone, setHoveredZone] = useState<'player' | 'opponent' | null>(
     null,
@@ -181,35 +156,30 @@ export function DeploymentZonePreview({
   const playerEmpty = playerHexCount === 0;
   const opponentEmpty = opponentHexCount === 0;
 
-  // Build the legend list — only include the terrain types actually
-  // present in the preview (currently a single dominant terrain).
+  // Build the legend list: each terrain type present on the map, then the
+  // deployment zones.
   const legendEntries = useMemo(() => {
-    const entries: Array<{
-      label: string;
-      color: string;
-      key: string;
-    }> = [];
-    entries.push({
-      label: prettyTerrainLabel(baseTerrain),
-      color: baseColor,
-      key: `terrain-${baseTerrain}`,
-    });
+    const entries = terrains.map((terrain) => ({
+      label: prettyTerrainLabel(terrain),
+      color: TERRAIN_COLORS[terrain],
+      key: `terrain-${terrain}`,
+    }));
     if (playerHexCount > 0) {
       entries.push({
-        label: 'Player deployment',
+        label: 'Player Deployment',
         color: PLAYER_OVERLAY,
         key: 'zone-player',
       });
     }
     if (opponentHexCount > 0) {
       entries.push({
-        label: 'Opponent deployment',
+        label: 'Opponent Deployment',
         color: OPPONENT_OVERLAY,
         key: 'zone-opponent',
       });
     }
     return entries;
-  }, [baseTerrain, baseColor, playerHexCount, opponentHexCount]);
+  }, [terrains, playerHexCount, opponentHexCount]);
 
   return (
     <Card className="mb-6" data-testid="deployment-zone-preview">
@@ -255,11 +225,12 @@ export function DeploymentZonePreview({
                   : inOpponentZone
                     ? OPPONENT_OVERLAY
                     : null;
-                const tooltip = inPlayerZone
+                const zoneText = inPlayerZone
                   ? `Player deployment (${playerHexCount} hexes)`
                   : inOpponentZone
                     ? `Opponent deployment (${opponentHexCount} hexes)`
                     : `Hex (${hex.q}, ${hex.r})`;
+                const tooltip = `${prettyTerrainLabel(hex.terrain)} · ${zoneText}`;
 
                 return (
                   <g
@@ -275,10 +246,11 @@ export function DeploymentZonePreview({
                     }
                     onMouseLeave={() => setHoveredZone(null)}
                     data-testid={`hex-${hex.q}-${hex.r}`}
+                    data-terrain={hex.terrain}
                   >
                     <polygon
                       points={hexPolygonPoints(x, y)}
-                      fill={baseColor}
+                      fill={TERRAIN_COLORS[hex.terrain]}
                       stroke="#374151"
                       strokeWidth={0.5}
                     >
@@ -288,7 +260,10 @@ export function DeploymentZonePreview({
                       <polygon
                         points={hexPolygonPoints(x, y)}
                         fill={overlayColor}
-                        stroke="none"
+                        stroke={
+                          inPlayerZone ? PLAYER_OUTLINE : OPPONENT_OUTLINE
+                        }
+                        strokeWidth={1}
                         pointerEvents="none"
                       />
                     )}
@@ -352,6 +327,10 @@ function prettyTerrainLabel(terrain: TerrainType): string {
       return 'Urban / Buildings';
     case TerrainType.Rough:
       return 'Rough';
+    case TerrainType.Road:
+      return 'Road';
+    case TerrainType.Pavement:
+      return 'Pavement';
     default:
       return terrain;
   }

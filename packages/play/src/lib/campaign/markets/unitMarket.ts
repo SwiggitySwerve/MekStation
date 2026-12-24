@@ -1,10 +1,13 @@
 /**
- * Unit Market - monthly 'Mech offers and buying one.
+ * Unit Market - monthly 'Mech and vehicle offers and buying one.
  *
- * Which markets sell 'Mechs, how many and at what price follow MekHQ e7adc2c6f
+ * Which markets sell them, how many and at what price follow MekHQ e7adc2c6f
  * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183. The factory
  * market needs a company rating and the black market can cheat the buyer; the
- * game has neither, so those two sell nothing.
+ * game has neither, so those two sell nothing. Nor does the civilian market: it
+ * sells support vehicles, which have no price. The employer's roll draws from its
+ * own unit table and the salvage roll from the enemy's, where the game has one; no
+ * table names vehicles, so those come from the general list.
  *
  * @module lib/campaign/markets/unitMarket
  */
@@ -14,7 +17,9 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
+import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -29,12 +34,15 @@ import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 
 import {
   boughtUnitId,
-  localMarketRefusal,
   marketFundsRefusal,
   purchaseTransactionId,
   unitOfferRefusal,
+  unitTradeRefusal,
 } from './offerLifecycle';
-import { UNIT_MARKET_DESIGNS } from './unitMarketDesigns';
+import {
+  UNIT_MARKET_DESIGNS,
+  type IUnitMarketDesign,
+} from './unitMarketDesigns';
 
 // =============================================================================
 // Types
@@ -138,35 +146,79 @@ export function getEndOfMonth(date: Date): string {
 interface IUnitMarketSource {
   readonly marketType: UnitMarketType;
   readonly rarity: UnitMarketRarity;
+  /** How common vehicles are where these 'Mechs are sold. */
+  readonly vehicles: UnitMarketRarity;
   readonly priceModifier: number;
+  /** The faction whose units these are, for an employer or salvage roll. */
+  readonly faction?: string;
 }
 
-/** The markets that sell 'Mechs to this campaign. */
+/** The markets that sell units to this campaign. */
 function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
   const sources: IUnitMarketSource[] = [
     {
       marketType: UnitMarketType.OPEN,
       rarity: UnitMarketRarity.UNCOMMON,
+      vehicles: UnitMarketRarity.VERY_COMMON,
       priceModifier: 1,
     },
   ];
-  if (selectActiveContracts(campaign).length > 0) {
-    // The employer's own units, then what it salvaged from the enemy.
-    for (const priceModifier of [-1, 2])
+  // Per contract: the employer's own units, then what it salvaged from the
+  // enemy (AtBMonthlyUnitMarket.java:150-210, which rolls for one contract).
+  for (const { employerId, targetId } of selectActiveContracts(campaign)) {
+    for (const [faction, priceModifier, vehicles] of [
+      [employerId, -1, UnitMarketRarity.COMMON],
+      [targetId, 2, UnitMarketRarity.UNCOMMON],
+    ] as const)
       sources.push({
         marketType: UnitMarketType.EMPLOYER,
         rarity: UnitMarketRarity.RARE,
+        vehicles,
         priceModifier,
+        faction,
       });
   }
   if (campaign.campaignType !== CampaignType.CLAN) {
     sources.push({
       marketType: UnitMarketType.MERCENARY,
       rarity: UnitMarketRarity.UNCOMMON,
+      vehicles: UnitMarketRarity.VERY_COMMON,
       priceModifier: campaign.campaignType === CampaignType.MERCENARY ? -1 : 1,
     });
   }
   return sources;
+}
+
+/**
+ * A draw of one design for a roll: by the weights of the faction's own table,
+ * else evenly from the general list of the company's technology. Both sell a
+ * design only from its introduction year. Absent when there is nothing to sell.
+ */
+function designDraw(
+  campaign: ICampaign,
+  vehicles: boolean,
+  faction: string | undefined,
+  random: RandomFn,
+): (() => IUnitMarketDesign) | undefined {
+  const year = campaign.currentDate.getUTCFullYear();
+  const built = new Map(
+    UNIT_MARKET_DESIGNS.filter(
+      (one) => one.year <= year && !!one.vehicle === vehicles,
+    ).map((one) => [one.id, one] as const),
+  );
+  const table = faction ? ownUnitTable(faction, year) : undefined;
+  const entries = table?.entries.filter((one) => built.has(one.sourceUnitId));
+  if (table && entries?.length) {
+    const sold = { ...table, entries };
+    return () =>
+      built.get(selectUnitFromRAT(sold, undefined, random).sourceUnitId)!;
+  }
+  const isClan = campaign.campaignType === CampaignType.CLAN;
+  const general = Array.from(built.values()).filter(
+    ({ clan, tableOnly }) => clan === isClan && !tableOnly,
+  );
+  if (general.length === 0) return undefined;
+  return () => general[Math.floor(random() * general.length)];
 }
 
 /**
@@ -179,22 +231,24 @@ export function generateUnitOffers(
 ): IUnitMarketOffer[] {
   const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
-  const isClan = campaign.campaignType === CampaignType.CLAN;
-  const designs = UNIT_MARKET_DESIGNS.filter(
-    ({ year, clan }) =>
-      clan === isClan && year <= campaign.currentDate.getUTCFullYear(),
-  );
-  if (designs.length === 0) return [];
   const offers: IUnitMarketOffer[] = [];
-  for (const { marketType, rarity, priceModifier } of unitMarketSources(
-    campaign,
-  )) {
+  const sources = unitMarketSources(campaign);
+  // Vehicles roll after every 'Mech, so they change no 'Mech offer.
+  for (const { marketType, rarity, priceModifier, faction, isVehicle } of [
+    ...sources.map((one) => ({ ...one, isVehicle: false })),
+    ...sources.map((one) => ({
+      ...one,
+      rarity: one.vehicles,
+      isVehicle: true,
+    })),
+  ]) {
+    const draw = designDraw(campaign, isVehicle, faction, random);
+    if (!draw) continue;
     const count = calculateItemCount(rarity, random);
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
     if (count <= 1) continue;
     for (let i = 0; i < count; i++) {
-      const { id, name, baseCost } =
-        designs[Math.floor(random() * designs.length)];
+      const { id, name, baseCost } = draw();
       offers.push({
         id: `umo-${campaign.id}-${day}-${offers.length}`,
         unitId: id,
@@ -235,7 +289,7 @@ export function purchaseUnit(
   unitId?: string;
   cost?: number;
 } {
-  const blocked = localMarketRefusal(campaign, dayAdvanceInFlight);
+  const blocked = unitTradeRefusal(campaign, dayAdvanceInFlight);
   if (blocked) return { success: false, reason: blocked };
   // A stale caller cannot reintroduce an offer into the campaign's live pool.
   const offers =

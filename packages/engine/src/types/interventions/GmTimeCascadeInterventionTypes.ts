@@ -37,8 +37,6 @@ export interface IGmTimeCascadeAdvanceCorrection {
   readonly baseUpdatedAt?: string;
   readonly baseCurrentDate?: string;
   readonly generatedAt?: string;
-  readonly externalEffectRefs?: readonly string[];
-  readonly projectedExternalEffects?: readonly IGmTimeCascadeExternalEffectProjection[];
 }
 
 export type GmTimeCascadeInterventionCorrection =
@@ -79,10 +77,12 @@ export interface IGmTimeCascadeProjectedEffect {
   readonly destinationSystemId?: string;
   readonly before: IGmTimeCascadeStateSnapshot;
   readonly after: IGmTimeCascadeStateSnapshot;
-  readonly afterCampaign: ICampaign;
+  /** The campaign after the last day; previews carry it, saved records do not. */
+  readonly afterCampaign?: ICampaign;
   readonly daySummaries: readonly IGmTimeCascadeDaySummary[];
   readonly generatedEvents: readonly IDayEvent[];
   readonly changedStateRefs: readonly string[];
+  /** What the days changed for each person (older records: their recovery). */
   readonly externalEffects: readonly IGmTimeCascadeExternalEffectProjection[];
   readonly publicSummary: string;
 }

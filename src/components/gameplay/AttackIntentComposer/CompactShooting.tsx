@@ -11,6 +11,7 @@ import type {
   IUnitGameState,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -29,6 +30,7 @@ import type {
 import type { TwistControlProps } from './TwistControl';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { MapMenuOrders, type IMapMenuItem } from '../compactBattle/MapMenu';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { AimControl } from './AimControl';
 import styles from './CompactShooting.module.css';
@@ -151,6 +153,44 @@ function CompactTurrets({
   );
 }
 
+/** Each assigned gun's other fire modes, for the orders menu. */
+function fireModeItems(
+  rows: readonly IWeaponPaletteRow[],
+  onMode: ICompactShootingProps['onMode'],
+): readonly IMapMenuItem[] {
+  return rows
+    .filter((row) => row.assignedTargetId)
+    .flatMap(({ weaponId, weaponName, mode, fireModes }) =>
+      fireModes
+        .filter((other) => other !== mode)
+        .map((other) => ({
+          id: `fire-mode.${weaponId}.${other}`,
+          label: weaponName,
+          detail: fireModeLabel(other, weaponId, weaponName),
+          run: () => onMode(weaponId, other),
+        })),
+    );
+}
+
+/** The focused target's other aim choices, for the orders menu. */
+function aimItems(
+  { targetId, chosen, options }: IAimControl,
+  onAim: (targetId: string, location: AimedLocation | null) => void,
+): readonly IMapMenuItem[] {
+  return [
+    ...(chosen
+      ? [{ id: 'aim.none', label: 'No Aim', run: () => onAim(targetId, null) }]
+      : []),
+    ...options
+      .filter(({ location }) => location !== chosen)
+      .map(({ location, label }) => ({
+        id: `aim.${location}`,
+        label: `Aim: ${label}`,
+        run: () => onAim(targetId, location),
+      })),
+  ];
+}
+
 export function CompactShooting(
   props: ICompactShootingProps,
 ): React.ReactElement {
@@ -177,6 +217,7 @@ export function CompactShooting(
   const surface = useBattleSurface();
   const shooting = surface?.shooting;
   const undo = useGameplaySelector((s) => s.undoLastWeapon);
+  const setAimedLocation = useGameplaySelector((s) => s.setAimedLocation);
   const visible = new Set(shooting?.targets.map((t) => t.unitId));
   if (shooting) visible.add(shooting.id);
   const names = shortUnitLabels(
@@ -229,6 +270,13 @@ export function CompactShooting(
       className={styles.shooting}
       hidden={covered}
     >
+      <MapMenuOrders items={fireModeItems(rows, onMode)} />
+      {aimControl && (
+        <MapMenuOrders
+          about={aimControl.targetId}
+          items={aimItems(aimControl, setAimedLocation)}
+        />
+      )}
       <CompactShotStats
         shooting={shooting}
         targetId={target}

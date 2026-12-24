@@ -18,6 +18,8 @@
  *     sequence) so `mp_imported_legacy_events` can attach by that
  *     composite. A rewind MOVEs the discarded tail into
  *     `mp_match_events_superseded`; live reads see only this table.
+ *     Each row also holds its place in the signed record
+ *     (`DurableMatchStore.record.ts`).
  *
  * Key invariants (mirror of `IMatchStore`):
  *   - `appendEvent` is transactional all-or-nothing — a sequence
@@ -57,6 +59,10 @@ import type {
   IMatchJournalAuthorityBaseline,
   IMatchJournalAuthorityStarted,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
+import type {
+  IMatchRecordState,
+  MatchRecordCheck,
+} from '@/lib/multiplayer/server/matchRecordTypes';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -132,7 +138,12 @@ import {
   type IImportedEventSourceRow,
 } from './DurableMatchStore.legacyImport';
 import {
+  MatchRecordBook,
+  migrateMatchRecords,
+} from './DurableMatchStore.record';
+import {
   COMBAT_OUTCOME_COLUMNS,
+  EVENTS_SUPERSEDED_TABLE,
   deleteSupersededRowsForMatches,
   migrateMatchStoreSupersession,
   supersedeMatchStoreFrom,
@@ -194,7 +205,7 @@ export const COMPLETED_MATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
  * Resolved lazily (not at module-eval time) so a test or deploy can
  * set `MULTIPLAYER_DB_PATH` before the first store is constructed.
  */
-function defaultDbPath(): string {
+export function defaultDbPath(): string {
   return process.env.MULTIPLAYER_DB_PATH || './data/multiplayer-matches.db';
 }
 
@@ -644,6 +655,7 @@ export class DurableMatchStore
   declare recordParticipantAcknowledgement: IParticipantDeliveryCursorPort['recordParticipantAcknowledgement'];
 
   private readonly db: Database.Database;
+  private readonly record: MatchRecordBook;
 
   /**
    * Open (and migrate) the SQLite-backed match store. The constructor
@@ -675,6 +687,8 @@ export class DurableMatchStore
     this.db.exec(JOURNAL_AUTHORITY_BASELINE_SCHEMA_SQL);
     // Preserve the live primary keys referenced by the legacy importer.
     migrateMatchStoreSupersession(this.db);
+    migrateMatchRecords(this.db, ['mp_match_events', EVENTS_SUPERSEDED_TABLE]);
+    this.record = new MatchRecordBook(this.db);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
   }
@@ -776,6 +790,7 @@ export class DurableMatchStore
           serializeEvent(event, 'match-broadcast'),
         );
       }
+      this.record.open(meta.matchId);
     });
     return meta.matchId;
   }
@@ -1013,6 +1028,7 @@ export class DurableMatchStore
           committedAt,
         );
       }
+      this.record.seal(matchId);
       const first = batch.events[0].sequence;
       const last = batch.events[batch.events.length - 1].sequence;
       this.db
@@ -1607,6 +1623,7 @@ export class DurableMatchStore
            WHERE match_id = ?`,
         )
         .run(nextMeta.updatedAt, JSON.stringify(nextMeta), mId);
+      this.record.seal(mId);
     });
     tx(matchId, event);
   };
@@ -1751,6 +1768,12 @@ export class DurableMatchStore
     return rows.map((r) => JSON.parse(r.event_json) as IGameEvent);
   };
 
+  checkMatchRecord = (matchId: string): MatchRecordCheck =>
+    this.record.check(matchId);
+
+  readMatchRecordState = (matchId: string): IMatchRecordState | null =>
+    this.record.lastState(matchId);
+
   getMatchMeta = async (matchId: string): Promise<IMatchMeta> => {
     const row = this.getMatchRow(matchId);
     if (!row) throw new MatchNotFoundError(matchId);
@@ -1801,20 +1824,25 @@ export class DurableMatchStore
     // Invite codes resolve ONLY while the match is in `lobby` status.
     const indexedRoomCode = nextMeta.roomCode ?? null;
     try {
-      return this.db
-        .prepare(
-          `UPDATE mp_matches
+      return this.db.transaction(() => {
+        const { changes } = this.db
+          .prepare(
+            `UPDATE mp_matches
          SET status = ?, room_code = ?, updated_at = ?, meta_json = ?
          WHERE match_id = ?${unchangedFrom === undefined ? '' : ' AND meta_json = ?'}`,
-        )
-        .run(
-          nextMeta.status,
-          indexedRoomCode,
-          nextMeta.updatedAt,
-          JSON.stringify(nextMeta),
-          matchId,
-          ...(unchangedFrom === undefined ? [] : [unchangedFrom]),
-        ).changes;
+          )
+          .run(
+            nextMeta.status,
+            indexedRoomCode,
+            nextMeta.updatedAt,
+            JSON.stringify(nextMeta),
+            matchId,
+            ...(unchangedFrom === undefined ? [] : [unchangedFrom]),
+          );
+        // Leaving the lobby settles who plays, which starts the record.
+        if (changes === 1) this.record.seal(matchId);
+        return changes;
+      })();
     } catch (error) {
       throwRoomCodeWriteError(error, indexedRoomCode);
     }
@@ -1837,13 +1865,7 @@ export class DurableMatchStore
     const nextMeta = patchMatchMeta(JSON.parse(row.meta_json) as IMatchMeta, {
       status: 'completed',
     });
-    this.db
-      .prepare(
-        `UPDATE mp_matches
-         SET status = 'completed', room_code = NULL, updated_at = ?, meta_json = ?
-         WHERE match_id = ?`,
-      )
-      .run(nextMeta.updatedAt, JSON.stringify(nextMeta), matchId);
+    this.writeMetaRow(matchId, nextMeta);
   };
 
   // ---------------------------------------------------------------------------

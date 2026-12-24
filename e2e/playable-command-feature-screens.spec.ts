@@ -286,9 +286,9 @@ async function captureStarmapScreens(
     await expect(page.getByTestId('starmap-travel-controls')).toBeVisible({
       timeout: 20_000,
     });
-    await page
-      .getByTestId('starmap-destination-select')
-      .selectOption('luthien');
+    const destination = page.getByRole('combobox', { name: 'Destination' });
+    await destination.fill('Luthien');
+    await destination.press('Enter');
     await expect(page.getByTestId('starmap-route-status')).toContainText(
       'ready',
     );
@@ -320,7 +320,7 @@ async function captureStarmapScreens(
       'Luthien',
     );
     await expect(page.getByTestId('starmap-arrival-date')).toContainText(
-      '3025-03-14',
+      '3025-04-11',
     );
     await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
     await expect(page.getByTestId('starmap-travel-btn')).toContainText(

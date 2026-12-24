@@ -363,6 +363,24 @@ describe('MechBay', () => {
     }
   });
 
+  it('offers no Refit for a vehicle, which the refit editor cannot open', () => {
+    const [first, second] = SAMPLE_ROSTER_UNITS;
+    render(
+      <MechBay
+        units={[{ ...first, unitRef: 'vehicles:vedette-medium-tank' }, second]}
+        repairBay={[]}
+        campaignId="campaign-1"
+        onLaunchRefit={jest.fn()}
+      />,
+    );
+    expect(
+      screen.queryByTestId(`mech-bay-refit-${first.unitId}`),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId(`mech-bay-refit-${second.unitId}`),
+    ).toBeInTheDocument();
+  });
+
   it('hides the Refit affordance when no onLaunchRefit handler is wired', () => {
     render(
       <MechBay

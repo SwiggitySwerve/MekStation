@@ -517,6 +517,54 @@ describe('EncounterService', () => {
   // Filter Methods
   // ===========================================================================
 
+  describe('cloneEncounter', () => {
+    function playedEncounter(): string {
+      createMockForce('force-p', 'Player Lance');
+      createMockForce('force-o', 'Opposing Lance');
+      const { id } = service.createEncounter({ name: 'Night Raid' });
+      service.setPlayerForce(id!, 'force-p');
+      service.setOpponentForce(id!, 'force-o');
+      mockEncounters.set(id!, {
+        ...mockEncounters.get(id!)!,
+        status: EncounterStatus.Completed,
+        gameSessionId: 'session-played',
+        campaignMeta: {
+          campaignId: 'campaign-1',
+          contractId: 'contract-1',
+          scenarioId: 'scenario-1',
+        },
+      });
+      return id!;
+    }
+
+    it('copies a played encounter without its session, status or campaign', () => {
+      const sourceId = playedEncounter();
+
+      const result = service.cloneEncounter(sourceId, 'Night Raid Copy');
+
+      const copy = mockEncounters.get(result.id!)!;
+      expect(result.id).not.toBe(sourceId);
+      expect(copy.name).toBe('Night Raid Copy');
+      expect(copy.playerForce?.forceId).toBe('force-p');
+      expect(copy.opponentForce?.forceId).toBe('force-o');
+      expect(copy.status).toBe(EncounterStatus.Draft);
+      expect(copy.gameSessionId).toBeUndefined();
+      expect(copy.campaignMeta).toBeUndefined();
+    });
+
+    it('reports a failed settings copy and leaves no half-made encounter', () => {
+      const sourceId = playedEncounter();
+      jest
+        .mocked(service['repository'].updateEncounter)
+        .mockReturnValueOnce({ success: false, error: 'disk full' });
+
+      const result = service.cloneEncounter(sourceId, 'Night Raid Copy');
+
+      expect(result).toEqual({ success: false, error: 'disk full' });
+      expect(Array.from(mockEncounters.keys())).toEqual([sourceId]);
+    });
+  });
+
   describe('Filter Methods', () => {
     it('should get ready encounters', () => {
       // Create an encounter that will become ready

@@ -112,11 +112,25 @@ export function Badge({
 // Convenience exports for common badge types
 export function TechBaseBadge({
   techBase,
+  isMixedTech,
+  sharedTechBase,
 }: {
   techBase: TechBase;
+  /** A unit that mixes both technologies. */
+  isMixedTech?: true;
+  /** Equipment that both technologies may use. */
+  sharedTechBase?: true;
 }): React.ReactElement {
-  const variant: BadgeVariant = techBase === TechBase.CLAN ? 'emerald' : 'blue';
-  const label = techBase === TechBase.CLAN ? 'Clan' : 'IS';
+  const clan = techBase === TechBase.CLAN;
+  const variant: BadgeVariant =
+    isMixedTech || sharedTechBase ? 'violet' : clan ? 'emerald' : 'blue';
+  const label = isMixedTech
+    ? 'Mixed'
+    : sharedTechBase
+      ? 'IS/Clan'
+      : clan
+        ? 'Clan'
+        : 'IS';
 
   return (
     <Badge variant={variant} size="sm">

@@ -94,9 +94,10 @@ flag without equipment and disabling it while retaining equipment are refused.
 The existing Main Gun topology check still rejects contents without a mount.
 
 The same adapter owns the existing export equipment projection. It preserves
-the writer's Head, Torso, Main Gun, Left Arm, Right Arm, Legs order, exact raw
-names and duplicate entries. A missing or empty location still defaults to
-Torso; other locations remain omitted. Export validation uses that exact
+the writer's Body, Head, Torso, Main Gun, Left Arm, Right Arm, Legs order, exact
+raw names and duplicate entries. A missing or empty location still defaults to
+Torso; other locations remain omitted. A mount loaded from the Body block is
+held under Torso and is written back to Body until it is moved. Export validation uses that exact
 projection and the same source decoder, including its malformed suffix errors.
 The decoder receives the exact type declaration emitted by the writer, so
 technology-dependent fallback is identical on export and reload. Equipment

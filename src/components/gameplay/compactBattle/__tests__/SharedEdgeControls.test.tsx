@@ -52,7 +52,11 @@ function view(phoneLayout = false): IGameplayLayoutViewProps {
     selectedUnitId: null,
     phoneLayout,
     layout: { eventLogCollapsed: true },
-    controls: { view3d: { active: false } },
+    controls: {
+      view3d: { active: false },
+      locatedUnitIds: new Set(['a', 'b']),
+      centerOnUnit: jest.fn(),
+    },
     visibleEvents: [],
   } as unknown as IGameplayLayoutViewProps;
 }
@@ -119,6 +123,57 @@ it.each([true, false])(
     expect(show).toHaveBeenCalledWith('roster', status);
   },
 );
+
+describe('the count of units left to act', () => {
+  const pendingView = (unresolvedUnits: string[], active = 'b') => {
+    const base = view();
+    return {
+      ...base,
+      phaseQueueProjection: {
+        ...base.phaseQueueProjection,
+        activeUnitId: active,
+        unresolvedUnits,
+      },
+    };
+  };
+  const top = (shown: IGameplayLayoutViewProps) => (
+    <BattleTopControls
+      view={shown}
+      panel={null}
+      show={jest.fn()}
+      history={null}
+    />
+  );
+
+  it('goes to the unit that acts now, then on through the units the viewer knows', () => {
+    const shown = pendingView(['a', 'e', 'b']);
+    within(true, top(shown));
+    const count = screen.getByTestId('compact-pending');
+    expect(count).toHaveTextContent('3 Left');
+    expect(count).toHaveAccessibleName('3 left to act. Show Blackjack BJ-1');
+    fireEvent.click(count);
+    // The enemy is counted, but its place is unknown: it is never named.
+    expect(count).toHaveAccessibleName('3 left to act. Show Atlas AS7-D');
+    fireEvent.click(count);
+    fireEvent.click(count);
+    expect(jest.mocked(shown.controls.centerOnUnit).mock.calls).toEqual([
+      ['b'],
+      ['a'],
+      ['b'],
+    ]);
+  });
+
+  it('only counts when no waiting unit can be shown, and goes when none waits', () => {
+    const hidden = within(true, top(pendingView(['e'], 'e')));
+    expect(screen.getByTestId('compact-pending')).toBeDisabled();
+    expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
+      '1 left to act',
+    );
+    hidden.unmount();
+    within(true, top(pendingView([])));
+    expect(screen.queryByTestId('compact-pending')).toBeNull();
+  });
+});
 
 it('gives a wide name pill the full name, adjacent cycling and the team roster', () => {
   const show = jest.fn();

@@ -120,7 +120,8 @@ function addTechBaseWeaponAliases(
   if (candidate.techBase === 'CLAN') {
     addWeaponAlias(map, `cl${unprefixedCompactId}`, weapon);
     addWeaponAlias(map, `clan${unprefixedCompactId}`, weapon);
-  } else if (candidate.techBase === 'INNER_SPHERE') {
+  } else {
+    // An item of both technologies keeps its Inner Sphere spelling.
     addWeaponAlias(map, `is${compactId}`, weapon);
   }
 }

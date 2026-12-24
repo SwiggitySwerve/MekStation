@@ -64,8 +64,6 @@ interface OfferCardProps {
   /** True while an action for this offer is in flight. */
   readonly isBusy: boolean;
   readonly blockedReason?: string;
-  /** Why Decline alone is unavailable; defaults to `blockedReason`. */
-  readonly declineBlockedReason?: string;
 }
 
 /**
@@ -79,7 +77,6 @@ export function OfferCard({
   onNegotiate,
   isBusy,
   blockedReason,
-  declineBlockedReason = blockedReason,
 }: OfferCardProps): React.ReactElement {
   // An offer this build cannot process cannot be accepted (S1b); it says why.
   const inertReason = contractInertReason(offer);
@@ -174,8 +171,8 @@ export function OfferCard({
             <button
               type="button"
               onClick={() => onDecline(offer.id)}
-              disabled={isBusy || !!declineBlockedReason}
-              title={declineBlockedReason}
+              disabled={isBusy || !!blockedReason}
+              title={blockedReason}
               className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               data-testid={`offer-decline-${offer.id}`}
             >
@@ -204,8 +201,6 @@ export interface ContractMarketPanelProps {
   /** Offer id of an action currently in flight, if any. */
   readonly busyOfferId?: string | null;
   readonly blockedReason?: string;
-  /** Why Decline alone is unavailable; defaults to `blockedReason`. */
-  readonly declineBlockedReason?: string;
   /** The campaign's options turned the market off. */
   readonly marketOff?: boolean;
 }
@@ -222,7 +217,6 @@ export function ContractMarketPanel({
   onNegotiate,
   busyOfferId,
   blockedReason,
-  declineBlockedReason,
   marketOff,
 }: ContractMarketPanelProps): React.ReactElement {
   if (offers.length === 0 && marketOff) {
@@ -253,7 +247,6 @@ export function ContractMarketPanel({
           onNegotiate={onNegotiate}
           isBusy={busyOfferId === offer.id}
           blockedReason={blockedReason}
-          declineBlockedReason={declineBlockedReason ?? blockedReason}
         />
       ))}
     </div>

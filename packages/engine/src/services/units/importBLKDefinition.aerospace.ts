@@ -187,7 +187,8 @@ function resolveUniformBlkArmorMetadata(
         findRawTag(rawTags, 'armor_tech'))
       : undefined;
   if (rawLevel !== undefined) {
-    const parsed = parseStrictInt(rawLevel, 'armor_tech_level', -1, 999);
+    // -2 is T_ALLOWED_ALL (TechConstants.java:55), loaded as written.
+    const parsed = parseStrictInt(rawLevel, 'armor_tech_level', -2, 999);
     // Explicit -1 also selects IS via TechConstants.java:394-399.
     if (parsed >= 0 || isSmallCraft) {
       const armorIsClan = isClanTechLevel(parsed);

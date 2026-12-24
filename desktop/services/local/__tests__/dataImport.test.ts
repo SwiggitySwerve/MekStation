@@ -94,7 +94,9 @@ describe('data import', () => {
       path.join(userData, 'matches', 'multiplayer-matches.db'),
     );
     matches.exec(
-      `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('${unit}-match'); PRAGMA user_version = 1;`,
+      `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('${unit}-match');
+      CREATE TABLE mp_device_signing_key (id INTEGER PRIMARY KEY, private_key TEXT);
+      INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}'); PRAGMA user_version = 1;`,
     );
     matches.close();
     await fs.writeFile(path.join(data, 'units', `${unit}.mtf`), unit);
@@ -141,6 +143,12 @@ describe('data import', () => {
       'SELECT CAST(credential_hash AS TEXT) AS hash FROM solo_campaign_owners',
     );
 
+  const signingKey = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      'SELECT private_key AS key FROM mp_device_signing_key',
+    );
+
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-import-'));
     zip = path.join(root, 'export.zip');
@@ -174,6 +182,7 @@ describe('data import', () => {
     ).toBe('atlas');
     // Exports carry no sign-ins, so there is none to give.
     expect(signIn(empty)).toEqual([{ hash: null }]);
+    expect(signingKey(empty)).toEqual([]);
   });
 
   it('replaces existing data, keeps it aside and keeps its sign-ins', async () => {
@@ -189,6 +198,7 @@ describe('data import', () => {
 
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
     expect(signIn(mine)).toEqual([{ hash: 'secret' }]);
+    expect(signingKey(mine)).toEqual([{ key: 'key of mine' }]);
     await expect(
       fs.access(path.join(mine, 'data', 'units', 'locust.mtf')),
     ).rejects.toThrow();

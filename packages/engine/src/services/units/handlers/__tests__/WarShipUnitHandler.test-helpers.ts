@@ -61,8 +61,8 @@ export function createMockBlkDocument(
       lfbattery: 'true',
       sailarea: '1000',
       hardpoints: '6',
-      gravdecks: '3',
-      largegravdecks: '1',
+      grav_deck: '2',
+      grav_deck_large: '1',
     },
     ...overrides,
   };

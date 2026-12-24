@@ -26,7 +26,7 @@ export function MekStationIcon({
 }): React.ReactElement {
   return (
     <Image
-      src={size > 20 ? '/icons/icon-128x128.png' : '/mekstation-logo-40.png'}
+      src="/icons/icon-128x128.png"
       alt={decorative ? '' : 'MekStation'}
       width={size}
       height={size}

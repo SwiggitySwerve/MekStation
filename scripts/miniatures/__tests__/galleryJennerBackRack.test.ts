@@ -2,7 +2,7 @@
  * The JR7-C, D, K and N carry their centre-torso SRM-4 on the dorsal rack
  * that the same artist sculpted on the JR7-D print. The JR7-F body keeps the
  * rack's armour after a head loss, and every variant still loses the whole
- * cockpit. Variants without the launcher keep their round-1 fit.
+ * cockpit. Only the C2's arm launchers move to the new side brackets.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
@@ -21,6 +21,7 @@ import {
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { GunSide } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
   sectionSubtree,
@@ -81,10 +82,10 @@ const ROUND_1_PLANE = {
 // meshes. Its grille, hood and visor lie forward of it; the head cut keeps
 // the grille and shears the hood and visor (galleryJennerHeadCut.test.ts).
 const PLATEAU_FRONT = -0.925;
-// Digests of the three variants without a launcher: the serialized variant
+// Digests of the three variants without a dorsal rack: the serialized variant
 // row, as in round 1, and the intact stock assembly on each level's measured
 // carrier. The body of that assembly is the round-1 one (BARE_BODY); its guns
-// have the table's size.
+// have the table's size. The C2 carries its MML 5s on the outer arm walls.
 const PINS: Record<string, { row: string; studio: string; board: string }> = {
   [id('f')]: {
     row: 'b46b2daf4426c355c03678e35494d5f6504807405e50d743cd885a19b6fdad53',
@@ -93,8 +94,8 @@ const PINS: Record<string, { row: string; studio: string; board: string }> = {
   },
   [id('c2')]: {
     row: 'f85fb43c8b1cd6486f79caa99d7d2eab1b6386fbefa1a7ed868fed24122d754a',
-    studio: 'c909d071721b518af0ce51c032d87f5fa9ecfc203e51899f1e4a9b00baa5aca6',
-    board: '7100396c3025444424f98764f739f3fd2850061512be116942d35cf907960049',
+    studio: '63ac732c468432a5fcb620262a8018b524c09657f11b1e037c8e6660de7366ea',
+    board: '1a413adb1af2f7d1c8d787f15a6a4cc60ed63b651402f38861c1847d68eb4388',
   },
   [id('c3')]: {
     row: '941f34843fa2891841a61d32b585d9b0259e581324042123a337b45fc89ca056',
@@ -372,6 +373,23 @@ itWithModels(
       },
     };
     expect(() => backRackHardware(record, forged, LEVELS[0])).toThrow(
+      /back rack/i,
+    );
+    // A side mount could claim the SRM before the chin, invalidating the proof.
+    const { board } = record.levels;
+    const hardpoints = board.table.hardpoints.map((seat) =>
+      seat.location === L.CENTER_TORSO && seat.extraPoint
+        ? { ...seat, extraPoint: { ...seat.extraPoint, side: GunSide.Bottom } }
+        : seat,
+    );
+    const diverted = {
+      ...record,
+      levels: {
+        ...record.levels,
+        board: { ...board, table: { ...board.table, hardpoints } },
+      },
+    };
+    expect(() => backRackHardware(diverted, d, MountLevel.Board)).toThrow(
       /back rack/i,
     );
     const f = record.variants.find((v) => v.stockId === id('f'))!;

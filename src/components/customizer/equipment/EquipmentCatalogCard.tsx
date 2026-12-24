@@ -4,6 +4,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
+import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -228,7 +229,7 @@ export function EquipmentCatalogCard({
           className={`border-border-theme-subtle mr-3 border-t ${workbenchStyles.catalogDetails}`}
         >
           <dl className={workbenchStyles.catalogDetailGrid}>
-            <Detail label="Tech Base" value={equipment.techBase} />
+            <Detail label="Tech Base" value={equipmentTechLabel(equipment)} />
             <Detail label="Introduced" value={equipment.introductionYear} />
             <Detail label="Rules" value={equipment.rulesLevel} />
             <Detail

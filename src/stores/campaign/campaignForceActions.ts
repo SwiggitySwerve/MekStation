@@ -2,9 +2,11 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { withNewForce, withUnitInForce } from '@/lib/campaign/campaignForces';
+import { readUnitTechBases } from '@/lib/campaign/campaignUnitTechBases';
 import { generateUUID } from '@/utils/uuid';
 
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /**
@@ -51,15 +53,32 @@ export function addForce(name: string): Promise<string | null> {
   );
 }
 
-export function moveUnitToForce(
+export async function moveUnitToForce(
   unitId: string,
   forceId: string,
 ): Promise<string | null> {
-  return changeForces((campaign) =>
-    withUnitInForce(campaign, {
+  // Unit designs are read only when a rule refuses on their technology.
+  const { campaign } = getCampaignStore().getState();
+  let techBases: ReadonlyMap<string, string> = new Map();
+  if (
+    campaign?.options.enforceFormationRules &&
+    campaign.options.allowMixedFormations === false
+  ) {
+    const wanted = new Set([
       unitId,
-      forceId,
-      at: new Date().toISOString(),
-    }),
+      ...(campaign.forces.get(forceId)?.unitIds ?? []),
+    ]);
+    techBases = await readUnitTechBases(
+      useCampaignRosterStore
+        .getState()
+        .units.filter((unit) => wanted.has(unit.unitId)),
+    );
+  }
+  return changeForces((current) =>
+    withUnitInForce(
+      current,
+      { unitId, forceId, at: new Date().toISOString() },
+      (id) => techBases.get(id),
+    ),
   );
 }

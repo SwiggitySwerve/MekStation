@@ -239,7 +239,7 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
       );
 
       const demoReimported = await importBlkOrThrow(demoBlk);
-      expect(demoReimported.techBase).toBe('CLAN');
+      expect(demoReimported.techBase).toBe('MIXED');
       expect(demoReimported.componentTechBases).toEqual({ chassis: 'CLAN' });
       expect(demoReimported.specializations).toBe(2);
       expect(calculateUnitBV(demoReimported)).toBe(calculateUnitBV(demoDoc));
@@ -253,7 +253,7 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
         'Mixed (IS Chassis) Advanced',
       );
       const mixedIsReimported = await importBlkOrThrow(mixedIsBlk);
-      expect(mixedIsReimported.techBase).toBe('INNER_SPHERE');
+      expect(mixedIsReimported.techBase).toBe('MIXED');
       expect(mixedIsReimported.componentTechBases).toEqual({
         chassis: 'INNER_SPHERE',
       });

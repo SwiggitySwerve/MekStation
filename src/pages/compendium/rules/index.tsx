@@ -4,9 +4,9 @@
  */
 import React, { useEffect, useState } from 'react';
 
-import type { AccentColor } from '@/components/ui';
-
 import { CompendiumLayout } from '@/components/compendium';
+
+type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose' | 'violet';
 
 interface RuleItem {
   title: string;

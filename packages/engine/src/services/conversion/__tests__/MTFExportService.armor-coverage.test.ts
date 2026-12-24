@@ -61,13 +61,29 @@ describe('MTF armor coverage of the loader contract', () => {
     expect(imported.unit?.armor).toEqual(unit.armor);
   });
 
-  it('refuses real Patchwork until complete per-location context is supported', () => {
-    expect(zeus.armor.typeByLocation.LEFT_ARM).toBe(2);
+  it('writes and reads Patchwork with the armor of every location', () => {
     const exported = exporter.export(zeus);
+    expect(exported).toMatchObject({ success: true, errors: [] });
+    const imported = new MTFParserService().parse(exported.content ?? '');
+    expect(imported.errors).toEqual([]);
+    // The file names each location's side too, which the catalog file omits.
+    expect(imported.unit?.armor).toEqual({
+      ...zeus.armor,
+      techBaseByLocation: Object.fromEntries(
+        Object.keys(zeus.armor.typeByLocation).map((location) => [
+          location,
+          'INNER_SPHERE',
+        ]),
+      ),
+    });
+  });
+
+  it('refuses Patchwork that does not say what covers each location', () => {
+    const { typeByLocation: _, ...armor } = zeus.armor;
+    const exported = exporter.export({ ...zeus, armor });
     expect(exported.success).toBe(false);
-    expect(exported.content).toBeUndefined();
     expect(exported.errors.join('; ')).toContain(
-      'Patchwork MTF export requires per-location armor points, types and tech bases',
+      'Patchwork armor has no type for',
     );
   });
 });

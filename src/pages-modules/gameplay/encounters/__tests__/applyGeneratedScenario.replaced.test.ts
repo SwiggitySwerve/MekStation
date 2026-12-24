@@ -1,0 +1,328 @@
+/**
+ * Using Generate Scenario again on an encounter deletes the opponent it
+ * replaces, but only one the player left alone and nothing else uses.
+ *
+ * Runs the real client function against the real API handlers and database.
+ */
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import Database from 'better-sqlite3';
+import { createMocks, type RequestMethod } from 'node-mocks-http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { IGeneratedScenario } from '@/types/scenario';
+
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
+import forceHandler from '@/pages/api/forces/[id]';
+import pilotHandler from '@/pages/api/pilots/[id]';
+import pilotsHandler from '@/pages/api/pilots/index';
+import { getEncounterService } from '@/services/encounter/EncounterService';
+import { writeEncounterStatus } from '@/services/encounter/encounterStatusWrite';
+import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { EncounterStatus } from '@/types/encounter';
+import { ForceType } from '@/types/force';
+import { PilotType } from '@/types/pilot';
+import { BiomeType } from '@/types/scenario';
+
+const SCENARIO = {
+  opFor: {
+    metadata: { faction: 'davion' },
+    units: ['atlas-as7-d', 'locust-lct-1v'].map((sourceUnitId, index) => ({
+      sourceUnitId,
+      pilot: { name: `Generated ${index}`, gunnery: 4, piloting: 5 },
+    })),
+  },
+  mapPreset: { biome: BiomeType.Plains, radius: 8 },
+} as unknown as IGeneratedScenario;
+
+const scratch = mkdtempSync(join(tmpdir(), 'generated-opponent-'));
+const matchDb = join(scratch, 'matches.db');
+const previousMatchDb = process.env.MULTIPLAYER_DB_PATH;
+
+beforeAll(() => {
+  process.env.MULTIPLAYER_DB_PATH = matchDb;
+  initializeInProcessApiDatabase();
+  const api = createInProcessApiFetch();
+  global.fetch = (async (input: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    const [, kind, id] =
+      (method === 'DELETE' && /^\/api\/(forces|pilots)\/(.+)$/.exec(input)) ||
+      [];
+    const handler = id
+      ? kind === 'forces'
+        ? forceHandler
+        : pilotHandler
+      : input === '/api/pilots'
+        ? pilotsHandler
+        : undefined;
+    if (!handler) return api(input, init);
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: method as RequestMethod,
+      headers: { host: 'localhost' },
+      query: id ? { id } : {},
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    await handler(req, res);
+    const status = res._getStatusCode();
+    return { ok: status < 300, status, json: async () => res._getJSONData() };
+  }) as typeof fetch;
+});
+
+afterAll(() => {
+  if (previousMatchDb === undefined) delete process.env.MULTIPLAYER_DB_PATH;
+  else process.env.MULTIPLAYER_DB_PATH = previousMatchDb;
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+const db = () => getSQLiteService().getDatabase();
+const forces = () => getForceRepository();
+const pilots = () => getPilotRepository();
+
+function encounter(id: string) {
+  const saved = getEncounterService().getEncounter(id);
+  if (!saved) throw new Error('no encounter');
+  return saved;
+}
+
+function newEncounter(): string {
+  return getEncounterService().createEncounter({ name: 'Bridgehead' }).id ?? '';
+}
+
+const generate = (id: string) =>
+  applyGeneratedScenario(encounter(id), SCENARIO);
+
+/** The encounter's opponent: its force id, filled slots and pilot ids. */
+function opponent(id: string) {
+  const forceId = encounter(id).opponentForce?.forceId ?? '';
+  const slots = forces().getForceById(forceId)?.assignments ?? [];
+  const pilotIds = slots.flatMap((slot) =>
+    slot.pilotId ? [slot.pilotId] : [],
+  );
+  return { forceId, slots, pilotIds };
+}
+
+type Opponent = ReturnType<typeof opponent>;
+
+function exists({ forceId, pilotIds }: Opponent) {
+  return {
+    force: forces().getForceById(forceId) !== null,
+    pilots: pilotIds.filter((pilotId) => pilots().exists(pilotId)).length,
+  };
+}
+
+const KEPT = { force: true, pilots: 2 };
+const CLEARED = { force: false, pilots: 0 };
+
+/** Generates, lets `between` act on that opponent, then generates again. */
+async function regenerateAfter(
+  between: (old: Opponent, encounterId: string) => unknown,
+) {
+  const id = newEncounter();
+  await generate(id);
+  const old = opponent(id);
+  expect(old.pilotIds).toHaveLength(2);
+  await between(old, id);
+  await generate(id);
+  expect(opponent(id).forceId).not.toBe(old.forceId);
+  expect(exists(opponent(id))).toEqual(KEPT);
+  return exists(old);
+}
+
+const otherForce = () =>
+  forces().createForce({ name: 'Other', forceType: ForceType.Lance }).id ?? '';
+
+it('deletes an untouched opponent and its pilots, and nothing else', async () => {
+  const mine = pilots().create({
+    identity: { name: 'My Own Pilot' },
+    type: PilotType.Persistent,
+    skills: { gunnery: 3, piloting: 4 },
+  }).id;
+  const kept = otherForce();
+  await expect(regenerateAfter(() => undefined)).resolves.toEqual(CLEARED);
+  expect(pilots().exists(mine ?? '')).toBe(true);
+  expect(forces().getForceById(kept)).not.toBeNull();
+});
+
+it.each<[string, (old: Opponent) => unknown]>([
+  ['the force renamed', (o) => forces().updateForce(o.forceId, { name: 'X' })],
+  [
+    'the force described',
+    (o) => forces().updateForce(o.forceId, { description: 'Mine now' }),
+  ],
+  [
+    'a unit swapped out',
+    (o) =>
+      forces().updateAssignment(o.slots[0].id, { unitId: 'locust-lct-1v' }),
+  ],
+  [
+    'two positions swapped',
+    (o) => forces().swapAssignments(o.slots[0].id, o.slots[1].id),
+  ],
+  [
+    'a slot note',
+    (o) => forces().updateAssignment(o.slots[0].id, { notes: 'Flank' }),
+  ],
+  ['a pilot renamed', (o) => pilots().update(o.pilotIds[0], { name: 'Kai' })],
+  [
+    'a pilot retrained',
+    (o) =>
+      pilots().update(o.pilotIds[0], { skills: { gunnery: 2, piloting: 3 } }),
+  ],
+  ['a pilot wounded', (o) => pilots().update(o.pilotIds[0], { wounds: 1 })],
+  ['a pilot ability', (o) => pilots().addAbility(o.pilotIds[0], 'iron-will')],
+  ['pilot experience', (o) => pilots().addXp(o.pilotIds[0], 5)],
+  [
+    'a pilot mission',
+    (o) =>
+      pilots().recordMission(o.pilotIds[0], {
+        gameId: 'game',
+        missionName: 'Raid',
+        outcome: 'victory',
+        xpEarned: 0,
+        kills: 0,
+      }),
+  ],
+])('keeps the old opponent after %s', async (_change, edit) => {
+  await expect(regenerateAfter(edit)).resolves.toEqual(KEPT);
+});
+
+it.each<[string, (old: Opponent, encounterId: string) => unknown]>([
+  [
+    'another encounter uses the force',
+    (_old, id) => getEncounterService().cloneEncounter(id, 'Copy'),
+  ],
+  [
+    'another force holds one of the pilots',
+    (o) => {
+      const slot = forces().getForceById(otherForce())?.assignments[0];
+      forces().updateAssignment(slot?.id ?? '', { pilotId: o.pilotIds[0] });
+    },
+  ],
+  [
+    'another force is under it',
+    (o) =>
+      forces().createForce({
+        name: 'Sub',
+        forceType: ForceType.Lance,
+        parentId: o.forceId,
+      }),
+  ],
+  [
+    'a saved campaign names a pilot',
+    (o) =>
+      db()
+        .prepare(
+          `INSERT INTO campaigns (id, version, schema_version, name, faction_id,
+             campaign_date, balance, saved_at, origin_device_id, payload)
+           VALUES (?, 1, 1, 'n', 'f', '3025-01-15', 0, 'now', 'dev', ?)`,
+        )
+        .run(o.forceId, JSON.stringify({ pilot: o.pilotIds[1] })),
+  ],
+  [
+    'a hosted match names a pilot',
+    (o) => {
+      const matches = new Database(matchDb);
+      matches.exec('CREATE TABLE IF NOT EXISTS mp_matches (meta TEXT)');
+      matches
+        .prepare('INSERT INTO mp_matches VALUES (?)')
+        .run(JSON.stringify({ pilotRef: o.pilotIds[0] }));
+      matches.close();
+    },
+  ],
+  [
+    'a battle was launched with it on a since-removed copy',
+    (_old, id) => {
+      const copy = getEncounterService().cloneEncounter(id, 'Copy').id ?? '';
+      writeEncounterStatus(db(), copy, EncounterStatus.Launched, 'game-1');
+      db().prepare('DELETE FROM encounters WHERE id = ?').run(copy);
+    },
+  ],
+])('keeps the old opponent when %s', async (_use, use) => {
+  await expect(regenerateAfter(use)).resolves.toEqual(KEPT);
+});
+
+it('keeps an opponent that Generate Scenario did not mark', async () => {
+  const id = newEncounter();
+  const forceId = otherForce();
+  getEncounterService().setOpponentForce(id, forceId);
+  await generate(id);
+  expect(opponent(id).forceId).not.toBe(forceId);
+  expect(forces().getForceById(forceId)).not.toBeNull();
+});
+
+const recordAgain = (id: string, forceId: string, replacesForceId?: string) =>
+  fetch(`/api/encounters/${id}/opponent-force`, {
+    method: 'PUT',
+    body: JSON.stringify({ forceId, generated: { replacesForceId } }),
+  });
+
+it('keeps the first mark and deletes nothing more on a repeated request', async () => {
+  // Recording an edited opponent again must not accept the edit as generated.
+  await expect(
+    regenerateAfter(async (old, id) => {
+      forces().updateForce(old.forceId, { name: 'Edited' });
+      await recordAgain(id, old.forceId);
+    }),
+  ).resolves.toEqual(KEPT);
+
+  const id = newEncounter();
+  await generate(id);
+  const old = opponent(id);
+  await generate(id);
+  const lists = () => [forces().getAllForces().length, pilots().list().length];
+  const after = lists();
+  const repeated = await recordAgain(id, opponent(id).forceId, old.forceId);
+  expect(repeated.status).toBe(200);
+  expect(lists()).toEqual(after);
+});
+
+it('leaves the old opponent in place when applying fails halfway', async () => {
+  const id = newEncounter();
+  await generate(id);
+  const old = opponent(id);
+  const working = global.fetch;
+  global.fetch = (async (input: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') throw new Error('offline');
+    return working(input, init);
+  }) as typeof fetch;
+  try {
+    await expect(generate(id)).rejects.toThrow('offline');
+  } finally {
+    global.fetch = working;
+  }
+  expect(opponent(id).forceId).toBe(old.forceId);
+  expect(exists(old)).toEqual(KEPT);
+});
+
+it('keeps the new scenario, and all of the old one, when deleting fails', async () => {
+  const fail = jest
+    .spyOn(pilots(), 'delete')
+    .mockReturnValue({ success: false, error: 'disk full' });
+  try {
+    await expect(regenerateAfter(() => undefined)).resolves.toEqual(KEPT);
+    expect(fail).toHaveBeenCalled();
+  } finally {
+    fail.mockRestore();
+  }
+});
+
+it('refuses a malformed generated-opponent request', async () => {
+  const id = newEncounter();
+  const response = await fetch(`/api/encounters/${id}/opponent-force`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      forceId: otherForce(),
+      generated: { replacesForceId: 7 },
+    }),
+  });
+  expect(response.status).toBe(400);
+  expect(encounter(id).opponentForce).toBeFalsy();
+});

@@ -1,119 +1,46 @@
 /**
  * Campaign days run locally: computed through the day pipeline
- * (computeDays), written to the stores (installDays) and saved (commitDay),
- * rolled back and reported when they are not saved. Shared by the
+ * (campaignDayCompute), written to the stores (installDays) and saved
+ * (commitDay), rolled back and reported when they are not saved. Shared by the
  * single-player day advance (useCampaignStore.dayActions) and the co-op
  * host's (coopDayAdvance). A day on the road is one of these days: a journey
  * is an ICampaignAdvance of several days in one commit.
  */
 
-import type { StateCreator } from 'zustand';
-
-import type { ICampaignWithBattleState } from '@/lib/campaign/processors/postBattleProcessor';
-import type {
-  IAppliedCombatOutcome,
-  ICombatOutcome,
-} from '@/types/combat/CombatOutcome';
+import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { IDayEvent } from '@/lib/campaign/dayPipeline';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
-import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
-import {
-  appendDailyBattleAuditEntry,
-  buildDailyBattleAuditEntry,
-} from '@/lib/campaign/dailyBattleAuditBuilder';
-import {
-  convertToLegacyDayReport,
-  DayReport,
-} from '@/lib/campaign/dayAdvancement';
-import {
-  describeDayProcessorFailure,
-  getDayPipeline,
-  type IDayEvent,
-} from '@/lib/campaign/dayPipeline';
-import {
-  persistDayAwardGrants,
-  registerBuiltinProcessors,
-} from '@/lib/campaign/processors';
+import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import type {
   CampaignCommitResult,
-  CampaignStore,
+  CampaignGet,
+  CampaignSet,
   MaybePromise,
 } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
+import { emitDailyActivityEntries } from './campaignDayActivity';
+import {
+  computeDays,
+  ONE_DAY,
+  type ICampaignAdvance,
+  type IComputedDay,
+} from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import {
   captureDayAdvanceSnapshot,
-  recordPipelineWrites,
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
-import { appendDayEventActivityEntries } from './dayEventActivity';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-import {
-  snapshotRosterPilots,
-  withBattleQueueAttached,
-} from './useCampaignStore.persistence';
-
-export type CampaignSet = Parameters<StateCreator<CampaignStore>>[0];
-export type CampaignGet = Parameters<StateCreator<CampaignStore>>[1];
-
-function collectOutcomeErrors(
-  events: readonly { readonly type: string; readonly data?: unknown }[],
-  previousErrors: Record<string, string>,
-  queuedOutcomes: readonly ICombatOutcome[],
-): Record<string, string> {
-  const stillQueued = new Set(queuedOutcomes.map((outcome) => outcome.matchId));
-  const nextErrors: Record<string, string> = {};
-  for (const event of events) {
-    if (event.type !== 'post_battle_apply_failed') continue;
-    const data = event.data as { matchId?: unknown; error?: unknown };
-    if (typeof data.matchId === 'string' && typeof data.error === 'string') {
-      nextErrors[data.matchId] = data.error;
-    }
-  }
-  for (const [matchId, message] of Object.entries(previousErrors)) {
-    if (stillQueued.has(matchId) && !(matchId in nextErrors)) {
-      nextErrors[matchId] = message;
-    }
-  }
-  return nextErrors;
-}
-
-function collectAppliedOutcomesForAudit(
-  queuedBeforeDay: readonly ICombatOutcome[],
-  recentlyApplied: readonly ICombatOutcome[],
-  events: readonly { readonly type: string; readonly data?: unknown }[],
-): readonly ICombatOutcome[] {
-  const appliedIds: string[] = [];
-  for (const event of events) {
-    if (event.type !== 'post_battle_applied') continue;
-    const matchId = (event.data as { matchId?: unknown } | undefined)?.matchId;
-    if (typeof matchId === 'string') {
-      appliedIds.push(matchId);
-    }
-  }
-
-  if (appliedIds.length === 0) {
-    return [];
-  }
-
-  const byMatchId = new Map<string, ICombatOutcome>();
-  for (const outcome of [...queuedBeforeDay, ...recentlyApplied]) {
-    byMatchId.set(outcome.matchId, outcome);
-  }
-
-  return appliedIds
-    .map((matchId) => byMatchId.get(matchId))
-    .filter((outcome): outcome is ICombatOutcome => Boolean(outcome));
-}
 
 function syncReportMissions(get: CampaignGet, campaign: ICampaign): void {
   const missionsStore = get().missionsStore;
@@ -123,92 +50,6 @@ function syncReportMissions(get: CampaignGet, campaign: ICampaign): void {
   const missionState = missionsStore.getState();
   Array.from(campaign.missions.values()).forEach((mission) => {
     missionState.addMission(mission);
-  });
-}
-
-function emitDailyActivityEntries(
-  get: CampaignGet,
-  report: DayReport,
-  postPipeline: { readonly dayNumber?: number },
-  events: readonly IDayEvent[],
-): void {
-  const dayNumber = postPipeline.dayNumber ?? campaignDayFor(report.campaign);
-  const dayId =
-    postPipeline.dayNumber?.toString() ??
-    report.date.toISOString().slice(0, 10);
-  const campaignId = report.campaign.id;
-  const append: CampaignStore['appendActivityLogEntry'] = (entry) =>
-    get().appendActivityLogEntry({
-      ...entry,
-      campaignId,
-      campaignDate: report.date.toISOString().slice(0, 10),
-    });
-  const isoNow = new Date().toISOString();
-  for (const heal of report.healedPersonnel) {
-    append({
-      id: `act-medical-${heal.personId}-${dayId}`,
-      category: 'medical',
-      timestamp: isoNow,
-      campaignDay: dayNumber,
-      message: `${heal.personName} recovered`,
-      payload: {
-        pilotId: heal.personId,
-        pilotName: heal.personName,
-        event: 'recovered',
-      },
-    });
-  }
-  for (const exp of report.expiredContracts) {
-    append({
-      id: `act-finances-contract-expiry-${exp.contractId}-${dayId}`,
-      category: 'finances',
-      timestamp: isoNow,
-      campaignDay: dayNumber,
-      message: `Contract "${exp.contractName}" expired`,
-      payload: {
-        event: 'contract-expiry',
-        amount: 0,
-        currency: 'C-bills',
-        memo: exp.contractName,
-      },
-    });
-  }
-  appendContractPaymentActivityEntries(append, report.campaign, events, {
-    campaignDay: dayNumber,
-    dayId,
-    timestamp: isoNow,
-  });
-  emitDailyCostEntry(append, report, dayNumber, dayId, isoNow);
-  appendDayEventActivityEntries(
-    append,
-    events,
-    { campaignId, campaignDay: dayNumber, dayId, timestamp: isoNow },
-    useCampaignRosterStore.getState().units,
-  );
-}
-
-function emitDailyCostEntry(
-  append: CampaignStore['appendActivityLogEntry'],
-  report: DayReport,
-  dayNumber: number,
-  dayId: string,
-  timestamp: string,
-): void {
-  const totalAmount = report.costs.total?.amount ?? 0;
-  if (totalAmount === 0) {
-    return;
-  }
-  append({
-    id: `act-finances-daily-costs-${dayId}`,
-    category: 'finances',
-    timestamp,
-    campaignDay: dayNumber,
-    message: `Daily costs: ${totalAmount.toLocaleString()} C-bills`,
-    payload: {
-      event: 'daily-costs',
-      amount: -totalAmount,
-      currency: 'C-bills',
-    },
   });
 }
 
@@ -244,21 +85,6 @@ export type DayNotSavedReporter = (
   restoreFailure: string | null,
 ) => void;
 
-/** The days one commit advances: a single day, or a whole journey. */
-export interface ICampaignAdvance {
-  readonly days: number;
-  /** What a toast calls it when it is not saved. */
-  readonly name: string;
-  /** Where the company goes when the days are a journey. */
-  readonly travelToSystemId?: string;
-  /** Applied to the campaign before its first day (a travel fee). */
-  readonly depart?: (campaign: ICampaign) => ICampaign;
-  /** Runs once the days are in the stores, before the save. */
-  readonly arrive?: (days: readonly IComputedDay[]) => void;
-}
-
-export const ONE_DAY: ICampaignAdvance = { days: 1, name: 'day advance' };
-
 /** What the day wrote to the stores, ready to be committed or rolled back. */
 export interface IAppliedDay {
   readonly committedReport: DayReport;
@@ -269,22 +95,6 @@ export interface IAppliedDay {
    * day stands (persistDayAwardGrants), never from inside the pipeline.
    */
   readonly events: readonly IDayEvent[];
-}
-
-/** A day the pipeline ran, not yet written to the campaign store. */
-export interface IComputedDay {
-  /** The battle queue the day started from. */
-  readonly queuedOutcomes: readonly ICombatOutcome[];
-  readonly report: DayReport;
-  /** The day's campaign, with its battle audit entry. */
-  readonly campaign: ICampaign;
-  readonly events: readonly IDayEvent[];
-  readonly pendingBattleOutcomes: ICombatOutcome[];
-  readonly processedBattleIds: string[];
-  readonly outcomeApplyErrors: Record<string, string>;
-  /** Outcome-apply errors that are new this day; toasted once it is saved. */
-  readonly outcomeErrorToasts: readonly string[];
-  readonly dayNumber?: number;
 }
 
 /**
@@ -372,111 +182,6 @@ export function commitDay(
     : settle(saveResult);
 }
 
-/** What a day starts from: the state the day before it left. */
-type IDayStart = Pick<
-  IComputedDay,
-  | 'campaign'
-  | 'pendingBattleOutcomes'
-  | 'processedBattleIds'
-  | 'outcomeApplyErrors'
->;
-
-/**
- * Run the days of `advance` in turn, each from what the day before it left,
- * starting from the departed `campaign` and the store's battle queue. Writes
- * nothing to the campaign store. Throws when a day processor threw.
- */
-export function computeDays(
-  get: CampaignGet,
-  campaign: ICampaign,
-  snapshot: IDayAdvanceSnapshot,
-  advance: ICampaignAdvance,
-): readonly IComputedDay[] {
-  registerBuiltinProcessors(campaignDayStores);
-  const { pendingBattleOutcomes, processedBattleIds, outcomeApplyErrors } =
-    get();
-  let start: IDayStart = {
-    campaign: advance.depart?.(campaign) ?? campaign,
-    pendingBattleOutcomes,
-    processedBattleIds,
-    outcomeApplyErrors,
-  };
-  const days: IComputedDay[] = [];
-  for (let index = 0; index < advance.days; index += 1) {
-    const day = computeDay(start, snapshot);
-    days.push(day);
-    start = day;
-  }
-  return days;
-}
-
-/**
- * Run the day pipeline once from `start`. The processors' own roster and
- * vault writes are noted on `snapshot` so a rollback takes them back.
- */
-function computeDay(
-  start: IDayStart,
-  snapshot: IDayAdvanceSnapshot,
-): IComputedDay {
-  const { campaign, pendingBattleOutcomes, processedBattleIds } = start;
-  const campaignWithOutcomes = withBattleQueueAttached(
-    campaign,
-    pendingBattleOutcomes,
-    processedBattleIds,
-  );
-  const beforeRosterPilots = snapshotRosterPilots();
-  const pipelineResult = getDayPipeline().processDay(campaignWithOutcomes);
-  if (pipelineResult.failure) {
-    // The processors that ran before the failure may have written the roster
-    // or the vault; note it so the rollback takes those writes back.
-    recordPipelineWrites(snapshot, new Map());
-    throw new Error(describeDayProcessorFailure(pipelineResult.failure));
-  }
-  const report = convertToLegacyDayReport(pipelineResult);
-  recordPipelineWrites(snapshot, report.campaign.missions);
-  const postPipeline = report.campaign as ICampaign & {
-    readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
-    readonly processedBattleIds?: readonly string[];
-    readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
-    readonly dayNumber?: number;
-  };
-  const auditEntry = buildDailyBattleAuditEntry({
-    before: campaignWithOutcomes as ICampaignWithBattleState,
-    after: report.campaign as ICampaignWithBattleState,
-    beforeRoster: beforeRosterPilots,
-    afterRoster: snapshotRosterPilots(),
-    appliedOutcomes: collectAppliedOutcomesForAudit(
-      campaignWithOutcomes.pendingBattleOutcomes ?? [],
-      postPipeline.recentlyAppliedOutcomes ?? [],
-      pipelineResult.events,
-    ),
-    events: pipelineResult.events,
-    date: pipelineResult.date,
-  });
-  const pendingOutcomes = [...(postPipeline.pendingBattleOutcomes ?? [])];
-  const previousErrors = start.outcomeApplyErrors;
-  const outcomeApplyErrors = collectOutcomeErrors(
-    pipelineResult.events,
-    previousErrors,
-    pendingOutcomes,
-  );
-  return {
-    queuedOutcomes: pendingBattleOutcomes,
-    report,
-    campaign: appendDailyBattleAuditEntry(report.campaign, auditEntry),
-    events: pipelineResult.events,
-    pendingBattleOutcomes: pendingOutcomes,
-    processedBattleIds: [
-      ...(postPipeline.processedBattleIds ?? processedBattleIds),
-    ],
-    outcomeApplyErrors,
-    outcomeErrorToasts: Object.entries(outcomeApplyErrors)
-      .filter(([matchId, error]) => error !== previousErrors[matchId])
-      .map(([matchId, error]) => `Battle ${matchId}: ${error}`),
-    dayNumber: postPipeline.dayNumber,
-  };
-}
-
 /**
  * Move each unit whose refit finished on any of the advance's days to its new
  * design in the live roster, noted on `snapshot` so a rollback takes it back.
@@ -550,11 +255,6 @@ export function installDays(
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
     events: days.flatMap((each) => each.events),
   };
-}
-
-export function campaignDayFor(campaign: ICampaign): number {
-  const startDate = campaign.campaignStartDate ?? campaign.currentDate;
-  return campaignDaysBetween(startDate, campaign.currentDate);
 }
 
 export function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {

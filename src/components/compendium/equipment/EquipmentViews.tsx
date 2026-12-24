@@ -17,6 +17,7 @@ export interface EquipmentEntry {
   name: string;
   category?: EquipmentCategory;
   techBase?: TechBase;
+  sharedTechBase?: true;
   rulesLevel?: RulesLevel;
   weight?: number;
   criticalSlots?: number;
@@ -50,7 +51,12 @@ export function EquipmentGridView({
                 <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
                   {eq.name}
                 </h3>
-                {eq.techBase && <TechBaseBadge techBase={eq.techBase} />}
+                {eq.techBase && (
+                  <TechBaseBadge
+                    techBase={eq.techBase}
+                    sharedTechBase={eq.sharedTechBase}
+                  />
+                )}
               </div>
 
               {/* Stats row - compact inline */}
@@ -181,7 +187,12 @@ export function EquipmentListView({
                     {colors.label}
                   </Badge>
                 )}
-                {eq.techBase && <TechBaseBadge techBase={eq.techBase} />}
+                {eq.techBase && (
+                  <TechBaseBadge
+                    techBase={eq.techBase}
+                    sharedTechBase={eq.sharedTechBase}
+                  />
+                )}
               </div>
 
               {/* Arrow */}
@@ -276,7 +287,12 @@ export function EquipmentTableView({
                     )}
                   </td>
                   <td className="px-3 py-2 text-center">
-                    {eq.techBase && <TechBaseBadge techBase={eq.techBase} />}
+                    {eq.techBase && (
+                      <TechBaseBadge
+                        techBase={eq.techBase}
+                        sharedTechBase={eq.sharedTechBase}
+                      />
+                    )}
                   </td>
                   <td className="text-text-theme-primary/80 px-3 py-2 text-right font-mono">
                     {eq.weight !== undefined ? `${eq.weight}` : '-'}

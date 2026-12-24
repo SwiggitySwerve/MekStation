@@ -214,6 +214,41 @@ describe('campaign unit max-state population', () => {
     });
   });
 
+  it.each(['unsaved', 'stored'] as const)(
+    'fills the new price of a unit an older %s save has limits for',
+    async (kind) => {
+      canonicalMock.__setUnit(atlas.id, atlas);
+      if (kind === 'stored')
+        jest.mocked(fetchAssignedDesign).mockResolvedValue({
+          kind: 'bound',
+          unitSource: 'canonical',
+          design: atlas as unknown as IFullUnit,
+          digest: 'digest-1',
+        });
+      const unit = projection({ unitRef: atlas.id });
+      const persisted = kind === 'stored' ? 'campaign-1' : undefined;
+      const fresh = await prepareCampaignUnitMaxStates(
+        [unit],
+        undefined,
+        persisted,
+      );
+      const { newPrice, ...older } = fresh!['unit-1'];
+      expect(newPrice?.cBills).toBeGreaterThan(1_000_000);
+
+      const loaded = await prepareCampaignUnitMaxStates(
+        [unit],
+        { 'unit-1': older },
+        persisted,
+      );
+
+      expect(loaded!['unit-1']).toEqual({ ...older, newPrice });
+      // Nothing left to fill, so a second load writes nothing.
+      expect(
+        await prepareCampaignUnitMaxStates([unit], loaded, persisted),
+      ).toBe(loaded);
+    },
+  );
+
   it('resolves custom roster maxima through the custom unit source', async () => {
     jest
       .mocked(customUnitApiService.getById)

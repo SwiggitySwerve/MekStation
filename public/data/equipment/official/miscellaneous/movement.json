@@ -40,7 +40,7 @@
       "id": "supercharger",
       "name": "Supercharger",
       "category": "Movement Enhancement",
-      "techBase": "INNER_SPHERE",
+      "techBase": "BOTH",
       "rulesLevel": "ADVANCED",
       "weight": 0,
       "criticalSlots": 1,

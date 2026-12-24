@@ -20,7 +20,6 @@ import {
   createVehicleCombatState,
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
-  gridFromParsedBoard,
   makeComponentDamage,
   makeUnitAtOrigin,
   setHex,

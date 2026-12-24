@@ -21,6 +21,7 @@ import {
   type IInfantryBlkResult,
   type IProtoMechBlkResult,
 } from '../../types/formats/BlkFormat';
+import { UnitType } from '../../types/unit/BattleMechInterfaces';
 import {
   createSingleton,
   type SingletonFactory,
@@ -38,8 +39,16 @@ import {
   parseBlkWeaponQuirks,
   readBlkIntBlock,
   resolveAerospaceStructuralIntegrity,
+  unknownBlkEquipmentBlockWarnings,
 } from './BlkParserService.helpers';
 import { resolveBlkVehicleArmor } from './blkVehicleArmorLayout';
+
+/** The unit types whose unread equipment blocks the parser reports. */
+const VEHICLE_TYPES: ReadonlySet<UnitType> = new Set([
+  UnitType.VEHICLE,
+  UnitType.VTOL,
+  UnitType.SUPPORT_VEHICLE,
+]);
 
 /**
  * BLK Parser Service
@@ -122,6 +131,8 @@ export class BlkParserService {
 
       // Parse equipment blocks
       const equipmentByLocation = parseBlkEquipmentBlocks(rawTags);
+      if (VEHICLE_TYPES.has(mappedUnitType))
+        warnings.push(...unknownBlkEquipmentBlockWarnings(rawTags));
 
       // Build document
       const document: IBlkDocument = {

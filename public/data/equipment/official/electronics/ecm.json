@@ -110,7 +110,7 @@
       "id": "thbangelecmsuite",
       "name": "THB Angel ECM Suite",
       "category": "ECM",
-      "techBase": "INNER_SPHERE",
+      "techBase": "BOTH",
       "rulesLevel": "UNOFFICIAL",
       "weight": 1.5,
       "criticalSlots": 2,

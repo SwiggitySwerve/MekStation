@@ -44,7 +44,7 @@ const OWNER = new Set(
 
 /**
  * Builders outside the owner, by kind (Root, §197 follow-up):
- * - test-or-fixture: permanent; fixtures, stories and harness pages.
+ * - test-or-fixture: permanent; fixtures and harness pages.
  * - production-follow-up: owed fixes; this set may only shrink (see the
  *   PRODUCTION_FOLLOW_UPS check below).
  *
@@ -69,13 +69,6 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
     reason: 'demo fixture: a hand-built state over a three-event log',
     shapes: [
       '{id:gameId,createdAt:now,updatedAt:now,config,units:[playerUnit,opponentUnit],events,currentState:gameState,}',
-    ],
-  },
-  'src/components/gameplay/CombatPlanningPanel.stories.tsx#createSession': {
-    kind: 'test-or-fixture',
-    reason: 'Storybook fixture: a hand-built state with an empty log',
-    shapes: [
-      "{id:'storybook-combat-session',createdAt:'2026-04-29T03:00:00.000Z',updatedAt:'2026-04-29T03:14:00.000Z',config:{mapRadius:5,turnLimit:12,victoryConditions:['destroy_opponent'],optionalRules:[],},units,events:[],currentState:{gameId:'storybook-combat-session',status:GameStatus.Active,turn:2,phase,activationIndex:0,initiativeWinner:GameSide.Player,firstMover:GameSide.Opponent,units:{atlas:createUnitState('atlas',GameSide.Player,{q:0,r:0},LockState.Planning,),hunchback:createUnitState('hunchback',GameSide.Opponent,phase===GamePhase.PhysicalAttack?{q:0,r:-1}:{q:3,r:-1},LockState.Pending,),},turnEvents:[],},}",
     ],
   },
   'src/pages/e2e/intel-tier-projection.tsx#buildSyntheticSession': {

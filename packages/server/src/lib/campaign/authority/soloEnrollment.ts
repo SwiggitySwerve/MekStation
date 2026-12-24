@@ -23,6 +23,7 @@ import {
 import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
@@ -113,13 +114,13 @@ function enrollDesign(
       (!snapshot || customCombatSnapshotFamily(snapshot) !== 'battlemechs')
     )
       throw unavailable();
-    maxState = unitMaxStateFromAdapted(
-      unit.id,
-      adapted,
-      unitSource === 'custom'
-        ? { designRevision: { unitRef, version: sourceVersion } }
-        : {},
-    );
+    const newPrice = unitNewPrice(design);
+    maxState = unitMaxStateFromAdapted(unit.id, adapted, {
+      ...(unitSource === 'custom' && {
+        designRevision: { unitRef, version: sourceVersion },
+      }),
+      ...(newPrice && { newPrice }),
+    });
   } catch (error) {
     if (error instanceof SoloEnrollmentError) throw error;
     throw unavailable();

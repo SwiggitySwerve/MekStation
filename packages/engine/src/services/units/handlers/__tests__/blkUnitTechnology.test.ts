@@ -694,7 +694,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
       }
     });
 
-    it('preserves sourceTechnology alongside failedEquipment and across importBLKDefinition without changing import policy', async () => {
+    it('preserves sourceTechnology alongside failedEquipment and across importBLKDefinition', async () => {
       const baseTank = fixtureSource(
         'Ranger Armored Fighting Vehicle VV22.blk',
       );
@@ -724,7 +724,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
       if (importedLevel5.success) {
         const def = importedLevel5.data.definition as Record<string, unknown>;
         expect(def.techBase).toBe('INNER_SPHERE');
-        expect(def.rulesLevel).toBe('STANDARD');
+        expect(def.rulesLevel).toBe('UNOFFICIAL');
         expect(def).not.toHaveProperty('techBaseMode');
         expect(def).not.toHaveProperty('isMixedTech');
         const handlerUnit = (def.blkSource as { handlerUnit: typeof unit })

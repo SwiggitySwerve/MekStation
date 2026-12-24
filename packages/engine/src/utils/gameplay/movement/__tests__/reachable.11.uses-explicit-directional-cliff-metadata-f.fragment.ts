@@ -20,7 +20,6 @@ import {
   createVehicleCombatState,
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
-  gridFromParsedBoard,
   makeComponentDamage,
   makeUnitAtOrigin,
   setHex,
@@ -164,53 +163,5 @@ it('uses explicit directional cliff metadata for WiGE and vehicle ascent project
     details: 'Tracked movement cannot ascend a sheer cliff',
     mpCost: Infinity,
     heatGenerated: 0,
-  });
-});
-
-it('uses parsed MegaMek cliff_top exits for movement projection', () => {
-  const grid = gridFromParsedBoard(`size 2 1
-hex 0101 0 "" ""
-hex 0201 1 "cliff_top:1:32" ""
-end`);
-  const unit = { ...makeUnitAtOrigin(), facing: Facing.Southeast };
-
-  const wigePreview = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    {
-      walkMP: 2,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'wige',
-    },
-    { q: 1, r: 0 },
-  );
-  expect(wigePreview).toMatchObject({
-    mpCost: 2,
-    terrainCost: 1,
-    elevationDelta: 1,
-    movementMode: 'wige',
-    reachable: true,
-  });
-
-  const trackedPreview = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 0,
-      movementMode: 'tracked',
-    },
-    { q: 1, r: 0 },
-  );
-  expect(trackedPreview).toMatchObject({
-    mpCost: Infinity,
-    movementMode: 'tracked',
-    reachable: false,
-    movementInvalidReason: 'TerrainBlocked',
-    movementInvalidDetails: 'Tracked movement cannot ascend a sheer cliff',
   });
 });

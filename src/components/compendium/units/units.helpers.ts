@@ -5,6 +5,7 @@ import {
 } from '@/types/enums/RulesLevel';
 import { IUnitEntry } from '@/types/pages';
 import { compareBattleValues } from '@/utils/battleValueList';
+import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { FilterState } from './UnitsFilters';
 
@@ -48,7 +49,8 @@ export function unitMatchesSelectFilters(
   unit: IUnitEntry,
   filters: FilterState,
 ): boolean {
-  if (filters.techBase && unit.techBase !== filters.techBase) return false;
+  if (filters.techBase && unitTechLabel(unit) !== filters.techBase)
+    return false;
   if (filters.weightClass && unit.weightClass !== filters.weightClass) {
     return false;
   }
@@ -61,7 +63,7 @@ const SORT_ACCESSORS: Record<Exclude<SortColumn, 'bv'>, SortAccessor> = {
   tonnage: (unit) => unit.tonnage,
   year: (unit) => unit.year ?? 9999,
   weightClass: (unit) => WEIGHT_CLASS_ORDER[unit.weightClass] ?? 99,
-  techBase: (unit) => unit.techBase,
+  techBase: unitTechLabel,
   unitType: (unit) => unit.unitType,
   rulesLevel: rulesLevelSortValue,
 };

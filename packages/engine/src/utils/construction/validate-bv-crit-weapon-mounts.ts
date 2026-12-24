@@ -61,6 +61,12 @@ interface IMarkerContext {
   readonly clanDetected?: boolean;
 }
 
+/** Whether the Clans have their own record of a weapon both sides may use: the
+ * SRM 6 has one (`clan-srm-6`), a prototype rocket launcher has none. */
+function hasClanRecord(id: string): boolean {
+  return getEquipmentEntry(`clan-${id}`)?.id === `clan-${id}`;
+}
+
 /** Split mounts match by family. Facing markers also need the resolved side
  * on mixed designs (MtfFile.java:1014-1021,1052,1132-1134 at 48fcb2f64). */
 export function criticalWeaponIdentity(
@@ -105,7 +111,7 @@ export function criticalWeaponIdentity(
     marker?.techBase === 'MIXED' &&
     (entry?.techBase === 'CLAN' ||
       (marker.clanDetected &&
-        entry?.techBase !== 'BOTH' &&
+        !(entry?.techBase === 'BOTH' && !hasClanRecord(entry.id)) &&
         !isRegistryEquipment(id)));
   return {
     key: clanMarker ? `clan:${family}` : family,

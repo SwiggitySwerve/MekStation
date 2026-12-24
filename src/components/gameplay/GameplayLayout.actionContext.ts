@@ -16,6 +16,9 @@ import {
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';
+import type { ICommandRegistryContext } from './TacticalActionDock/useCommandRegistry';
+
+import { smallUnitKind } from './SmallUnitStatus';
 
 interface BuildTacticalActionContextParams {
   readonly selectedUnitId: string | null;
@@ -51,7 +54,8 @@ export function buildTacticalActionContext({
   selectedStandUpImpossibleReason,
   optionalRules,
   selectedMovementCapability,
-}: BuildTacticalActionContextParams): ITacticalCommandContext {
+}: BuildTacticalActionContextParams): ICommandRegistryContext {
+  const smallKind = smallUnitKind(selectedUnit ?? undefined);
   return {
     // Keep inspection selection, but offer unit commands only to live actors.
     activeUnitId: isPhaseActivationEligible(selectedUnit ?? undefined, phase)
@@ -95,6 +99,7 @@ export function buildTacticalActionContext({
     activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,
     activeUnitTerrain: selectedUnitMapHex?.terrain,
     activeUnitElevation: selectedUnitMapHex?.elevation,
+    ...(smallKind ? { activeUnitSmallKind: smallKind } : {}),
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,

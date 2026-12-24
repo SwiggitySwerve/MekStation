@@ -162,6 +162,15 @@ export const PhysicalWeaponContract = z
       .gte(1000)
       .lte(9999)
       .describe('Year the weapon was introduced'),
+    clanIntroductionYear: z
+      .number()
+      .int()
+      .gte(1000)
+      .lte(9999)
+      .describe(
+        'Year the Clans introduced a shared item, when it is earlier than introductionYear',
+      )
+      .optional(),
     costFormula: z.string().describe('Cost calculation formula').optional(),
     special: z
       .array(z.string())

@@ -63,6 +63,7 @@ describe('canonical index unitType', () => {
       variant: 'AS7-D',
       tonnage: 100,
       techBase: TechBase.INNER_SPHERE,
+      isMixedTech: true,
       era: Era.STAR_LEAGUE,
       weightClass: WeightClass.ASSAULT,
       unitType: UnitType.BATTLEMECH,

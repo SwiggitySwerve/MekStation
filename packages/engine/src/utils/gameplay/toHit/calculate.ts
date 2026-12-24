@@ -13,6 +13,7 @@ import {
 import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 
 import { computerAimModifiers } from '../aimedShots';
+import { squadConcealmentModifiers } from '../battlearmor/stealth';
 import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
 import { sameHexInfantryModifiers } from '../infantry/ranged';
@@ -294,6 +295,16 @@ function collectHeatAndTargetDefenseModifiers({
       infantryKind(attacker) === 'platoon',
     ),
   );
+  if (target.squadConcealment) {
+    modifiers.push(
+      ...squadConcealmentModifiers(
+        target.squadConcealment,
+        target.hexesMoved,
+        rangeBracket,
+        infantryKind(attacker) === 'platoon',
+      ),
+    );
+  }
 
   const coverDefense = resolveTargetCoverDefenseModifiers({
     rules,

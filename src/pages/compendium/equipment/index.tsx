@@ -31,6 +31,7 @@ import { SvgIcon } from '@/components/ui/SvgIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
+import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 
 interface FilterState {
   search: string;
@@ -61,7 +62,15 @@ function filterEquipment(
       return false;
     }
     if (filters.category && eq.category !== filters.category) return false;
-    if (filters.techBase && eq.techBase !== filters.techBase) return false;
+    if (
+      filters.techBase &&
+      !(
+        eq.techBase &&
+        isOfTechBase({ ...eq, techBase: eq.techBase }, filters.techBase)
+      )
+    ) {
+      return false;
+    }
     if (filters.rulesLevel && eq.rulesLevel !== filters.rulesLevel) {
       return false;
     }

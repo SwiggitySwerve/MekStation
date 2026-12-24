@@ -230,10 +230,12 @@ export function useOutcomeApplyErrors(): Readonly<Record<string, string>> {
  * before it is sent always matches, so the comparison it feeds would
  * prove nothing. The window between hydration and launch is exactly
  * where another client can advance the campaign, and catching that is
- * the point.
+ * the point. A resync loads the server's campaign, which is a new hydration:
+ * a higher `resyncs` reads the head again.
  */
 export function useCampaignLaunchHead(
   campaignId: string | undefined,
+  resyncs = 0,
 ): CampaignLaunchHeadRead | null {
   const [launchHead, setLaunchHead] = useState<CampaignLaunchHeadRead | null>(
     null,
@@ -247,6 +249,6 @@ export function useCampaignLaunchHead(
     return () => {
       cancelled = true;
     };
-  }, [campaignId]);
+  }, [campaignId, resyncs]);
   return launchHead;
 }

@@ -181,10 +181,13 @@ it.each([...groups])(
       expect(semantic(loaded.familyState.state)).toEqual(
         semantic({
           ...edited,
-          sourcePublication:
-            getEraForYear(edited.year) === Era.DARK_AGE
-              ? undefined
-              : { year: edited.year, era: Era.DARK_AGE },
+          sourcePublication: {
+            role: edited.sourcePublication?.role,
+            source: edited.sourcePublication?.source,
+            ...(getEraForYear(edited.year) === Era.DARK_AGE
+              ? {}
+              : { year: edited.year, era: Era.DARK_AGE }),
+          },
         }),
       );
       if (edited.equipment.length > 1)

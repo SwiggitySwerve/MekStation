@@ -4,11 +4,6 @@
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
  */
 
-// CRITICAL: Unmock these modules to ensure we test the real implementation
-// ParityValidationService.test.ts mocks MTFExportService, so we must explicitly unmock it here
-jest.unmock('@/services/conversion/MTFExportService');
-jest.unmock('@/services/conversion/MTFParserService');
-
 import {
   MTFExportService,
   getMTFExportService,
@@ -100,7 +95,7 @@ describe('MTFExportService', () => {
       });
       const result = service.export(unit);
 
-      expect(result.content).toContain('heat sinks:15 Double');
+      expect(result.content).toContain('heat sinks:15 IS Double');
     });
 
     it('should format DOUBLE_IS heat sinks', () => {
@@ -109,7 +104,7 @@ describe('MTFExportService', () => {
       });
       const result = service.export(unit);
 
-      expect(result.content).toContain('heat sinks:15 Double');
+      expect(result.content).toContain('heat sinks:15 IS Double');
     });
 
     it('should format DOUBLE_CLAN heat sinks', () => {
@@ -118,7 +113,7 @@ describe('MTFExportService', () => {
       });
       const result = service.export(unit);
 
-      expect(result.content).toContain('heat sinks:20 Double');
+      expect(result.content).toContain('heat sinks:20 Clan Double');
     });
 
     it('should default unknown heat sink types to Single', () => {

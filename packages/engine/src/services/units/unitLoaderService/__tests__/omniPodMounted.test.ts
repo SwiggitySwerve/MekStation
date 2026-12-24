@@ -145,7 +145,7 @@ it('uses the last Java-visited slot for a split weapon rather than any pod token
 });
 
 it.each([undefined, false])(
-  "retains today's non-Omni loading behavior for isOmni=%s",
+  'reads pods from the slots only when the file does not rule them out: isOmni=%s',
   (isOmni) => {
     const equipment = [
       { id: 'medium-laser', location: 'LEFT_ARM' },
@@ -174,7 +174,7 @@ it.each([undefined, false])(
         isOmniPodMounted,
       })),
     ).toEqual([
-      { equipmentId: 'medium-laser', isOmniPodMounted: false },
+      { equipmentId: 'medium-laser', isOmniPodMounted: isOmni === undefined },
       { equipmentId: 'mace', isOmniPodMounted: true },
     ]);
   },

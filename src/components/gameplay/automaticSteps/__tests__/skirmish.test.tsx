@@ -192,6 +192,9 @@ it('stops for a new injury and lists every event it passed', () => {
   expect(list).toHaveTextContent(/Turn \d+ · /);
   // Waiting really waits: nothing moves until the player goes on.
   expect(battle.getSession().events).toHaveLength(events);
+  // A unit may stand under the reasons, so they can be put away too.
+  act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
+  expect(strip()).toBeNull();
 });
 
 it('leaves every step to the player once switched off', () => {

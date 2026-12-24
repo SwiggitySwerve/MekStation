@@ -34,6 +34,8 @@ export function GameplayEventLogSlot({
   actorLookup,
   weaponLookup,
   floating,
+  locatedUnitIds,
+  onCenterUnit,
 }: {
   readonly floating: boolean;
   readonly visibleEvents: readonly IGameEvent[];
@@ -41,7 +43,15 @@ export function GameplayEventLogSlot({
   readonly onCollapsedChange?: (collapsed: boolean) => void;
   readonly actorLookup: Record<string, string>;
   readonly weaponLookup: Record<string, string>;
+  readonly locatedUnitIds: ReadonlySet<string>;
+  readonly onCenterUnit: (unitId: string) => void;
 }): React.ReactElement {
+  const centerRow = React.useCallback(
+    (_eventId: string, unitId?: string) => {
+      if (unitId) onCenterUnit(unitId);
+    },
+    [onCenterUnit],
+  );
   return (
     <ShellSlot id="feed" ownerId="EventLogDisplay">
       <EventLogDisplay
@@ -52,6 +62,8 @@ export function GameplayEventLogSlot({
         maxHeight={floating ? 240 : 150}
         actorLookup={actorLookup}
         weaponLookup={weaponLookup}
+        locatedUnitIds={locatedUnitIds}
+        onRowFocus={centerRow}
       />
     </ShellSlot>
   );

@@ -57,3 +57,18 @@ describe('custom-unit list rules-level filter', () => {
     ).toHaveLength(0);
   });
 });
+
+describe('custom-unit list technology filter', () => {
+  const mixed: UnitEntry = { ...entry('m', 'STANDARD'), isMixedTech: true };
+
+  it('lists a mixed design under Mixed and not under Inner Sphere', () => {
+    const ids = (techBase: 'Mixed' | TechBase) =>
+      filterUnits([...units, mixed], {
+        ...base,
+        rulesLevel: '',
+        techBase,
+      }).map((unit) => unit.id);
+    expect(ids('Mixed')).toEqual(['m']);
+    expect(ids(TechBase.INNER_SPHERE)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+});

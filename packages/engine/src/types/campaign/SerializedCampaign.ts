@@ -51,6 +51,7 @@ import type {
   ICapturedPerson,
   ICapturedRansomOffer,
   IPrisoner,
+  IPrisonerCustody,
   IPrisonerRansomOffer,
 } from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
@@ -175,10 +176,8 @@ export interface SerializedCampaignRosterState {
  * `[key, value]` pairs and every `Date` field replaced by an ISO 8601
  * string. This is the JSON-safe campaign body wrapped by the envelope.
  *
- * Per design D2/D3: when `ICampaign` gains a new `Map` or `Date` field,
- * this interface AND the `CAMPAIGN_MAP_FIELDS` / `CAMPAIGN_DATE_FIELDS`
- * constants must be updated together — a type-level test fails the build
- * on drift.
+ * A campaign key missing from this interface fails the typecheck in
+ * `serverFieldMirror.test.ts`.
  */
 export interface SerializedCampaignBody {
   /** Server-owned. Whole-envelope writes cannot supply a selection. */
@@ -273,6 +272,7 @@ export interface SerializedCampaignBody {
   /** Prisoners of war and the ransom offer open on them (`ICampaign`). */
   readonly prisoners?: readonly IPrisoner[];
   readonly prisonerRansomOffer?: IPrisonerRansomOffer;
+  readonly prisonerCustody?: IPrisonerCustody;
   /** Our own people in enemy hands and the enemy's price (`ICampaign`). */
   readonly capturedPeople?: readonly ICapturedPerson[];
   readonly capturedRansomOffer?: ICapturedRansomOffer;

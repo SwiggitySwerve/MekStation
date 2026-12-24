@@ -23,6 +23,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
+import { getVehicleMountFlags } from '@/utils/construction/vehicle/equipmentMounts';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
 import { blkEngineName } from './blkEngineIdentity';
@@ -113,17 +114,23 @@ export function getSecondaryTurret(
 export function formatVehicleEquipmentLine(
   eq: IVehicleMountedEquipment,
 ): string {
+  // A decorator may be followed by more qualifiers (`(PT):SIZE:1.0`,
+  // `:OMNI:SIZE:1.0`), and a Rear block already faces its mounts rearward.
   let line = eq.name;
-  if (eq.isRearMounted && !/^\(R\)\s*/i.test(line)) {
+  if (
+    eq.isRearMounted &&
+    !getVehicleMountFlags(eq.location).isRearMounted &&
+    !/^\(R\)\s*/i.test(line)
+  ) {
     line = `(R) ${line}`;
   }
-  if (eq.isSponsonMounted && !/\(ST\)(?::OMNI)?$/i.test(line)) {
+  if (eq.isSponsonMounted && !/\(ST\)(?=:|$)/i.test(line)) {
     line = `${line}(ST)`;
   }
-  if (eq.isPintleTurretMounted && !/\(PT\)(?::OMNI)?$/i.test(line)) {
+  if (eq.isPintleTurretMounted && !/\(PT\)(?=:|$)/i.test(line)) {
     line = `${line}(PT)`;
   }
-  if (eq.isOmniPodMounted && !/:OMNI$/i.test(line)) {
+  if (eq.isOmniPodMounted && !/:OMNI(?=:|$)/i.test(line)) {
     line = `${line}:OMNI`;
   }
   return line;

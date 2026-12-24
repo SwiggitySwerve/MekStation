@@ -51,7 +51,7 @@ A family adds only its own parts. No gate, baseline-format or census change is n
    - Register it in `facts.mjs`: add it to `FAMILY_FACT_DEFS` and `FAMILY_REPORTED_DEFS`, and re-export its derivers.
      `facts.mjs` is wiring only and isn't fingerprinted, so registering a family rebaselines nobody else.
    - Document the facts in `BASELINE-SCHEMA.md` under "Families".
-   - **What rebaselines what.** Each family's gate checks two fingerprints, owned by `fingerprints.mjs` (`coreDeriverSha()`, `familyDeriverSha(family)`). That module imports only Node built-ins, so the hosted pre-dispatch check calls the same functions before `npm ci`:
+   - **What rebaselines what.** Each family's gate checks two fingerprints, owned by `fingerprints.mjs` (`coreDeriverSha()`, `familyDeriverSha(family)`). A test in `scripts/ci/parity-runtime-families.test.mjs` fails a PR that leaves a committed baseline on an old fingerprint:
      - `familyDeriverSha`, the git blob of `facts-<family>.mjs`. Editing it fails **that family's** gate closed
        (`FACTS_DERIVER_CHANGED`) until that family gets a header-only rebaseline.
      - `coreDeriverSha`, the git blob of `facts-core.mjs` (the fact kinds, the facts-row schema, the shared helpers).

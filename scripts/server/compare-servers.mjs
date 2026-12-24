@@ -401,7 +401,7 @@ async function main() {
 
   // The ETag's value differs, its effect must not.
   for (const server of [app, api]) {
-    const url = '/api/meta/unit_eras';
+    const url = '/api/database-version?main=1&matches=1';
     const { headers } = await send(server, { url });
     const again = await send(server, {
       url,

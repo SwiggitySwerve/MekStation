@@ -14,6 +14,7 @@ import type {
   IConventionalFighter,
   ISmallCraft,
 } from '@/types/unit/AerospaceInterfaces';
+import type { ICarriedQuirks } from '@/types/unit/CarriedQuirks';
 import type {
   IBattleArmor,
   IInfantry,
@@ -35,12 +36,14 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
 
 import type {
   ExportableBlkUnit,
   IBlkExportResult,
 } from './BlkExportServiceCore.types';
 
+import { blkQuirkBlocks } from './BlkExportCommon';
 import {
   exportVehicle,
   exportAerospace,
@@ -54,6 +57,18 @@ import {
 export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
+ * The quirks an exported unit has. An infantry, battle armor or ProtoMech editor
+ * holds its file's quirks in `librarySource`; the other units hold their own.
+ */
+function exportedQuirks(unit: ExportableBlkUnit): ICarriedQuirks {
+  if (!('librarySource' in unit)) return unit as ICarriedQuirks;
+  return mountedSourceQuirks(
+    unit.librarySource,
+    'fieldGuns' in unit ? unit.fieldGuns : unit.equipment,
+  );
+}
+
+/**
  * BLK Export Service
  */
 export class BlkExportService {
@@ -61,6 +76,20 @@ export class BlkExportService {
    * Export unit state or native parsed unit object to BLK format string
    */
   export(unit: ExportableBlkUnit): IBlkExportResult {
+    const result = this.exportFamily(unit);
+    if (result.content === undefined) return result;
+    const errors: string[] = [];
+    const blocks = blkQuirkBlocks(exportedQuirks(unit), errors);
+    if (errors.length > 0) return { success: false, errors };
+    if (blocks.length === 0) return result;
+    return {
+      ...result,
+      content: [result.content.trimEnd(), '', ...blocks].join('\n'),
+    };
+  }
+
+  /** The file written by the unit type's own exporter. */
+  private exportFamily(unit: ExportableBlkUnit): IBlkExportResult {
     const errors: string[] = [];
 
     try {

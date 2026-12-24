@@ -1,6 +1,7 @@
 import type {
   IAerospaceToken,
   IBattleArmorToken,
+  IDamageAppliedPayload,
   IGameUnit,
   IHexCoordinate,
   IInfantryToken,
@@ -18,6 +19,7 @@ import { mechWeightClass } from '@/lib/battle-session/unitStateToToken';
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { PLATOON_LOCATION } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import type { CanonicalMechLocationCode } from './useHexMapStateFromEvents.pips';
 
@@ -146,6 +148,15 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
   }
 
   return acc;
+}
+
+/** A platoon's structure is its surviving troopers, so a hit sets its count. */
+export function applyPlatoonCount(
+  acc: UnitAccumulator,
+  hit: IDamageAppliedPayload,
+): void {
+  if (hit.location !== PLATOON_LOCATION) return;
+  acc.perType = { ...acc.perType, infantryCount: hit.structureRemaining };
 }
 
 export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {

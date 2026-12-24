@@ -77,10 +77,9 @@ afterEach(() => {
 });
 
 async function approveTravel(): Promise<void> {
-  await userEvent.selectOptions(
-    screen.getByTestId('starmap-destination-select'),
-    'luthien',
-  );
+  const search = await screen.findByRole('combobox', { name: 'Destination' });
+  await userEvent.clear(search);
+  await userEvent.type(search, 'luthien{Enter}');
   await userEvent.click(screen.getByTestId('starmap-travel-btn'));
 }
 

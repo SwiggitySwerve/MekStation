@@ -60,12 +60,29 @@ export function validateCombatVehicleEquipment(
   ];
 }
 
-/** Support vehicles: body locations, item slots, then motive compatibility. */
+/** TestSupportVehicle.java:1318-1322: the mod, not the motion type, is refused. */
+function hydrofoilTonnageErrors({
+  tonnage,
+  equipment,
+}: VehicleSlotUnit): string[] {
+  return tonnage > 100 &&
+    equipment.some(({ equipmentId }) => /hydrofoil/i.test(equipmentId))
+    ? [
+        'The Hydrofoil Chassis Mod may not be used on naval support vehicles larger than 100 tons.',
+      ]
+    : [];
+}
+
+/**
+ * Support vehicles: body locations, hydrofoil limit, item slots, then motive
+ * compatibility.
+ */
 export function validateSupportVehicleEquipment(
   unit: VehicleSlotUnit & { readonly motionType: GroundMotionType },
 ): string[] {
   return [
     ...validateVehicleCaseLocations(unit.equipment),
+    ...hydrofoilTonnageErrors(unit),
     ...supportVehicleSlotErrors(unit),
     ...validateVehicleFireControlLocations(unit.equipment),
     ...vehicleMotiveErrors(unit.equipment, unit.motionType, true),

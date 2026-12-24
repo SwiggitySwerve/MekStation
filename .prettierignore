@@ -1,4 +1,4 @@
-# oxfmt reads .gitignore and .prettierignore by default (NOT .oxfmtignore).
+# oxfmt reads .gitignore and .prettierignore by default.
 # Keep project-specific format excludes here so they actually take effect.
 next-env.d.ts
 
@@ -9,7 +9,6 @@ next-env.d.ts
 # Build/config trees not covered by .gitignore
 .disabled/
 .github/
-.storybook/
 .worktrees/
 dist/
 public/record-sheets/
@@ -36,3 +35,6 @@ public/miniature-mounts/manifest.json
 
 # miniatures:hardpoints --check compares this generated table byte for byte.
 src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json
+
+# scripts/star-map writes one system on each line and --check compares the bytes.
+packages/play/src/lib/starmap/seed/star-map.json

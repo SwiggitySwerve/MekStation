@@ -714,6 +714,8 @@ export interface IUnitGameState {
   readonly apolloWeaponIds?: readonly string[];
   /** Damage, reach and ammunition of each weapon, working or not. */
   readonly weaponFirepowerById?: IGameUnit['weaponFirepowerById'];
+  /** How a platoon or a squad fires each weapon. */
+  readonly smallUnitWeaponsById?: IGameUnit['smallUnitWeaponsById'];
   readonly edgePointsRemaining?: number;
   /**
    * Pilot SPA ids available to attack/to-hit resolvers. Kept as catalog ids

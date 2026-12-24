@@ -88,9 +88,9 @@ export interface IPvPReplayManifestEntry extends IReplayManifestEntryBase {
 }
 
 /**
- * Campaign mission record. Reserved for future use — campaign mode does
- * not emit events yet. Manifest shape pre-defined so the future campaign
- * emitter plugs in without spec churn.
+ * Campaign mission record. Nothing writes this source: a campaign battle
+ * fought through an encounter is filed as an encounter entry that carries
+ * `campaign`.
  */
 export interface ICampaignReplayManifestEntry extends IReplayManifestEntryBase {
   readonly replaySource: ReplaySource.Campaign;
@@ -127,6 +127,15 @@ export interface IEncounterReplayManifestEntry extends IReplayManifestEntryBase 
    * (`"Generated lance (~5000 BV)"`).
    */
   readonly opponentSummary: string;
+  /**
+   * Present when this was a campaign battle; the library then lists it under
+   * Campaign. Taken from the opening the server verified before publishing.
+   * `missionId` is never written: the server keeps no verified mission link.
+   */
+  readonly campaign?: {
+    readonly campaignId: string;
+    readonly missionId?: string;
+  };
 }
 
 /**

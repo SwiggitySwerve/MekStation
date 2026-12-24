@@ -5,16 +5,14 @@
  *
  * The contract:
  *   - Axial origin `{q:0, r:0}` → `'0101'`
- *   - Round-trip identity with `convertOffsetToAxial` from
- *     `packages/engine/src/services/conversion/megaMekBoard.ts:30` over the in-range MegaMek
- *     board coordinate space.
+ *   - Round-trip identity with the offset-to-axial conversion below over
+ *     the in-range MegaMek board coordinate space.
  *   - Output is always exactly 4 chars (zero-padded col + row).
  */
 
 import { coordToBoardLabel } from '../hexMath';
 
-// Mirror of the inverse helper at packages/engine/src/services/conversion/megaMekBoard.ts:30
-// — duplicated locally so this test can run without parser imports.
+// MegaMek's offset board coordinates to axial: the inverse of the label.
 function convertOffsetToAxial(
   col: number,
   row: number,
@@ -80,8 +78,8 @@ describe('coordToBoardLabel', () => {
   });
 
   it('wraps modulo-100 to preserve the 4-char length on out-of-range inputs', () => {
-    // 100 % 100 = 0 → "00", which is what the inverse parser would
-    // need to read a 4-digit token. This is defensive — production
+    // 100 % 100 = 0 → "00", so the label stays 4 digits. This is
+    // defensive — production
     // boards never exceed 99 columns.
     const wrapped = coordToBoardLabel({ q: 99, r: 0 });
     expect(wrapped.length).toBe(4);

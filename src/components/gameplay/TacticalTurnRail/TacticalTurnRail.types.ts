@@ -1,7 +1,7 @@
 /**
  * TacticalTurnRail prop types.
  *
- * Separated from the component so tests and stories can import them without
+ * Separated from the component so tests can import them without
  * pulling in React, which keeps the type surface clean.
  */
 

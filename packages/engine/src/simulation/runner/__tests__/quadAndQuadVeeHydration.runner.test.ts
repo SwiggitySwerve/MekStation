@@ -441,11 +441,17 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     ).toBe(false);
 
     // Quad battle armor and ProtoMechs cannot fight yet, here or in a live battle.
-    for (const rel of [BURAQ_QUAD_BA_PATH, BASILISK_QUAD_PROTO_PATH]) {
-      expect(() =>
-        runnerConstruction(runnerHydratedData(loadCatalogJson(rel))),
-      ).toThrow('Unsupported combat unit family');
-    }
+    // A quad suit is a squad, not a quad 'Mech.
+    const squad = runnerConstruction(
+      runnerHydratedData(loadCatalogJson(BURAQ_QUAD_BA_PATH)),
+    );
+    expect(squad.state.combatState?.kind).toBe('squad');
+    expect('isQuad' in squad.unit).toBe(false);
+    expect(() =>
+      runnerConstruction(
+        runnerHydratedData(loadCatalogJson(BASILISK_QUAD_PROTO_PATH)),
+      ),
+    ).toThrow('Unsupported combat unit family');
 
     // Legacy synthetic fallback omits isQuad and isTripod.
     const [synthetic] = synthesizeGameUnits(SINGLE_PLAYER_CONFIG, undefined);

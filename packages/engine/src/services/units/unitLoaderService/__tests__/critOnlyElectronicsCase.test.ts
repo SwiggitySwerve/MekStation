@@ -176,14 +176,9 @@ describe('Poseidon PSD-V2', () => {
 
 describe('Celerity CLR-03-O', () => {
   it('recovers the C3 slave at Head [5]', () => {
-    expectBoth(celerity, 'c3-slave', [mount(L.HEAD, [5], 1)]);
-  });
-  // The pinned MTF is a Quad OmniMek; the committed JSON omits isOmni, so the
-  // pod projection only applies once the unit is declared Omni.
-  it('keeps the native pod flag on a declared OmniMek', () => {
-    expectBoth({ ...celerity, isOmni: true }, 'c3-slave', [
-      mount(L.HEAD, [5], 1, true),
-    ]);
+    // The pinned MTF is a Quad OmniMek; the committed JSON omits isOmni, but its
+    // slots hold pods.
+    expectBoth(celerity, 'c3-slave', [mount(L.HEAD, [5], 1, true)]);
   });
 });
 
@@ -465,7 +460,7 @@ describe('targeting computer: one per unit', () => {
 
   it('keeps the superheavy Ares ARS-V1 Zeus TC: one mount, 2 entries, 4 t', () => {
     expectBoth(aresZeus, 'targeting-computer', [
-      mount(L.CENTER_TORSO, [9, 10], 4),
+      mount(L.CENTER_TORSO, [9, 10], 4, true),
     ]);
   });
 });

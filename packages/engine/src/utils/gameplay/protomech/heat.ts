@@ -26,7 +26,7 @@ interface IProtoHeatModel {
   readonly totalHeatSinks: number;
   /** Heat level at which the proto begins making shutdown checks. */
   readonly shutdownThreshold: number;
-  /** Human-readable rationale (same style as vehicleHeatModel). */
+  /** Human-readable rationale. */
   readonly rationale: string;
 }
 

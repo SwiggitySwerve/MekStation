@@ -29,7 +29,9 @@ export function AutomaticStepsStrip({
   // Open lists close with their run, so a new run never opens one by itself.
   const start = skipped[0]?.sequence ?? null;
   const [openRun, setOpenRun] = useState<number | null>(null);
-  const [dismissed, setDismissed] = useState<number | null>(null);
+  // A run that then stops for a reason is shown again with it.
+  const run = [start, ...stoppedBy].join('/');
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const turnOff = useTacticalSettingsStore((s) => s.setAutomaticSteps);
   const open = start !== null && openRun === start;
   const groups = useMemo(() => {
@@ -45,14 +47,16 @@ export function AutomaticStepsStrip({
   }, [open, skipped, weaponNames, names]);
 
   if (steps === 0 && stoppedBy.length === 0) return null;
-  if (start !== null && dismissed === start && stoppedBy.length === 0)
-    return null;
+  if (dismissed === run) return null;
   const count = plural(steps, 'automatic step');
   return (
     <section
       aria-label="Automatic Steps"
       data-testid="automatic-steps"
-      // One row while closed: on a phone the board under it is small.
+      // While closed, a phone draws it as a tool button (CompactBattle.module.css)
+      // and the map frames the units clear of it.
+      data-folded={(!open && stoppedBy.length === 0) || undefined}
+      data-map-fit-inset={open ? undefined : ''}
       className="bg-tactical-surface/95 border-tactical-border-strong text-tactical-text pointer-events-auto flex max-h-full min-h-0 max-w-full flex-col rounded-lg border text-sm shadow-lg"
     >
       <div role="status">
@@ -71,7 +75,7 @@ export function AutomaticStepsStrip({
           <p className="sr-only">{count} taken</p>
         )}
       </div>
-      <div className="flex items-center">
+      <div className="flex items-center" data-buttons>
         {skipped.length > 0 && (
           <button
             type="button"
@@ -80,20 +84,20 @@ export function AutomaticStepsStrip({
             aria-controls={listId}
             onClick={() => setOpenRun(open ? null : start)}
           >
-            <span aria-hidden="true">{open ? '▾' : '▸'}</span> Skipped Events (
-            {skipped.length})
+            <span aria-hidden="true">{open ? '▾' : '▸'}</span>{' '}
+            <span data-words>Skipped Events (</span>
+            {skipped.length}
+            <span data-words>)</span>
           </button>
         )}
-        {stoppedBy.length === 0 && (
-          <button
-            type="button"
-            className={BUTTON}
-            aria-label="Dismiss"
-            onClick={() => setDismissed(start)}
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className={BUTTON}
+          aria-label="Dismiss"
+          onClick={() => setDismissed(run)}
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
       </div>
       <div
         id={listId}

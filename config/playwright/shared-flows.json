@@ -230,11 +230,10 @@
         "e2e/networked-command-proof.spec.ts",
         "e2e/tactical-action-menu.spec.ts",
         "e2e/tactical-command-journey.spec.ts",
-        "e2e/ux-deep-play-audit.spec.ts",
         "e2e/gm-two-player-privacy.pack.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C4 UI intervention/command flows include InteractiveSession and the privacy approval pack. The standalone simulation runner is outside this UI path. ux-deep-play-audit stays mapped."
+      "notes": "C4 UI intervention/command flows include InteractiveSession and the privacy approval pack. The standalone simulation runner is outside this UI path."
     },
     {
       "id": "live-battle-orders",
@@ -524,7 +523,6 @@
         "e2e/multiplayer-live-vault-auth.spec.ts",
         "e2e/multiplayer-preview-labels.spec.ts",
         "e2e/p2p-lobby-two-peer.probe.spec.ts",
-        "e2e/p2p-sync.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts"
       ],
       "tier": "nightly",
@@ -578,11 +576,10 @@
         "e2e/gm-two-player-fixture.smoke.spec.ts",
         "e2e/gm-two-player-membership.smoke.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts",
-        "e2e/p2p-sync.spec.ts",
         "e2e/gm-two-player-failure.pack.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C4 five-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
+      "notes": "C4 four-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
     },
     {
       "id": "scenario-pack-consumers",
@@ -777,10 +774,6 @@
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
     {
-      "spec": "e2e/local-seat-credentials.spec.ts",
-      "reason": "Nightly coverage of multiplayer / co-op session; outside the approved shared-flow selections."
-    },
-    {
       "spec": "e2e/mobile-navigation.spec.ts",
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
@@ -845,10 +838,6 @@
       "reason": "Nightly coverage of tactical combat / quick play; outside the approved shared-flow selections."
     },
     {
-      "spec": "e2e/simulation-viewer.spec.ts",
-      "reason": "Nightly coverage of tactical combat / quick play; outside the approved shared-flow selections."
-    },
-    {
       "spec": "e2e/tactical-map-visual-smoke.spec.ts",
       "reason": "Already in fixed PR smoke; tactical map appearance keeps its fixed selection."
     },
@@ -858,10 +847,6 @@
     },
     {
       "spec": "e2e/ux-walkthrough-audit.spec.ts",
-      "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
-    },
-    {
-      "spec": "e2e/visual-regression.spec.ts",
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     }
   ]

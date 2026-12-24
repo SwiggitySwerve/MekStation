@@ -55,6 +55,7 @@ import {
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { smallUnitDamageGroups } from './smallUnitFire';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
@@ -121,6 +122,33 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
+  const smallUnitGroups = smallUnitDamageGroups({
+    attacker: units[input.attackerId],
+    target: input.targetState,
+    facts: units[input.attackerId].smallUnitWeaponsById?.[input.weaponId],
+    weapon: {
+      ...input.weaponData,
+      id: input.weaponId,
+      name: input.weaponName,
+      damage: weaponDamage,
+    },
+    shotsFired: input.shotsFired,
+    clusterRound: input.clusterRound,
+    distance,
+    d6Roller: d6RollerFromDice(input.diceRoller),
+  });
+  if (smallUnitGroups) {
+    const damage = smallUnitGroups.reduce((sum, group) => sum + group, 0);
+    return {
+      session: currentSession,
+      prepared: {
+        weaponData: { ...resolvedWeaponData, damage },
+        damageGroups: smallUnitGroups,
+        isClusterRack: smallUnitGroups.length > 1,
+        isIndirectFire: false,
+      },
+    };
+  }
   const plasmaGroups = plasmaDamageGroups(
     { id: input.weaponId, name: input.weaponName, damage: weaponDamage },
     input.targetState,

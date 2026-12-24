@@ -3,6 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { useStore } from 'zustand';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -19,6 +22,7 @@ function Connected(): React.ReactElement | null {
 beforeEach(() => {
   window.localStorage.clear();
   resetCampaignStore();
+  useCampaignPersistenceStore.getState().reset();
   useCampaignRosterStore.getState().reset();
   useCampaignStore().getState().createCampaign('Gray Dawn', 'mercenary');
 });
@@ -63,4 +67,60 @@ it('asks before releasing, and pays an accepted ransom', () => {
   expect(screen.getByText('Kai Ward')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Release Prisoner' }));
   expect(screen.queryByTestId('prisoners-card')).toBeNull();
+});
+
+const overcrowd = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `p${index}`,
+    name: `Captive ${index}`,
+    faction: 'Kurita',
+    capturedOn: '3025-01-01',
+    matchId: 'match-1',
+    contractId: 'contract-1',
+    willingToDefect: false,
+  }));
+
+const askOverflow = () =>
+  useCampaignStore()
+    .getState()
+    .updateCampaign({
+      prisoners: overcrowd(102),
+      prisonerCustody: {
+        decision: {
+          kind: 'overflow',
+          openedOn: '3025-01-06',
+          freeIds: ['p0', 'p1'],
+          executeIds: ['p0'],
+        },
+      },
+    });
+
+it('shows held against capacity and asks before executing', () => {
+  askOverflow();
+  render(<Connected />);
+  expect(screen.getByText('Held / Capacity: 102 / 100')).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Free 2 Prisoners' }),
+  ).toBeInTheDocument();
+  const held = () => useCampaignStore().getState().campaign!.prisoners!.length;
+
+  fireEvent.click(screen.getByRole('button', { name: 'Execute 1 Prisoner' }));
+  expect(held()).toBe(102);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm Execution' }));
+  expect(held()).toBe(101);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '1 prisoner(s) were executed.',
+  );
+});
+
+it('offers a co-op guest no buttons', () => {
+  askOverflow();
+  useCampaignStore()
+    .getState()
+    .updateCampaign({
+      coopSession: { mode: 'guest' } as ICampaign['coopSession'],
+    });
+  render(<Connected />);
+  expect(screen.getByTestId('prisoner-matter')).toBeInTheDocument();
+  expect(screen.queryAllByRole('button')).toEqual([]);
 });

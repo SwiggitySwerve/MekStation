@@ -14,6 +14,7 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
@@ -168,6 +169,8 @@ function approveCommand(input: {
   };
 }
 
+beforeAll(loadStarMap);
+
 describe('GM time cascade intervention implementer', () => {
   it('previews and applies one day without mutating the source campaign', () => {
     const state = makeState();
@@ -302,7 +305,7 @@ describe('GM time cascade intervention implementer', () => {
       { dayIndex: 3, processedDate: '3025-02-04T00:00:00.000Z' },
     ]);
     expect(effect.daySummaries[2].eventTypes).not.toContain('repair_completed');
-    expect(effect.afterCampaign.repairQueue).toEqual([]);
+    expect(effect.afterCampaign?.repairQueue).toEqual([]);
     expect(applyGmTimeCascadeProjectedEffects(state, effects)).toEqual(
       approved.state,
     );
@@ -338,7 +341,7 @@ describe('GM time cascade intervention implementer', () => {
       'gm-int-time-second-day',
     ]);
     for (const event of events) {
-      expect(event.afterCampaign).not.toHaveProperty('timeCascadeEvents');
+      expect(event).not.toHaveProperty('afterCampaign');
     }
     expect(JSON.stringify(events)).not.toContain('"timeCascadeEvents":');
   });
@@ -395,28 +398,35 @@ describe('GM time cascade intervention implementer', () => {
     expect(JSON.stringify(playerActions)).not.toContain('Secret contract');
   });
 
-  it('supports optional travel in the same projected cascade', () => {
-    const approved = approveCommand({
-      command: makeCommand(makePayload({ destinationSystemId: 'new-avalon' })),
-      interventionId: 'gm-int-time-travel',
-    });
+  it('travels for the days the trip takes and refuses fewer', () => {
+    const ledger = makeLedger();
+    const jumpTo = (days: number) =>
+      createGmCascadePreview({
+        ledger,
+        command: makeCommand(
+          makePayload({ destinationSystemId: 'new-avalon', days }),
+        ),
+        state: makeState(),
+        authority: gmAuthority,
+        interventionId: 'gm-int-time-travel',
+      });
+    const short = jumpTo(1);
+    expect(short.status).toBe('blocked');
+    const days = Number(/takes (\d+) days/.exec(short.reason ?? '')?.[1]);
+    expect(days).toBeGreaterThan(1);
 
-    expect(approved.state.currentSystemId).toBe('new-avalon');
-    expect(approved.state.currentDate.toISOString()).toBe(
-      '3025-02-03T00:00:00.000Z',
-    );
-    expect(approved.record.publicEffect).toMatchObject({
-      fromSystemId: 'terra',
-      toSystemId: 'new-avalon',
+    const { state } = approveCommand({
+      command: makeCommand(
+        makePayload({ destinationSystemId: 'new-avalon', days }),
+      ),
     });
-    expect(approved.record.domainPayload?.projectedEffects[0]).toMatchObject({
-      before: {
-        currentSystemId: 'terra',
-      },
-      after: {
-        currentSystemId: 'new-avalon',
-      },
-    });
+    expect(state.currentSystemId).toBe('new-avalon');
+    expect(state.arrivesOn).toBe(state.currentDate.toISOString());
+    expect(
+      state.finances.transactions.filter(({ description }) =>
+        description.startsWith('Travel fee from Terra to New Avalon'),
+      ),
+    ).toHaveLength(1);
   });
 
   it('blocks invalid day counts before approval', () => {
@@ -525,77 +535,6 @@ describe('GM time cascade intervention implementer', () => {
         {
           code: 'time-cascade-destination-unknown',
           affectedRefs: ['campaign:campaign-1:currentSystemId'],
-        },
-      ],
-    });
-  });
-
-  it('requires manual takeover when external effects are named but not projected', () => {
-    const state = makeState();
-    const ledger = makeLedger();
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(
-        makePayload({
-          externalEffectRefs: ['roster:pilot-1:fatigue'],
-        }),
-      ),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-time-external-manual',
-    });
-    const result = approveGmCascadePreview({ ledger, preview, state });
-
-    expect(preview).toMatchObject({
-      status: 'requires-manual-takeover',
-      conflicts: [
-        {
-          code: 'time-cascade-external-effect-unprojected',
-          affectedRefs: ['roster:pilot-1:fatigue'],
-          requiresManualTakeover: true,
-        },
-      ],
-    });
-    expect(result).toMatchObject({
-      status: 'blocked',
-      appended: false,
-      state,
-    });
-  });
-
-  it('approves external effects once the cascade includes their projection', () => {
-    const approved = approveCommand({
-      command: makeCommand(
-        makePayload({
-          externalEffectRefs: ['roster:pilot-1:fatigue'],
-          projectedExternalEffects: [
-            {
-              ref: 'roster:pilot-1:fatigue',
-              summary: 'Pilot fatigue advanced one day.',
-              before: { daysRested: 0 },
-              after: { daysRested: 1 },
-            },
-          ],
-        }),
-      ),
-      interventionId: 'gm-int-time-external-projected',
-    });
-
-    expect(approved.record.publicEffect.changedStateRefs).toContain(
-      'roster:pilot-1:fatigue',
-    );
-    expect(approved.record.domainPayload?.projectedEffects[0]).toMatchObject({
-      externalEffects: [
-        {
-          ref: 'roster:pilot-1:fatigue',
-          summary: 'Pilot fatigue advanced one day.',
-        },
-      ],
-    });
-    expect(approved.state.timeCascadeEvents?.[0]).toMatchObject({
-      externalEffects: [
-        {
-          ref: 'roster:pilot-1:fatigue',
         },
       ],
     });

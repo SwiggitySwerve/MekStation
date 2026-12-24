@@ -1,17 +1,26 @@
+import { formatUnitReference } from '@/types/unit/UnitIndex';
+
 /**
- * The 'Mechs the unit market sells: well known designs, each from the year it was
- * introduced; the Clan ones only to a Clan company. MekHQ rolls a faction's own unit table instead;
- * the game has none. `baseCost` is what `calculateMechCost` gives, written down
+ * The 'Mechs and vehicles the unit market sells, each from the year it was
+ * introduced. Its general lists are well known designs, the Clan ones only for
+ * a Clan company.
+ * An employer or salvage roll for a faction with a unit table of its own draws
+ * from that table instead (`factionUnitTables`), and every design a table names
+ * has a row here. `baseCost` is what `calculateUnitCost` gives, written down
  * because a campaign day cannot load unit files; a test compares every row.
  */
 export interface IUnitMarketDesign {
-  /** Canonical unit id. */
+  /** Canonical unit reference; a vehicle's names its family. */
   readonly id: string;
   readonly name: string;
   readonly variant: string;
   readonly year: number;
   readonly baseCost: number;
   readonly clan: boolean;
+  /** Sold only through a faction's table, never from a general list. */
+  readonly tableOnly?: boolean;
+  /** A combat vehicle, sold by the vehicle rolls instead of the 'Mech ones. */
+  readonly vehicle?: boolean;
 }
 
 const design = (
@@ -29,6 +38,23 @@ const design = (
   year,
   baseCost,
   clan,
+});
+
+const vehicle = (
+  id: string,
+  chassis: string,
+  model: string,
+  year: number,
+  baseCost: number,
+  clan = false,
+): IUnitMarketDesign => ({
+  id: formatUnitReference(id, 'vehicles'),
+  name: model ? `${chassis} ${model}` : chassis,
+  variant: model || 'Standard',
+  year,
+  baseCost,
+  clan,
+  vehicle: true,
 });
 
 export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
@@ -235,4 +261,275 @@ export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
     true,
   ),
   design('bear-cub-unknown', 'Bear Cub', 'Unknown', 3068, 3486979.17, true),
+  // Named by a faction table and by no general list.
+  ...[
+    design('banshee-bnc-3e', 'Banshee', 'BNC-3E', 2475, 9530852.5),
+    design('quickdraw-qkd-4g', 'Quickdraw', 'QKD-4G', 2779, 5514560),
+    design('grand-dragon-drg-1g', 'Grand Dragon', 'DRG-1G', 3024, 5212800),
+    design('mongoose-mon-67', 'Mongoose', 'MON-67', 2830, 1885729.17),
+  ].map((one) => ({ ...one, tableOnly: true })),
+  vehicle('lrm-carrier', 'LRM Carrier', '', 2470, 1872000),
+  vehicle('srm-carrier', 'SRM Carrier', '', 2470, 1932800),
+  vehicle('goblin-medium-tank', 'Goblin Medium Tank', '', 2500, 607550),
+  vehicle(
+    'condor-heavy-hover-tank',
+    'Condor Heavy Hover Tank',
+    '',
+    2564,
+    1229000,
+  ),
+  vehicle('manticore-heavy-tank', 'Manticore Heavy Tank', '', 2575, 2640800),
+  vehicle(
+    'von-luckner-heavy-tank-vnl-k65n',
+    'Von Luckner Heavy Tank',
+    'VNL-K65N',
+    2612,
+    3691625,
+  ),
+  vehicle('packrat-lrpv-pkr-t5', 'Packrat LRPV', 'PKR-T5', 2650, 408650),
+  vehicle(
+    'skulker-wheeled-scout-tank',
+    'Skulker Wheeled Scout Tank',
+    '',
+    2659,
+    188100,
+  ),
+  vehicle('bulldog-medium-tank', 'Bulldog Medium Tank', '', 2673, 1128800),
+  vehicle(
+    'maxim-heavy-hover-transport',
+    'Maxim Heavy Hover Transport',
+    '',
+    2689,
+    1320000,
+  ),
+  vehicle(
+    'galleon-light-tank-gal-100',
+    'Galleon Light Tank',
+    'GAL-100',
+    2692,
+    331500,
+  ),
+  vehicle(
+    'j-edgar-light-hover-tank',
+    'J. Edgar Light Hover Tank',
+    '',
+    2722,
+    729250,
+  ),
+  vehicle('partisan-heavy-tank', 'Partisan Heavy Tank', '', 2791, 1866600),
+  vehicle(
+    'pegasus-scout-hover-tank',
+    'Pegasus Scout Hover Tank',
+    '',
+    2791,
+    848725,
+  ),
+  vehicle(
+    'demolisher-heavy-tank-mk-i',
+    'Demolisher Heavy Tank',
+    '(Mk. I)',
+    2803,
+    2151000,
+  ),
+  vehicle('scorpion-light-tank', 'Scorpion Light Tank', '', 2807, 327083.34),
+  vehicle(
+    'harasser-missile-platform',
+    'Harasser Missile Platform',
+    '',
+    2811,
+    561000,
+  ),
+  vehicle('schrek-ppc-carrier', 'Schrek PPC Carrier', '', 2813, 3820500),
+  vehicle('swift-wind-scout-car', 'Swift Wind Scout Car', '', 2817, 85280),
+  vehicle(
+    'demolisher-heavy-tank-mk-ii',
+    'Demolisher Heavy Tank',
+    '(Mk. II)',
+    2823,
+    2151000,
+  ),
+  vehicle('ontos-heavy-tank', 'Ontos Heavy Tank', '', 2832, 2265412.5),
+  vehicle(
+    'hetzer-wheeled-assault-gun',
+    'Hetzer Wheeled Assault Gun',
+    '',
+    2887,
+    664000,
+  ),
+  vehicle(
+    'ferret-light-scout-vtol',
+    'Ferret Light Scout VTOL',
+    '',
+    2904,
+    49680.56,
+  ),
+  vehicle(
+    'saracen-medium-hover-tank',
+    'Saracen Medium Hover Tank',
+    '',
+    2932,
+    813025,
+  ),
+  vehicle(
+    'hunter-light-support-tank',
+    'Hunter Light Support Tank',
+    '',
+    2937,
+    1135125,
+  ),
+  vehicle(
+    'scimitar-medium-hover-tank',
+    'Scimitar Medium Hover Tank',
+    '',
+    2937,
+    727175,
+  ),
+  vehicle(
+    'saladin-assault-hover-tank',
+    'Saladin Assault Hover Tank',
+    '',
+    2942,
+    911625,
+  ),
+  vehicle('vedette-medium-tank', 'Vedette Medium Tank', '', 2943, 725750),
+  vehicle('behemoth-heavy-tank', 'Behemoth Heavy Tank', '', 2952, 3044666.67),
+  vehicle(
+    'warrior-attack-helicopter-h-7',
+    'Warrior Attack Helicopter',
+    'H-7',
+    2957,
+    570350,
+  ),
+  vehicle('brutus-assault-tank', 'Brutus Assault Tank', '', 2998, 3694250),
+  vehicle('striker-light-tank', 'Striker Light Tank', '', 3006, 563314.59),
+  vehicle(
+    'drillson-heavy-hover-tank',
+    'Drillson Heavy Hover Tank',
+    '',
+    3025,
+    2498333.34,
+  ),
+  vehicle('patton-tank', 'Patton Tank', '', 3027, 2755362.5),
+  vehicle('rommel-tank', 'Rommel Tank', '', 3027, 2900562.5),
+  vehicle(
+    'plainsman-medium-hovertank',
+    'Plainsman Medium Hovertank',
+    '',
+    3030,
+    871533.34,
+  ),
+  vehicle(
+    'sprint-scout-helicopter',
+    'Sprint Scout Helicopter',
+    '',
+    3052,
+    504444.45,
+  ),
+  vehicle(
+    'cavalry-attack-helicopter',
+    'Cavalry Attack Helicopter',
+    '',
+    3054,
+    705527.78,
+  ),
+  vehicle('yellow-jacket-gunship', 'Yellow Jacket Gunship', '', 3058, 1120000),
+  vehicle(
+    'demolisher-ii-heavy-tank',
+    'Demolisher II Heavy Tank',
+    '',
+    3059,
+    7567000,
+  ),
+  vehicle('ares-medium-tank', 'Ares Medium Tank', '', 2842, 2064766.67, true),
+  vehicle(
+    'hachiman-fire-support-tank',
+    'Hachiman Fire Support Tank',
+    '',
+    2842,
+    3094750,
+    true,
+  ),
+  vehicle(
+    'ku-wheeled-assault-tank',
+    'Ku Wheeled Assault Tank',
+    '',
+    2842,
+    1974687.5,
+    true,
+  ),
+  vehicle('zorya-light-tank', 'Zorya Light Tank', '', 2842, 1256400, true),
+  vehicle(
+    'kokou-defense-tank',
+    'Kokou Defense Tank',
+    '',
+    2843,
+    2861666.67,
+    true,
+  ),
+  vehicle('oro-heavy-tank', 'Oro Heavy Tank', '', 2844, 3422400, true),
+  vehicle('mithras-light-tank', 'Mithras Light Tank', '', 2845, 870000, true),
+  vehicle(
+    'svantovit-infantry-fighting-vehicle',
+    'Svantovit Infantry Fighting Vehicle',
+    '',
+    2870,
+    1411566.67,
+    true,
+  ),
+  vehicle(
+    'mars-assault-vehicle',
+    'Mars Assault Vehicle',
+    '',
+    2871,
+    8545666.67,
+    true,
+  ),
+  vehicle(
+    'bandit-c-hovercraft-prime',
+    'Bandit (C) Hovercraft',
+    'Prime',
+    2875,
+    3686666.67,
+    true,
+  ),
+  vehicle(
+    'epona-pursuit-tank-prime',
+    'Epona Pursuit Tank',
+    'Prime',
+    2884,
+    3606666.67,
+    true,
+  ),
+  vehicle(
+    'shamash-reconnaissance-vehicle',
+    'Shamash Reconnaissance Vehicle',
+    '',
+    2887,
+    227530,
+    true,
+  ),
+  vehicle(
+    'ishtar-heavy-fire-support-tank',
+    'Ishtar Heavy Fire Support Tank',
+    '',
+    2976,
+    3237416.67,
+    true,
+  ),
+  vehicle(
+    'athena-combat-vehicle',
+    'Athena Combat Vehicle',
+    '',
+    3008,
+    4432750,
+    true,
+  ),
+  vehicle(
+    'donar-assault-helicopter',
+    'Donar Assault Helicopter',
+    '',
+    3017,
+    1033600,
+    true,
+  ),
 ];

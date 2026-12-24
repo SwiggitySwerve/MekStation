@@ -197,7 +197,6 @@
     "argus-ags-5d": ["missing: Streak SRM 6 (Left Arm)"]
   },
   "assassin-asn-22": {
-    "assassin-asn-30-alice": ["missing: ER Medium Laser (Right Arm)"],
     "assassin-asn-99": ["withheld: Sword (Left Arm)"],
     "assassin-servitor": ["withheld: Vibroblade (Small) (Left Arm)"]
   },
@@ -589,15 +588,7 @@
     ]
   },
   "dervish-dv-6m": {
-    "dervish-dv-8d2-lightbringer": [
-      "withheld: Spikes (Head)",
-      "missing: ER Medium Laser (Left Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ],
-    "dervish-dv-9d": [
-      "shared: MML 5 + MML 5 (Left Torso)",
-      "shared: MML 5 + MML 5 (Right Torso)"
-    ]
+    "dervish-dv-8d2-lightbringer": ["withheld: Spikes (Head)"]
   },
   "deva-c-dva-ob-infernus": {
     "deva-c-dva-oa-dominus": [
@@ -1005,14 +996,6 @@
       "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)"
     ]
   },
-  "jenner-jr7-f": {
-    "jenner-jr10-x": ["missing: Medium Laser (Head)"],
-    "jenner-jr7-d-webster": [
-      "missing: Medium Laser (Left Arm)",
-      "missing: Medium Laser (Right Arm)"
-    ],
-    "jenner-jr7-k-samuli": ["missing: LRM 15 (Right Arm)"]
-  },
   "juggernaut-build-1": {
     "juggernaut-jg-r9t1": [
       "collision: Large Pulse Laser + Medium Pulse Laser (Left Arm)",
@@ -1369,10 +1352,6 @@
     "owens-ow-1e": ["missing: Medium Laser (Left Arm)"]
   },
   "panther-alley-cat-1": {
-    "panther-pnt-10k2": ["missing: SRM 4 (Center Torso)"],
-    "panther-pnt-12a": ["missing: Medium Pulse Laser (Center Torso)"],
-    "panther-pnt-14s": ["missing: Rocket Launcher 15 (Left Torso)"],
-    "panther-pnt-16k": ["missing: Streak SRM 4 (Center Torso)"],
     "panther-pnt-9rh": ["withheld: Hatchet (Left Arm)"]
   },
   "penetrator-ptr-4d": {
@@ -2112,16 +2091,6 @@
       "missing: SRM 4 (Right Torso)"
     ]
   },
-  "urbanmech-metro-1": {
-    "urbanmech-um-r27": ["missing: SRM 6 (Right Arm)"],
-    "urbanmech-um-r60b": ["missing: Heavy Machine Gun (Left Arm)"],
-    "urbanmech-um-r60r": [
-      "missing: Machine Gun (Left Arm)",
-      "missing: Machine Gun (Left Arm)",
-      "missing: Machine Gun (Right Arm)",
-      "missing: Machine Gun (Right Arm)"
-    ]
-  },
   "uziel-uzl-2s": {
     "uziel-uzl-3s": ["missing: LB 2-X AC (Right Arm)"],
     "uziel-uzl-8s": [
@@ -2284,23 +2253,6 @@
       "missing: ER Medium Laser (Right Arm)"
     ]
   },
-  "wasp-wsp-1l": {
-    "wasp-wsp-1d": ["missing: Small Laser (Left Torso)"],
-    "wasp-wsp-1s": ["missing: Small Laser (Right Torso)"],
-    "wasp-wsp-1w": [
-      "missing: Small Laser (Left Torso)",
-      "missing: Small Laser (Right Arm)",
-      "missing: Small Laser (Right Torso)"
-    ],
-    "wasp-wsp-3s": ["shared: ER Medium Laser + ER Medium Laser (Right Arm)"],
-    "wasp-wsp-3w": [
-      "missing: Small Laser (Left Leg)",
-      "missing: Small Laser (Left Torso)",
-      "missing: Small Pulse Laser (Right Arm)"
-    ],
-    "wasp-wsp-3x": ["shared: Thunderbolt 5 + Thunderbolt 5 (Left Leg)"],
-    "wasp-wsp-4w": ["missing: Small Pulse Laser (Left Leg)"]
-  },
   "wendigo-a": {
     "wendigo-b": [
       "missing: ER Small Laser (Clan) (Head)",
@@ -2320,24 +2272,5 @@
   },
   "wendigo-vp-prime": {
     "wendigo-vp-a": ["missing: AP Gauss Rifle (Left Arm)"]
-  },
-  "whitworth-wth-1": {
-    "whitworth-wth-1h": [
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)",
-      "missing: Rocket Launcher 10 (Right Torso)"
-    ],
-    "whitworth-wth-2a": [
-      "missing: Streak SRM 4 (Left Torso)",
-      "missing: Streak SRM 4 (Right Torso)"
-    ],
-    "whitworth-wth-3": [
-      "shared: LRM 5 + LRM 5 (Left Torso)",
-      "shared: LRM 5 + LRM 5 (Right Torso)"
-    ]
   }
 }

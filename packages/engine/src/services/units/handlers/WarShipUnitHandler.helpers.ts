@@ -13,6 +13,7 @@ import {
   QuartersType,
 } from '@/types/unit/CapitalShipInterfaces';
 
+import { legacyGravDecks } from '../capitalSourceRules';
 import {
   DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
   parseCapitalTransporterString,
@@ -32,21 +33,28 @@ export function parseKFDriveType(
   return KFDriveType.STANDARD;
 }
 
+/** Jumpship.java:85,450,472: a deck of this diameter or more is not Standard. */
+const SMALLEST_LARGE_DECK = 100;
+
+/** The decks of a file, from the diameters of `grav_decks` and the older counts. */
 export function parseGravityDecks(
   rawTags: Record<string, string | string[]>,
 ): readonly IGravityDeck[] {
-  const decks: IGravityDeck[] = [];
-  const deckCount = getNumericFromRaw(rawTags, 'gravdecks') || 0;
-  const largeDecks = getNumericFromRaw(rawTags, 'largegravdecks') || 0;
-
-  for (let i = 0; i < largeDecks; i++) {
-    decks.push({ size: 'Large', capacity: 200 });
-  }
-  for (let i = 0; i < deckCount - largeDecks; i++) {
-    decks.push({ size: 'Standard', capacity: 100 });
-  }
-
-  return decks;
+  const stated = rawTags['grav_decks'] ?? [];
+  const diameters = [
+    ...legacyGravDecks({
+      has: (name) => rawTags[name] !== undefined,
+      required: (name) => getNumericFromRaw(rawTags, name),
+    }),
+    ...(Array.isArray(stated) ? stated : stated.split('\n'))
+      .map((line) => parseInt(line, 10))
+      .filter((diameter) => diameter > 0),
+  ];
+  return diameters.map((diameter) =>
+    diameter >= SMALLEST_LARGE_DECK
+      ? { size: 'Large', capacity: 200 }
+      : { size: 'Standard', capacity: 100 },
+  );
 }
 
 export function parseCrewConfiguration(

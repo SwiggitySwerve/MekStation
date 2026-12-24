@@ -10,10 +10,8 @@ name: Parity Runtime
 # the hosted per-unit table equals the local one (gh workflow run
 # parity-runtime.yml --ref <branch> -f measure=load). Each port supplies its
 # entry script; on a ref without it the job fails and says so. Nightly
-# Validation and parity-census.yml call this workflow once per (family,
-# measure) from the registry, config/parity-runtime/families.json. Never add a
-# PR or push trigger. Branch dispatches are logged in the C5 queue notes, one in
-# flight per measure; they are not charged against the nightly dispatch slots.
+# Validation calls this workflow once per (family, measure) from the registry,
+# config/parity-runtime/families.json. Never add a PR or push trigger.
 # Hosted census wall times (battlemechs): load 210-242 s, reopen 331-499 s. The
 # 15/20-minute limits allow installation, optional artifact retrieval and
 # reporting headroom. Every family's limit is the registry's (owner-held); the

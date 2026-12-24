@@ -30,8 +30,9 @@ const GM_LEDGER_LOADING = {
  * ApplyGmIntervention; once the host commits it the saved record is re-read
  * (the host wrote it, with the correction in its intervention history), and a
  * refusal is toasted with nothing written and handed back to the control
- * plane as its answer. Every other approval is written to the campaign store
- * (marked dirty on a solo campaign).
+ * plane as its answer. A time jump is played by the campaign store like any
+ * other days. Every other approval is written to the campaign store (marked
+ * dirty on a solo campaign).
  */
 export default function GmLedgerPage(): React.ReactElement {
   const shell = useCampaignPageShell('GM Ledger');

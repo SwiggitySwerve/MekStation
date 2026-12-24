@@ -4,6 +4,7 @@ import { AppearanceSelect } from './miniatureAssets/AppearanceSelect';
 import { modelBody, stockModel } from './miniatureAssets/catalog';
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
 import { useMiniatureChoices } from './miniatureAssets/preferences';
+import { SmallUnitLine } from './smallUnitLine';
 
 export function SelectedUnitsList({
   side,
@@ -62,7 +63,11 @@ function SelectedUnitRow({
           {unit.designation}
         </p>
         <p className="text-text-theme-muted text-xs">
-          {unit.tonnage}T · {unit.bv.toLocaleString()} BV
+          <SmallUnitLine
+            reference={unit.unitId}
+            fallback={`${unit.tonnage}T`}
+          />{' '}
+          · {unit.bv.toLocaleString()} BV
           {unit.pilot ? <PilotSummary unit={unit} /> : <PilotNeeded />}
         </p>
       </div>

@@ -2,7 +2,9 @@ import type {
   IAttackerState,
   IGameUnit,
   IToHitModifierDetail,
+  IUnitGameState,
 } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import {
@@ -79,10 +81,18 @@ export function canFireInSameHex(
   );
 }
 
-export function isPlatoonSmallArm(
-  unit: IFiringUnit,
-  weapon: IWeaponIdentityCandidate,
+/**
+ * Whether a weapon fires without an ammunition bin: the small arms of a
+ * platoon, and what suits carry except missiles, whose rounds are counted.
+ */
+export function isSelfSuppliedArm(
+  unit: IFiringUnit & Pick<IUnitGameState, 'smallUnitWeaponsById'>,
+  weapon: IWeaponIdentityCandidate & Pick<IWeapon, 'smallUnit'>,
 ): boolean {
+  const facts =
+    weapon.smallUnit ??
+    unit.smallUnitWeaponsById?.[weapon.id ?? weapon.weaponId ?? ''];
+  if (facts) return facts.carriedBy !== 'fieldGun' && !facts.isMissile;
   return (
     firingInfantryKind(unit) === 'platoon' &&
     personalInfantryWeapon(weapon) !== undefined

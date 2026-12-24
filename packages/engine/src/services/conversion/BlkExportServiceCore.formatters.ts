@@ -70,6 +70,7 @@ export function formatInfantryMotionType(motionType: SquadMotionType): string {
   return motionType || SquadMotionType.FOOT;
 }
 
+/** Clan technology has no introductory level (BLKFile.java:691-703, :1396-1408). */
 export function formatTechType(
   techBase: TechBase,
   rulesLevel: RulesLevel,
@@ -81,6 +82,8 @@ export function formatTechType(
     [RulesLevel.ADVANCED]: 'Level 3',
     [RulesLevel.EXPERIMENTAL]: 'Level 4',
   };
+  if (techBase === TechBase.CLAN && rulesLevel === RulesLevel.INTRODUCTORY)
+    return 'Clan Level 2';
   return `${base} ${levelMap[rulesLevel] || 'Level 2'}`;
 }
 

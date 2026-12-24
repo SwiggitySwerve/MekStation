@@ -23,6 +23,7 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 import type { WaypointLayerProps } from '../overlays/WaypointLayer';
 import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
+import type { IMapMenuRequest } from './useMapMenuTrigger';
 
 /** Opt-in "3D View" toggle shown in the map controls when provided. */
 export interface MapView3dToggleState {
@@ -75,6 +76,8 @@ export interface HexMapDisplayProps {
   onHexHover?: (hex: IHexCoordinate | null) => void;
   onTokenClick?: (unitId: string) => void;
   onTokenDoubleClick?: (unitId: string) => void;
+  /** Replaces the browser's menu on a hex or unit with the host's orders. */
+  onMapMenu?: (request: IMapMenuRequest) => void;
   onInteractionReady?: (state: MapInteractionState) => void;
   svgOverlayChildren?: ReactNode;
   /** Effects above the figures but beneath names and heading markers. */

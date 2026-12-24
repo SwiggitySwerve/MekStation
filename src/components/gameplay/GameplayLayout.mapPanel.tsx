@@ -27,6 +27,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
+import { BattleEventAnnouncer } from './BattleEventAnnouncer';
 import { withBattleMiniatures } from './battleMiniatures/BattleMiniatures';
 import { BattleView3D } from './BattleView3D';
 import {
@@ -34,6 +35,7 @@ import {
   BattleShotMarkers,
 } from './compactBattle/BattleShotLayers';
 import { useBattleSurface, BattleOutlet } from './compactBattle/BattleSurface';
+import { useMapMenu } from './compactBattle/MapMenu';
 import {
   useMoveOriginWitness,
   withholdUnmarkedFogTokens,
@@ -124,6 +126,7 @@ export function GameplayMapPanel({
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
   const surface = useBattleSurface();
+  const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
   // has no melee command and must not reach legacy deselection.
   const onHexClick =
@@ -305,6 +308,7 @@ export function GameplayMapPanel({
           onHexHover={onHexHover}
           onTokenClick={onTokenClick}
           onTokenDoubleClick={onTokenDoubleClick}
+          onMapMenu={openMapMenu}
           onInteractionReady={onInteractionReady}
           view3dToggle={{
             pressed: view3d.enabled,
@@ -407,6 +411,11 @@ export function GameplayMapPanel({
           turn={session.currentState.turn}
           firstMover={session.currentState.firstMover}
           playerSide={playerSide}
+        />
+        <BattleEventAnnouncer
+          sessionId={session.id}
+          events={visibleEvents}
+          tokens={mapTokens}
         />
         {!surface && interactivePhase && (
           <HitChancePanel hitChance={hitChance} />

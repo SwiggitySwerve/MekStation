@@ -129,6 +129,28 @@ describe('importLegacyMatchEvents sqlite', () => {
     expect(store.getLegacyImportMarker(MATCH_ID)?.eventCount).toBe(2);
   });
 
+  it('an imported match is never signed, not even what is played after it', async () => {
+    const retained = [makeEvent(MATCH_ID, 0), makeEvent(MATCH_ID, 1)];
+    store.importLegacyEvents({
+      matchId: MATCH_ID,
+      retained,
+      baseline: makeBaseline(MATCH_ID, retained),
+      source: SOURCE,
+      nowIso: () => NOW,
+    });
+    await store.appendEvent(MATCH_ID, makeEvent(MATCH_ID, 2));
+
+    expect(store.checkMatchRecord(MATCH_ID)).toEqual({ kind: 'unsigned' });
+    expect(
+      store
+        .getDatabase()
+        .prepare(
+          'SELECT COUNT(*) AS n FROM mp_match_events WHERE signature IS NOT NULL',
+        )
+        .get(),
+    ).toEqual({ n: 0 });
+  });
+
   it('(e) journal-native appends after import continue at the next revision', async () => {
     const retained = [makeEvent(MATCH_ID, 5), makeEvent(MATCH_ID, 6)];
     const imported = store.importLegacyEvents({
