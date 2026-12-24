@@ -5,7 +5,11 @@ import { useStore } from 'zustand';
 import type { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import {
+  holdsCommand,
+  isRosterPilotDeployable,
+  isRosterPilotSalaryEligible,
+} from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import { getNumShares } from '@/lib/campaign/ranks/rankPay';
@@ -21,6 +25,8 @@ import { serviceContractEnd } from '@/lib/campaign/turnover/modifiers';
 import { monthlySalary } from '@/lib/finances/salaryService';
 import {
   chooseSecondJob,
+  nameCommander,
+  removeCommander,
   trainStaff,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { changeRank } from '@/stores/campaign/campaignRankActions';
@@ -60,6 +66,7 @@ export function ServicePanel({
       : [entry.secondaryRole, ...offered];
   const serving = isRosterPilotSalaryEligible(entry);
   const contractEnd = serviceContractEnd(entry);
+  const commander = holdsCommand(entry);
   const training =
     pilot || !serving ? undefined : staffTraining(entry, campaign.options);
 
@@ -110,7 +117,7 @@ export function ServicePanel({
       </label>
       {guest && (
         <p className="text-text-theme-secondary">
-          Only the host can change ranks and jobs.
+          Only the host can change ranks, jobs and the commander.
         </p>
       )}
       {error && (
@@ -120,6 +127,7 @@ export function ServicePanel({
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <Row label="Officer">{isOfficer(entry, rankSystem) ? 'Yes' : 'No'}</Row>
+        <Row label="Commander">{commander ? 'Yes' : 'No'}</Row>
         <Row label="Time in Rank">
           <span data-testid="time-in-rank">
             {getTimeInRank(entry, campaign.currentDate.toISOString()).display}
@@ -159,6 +167,20 @@ export function ServicePanel({
           </Row>
         )}
       </dl>
+      {!guest && (commander || isRosterPilotDeployable(entry)) && (
+        <button
+          type="button"
+          className="border-border-theme bg-surface-raised text-text-theme-primary mr-2 rounded-md border px-3 py-1.5 font-medium"
+          onClick={() =>
+            setError(
+              (commander ? removeCommander : nameCommander)(pilotId).reason ??
+                null,
+            )
+          }
+        >
+          {commander ? 'Remove Commander' : 'Name Commander'}
+        </button>
+      )}
       {training && !guest && (
         <button
           type="button"

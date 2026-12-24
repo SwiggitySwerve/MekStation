@@ -34,6 +34,8 @@ const RecordSheetHeaderSchema = z.object({
   battleValue: z.number().optional(),
   /** Absent means not calculated (never 0 for unknown). */
   cost: z.number().optional(),
+  /** Printed quirk lines; absent when the unit has none. */
+  quirks: z.array(z.string()).optional(),
 });
 
 const RecordSheetMovementSchema = z.object({

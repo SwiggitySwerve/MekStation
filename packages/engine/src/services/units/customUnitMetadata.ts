@@ -37,6 +37,7 @@ import {
   isAerospaceOrCapitalUnitType,
 } from '@/utils/construction/aerospace/weightClass';
 import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+import { unitTechFields } from '@/utils/unit/unitTechLabel';
 
 import { getFamilyForUnitType } from './unitLoaderService/definitionTypes';
 import { getPersonnelUnitWeightClass } from './unitWeightClass';
@@ -138,7 +139,7 @@ export function mapCustomUnitRowToIndexEntry(
     chassis: row.chassis,
     variant: row.variant,
     tonnage: row.tonnage,
-    techBase: row.tech_base as TechBase,
+    ...unitTechFields(row.tech_base),
     era: row.era as Era,
     rulesLevel: row.rules_level as RulesLevel,
     unitType: row.unit_type,

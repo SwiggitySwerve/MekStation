@@ -1,5 +1,8 @@
 /** Field readers that several BLK families share. */
-import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
+import {
+  blkComponentTechBases,
+  isClanTechLevel,
+} from '@/types/formats/ArmorTechSide';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import type { JsonObject } from './json';
@@ -185,12 +188,6 @@ const SUPPORT_LOADERS: ReadonlySet<string | undefined> = new Set([
   'FixedWingSupport',
 ]);
 
-// MegaMek 48fcb2f64 ArmorType.java:70-82,122-210: the armor codes with separate
-// Inner Sphere and Clan types. Every other code has one type for both sides.
-const TWO_SIDED_ARMOR_CODES: ReadonlySet<number | undefined> = new Set([
-  1, 2, 3, 11, 12, 13, 19, 28, 31, 32, 33, 37, 38, 41,
-]);
-
 const PATCHWORK_BLOCK =
   /(?:_armor_type|_armor_tech|_armor_tech_level|_barrating)$/;
 
@@ -245,31 +242,25 @@ function loadedArmorCode(tags: BlkTags): number | undefined {
 }
 
 /**
- * The `componentTechBases` field. A Mixed unit states its chassis side and, when
- * `tags` are given, its armor side. Another unit states only an armor side that
- * differs from its own, and only for armor that has two sides.
+ * The `componentTechBases` field (`blkComponentTechBases` states the rule). The
+ * armor side counts only when `tags` are given.
  */
 export function componentTechBases(
   type: string | undefined,
   tags?: BlkTags,
 ): JsonObject {
   const technology = blkTechnology(type);
-  const chassis = techSide(technology.chassisTechBase);
-  // Patchwork armor has one side per location, so the unit has no single one.
-  const single = tags !== undefined && !hasPatchworkArmor(tags);
-  if (technology.isMixedTech) {
-    const armor = single ? (statedArmorSide(tags) ?? chassis) : undefined;
-    return { componentTechBases: { chassis, armor } };
-  }
-  const armor = single ? statedArmorSide(tags) : undefined;
-  if (
-    tags === undefined ||
-    armor === undefined ||
-    armor === chassis ||
-    !TWO_SIDED_ARMOR_CODES.has(loadedArmorCode(tags))
-  )
-    return {};
-  return { componentTechBases: { armor } };
+  return blkComponentTechBases(
+    techSide(technology.chassisTechBase),
+    technology.isMixedTech,
+    // Patchwork armor has one side per location, so the unit has no single one.
+    tags !== undefined && !hasPatchworkArmor(tags)
+      ? {
+          stated: statedArmorSide(tags),
+          loadedCode: () => loadedArmorCode(tags),
+        }
+      : undefined,
+  );
 }
 
 // The loaders are cited in mtf-component-vocabulary.json, which owns this table.

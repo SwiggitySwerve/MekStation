@@ -45,7 +45,7 @@ const repoRoot = process.cwd();
 const SCAN_ROOTS = [...locateAll(repoRoot, 'src'), 'scripts', 'e2e'];
 const SOURCE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const TEST_FILE =
-  /(__tests__|__mocks__|\.test\.|\.spec\.|\.stories\.|test-helpers|\.test-helper)/;
+  /(__tests__|__mocks__|\.test\.|\.spec\.|test-helpers|\.test-helper)/;
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'coverage']);
 
 const OWNER_FILE =

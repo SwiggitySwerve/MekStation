@@ -42,12 +42,14 @@ const SECRETS: Readonly<Record<string, string>> = {
   local_seat_credentials: 'DELETE FROM local_seat_credentials',
   solo_campaign_owners:
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
+  mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
 };
 
 const ALWAYS_LEFT_OUT = [
   'Private keys of vault identities and local seats',
   'Share link codes',
   'Campaign sign-ins',
+  'The key this computer signs battle records with',
   'Window position, folder locations and recent files',
 ];
 
@@ -217,6 +219,9 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
      FROM before.solo_campaign_owners AS o
      WHERE o.campaign_id = n.campaign_id AND o.instance_id = n.instance_id
        AND o.owner_id = n.owner_id AND n.credential_hash IS NULL`,
+  mp_device_signing_key: (columns) =>
+    `INSERT OR IGNORE INTO main.mp_device_signing_key (${columns})
+     SELECT ${columns} FROM before.mp_device_signing_key`,
 };
 
 /**

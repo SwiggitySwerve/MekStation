@@ -27,7 +27,8 @@ export function turnsAreFreeFromUnitData(
   return !carriesFieldArtillery(unitData.equipment);
 }
 
-function carriesFieldArtillery(equipment: unknown): boolean {
+/** Whether the equipment list holds an artillery weapon as a field gun. */
+export function carriesFieldArtillery(equipment: unknown): boolean {
   if (!Array.isArray(equipment)) return false;
   return equipment.some(
     (item: { readonly id?: unknown; readonly location?: unknown }) =>

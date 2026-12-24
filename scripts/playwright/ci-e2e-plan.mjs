@@ -96,8 +96,8 @@ export function nightlySuites(tests) {
 // invocation the contract tests pin. PR selection names its spec files; Nightly
 // selects by the generated --test-list inside the grep-filtered census.
 
-// The committed screenshot baselines are win32-only, so CI never compares them:
-// toHaveScreenshot specs (visual-regression) run as page checks.
+// No screenshot baselines are committed, so CI compares none: a
+// toHaveScreenshot assertion runs as a page check.
 // Nightly and every PR suite, the data-keyed one included (#3448), use this.
 export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 

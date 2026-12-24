@@ -135,6 +135,7 @@ function adaptedCombatSeedPatch(
         adapted.weapons,
         adapted.ammo,
       ),
+      smallUnitWeaponsById: smallUnitWeaponsFromWeapons(adapted.weapons),
     },
     unit,
   );
@@ -160,6 +161,13 @@ function adaptedCombatSeedPatch(
     patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
     patch.aerospaceInit = unit.aerospaceInit ?? adapted.aerospaceInit;
   }
+  if (adapted.infantryInit || adapted.battleArmorInit) {
+    patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
+    if (adapted.infantryInit)
+      patch.infantryInit = unit.infantryInit ?? adapted.infantryInit;
+    if (adapted.battleArmorInit)
+      patch.battleArmorInit = unit.battleArmorInit ?? adapted.battleArmorInit;
+  }
   appendAdaptedArmorSeeds(patch, unit, adapted);
   if (
     unit.ammoConstruction === undefined &&
@@ -173,6 +181,16 @@ function adaptedCombatSeedPatch(
   appendRecordedCustomCombatSnapshot(patch, unit, adapted);
 
   return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/** The fire facts of a small unit's weapons; undefined for any other unit. */
+function smallUnitWeaponsFromWeapons(
+  weapons: readonly IWeapon[],
+): IGameUnit['smallUnitWeaponsById'] {
+  const facts = weapons.flatMap(({ id, smallUnit }) =>
+    smallUnit ? [[id, smallUnit] as const] : [],
+  );
+  return facts.length > 0 ? Object.fromEntries(facts) : undefined;
 }
 
 function isMekUnitTypeValue(

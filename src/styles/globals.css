@@ -994,11 +994,6 @@ button:disabled {
   @apply text-xl font-bold tracking-wide uppercase text-text-theme-primary;
 }
 
-/* Category label - used on navigation cards */
-.text-category-label {
-  @apply text-sm font-semibold uppercase tracking-wider;
-}
-
 /* Subtitle text - for descriptions under headers */
 .text-subtitle {
   @apply text-sm text-text-theme-secondary tracking-wide;

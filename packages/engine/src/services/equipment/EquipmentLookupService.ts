@@ -25,6 +25,7 @@ import {
   getAllWeapons as getAllWeaponsFallback,
 } from '@/utils/equipment/equipmentAggregation';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
+import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { logger } from '@/utils/logger';
 import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
@@ -204,6 +205,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
         category,
         additionalCategories,
         techBase: weapon.techBase,
+        sharedTechBase: weapon.sharedTechBase,
         rulesLevel: weapon.rulesLevel,
         weight: weapon.weight,
         heat: weapon.heat,
@@ -225,6 +227,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
         category: EquipmentCategory.AMMUNITION,
         allowedUnitTypes: ammo.allowedUnitTypes,
         techBase: ammo.techBase,
+        sharedTechBase: ammo.sharedTechBase,
         rulesLevel: ammo.rulesLevel,
         weight: ammo.weight,
         criticalSlots: ammo.criticalSlots,
@@ -245,6 +248,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
         category: EquipmentCategory.ELECTRONICS,
         allowedUnitTypes: electronics.allowedUnitTypes,
         techBase: electronics.techBase,
+        sharedTechBase: electronics.sharedTechBase,
         rulesLevel: electronics.rulesLevel,
         weight: electronics.weight,
         criticalSlots: electronics.criticalSlots,
@@ -273,6 +277,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
           : EquipmentCategory.MISC_EQUIPMENT,
         allowedUnitTypes: misc.allowedUnitTypes,
         techBase: misc.techBase,
+        sharedTechBase: misc.sharedTechBase,
         rulesLevel: misc.rulesLevel,
         weight: misc.weight,
         criticalSlots: misc.criticalSlots,
@@ -344,7 +349,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
    * Get equipment compatible with a tech base
    */
   getByTechBase = (techBase: TechBase): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => e.techBase === techBase);
+    return this.getEquipment().filter((e) => isOfTechBase(e, techBase));
   };
 
   /**
@@ -377,7 +382,8 @@ export class EquipmentLookupService implements IEquipmentLookupService {
 
     // Filter by tech base
     if (criteria.techBase !== undefined) {
-      results = results.filter((e) => e.techBase === criteria.techBase);
+      const techBase = criteria.techBase;
+      results = results.filter((e) => isOfTechBase(e, techBase));
     }
 
     // Filter by availability in the requested year

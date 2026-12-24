@@ -29,6 +29,8 @@ export interface ILateralShiftUnitContext {
 export interface IMovementCostContext {
   /** The planned move goes backwards (see `backwardMove.ts`). */
   readonly backward?: true;
+  /** A 0 MP platoon, whose one hex of walking costs 1 MP whatever is there. */
+  readonly minimalGroundMover?: true;
   readonly declaredMovementType?: MovementType;
   readonly isFirstStep?: boolean;
   readonly movementTerrainProfile?: MovementTerrainProfile;
@@ -84,6 +86,18 @@ type MovementStepContextDefaults = Pick<
   | 'pilotAbilities'
 >;
 
+/**
+ * Whether this is a platoon with 0 walking MP, which may still walk one hex
+ * (MegaMek 48fcb2f64, ConvInfantry.java:2823-2825, MoveStep.java:2580).
+ */
+export function isMinimalGroundMover(capability: IMovementCapability): boolean {
+  return (
+    capability.movementTerrainProfile === 'infantry' &&
+    capability.walkMP === 0 &&
+    (capability.movementMode ?? 'walk') === 'walk'
+  );
+}
+
 export function movementCostContextForCapability(
   movementType: MovementType,
   capability: IMovementCapability,
@@ -92,6 +106,7 @@ export function movementCostContextForCapability(
   return {
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
+    ...(isMinimalGroundMover(capability) ? { minimalGroundMover: true } : {}),
     ...(stepContext.isFirstStep !== undefined
       ? { isFirstStep: stepContext.isFirstStep }
       : {}),

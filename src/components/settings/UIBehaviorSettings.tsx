@@ -22,6 +22,12 @@ export function UIBehaviorSettings({
   const setAutomaticSteps = useTacticalSettingsStore(
     (s) => s.setAutomaticSteps,
   );
+  const centerOnActiveUnit = useTacticalSettingsStore(
+    (s) => s.centerOnActiveUnit,
+  );
+  const setCenterOnActiveUnit = useTacticalSettingsStore(
+    (s) => s.setCenterOnActiveUnit,
+  );
 
   return (
     <SettingsSection
@@ -51,6 +57,13 @@ export function UIBehaviorSettings({
         description="In skirmish and campaign battles, move on by itself when there is nothing to choose. Stops for your next choice, a new injury or a revealed enemy."
         checked={automaticSteps}
         onChange={setAutomaticSteps}
+      />
+
+      <Toggle
+        label="Center on the Active Unit"
+        description="In a battle, move the map to each unit when its turn comes. When off, the map shows the whole battle."
+        checked={centerOnActiveUnit}
+        onChange={setCenterOnActiveUnit}
       />
     </SettingsSection>
   );

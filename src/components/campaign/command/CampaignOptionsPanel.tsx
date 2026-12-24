@@ -18,10 +18,8 @@ export interface CampaignOptionsPanelProps {
   readonly options: ICampaignOptions;
   /** Why nothing can be changed now; the fields are then read-only. */
   readonly lockedReason?: string;
-  readonly onChange: (
-    key: keyof ICampaignOptions,
-    value: CampaignOptionValue,
-  ) => void;
+  /** `fieldId` is an option's key, or one of its parts. */
+  readonly onChange: (fieldId: string, value: CampaignOptionValue) => void;
 }
 
 interface FieldProps {
@@ -119,11 +117,11 @@ export function CampaignOptionsPanel({
           </h2>
           <div className="divide-border-theme-subtle divide-y">
             {fields.map((field) => {
-              const { key, label, description } = field.meta;
-              const id = `campaign-option-${key}`;
+              const { label, description } = field.meta;
+              const id = `campaign-option-${field.id}`;
               return (
                 <div
-                  key={key}
+                  key={field.id}
                   className={`grid gap-2 py-3 sm:grid-cols-[1fr_12rem] sm:items-center ${
                     field.meta.type === 'boolean' ? 'grid-cols-[1fr_auto]' : ''
                   }`}
@@ -147,9 +145,9 @@ export function CampaignOptionsPanel({
                     id={id}
                     disabled={lockedReason !== undefined}
                     refusal={(value) =>
-                      campaignOptionRefusal(options, key, value)
+                      campaignOptionRefusal(options, field.id, value)
                     }
-                    onChange={(value) => onChange(key, value)}
+                    onChange={(value) => onChange(field.id, value)}
                   />
                 </div>
               );

@@ -19,7 +19,10 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
+import { TERRAIN_COLORS } from '@/constants/terrain';
+import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { TerrainPreset } from '@/types/encounter';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { getSkirmishConfigError } from '@/utils/gameplay/preBattleSessionBuilder';
 
 // ---------------------------------------------------------------------------
@@ -112,6 +115,42 @@ describe('task 10.2 — radius change recalculates hex count', () => {
     );
     expect(screen.getByText(/r=12/)).toHaveTextContent('469 hexes');
   });
+});
+
+// ---------------------------------------------------------------------------
+// The preview shows the battle's map. It used to paint a preset in one
+// terrain while the battle grid mixes several.
+// ---------------------------------------------------------------------------
+
+describe('preview terrain matches the battle grid', () => {
+  it.each(Object.values(TerrainPreset))(
+    'shows every %s hex and lists exactly the terrains present',
+    (preset) => {
+      for (const radius of [5, 8]) {
+        const grid = createGridFromTerrainPreset(radius, preset);
+        const { unmount } = render(
+          <DeploymentZonePreview radius={radius} preset={preset} />,
+        );
+
+        for (const { coord, terrain } of Array.from(grid.hexes.values())) {
+          const hex = screen.getByTestId(`hex-${coord.q}-${coord.r}`);
+          expect(hex).toHaveAttribute('data-terrain', terrain);
+          expect(hex.querySelector('polygon')).toHaveAttribute(
+            'fill',
+            TERRAIN_COLORS[terrain as TerrainType],
+          );
+        }
+        const listed = screen
+          .getAllByTestId(/^legend-terrain-/)
+          .map((entry) => entry.dataset.testid);
+        const present = new Set(
+          Array.from(grid.hexes.values(), (h) => `legend-terrain-${h.terrain}`),
+        );
+        expect(listed.sort()).toEqual(Array.from(present).sort());
+        unmount();
+      }
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

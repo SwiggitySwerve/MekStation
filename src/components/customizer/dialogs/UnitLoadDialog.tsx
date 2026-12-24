@@ -18,11 +18,11 @@ import { IUnitIndexEntry } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import { formatNumberWithSeparators } from '@/utils/formatting';
 import { logger } from '@/utils/logger';
+import { unitTechLabel, type UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import { customizerStyles as cs } from '../styles';
 import { DialogCloseButton } from './dialogPresentation';
@@ -96,14 +96,14 @@ function matchesFilters(
   unit: UnitWithSource,
   filters: {
     searchQuery: string;
-    techBaseFilter: TechBase | 'all';
+    techBaseFilter: UnitTechLabel | 'all';
     weightClassFilter: WeightClass | 'all';
   },
 ) {
   if (!matchesSearch(unit, filters.searchQuery)) return false;
   if (
     filters.techBaseFilter !== 'all' &&
-    unit.techBase !== filters.techBaseFilter
+    unitTechLabel(unit) !== filters.techBaseFilter
   ) {
     return false;
   }
@@ -135,7 +135,9 @@ export function UnitLoadDialog({
 
   // Search and filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [techBaseFilter, setTechBaseFilter] = useState<TechBase | 'all'>('all');
+  const [techBaseFilter, setTechBaseFilter] = useState<UnitTechLabel | 'all'>(
+    'all',
+  );
   const [weightClassFilter, setWeightClassFilter] = useState<
     WeightClass | 'all'
   >('all');

@@ -8,14 +8,21 @@ import type {
 
 import { MovementType } from '@/types/gameplay';
 
+import type { IMovementCostContext } from './costContext';
 import type { ReservedProjectionApplier } from './reachableProjectionTypes';
 
+import { getHex } from '../hexGrid';
 import { withAutomaticWigeLandingProjection } from './automaticWigeLanding';
 import {
   getJumpClearanceBlockedReason,
   getJumpElevationBlockedReason,
   getJumpElevationDelta,
 } from './calculations';
+import { infantryEntryBlockedReason } from './infantryTerrain';
+import {
+  summarizeMovementTerrain,
+  type IMutableMovementTerrainSummary,
+} from './movementStepCost';
 
 interface IJumpRangeHexInput {
   readonly unit: IUnitGameState;
@@ -27,6 +34,7 @@ interface IJumpRangeHexInput {
   readonly reservedCost: number;
   readonly heatGenerated: number;
   readonly movementMode: MovementTravelMode;
+  readonly costContext: IMovementCostContext;
   readonly withReservedProjection: ReservedProjectionApplier;
 }
 
@@ -92,6 +100,29 @@ function jumpClearanceBlockedReason(
       input.hex,
       input.pathBudget,
     ) ??
-    undefined
+    infantryLandingBlockedReason(input)
   );
+}
+
+/** Why infantry may not land in the target hex (ConvInfantry.java:1861-1958). */
+function infantryLandingBlockedReason(
+  input: IJumpRangeHexInput,
+): string | undefined {
+  const target = getHex(input.grid, input.hex);
+  if (!target) return undefined;
+  const terrain: IMutableMovementTerrainSummary = {
+    terrainFeatures: [],
+    hasWaterFeature: false,
+    waterLevel: 0,
+    hasPavementSurfaceFeature: false,
+    bridgeLevel: null,
+    hasSurfaceIce: false,
+    hasWoodsFeature: false,
+  };
+  summarizeMovementTerrain(target.terrain, terrain);
+  return infantryEntryBlockedReason({
+    movementType: 'jump',
+    terrain,
+    context: input.costContext,
+  });
 }

@@ -10,7 +10,6 @@ import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence'
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { getEraForYear } from '@/types/enums/Era';
-import { TechBase } from '@/types/enums/TechBase';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -22,6 +21,7 @@ import {
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
 import { logger } from '@/utils/logger';
+import { unitTechFields } from '@/utils/unit/unitTechLabel';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
 import type { IUnitIndexEntry } from '../core/types';
@@ -42,6 +42,7 @@ export function mapCustomUnitIndexEntry(
     variant: unit.variant,
     tonnage: unit.tonnage,
     techBase: unit.techBase,
+    ...(unit.isMixedTech ? { isMixedTech: true } : {}),
     era: unit.era,
     weightClass: unit.weightClass,
     unitType: unit.unitType as UnitType,
@@ -76,18 +77,6 @@ export interface RawUnitIndexEntry {
   cost?: number;
   bv?: number;
   path: string;
-}
-
-const TECH_BASE_BY_RAW_VALUE: Readonly<Record<string, TechBase>> = {
-  CLAN: TechBase.CLAN,
-  INNER_SPHERE: TechBase.INNER_SPHERE,
-  MIXED: TechBase.INNER_SPHERE,
-};
-
-function techBaseFromRawValue(rawTechBase: string): TechBase {
-  return Object.hasOwn(TECH_BASE_BY_RAW_VALUE, rawTechBase)
-    ? TECH_BASE_BY_RAW_VALUE[rawTechBase]
-    : TechBase.INNER_SPHERE;
 }
 
 function unitTypeFromRaw(raw: RawUnitIndexEntry): UnitType {
@@ -134,7 +123,7 @@ export function mapRawIndexEntry(
     chassis: raw.chassis,
     variant: raw.model,
     tonnage: raw.tonnage,
-    techBase: techBaseFromRawValue(raw.techBase),
+    ...unitTechFields(raw.techBase),
     era:
       typeof raw.year === 'number' && Number.isInteger(raw.year) && raw.year > 0
         ? getEraForYear(raw.year)

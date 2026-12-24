@@ -1,6 +1,6 @@
-# Shared games between devices (proposal)
+# Shared games between devices
 
-Status: proposal of 23 December 2026. Nothing here is built. The owner's words are in [Owner decisions](OWNER-DECISIONS.md#campaign-and-shared-play).
+Status: proposal of 23 December 2026. Step 1 of the [order of work](#order-of-work) is built; the rest is not. The owner's words are in [Owner decisions](OWNER-DECISIONS.md#campaign-and-shared-play).
 
 ## What it should do
 
@@ -24,12 +24,25 @@ Each entry holds:
 - its number, and a fingerprint of the entry before it, so that nothing can be removed or changed unnoticed;
 - the open part, which everyone reads;
 - sealed parts, each with a label that names its key but not its contents;
-- a fingerprint of the open state after the event, so that devices can compare results;
-- the GM's signature.
+- a fingerprint of the state after the event, so that devices can compare results;
+- the signature of the device that wrote it, over the first entry, the number and both fingerprints.
 
 Dice are part of the event, as today. Nobody rolls again during a replay.
 
-The first entry names the game's version, rules, catalog fingerprint, GM and players. A device with another version is told so before it joins, not after its battle has drifted.
+The first entry names the game's version, rules, catalog fingerprint, GM and players. A device with other rules is told so before it joins, not after its battle has drifted.
+
+### How it is built
+
+- There is no second list. The proof stands in the same row as the event, in the match database, and is written in the same transaction. The first entry has its own small table, because putting it into the first event would change every replay. _Where:_ `DurableMatchStore.record.ts` and `matchRecord.ts` in `packages/server/src/lib/multiplayer/server/`.
+- The record starts when the match leaves its lobby, because the players can change until then.
+- A rewind moves the old entries and their proofs aside. The new ones continue from the last entry that stayed.
+- After a restart the server checks the record before it opens the match. A match with a missing, moved, changed or added entry stays closed. The server's log names the entry; the player reads only that the history is damaged. A finished battle with a damaged record stays stored, but gives no result to its campaign. Reaching another state than the recorded one is only logged, because a newer build may keep more about a unit.
+- Every signature is checked, not only the last. The chain covers the events, but the fingerprint of a state is covered only by the signature of its own entry.
+- Keeping the record costs about half a millisecond for each event, next to the 0.1 to 0.2 ms of saving it. Checking takes about 0.13 ms for each event: 0.4 seconds for a battle of 24 units and 3,300 events. That happens at a restart for running battles, and when a finished co-op battle is read. Most of it is the signatures. Reading only the units that changed keeps the state fingerprint cheap; reading all of them took 6 ms. Measured on 23 December 2026 on a busy machine.
+- The rules fingerprint covers the source of `packages/engine`, the catalog fingerprint the files in `public/data`. Both are set when the app is built, so two builds of the same source agree.
+- The key belongs to the computer, not to a person. A person's identity key is locked with a password, so a server could not sign with it by itself. It is an Ed25519 key in the match database; Export Data leaves it out and an import keeps the computer's own.
+- The state fingerprint today covers what the GM knows, sealed choices included. It must not go to a player as it is: a player could try all choices until the fingerprint fits.
+- Whoever can edit the database file can also read the key. The record finds damage and mistakes, not a determined cheat on the GM's own computer.
 
 ## Giving an order
 
@@ -82,8 +95,9 @@ A browser that opens the game from another computer's plain `http` address has n
 | Sending the missing events after a reconnect | Works, only from the server; a peer version exists but is switched off |
 | Deciding what each viewer may see            | Partly built; fog of war is refused because it is not complete         |
 | A replay from an incomplete view             | Missing, and the hardest part                                          |
-| Fingerprint chain, signatures, sealed parts  | Missing                                                                |
-| Comparing states between devices             | Partly built on the server                                             |
+| Fingerprint chain and signatures             | Works on the server; players' devices do not receive them yet          |
+| Sealed parts                                 | Missing                                                                |
+| Comparing states between devices             | The server compares its live game with the record, no other device yet |
 | Joining from another computer                | Refused; the server answers only its own machine                       |
 | GM as a role of its own                      | Works for campaigns; a co-op battle treats the GM as a player          |
 
@@ -91,14 +105,26 @@ A browser that opens the game from another computer's plain `http` address has n
 
 Each step is useful by itself.
 
-1. **One record.** Chain and sign the events, name the version in the first entry, compare states. One computer, no visible change.
+1. **One record.** Built. Chain and sign the events, name the version in the first entry, compare states. One computer, no visible change.
 2. **Join from another computer at home.** The GM's device answers the local network, only for people with the code. No hidden information yet.
 3. **Every device remembers.** Each keeps the record, replays it, and helps others catch up. The game survives a restart of any device.
 4. **Views.** Each player's device plays correctly from what it may know. Fog of war opens on this.
 5. **Locked boxes.** Sealed parts, keys and reveals. The GM's device can be replaced from the players' copies.
 6. **Later, if wanted:** an automatic referee in place of a GM.
 
-Step 1 changes how battles are stored. Old battles stay readable as they are and are not signed afterwards.
+Battles from before step 1 stay readable as they are and are never signed afterwards.
+
+### What step 2 needs
+
+- The server must answer the local network, and only people with the code. Today it answers only its own computer.
+- Send the first entry, fingerprints and signatures to the players' devices and check them there. In a browser on plain `http` this needs the small library named above.
+- Decide which device's key leads a game, and show it when a player joins. Today an entry signed by another key is accepted if the signature is right.
+- Tell the players which entry is damaged, and offer them the intact part. Today only the server's log says it.
+- An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record.
+- A state fingerprint without sealed choices, or one that is sent only after they are shown.
+- Refuse a device that does not name its rules. Today it is let in, because older clients do not send them.
+- Sign the players' orders.
+- Put into events what still lives beside them: a seat handed to the computer during a battle, and the names of players in a co-op mission.
 
 ## Questions for the owner
 

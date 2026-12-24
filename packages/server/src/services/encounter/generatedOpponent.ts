@@ -1,0 +1,161 @@
+/**
+ * The opponent Generate Scenario made for an encounter, and when it goes.
+ *
+ * RULE: a generated force and its pilots are deleted only as a newly generated
+ * opponent replaces them, and only while their rows are exactly as generated
+ * and no stored record names them. Everything else keeps them: a force with no
+ * mark (the player's own, or made before the marks), any edit, any other
+ * encounter, force, campaign or match holding one of the ids, or a battle
+ * launched with them. Records kept only in the browser cannot be read here.
+ */
+import Database from 'better-sqlite3';
+import { existsSync } from 'node:fs';
+
+import { defaultDbPath as matchDbPath } from '@/lib/multiplayer/server/DurableMatchStore';
+import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+
+import { recordDigest } from '../campaignPersistence/SoloStagingEvidence';
+import { getSQLiteService } from '../persistence/SQLiteService';
+import { getEncounterRepository } from './EncounterRepository';
+
+/** The column saying whose row it is, in the tables a generated opponent owns rows of. */
+const OWN_ROWS: Readonly<Record<string, string>> = {
+  forces: 'id',
+  force_assignments: 'force_id',
+  pilots: 'id',
+  pilot_abilities: 'pilot_id',
+  pilot_kills: 'pilot_id',
+  pilot_missions: 'pilot_id',
+};
+
+/**
+ * Creates the marks table. Its trigger drops the mark of any force on an
+ * encounter that is given a game session, so a force that fought is kept even
+ * if that encounter is later deleted.
+ */
+function install(db: Database.Database): void {
+  getEncounterRepository().initialize();
+  getForceRepository().initialize();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS generated_opponents (
+      force_id TEXT PRIMARY KEY,
+      encounter_id TEXT NOT NULL,
+      fingerprint TEXT NOT NULL
+    );
+    CREATE TRIGGER IF NOT EXISTS generated_opponents_fought
+    AFTER UPDATE OF game_session_id ON encounters
+    WHEN NEW.game_session_id IS NOT NULL
+    BEGIN
+      DELETE FROM generated_opponents WHERE instr(
+        COALESCE(NEW.player_force_json, '') || COALESCE(NEW.opponent_force_json, ''),
+        force_id
+      ) > 0;
+    END;
+  `);
+}
+
+/** The force's pilots and a digest of every row it and they own; undefined if the force is gone. */
+function snapshot(db: Database.Database, forceId: string) {
+  const force = recordDigest(db, 'force', forceId);
+  if (!force) return;
+  const pilotIds = db
+    .prepare(
+      'SELECT DISTINCT pilot_id FROM force_assignments WHERE force_id = ? AND pilot_id IS NOT NULL ORDER BY pilot_id',
+    )
+    .pluck()
+    .all(forceId) as string[];
+  const pilots = pilotIds.map((id) => recordDigest(db, 'pilot', id));
+  return { pilotIds, fingerprint: JSON.stringify([force, ...pilots]) };
+}
+
+/** True when any column of any row, other than the opponent's own, contains one of the ids. */
+function isNamed(db: Database.Database, ids: readonly string[]): boolean {
+  const tables = db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'generated_opponents'",
+    )
+    .pluck()
+    .all() as string[];
+  return tables.some((table) => {
+    const columns = db.pragma(`table_info("${table}")`) as { name: string }[];
+    const holds = columns
+      .map(({ name }) => `instr(CAST(held."${name}" AS TEXT), used.value) > 0`)
+      .join(' OR ');
+    const own = OWN_ROWS[table];
+    const others = own
+      ? `COALESCE(held."${own}", '') NOT IN (SELECT value FROM json_each(@ids)) AND `
+      : '';
+    const found = db
+      .prepare(
+        `SELECT 1 FROM "${table}" AS held WHERE ${others}EXISTS
+         (SELECT 1 FROM json_each(@ids) AS used WHERE ${holds}) LIMIT 1`,
+      )
+      .get({ ids: JSON.stringify(ids) });
+    return found !== undefined;
+  });
+}
+
+/** Hosted matches live in their own database file. */
+function isNamedInMatches(ids: readonly string[]): boolean {
+  const path = matchDbPath();
+  if (!existsSync(path)) return false;
+  const matches = new Database(path, { readonly: true });
+  try {
+    return isNamed(matches, ids);
+  } finally {
+    matches.close();
+  }
+}
+
+/**
+ * Judges a replaced opponent once: its mark goes either way, so a force kept
+ * now is kept for good. Runs inside the caller's transaction.
+ */
+function clearReplaced(
+  db: Database.Database,
+  encounterId: string,
+  forceId: string,
+): void {
+  const fingerprint = db
+    .prepare(
+      'SELECT fingerprint FROM generated_opponents WHERE force_id = ? AND encounter_id = ?',
+    )
+    .pluck()
+    .get(forceId, encounterId);
+  if (fingerprint === undefined) return;
+  db.prepare('DELETE FROM generated_opponents WHERE force_id = ?').run(forceId);
+  const now = snapshot(db, forceId);
+  if (!now || now.fingerprint !== fingerprint) return;
+  const ids = [forceId, ...now.pilotIds];
+  if (isNamed(db, ids) || isNamedInMatches(ids)) return;
+  if (!getForceRepository().deleteForce(forceId).success)
+    throw new Error('Cannot delete the replaced opponent force');
+  for (const pilotId of now.pilotIds)
+    if (!getPilotRepository().delete(pilotId).success)
+      throw new Error('Cannot delete a replaced opponent pilot');
+}
+
+/**
+ * Marks the just-generated opponent as it is now, then, in one transaction,
+ * deletes the generated opponent it replaced if the rule above allows. The
+ * encounter must already point at `forceId`. Repeating the call keeps the
+ * first mark and deletes nothing more.
+ */
+export function replaceGeneratedOpponent(
+  encounterId: string,
+  forceId: string,
+  replacesForceId?: string,
+): void {
+  const db = getSQLiteService().getDatabase();
+  install(db);
+  const generated = snapshot(db, forceId);
+  if (!generated) return;
+  db.prepare(
+    'INSERT OR IGNORE INTO generated_opponents (force_id, encounter_id, fingerprint) VALUES (?, ?, ?)',
+  ).run(forceId, encounterId, generated.fingerprint);
+  if (!replacesForceId || replacesForceId === forceId) return;
+  db.transaction(() =>
+    clearReplaced(db, encounterId, replacesForceId),
+  ).immediate();
+}

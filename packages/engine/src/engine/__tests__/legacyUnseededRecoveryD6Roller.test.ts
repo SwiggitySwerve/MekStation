@@ -25,7 +25,7 @@ function productionFiles(dir: string, out: string[] = []): string[] {
       productionFiles(full, out);
     } else if (
       /\.(ts|tsx)$/.test(entry.name) &&
-      !/\.(test|spec|stories)\.tsx?$/.test(entry.name) &&
+      !/\.(test|spec)\.tsx?$/.test(entry.name) &&
       !entry.name.includes('.test-helpers.')
     ) {
       out.push(full);

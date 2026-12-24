@@ -2,10 +2,11 @@
  * One live board stays mounted as the space for controls changes. Only the
  * HUD and the floating controls adapt to the available width and height.
  */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
@@ -21,6 +22,7 @@ import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { BattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
+import { MapMenuProvider } from './MapMenu';
 import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
 import { useBattleShots } from './useBattleShots';
 
@@ -89,6 +91,21 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const panels = useBattlePanels(view, choosing);
   const shots = useBattleShots(view);
   const summaryId = useId();
+  const centerOnActive = useTacticalSettingsStore(
+    (settings) => settings.centerOnActiveUnit,
+  );
+  const { centerOnUnit, locatedUnitIds } = controls;
+  const located = queue.activeUnitId && locatedUnitIds.has(queue.activeUnitId);
+  const activation = [
+    session.currentState.turn,
+    session.currentState.phase,
+    queue.activeUnitId,
+  ].join('/');
+  useEffect(() => {
+    if (centerOnActive && located && queue.activeUnitId)
+      centerOnUnit(queue.activeUnitId);
+    // Once for each activation, not again as the unit moves.
+  }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const { surface, show, setCommit } = panels;
@@ -172,45 +189,50 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         data-shooting={shots.shooting ? true : undefined}
         data-orbit={controls.view3d.active || undefined}
       >
-        <div className={styles.field}>
-          {board}
-          <div className={styles.automaticSteps}>
-            <AutomaticStepsStrip
-              {...view.automaticSteps}
-              names={view.eventActorLookup}
-              weaponNames={view.eventWeaponLookup}
-            />
-          </div>
-          {(view.serverBattle?.notice || view.serverBattle?.missingProfile) && (
-            <div className={styles.serviceNotice}>
-              {view.serverBattle.notice}
-              {view.serverBattle.missingProfile && (
-                <p
-                  role="status"
-                  className="bg-tactical-surface text-tactical-text rounded-md p-2 text-sm"
-                >
-                  Unit data unavailable. You can pass this activation.
-                </p>
-              )}
+        <MapMenuProvider view={view} show={show}>
+          <div className={styles.field}>
+            {board}
+            <div className={styles.automaticSteps}>
+              <AutomaticStepsStrip
+                {...view.automaticSteps}
+                names={view.eventActorLookup}
+                weaponNames={view.eventWeaponLookup}
+              />
             </div>
+            {(view.serverBattle?.notice ||
+              view.serverBattle?.missingProfile) && (
+              <div className={styles.serviceNotice}>
+                {view.serverBattle.notice}
+                {view.serverBattle.missingProfile && (
+                  <p
+                    role="status"
+                    className="bg-tactical-surface text-tactical-text rounded-md p-2 text-sm"
+                  >
+                    Unit data unavailable. You can pass this activation.
+                  </p>
+                )}
+              </div>
+            )}
+            {choosing && !panel && (
+              <div className={styles.choice}>{turnBar}</div>
+            )}
+          </div>
+          {!compact && panel === 'team' && (
+            <div
+              className={styles.dismissTeam}
+              aria-hidden="true"
+              onClick={panels.dismiss}
+            />
           )}
-          {choosing && !panel && <div className={styles.choice}>{turnBar}</div>}
-        </div>
-        {!compact && panel === 'team' && (
-          <div
-            className={styles.dismissTeam}
-            aria-hidden="true"
-            onClick={panels.dismiss}
+          <BattlePanelContent
+            game={game}
+            panels={panels}
+            direct={direct}
+            moveStep={decision?.nextStep}
+            passReason={passReason}
+            roster={roster}
           />
-        )}
-        <BattlePanelContent
-          game={game}
-          panels={panels}
-          direct={direct}
-          moveStep={decision?.nextStep}
-          passReason={passReason}
-          roster={roster}
-        />
+        </MapMenuProvider>
         <HotkeyHelpOverlay
           open={controls.helpOpen}
           onClose={controls.handleCloseHelp}

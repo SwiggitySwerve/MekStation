@@ -49,6 +49,7 @@ import {
   resolveMechEngineTechBase,
 } from './componentMappers';
 import { getCriticalSlotsForLocation } from './criticalSlotEquipment';
+import { isOmniDefinition } from './criticalSlotToken';
 import { parseCriticalSlotToken } from './equipmentResolution';
 import { mapMovementConfiguration } from './movementConfiguration';
 
@@ -293,7 +294,7 @@ function deriveConfigurationState(
     lamType:
       typeof serialized.lamType === 'string' ? serialized.lamType : undefined,
     quadVeeMode: QuadVeeMode.MECH,
-    isOmni: serialized.isOmni ?? false,
+    isOmni: isOmniDefinition(serialized),
     baseChassisHeatSinks: serialized.baseChassisHeatSinks ?? -1,
     techBaseMode,
     componentTechBases: deriveComponentTechBases(serialized, techBase),

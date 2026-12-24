@@ -36,6 +36,7 @@ import {
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
 
 // =============================================================================
 // Types
@@ -114,6 +115,8 @@ export interface RecordSheetDisplayProps {
    * selected unit changes (task 1.3).
    */
   events?: readonly IGameEvent[];
+  /** A squad's full armor per trooper, when the unit records it. */
+  armorPerTrooper?: number;
   /** Optional className for styling */
   className?: string;
 }
@@ -176,6 +179,7 @@ export function RecordSheetDisplay({
   spas,
   unitId,
   events,
+  armorPerTrooper,
   className = '',
 }: RecordSheetDisplayProps): React.ReactElement {
   // Per task 1.1 + 5.1: project the event stream down to the pieces
@@ -193,6 +197,9 @@ export function RecordSheetDisplay({
     () => projectRecordSheetLocations(state, maxArmor, maxStructure),
     [state, maxArmor, maxStructure],
   );
+
+  // A platoon or squad has no heat, pilot wounds, piloting checks or locations.
+  const small = smallUnitKind(state);
 
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
@@ -224,50 +231,66 @@ export function RecordSheetDisplay({
         </p>
       )}
 
-      {/* Live status: pilot and heat share one instrument card,
-          separated by a fine divider instead of two stacked cards. */}
-      <div
-        className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
-      >
-        <SheetHeading className="px-3 pt-2">Pilot</SheetHeading>
-        <PilotStatus
-          name={pilotName}
-          gunnery={gunnery}
-          piloting={piloting}
-          pilotHitCount={unitEvents.pilotHitCount}
-          wounds={state.pilotWounds}
-          conscious={state.pilotConscious}
-        />
-        <div className={`border-t ${SHEET_TONE.border}`}>
-          <SheetHeading
-            className="px-3 pt-2"
-            aside={
-              <span data-testid="record-sheet-heat-sinks">
-                {heatSinks} sinks
-              </span>
-            }
-          >
-            Heat
-          </SheetHeading>
-          <SimpleHeatDisplay heat={state.heat} heatSinks={heatDissipation} />
+      {small ? (
+        <div className="mt-3">
+          <p className="mb-2 text-xs">Gunnery {gunnery}</p>
+          <SmallUnitStatus
+            state={state}
+            maxArmor={maxArmor}
+            armorPerTrooper={armorPerTrooper}
+          />
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Live status: pilot and heat share one instrument card,
+            separated by a fine divider instead of two stacked cards. */}
+          <div
+            className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+          >
+            <SheetHeading className="px-3 pt-2">Pilot</SheetHeading>
+            <PilotStatus
+              name={pilotName}
+              gunnery={gunnery}
+              piloting={piloting}
+              pilotHitCount={unitEvents.pilotHitCount}
+              wounds={state.pilotWounds}
+              conscious={state.pilotConscious}
+            />
+            <div className={`border-t ${SHEET_TONE.border}`}>
+              <SheetHeading
+                className="px-3 pt-2"
+                aside={
+                  <span data-testid="record-sheet-heat-sinks">
+                    {heatSinks} sinks
+                  </span>
+                }
+              >
+                Heat
+              </SheetHeading>
+              <SimpleHeatDisplay
+                heat={state.heat}
+                heatSinks={heatDissipation}
+              />
+            </div>
+          </div>
 
-      <div className="mt-3 empty:hidden [&>section]:mb-0">
-        <PendingPilotingChecks checks={state.pendingPSRs ?? []} />
-      </div>
+          <div className="mt-3 empty:hidden [&>section]:mb-0">
+            <PendingPilotingChecks checks={state.pendingPSRs ?? []} />
+          </div>
 
-      {/* Armor/Structure — per task 2.4: each row receives a
-          per-location `damageHitCount` sourced from the projected
-          DamageApplied events. Incrementing the count drives the
-          sequential armor → structure flash animation. */}
-      <div className="mt-3" data-testid="armor-structure-section">
-        <SheetHeading>Armor / Structure</SheetHeading>
-        <LocationRows
-          locations={locations}
-          damageHitsByLocation={unitEvents.damageHitsByLocation}
-        />
-      </div>
+          {/* Armor/Structure — per task 2.4: each row receives a
+            per-location `damageHitCount` sourced from the projected
+            DamageApplied events. Incrementing the count drives the
+            sequential armor → structure flash animation. */}
+          <div className="mt-3" data-testid="armor-structure-section">
+            <SheetHeading>Armor / Structure</SheetHeading>
+            <LocationRows
+              locations={locations}
+              damageHitsByLocation={unitEvents.damageHitsByLocation}
+            />
+          </div>
+        </>
+      )}
 
       {/* Weapons */}
       <div className="mt-3" data-testid="weapons-section">

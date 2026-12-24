@@ -69,6 +69,11 @@ Solo operations close after one battle and keep the old rules.
     of spares, and transport off a journey to the contract's system
     (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
     cost parts instead.
+  - From step 9, support also pays part of a lost unit's purchase price (10, 20,
+    30, 40, 50, 75 and then 100%) from the contract of that battle, once per
+    match and unit (`battleLossCompensation.ts`). Every unit the battle
+    destroyed counts, because no destroyed unit gets a repair order. Only
+    'Mechs have a price; another lost unit is reported in the day's events.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.

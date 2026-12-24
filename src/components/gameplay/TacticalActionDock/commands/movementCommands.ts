@@ -112,9 +112,11 @@ const MovementActivateSuperchargerCommand: ITacticalCommand = {
   },
 };
 
+export const MOVEMENT_CANCEL_COMMAND = 'movement.cancel';
+
 const MovementCancelCommand: ITacticalCommand = {
   ...movementSupportCommandBase(false),
-  id: 'movement.cancel',
+  id: MOVEMENT_CANCEL_COMMAND,
   label: 'Cancel',
   availability(ctx) {
     // Cancel is ALWAYS available during Movement - its job is to

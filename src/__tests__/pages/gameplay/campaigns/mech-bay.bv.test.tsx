@@ -197,6 +197,43 @@ describe('MechBayPage BV loading', () => {
     expect(mockSaveCampaign).toHaveBeenCalledTimes(2);
   });
 
+  it('reads the weight and BV of a bought vehicle from its own family', async () => {
+    const mechsOnly = mockRosterState.units;
+    mockRosterState.units = [
+      ...mechsOnly,
+      {
+        unitId: 'bought-tank',
+        unitRef: 'vehicles:drillson-heavy-hover-tank',
+        unitName: 'Drillson Heavy Hover Tank',
+        chassisVariant: 'Standard',
+        readiness: 'Ready' as const,
+      },
+    ];
+    const answerMechs = global.fetch;
+    global.fetch = jest.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/api/units?includeBV=true&family=vehicles'
+        ? ({
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: [{ id: 'drillson-heavy-hover-tank', tonnage: 50, bv: 949 }],
+            }),
+          } as Response)
+        : answerMechs(input),
+    ) as jest.MockedFunction<typeof fetch>;
+    try {
+      render(<MechBayPage />);
+      const tank = await screen.findByTestId('mech-bay-loadout-bought-tank');
+      await waitFor(() => expect(tank).toHaveTextContent('BV: 949'));
+      expect(tank).toHaveTextContent('Weight: 50 tons');
+      expect(
+        screen.getByTestId('mech-bay-loadout-roster-atlas'),
+      ).toHaveTextContent('BV: 1,897');
+    } finally {
+      mockRosterState.units = mechsOnly;
+    }
+  });
+
   it('sources displayed BV from the server BV-enriched units API', async () => {
     render(<MechBayPage />);
 

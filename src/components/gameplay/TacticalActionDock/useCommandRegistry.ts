@@ -30,6 +30,25 @@ import { buildPhysicalAttackCommands } from './commands/physicalAttackCommands';
 import { buildUtilityCommands } from './commands/utilityCommands';
 import { buildWeaponAttackCommands } from './commands/weaponAttackCommands';
 
+/** The command context, plus whether the acting unit is a platoon or squad. */
+export type ICommandRegistryContext = ITacticalCommandContext & {
+  readonly activeUnitSmallKind?: 'platoon' | 'squad';
+};
+
+/** Posture and twist orders, which people on foot do not have. */
+const NOT_FOR_SMALL_UNITS: ReadonlySet<string> = new Set([
+  'movement.stand',
+  'movement.goProne',
+  'movement.hullDown',
+  'facing.torso-twist',
+]);
+
+/** Of the physical attacks, a platoon or squad keeps only the vibro-claw. */
+function isForSmallUnit(id: string): boolean {
+  if (id.startsWith('physical.')) return id === 'physical.vibro-claw';
+  return !NOT_FOR_SMALL_UNITS.has(id);
+}
+
 /**
  * Build the full command set for the given context + shell mode.
  *
@@ -43,7 +62,7 @@ import { buildWeaponAttackCommands } from './commands/weaponAttackCommands';
  * and unit tests.
  */
 export function buildCommandRegistry(
-  ctx: ITacticalCommandContext,
+  ctx: ICommandRegistryContext,
   shellMode: ShellMode,
 ): readonly ITacticalCommand[] {
   const families: ITacticalCommand[] = [
@@ -63,7 +82,8 @@ export function buildCommandRegistry(
   const down = ctx.activeUnitOrders?.includes('start-up');
   return filterCommandsByPhase(families, ctx.phase).filter(
     ({ id, category }) =>
-      !down || (category !== 'movement' && !id.startsWith('facing.rotate')),
+      (!ctx.activeUnitSmallKind || isForSmallUnit(id)) &&
+      (!down || (category !== 'movement' && !id.startsWith('facing.rotate'))),
   );
 }
 
@@ -73,7 +93,7 @@ export function buildCommandRegistry(
  * of those signals changes.
  */
 export function useCommandRegistry(
-  ctx: ITacticalCommandContext,
+  ctx: ICommandRegistryContext,
   shellMode: ShellMode,
 ): readonly ITacticalCommand[] {
   // ctx is intentionally exploded — the dependency array tracks the
@@ -107,6 +127,7 @@ export function useCommandRegistry(
       ctx.activeUnitStealthArmorOrder,
       ctx.activeUnitEquipmentOrders,
       ctx.activeUnitOrders,
+      ctx.activeUnitSmallKind,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
       ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'

@@ -2,16 +2,14 @@
  * UX Walkthrough Audit Runner
  *
  * Single-command, repeatable UX audit: drives the normal-user journeys in
- * e2e/ux-walkthrough-audit.spec.ts and the deep-play journeys in
- * e2e/ux-deep-play-audit.spec.ts, cataloguing every step's screenshot into a
+ * e2e/ux-walkthrough-audit.spec.ts, cataloguing every step's screenshot into a
  * fresh per-run directory, then aggregates the per-journey JSON records into
  * manifest.json and a self-contained index.html contact sheet for review.
  *
  * Usage:
  *   npm run qc:ux-audit            # dev server capture
- *   npm run qc:ux-audit -- --deep  # deep-play journeys only
  *   npm run qc:ux-audit -- --prod  # production standalone-server capture
- *   npm run qc:ux-audit -- -g "sp campaign"
+ *   npm run qc:ux-audit -- -g "create a campaign"
  *                                  # pass Playwright grep through to one journey
  *
  * Output: .sisyphus/evidence/ux-walkthrough/<runId>/
@@ -49,14 +47,11 @@ export const AUTHORITY_SPLIT_NOTICE =
   'review and backlog triage; they never flip a PR-blocking check.';
 const rawArgs = process.argv.slice(2);
 const prod = rawArgs.includes('--prod');
-const deep = rawArgs.includes('--deep');
-const extraArgs = rawArgs.filter((arg) => arg !== '--prod' && arg !== '--deep');
+const extraArgs = rawArgs.filter((arg) => arg !== '--prod');
 const modulePath = fileURLToPath(import.meta.url);
 const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === modulePath;
 const shellSpec = 'e2e/ux-walkthrough-audit.spec.ts';
-const deepSpec = 'e2e/ux-deep-play-audit.spec.ts';
-const specArgs = deep ? [deepSpec] : [shellSpec, deepSpec];
 
 // Filesystem-safe local-time run id, e.g. 2026-07-04T18-22-33.
 const runId = localRunId();
@@ -72,7 +67,7 @@ const runnerArgs = [
   path.join(repoRoot, 'scripts', 'playwright', 'run-playwright.mjs'),
   'test',
   '--project=chromium',
-  ...specArgs,
+  shellSpec,
   '--workers=1',
   ...(prod ? ['--prod-evidence'] : []),
   ...extraArgs,
@@ -86,7 +81,7 @@ function run() {
   fs.mkdirSync(runDir, { recursive: true });
 
   console.log(
-    `[qc:ux-audit] run ${runId} (${prod ? 'production' : 'dev'} build${deep ? ', deep-only' : ''})`,
+    `[qc:ux-audit] run ${runId} (${prod ? 'production' : 'dev'} build)`,
   );
   console.log(`[qc:ux-audit] catalog: ${path.relative(repoRoot, runDir)}`);
 

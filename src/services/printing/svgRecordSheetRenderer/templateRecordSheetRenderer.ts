@@ -21,6 +21,7 @@ import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
 
 import { renderToCanvasHighDPI } from './canvas';
+import { readSvgRootSize } from './svgGeometry';
 import {
   addDocumentMargins,
   parseSVGTemplate,
@@ -72,6 +73,8 @@ export type PipApplicator = (
 export class TemplateRecordSheetRenderer {
   private svgDoc: Document | null = null;
   private svgRoot: SVGSVGElement | null = null;
+  /** The template's own size, read before page margins replace it. */
+  private templateSize: { width: number; height: number } | null = null;
   /** The off-screen container holding the mounted SVG, when mounted. */
   private mountContainer: HTMLElement | null = null;
 
@@ -96,7 +99,11 @@ export class TemplateRecordSheetRenderer {
       (svgText) => parseSVGTemplate(svgText, templatePath),
     );
     prepareTemplateText(svgDoc);
-    if (paperSize) addDocumentMargins(svgRoot, paperSize, align);
+    this.templateSize = null;
+    if (paperSize) {
+      this.templateSize = readSvgRootSize(svgRoot);
+      addDocumentMargins(svgRoot, paperSize, align);
+    }
     this.svgDoc = svgDoc;
     this.svgRoot = svgRoot;
   };
@@ -115,6 +122,14 @@ export class TemplateRecordSheetRenderer {
       throw new Error('Template not loaded. Call loadTemplate() first.');
     }
     return this.svgRoot;
+  }
+
+  /** The unmargined template size; only a paper-sized load records it. */
+  get artSize(): { width: number; height: number } {
+    if (!this.templateSize) {
+      throw new Error('Template not loaded with a paper size.');
+    }
+    return this.templateSize;
   }
 
   /** Whether the SVG is currently attached to the off-screen container. */

@@ -131,7 +131,10 @@ export function UnitsTable({
                     <WeightClassBadge weightClass={unit.weightClass} />
                   </td>
                   <td className="px-3 py-2">
-                    <TechBaseBadge techBase={unit.techBase} />
+                    <TechBaseBadge
+                      techBase={unit.techBase}
+                      isMixedTech={unit.isMixedTech}
+                    />
                   </td>
                   <td className="text-text-theme-secondary px-3 py-2 text-sm whitespace-nowrap">
                     <Badge variant="muted">

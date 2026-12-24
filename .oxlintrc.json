@@ -30,11 +30,6 @@
     "**/scripts/**",
     "**/.github/**",
     "**/.worktrees/**",
-    "**/.storybook/**",
-    "**/storybook-static/**",
-    "**/*.stories.tsx",
-    "**/*.stories.ts",
-    "**/src/docs/**",
     "**/playwright-report/**",
     "src/pages/**/__tests__/**",
     "src/pages/**/*.test.ts",
@@ -50,7 +45,6 @@
     "packages/engine/src/types/contracts/generated/**",
     "packages/engine/src/utils/logger.ts",
     "e2e/**",
-    "packages/server/src/services/conversion/ParityReportWriter.ts",
     "next-env.d.ts"
   ],
   "rules": {

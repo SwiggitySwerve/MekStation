@@ -152,7 +152,10 @@ export function formatBattleArmorEquipmentLine(
   if (apm) line += ':APM';
   line += battleArmorMountLocToken(mountLoc);
   if (shots !== undefined) line += `:Shots${shots}#`;
-  if (hasSize) line += `:SIZE:${size}`;
+  // MegaMek writes the size as a Java double, so a whole size keeps `.0`.
+  if (hasSize) {
+    line += `:SIZE:${Number.isInteger(size) ? size?.toFixed(1) : size}`;
+  }
   return line;
 }
 

@@ -3,9 +3,10 @@ import type { IUnitTechnologyIdentity } from '@/utils/construction/unitTechnolog
 /**
  * Decisions that more than one unit family shares: technology, era, codes and ids.
  *
- * A fact that the app already owns is imported. The era table and the two id
- * rules are here because the app's versions give other answers; README.md names
- * both places.
+ * A fact that the app already owns is imported. The era table and the design id
+ * rule are here because the app's versions give other answers; README.md names
+ * both places. The equipment id rule is shared with the capital BLK importer, so
+ * the engine holds it (`catalogEquipmentId`).
  */
 import { TechBase } from '@/types/enums/TechBase';
 import armorCodes from '@/types/formats/blk-armor-codes.json';
@@ -118,24 +119,4 @@ export function unitId(chassis: string, model: string): string {
   return trimDashes(name.replace(/[ /]/g, '-').replace(/[()'".,]/g, ''));
 }
 
-/** The catalog id of an equipment name as a source file writes it. */
-export function equipmentId(name: string): string {
-  const id = trimDashes(
-    name
-      .toLowerCase()
-      .replaceAll('(clan)', 'clan')
-      .replaceAll('(is)', 'is')
-      .replaceAll('(inner sphere)', 'is')
-      .replace(/[/ ]/g, '-')
-      .replace(/[()'"]/g, ''),
-  )
-    // New MTF display spellings of identities already used by the catalog.
-    .replace(/^improved-atm-(3|6|9|12)$/, 'iatm-$1')
-    .replace(/^(prototype-er-(?:small|medium)-laser)-cp$/, '$1')
-    .replace(
-      /^prototype-rocket-launcher-(10|15)$/,
-      'clrocketlauncher$1prototype',
-    )
-    .replace(/^rifle-cannon,-(heavy|medium|light)$/, '$1-rifle');
-  return id === 'primitive-prototype-autocannon-10' ? 'ac-10p' : id;
-}
+export { catalogEquipmentId as equipmentId } from '@/services/units/catalogEquipmentId';

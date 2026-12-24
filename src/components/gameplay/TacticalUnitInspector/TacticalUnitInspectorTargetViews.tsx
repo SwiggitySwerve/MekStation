@@ -144,14 +144,21 @@ function TargetStatusFlags({
 
 export function TargetView({
   projection,
+  smallUnit,
 }: {
   readonly projection: TargetProjection;
+  /** A platoon's or squad's troopers, shown to exact intel only. */
+  readonly smallUnit?: React.ReactNode;
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-2 p-3" data-testid="inspector-target">
       <TargetHeader projection={projection} />
       <DamageBandRow projection={projection} />
-      <TargetExactFields projection={projection} />
+      {smallUnit ? (
+        projection.isExact && smallUnit
+      ) : (
+        <TargetExactFields projection={projection} />
+      )}
       <TargetStatusFlags projection={projection} />
     </div>
   );

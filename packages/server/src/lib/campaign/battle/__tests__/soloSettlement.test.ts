@@ -97,6 +97,8 @@ it.each(['snapshot', 'journal'] as const)(
     expect(
       body.unitMaxStates![unitId].maxArmorPerLocation.head,
     ).toBeGreaterThan(5);
+    // The record had no price; settlement reads it from the assigned design.
+    expect(body.unitMaxStates![unitId].newPrice?.cBills).toBeGreaterThan(0);
     expect(body.unitPrestige).toHaveLength(1);
     expect(body.finances.transactions).toHaveLength(
       before.record.body.finances.transactions.length + 1,

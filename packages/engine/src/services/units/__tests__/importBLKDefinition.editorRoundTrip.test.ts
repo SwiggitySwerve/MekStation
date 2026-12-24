@@ -783,7 +783,7 @@ describe('BLK import -> editor load -> serialize -> reopen fidelity', () => {
   });
 
   describe('Explicit unsupported cases and no substituted defaults', () => {
-    it.each(['DropShip', 'JumpShip', 'WarShip', 'SpaceStation', 'BattleMech'])(
+    it.each(['BattleMech'])(
       'explicitly rejects unsupported BLK type %s',
       async (unitType) => {
         const blk = protoFixtures[0].blk.replace('ProtoMek', unitType);

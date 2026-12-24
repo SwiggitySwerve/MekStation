@@ -1,0 +1,2221 @@
+[
+  {
+    "file": "weapons/ballistic-autocannon.json",
+    "id": "ac-2",
+    "name": "AC/2",
+    "java": ["Autocannon/2"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-autocannon.json",
+    "id": "ac-10",
+    "name": "AC/10",
+    "java": ["Autocannon/10"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-autocannon.json",
+    "id": "ac-20",
+    "name": "AC/20",
+    "java": ["Autocannon/20"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-gauss.json",
+    "id": "naval-gauss-heavy",
+    "name": "Naval Gauss (Heavy)",
+    "java": ["Naval Gauss (Heavy)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-gauss.json",
+    "id": "naval-gauss-light",
+    "name": "Naval Gauss (Light)",
+    "java": ["Naval Gauss (Light)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-gauss.json",
+    "id": "naval-gauss-medium",
+    "name": "Naval Gauss (Medium)",
+    "java": ["Naval Gauss (Medium)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-machinegun.json",
+    "id": "machine-gun",
+    "name": "Machine Gun",
+    "java": ["Machine Gun"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-machinegun.json",
+    "id": "bamg",
+    "name": "Machine Gun (Medium)",
+    "java": ["CLBAMG"],
+    "from": "CLAN",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-machinegun.json",
+    "id": "baheavymg",
+    "name": "Machine Gun (Heavy)",
+    "java": ["CLBAHeavyMG"],
+    "from": "CLAN",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-machinegun.json",
+    "id": "balightmg",
+    "name": "Machine Gun (Light)",
+    "java": ["Machine Gun (Light)", "CLBALightMG"],
+    "from": "CLAN",
+    "to": "BOTH",
+    "clanIntroductionYear": 3050
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "nail-rivet-gun",
+    "name": "Nail/Rivet Gun",
+    "java": ["Nail/Rivet Gun"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "baheavy-recoilless-rifle",
+    "name": "BA Recoilless Rifle (Heavy)",
+    "java": ["CLBAHeavy Recoilless Rifle"],
+    "from": "CLAN",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "balight-recoilless-rifle",
+    "name": "BA Recoilless Rifle (Light)",
+    "java": ["CLBALight Recoilless Rifle"],
+    "from": "CLAN",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "bamedium-recoilless-rifle",
+    "name": "BA Recoilless Rifle (Medium)",
+    "java": ["CLBAMedium Recoilless Rifle"],
+    "from": "CLAN",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "long-tom",
+    "name": "Long Tom Cannon",
+    "java": ["ISLongTomCannon"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "sniper-cannon",
+    "name": "Sniper Cannon",
+    "java": ["ISSniperCannon"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "thumper-cannon",
+    "name": "Thumper Cannon",
+    "java": ["ISThumperCannon"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "mech-mortar-1",
+    "name": "Mech Mortar 1",
+    "java": ["IS Mech Mortar-1"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "mech-mortar-2",
+    "name": "Mech Mortar 2",
+    "java": ["IS Mech Mortar-2"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "mech-mortar-4",
+    "name": "Mech Mortar 4",
+    "java": ["IS Mech Mortar-4"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/ballistic-other.json",
+    "id": "mech-mortar-8",
+    "name": "Mech Mortar 8",
+    "java": ["IS Mech Mortar-8"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-lrm.json",
+    "id": "lrm-5",
+    "name": "LRM 5",
+    "java": ["LRM 5"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-lrm.json",
+    "id": "lrm-10",
+    "name": "LRM 10",
+    "java": ["LRM 10"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-lrm.json",
+    "id": "lrm-15",
+    "name": "LRM 15",
+    "java": ["LRM 15"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-lrm.json",
+    "id": "lrm-20",
+    "name": "LRM 20",
+    "java": ["LRM 20"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-other.json",
+    "id": "narc",
+    "name": "NARC Missile Beacon",
+    "java": ["ISNarcBeacon"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-other.json",
+    "id": "bacompactnarc",
+    "name": "Narc (Compact)",
+    "java": ["CLBACompactNarc"],
+    "from": "CLAN",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-other.json",
+    "id": "rl10",
+    "name": "Rocket Launcher 10",
+    "java": ["RL10"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-other.json",
+    "id": "rl15",
+    "name": "Rocket Launcher 15",
+    "java": ["RL15"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-other.json",
+    "id": "rl20",
+    "name": "Rocket Launcher 20",
+    "java": ["RL20"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-srm.json",
+    "id": "srm-2",
+    "name": "SRM 2",
+    "java": ["SRM 2"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-srm.json",
+    "id": "srm-4",
+    "name": "SRM 4",
+    "java": ["SRM 4"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-srm.json",
+    "id": "srm-6",
+    "name": "SRM 6",
+    "java": ["SRM 6"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/missile-srm.json",
+    "id": "streak-srm-2",
+    "name": "Streak SRM 2",
+    "java": ["ISStreakSRM2"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/physical.json",
+    "id": "wrecking-ball",
+    "name": "Wrecking Ball",
+    "java": ["IS Wrecking Ball"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/energy-ppc.json",
+    "id": "er-ppc",
+    "name": "ER PPC",
+    "java": ["ISERPPC"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/energy-other.json",
+    "id": "flamer",
+    "name": "Flamer",
+    "java": ["Flamer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "weapons/energy-other.json",
+    "id": "vehicle-flamer",
+    "name": "Vehicle Flamer",
+    "java": ["Flamer (Vehicle)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "id": "longtomammo",
+    "name": "Long Tom Ammo",
+    "java": ["ISLongTomAmmo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "id": "sniperammo",
+    "name": "Sniper Ammo",
+    "java": ["ISSniperAmmo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "id": "thumperammo",
+    "name": "Thumper Ammo",
+    "java": ["ISThumperAmmo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "id": "longtomcannonammo",
+    "name": "Long Tom Cannon Ammo",
+    "java": ["ISLongTomCannonAmmo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "id": "snipercannonammo",
+    "name": "Sniper Cannon Ammo",
+    "java": ["ISSniperCannonAmmo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/artillery.json",
+    "id": "thumpercannonammo",
+    "name": "Thumper Cannon Ammo",
+    "java": ["ISThumperCannonAmmo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ac-2-ammo",
+    "name": "AC/2 Ammo",
+    "java": ["IS Ammo AC/2"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ac-5-ammo",
+    "name": "AC/5 Ammo",
+    "java": ["IS Ammo AC/5"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ac-10-ammo",
+    "name": "AC/10 Ammo",
+    "java": ["IS Ammo AC/10"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ac-20-ammo",
+    "name": "AC/20 Ammo",
+    "java": ["IS Ammo AC/20"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-nac-10",
+    "name": "NAC/10 Ammo",
+    "java": ["Ammo NAC/10"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-nac-20",
+    "name": "NAC/20 Ammo",
+    "java": ["Ammo NAC/20"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-nac-25",
+    "name": "NAC/25 Ammo",
+    "java": ["Ammo NAC/25"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-nac-30",
+    "name": "NAC/30 Ammo",
+    "java": ["Ammo NAC/30"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-nac-35",
+    "name": "NAC/35 Ammo",
+    "java": ["Ammo NAC/35"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-nac-40",
+    "name": "NAC/40 Ammo",
+    "java": ["Ammo NAC/40"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-barracuda",
+    "name": "Barracuda Ammo",
+    "java": ["Ammo Barracuda"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/autocannon.json",
+    "id": "ammo-ac-15",
+    "name": "AC/15 Ammo",
+    "java": ["IS Ammo AC/15"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/gauss.json",
+    "id": "ammo-light-n-gauss",
+    "name": "Light N-Gauss Ammo",
+    "java": ["Ammo Light N-Gauss"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/gauss.json",
+    "id": "ammo-medium-n-gauss",
+    "name": "Medium N-Gauss Ammo",
+    "java": ["Ammo Medium N-Gauss"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/gauss.json",
+    "id": "ammo-heavy-n-gauss",
+    "name": "Heavy N-Gauss Ammo",
+    "java": ["Ammo Heavy N-Gauss"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "id": "ammo-lrm-5",
+    "name": "LRM 5 Ammo",
+    "java": ["IS Ammo LRM-5"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "id": "ammo-lrm-10",
+    "name": "LRM 10 Ammo",
+    "java": ["IS Ammo LRM-10"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "id": "ammo-lrm-15",
+    "name": "LRM 15 Ammo",
+    "java": ["IS Ammo LRM-15"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "id": "ammo-lrm-20",
+    "name": "LRM 20 Ammo",
+    "java": ["IS Ammo LRM-20"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/machinegun.json",
+    "id": "ammo-mg-full",
+    "name": "Machine Gun Ammo [Full]",
+    "java": ["IS Ammo MG - Full"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/machinegun.json",
+    "id": "machine-gun-ammo-half",
+    "name": "Machine Gun Ammo [Half]",
+    "java": ["IS Machine Gun Ammo - Half"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/narc.json",
+    "id": "narc-pods",
+    "name": "Narc Pods",
+    "java": ["ISNarc Pods"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/narc.json",
+    "id": "compact-narc-ammo",
+    "name": "Compact Narc Ammo",
+    "java": ["BA-Compact Narc Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ammo-srm-2",
+    "name": "SRM 2 Ammo",
+    "java": ["IS Ammo SRM-2"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ammo-srm-4",
+    "name": "SRM 4 Ammo",
+    "java": ["IS Ammo SRM-4"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ammo-srm-6",
+    "name": "SRM 6 Ammo",
+    "java": ["IS Ammo SRM-6"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ba-srm1",
+    "name": "BA SRM 1 Ammo",
+    "java": ["BA-SRM1 Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ba-srm2",
+    "name": "BA SRM 2 Ammo",
+    "java": ["BA-SRM2 Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ba-srm3",
+    "name": "BA SRM 3 Ammo",
+    "java": ["BA-SRM3 Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ba-srm4",
+    "name": "BA SRM 4 Ammo",
+    "java": ["BA-SRM4 Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ba-srm5",
+    "name": "BA SRM 5 Ammo",
+    "java": ["BA-SRM5 Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "ammunition/srm.json",
+    "id": "ba-srm6",
+    "name": "BA SRM 6 Ammo",
+    "java": ["BA-SRM6 Ammo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "electronics/ecm.json",
+    "id": "thbangelecmsuite",
+    "name": "THB Angel ECM Suite",
+    "java": ["ISTHBAngelECMSuite"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "electronics/other.json",
+    "id": "communications-equipment",
+    "name": "Communications Equipment",
+    "java": ["Communications Equipment"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/heat-sinks.json",
+    "id": "single-heat-sink",
+    "name": "Heat Sink",
+    "java": ["Heat Sink"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/movement.json",
+    "id": "supercharger",
+    "name": "Supercharger",
+    "java": ["Supercharger"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "jump-jet",
+    "name": "Jump Jet",
+    "java": ["Jump Jet", "VehicleJumpJet"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "improved-jump-jet",
+    "name": "Improved Jump Jet",
+    "java": ["Improved Jump Jet"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3055
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "primitive-prototype-jump-jet",
+    "name": "Primitive Prototype Jump Jet",
+    "java": ["ISPrototypeJumpJet"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "umu",
+    "name": "UMU",
+    "java": ["UMU"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3060
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "vtoljetbooster",
+    "name": "VTOL Jet Booster",
+    "java": ["ISVTOLJetBooster"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "tracks",
+    "name": "Tracks",
+    "java": ["Tracks"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "modulararmor",
+    "name": "Modular Armor",
+    "java": ["ISModularArmor"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ablative-standard",
+    "name": "Ablative, Standard",
+    "java": ["Ablative, Standard"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ablative-concealed",
+    "name": "Ablative, Concealed",
+    "java": ["Ablative, Concealed"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ablative-flak-standard",
+    "name": "Ablative/Flak, Standard",
+    "java": ["Ablative/Flak, Standard"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ablative-flak-concealed",
+    "name": "Ablative/Flak, Concealed",
+    "java": ["Ablative/Flak, Concealed"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ballistic-plate-standard",
+    "name": "Ballistic Plate, Standard",
+    "java": ["Ballistic Plate, Standard"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "clothing-fatigues-civilian-non-armored",
+    "name": "Clothing, Fatigues/Civilian/Non-Armored",
+    "java": ["Clothing, Fatigues/Civilian/Non-Armored"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "clothing-leather-synthetic-hide",
+    "name": "Clothing, Leather/Synthetic Hide",
+    "java": ["Clothing, Leather/Synthetic Hide"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "clothing-light-e-g-summer-wear-none",
+    "name": "Clothing, Light (e.g. Summer Wear/None)",
+    "java": ["Clothing, Light (e.g. Summer Wear/None)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "engineering-suit",
+    "name": "Engineering Suit",
+    "java": ["Engineering Suit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "environment-suit-light",
+    "name": "Environment Suit, Light",
+    "java": ["Environment Suit, Light"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "environment-suit-hostile",
+    "name": "Environment Suit, Hostile",
+    "java": ["Environment Suit, Hostile"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "environment-suit-marine",
+    "name": "Environment Suit, Marine",
+    "java": ["Environment Suit, Marine"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "flak-standard",
+    "name": "Flak, Standard",
+    "java": ["Flak, Standard"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "flak-concealed",
+    "name": "Flak, Concealed",
+    "java": ["Flak, Concealed"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "heat-suit",
+    "name": "Heat Suit",
+    "java": ["Heat Suit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mechwarrior-combat-suit",
+    "name": "MechWarrior Combat Suit",
+    "java": ["MechWarrior Combat Suit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mechwarrior-cooling-suit",
+    "name": "MechWarrior Cooling Suit",
+    "java": ["MechWarrior Cooling Suit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mechwarrior-cooling-vest-only",
+    "name": "MechWarrior Cooling Vest (Only)",
+    "java": ["MechWarrior Cooling Vest (Only)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "parka",
+    "name": "Parka",
+    "java": ["Parka"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "snowsuit",
+    "name": "Snowsuit",
+    "java": ["Snowsuit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "spacesuit",
+    "name": "Spacesuit",
+    "java": ["Spacesuit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "spacesuit-combat",
+    "name": "Spacesuit, Combat",
+    "java": ["Spacesuit, Combat"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sldf-infantry-kit",
+    "name": "SLDF Infantry Kit",
+    "java": ["SLDF Infantry Kit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-camo",
+    "name": "Sneak Suit (Camo)",
+    "java": ["Sneak Suit (Camo)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-ir",
+    "name": "Sneak Suit (IR)",
+    "java": ["Sneak Suit (IR)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-ecm",
+    "name": "Sneak Suit (ECM)",
+    "java": ["Sneak Suit (ECM)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-camo-ir",
+    "name": "Sneak Suit (Camo/IR)",
+    "java": ["Sneak Suit (Camo/IR)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-camo-ecm",
+    "name": "Sneak Suit (Camo/ECM)",
+    "java": ["Sneak Suit (Camo/ECM)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-ir-ecm",
+    "name": "Sneak Suit (IR/ECM)",
+    "java": ["Sneak Suit (IR/ECM)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sneak-suit-camo-ir-ecm",
+    "name": "Sneak Suit (Camo/IR/ECM)",
+    "java": ["Sneak Suit (Camo/IR/ECM)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "claw",
+    "name": "Claw",
+    "java": ["ISClaw"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "tree-club",
+    "name": "Tree Club",
+    "java": ["Tree Club"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "girder-club",
+    "name": "Girder Club",
+    "java": ["Girder Club"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "limb-club",
+    "name": "Limb Club",
+    "java": ["Limb Club"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "antipersonnelpod",
+    "name": "Anti-Personnel Pods (A-Pods)",
+    "java": ["ISAntiPersonnelPod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2840
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "tankcockpitcommandconsole",
+    "name": "Cockpit Command Console",
+    "java": ["ISTankCockpitCommandConsole"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mass",
+    "name": "MechWarrior Aquatic Survival System (MASS)",
+    "java": ["ISMASS"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3062
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "dronecarriercontrolsystem",
+    "name": "Drone (Remote) Carrier Control System",
+    "java": ["ISDroneCarrierControlSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "droneoperatingsystem",
+    "name": "Drone (Remote) Operating System",
+    "java": ["ISDroneOperatingSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "smartroboticcontrolsystem",
+    "name": "Smart Robotic Control System (SRCS)",
+    "java": ["SmartRoboticControlSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "improvedsmartroboticcontrolsystem",
+    "name": "Smart Robotic Control System (SRCS) (Improved)",
+    "java": ["ImprovedSmartRoboticControlSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "shieldedaerosrcs",
+    "name": "Shielded Aerospace Smart Robotic Control System",
+    "java": ["ShieldedAeroSRCS"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "improvedshieldedaerosrcs",
+    "name": "Shielded Aerospace Smart Robotic Control System (Improved)",
+    "java": ["ImprovedShieldedAeroSRCS"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "eliteshieldedaerosrcs",
+    "name": "Shielded Aerospace Smart Robotic Control System (Elite)",
+    "java": ["EliteShieldedAeroSRCS"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "caspardronecontrolsystem",
+    "name": "SDS (Caspar) Drone Control System",
+    "java": ["CasparDroneControlSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "improvedcaspardronecontrolsystem",
+    "name": "SDS (Caspar) Drone Control System (Improved)",
+    "java": ["ImprovedCasparDroneControlSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "autotacticalanalysiscomputer",
+    "name": "Autonomous Tactical Analysis Computer (ATAC)",
+    "java": ["AutoTacticalAnalysisComputer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sdsselfdestructsystem",
+    "name": "SDS Self-Destruct System",
+    "java": ["SDSSelfDestructSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sdsjammersystem",
+    "name": "SLDF SDS Jammer System",
+    "java": ["SDSJammerSystem"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ejection-seat-industrialmech",
+    "name": "Ejection Seat (IndustrialMech)",
+    "java": ["Ejection Seat (Industrial Mech)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ejection-seat-support-vehicle",
+    "name": "Ejection Seat (Support Vehicle)",
+    "java": ["Ejection Seat (Support Vehicle)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "escape-pod-maritime",
+    "name": "Escape Pod (Maritime)",
+    "java": ["Escape Pod (Maritime)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lifeboat-maritime",
+    "name": "Lifeboat (Maritime)",
+    "java": ["Lifeboat (Maritime)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lifeboat-atmospheric",
+    "name": "Lifeboat (Atmospheric)",
+    "java": ["Lifeboat (Atmospheric)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "reconcamera",
+    "name": "Recon Camera",
+    "java": ["ISReconCamera"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "remotesensordispenser",
+    "name": "Remote Sensors/Dispenser",
+    "java": ["RemoteSensorDispenser", "ISBARemoteSensorDispenser"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lookdownradar",
+    "name": "Satellite Imager (Look-Down Radar)",
+    "java": ["ISLookDownRadar"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "infraredimager",
+    "name": "Satellite Imager (Infrared Imager)",
+    "java": ["ISInfraredImager"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "highresimager",
+    "name": "Satellite Imager (High-Resolution Imager)",
+    "java": ["ISHighResImager"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "basic-fire-control",
+    "name": "Basic Fire Control",
+    "java": ["Basic Fire Control"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "advanced-fire-control",
+    "name": "Advanced Fire Control",
+    "java": ["Advanced Fire Control"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sprayer-mech",
+    "name": "Sprayer (Mech)",
+    "java": ["MechSprayer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sprayer-vehicular",
+    "name": "Sprayer (Vehicular)",
+    "java": ["Tank Sprayer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "backhoe",
+    "name": "Backhoe",
+    "java": ["Backhoe"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bridge-layer-light",
+    "name": "Bridge Layer (Light)",
+    "java": ["LightBridgeLayer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bridge-layer-medium",
+    "name": "Bridge Layer (Medium)",
+    "java": ["MediumBridgeLayer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bridge-layer-heavy",
+    "name": "Bridge Layer (Heavy)",
+    "java": ["HeavyBridgeLayer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bulldozer",
+    "name": "Bulldozer",
+    "java": ["Bulldozer"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "chainsaw",
+    "name": "Chainsaw",
+    "java": ["Chainsaw"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "combine",
+    "name": "Combine",
+    "java": ["Combine"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "dual-saw",
+    "name": "Dual Saw",
+    "java": ["Dual Saw"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "buzzsaw",
+    "name": "Buzzsaw",
+    "java": ["Buzzsaw"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "dumper-front",
+    "name": "Dumper (Front)",
+    "java": ["Dumper (Front)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "dumper-rear",
+    "name": "Dumper (Rear)",
+    "java": ["Dumper (Rear)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "dumper-right",
+    "name": "Dumper (Right)",
+    "java": ["Dumper (Right)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "dumper-left",
+    "name": "Dumper (Left)",
+    "java": ["Dumper (Left)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "fluid-suction-system-light-mech",
+    "name": "Fluid Suction System (Light - Mech)",
+    "java": ["Fluid Suction System (Light - Mech)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "fluid-suction-system-light-vehicle",
+    "name": "Fluid Suction System (Light - Vehicle)",
+    "java": ["Fluid Suction System (Light - Vehicle)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "fluid-suction-system-standard",
+    "name": "Fluid Suction System (Standard)",
+    "java": ["Fluid Suction System (Standard)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "heavy-duty-pile-driver",
+    "name": "Heavy-Duty Pile Driver",
+    "java": ["Heavy-Duty Pile Driver"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ladder",
+    "name": "Ladder",
+    "java": ["Ladder"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lift-hoist-arresting-hoist",
+    "name": "Lift Hoist/Arresting Hoist",
+    "java": ["Lift Hoist/Arresting Hoist"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "manipulator-non-mech-non-battlearmor",
+    "name": "Manipulator (Non-Mech/Non-BattleArmor)",
+    "java": ["Manipulator (Non-Mech/Non-Battle Armor)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mining-drill",
+    "name": "Mining Drill",
+    "java": ["MiningDrill"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "refueling-drogue",
+    "name": "Refueling Drogue",
+    "java": ["RefuelingDrogue"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "rock-cutter",
+    "name": "Rock Cutter",
+    "java": ["Rock Cutter"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "salvage-arm",
+    "name": "Salvage Arm",
+    "java": ["Salvage Arm"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "spot-welder",
+    "name": "Spot Welder",
+    "java": ["Spot Welder"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "wrecking-ball",
+    "name": "Wrecking Ball",
+    "java": ["IS Wrecking Ball"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "storagebattery",
+    "name": "Energy Storage Battery",
+    "java": ["StorageBattery"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lightsail",
+    "name": "Light Sail",
+    "java": ["LightSail"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "smallnavalcommscannersuite",
+    "name": "Naval Comm-Scanner Suite (Small)",
+    "java": ["ISSmallNavalCommScannerSuite"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "largenavalcommscannersuite",
+    "name": "Naval Comm-Scanner Suite (Large)",
+    "java": ["ISLargeNavalCommScannerSuite"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "navaltugadaptor",
+    "name": "Naval Tug Adaptor",
+    "java": ["ISNavalTugAdaptor"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "pcmt",
+    "name": "Power Collector and Microwave Transmitter (10 Tons)",
+    "java": ["PCMT"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lithiumfusion",
+    "name": "Lithium-Fusion Battery",
+    "java": ["LithiumFusion"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "laserinsulator",
+    "name": "Laser Insulator",
+    "java": ["ISLaserInsulator"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mine",
+    "name": "Mine",
+    "java": ["Mine"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "vehicularminedispenser",
+    "name": "Vehicular Mine Dispenser",
+    "java": ["ISVehicularMineDispenser"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "spaceminedispenser",
+    "name": "Space Mine Dispenser",
+    "java": ["ISSpaceMineDispenser"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "minesweeper",
+    "name": "Mine Sweeper",
+    "java": ["ISMineSweeper"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "cargo",
+    "name": "Cargo",
+    "java": ["Cargo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "liquid-storage",
+    "name": "Liquid Storage",
+    "java": ["Liquid Storage"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "cargo-container-10-tons",
+    "name": "Cargo Container (10 tons)",
+    "java": ["Cargo Container (10 tons)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "collapsiblecommandmodule",
+    "name": "Collapsible Command Module",
+    "java": ["ISCollapsibleCommandModule"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "fieldkitchen",
+    "name": "Field Kitchen",
+    "java": ["FieldKitchen"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "extended-fuel-tank",
+    "name": "Extended Fuel Tank",
+    "java": ["Extended Fuel Tank"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "harjel",
+    "name": "BattleMech/Vehicle HarJel System",
+    "java": ["IS HarJel"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3059
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mobilefieldbase",
+    "name": "Mobile Field Base",
+    "java": ["ISMobileFieldBase"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mash-equipment",
+    "name": "MASH Equipment",
+    "java": ["MASH Equipment"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "paramedic-equipment",
+    "name": "Paramedic Equipment",
+    "java": ["Paramedic Equipment"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "hhsearchlight",
+    "name": "Searchlight (Handheld)",
+    "java": ["HHSearchlight"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "searchlight",
+    "name": "Searchlight (Mounted)",
+    "java": ["Searchlight"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "veedropchutestd",
+    "name": "Vehicular DropChute (Standard)",
+    "java": ["VeeDropChuteStd"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "veedropchutecamo",
+    "name": "Vehicular DropChute (Camouflage)",
+    "java": ["VeeDropChuteCamo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "veedropchutestealth",
+    "name": "Vehicular DropChute (Stealth)",
+    "java": ["VeeDropChuteStealth"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "veedropchutereuse",
+    "name": "Vehicular DropChute (Reusable)",
+    "java": ["VeeDropChuteReuse"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mast-mount",
+    "name": "Mast Mount",
+    "java": ["ISMastMount"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mobilehpg",
+    "name": "Mobile Hyperpulse Generators (Mobile HPG)",
+    "java": ["ISMobileHPG"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "groundmobilehpg",
+    "name": "Mobile Hyperpulse Generators (Ground-Mobile HPG)",
+    "java": ["ISGroundMobileHPG"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ppc-capacitor",
+    "name": "PPC Capacitor",
+    "java": ["PPC Capacitor"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "aes",
+    "name": "Actuator Enhancement System (AES)",
+    "java": ["ISAES"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3070
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "environmental-sealing-mech",
+    "name": "Environmental Sealing (Mech)",
+    "java": ["Environmental Sealing (Mech)"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "flotationhull",
+    "name": "Combat Vehicle Chassis Mod (Flotation Hull)",
+    "java": ["ISFlotationHull"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "limitedamphibiouschassis",
+    "name": "Combat Vehicle Chassis Mod [Limited Amphibious]",
+    "java": ["ISLimitedAmphibiousChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "fullyamphibiouschassis",
+    "name": "Combat Vehicle Chassis Mod [Fully Amphibious]",
+    "java": ["ISFullyAmphibiousChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "cvdunebuggychassis",
+    "name": "Combat Vehicle Chassis Mod [Dune Buggy]",
+    "java": ["ISCVDuneBuggyChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "environmental-sealed-chassis",
+    "name": "Combat Vehicle Chassis Mod [Environmental Sealing]",
+    "java": ["Environmental Sealed Chassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "amphibiouschassis",
+    "name": "SV Chassis Mod [Amphibious]",
+    "java": ["AmphibiousChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "armored-chassis",
+    "name": "SV Chassis Mod [Armored Chassis]",
+    "java": ["Armored Chassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bicyclechassismod",
+    "name": "SV Chassis Mod [Bicycle]",
+    "java": ["BicycleChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "convertiblechassismod",
+    "name": "SV Chassis Mod [Convertible]",
+    "java": ["ConvertibleChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "svdunebuggychassis",
+    "name": "SV Chassis Mod [Dune Buggy]",
+    "java": ["ISSVDuneBuggyChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "environmental-sealing",
+    "name": "Environmental Sealing",
+    "java": ["Environmental Sealing"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "externalpowerpickupchassismod",
+    "name": "External Power Pickup",
+    "java": ["ExternalPowerPickupChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "hydrofoilchassismod",
+    "name": "SV Chassis Mod [HydroFoil]",
+    "java": ["HydroFoilChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "monocyclechassismod",
+    "name": "SV Chassis Mod [Monocycle]",
+    "java": ["MonocycleChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "offroadchassis",
+    "name": "SV Chassis Mod [Off-Road]",
+    "java": ["ISOffRoadChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "omnichassismod",
+    "name": "SV Chassis Mod [Omni]",
+    "java": ["OmniChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2849
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "propchassismod",
+    "name": "SV Chassis Mod [Propeller-Driven]",
+    "java": ["PropChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "snowmobilechassis",
+    "name": "SV Chassis Mod [Snowmobile]",
+    "java": ["SnowmobileChassis"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "stolchassismod",
+    "name": "SV Chassis Mod [STOL]",
+    "java": ["STOLChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "submersiblechassismod",
+    "name": "SV Chassis Mod [Submersible]",
+    "java": ["SubmersibleChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sv-chassis-mod-tractor",
+    "name": "SV Chassis Mod [Tractor]",
+    "java": ["SV Chassis Mod [Tractor]"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "trailer-hitch",
+    "name": "Trailer Hitch",
+    "java": ["Hitch"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "sv-chassis-mod-trailer",
+    "name": "SV Chassis Mod [Trailer]",
+    "java": ["SV Chassis Mod [Trailer]"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ultralightchassismod",
+    "name": "SV Chassis Mod [Ultra-Light]",
+    "java": ["UltraLightChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "vstolchassismod",
+    "name": "SV Chassis Mod [VSTOL]",
+    "java": ["VSTOLChassisMod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "shoulderturret",
+    "name": "BattleMech Turret (Shoulder)",
+    "java": ["ISShoulderTurret"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2450
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "headturret",
+    "name": "BattleMech Turret (Head)",
+    "java": ["ISHeadTurret"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2450
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "quadturret",
+    "name": "BattleMech Turret (Quad)",
+    "java": ["ISQuadTurret"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2320
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "vehicular-sponson-turret",
+    "name": "Vehicular Sponson Turret",
+    "java": ["SponsonTurret"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "pintle-mount",
+    "name": "Pintle Mount",
+    "java": ["PintleTurret"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bacuttingtorch",
+    "name": "Cutting Torch",
+    "java": ["BACuttingTorch"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baextendedlifesupport",
+    "name": "Extended Life Support",
+    "java": ["BAExtendedLifeSupport"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bafueltank",
+    "name": "Fuel Tank",
+    "java": ["ISBAFuelTank", "LAM Fuel Tank"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baheatsensor",
+    "name": "Heat Sensor",
+    "java": ["ISBAHeatSensor"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2879
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "balasermicrophone",
+    "name": "Laser Microphone",
+    "java": ["BALaserMicrophone"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "parafoil",
+    "name": "Parafoil",
+    "java": ["BAParafoil"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bapowerpack",
+    "name": "Power Pack",
+    "java": ["BAPowerpack"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "basearchlight",
+    "name": "Searchlight [BA]",
+    "java": ["BASearchlight"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bashotgunmicrophone",
+    "name": "Shotgun Microphone",
+    "java": ["BAShotgunMicrophone"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baspaceoperationsadaptation",
+    "name": "Space Operations Adaptation",
+    "java": ["ISBASpaceOperationsAdaptation"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2885
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baheavybattleclaw",
+    "name": "BA Manipulators [Heavy Battle Claw]",
+    "java": ["BAHeavyBattleClaw"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2860
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "ba-manipulators-cargo-lifter",
+    "name": "BA Manipulators [Cargo Lifter]",
+    "java": ["BACargoLifter"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baindustrialdrill",
+    "name": "BA Manipulators [Industrial Drill]",
+    "java": ["BAIndustrialDrill"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "basalvagearm",
+    "name": "BA Manipulators [Salvage Arm]",
+    "java": ["BASalvageArm"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "babattleclawmagnets",
+    "name": "BA Manipulator Adaptation [Magnetic Battle Claw]",
+    "java": ["BABattleClawMagnets"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baheavybattleclawmagnets",
+    "name": "BA Manipulator Adaptation [Heavy Magnetic Battle Claw]",
+    "java": ["BAHeavyBattleClawMagnets"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "babasicmanipulatormineclearance",
+    "name": "BA Manipulator Adaptation [Mine Clearance Equipment]",
+    "java": ["BABasicManipulatorMineClearance"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "babattleclawvibro",
+    "name": "BA Manipulator Adaptation [Vibro-Claw]",
+    "java": ["BABattleClawVibro"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "baheavybattleclawvibro",
+    "name": "BA Manipulator Adaptation [Heavy Vibro-Claw]",
+    "java": ["BAHeavyBattleClawVibro"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bamea",
+    "name": "BA Manipulator Adaptation [Modular Equipment Adaptor]",
+    "java": ["BAMEA"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "jump-booster-ba",
+    "name": "Jump Booster [BA]",
+    "java": ["BAJumpBooster"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mechanical-jump-booster-ba",
+    "name": "Mechanical Jump Booster [BA]",
+    "java": ["BAMechanicalJumpBooster"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "badropchutestd",
+    "name": "BattleArmor DropChute (Standard)",
+    "java": ["ISBADropChuteStd"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2869
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "badropchutecamo",
+    "name": "BattleArmor DropChute(Camouflage)",
+    "java": ["ISBADropChuteCamo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2869
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "badropchutestealth",
+    "name": "BattleArmor DropChute(Stealth)",
+    "java": ["ISBADropChuteStealth"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 2873
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bamodularweaponmount",
+    "name": "Standard Modular Weapon Mount",
+    "java": ["BAModularWeaponMount"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "detachable-weapon-pack",
+    "name": "Detachable Weapon Pack",
+    "java": ["ISDetachableWeaponPack"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3072
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "mission-equipment-storage",
+    "name": "Mission Equipment Storage",
+    "java": ["Mission Equipment Storage"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "infantry-bridge-kit",
+    "name": "Infantry Bridge Kit",
+    "java": ["Infantry Bridge Kit"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "bomb-bay",
+    "name": "Bomb Bay",
+    "java": ["Bomb Bay"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "vehicular-mine-dispenser",
+    "name": "Vehicular Mine Dispenser",
+    "java": ["ISVehicularMineDispenser"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "b-pod",
+    "name": "B-Pod",
+    "java": ["ISBPod"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH",
+    "clanIntroductionYear": 3060
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "cargo",
+    "name": "Cargo (1 ton)",
+    "java": ["Cargo"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "lift-hoist",
+    "name": "Lift Hoist",
+    "java": ["Lift Hoist/Arresting Hoist"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  },
+  {
+    "file": "miscellaneous/other.json",
+    "id": "vehicular-grenade-launcher",
+    "name": "Vehicular Grenade Launcher",
+    "java": ["ISVehicularGrenadeLauncher"],
+    "from": "INNER_SPHERE",
+    "to": "BOTH"
+  }
+]

@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
  * count, and a drill-down to the unit's Repair Bay detail.
  */
 
-import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
+import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { MechBay } from '@/components/campaign/bays/MechBay';
 import { RefitOrdersPanel } from '@/components/campaign/bays/RefitOrdersPanel';
@@ -24,6 +24,10 @@ import { cancelCampaignRefitOrder } from '@/stores/campaign/campaignRefitActions
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import {
+  formatUnitReference,
+  isVehicleReference,
+} from '@/types/unit/UnitIndex';
 import { generateUUID } from '@/utils/uuid';
 
 const MECH_BAY_LOADING = {
@@ -48,16 +52,23 @@ function isUnitIndexEntryArray(value: unknown): value is IUnitIndexEntry[] {
   return Array.isArray(value);
 }
 
-async function loadCanonicalIndexWithBV(): Promise<readonly IUnitIndexEntry[]> {
+/** Rows of one unit family, each under the reference a roster names it by. */
+async function loadCanonicalIndexWithBV(
+  family: UnitFamily,
+): Promise<readonly IUnitIndexEntry[]> {
   try {
-    const response = await fetch('/api/units?includeBV=true');
+    const query = family === 'battlemechs' ? '' : `&family=${family}`;
+    const response = await fetch(`/api/units?includeBV=true${query}`);
     if (!response.ok) return [];
 
     const payload = (await response.json()) as UnitsIndexApiResponse;
     if (!payload.success || !isUnitIndexEntryArray(payload.data)) {
       return [];
     }
-    return payload.data;
+    return payload.data.map((row) => ({
+      ...row,
+      id: formatUnitReference(row.id, family),
+    }));
   } catch {
     return [];
   }
@@ -118,10 +129,16 @@ export default function MechBayPage(): React.ReactElement {
     readonly { id: string; tonnage: number; battleValue?: number }[]
   >([]);
 
+  const hasVehicles = units.some(({ unitRef }) => isVehicleReference(unitRef));
   useEffect(() => {
     let cancelled = false;
     const loadIndexes = async () => {
-      const index = await loadCanonicalIndexWithBV();
+      const families: readonly UnitFamily[] = hasVehicles
+        ? ['battlemechs', 'vehicles']
+        : ['battlemechs'];
+      const index = (
+        await Promise.all(families.map(loadCanonicalIndexWithBV))
+      ).flat();
       const custom = await listCampaignSavedDesigns()
         .then((rows) =>
           rows.flatMap((row) => {
@@ -133,7 +150,7 @@ export default function MechBayPage(): React.ReactElement {
         )
         .catch(() => []);
       if (!cancelled) {
-        setCanonicalUnitIndex([...index]);
+        setCanonicalUnitIndex(index);
         setSavedDesigns(custom);
       }
     };
@@ -141,7 +158,7 @@ export default function MechBayPage(): React.ReactElement {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasVehicles]);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
     shell,

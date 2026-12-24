@@ -14,6 +14,7 @@ import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/ta
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { MechToken } from '../MechToken';
+import { renderUnitTokenForType } from '../UnitTokenForType.renderers';
 
 const EVENT_STATE = {
   destroyed: false,
@@ -43,7 +44,8 @@ function draw(
   token: IMechToken = TOKEN,
   eventState = EVENT_STATE,
 ): HTMLElement {
-  const ui = <MechToken token={token} eventState={eventState} />;
+  // The dispatcher's renderer adds the damage feedback over the Mech token.
+  const ui = renderUnitTokenForType(token, eventState);
   return render(
     <svg>
       {tabletop ? (

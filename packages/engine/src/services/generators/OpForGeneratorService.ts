@@ -264,16 +264,18 @@ export class OpForGeneratorService {
       allSelected.push(...typeUnits);
     }
 
-    if (allSelected.length === 0) {
-      return selectUnitsFromRAT(filteredRAT, targetBV, {
-        minUnits: config.minLanceSize,
-        maxUnits: config.maxLanceSize,
-        bvTolerance: OPFOR_BV_TOLERANCE,
-        randomFn,
-      });
-    }
-
-    return allSelected;
+    if (allSelected.length > 0) return allSelected;
+    const anyType = selectUnitsFromRAT(filteredRAT, targetBV, {
+      minUnits: config.minLanceSize,
+      maxUnits: config.maxLanceSize,
+      bvTolerance: OPFOR_BV_TOLERANCE,
+      randomFn,
+    });
+    if (anyType.length > 0 || availableEntries.length === 0) return anyType;
+    // A lone platoon costs less than anything on the list and meets the
+    // cheapest unit there is; any other empty answer is the caller's to report.
+    const cheapest = availableEntries.reduce((a, b) => (b.bv < a.bv ? b : a));
+    return config.playerBV < cheapest.bv ? [cheapest] : anyType;
   }
 
   /**

@@ -142,6 +142,29 @@ it('reserves Clan summary aliases and both locations of a split summary', () => 
   ).toEqual([{ id: 'ac-20', location: 'LEFT_TORSO' }]);
 });
 
+// As in the Night Gyr T: the list names the torso that holds one of the nine.
+it('gives a split weapon the slots of the location its list names', () => {
+  expect(
+    parse(
+      `Right Torso:\nCLLBXAC20\nClan LB 20-X AC Ammo\n\nRight Arm:\n${Array(8).fill('CLLBXAC20').join('\n')}`,
+      'LB 20-X AC, Right Torso',
+    ).unit?.equipment,
+  ).toEqual([{ id: 'clan-lb-20-x-ac', location: 'RIGHT_TORSO', slots: [0] }]);
+});
+
+// ISSRM4OS.java:50, CLStreakSRM4OS.java:62: battle armor and both technologies
+// have a launcher of the same name; the critical slot says which one it is.
+it.each([
+  ['SRM 4 (OS)', 'ISSRM4OS', 'issrm4os-registry'],
+  ['Streak SRM 2 (OS)', 'ISStreakSRM2OS', 'isstreaksrm2os-registry'],
+  ['Streak SRM 4 (OS)', 'CLStreakSRM4 (OS)', 'clstreaksrm4-os-registry'],
+  ['Streak SRM 2 (I-OS)', 'CLStreakSRM2 (IOS)', 'clstreaksrm2-ios-registry'],
+])('takes the one-shot launcher %s from its slot %s', (name, slot, id) => {
+  expect(
+    parse(`Left Arm:\n${slot}`, `${name}, Left Arm`).unit?.equipment,
+  ).toEqual([{ id, location: 'LEFT_ARM', slots: [0] }]);
+});
+
 it('does not classify shared-id ammunition as another weapon', () => {
   const result = parse('Left Arm:\nCLStreakSRM4\nClan Ammo Streak SRM-4');
   expect(result.unit?.equipment).toEqual([

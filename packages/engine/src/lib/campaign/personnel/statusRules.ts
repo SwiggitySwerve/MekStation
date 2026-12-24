@@ -54,6 +54,22 @@ export function isRosterPilotRecovering(entry: RosterStatus): boolean {
   );
 }
 
+/**
+ * Whether this person is the commander now. The dead, the missing (captured
+ * too) and the departed keep the saved mark but not the title; naming someone
+ * else clears the mark. MekHQ takes the title from whoever leaves the unit
+ * (`Person.java:1885` at e7adc2c6f3b17ec8ad243d30843e22207fe935e4).
+ */
+export function holdsCommand(
+  entry: RosterStatus & Pick<ICampaignRosterEntry, 'isCommander'>,
+): boolean {
+  return (
+    entry.isCommander === true &&
+    entry.status !== CampaignPilotStatus.MIA &&
+    isRosterPilotSalaryEligible(entry)
+  );
+}
+
 /** Older saves returned a pilot to duty without clearing the wound count. */
 export function hasLeftoverWounds(
   entry: RosterStatus &

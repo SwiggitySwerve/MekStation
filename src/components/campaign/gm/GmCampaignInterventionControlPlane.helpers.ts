@@ -1,6 +1,5 @@
 import type { ActionLedger } from '@/lib/interventions/ActionLedger';
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   IGmCampaignInterventionCommandPayload,
   IGmCampaignInterventionDomainPayload,
@@ -20,7 +19,7 @@ import type {
 } from '@/types/interventions';
 
 import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
-import { projectRosterRecoveryExternalEffects } from '@/lib/interventions/GmRosterRecoveryProjection';
+import { starMap } from '@/lib/starmap/starMap';
 import { Money } from '@/types/campaign/Money';
 import {
   type Transaction,
@@ -142,51 +141,36 @@ export function buildTimeCascadeCommand({
   actorId,
   campaign,
   days,
+  destinationSystemId,
   reason,
   now,
-  rosterEntries = [],
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
   readonly days: number;
+  readonly destinationSystemId?: string;
   readonly reason: string;
   readonly now: () => string;
-  readonly rosterEntries?: readonly ICampaignRosterEntry[];
 }): IInterventionLedgerCommand<IGmTimeCascadeInterventionCommandPayload> {
-  const projectedExternalEffects = projectRosterRecoveryExternalEffects({
-    campaignId: campaign.id,
-    days,
-    rosterEntries,
-  });
-  const externalEffectRefs = projectedExternalEffects.map(
-    (effect) => effect.ref,
-  );
-
+  const destination = destinationSystemId
+    ? starMap().findSystem(destinationSystemId, campaign.currentDate)
+    : undefined;
   return {
     domain: 'time',
     kind: 'fix',
     actorId,
-    targetRefs: [
-      `campaign:${campaign.id}:currentDate`,
-      `campaign:${campaign.id}:repairQueue`,
-      ...externalEffectRefs,
-    ],
+    targetRefs: [`campaign:${campaign.id}:currentDate`],
     payload: {
       correction: {
         family: 'time-advance',
         days,
+        destinationSystemId,
         baseUpdatedAt: campaign.updatedAt,
         baseCurrentDate: campaign.currentDate.toISOString(),
         generatedAt: now(),
-        externalEffectRefs:
-          externalEffectRefs.length > 0 ? externalEffectRefs : undefined,
-        projectedExternalEffects:
-          projectedExternalEffects.length > 0
-            ? projectedExternalEffects
-            : undefined,
       },
       privateMetadata: { reason },
-      publicSummary: `Campaign time corrected by ${days} day${days === 1 ? '' : 's'}.`,
+      publicSummary: `Campaign time corrected by ${days} day${days === 1 ? '' : 's'}${destination ? `, with a journey to ${destination.name}` : ''}.`,
     },
   };
 }
@@ -339,6 +323,43 @@ export function findTimeEffect(
     }
   }
   return null;
+}
+
+/** One line of what a jump's days did, and the days it happened on. */
+export interface IGmJumpEventLine {
+  readonly text: string;
+  readonly from: string;
+  readonly to: string;
+  readonly severity: 'info' | 'warning' | 'critical';
+}
+
+/** Money lines the preview already adds up by type. */
+const COSTED_EVENTS: ReadonlySet<string> = new Set([
+  'daily_costs',
+  'transaction',
+]);
+
+/** Every event of the jump in order, one line for each different text. */
+export function jumpEventLines(
+  effect: IGmTimeCascadeProjectedEffect,
+): readonly IGmJumpEventLine[] {
+  const lines = new Map<string, IGmJumpEventLine>();
+  let next = 0;
+  for (const day of effect.daySummaries) {
+    const events = effect.generatedEvents.slice(next, next + day.eventCount);
+    next += day.eventCount;
+    for (const { type, description, severity } of events) {
+      if (!description || COSTED_EVENTS.has(type)) continue;
+      const known = lines.get(description);
+      lines.set(description, {
+        text: description,
+        from: known?.from ?? day.processedDate,
+        to: day.processedDate,
+        severity,
+      });
+    }
+  }
+  return Array.from(lines.values());
 }
 
 export function formatCents(cents: number): string {

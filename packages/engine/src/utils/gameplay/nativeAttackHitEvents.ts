@@ -33,6 +33,10 @@ import {
   firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { emitProtoMechAttackHit } from './gameSessionProtoMechAttackResolution';
+import {
+  emitPlatoonAttackHit,
+  emitSquadAttackHit,
+} from './gameSessionSmallUnitResolution';
 import { emitVehicleAttackHit } from './gameSessionVehicleAttackResolution';
 
 export interface INativeAttackHit {
@@ -161,6 +165,16 @@ export function resolveNativeAttackHitEvents(
       (output) => emitVehicleAttackHit(input, combat.state, output),
     );
   }
+  if (combat?.kind === 'platoon') {
+    return buildNativeDamageBatch(input, (output) =>
+      emitPlatoonAttackHit(input, combat.state, output),
+    );
+  }
+  if (combat?.kind === 'squad') {
+    return buildNativeDamageBatch(input, (output) =>
+      emitSquadAttackHit(input, output),
+    );
+  }
   if (combat?.kind === 'proto') {
     return buildNativeDamageBatch(input, (output) =>
       emitProtoMechAttackHit(input, combat.state, output, input.history),
@@ -194,8 +208,7 @@ export function resolveNativeAttackHitEvents(
 export function hasNativeHitTable(
   unit: Pick<IUnitGameState, 'combatState'> | undefined,
 ): boolean {
-  const kind = unit?.combatState?.kind;
-  return kind === 'vehicle' || kind === 'proto' || kind === 'aero';
+  return unit?.combatState !== undefined;
 }
 
 /**

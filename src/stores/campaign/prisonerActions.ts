@@ -1,7 +1,11 @@
-/** What the player does with prisoners: release, recruit or take a ransom. */
+/**
+ * What the player does with prisoners: release, recruit, take a ransom or
+ * answer an open matter.
+ */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 
+import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   captiveValue,
@@ -9,6 +13,11 @@ import {
   isContractOver,
   withoutCaptives,
 } from '@/lib/campaign/prisoners/captives';
+import {
+  openPrisonerDecision,
+  resolvePrisonerDecision,
+  responseCost,
+} from '@/lib/campaign/prisoners/decisions';
 import {
   prisonerExperience,
   prisonerSkills,
@@ -41,6 +50,41 @@ const GONE = 'This prisoner is no longer held.';
 
 const findPrisoner = (campaign: ICampaign, id: string): IPrisoner | undefined =>
   campaign.prisoners?.find((one) => one.id === id);
+
+/**
+ * Answers the matter opened on `openedOn` (see resolvePrisonerDecision) and
+ * says what happened. Refused once it is closed or another has replaced it.
+ */
+export function answerPrisonerDecision(
+  openedOn: string,
+  answerId: string,
+): ICommandActionResult & { readonly note?: string } {
+  const { pilots } = useCampaignRosterStore.getState();
+  let note: string | undefined;
+  const result = applyHostChoice((campaign) => {
+    const decision = openPrisonerDecision(campaign, pilots);
+    if (!decision || decision.openedOn !== openedOn)
+      return 'This matter is already settled.';
+    const response =
+      decision.kind === 'event'
+        ? EVENT_RESPONSES.get(decision.eventType)?.find(
+            ({ id }) => id === answerId,
+          )
+        : undefined;
+    if (response && responseCost(response) > campaign.finances.balance.amount)
+      return 'You do not have the money for this.';
+    const settled = resolvePrisonerDecision(
+      campaign,
+      decision,
+      answerId,
+      campaign.currentDate,
+    );
+    if (typeof settled === 'string') return settled;
+    note = settled.note;
+    return settled.campaign;
+  });
+  return { ...result, note };
+}
 
 /** Lets a prisoner go, for nothing. */
 export function releasePrisoner(prisonerId: string): ICommandActionResult {

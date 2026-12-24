@@ -118,8 +118,20 @@ export const UnitTokenForType = React.memo(function UnitTokenForType(
   useEffect(() => {
     if (withheldAnimationId) createAnimationDoneHandler(withheldAnimationId)();
   }, [withheldAnimationId]);
+  // Fog: effects read only events that arrived while the viewer could see
+  // this unit. Judged here, so a contact with no known hex keeps its verdicts.
+  const visibleToViewer = isTokenVisibleToViewer(props.token);
+  const isWitnessed = useCallback(() => visibleToViewer, [visibleToViewer]);
+  const witnessedEvents = useWitnessedEvents(props.events, isWitnessed);
   if (!displayPosition) return null;
-  return <KnownUnitToken {...props} displayPosition={displayPosition} />;
+  return (
+    <KnownUnitToken
+      {...props}
+      displayPosition={displayPosition}
+      visibleToViewer={visibleToViewer}
+      witnessedEvents={witnessedEvents}
+    />
+  );
 });
 
 function KnownUnitToken({
@@ -135,14 +147,14 @@ function KnownUnitToken({
   isometricVisibilityRule,
   isometricVisibilityRuleReason,
   combatProjectionValidTarget,
+  visibleToViewer,
+  witnessedEvents,
 }: UnitTokenForTypeProps & {
   readonly displayPosition: IHexCoordinate;
+  readonly visibleToViewer: boolean;
+  readonly witnessedEvents: readonly IGameEvent[] | undefined;
 }): React.ReactElement | null {
-  // Fog: effects read only events that arrived while the viewer could see
-  // this unit; an unseen unit projects nothing but its destruction.
-  const visibleToViewer = isTokenVisibleToViewer(token);
-  const isWitnessed = useCallback(() => visibleToViewer, [visibleToViewer]);
-  const witnessedEvents = useWitnessedEvents(events, isWitnessed);
+  // An unseen unit projects nothing but its destruction.
   const eventState = useMemo(
     () =>
       projectTokenEventState(token.unitId, events, witnessedEvents, {
@@ -204,7 +216,7 @@ function KnownUnitToken({
   // Hook MUST be called BEFORE the conditional BA-mounted early return
   // below so React's rules-of-hooks ordering invariant is preserved.
   // `useElectedSpotters` returns [] when no TacticalCommandShell is in
-  // the ancestry — token degrades to no-ring in storybook / standalone.
+  // the ancestry — token degrades to no-ring when standalone.
   const shellSpotters = useElectedSpotters();
   const isSpotter =
     visibleToViewer && shellSpotters.some((s) => s.spotterId === token.unitId);

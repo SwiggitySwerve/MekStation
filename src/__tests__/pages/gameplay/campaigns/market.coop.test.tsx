@@ -7,10 +7,8 @@
  * - Host Accept goes to the live campaign host as `AcceptContract` naming the
  *   listed contract, the same way: nothing local, held until answered, a
  *   commit re-reads the record, a refusal is shown in words.
- * - A guest's Hire and Accept are disabled with the guest reason: guests do
- *   not receive the host's market.
- * - Decline carries its own co-op reason on host and guest alike: there is
- *   no host-authoritative decline yet.
+ * - A guest's Hire, Accept and Decline are disabled with the guest reason. The
+ *   host's Decline is a save (coopUnitTrade.test.tsx).
  *
  * The page shell is mocked to hand each page one campaign and a store whose
  * updateCampaign is a spy. The co-op host transport is a fake registered in
@@ -32,10 +30,7 @@ import {
   type CampaignSyncFrameHandler,
   type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import {
-  COOP_DECLINE_REFUSAL,
-  COOP_GUEST_MARKET_REFUSAL,
-} from '@/lib/campaign/markets/offerLifecycle';
+import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
 import { SAMPLE_CANDIDATES } from '@/stores/campaign/__fixtures__/commandFixtures';
@@ -372,7 +367,7 @@ describe('co-op market pages (K14b PR4)', () => {
       expect(screen.getByText(COOP_GUEST_MARKET_REFUSAL)).toBeInTheDocument();
     });
 
-    it('disables Accept with the guest reason and Decline with its own', () => {
+    it('disables Accept and Decline with the guest reason', () => {
       mockCampaign = campaignOf('guest');
       render(<ContractMarketPage />);
       const id = SAMPLE_OFFERS[0].id;
@@ -383,19 +378,8 @@ describe('co-op market pages (K14b PR4)', () => {
       );
       expect(screen.getByTestId(`offer-decline-${id}`)).toHaveAttribute(
         'title',
-        COOP_DECLINE_REFUSAL,
+        COOP_GUEST_MARKET_REFUSAL,
       );
-      expect(screen.getByText(COOP_DECLINE_REFUSAL)).toBeInTheDocument();
     });
-  });
-
-  it('gives a co-op host Decline its own reason', () => {
-    mockCampaign = campaignOf('host');
-    render(<ContractMarketPage />);
-    const decline = screen.getByTestId(`offer-decline-${SAMPLE_OFFERS[0].id}`);
-
-    expect(decline).toBeDisabled();
-    expect(decline).toHaveAttribute('title', COOP_DECLINE_REFUSAL);
-    expect(screen.getByText(COOP_DECLINE_REFUSAL)).toBeInTheDocument();
   });
 });

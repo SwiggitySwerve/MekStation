@@ -63,12 +63,12 @@
     [data-testid='map-paint-key'] {
     --effects-space: 32px;
   }
-  /* A chosen shot's modifiers take the target list's corner. */
-  .battle:has([data-testid='compact-shot-modifiers'])
-    .field
-    [data-testid='map-paint-key'] {
-    --targets-space: 6.25rem;
-  }
+}
+/* A chosen shot's modifiers take the target list's corner. */
+.battle:has([data-testid='compact-shot-modifiers'])
+  .field
+  [data-testid='map-paint-key'] {
+  --targets-space: 6.25rem;
 }
 /* The question takes the target list's place until it is answered. */
 .battle:has(.systems [data-order-confirmation])
@@ -170,11 +170,50 @@
     bottom: auto;
     left: max(var(--edge), env(safe-area-inset-left));
   }
-  /* Below the camera buttons, which stand in a column here. */
+  /* Folded, it is as narrow as those buttons and covers no framed unit. */
+  .battle:has(.systems:not([hidden]) button)
+    .field
+    [data-testid='map-paint-key']:has([aria-expanded='false']) {
+    width: 46px;
+    padding-inline: 0;
+  }
+  .field [data-testid='map-paint-key'] > [aria-expanded='false'] {
+    width: 100%;
+    padding-inline: 0;
+    text-align: center;
+  }
+  /* Beside the folded strip of automatic steps, which has that corner. */
+  .battle:has(.systems:not([hidden]) button):has([data-folded])
+    .field
+    [data-testid='map-paint-key'] {
+    left: calc(
+      max(var(--edge), env(safe-area-inset-left)) + var(--tool-step) + 4px
+    );
+  }
+  /* Below the camera buttons, which stand in a column here. Folded, the
+     strip continues that column, so it covers no unit the map has framed. */
   .automaticSteps {
     top: calc(
       max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
     );
+  }
+  .automaticSteps [data-folded] {
+    border-radius: 22px;
+  }
+  .automaticSteps [data-folded] [data-buttons] {
+    flex-direction: column;
+  }
+  .automaticSteps [data-folded] button {
+    width: 44px;
+    padding: 0;
+  }
+  .automaticSteps [data-folded] [data-words] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* Keep the Orbit fallback beside Map, clear of the phase and tool buttons. */
@@ -616,6 +655,42 @@ section.panel[data-battle-panel='orders'] {
 }
 .controls .status strong {
   font-size: 12px;
+}
+/* The amber count says units still owe an action. It takes no width, so the
+   phase pill and the panel under it stay centered. */
+.pendingSlot {
+  display: flex;
+  width: 0;
+  margin-left: -6px;
+}
+.controls .row .pending {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-left: 6px;
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--tool-glass);
+  backdrop-filter: blur(5px);
+  box-shadow: var(--button-rim);
+  color: var(--tactical-text);
+  font-size: 12px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+.pending strong {
+  color: var(--tactical-warning);
+  font-size: 14px;
+}
+@media (max-width: 339px) {
+  .pending span {
+    display: none;
+  }
 }
 .controls .row.bottom {
   position: relative;

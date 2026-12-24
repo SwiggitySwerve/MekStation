@@ -247,6 +247,7 @@ describe('reader capability over the serialized socket and real host', () => {
           undefined,
           maximum,
           undefined, // The client has no previous stream generation.
+          undefined, // A build before the rules fingerprint.
         );
         expect(f.socket.sent.map((message) => message.kind)).toContain(
           'ReplayChunk',
@@ -260,6 +261,52 @@ describe('reader capability over the serialized socket and real host', () => {
       }
     },
   );
+
+  describe('in a build that knows its rules', () => {
+    const own = process.env.NEXT_PUBLIC_RULES_FINGERPRINT;
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_RULES_FINGERPRINT = 'rules-of-the-host';
+    });
+    afterEach(() => {
+      if (own === undefined) delete process.env.NEXT_PUBLIC_RULES_FINGERPRINT;
+      else process.env.NEXT_PUBLIC_RULES_FINGERPRINT = own;
+    });
+
+    it('tells a build with other rules before any part of the game', async () => {
+      const f = await fixture(2);
+      try {
+        await join(f, 4, { rulesFingerprint: 'other-rules' });
+        expect(f.socket.sent.map((message) => message.kind)).toEqual([
+          'LobbyUpdated',
+          'Error',
+          'Close',
+        ]);
+        expect(f.socket.sent[1]).toMatchObject({
+          code: 'PROTOCOL_VIOLATION',
+          reason,
+        });
+        expect(f.host.socketCount()).toBe(0);
+      } finally {
+        await f.host.closeMatch();
+      }
+    });
+
+    it.each(['rules-of-the-host', undefined])(
+      'admits a client that names %s',
+      async (rulesFingerprint) => {
+        const f = await fixture(2);
+        try {
+          await join(f, 4, { rulesFingerprint });
+          expect(f.socket.sent.map((message) => message.kind)).toContain(
+            'ReplayChunk',
+          );
+          expect(f.host.socketCount()).toBe(1);
+        } finally {
+          await f.host.closeMatch();
+        }
+      },
+    );
+  });
 
   it.each([undefined, 1])(
     'keeps version %s joinable with an absent capability',

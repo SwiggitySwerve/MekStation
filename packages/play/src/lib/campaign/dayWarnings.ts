@@ -26,6 +26,8 @@ import {
   settleBattle,
 } from './contracts/contractBattles';
 import { isFirstOfMonth } from './dayPipeline';
+import { isPrisonerEventDay } from './events/prisoner/prisonerEventProcessor';
+import { openPrisonerDecision } from './prisoners/decisions';
 import { createDailyCostsProcessor } from './processors/dailyCostsProcessor';
 import { createFinancialProcessor } from './processors/financialProcessor';
 import { projectDays, sumDailyCosts } from './projectDays';
@@ -201,6 +203,41 @@ function ransomWarnings(
   ];
 }
 
+/**
+ * An open prisoner matter lapses, or is answered for the player, when a later
+ * fortnightly check passes.
+ */
+function prisonerChoiceWarnings(
+  campaign: ICampaign,
+  days: number,
+  stores: ICampaignDayStores,
+): readonly IDayWarning[] {
+  const decision = openPrisonerDecision(
+    campaign,
+    stores.roster.getState().pilots,
+  );
+  const passes =
+    decision &&
+    Array.from({ length: days }, (_, index) =>
+      addCampaignDays(campaign.currentDate, index),
+    ).some(
+      (date) =>
+        isPrisonerEventDay(date) && campaignDay(date) > decision.openedOn,
+    );
+  if (!passes) return [];
+  return [
+    {
+      id: 'prisoner-choice',
+      text:
+        decision.kind === 'overflow'
+          ? 'The choice about your overcrowded prisoners lapses, and nothing is done.'
+          : 'A prisoner matter is not answered. The guards will take the mildest course.',
+      href: `/gameplay/campaigns/${campaign.id}/personnel`,
+      linkLabel: 'Open Personnel',
+    },
+  ];
+}
+
 /** Everything worth stopping for before `days` pass; empty when nothing is. */
 export function dayAdvanceWarnings(
   campaign: ICampaign,
@@ -222,5 +259,6 @@ export function dayAdvanceWarnings(
     ...battleWarnings(campaign, days, waiting),
     ...moneyWarnings(campaign, days, facts),
     ...ransomWarnings(campaign, days),
+    ...prisonerChoiceWarnings(campaign, days, facts.stores),
   ];
 }

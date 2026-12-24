@@ -30,6 +30,10 @@ import {
   evaluateWeaponMountArc,
 } from './weaponMountFiringArc';
 
+/** What a projection reads of the firing unit. */
+type IProjectedShooter = IClusterPilot &
+  Partial<Pick<IUnitGameState, 'combatState' | 'smallUnitWeaponsById'>>;
+
 /** What one shot costs and does, over `distance` hexes, to `target` and from
  * `shooter` when they are known. A hit that rolls on the cluster table with an
  * autocannon counts its average. */
@@ -37,7 +41,7 @@ export function weaponImpactForStatus(
   weapon: IWeaponStatus,
   distance?: number,
   target?: IUnitGameState,
-  shooter?: IClusterPilot,
+  shooter?: IProjectedShooter,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
   const damage = ppcHitDamage(
@@ -57,11 +61,30 @@ export function weaponImpactForStatus(
     weapon.capacitor === 'charged',
     target,
   );
+  const smallUnitDamage =
+    target &&
+    averageSmallUnitDamage({
+      attacker: shooter ?? {},
+      target,
+      facts: shooter?.smallUnitWeaponsById?.[weapon.id],
+      weapon: {
+        id: weapon.id,
+        name: weapon.name,
+        damage: damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
+        shortRange: weapon.ranges.short,
+        mediumRange: weapon.ranges.medium,
+      },
+      shotsFired: shotsOfMode(weapon.mode),
+      clusterRound: weapon.mode === 'Cluster',
+      distance: distance ?? 0,
+    });
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
     heat: weapon.heat,
-    damage: target ? averageHitDamage({ ...weapon, damage }, target) : damage,
+    damage:
+      smallUnitDamage ??
+      (target ? averageHitDamage({ ...weapon, damage }, target) : damage),
     ammoConsumed:
       ammoRemaining === undefined
         ? 0
@@ -79,10 +102,11 @@ function weaponDamageValue(weapon: IWeaponStatus): number {
 import type { SensorRangeCheck } from './weaponAttackRange';
 
 import { ppcHitDamage } from './gameState/switchedEquipmentState';
+import { averageSmallUnitDamage } from './smallUnitFire';
 
 interface IWeaponRangeOptions {
   readonly target?: IUnitGameState;
-  readonly shooter?: IClusterPilot;
+  readonly shooter?: IProjectedShooter;
   readonly targetFootprint?: readonly IHexCoordinate[];
   readonly sensorCheck?: SensorRangeCheck;
   readonly weapons: readonly IWeaponStatus[];
@@ -136,7 +160,7 @@ function weaponRangeOptionForStatus({
   sensorCheck,
 }: {
   readonly target?: IUnitGameState;
-  readonly shooter?: IClusterPilot;
+  readonly shooter?: IProjectedShooter;
   readonly sensorCheck?: SensorRangeCheck;
   readonly weapon: IWeaponStatus;
   readonly distance: number;

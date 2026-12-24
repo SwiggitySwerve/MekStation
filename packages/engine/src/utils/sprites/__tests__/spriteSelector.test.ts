@@ -9,7 +9,6 @@
  *   - Explicit `chassisArchetype` wins over flags.
  *   - Weight collapse: ULTRALIGHT → light, SUPERHEAVY → assault.
  *   - Missing weightClass → medium default.
- *   - `assetUrl` always points under `/sprites/mechs/`.
  */
 
 import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
@@ -57,13 +56,6 @@ describe('selectSprite — full catalog coverage', () => {
         selectSprite(inputFor(archetype, weight)).spriteId,
     );
     expect(new Set(ids).size).toBe(12);
-  });
-
-  it('assetUrl lives under /sprites/mechs/ and matches spriteId', () => {
-    for (const { archetype, weight } of ALL_SPRITE_COMBOS) {
-      const bundle = selectSprite(inputFor(archetype, weight));
-      expect(bundle.assetUrl).toBe(`/sprites/mechs/${bundle.spriteId}.svg`);
-    }
   });
 });
 

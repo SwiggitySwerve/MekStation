@@ -39,7 +39,8 @@ it.each(fixtures.fixtures)(
     expect(reopened).toMatchObject({
       success: true,
       definition: {
-        techBase: source.techBase,
+        // Every fixture states Mixed; its chassis side stays in the source text.
+        techBase: 'MIXED',
         rulesLevel: source.rulesLevel,
         blkSource: { text: source.blk },
       },

@@ -23,6 +23,7 @@ import {
   hasGunneryAptitude,
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
+import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IWeapon } from '../../ai/types';
@@ -344,14 +345,27 @@ function resolveShotOnBoard(
     optionalRules,
   };
   const targetIsPlatoon = targetBefore.combatState?.kind === 'platoon';
-  const resolvedShot = resolveSpecialProjectileHit({
-    baseWeapon,
-    shotWeapon,
-    selectedMode,
+  const smallUnitGroups = smallUnitDamageGroups({
+    attacker: attackerBefore,
+    target: targetBefore,
+    facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
+    weapon: shotWeapon,
+    shotsFired,
+    clusterRound: selectedMode?.id === 'cluster',
+    distance,
     d6Roller,
-    clusterContext,
-    targetIsPlatoon,
   });
+  const resolvedShot: ReturnType<typeof resolveSpecialProjectileHit> =
+    smallUnitGroups
+      ? { weapon: shotWeapon, damageGroups: smallUnitGroups }
+      : resolveSpecialProjectileHit({
+          baseWeapon,
+          shotWeapon,
+          selectedMode,
+          d6Roller,
+          clusterContext,
+          targetIsPlatoon,
+        });
 
   currentState = applyAMSInterceptionResult({
     currentState,
@@ -372,16 +386,17 @@ function resolveShotOnBoard(
       resolvedShot.weapon.damage,
     ],
   } = resolvedShot;
-  const hitDamages = isBurst
-    ? autocannonDamageGroups({
-        weapon: { ...baseWeapon, damage: resolvedShot.weapon.damage },
-        shotsFired,
-        clusterRound: false,
-        targetIsPlatoon,
-        d6Roller,
-        clusterContext,
-      })
-    : damageGroups;
+  const hitDamages =
+    isBurst && !smallUnitGroups
+      ? autocannonDamageGroups({
+          weapon: { ...baseWeapon, damage: resolvedShot.weapon.damage },
+          shotsFired,
+          clusterRound: false,
+          targetIsPlatoon,
+          d6Roller,
+          clusterContext,
+        })
+      : damageGroups;
   const firstEvent = events.length;
   let resolvedHits = 0;
   // Later hits stop once the target is gone.

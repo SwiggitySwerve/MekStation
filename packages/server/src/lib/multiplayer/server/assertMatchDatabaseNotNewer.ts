@@ -9,7 +9,7 @@ import fs from 'node:fs';
 
 import { DatabaseNewerThanAppError } from '@/services/persistence/SQLiteService';
 
-import { MATCH_STORE_SUPERSESSION_USER_VERSION } from './DurableMatchStore.supersede';
+import { MATCH_STORE_USER_VERSION } from './DurableMatchStore.supersede';
 
 /** First bytes of every SQLite database file. */
 const SQLITE_MAGIC = 'SQLite format 3\0';
@@ -54,10 +54,7 @@ export function assertMatchDatabaseNotNewer(dbPath: string): void {
   const version = log?.size
     ? loggedUserVersion(dbPath)
     : headerUserVersion(dbPath);
-  if (version > MATCH_STORE_SUPERSESSION_USER_VERSION) {
-    throw new DatabaseNewerThanAppError(
-      version,
-      MATCH_STORE_SUPERSESSION_USER_VERSION,
-    );
+  if (version > MATCH_STORE_USER_VERSION) {
+    throw new DatabaseNewerThanAppError(version, MATCH_STORE_USER_VERSION);
   }
 }

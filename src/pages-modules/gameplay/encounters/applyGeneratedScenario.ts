@@ -3,6 +3,9 @@
  * become a saved force, and its map becomes the encounter's map size and
  * terrain. The encounter's victory conditions stay as the player set them.
  *
+ * The server deletes a generated opponent this one replaces when nothing has
+ * changed or uses it (`services/encounter/generatedOpponent`).
+ *
  * It writes to the API itself: the stores also answer "failed" when a save
  * worked but the list could not be refreshed, and cleaning up after that
  * would delete a saved opponent. The caller reloads the lists.
@@ -34,7 +37,7 @@ const FORCE_SIZES = [
 ];
 
 async function send(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   failure: string,
   body?: object,
@@ -62,9 +65,12 @@ async function savePilot(options: ICreatePilotOptions): Promise<string> {
   return id;
 }
 
-/** If a step fails, deletes the pilots and force this call created. */
+/**
+ * If saving the scenario fails, deletes the pilots and force this call
+ * created. Failing to clear the replaced opponent does not fail it.
+ */
 export async function applyGeneratedScenario(
-  encounter: Pick<IEncounter, 'id' | 'name'>,
+  encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
   { opFor, mapPreset }: IGeneratedScenario,
 ): Promise<void> {
   const { faction } = opFor.metadata;
@@ -72,6 +78,7 @@ export async function applyGeneratedScenario(
 
   /** Newest first, so the force goes before the pilots assigned to it. */
   const created: string[] = [];
+  let opponentForceId: string;
   try {
     const units = [];
     for (const { sourceUnitId, pilot } of opFor.units) {
@@ -84,7 +91,7 @@ export async function applyGeneratedScenario(
       units.push({ unitRef: sourceUnitId, pilotRef });
     }
 
-    const opponentForceId = await createAssignedForceWithUnits({
+    opponentForceId = await createAssignedForceWithUnits({
       name: `${factionName} - ${encounter.name}`,
       forceType: FORCE_SIZES.find(
         (type) => getDefaultSlotCount(type) >= units.length,
@@ -107,4 +114,15 @@ export async function applyGeneratedScenario(
     }
     throw cause;
   }
+  await send(
+    'PUT',
+    `${encounterPath(encounter.id)}/opponent-force`,
+    'Could not clear the replaced opponent.',
+    {
+      forceId: opponentForceId,
+      generated: { replacesForceId: encounter.opponentForce?.forceId },
+    },
+  ).catch((error) =>
+    logger.warn('Could not clear the replaced opponent:', error),
+  );
 }

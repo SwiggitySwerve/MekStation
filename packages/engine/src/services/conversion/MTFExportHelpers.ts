@@ -14,6 +14,7 @@ import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { normalizeLocation } from './MTFParser.mapping';
+import { formatPatchworkArmor } from './MTFVocabulary';
 
 const BIPED_LOCATION_ORDER = [
   'LEFT_ARM',
@@ -187,13 +188,10 @@ export function formatWeaponQuirkLines(
 }
 
 export function formatRulesLevel(rulesLevel: string): string {
-  const levelMap: Record<string, string> = {
-    INTRODUCTORY: '1',
-    STANDARD: '2',
-    ADVANCED: '3',
-    EXPERIMENTAL: '4',
-  };
-  return levelMap[rulesLevel] || '2';
+  const level = Object.entries(vocabulary.rulesLevel).find(
+    ([, name]) => name === rulesLevel,
+  );
+  return level?.[0] ?? '2';
 }
 
 export function formatStructureType(structureType: string): string {
@@ -210,10 +208,19 @@ export function formatStructureType(structureType: string): string {
   return typeMap[structureType] || 'IS Standard';
 }
 
-export function formatHeatSinkType(hsType: string): string {
-  if (hsType === 'DOUBLE' || hsType === 'DOUBLE_IS') return 'Double';
-  if (hsType === 'DOUBLE_CLAN') return 'Double';
-  return 'Single';
+/** The heat sink name Mek.java:5337-5362 writes. A Clan unit's plain DOUBLE is
+ * a Clan double heat sink, as the loader reads it (MtfFile.java:574-592). */
+export function formatHeatSinkType(hsType: string, techBase: string): string {
+  const type =
+    hsType === 'DOUBLE_IS'
+      ? 'DOUBLE'
+      : hsType === 'DOUBLE' && techBase === 'CLAN'
+        ? 'DOUBLE_CLAN'
+        : hsType;
+  const name = Object.entries(vocabulary.heatSink).find(
+    ([, identity]) => identity === type,
+  );
+  return name?.[0] ?? 'Single';
 }
 
 export function getLocationOrder(configuration: string): string[] {
@@ -231,10 +238,43 @@ export function getLocationDisplayName(location: string): string {
   return LOCATION_NAMES[location] || location;
 }
 
+/** Each Patchwork location's armor name (Mek.java:5385-5403), or undefined for
+ * uniform armor. A location with no stated side takes the unit's own. */
+export function patchworkArmorNames(
+  unit: Pick<ISerializedUnit, 'armor' | 'techBase' | 'componentTechBases'>,
+): ((location: string) => string) | undefined {
+  if (unit.armor.type !== 'PATCHWORK') return undefined;
+  const byLocation = <T>(map: Readonly<Record<string, T>> | undefined) =>
+    new Map(
+      Object.entries(map ?? {}).map(([key, value]) => [
+        normalizeLocation(key),
+        value,
+      ]),
+    );
+  const types = byLocation(unit.armor.typeByLocation);
+  const sides = byLocation(unit.armor.techBaseByLocation);
+  const own =
+    (unit.techBase === 'MIXED'
+      ? unit.componentTechBases?.chassis
+      : unit.techBase) === 'CLAN'
+      ? 'CLAN'
+      : 'INNER_SPHERE';
+  const nameOf = (location: string): string => {
+    const code = types.get(location);
+    if (code === undefined)
+      throw new Error(`Patchwork armor has no type for ${location}`);
+    return formatPatchworkArmor(code, sides.get(location) ?? own);
+  };
+  Object.keys(unit.armor.allocation).map(normalizeLocation).forEach(nameOf);
+  return nameOf;
+}
+
 export function writeArmorValues(
   lines: string[],
   allocation: Record<string, number | { front: number; rear: number }>,
   configuration: string,
+  /** The armor name a Patchwork unit writes before a location's points. */
+  patchwork?: (location: string) => string,
 ): void {
   const config = configuration.toUpperCase();
   const isQuad = config.startsWith('QUAD') || config === 'QUADVEE';
@@ -277,11 +317,9 @@ export function writeArmorValues(
   for (const [location, field] of Object.entries(fieldMap)) {
     const value = values[location];
     if (value !== undefined) {
-      if (typeof value === 'number') {
-        lines.push(`${field}:${value}`);
-      } else {
-        lines.push(`${field}:${value.front}`);
-      }
+      const points = typeof value === 'number' ? value : value.front;
+      const material = patchwork ? `${patchwork(location)}:` : '';
+      lines.push(`${field}:${material}${points}`);
     }
   }
 

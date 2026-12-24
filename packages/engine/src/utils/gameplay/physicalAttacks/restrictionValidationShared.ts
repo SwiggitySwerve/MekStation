@@ -270,6 +270,15 @@ function thrashTargetRestriction(
   return undefined;
 }
 
+/** A kick at infantry or battle armor in the attacker's own hex. */
+export function stompsInfantry(input: IPhysicalAttackInput): boolean {
+  return (
+    input.attackType === 'kick' &&
+    input.targetDistance === 0 &&
+    infantryUnitType(input.targetUnitType)
+  );
+}
+
 function targetDistanceRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
@@ -290,7 +299,11 @@ function targetDistanceRestriction(
         'TargetNotAdjacent',
       );
     }
-  } else if (input.targetDistance !== undefined && input.targetDistance !== 1) {
+  } else if (
+    input.targetDistance !== undefined &&
+    input.targetDistance !== 1 &&
+    !stompsInfantry(input)
+  ) {
     return blocked(
       'Physical attacks require an adjacent target',
       'TargetNotAdjacent',

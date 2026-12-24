@@ -17,26 +17,21 @@ import {
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
+import type {
+  CampaignOptionValue,
+  IOptionChoice,
+  IWorkingOption,
+} from './workingOption';
 
 import { OPTION_META } from '../CampaignOptionGroup';
+import { awardSwitches } from './awardSwitches';
 
-export type CampaignOptionValue = boolean | number | string;
-
-export interface IOptionChoice {
-  readonly value: string;
-  readonly label: string;
-}
-
-interface IWorkingOption {
-  readonly key: keyof ICampaignOptions;
-  /** What to pick from. A saved value not listed acts as the last choice. */
-  readonly choices?: readonly IOptionChoice[];
-  readonly appliesWhen?: (options: ICampaignOptions) => boolean;
-  /** What a campaign from before this option does; else the default. */
-  readonly whenAbsent?: CampaignOptionValue;
-}
+export type { CampaignOptionValue } from './workingOption';
+export type { IOptionChoice } from './workingOption';
 
 export interface ICampaignOptionField {
+  /** The option's key, or key and part for one switch of several. */
+  readonly id: string;
   readonly meta: ICampaignOptionMeta;
   readonly choices?: readonly IOptionChoice[];
   readonly value: CampaignOptionValue;
@@ -51,7 +46,6 @@ const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
 const hasEvents = (o: ICampaignOptions) => o.useRandomEvents;
 const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
-
 const SECTIONS: readonly {
   readonly title: string;
   readonly options: readonly IWorkingOption[];
@@ -152,6 +146,7 @@ const SECTIONS: readonly {
       { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
       { key: 'xpCostMultiplier' },
       { key: 'healingRateMultiplier' },
+      { key: 'healingWaitingPeriod' },
       { key: 'maxPatientsPerDoctor' },
       { key: 'doctorsUseAdministration' },
       { key: 'tougherHealing' },
@@ -191,7 +186,13 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+      {
+        key: 'turnoverCommanderImmune',
+        whenAbsent: false,
+        appliesWhen: leaves,
+      },
       { key: 'automaticAwards', whenAbsent: false },
+      ...awardSwitches,
       { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
       {
         key: 'rankSystemCode',
@@ -207,6 +208,14 @@ const SECTIONS: readonly {
     ],
   },
   {
+    title: 'Force Organization',
+    options: [
+      { key: 'maxUnitsPerLance' },
+      { key: 'allowMixedFormations' },
+      { key: 'enforceFormationRules' },
+    ],
+  },
+  {
     title: 'Rules Of Battle',
     options: [{ key: 'playWithoutQuirks' }],
   },
@@ -217,6 +226,10 @@ const SECTIONS: readonly {
       { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
       { key: 'useContractEvents', appliesWhen: weeklyBattles },
       { key: 'usePrisonerEvents' },
+      {
+        key: 'allowPilotCapture',
+        appliesWhen: (o) => o.usePrisonerEvents !== false,
+      },
       { key: 'trackFactionStanding' },
       { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
       {
@@ -247,16 +260,36 @@ const SECTIONS: readonly {
   },
 ];
 
+/** An option's saved value, or one part's; undefined when none is saved. */
+function savedValue(
+  options: ICampaignOptions,
+  { key, part }: IWorkingOption,
+): CampaignOptionValue | undefined {
+  return (part ? part.read(options) : options[key]) as
+    | CampaignOptionValue
+    | undefined;
+}
+
 function fieldOf(
   options: ICampaignOptions,
-  { key, choices, whenAbsent }: IWorkingOption,
+  option: IWorkingOption,
 ): ICampaignOptionField {
-  const meta = OPTION_META[key];
-  const value = (options[key] ??
+  const { key, choices, whenAbsent, part } = option;
+  const meta: ICampaignOptionMeta = part
+    ? {
+        ...OPTION_META[key],
+        label: part.label,
+        description: part.description,
+        type: 'boolean',
+      }
+    : OPTION_META[key];
+  const id = part?.id ?? key;
+  const value = (savedValue(options, option) ??
     whenAbsent ??
     meta.defaultValue) as CampaignOptionValue;
-  if (!choices) return { meta, value };
+  if (!choices) return { id, meta, value };
   return {
+    id,
     meta,
     choices,
     value: (choices.find((one) => one.value === value) ?? choices.at(-1)!)
@@ -277,15 +310,42 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   }));
 }
 
+const workingOption = (id: string): IWorkingOption | undefined =>
+  SECTIONS.flatMap((section) => section.options).find(
+    ({ key, part }) => (part?.id ?? key) === id,
+  );
+
+/** The options with one field's value changed. */
+export function campaignOptionsWith(
+  options: ICampaignOptions,
+  id: string,
+  value: CampaignOptionValue,
+): ICampaignOptions {
+  const option = workingOption(id);
+  if (!option) return options;
+  return option.part
+    ? option.part.write(options, value === true)
+    : { ...options, [option.key]: value };
+}
+
+/** The value a preset file holds for a field, or undefined when it has none. */
+export function campaignPresetValue(
+  preset: Partial<ICampaignOptions>,
+  id: string,
+): CampaignOptionValue | undefined {
+  const option = workingOption(id);
+  return option && savedValue(preset as ICampaignOptions, option);
+}
+
 /** Why a value cannot be set, or undefined when it can. */
 export function campaignOptionRefusal(
   options: ICampaignOptions,
-  key: keyof ICampaignOptions,
+  id: string,
   value: CampaignOptionValue,
 ): string | undefined {
   const field = campaignOptionSections(options)
     .flatMap(({ fields }) => fields)
-    .find(({ meta }) => meta.key === key);
+    .find((one) => one.id === id);
   if (!field) return 'This option cannot be changed.';
   const { meta, choices } = field;
   if (choices)

@@ -9,6 +9,7 @@
 
 import type { IInfantry } from '../../../types/unit/PersonnelInterfaces';
 
+import { SquadMotionType } from '../../../types/unit/BaseUnitInterfaces';
 import { InfantryArmorKit } from '../../../types/unit/PersonnelInterfaces';
 
 // ============================================================================
@@ -49,6 +50,10 @@ export interface IInfantryCombatState {
   readonly startingTroopers: number;
   /** Current surviving trooper count (0..startingTroopers). */
   survivingTroopers: number;
+  /** Rides vehicles into battle, which changes what each weapon does to it. */
+  readonly mechanized: boolean;
+  /** Divides the casualties of every hit: armor, implants and mount. */
+  readonly damageDivisor: number;
   /** Armor kit (affects Flak ballistic reduction). */
   readonly armorKit: InfantryArmorKit;
   /** Morale status. */
@@ -73,6 +78,15 @@ export interface IInfantryCombatState {
   destroyed: boolean;
 }
 
+/** Motion types of mechanized platoons (Infantry.java:683-685). */
+const MECHANIZED_MOTION: ReadonlySet<SquadMotionType> = new Set([
+  SquadMotionType.MECHANIZED,
+  SquadMotionType.WHEELED,
+  SquadMotionType.TRACKED,
+  SquadMotionType.HOVER,
+  SquadMotionType.VTOL,
+]);
+
 // ============================================================================
 // State construction
 // ============================================================================
@@ -84,6 +98,8 @@ export interface IInfantryCombatState {
  */
 interface ICreateInfantryCombatStateParams {
   readonly startingTroopers: number;
+  readonly mechanized?: boolean;
+  readonly damageDivisor?: number;
   readonly armorKit: InfantryArmorKit;
   readonly hasAntiMechTraining: boolean;
   readonly fieldGunCrew?: number;
@@ -103,6 +119,8 @@ export function createInfantryCombatState(
   return {
     startingTroopers: params.startingTroopers,
     survivingTroopers: params.startingTroopers,
+    mechanized: params.mechanized ?? false,
+    damageDivisor: params.damageDivisor ?? 1,
     armorKit: params.armorKit,
     morale: InfantryMorale.NORMAL,
     pinned: false,
@@ -136,6 +154,8 @@ export function createInfantryCombatStateFromUnit(
   const ammo = overrides?.fieldGunAmmo ?? (gun !== undefined ? 10 : 0);
   return createInfantryCombatState({
     startingTroopers: unit.platoonStrength,
+    mechanized: MECHANIZED_MOTION.has(unit.motionType),
+    damageDivisor: unit.damageDivisor,
     armorKit: unit.armorKit,
     hasAntiMechTraining: unit.hasAntiMechTraining,
     fieldGunCrew: crew,

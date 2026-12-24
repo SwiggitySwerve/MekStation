@@ -269,6 +269,8 @@ describe('buildSoloEnrollment', () => {
         )?.[1];
       expect(leftArm('unit-c')).toBe(30);
       expect(leftArm('unit-d')).toBe(10);
+      for (const limits of Object.values(maxima))
+        expect(limits.newPrice?.cBills).toBeGreaterThan(0);
 
       // Committed by the caller's transaction: rules bound and designs pinned.
       const read = readCampaign('solo-enrolled-1');

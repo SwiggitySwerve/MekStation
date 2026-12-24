@@ -1,0 +1,340 @@
+/** Turns MegaMek's system and faction files into the star map's one file. */
+import type {
+  IStarMapFile,
+  StarMapFactionRow,
+  StarMapWorldRow,
+} from '../../packages/play/src/lib/starmap/starMapFile';
+
+/** Many fields are either a value or a value with the book it comes from. */
+type Sourced<T> = T | { readonly source?: string; readonly value: T };
+
+interface ISourceEvent {
+  readonly date: string;
+  readonly faction?: Sourced<string | readonly string[]>;
+  readonly population?: Sourced<number>;
+  readonly socioIndustrial?: Sourced<string>;
+}
+
+interface ISourcePlanet {
+  readonly name?: Sourced<string>;
+  readonly sysPos?: Sourced<number>;
+  readonly gravity?: Sourced<number>;
+  readonly event?: readonly ISourceEvent[];
+}
+
+export interface ISourceSystem {
+  readonly id: string;
+  readonly xcood: number;
+  readonly ycood: number;
+  readonly primarySlot?: Sourced<number>;
+  readonly planet?: readonly ISourcePlanet[];
+}
+
+export interface ISourceFaction {
+  readonly key: string;
+  readonly name: string;
+  readonly nameChanges?: Readonly<Record<string, string>>;
+  /** Named by a system's id in the source. */
+  readonly capital?: string;
+  readonly capitalChanges?: Readonly<Record<string, string>>;
+  readonly tags?: readonly string[];
+  readonly color?: {
+    readonly red: number;
+    readonly green: number;
+    readonly blue: number;
+  };
+}
+
+/**
+ * Nothing older is kept. A campaign dated earlier shows the map of
+ * STAR_MAP_SNAPSHOT_YEAR.
+ */
+const FIRST_YEAR = 2750;
+
+/**
+ * Systems of the first, 40-system map whose id or name differs from the
+ * source. Campaigns and contracts are saved with them.
+ */
+const KEPT_NAMES: Readonly<
+  Record<string, { readonly id: string; readonly name: string }>
+> = {
+  'Atreus (FWL)': { id: 'atreus', name: 'Atreus' },
+  'Canopus IV': { id: 'canopus', name: 'Canopus' },
+  Solaris: { id: 'solaris-vii', name: 'Solaris VII' },
+  Marik: { id: 'marik-system', name: 'Marik' },
+};
+
+/**
+ * Two systems of the first map that no BattleTech source has. A saved
+ * campaign may be at one, so they keep an id and a place; nobody can travel
+ * to them. [id, name, x, y, owner]
+ */
+const RETIRED = [
+  ['alpha-coronis', 'Alpha Coronis', 320, -320, 'IND'],
+  ['black-brian', 'Black Brian', -40, 280, 'CLAN'],
+] as const;
+
+/** Codes that systems use and the faction files do not have. */
+const FACTION_ALIASES: Readonly<Record<string, string>> = { CEI: 'IE' };
+
+const RATING = /^[ABCDF]$/;
+
+function valueOf<T>(field: Sourced<T> | undefined): T | undefined {
+  return typeof field === 'object' && field !== null && 'value' in field
+    ? field.value
+    : field;
+}
+
+export function systemSlug(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’`.]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+const dayNumber = (date: string): number => Number(date.replaceAll('-', ''));
+
+/**
+ * `changes` as a flat list of day and value, repeats left out. What held when
+ * the map begins gets day 0.
+ */
+function timeline(
+  changes: readonly (readonly [day: number, value: number])[],
+): number[] {
+  const first = FIRST_YEAR * 10_000 + 101;
+  const kept: [number, number][] = [];
+  for (const [day, value] of changes) {
+    if (day <= first) kept.splice(0, kept.length, [0, value]);
+    else if (kept.at(-1)?.[1] !== value) kept.push([day, value]);
+  }
+  return kept.flat();
+}
+
+/** A table that gives each distinct entry a number, in order of first use. */
+class Table<T> {
+  readonly entries: T[] = [];
+  private readonly indexes = new Map<string, number>();
+
+  indexOf(entry: T): number {
+    const key = JSON.stringify(entry);
+    let index = this.indexes.get(key);
+    if (index === undefined) {
+      index = this.entries.push(entry) - 1;
+      this.indexes.set(key, index);
+    }
+    return index;
+  }
+}
+
+const sortedEvents = (planet: ISourcePlanet): readonly ISourceEvent[] =>
+  [...(planet.event ?? [])].sort(
+    (a, b) => dayNumber(a.date) - dayNumber(b.date),
+  );
+
+/**
+ * Who owns the system: the owners of all its planets together, without
+ * "Abandoned" beside a real one (MekHQ PlanetarySystem.java:322-335).
+ */
+function ownerChanges(
+  system: ISourceSystem,
+  codes: (event: ISourceEvent) => readonly string[] | undefined,
+): readonly (readonly [number, readonly string[]])[] {
+  const planets = (system.planet ?? []).map((planet) =>
+    sortedEvents(planet).flatMap((event) => {
+      const owners = codes(event);
+      return owners ? [{ day: dayNumber(event.date), owners }] : [];
+    }),
+  );
+  const days = [...new Set(planets.flat().map(({ day }) => day))].sort(
+    (a, b) => a - b,
+  );
+  return days.map((day) => {
+    const owners = new Set(
+      planets.flatMap(
+        (changes) =>
+          changes.findLast((change) => change.day <= day)?.owners ?? [],
+      ),
+    );
+    if (owners.size > 1) owners.delete('ABN');
+    return [day, [...owners].sort()] as const;
+  });
+}
+
+/** Technology, industry and output (SocioIndustrialData.java:242-287). */
+function ratingsOf(text: string): string | undefined {
+  const [tech, industry, , output, agriculture] = text
+    .split('-')
+    .map((part) => part.trim().toUpperCase());
+  if (agriculture === undefined) return undefined;
+  const letter = (rating: string): string =>
+    rating === 'X' ? 'F' : RATING.test(rating) ? rating : 'C';
+  const techLetter =
+    tech === 'X' || tech === 'R' || tech === 'REGRESSED'
+      ? 'R'
+      : tech === 'ADV' || tech === 'ADVANCED'
+        ? 'V'
+        : letter(tech);
+  return `${techLetter}${letter(industry)}${letter(output)}`;
+}
+
+/** Population to two digits, and only when it changed by half or more. */
+function populationChanges(
+  events: readonly ISourceEvent[],
+): readonly (readonly [number, number])[] {
+  const kept: [number, number][] = [];
+  for (const event of events) {
+    const value = valueOf(event.population);
+    if (value === undefined || value === null) continue;
+    const last = kept.at(-1)?.[1];
+    if (
+      last === undefined ||
+      (value === 0) !== (last === 0) ||
+      value > last * 1.5 ||
+      value < last / 1.5
+    ) {
+      kept.push([dayNumber(event.date), Number(value.toPrecision(2))]);
+    }
+  }
+  return kept;
+}
+
+const systemId = (sourceId: string): string =>
+  KEPT_NAMES[sourceId]?.id ?? systemSlug(sourceId);
+
+/** A faction's entries by year, the earliest first. */
+const byYear = (changes: Readonly<Record<string, string>> = {}) =>
+  Object.entries(changes)
+    .map(([year, value]): [number, string] => [Number(year), value])
+    .sort(([a], [b]) => a - b);
+
+function factionRow(faction: ISourceFaction): StarMapFactionRow {
+  const { red = 128, green = 128, blue = 128 } = faction.color ?? {};
+  const hex = [red, green, blue]
+    .map((part) => part.toString(16).padStart(2, '0'))
+    .join('');
+  const tags = faction.tags ?? [];
+  const kind = tags.includes('CLAN')
+    ? 'clan'
+    : tags.includes('ABANDONED')
+      ? 'nobody'
+      : '';
+  return [
+    faction.key,
+    faction.name,
+    `#${hex}`,
+    kind,
+    byYear(faction.nameChanges),
+    byYear({
+      ...(faction.capital ? { 0: faction.capital } : {}),
+      ...faction.capitalChanges,
+    }).map(([year, capital]) => [year, systemId(capital)]),
+  ];
+}
+
+export function buildStarMap(source: {
+  readonly commit: string;
+  readonly notice: readonly string[];
+  readonly factions: readonly ISourceFaction[];
+  readonly worlds: readonly ISourceSystem[];
+  readonly jumpPoints: readonly ISourceSystem[];
+}): IStarMapFile {
+  const factionByCode = new Map(
+    source.factions.map((faction) => [faction.key, faction]),
+  );
+  const factions = new Table<StarMapFactionRow>();
+  const owners = new Table<readonly number[]>();
+  const ratings = new Table<string>();
+
+  const factionIndex = (code: string): number => {
+    // "PP.DRR" is a command of "PP".
+    const known = FACTION_ALIASES[code] ?? code.split('.')[0];
+    const faction = factionByCode.get(known);
+    if (!faction) throw new Error(`Unknown faction ${code}`);
+    return factions.indexOf(factionRow(faction));
+  };
+  const ownerIndex = (codes: readonly string[]): number =>
+    owners.indexOf([...new Set(codes.map(factionIndex))]);
+
+  const primaryOf = (system: ISourceSystem): ISourcePlanet | undefined => {
+    const slot = valueOf(system.primarySlot);
+    return system.planet?.find(({ sysPos }) => valueOf(sysPos) === slot);
+  };
+  const planetName = (system: ISourceSystem): string =>
+    valueOf(primaryOf(system)?.name) ?? system.id;
+  const nameCount = new Map<string, number>();
+  for (const system of source.worlds) {
+    const name = planetName(system);
+    nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
+  }
+
+  const worlds = source.worlds.map((system): StarMapWorldRow => {
+    const kept = KEPT_NAMES[system.id];
+    const own = planetName(system);
+    const name = kept?.name ?? (nameCount.get(own) === 1 ? own : system.id);
+    const primary = primaryOf(system);
+    const events = primary ? sortedEvents(primary) : [];
+    return [
+      systemId(system.id),
+      name,
+      name === system.id ? 0 : system.id,
+      system.xcood,
+      system.ycood,
+      valueOf(primary?.gravity) ?? 0,
+      timeline(
+        ownerChanges(system, (event) => {
+          const value = valueOf(event.faction);
+          return value === undefined || value === null
+            ? undefined
+            : typeof value === 'string'
+              ? [value]
+              : value;
+        }).map(([day, codes]) => [day, ownerIndex(codes)]),
+      ),
+      timeline(
+        events.flatMap((event) => {
+          const text = valueOf(event.socioIndustrial);
+          const rating = text ? ratingsOf(text) : undefined;
+          return rating
+            ? [[dayNumber(event.date), ratings.indexOf(rating)] as const]
+            : [];
+        }),
+      ),
+      timeline(populationChanges(events)),
+    ];
+  });
+  worlds.push(
+    ...RETIRED.map(
+      ([id, name, x, y, owner]): StarMapWorldRow => [
+        id,
+        name,
+        -1,
+        x,
+        y,
+        0,
+        [0, ownerIndex([owner])],
+        [],
+        [],
+      ],
+    ),
+  );
+
+  const ids = new Set(worlds.map(([id]) => id));
+  if (ids.size !== worlds.length) throw new Error('Two systems share an id');
+  return {
+    notice: source.notice,
+    source: `https://github.com/MegaMek/mm-data/tree/${source.commit}/data/universe`,
+    firstYear: FIRST_YEAR,
+    factions: factions.entries,
+    owners: owners.entries,
+    ratings: ratings.entries,
+    worlds,
+    jumpPoints: source.jumpPoints.map(({ id, xcood, ycood }) => [
+      id,
+      xcood,
+      ycood,
+    ]),
+  };
+}

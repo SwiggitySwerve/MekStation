@@ -20,4 +20,4 @@ Use `mech`, `pilot`, `force`, and `encounter` consistently for those entities ac
 
 Map artwork, unit/armor diagrams, graphs, print/record sheets, and brand images are not UI icons and keep their own drawing rules. Do not apply the `.ui-icon` class to them.
 
-`APP_ICON_NAMES` lists the named set and `ICON_SIZES` in `SvgIcon.tsx` the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.
+The `glyphs` in `AppIcon.tsx` are the named set and `ICON_SIZES` in `SvgIcon.tsx` the sizes. The browser test `e2e/application-icons.spec.ts` measures the size and stroke of the icons on the main screens at a wide and a narrow width.

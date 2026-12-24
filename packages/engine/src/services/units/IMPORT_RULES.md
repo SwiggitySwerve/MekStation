@@ -1,6 +1,6 @@
 # Unit source import
 
-`importBLKDefinition` admits `protomechs`, `vehicles`, `aerospace`, `battlearmor` and `infantry` through the existing BLK
+`importBLKDefinition` admits `protomechs`, `vehicles`, `aerospace`, `battlearmor`, `infantry` and `capital` through the existing BLK
 parser, family handlers and shared definition validator. Vehicles dispatch to the
 combat-vehicle, VTOL or support handler using the parser's discriminator, including
 LargeSupportTank and SupportVTOL. Aerospace uses the fighter, conventional-fighter,
@@ -30,9 +30,18 @@ ordered equipment under `TROOPERS` and `FIELD_GUNS` contract locations, includin
 repeated guns, ammunition and armor kits.
 It does not call the unimplemented handler deserializer or infer new native
 movement, specialization or anti-Mek rules from the legacy editor enums.
-Other BLK families are not supported. Capital ships (DropShip, JumpShip,
-WarShip, Space Station) cannot be imported; they open read-only from the catalog,
-and any future import of them is read-only too.
+DropShips, JumpShips, WarShips and Space Stations use the four capital handlers
+and import as read-only capital records (owner ruling O2). Their definition has
+the shape of the catalog ship: `capitalSourceRules.ts` states what a capital file
+says (locations, required blocks, armor codes, crew, jump fields) for both the
+catalog converter and `importBLKDefinition.capital.ts`. Equipment keeps the file
+text as its name and takes the catalog's id (`catalogEquipmentId`), by which the
+read-only view resolves Battle Value. The rules level and Mixed technology come
+from the file's `<type>`, not from the handler's binary level. A missing required
+block, an unsupported armor code or design type, and an equipment block the class
+does not load are refused. The handler's construction diagnostics are retained
+and reported; they do not refuse the import.
+Other BLK families are unsupported.
 
 Capital custom records have a read-only lifecycle: creation assigns a new
 identity at version 1, and subsequent
@@ -66,7 +75,7 @@ document, the complete handler unit and diagnostics. The definition projects
 armor, movement and ordered equipment into the shared shape; native syntax,
 original mount IDs/blocks and source-only fields remain in the snapshot.
 `packages/engine/src/types/formats/blk-armor-codes.json` owns native armor-code-to-contract tags
-for catalog conversion and vehicle/aerospace BLK import, including BAR. Battle armor
+for catalog conversion and vehicle/aerospace/capital BLK import, including BAR. Battle armor
 reuses the existing `battleArmorContractArmorType` compatibility mapping. The editor-specific
 encoder/decoder retains its existing supported subset and compatibility aliases.
 ProtoMech import retains its existing `PROTO_ARMOR_CODES` admission subset.
@@ -124,6 +133,8 @@ pinned battle armor source encodes a modular mount in its equipment blocks, so
 the modular-mount source there is synthetic. Construction-invalid sources (the
 Water Elemental Mining Suit, the Clan Mechanized Tracked Point (Laser)) remain
 loadable with their diagnostics.
+`importBLK.capital.test.ts` saves original sources of the four capital classes
+(one of them Mixed) and reopens them read-only as the catalog ship.
 
 MTF source import uses `importMTFDefinition` through `POST /api/units/import`.
 There is no `IMTFImporter` runtime-object interface or `MTFImportService`.

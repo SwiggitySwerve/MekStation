@@ -30,6 +30,7 @@ import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { dropMatchRecord } from '@/lib/multiplayer/server/DurableMatchStore.record';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
@@ -679,6 +680,9 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
           )
           .run(MATCH_ID, MATCH_ID);
         expect(changed.changes).toBe(1);
+        // Without a record, as a match from before it: recovery refuses a
+        // recorded match with a changed row before it looks at generations.
+        dropMatchRecord(db, MATCH_ID);
       },
     },
     {

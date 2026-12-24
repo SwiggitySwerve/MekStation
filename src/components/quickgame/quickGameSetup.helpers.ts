@@ -3,6 +3,13 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
+import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
+import {
+  formatUnitReference,
+  parseUnitReference,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 
 import locustLct1V from '../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import shadowHawkShd2H from '../../../public/data/units/battlemechs/1-age-of-war/standard/Shadow Hawk SHD-2H.json';
@@ -48,31 +55,90 @@ function buildQuickGameStockUnit(
 /** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
 export const buildQuickGameDemoUnit = buildQuickGameStockUnit;
 
+/**
+ * Loads a catalog design of any skirmish family by its unit reference and keeps
+ * the family in `sourceUnitId`, which the battle later adapts. Platoons and
+ * squads are recorded at 0 tons: a squad's catalog `tonnage` is its size.
+ */
 export async function loadQuickGameStockDesign(
-  id: string,
+  reference: string,
 ): Promise<IQuickGameUnitRequest> {
-  const definition = await getCanonicalUnitService().getById(id, {
-    family: 'battlemechs',
-    strict: true,
-  });
-  if (!definition || definition.id !== id || !isMechUnit(definition)) {
+  const { id, family = 'battlemechs' } = parseUnitReference(reference);
+  const definition = isSkirmishFamily(family)
+    ? await getCanonicalUnitService().getById(id, { family, strict: true })
+    : null;
+  if (
+    !definition ||
+    definition.id !== id ||
+    (family === 'battlemechs' && !isMechUnit(definition))
+  ) {
     throw new Error('That stock design is unavailable for combat.');
   }
   const { adaptUnitFromData } =
     await import('@/engine/adapters/CompendiumAdapter');
-  const adapted = adaptUnitFromData(definition, { family: 'battlemechs' });
+  const adapted = adaptUnitFromData(definition, { family });
   const model =
     typeof definition.model === 'string'
       ? definition.model
       : definition.variant;
   return buildQuickGameStockUnit(
-    { ...definition, model },
+    {
+      ...definition,
+      id: formatUnitReference(id, family),
+      model,
+      tonnage: infantryKind({ unitType: family }) ? 0 : definition.tonnage,
+    },
     {
       maxArmor: adapted.armor,
       maxStructure: adapted.structure,
     },
   );
 }
+
+/** One platoon or squad starter; its design loads only when it is picked. */
+interface ISmallStarter {
+  readonly reference: string;
+  readonly name: string;
+  readonly family: UnitFamily;
+}
+
+/** Builds a starter entry from a catalog id without reading the design. */
+function smallStarter(
+  family: UnitFamily,
+  id: string,
+  name: string,
+): ISmallStarter {
+  return { reference: formatUnitReference(id, family), name, family };
+}
+
+/** Platoon and squad starters, listed under the BattleMechs. */
+export const SMALL_STARTER_SECTIONS: readonly {
+  readonly title: string;
+  readonly units: readonly ISmallStarter[];
+}[] = [
+  {
+    title: 'Infantry Platoons',
+    units: [
+      smallStarter('infantry', 'foot-platoon-rifle', 'Foot Platoon (Rifle)'),
+      smallStarter('infantry', 'jump-platoon-rifle', 'Jump Platoon (Rifle)'),
+    ],
+  },
+  {
+    title: 'Battle Armor',
+    units: [
+      smallStarter(
+        'battlearmor',
+        'elemental-battle-armor-[laser]sqd5',
+        'Elemental Battle Armor [Laser](Sqd5)',
+      ),
+      smallStarter(
+        'battlearmor',
+        'is-standard-battle-armor-[laser]sqd4',
+        'IS Standard Battle Armor [Laser](Sqd4)',
+      ),
+    ],
+  },
+];
 
 export const DEMO_UNITS: IQuickGameUnitRequest[] = [
   buildQuickGameDemoUnit(atlasAs7D, {

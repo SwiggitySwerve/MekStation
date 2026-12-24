@@ -35,6 +35,7 @@ import type {
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
@@ -778,6 +779,13 @@ export function NetworkedGameSurface({
           friendlySide={localSide ?? GameSide.Player}
           onHexClick={spectator ? undefined : handleHexClick}
           onTokenClick={spectator ? undefined : handleTokenClick}
+        />
+        <BattleEventAnnouncer
+          sessionId={mirrorSession.id}
+          events={mirrorEvents}
+          tokens={hexMapState.tokens}
+          // Until the replay has landed, what arrives is history.
+          live={status === 'ready' || status === 'paused'}
         />
       </div>
       {pauseOverlay}

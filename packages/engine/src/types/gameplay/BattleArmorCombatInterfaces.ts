@@ -42,6 +42,7 @@ export type BattleArmorStealthKind =
   | 'none'
   | 'mimetic'
   | 'stealth_basic'
+  | 'stealth_standard'
   | 'stealth_improved'
   | 'stealth_prototype';
 
@@ -65,12 +66,14 @@ export interface IBattleArmorCombatState {
   readonly legAttackCommitted: boolean;
 
   // --- Per-turn flags ---
-  /** True when the squad did NOT move this turn (drives mimetic bonus). */
+  /** Recorded in old battles; mimetic armor goes by the hexes moved. */
   readonly mimeticActiveThisTurn: boolean;
 
   // --- Construction-time metadata carried for quick lookup ---
   /** Stealth / mimetic armor kind (affects to-hit). */
   readonly stealthKind: BattleArmorStealthKind;
+  /** The squad carries a camo system (affects to-hit). */
+  readonly hasCamoSystem?: boolean;
   /** True when the squad carries Magnetic Clamps (swarm eligibility). */
   readonly hasMagneticClamp: boolean;
   /** True when the squad carries Vibro-Claws on any trooper (melee bonus). */
@@ -242,31 +245,6 @@ export interface IBattleArmorSquadFireResult {
   readonly totalDamage: number;
   /** Heat generated (always 0 — BA has no heat). */
   readonly heatGenerated: 0;
-}
-
-// =============================================================================
-// Stealth / mimetic to-hit bonus
-// =============================================================================
-
-/**
- * Range bracket used for stealth bonuses. Matches the existing `RangeBracket`
- * semantics but declared locally so this module stays self-contained.
- */
-export type BattleArmorRangeBracket = 'short' | 'medium' | 'long';
-
-/**
- * Result of a to-hit stealth/mimetic modifier lookup.
- */
-export interface IBattleArmorStealthBonus {
-  /** +N to the attacker's to-hit target number. */
-  readonly toHitBonus: number;
-  /** Which effect produced the bonus (for audit / events). */
-  readonly source:
-    | 'none'
-    | 'mimetic'
-    | 'stealth_basic'
-    | 'stealth_improved'
-    | 'stealth_prototype';
 }
 
 // =============================================================================

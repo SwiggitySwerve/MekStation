@@ -39,8 +39,14 @@ const PAY = [
   0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9,
   2,
 ];
-/** Battle-loss compensation, from step 9 on, is not modelled. */
 const SUPPORT = [0, 0.2, 0.4, 0.6, 0.7, 0.8, 0.9];
+/**
+ * The second part of the support term: the share of a unit's purchase price the
+ * employer pays when the unit is lost in battle, from step 9 on
+ * (ChaosContractStepsTable.java:49-57 at e7adc2c).
+ */
+const BATTLE_LOSS_FIRST_STEP = 9;
+const BATTLE_LOSS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1, 1];
 const TRANSPORT = [0, 0, 0, 0, 0, 0.25, 0.5, 0.75];
 const SALVAGE = [0, 0, 0.25, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 /** The one step that pays the share in cash and leaves the wrecks. */
@@ -59,6 +65,10 @@ export const termShare = (
   step: number,
 ): number => SHARES[term][step - 1] ?? 1;
 
+/** The share, 0 to 1, of a lost unit's price the support term pays on a step. */
+export const battleLossShare = (step: number): number =>
+  BATTLE_LOSS[step - BATTLE_LOSS_FIRST_STEP] ?? 0;
+
 function commandRightsAt(step: number): CommandRights {
   if (step <= 3) return 'Integrated';
   if (step <= 7) return 'House';
@@ -71,8 +81,10 @@ export function describeTerm(term: ContractTerm, step: number): string {
   const share = termShare(term, step);
   if (!share) return 'None';
   const percent = `${Math.round(share * 100)}%`;
-  return term === 'salvage' && step === EXCHANGE_STEP
-    ? `${percent} in Cash`
+  if (term === 'salvage' && step === EXCHANGE_STEP) return `${percent} in Cash`;
+  const loss = term === 'support' ? battleLossShare(step) : 0;
+  return loss
+    ? `${percent} + ${Math.round(loss * 100)}% of Lost Units`
     : percent;
 }
 

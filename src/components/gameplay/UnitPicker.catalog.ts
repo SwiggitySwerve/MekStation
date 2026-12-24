@@ -4,6 +4,7 @@ import type { IUnitIndexEntry } from '@/services/core/types';
 
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import {
   isSkirmishFamily,
   type ISkirmishUnitSelection,
@@ -31,6 +32,8 @@ function matchesTonnageFilter(
   entry: IUnitIndexEntry,
   filter: TonnageFilter,
 ): boolean {
+  // The filter is hidden for platoons and squads, so an old choice is ignored.
+  if (infantryKind({ unitType: entry.family })) return true;
   if (filter === 'all' || !isVehicleUnitType(entry.unitType)) {
     return TONNAGE_FILTERS[filter](entry.tonnage);
   }
@@ -42,7 +45,9 @@ export function toSelection(entry: IUnitIndexEntry): ISkirmishUnitSelection {
   return {
     unitId: formatUnitReference(entry.id, entry.family),
     designation:
-      entry.family && entry.family !== 'battlemechs'
+      entry.family &&
+      entry.family !== 'battlemechs' &&
+      !infantryKind({ unitType: entry.family })
         ? `${designation} (${entry.family})`
         : designation,
     tonnage: entry.tonnage,

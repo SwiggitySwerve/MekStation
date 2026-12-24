@@ -1,0 +1,216 @@
+/**
+ * The star map of the Inner Sphere, the Periphery and the Clans' worlds from
+ * 2750 on, from MegaMek's data (seed/star-map.json, written by
+ * scripts/star-map; CC BY-NC-SA 4.0, its notice is in the file).
+ *
+ * The file is large, so it is a download of its own: `loadStarMap` fetches it
+ * once, and after that `starMap` answers at once. Whoever starts something
+ * that needs the map loads it first.
+ */
+import type {
+  IPlanetFacts,
+  IStarSystem,
+  PlanetaryRating,
+  TechRating,
+} from '@/types/starmap/StarSystem';
+
+import type {
+  IStarMapFile,
+  StarMapTimeline,
+  StarMapWorldRow,
+} from './starMapFile';
+
+import { createJumpGraph, type IJumpGraph } from './jumpGraph';
+
+export interface IStarMap extends IJumpGraph {
+  /**
+   * Every system somebody has discovered by `date`, abandoned ones included.
+   * The two systems no source has (retired) are left out.
+   */
+  systemsOn(date: Date): readonly IStarSystem[];
+  /** The system with this id, retired and undiscovered ones included. */
+  findSystem(id: string, date: Date): IStarSystem | undefined;
+  /** The id of a system named by id or by name; contracts save the name. */
+  resolveId(idOrName: string): string | undefined;
+  /** Gravity and ratings of the main planet of the system with this id. */
+  planetOn(id: string, date: Date): IPlanetFacts;
+}
+
+const ABANDONED_COLOR = '#64748b';
+/** Below this a colour is lost on the map's dark background. */
+const MIN_LUMINANCE = 0.14;
+
+let loaded: IStarMap | undefined;
+let loading: Promise<IStarMap> | undefined;
+
+/** Fetches the map once. A failed fetch is tried again on the next call. */
+export function loadStarMap(): Promise<IStarMap> {
+  loading ??= import('./seed/star-map.json').then(
+    (file) => {
+      loaded = createStarMap(file.default as unknown as IStarMapFile);
+      return loaded;
+    },
+    (error: unknown) => {
+      loading = undefined;
+      throw error;
+    },
+  );
+  return loading;
+}
+
+export function isStarMapLoaded(): boolean {
+  return loaded !== undefined;
+}
+
+export function starMap(): IStarMap {
+  if (!loaded) throw new Error('The star map is not loaded: loadStarMap first');
+  return loaded;
+}
+
+function valueOn(timeline: StarMapTimeline, day: number): number | undefined {
+  let value: number | undefined;
+  for (let i = 0; i < timeline.length && timeline[i] <= day; i += 2) {
+    value = timeline[i + 1];
+  }
+  return value;
+}
+
+const dayOf = (date: Date): number =>
+  date.getUTCFullYear() * 10_000 +
+  (date.getUTCMonth() + 1) * 100 +
+  date.getUTCDate();
+
+/** `color` mixed with white until it shows on a dark map. */
+function readable(color: string): string {
+  let rgb = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+  const luminance = (): number =>
+    rgb.reduce(
+      (sum, part, index) =>
+        sum + (part / 255) ** 2.2 * [0.2126, 0.7152, 0.0722][index],
+      0,
+    );
+  while (luminance() < MIN_LUMINANCE) {
+    rgb = rgb.map((part) => Math.round(part + (255 - part) * 0.1));
+  }
+  return `#${rgb.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function techRating(letter: string): TechRating {
+  if (letter === 'R') return 'Regressed';
+  return letter === 'V' ? 'Advanced' : (letter as PlanetaryRating);
+}
+
+function createStarMap(file: IStarMapFile): IStarMap {
+  const rowById = new Map(file.worlds.map((row) => [row[0], row]));
+  const idByName = new Map<string, string>();
+  for (const [id, name, sourceName] of file.worlds) {
+    if (typeof sourceName === 'string') idByName.set(sourceName, id);
+    idByName.set(name, id);
+  }
+  const colors = file.factions.map(([, , color, kind]) =>
+    kind === 'nobody' ? ABANDONED_COLOR : readable(color),
+  );
+  const isUndiscovered = (owner: number): boolean =>
+    file.owners[owner].every((index) => file.factions[index][0] === 'UND');
+
+  /** The owners' names and marks, worked out once for each owner and year. */
+  type Owner = Pick<
+    IStarSystem,
+    'faction' | 'factionCodes' | 'color' | 'isClan' | 'isAbandoned'
+  > & { readonly capitals: readonly (string | undefined)[] };
+  const ownersByYear = new Map<number, Owner[]>();
+  const ownerIn = (year: number, owner: number | undefined): Owner => {
+    let owners = ownersByYear.get(year);
+    if (!owners) {
+      owners = file.owners.map((indexes) => {
+        const factions = indexes.map((index) => file.factions[index]);
+        return {
+          faction: factions
+            .map(
+              ([, name, , , changes]) =>
+                changes.findLast(([since]) => since <= year)?.[1] ?? name,
+            )
+            .join(' / '),
+          factionCodes: factions.map(([code]) => code),
+          color: colors[indexes[0]],
+          isClan: factions.some(([, , , kind]) => kind === 'clan'),
+          isAbandoned: factions.every(([, , , kind]) => kind === 'nobody'),
+          capitals: factions.map(
+            ([, , , , , capitals]) =>
+              capitals.findLast(([since]) => since <= year)?.[1],
+          ),
+        };
+      });
+      ownersByYear.set(year, owners);
+    }
+    return owner === undefined
+      ? {
+          faction: 'Undiscovered',
+          factionCodes: [],
+          color: ABANDONED_COLOR,
+          isClan: false,
+          isAbandoned: true,
+          capitals: [],
+        }
+      : owners[owner];
+  };
+  const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
+    const [id, name, , x, y, , owners, , population] = row;
+    const { capitals, ...owner } = ownerIn(
+      Math.floor(day / 10_000),
+      valueOn(owners, day),
+    );
+    return {
+      id,
+      name,
+      position: { x, y: -y },
+      ...owner,
+      isCapital: !owner.isAbandoned && capitals.includes(id),
+      population: valueOn(population, day),
+    };
+  };
+
+  let shown: { day: number; systems: readonly IStarSystem[] } | undefined;
+  return {
+    ...createJumpGraph(file),
+    systemsOn(date) {
+      const day = dayOf(date);
+      if (shown?.day !== day) {
+        const systems = file.worlds
+          .filter(([, , sourceName, , , , owners]) => {
+            const owner = valueOn(owners, day);
+            return (
+              sourceName !== -1 && owner !== undefined && !isUndiscovered(owner)
+            );
+          })
+          .map((row) => systemOf(row, day));
+        shown = { day, systems };
+      }
+      return shown.systems;
+    },
+    findSystem(id, date) {
+      const row = rowById.get(id);
+      return row && systemOf(row, dayOf(date));
+    },
+    resolveId: (idOrName) =>
+      rowById.has(idOrName) ? idOrName : idByName.get(idOrName),
+    planetOn(id, date) {
+      const row = rowById.get(id);
+      if (!row) return {};
+      const rating = valueOn(row[7], dayOf(date));
+      const letters = rating === undefined ? undefined : file.ratings[rating];
+      return {
+        ...(row[5] ? { gravity: row[5] } : {}),
+        ...(letters
+          ? {
+              ratings: {
+                tech: techRating(letters[0]),
+                industry: letters[1] as PlanetaryRating,
+                output: letters[2] as PlanetaryRating,
+              },
+            }
+          : {}),
+      };
+    },
+  };
+}

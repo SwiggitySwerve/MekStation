@@ -281,7 +281,7 @@ export class UnitLoaderService {
       mapTechBaseMode(serialized.techBase),
       serialized.criticalSlots,
       serialized.tonnage,
-      serialized.isOmni === true,
+      configuration.isOmni,
       configuration,
       {
         ignoreUnresolvedSummary: isNativeMtfWithCriticalSlots(serialized),
