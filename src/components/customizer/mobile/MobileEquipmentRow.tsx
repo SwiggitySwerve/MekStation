@@ -143,7 +143,8 @@ function EquipmentSummary({
       </span>
       {item.damage !== undefined && (
         <span className="flex-shrink-0 text-[10px] text-cyan-400/80">
-          {item.damage}d
+          {/* Some weapons say it in words, such as "2/missile". */}
+          {typeof item.damage === 'number' ? `${item.damage}d` : item.damage}
         </span>
       )}
       {item.targetingComputerCompatible && (
@@ -390,7 +391,7 @@ export function MobileEquipmentRow({
         disabled={!onSelect}
         aria-label={`Select ${item.name}${item.location ? ` in ${item.location}` : ' unassigned'}`}
         aria-pressed={isSelected}
-        className="focus-visible:outline-accent min-h-11 min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-accent min-h-11 min-w-0 flex-1 px-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         onClick={(event) => {
           event.stopPropagation();
           onSelect?.();
