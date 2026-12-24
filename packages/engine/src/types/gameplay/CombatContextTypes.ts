@@ -248,6 +248,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** A leg platoon whose prosthetic MASC makes it harder to hit. */
   readonly legMasc?: boolean;
+  /** The to-hit modifier for the size of a target platoon's beast mounts. */
+  readonly mountSizeToHit?: number;
   readonly abilities?: readonly string[];
   readonly isDodging?: boolean;
   readonly isEvading?: boolean;

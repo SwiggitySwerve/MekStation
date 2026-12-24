@@ -12,6 +12,7 @@ import { applyFacingChanged } from './actionLocking';
 import { applyHeatChange } from './damageResolution';
 import { applyObjectiveProgress } from './objectiveReducer';
 import { applyInitiativeOrderSet } from './phaseManagement';
+import { applyAmmoConsumed } from './statusReplay';
 import { applyUnitRetreated } from './unitExitState';
 import { updateUnitState } from './unitStatePatch';
 
@@ -74,6 +75,13 @@ export function applyGmCorrectionApplied(
   if (payload.family === 'objective')
     return applyObjectiveProgress(state, payload);
   if (payload.family === 'rescue') return applyUnitRetreated(state, payload);
+  // The bin keeps everything else it holds, a dump order included.
+  if (payload.family === 'ammo')
+    return applyAmmoConsumed(state, {
+      unitId: payload.unitId,
+      binId: payload.binId,
+      roundsRemaining: payload.remainingRounds,
+    });
 
   const unit = state.units[payload.unitId];
   if (!unit) return state;

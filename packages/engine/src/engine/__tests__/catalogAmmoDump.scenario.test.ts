@@ -6,12 +6,14 @@
  * rear torso hit explodes the ammunition).
  */
 import { applyDumpingAmmoExplosions } from '@/simulation/runner/phases/weaponAttackAmmoExplosions';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
   GameEventType,
   GamePhase,
   MovementType,
   type IAmmoExplosionPayload,
+  type IDamageAppliedPayload,
   type IGameEvent,
   PSRTrigger,
 } from '@/types/gameplay';
@@ -23,7 +25,12 @@ import { withAmmoDumpLimits } from '@/utils/gameplay/gameState/ammoDump';
 import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import {
+  catalogBattle,
+  readCatalogUnit,
+  type CatalogUnitFile,
+  type ICatalogBattle,
+} from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
@@ -69,6 +76,28 @@ const runMP = (battle: ICatalogBattle) =>
     runMP: 5,
     jumpMP: 0,
   })?.runMP;
+
+/** The target turns its back, then takes a hit on location 7. */
+function shootInTheBack(battle: ICatalogBattle, weapon = ac20(battle)) {
+  do battle.session.advancePhase();
+  while (battle.session.getSession().currentState.phase !== GamePhase.Movement);
+  for (const id of ['attacker', 'target']) {
+    battle.session.applyMovement(
+      id,
+      unit(battle, id).position,
+      Facing.North,
+      id === 'target' ? MovementType.Walk : MovementType.Stationary,
+    );
+  }
+  battle.nextWeaponPhase();
+  return battle.fire([weapon], [6, 6, 3, 4]).events;
+}
+
+const explosions = (events: ReturnType<typeof shootInTheBack>) =>
+  events
+    .filter(({ type }) => type === GameEventType.AmmoExplosion)
+    .map(({ payload }) => payload as IAmmoExplosionPayload)
+    .filter(({ unitId }) => unitId === 'target');
 
 describe('an Atlas AS7-D dumping ammunition', () => {
   it('is offered each loaded bin, and may cancel before dumping starts', () => {
@@ -149,30 +178,6 @@ describe('an Atlas AS7-D dumping ammunition', () => {
     expect(moved(true, MovementType.Walk)).toBe(MovementType.Walk);
     expect(moved(true, MovementType.Run)).not.toBe(MovementType.Run);
   });
-
-  /** The target turns its back, then takes an AC/20 hit on location 7. */
-  function shootInTheBack(battle: ICatalogBattle) {
-    do battle.session.advancePhase();
-    while (
-      battle.session.getSession().currentState.phase !== GamePhase.Movement
-    );
-    for (const id of ['attacker', 'target']) {
-      battle.session.applyMovement(
-        id,
-        unit(battle, id).position,
-        Facing.North,
-        id === 'target' ? MovementType.Walk : MovementType.Stationary,
-      );
-    }
-    battle.nextWeaponPhase();
-    return battle.fire([ac20(battle)], [6, 6, 3, 4]).events;
-  }
-
-  const explosions = (events: ReturnType<typeof shootInTheBack>) =>
-    events
-      .filter(({ type }) => type === GameEventType.AmmoExplosion)
-      .map(({ payload }) => payload as IAmmoExplosionPayload)
-      .filter(({ unitId }) => unitId === 'target');
 
   it('explodes when its rear torso is hit while dumping', () => {
     const quiet = catalogBattle(ATLAS, 3);
@@ -267,5 +272,65 @@ describe('an Atlas AS7-D dumping ammunition', () => {
       type: GameEventType.AmmoExplosion,
       payload: { binId, source: 'DumpingHit', damage: 100 },
     });
+  });
+});
+
+describe('a Demolisher dumping ammunition', () => {
+  const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
+
+  /** A dump is ordered, then the Demolisher takes an AC/20 hit in the rear. */
+  function shotInTheRear(hasCase = false) {
+    const unit_ = readCatalogUnit(DEMOLISHER);
+    const file = {
+      ...unit_,
+      ...(hasCase && {
+        equipment: [
+          ...(unit_.equipment as readonly unknown[]),
+          { id: 'iscase', name: 'ISCASE', location: 'BODY' },
+        ],
+      }),
+    } as CatalogUnitFile;
+    const battle = catalogBattle(ATLAS, 3, file);
+    const { binId } = ac20Bin(battle, 'target');
+    order(battle, 'target', binId);
+    // With CASE the shot is small enough for the structure to hold.
+    const laser = battle.attacker.weapons.find(({ name }) =>
+      /medium laser/i.test(name),
+    )!.id;
+    const events = shootInTheBack(battle, hasCase ? laser : ac20(battle));
+    return { battle, binId, events };
+  }
+
+  it('is offered each loaded bin, and then does not flank', () => {
+    const battle = catalogBattle(DEMOLISHER, 3);
+    const { binId } = ac20Bin(battle);
+    activate(battle);
+    expect(dumpOrders(battle)).toHaveLength(bins(battle).length);
+    order(battle, 'attacker', binId);
+    expect(runMP(battle)).toBe(5);
+    battle.nextWeaponPhase();
+    expect(runMP(battle)).toBe(0);
+  });
+
+  it('is wrecked by a rear hit, its ammunition having no structure', () => {
+    const { battle, binId, events } = shotInTheRear();
+    expect(explosions(events)).toEqual([
+      expect.objectContaining({ binId, source: 'DumpingHit' }),
+    ]);
+    expect(unit(battle, 'target').ammoState?.[binId]?.remainingRounds).toBe(0);
+    expect(unit(battle, 'target').destroyed).toBe(true);
+  });
+
+  it('sends the blast to its rear armor with CASE, before the hit', () => {
+    const { battle, events } = shotInTheRear(true);
+    expect(explosions(events)).toHaveLength(1);
+    expect(unit(battle, 'target').destroyed).toBe(false);
+    const rear = events
+      .filter(({ type }) => type === GameEventType.DamageApplied)
+      .map(({ payload }) => payload as IDamageAppliedPayload)
+      .filter(({ location }) => location === VehicleLocation.REAR);
+    // The blast takes the rear armor, so the shot reaches the structure.
+    expect(rear).toHaveLength(2);
+    expect(rear[0]?.armorRemaining).toBe(0);
   });
 });

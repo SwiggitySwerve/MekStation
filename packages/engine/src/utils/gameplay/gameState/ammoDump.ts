@@ -10,6 +10,8 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+
 type Bins = Pick<IUnitGameState, 'ammoState'>;
 
 /** The unit with a dump of the bin ordered, or with that order taken back. */
@@ -75,14 +77,17 @@ export function withAmmoDumpLimits(
 }
 
 /**
- * The explosive bins a 'Mech is dumping when damage lands on a rear torso:
- * each of them explodes (TWDamageManager.java:950-960).
+ * The explosive bins a unit is dumping when damage lands on a 'Mech's rear
+ * torso (TWDamageManager.java:950-960) or a vehicle's rear (:1725-1740): each
+ * of them explodes.
  */
 export function dumpingBinsHit(
   unit: Bins,
   locations: readonly string[],
 ): readonly IAmmoSlotState[] {
-  if (!locations.some((location) => /torso_rear$/.test(location))) return [];
+  const rear = (location: string) =>
+    /torso_rear$/.test(location) || location === VehicleLocation.REAR;
+  if (!locations.some(rear)) return [];
   return Object.values(unit.ammoState ?? {}).filter(
     (bin) =>
       bin.dump === 'dumping' && bin.isExplosive && bin.remainingRounds > 0,

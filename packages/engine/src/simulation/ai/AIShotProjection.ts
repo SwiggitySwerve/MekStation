@@ -9,6 +9,7 @@ import type {
 } from '@/types/gameplay';
 import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
 
+import { firesArmorPiercing } from '@/utils/gameplay/armorPiercing';
 import { deriveTargetIsAirborne } from '@/utils/gameplay/combatAirborne';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
@@ -138,6 +139,10 @@ export function buildAttackerToHitState(
     abilities: attacker.abilities ?? base?.abilities,
     weaponType: weapon ? weapon.name || weapon.id : base?.weaponType,
     ...(weapon?.hasApollo && { apolloGuided: true }),
+    ...(weapon &&
+      firesArmorPiercing(attacker.ammoState, weapon) && {
+        firesArmorPiercingRound: true,
+      }),
     infantrySecondary:
       attacker.firingFacts?.infantrySecondary ?? base?.infantrySecondary,
     weaponCategory: weapon ? inferWeaponCategory(weapon) : base?.weaponCategory,

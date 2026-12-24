@@ -21,6 +21,7 @@ import {
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import {
   jamOnAttackRoll,
+  jamSpoilsShot,
   recordWeaponJam,
   rollRotaryJams,
 } from './autocannonJam';
@@ -339,17 +340,14 @@ function resolveDeclaration(
       nemesis.taken?.roll ?? attackRolls?.get(weaponId) ?? skillRoll();
     let hit = attackRoll.total >= weaponToHitNumber;
     // The attack that jams the gun still resolves (RACHandler.java:72-120).
-    currentSession = recordWeaponJam(
-      currentSession,
-      attackerId,
-      jamOnAttackRoll(
-        { id: weaponId, name: weaponName },
-        shotsFired,
-        attackRoll.total,
-        entryAt(currentSession.currentState.units, attackerId),
-        d6RollerFromDice(diceRoller),
-      ),
+    const jam = jamOnAttackRoll(
+      { id: weaponId, name: weaponName },
+      shotsFired,
+      attackRoll.total,
+      entryAt(currentSession.currentState.units, attackerId),
+      d6RollerFromDice(diceRoller),
     );
+    currentSession = recordWeaponJam(currentSession, attackerId, jam);
     currentSession = queueHeavyGaussRecoil(
       currentSession,
       attackerId,
@@ -370,11 +368,17 @@ function resolveDeclaration(
         weaponName,
         mode: weaponData.mode,
         attackRoll: attackRoll.total,
+        jam,
       },
       d6RollerFromDice(diceRoller),
     );
-    // A pulse module's laser still fires; an autocannon that blows up does not.
-    if (currentSession !== intact && weaponData.mode !== 'Pulse') hit = false;
+    // A pulse module's laser still fires; an autocannon that blows up does not,
+    // nor does a prototype Ultra lost as it jams.
+    if (
+      jamSpoilsShot(jam) ||
+      (currentSession !== intact && weaponData.mode !== 'Pulse')
+    )
+      hit = false;
     if (fedFrom) {
       const fed = currentSession;
       currentSession = ammoFeedFault(
@@ -464,7 +468,12 @@ function resolveDeclaration(
         weaponData: {
           ...weaponData,
           mode,
-          ...(nemesis.taken ? { modifiers: nemesis.taken.modifiers } : {}),
+          ...(nemesis.taken
+            ? {
+                modifiers: nemesis.taken.modifiers,
+                calledShotDirection: undefined,
+              }
+            : {}),
         },
         attackRollTotal: attackRoll.total,
         weaponToHitNumber,

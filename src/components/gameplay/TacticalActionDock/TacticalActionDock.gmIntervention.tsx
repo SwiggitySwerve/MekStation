@@ -13,6 +13,7 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 
 export interface IGmTacticalCommandPreviewRequest {
@@ -76,14 +77,11 @@ export function GmInterventionConfirmationPanel({
   }, [commandLabel]);
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
   const detailId = `gm-intervention-confirm-detail-${preview.interventionId}`;
-  const publicSummary =
-    preview.publicEffect?.summary ??
-    preview.reason ??
-    'No player-visible effect is available yet.';
   const manualTakeoverRequired =
     preview.status === 'requires-manual-takeover' ||
     preview.conflicts.some((conflict) => conflict.requiresManualTakeover);
-  const approveDisabled = preview.status !== 'ready' || !onApprove;
+  const ready = preview.status === 'ready';
+  const approveDisabled = !ready || !onApprove;
   const manualTakeoverDisabled = !manualTakeoverRequired || !onManualTakeover;
   const approvalIssueId = previewState.approvalIssue
     ? `${detailId}-approval-issue`
@@ -103,52 +101,54 @@ export function GmInterventionConfirmationPanel({
       data-gm-preview-status={preview.status}
     >
       <div className="mb-2 flex items-start justify-between gap-3">
-        <div>
-          <h3 id={titleId} className="text-text-theme-primary font-semibold">
-            {commandLabel}
-          </h3>
-          <p
-            id={detailId}
-            className="text-text-theme-secondary text-xs"
-            data-testid="gm-intervention-preview-status"
-          >
-            {preview.status}
-          </p>
-        </div>
-        <button
+        <h3 id={titleId} className="text-text-theme-primary font-semibold">
+          {commandLabel}
+        </h3>
+        <Button
+          variant="ghost"
           type="button"
-          className="text-text-theme-secondary hover:text-text-theme-primary focus:ring-border-theme min-h-8 rounded px-2 py-1 text-xs focus:ring-2 focus:outline-none pointer-coarse:min-h-11"
           onClick={onCancel}
           data-testid="gm-intervention-cancel"
           aria-label="Cancel GM intervention preview"
         >
           Cancel
-        </button>
+        </Button>
       </div>
 
       <div className="space-y-2">
         {children}
-        <section data-testid="gm-intervention-public-effect">
-          <h4 className="text-text-theme-secondary text-xs font-semibold uppercase">
-            Player Net Effect
-          </h4>
-          <p className="text-text-theme-primary">{publicSummary}</p>
-        </section>
+        {ready ? (
+          <section data-testid="gm-intervention-public-effect">
+            <h4 className="text-text-theme-secondary text-xs font-semibold">
+              What It Will Do
+            </h4>
+            <p id={detailId} className="text-text-theme-primary">
+              {preview.publicEffect?.summary ?? 'Players see no change.'}
+            </p>
+          </section>
+        ) : (
+          <div id={detailId}>
+            <Notice
+              tone="warning"
+              title="Why It Cannot"
+              className="!px-2 !py-1 !text-xs"
+              data-testid="gm-intervention-refusal"
+            >
+              {preview.reason ??
+                (manualTakeoverRequired
+                  ? 'This needs manual takeover.'
+                  : 'This cannot be approved.')}
+            </Notice>
+          </div>
+        )}
 
-        <section data-testid="gm-intervention-private-detail">
-          <h4 className="text-text-theme-secondary text-xs font-semibold uppercase">
-            GM Detail
-          </h4>
-          <PrivateMetadataRows privateMetadata={preview.privateMetadata} />
-        </section>
+        <PrivateDetail privateMetadata={preview.privateMetadata} />
 
-        <section data-testid="gm-intervention-conflicts">
-          <h4 className="text-text-theme-secondary text-xs font-semibold uppercase">
-            Conflicts
-          </h4>
-          {preview.conflicts.length === 0 ? (
-            <p className="text-text-theme-secondary">None</p>
-          ) : (
+        {preview.conflicts.length > 0 && (
+          <section data-testid="gm-intervention-conflicts">
+            <h4 className="text-text-theme-secondary text-xs font-semibold">
+              Conflicts
+            </h4>
             <ul className="list-disc pl-4">
               {preview.conflicts.map((conflict) => (
                 <li key={`${conflict.code}:${conflict.message}`}>
@@ -159,8 +159,8 @@ export function GmInterventionConfirmationPanel({
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
 
         {previewState.approvalIssue && (
           <div id={approvalIssueId}>
@@ -176,24 +176,23 @@ export function GmInterventionConfirmationPanel({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+        <Button
+          variant="primary"
           type="button"
-          className="bg-surface-deep text-text-theme-primary rounded px-3 py-2 font-medium disabled:opacity-50 pointer-coarse:min-h-11"
           onClick={onApprove}
           disabled={approveDisabled}
           data-testid="gm-intervention-approve"
         >
           Approve
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="border-border-theme text-text-theme-primary rounded border px-3 py-2 font-medium disabled:opacity-50 pointer-coarse:min-h-11"
           onClick={onManualTakeover}
           disabled={manualTakeoverDisabled}
           data-testid="gm-intervention-manual-takeover"
         >
           Manual Takeover
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -221,38 +220,35 @@ export function GmInterventionPlayerLog({
   );
 }
 
-function PrivateMetadataRows({
+/**
+ * What the preview holds for the GM alone, or nothing. The recorded reason is
+ * a stock sentence for each command, so it stays in the ledger.
+ */
+function PrivateDetail({
   privateMetadata,
 }: {
   readonly privateMetadata?: IGmPrivateMetadata;
-}): React.ReactElement {
-  if (!privateMetadata) {
-    return <p className="text-text-theme-secondary">Unavailable</p>;
-  }
-
-  const rows: Array<[string, string | undefined]> = [
-    ['Reason', privateMetadata.reason],
-    ['Default Outcome', privateMetadata.defaultOutcome],
-    ['Hidden Notes', privateMetadata.hiddenNotes],
-    ['Manual Takeover', privateMetadata.manualTakeoverNotes],
-  ];
-  const visibleRows = rows.filter(
-    (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && entry[1].length > 0,
-  );
-
-  if (visibleRows.length === 0) {
-    return <p className="text-text-theme-secondary">Unavailable</p>;
-  }
+}): React.ReactElement | null {
+  const rows = [
+    ['Default Outcome', privateMetadata?.defaultOutcome],
+    ['Hidden Notes', privateMetadata?.hiddenNotes],
+    ['Manual Takeover', privateMetadata?.manualTakeoverNotes],
+  ].filter((row) => row[1]);
+  if (rows.length === 0) return null;
 
   return (
-    <dl className="space-y-1">
-      {visibleRows.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-text-theme-secondary text-xs">{label}</dt>
-          <dd className="text-text-theme-primary">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <section data-testid="gm-intervention-private-detail">
+      <h4 className="text-text-theme-secondary text-xs font-semibold">
+        GM Detail
+      </h4>
+      <dl className="space-y-1">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-text-theme-secondary text-xs">{label}</dt>
+            <dd className="text-text-theme-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

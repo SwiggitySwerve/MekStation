@@ -19,7 +19,7 @@ import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { isInFlight } from './aerospace/flightState';
-import { clearableRotaryJams } from './autocannonJam';
+import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
 import {
@@ -168,7 +168,7 @@ function mayOrderInActivation(
     case 'clear-jam':
       return (
         phase === GamePhase.Movement &&
-        !unit.shutdown &&
+        mayWorkOnJam(unit) &&
         !unit.clearingJams &&
         clearableRotaryJams(unit).length > 0
       );

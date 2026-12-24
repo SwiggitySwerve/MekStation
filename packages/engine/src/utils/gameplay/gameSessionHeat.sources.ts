@@ -19,9 +19,11 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import { tracksHeat } from './damage/plasmaCannon';
 import { externalHeatTaken } from './damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
+import { fireCrossingHeat } from './fireCrossing';
 import { flawedCoolingHeat } from './flawedCooling';
 import {
   createHeatDissipatedEvent,
@@ -228,11 +230,17 @@ function collectHeatSourceTotals(
   context: HeatPhaseUnitContext,
 ): HeatSourceTotals {
   const unitPosition = context.unitState.position;
-  const heatFromEnvironment = Math.max(
-    0,
-    context.options?.getEnvironmentHeatEffect?.(context.unitId, unitPosition) ??
-      0,
-  );
+  // Nothing on the ground reaches an aircraft in the air
+  // (HeatResolver.java:253-258).
+  const heatFromEnvironment = isRepresentedAerospaceAirborne(context.unitState)
+    ? 0
+    : Math.max(
+        0,
+        context.options?.getEnvironmentHeatEffect?.(
+          context.unitId,
+          unitPosition,
+        ) ?? 0,
+      );
 
   return {
     heatFromMovement:
@@ -243,7 +251,11 @@ function collectHeatSourceTotals(
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
     heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
-    heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
+    heatFromOutside: externalHeatTaken(
+      context.unitState,
+      heatFromEnvironment,
+      fireCrossingHeat(turnEvents, context.unitId, context.options?.board),
+    ),
   };
 }
 
@@ -346,7 +358,8 @@ function calculateHeatDissipation(
         (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
     );
   const waterDepth =
-    context.options?.getWaterDepth !== undefined
+    context.options?.getWaterDepth !== undefined &&
+    !isRepresentedAerospaceAirborne(context.unitState)
       ? context.options.getWaterDepth(
           context.unitId,
           context.unitState.position,
