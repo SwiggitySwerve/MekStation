@@ -50,7 +50,6 @@
     "packages/engine/src/types/contracts/generated/**",
     "packages/engine/src/utils/logger.ts",
     "e2e/**",
-    "packages/server/src/services/conversion/ParityReportWriter.ts",
     "next-env.d.ts"
   ],
   "rules": {
