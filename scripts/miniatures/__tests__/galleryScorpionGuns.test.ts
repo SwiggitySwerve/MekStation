@@ -111,6 +111,36 @@ const measured = () => (cached ??= measure());
 
 for (const level of LEVELS) {
   itWithModels(
+    'aims the first four guns of each Scorpion section within five degrees of straight ahead on ' +
+      level,
+    async () => {
+      const { options } = (await measured())[level];
+      const angled = new Map<string, number>();
+      for (const [location, count] of sections) {
+        const first = Math.min(4, count);
+        const loads = [Array(first).fill(laser), Array(first).fill('SRM 4')];
+        if (count > first) loads.push(Array(count).fill(laser));
+        for (const names of loads) {
+          const loadout = row(location, names);
+          const { placements } = assembleCustomMount(
+            { ...options, loadout },
+            (seat, styles, at, sizing) => {
+              const [x, y] = seat.anchor.rest.forward;
+              const yaw = (Math.atan2(x, y) * 180) / Math.PI;
+              if (styles.length && Math.abs(yaw) > 5 + 1e-9)
+                angled.set(seat.id, yaw);
+              return seatHardware(seat, styles, at, sizing);
+            },
+          );
+          expect(placements).toHaveLength(loadout.length);
+        }
+      }
+      expect([...angled]).toEqual([]);
+    },
+    240_000,
+  );
+
+  itWithModels(
     'seats every stock Scorpion gun, including the second Light PPC and MML 3 on ' +
       level,
     async () => {
@@ -180,24 +210,23 @@ for (const level of LEVELS) {
           if (seat.location === L.HEAD)
             expect(part.box.max.z).toBeLessThan(eyes.box.min.z);
           const leg = legs.find((l) => l.location === seat.location);
-          if (leg) {
-            // A gun touching the foot or the opposite knee can pass a whole-body contact check.
-            const onSection = contacts.some(({ x, y, z }) => {
-              const p = [x, y, z] as const;
-              const touches = (section: typeof leg.thigh) =>
-                cuts.some(
-                  (c) =>
-                    c.section === section &&
-                    (!c.bounds || inBounds(x, y, z, c.bounds)) &&
-                    reachesCut({ lo: p, hi: p }, c.plane),
-                );
-              // The thigh cut includes the whole leg, and the shin cut includes the foot.
-              return (
-                [leg.foot, leg.shin, leg.thigh].find(touches) === seat.section
+          const onSection = contacts.some(({ x, y, z }) => {
+            const p = [x, y, z] as const;
+            const touches = (section: (typeof legs)[number]['thigh']) =>
+              cuts.some(
+                (c) =>
+                  c.section === section &&
+                  (!c.bounds || inBounds(x, y, z, c.bounds)) &&
+                  reachesCut({ lo: p, hi: p }, c.plane),
               );
-            });
-            expect([seat.id, onSection]).toEqual([seat.id, true]);
-          }
+            // A torso gun resting only on the raised leg floats after hip loss.
+            if (!leg) return !legs.some((l) => touches(l.thigh));
+            // The thigh cut includes the whole leg, and the shin cut includes the foot.
+            return (
+              [leg.foot, leg.shin, leg.thigh].find(touches) === seat.section
+            );
+          });
+          expect([seat.id, onSection]).toEqual([seat.id, true]);
           return hardware;
         },
       );
@@ -227,6 +256,8 @@ for (const level of LEVELS) {
             : row(location, Array(Math.min(count, 4)).fill(name)),
         ),
       );
+      for (const name of ['SRM 6', 'LRM 10'])
+        banks.push(legs.flatMap(({ location }) => row(location, [name])));
       for (const loadout of banks) {
         expect(verifier.checkLoadout(loadout)).toEqual([]);
         assembleCustomMount(
@@ -235,7 +266,7 @@ for (const level of LEVELS) {
             const hardware = seatHardware(seat, styles, at, sizing);
             // The retained bay has its own wells. For a box rack, sample near
             // all four corners as well as the verifier's central cross.
-            if (!seat.podFace) {
+            if (styles.length && !seat.podFace) {
               const frame = hardware.slotFrames?.[0] ?? {
                 ...seat.anchor.rest,
                 scale: 1,
@@ -267,7 +298,7 @@ for (const level of LEVELS) {
           level,
           tonnage: options.tonnage,
         }),
-      ).toEqual([[], []]);
+      ).toEqual(banks.map(() => []));
     },
     240_000,
   );

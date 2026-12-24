@@ -180,33 +180,6 @@
       }
     },
     {
-      "id": "lt-02-flank",
-      "section": "left-torso",
-      "location": "Left Torso",
-      "facing": "front",
-      "group": "lower",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "lt-02-flank",
-        "rest": {
-          "origin": [-10.38, 2.7, 11.97],
-          "forward": [-0.6156614753256582, 0.788010753606722, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 5.11,
-        "height": 4.31,
-        "length": 9.04
-      },
-      "existing": false,
-      "saddle": {
-        "center": [-1.175, -0.47, 0],
-        "size": [2.35, 1.38, 3.72]
-      }
-    },
-    {
       "id": "lt-03-keel",
       "section": "left-torso",
       "location": "Left Torso",
@@ -261,6 +234,33 @@
       }
     },
     {
+      "id": "lt-05-deck",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-05-deck",
+        "rest": {
+          "origin": [-5.08, -4.54, 14.83],
+          "forward": [0, 0.8090169943749475, 0.5877852522924731],
+          "up": [-1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 5.11,
+        "height": 4.31,
+        "length": 9.04
+      },
+      "existing": false,
+      "saddle": {
+        "center": [1.185, -0.55, 0],
+        "size": [2.37, 1.54, 3.75]
+      }
+    },
+    {
       "id": "lt-front",
       "section": "left-torso",
       "location": "Left Torso",
@@ -299,10 +299,8 @@
         "seatId": "lt-small-arch",
         "rest": {
           "origin": [-8.64, -1.85, 13.68],
-          "forward": [
-            -0.6129760656099692, 0.657336352754168, 0.4383711467890774
-          ],
-          "up": [-0.7313537016191706, -0.6819983600624985, 0],
+          "forward": [0, 0.788010753606722, 0.6156614753256582],
+          "up": [-1, 0, 0],
           "scale": 1
         }
       },
@@ -404,9 +402,9 @@
         "kind": "seat",
         "seatId": "lt-small-rail-aft",
         "rest": {
-          "origin": [-10.38, -4.54, 11.97],
-          "forward": [-0.6156614753256582, 0.788010753606722, 0],
-          "up": [0, 0, 1],
+          "origin": [-4.28, 10.77, 13.61],
+          "forward": [0, 1, 0],
+          "up": [-1, 0, 0],
           "scale": 1
         }
       },
@@ -417,7 +415,7 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.72, -0.47, 0],
+        "center": [0.72, -0.47, 0],
         "size": [1.44, 1.38, 2.32]
       }
     },
@@ -431,11 +429,9 @@
         "kind": "seat",
         "seatId": "lt-small-rail-front",
         "rest": {
-          "origin": [-9.79, 3.62, 8.97],
-          "forward": [
-            -0.6984011233337103, 0.6984011233337104, -0.15643446504023087
-          ],
-          "up": [-0.11061587104123714, 0.11061587104123716, 0.9876883405951378],
+          "origin": [-4.48, 9.18, 9.12],
+          "forward": [0, 0.9975640502598242, -0.0697564737441253],
+          "up": [1, 0, 0],
           "scale": 1
         }
       },
@@ -446,8 +442,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.72, -0.47, 0],
-        "size": [1.44, 0.86, 1.91]
+        "center": [0.72, -0.47, 0],
+        "size": [1.44, 1.38, 2.32]
       }
     },
     {
@@ -460,11 +456,9 @@
         "kind": "seat",
         "seatId": "lt-small-rail-low",
         "rest": {
-          "origin": [-9.94, -4.54, 9.28],
-          "forward": [
-            -0.6080816609327537, 0.7783090336009473, -0.15643446504023087
-          ],
-          "up": [-0.09631067353844863, 0.12327204068641674, 0.9876883405951378],
+          "origin": [-8.02, -5.77, 7.86],
+          "forward": [0, 0.9063077870366499, -0.42261826174069944],
+          "up": [1, 0, 0],
           "scale": 1
         }
       },
@@ -475,8 +469,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [-0.72, -0.47, 0],
-        "size": [1.44, 1.38, 2.32]
+        "center": [0.715, -0.29, 0],
+        "size": [1.43, 0.99, 2.26]
       }
     },
     {
@@ -489,9 +483,11 @@
         "kind": "seat",
         "seatId": "lt-small-roof",
         "rest": {
-          "origin": [-5.08, -2.66, 14.65],
-          "forward": [0, 0.8090169943749475, 0.5877852522924731],
-          "up": [-1, 0, 0],
+          "origin": [-7.99, 3.28, 13.45],
+          "forward": [
+            0.07051047704022653, 0.8059384404624422, 0.5877852522924731
+          ],
+          "up": [-0.9961946980917455, 0.08715574274765812, 0],
           "scale": 1
         }
       },
@@ -517,8 +513,10 @@
         "seatId": "rll-front",
         "rest": {
           "origin": [-15.64000004529953, -18.92, 4.8],
-          "forward": [0.18223552549214747, 0.9832549075639546, 0],
-          "up": [0, 0, 1],
+          "forward": [
+            0.08694343573875718, 0.9937680178757644, -0.0697564737441253
+          ],
+          "up": [0.006079677280626756, 0.06949102930147368, 0.9975640502598242],
           "scale": 0.20515511307535292
         }
       },
@@ -542,8 +540,8 @@
         "kind": "seat",
         "seatId": "rll-knee",
         "rest": {
-          "origin": [-16.55, -15.59, 11.15],
-          "forward": [-0.224951054343865, 0.9743700647852352, 0],
+          "origin": [-18.9, -15.76, 11.15],
+          "forward": [-0.08715574274765817, 0.9961946980917455, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
@@ -553,7 +551,11 @@
         "height": 3.5,
         "length": 6.72
       },
-      "existing": false
+      "existing": false,
+      "saddle": {
+        "center": [-1.01, -0.4, 0],
+        "size": [2.02, 1.23, 3.36]
+      }
     },
     {
       "id": "rrl-front",
@@ -565,8 +567,8 @@
         "kind": "seat",
         "seatId": "rrl-front",
         "rest": {
-          "origin": [23.419481933116913, -16.57, 6.13],
-          "forward": [0.374606593415912, 0.9271838545667874, 0],
+          "origin": [23.419481933116913, -16.73, 6.13],
+          "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 0.20515511307535292
         }
@@ -577,8 +579,8 @@
         "why": "Follow the outer shin face and bridge the step on the inner side of the joint."
       },
       "saddle": {
-        "center": [-4.752502, -1.75477, 0],
-        "size": [9.505003, 5.361797, 15.890416]
+        "center": [-5.093707, -1.559795, 0],
+        "size": [10.187414, 5.361797, 16.426595]
       }
     },
     {
@@ -629,20 +631,18 @@
       "existing": false
     },
     {
-      "id": "rt-04-wing",
+      "id": "rt-04-keel",
       "section": "right-torso",
       "location": "Right Torso",
       "facing": "front",
       "group": "lower",
       "anchor": {
         "kind": "seat",
-        "seatId": "rt-04-wing",
+        "seatId": "rt-04-keel",
         "rest": {
-          "origin": [8.48, 0.85, 13.21],
-          "forward": [
-            0.13119698164152901, 0.8283451415599976, 0.5446390350150271
-          ],
-          "up": [-0.9876883405951378, 0.15643446504023084, 0],
+          "origin": [3.2, 2.25, 7.57],
+          "forward": [0, 0.9702957262759965, -0.24192189559966773],
+          "up": [1, 0, 0],
           "scale": 1
         }
       },
@@ -653,8 +653,8 @@
       },
       "existing": false,
       "saddle": {
-        "center": [1.14, -0.55, 0],
-        "size": [2.28, 1.54, 3.75]
+        "center": [1.1, -0.29, 0],
+        "size": [2.2, 0.99, 3.72]
       }
     },
     {
@@ -708,17 +708,17 @@
       "existing": false
     },
     {
-      "id": "rt-small-keel",
+      "id": "rt-small-low",
       "section": "right-torso",
       "location": "Right Torso",
       "facing": "front",
       "group": "lower",
       "anchor": {
         "kind": "seat",
-        "seatId": "rt-small-keel",
+        "seatId": "rt-small-low",
         "rest": {
-          "origin": [3.2, 1.7, 7.62],
-          "forward": [0, 0.9975640502598242, -0.0697564737441253],
+          "origin": [4.85, -5.77, 7.86],
+          "forward": [0, 0.9063077870366499, -0.42261826174069944],
           "up": [1, 0, 0],
           "scale": 1
         }
@@ -732,33 +732,6 @@
       "saddle": {
         "center": [0.715, -0.29, 0],
         "size": [1.43, 0.99, 2.26]
-      }
-    },
-    {
-      "id": "rt-small-low",
-      "section": "right-torso",
-      "location": "Right Torso",
-      "facing": "front",
-      "group": "lower",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "rt-small-low",
-        "rest": {
-          "origin": [9.73, 3.55, 9.18],
-          "forward": [0.6946583704589973, 0.7193398003386512, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 2.94,
-        "height": 2.4,
-        "length": 5.65
-      },
-      "existing": false,
-      "saddle": {
-        "center": [0.72, -0.47, 0],
-        "size": [1.44, 1.38, 2.32]
       }
     },
     {
@@ -798,9 +771,9 @@
         "kind": "seat",
         "seatId": "rt-small-rail-aft",
         "rest": {
-          "origin": [10.38, -4.54, 11.97],
-          "forward": [0.6156614753256582, 0.788010753606722, 0],
-          "up": [0, 0, 1],
+          "origin": [8.47, -5.1, 13.76],
+          "forward": [0, 0.7431448254773942, 0.6691306063588582],
+          "up": [-1, 0, 0],
           "scale": 1
         }
       },
@@ -825,38 +798,9 @@
         "kind": "seat",
         "seatId": "rt-small-rail-front",
         "rest": {
-          "origin": [10.45, 3.62, 11.78],
-          "forward": [0.7071067811865475, 0.7071067811865476, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 2.94,
-        "height": 2.4,
-        "length": 5.65
-      },
-      "existing": false,
-      "saddle": {
-        "center": [0.72, -0.47, 0],
-        "size": [1.44, 0.86, 1.91]
-      }
-    },
-    {
-      "id": "rt-small-rail-low",
-      "section": "right-torso",
-      "location": "Right Torso",
-      "facing": "front",
-      "group": "lower",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "rt-small-rail-low",
-        "rest": {
-          "origin": [9.94, -4.54, 9.28],
-          "forward": [
-            0.6080816609327537, 0.7783090336009473, -0.15643446504023087
-          ],
-          "up": [0.09631067353844863, 0.12327204068641674, 0.9876883405951378],
+          "origin": [4.48, 9.18, 9.12],
+          "forward": [0, 0.9975640502598242, -0.0697564737441253],
+          "up": [1, 0, 0],
           "scale": 1
         }
       },
@@ -869,6 +813,60 @@
       "saddle": {
         "center": [0.72, -0.47, 0],
         "size": [1.44, 1.38, 2.32]
+      }
+    },
+    {
+      "id": "rt-small-rail-low",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-small-rail-low",
+        "rest": {
+          "origin": [8.02, -5.77, 7.86],
+          "forward": [0, 0.9063077870366499, -0.42261826174069944],
+          "up": [1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 2.94,
+        "height": 2.4,
+        "length": 5.65
+      },
+      "existing": false,
+      "saddle": {
+        "center": [0.715, -0.29, 0],
+        "size": [1.43, 0.99, 2.26]
+      }
+    },
+    {
+      "id": "rt-small-wing",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-small-wing",
+        "rest": {
+          "origin": [8.48, 0.85, 13.21],
+          "forward": [0, 0.838670567945424, 0.5446390350150271],
+          "up": [-1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 2.94,
+        "height": 2.4,
+        "length": 5.65
+      },
+      "existing": false,
+      "saddle": {
+        "center": [0.715, -0.35, 0],
+        "size": [1.43, 1.1, 2.3]
       }
     }
   ]
