@@ -2821,6 +2821,7 @@
   "scripts/miniatures/__tests__/galleryBaySideRails.test.ts",
   "scripts/miniatures/__tests__/galleryBeltBores.test.ts",
   "scripts/miniatures/__tests__/galleryBeltGuns.test.ts",
+  "scripts/miniatures/__tests__/galleryBlackjack.test.ts",
   "scripts/miniatures/__tests__/galleryBladeArm.test.ts",
   "scripts/miniatures/__tests__/galleryBlankShoulders.test.ts",
   "scripts/miniatures/__tests__/galleryBoardSocketRelief.test.ts",
