@@ -252,7 +252,10 @@ export async function checkSettledDesk(
   expect(after.transactions.slice(0, before.transactions.length)).toEqual(
     before.transactions,
   );
-  const added = after.transactions.slice(before.transactions.length);
+  const added = after.transactions.slice(before.transactions.length) as {
+    readonly id: string;
+    readonly amount: number;
+  }[];
   const share = `tx-salvage-exchange-${matchId}`;
   expect(added.filter(({ id }) => id !== share)).toHaveLength(1);
   expect(added.filter(({ id }) => id === share).length).toBeLessThanOrEqual(1);
