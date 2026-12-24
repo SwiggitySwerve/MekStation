@@ -19,6 +19,7 @@ import {
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
 import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
+import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -105,12 +106,9 @@ function MvpSection({
 function UnitSummaryTable({
   report,
   mvpIds,
-  showXp,
 }: {
   readonly report: IPostBattleReport;
   readonly mvpIds: ReadonlySet<string>;
-  /** False for a Quick Game, which never awards campaign XP. */
-  readonly showXp: boolean;
 }): React.ReactElement {
   const columns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,
@@ -127,21 +125,6 @@ function UnitSummaryTable({
       numeric: true,
     },
   ];
-  if (showXp) {
-    columns.push({
-      key: 'xp',
-      header: 'XP',
-      cell: (unit) => (
-        <span
-          className="text-text-theme-secondary text-xs italic"
-          data-testid={`match-report-xp-${unit.unitId}`}
-        >
-          pending campaign integration
-        </span>
-      ),
-      numeric: true,
-    });
-  }
 
   return (
     <div
@@ -287,6 +270,8 @@ export default function MatchReportPage(): React.ReactElement {
     return new Set([state.report.mvpUnitId]);
   }, [state.report?.mvpUnitId]);
 
+  const report = useNamedReport(state.report);
+
   if (state.status === 'loading') {
     return (
       <LoadingState
@@ -297,11 +282,9 @@ export default function MatchReportPage(): React.ReactElement {
     );
   }
 
-  if (state.status === 'error' || !state.report) {
+  if (state.status === 'error' || !report) {
     return <MatchReportError message={state.errorMessage} />;
   }
-
-  const report = state.report;
 
   return (
     <>
@@ -315,11 +298,7 @@ export default function MatchReportPage(): React.ReactElement {
         <div className="mx-auto max-w-5xl">
           <MatchReportHeader report={report} />
           <MvpSection report={report} isQuickGame={isActiveQuickGameMatch} />
-          <UnitSummaryTable
-            report={report}
-            mvpIds={mvpIds}
-            showXp={!isActiveQuickGameMatch}
-          />
+          <UnitSummaryTable report={report} mvpIds={mvpIds} />
           <BattleLosses report={report} className="mt-6" />
           <EventLogSection
             report={report}

@@ -294,7 +294,7 @@ describe('match report result links', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('names the MVP unit and omits the pending XP column for the active quick match', async () => {
+  it('names the MVP unit and omits the XP column for the active quick match', async () => {
     mockReportFetch('match-q1');
     setActiveQuickGameMatch('match-q1');
 
@@ -311,15 +311,9 @@ describe('match report result links', () => {
     expect(
       screen.queryByRole('columnheader', { name: 'XP' }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('match-report-xp-unit-p'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText('pending campaign integration'),
-    ).not.toBeInTheDocument();
   });
 
-  it('names the MVP by its unit and keeps the pending XP column for an unrelated match', async () => {
+  it('names the MVP by its unit and has no XP column for a match without XP on record', async () => {
     mockReportFetch('match-q1');
     setActiveQuickGameMatch('match-other');
 
@@ -331,11 +325,8 @@ describe('match report result links', () => {
       'Unknown Pilot',
     );
     expect(
-      screen.getByRole('columnheader', { name: 'XP' }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('match-report-xp-unit-p')).toHaveTextContent(
-      'pending campaign integration',
-    );
+      screen.queryByRole('columnheader', { name: 'XP' }),
+    ).not.toBeInTheDocument();
   });
 
   it('encodes the route id in the replay link', async () => {
