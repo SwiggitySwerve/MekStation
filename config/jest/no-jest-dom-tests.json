@@ -2871,6 +2871,7 @@
   "scripts/miniatures/__tests__/galleryCutsCrown.test.ts",
   "scripts/miniatures/__tests__/galleryCutsHead.test.ts",
   "scripts/miniatures/__tests__/galleryCutsHip.test.ts",
+  "scripts/miniatures/__tests__/galleryCyclopsGuns.test.ts",
   "scripts/miniatures/__tests__/galleryDeepRacks.test.ts",
   "scripts/miniatures/__tests__/galleryDervishGuns.test.ts",
   "scripts/miniatures/__tests__/galleryDervishHipArmour.test.ts",

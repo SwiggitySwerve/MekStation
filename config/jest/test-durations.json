@@ -155,6 +155,7 @@
   "scripts/miniatures/__tests__/galleryCutsHead.test.ts": 1120,
   "scripts/miniatures/__tests__/galleryCutsHip.test.ts": 1360,
   "scripts/miniatures/__tests__/galleryCyclopsCuts.test.ts": 2100,
+  "scripts/miniatures/__tests__/galleryCyclopsGuns.test.ts": 23820,
   "scripts/miniatures/__tests__/galleryDeepRacks.test.ts": 1080,
   "scripts/miniatures/__tests__/galleryDervishGuns.test.ts": 13000,
   "scripts/miniatures/__tests__/galleryDiagonalBank.test.ts": 1190,

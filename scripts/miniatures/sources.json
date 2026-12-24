@@ -10492,5 +10492,50 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "cyclops-cp-10-z",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:7352896",
+      "title": "Battletech Cyclops",
+      "author": "JamesJuniper",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Based on line art by the artist’s description. Adapted for MekStation from the artist’s print: layered armour plating, joints, toes, vents, a framed canopy and a waist ring added; chest pods rebuilt with seated racks; sculpted weapons rebuilt as separate hot-swap parts."
+    },
+    "treatment": {
+      "waist": 60,
+      "forward": "+y",
+      "arms": [21, 50],
+      "cockpit": [0, 14.647, 87.9, 5, -4.4],
+      "panels": [
+        ["eye", 0, 3.75, 11.647, 13.147, 85.7, 90.1],
+        ["eye", 0, 3.05, 11.647, 13.147, 84.85, 90.95],
+        ["eye", 0, 2, 11.647, 13.147, 84.15, 91.65],
+        ["frame", 0, 5.4, 8.597, 13.647, 82.3, 93.45],
+        ["armor", 6, 22, -14.353, 22.647, 29.3, 31.4],
+        ["frame", 0, 7, -4.153, 9.647, 80.95, 82],
+        ["armor", 19, 19.3, -15.353, 16.647, 60.9, 80.6],
+        ["frame", 8.25, 8.9, -9.853, 12.147, 62, 80.6],
+        ["frame", 21.9, 23.6, -3.553, 1.547, 73.6, 78.8],
+        ["frame", 7.9, 9.05, -0.953, 7.947, 46, 55.2],
+        ["frame", 9.9, 10.5, 0.847, 5.947, 48, 53.2],
+        ["armor", 8.8, 20, -5.353, 9.847, 56, 60.2],
+        ["frame", 19.3, 20.8, -7.353, 5.647, 70.3, 82],
+        ["frame", 11.5, 15.7, -21.703, -20.603, 74.5, 83.5],
+        ["frame", 9, 18.2, -22.953, -13.353, 84.5, 93],
+        ["frame", 9, 19.6, -25.353, 24.647, 5, 9.4]
+      ],
+      "pivot": [0, -0.647]
+    },
+    "models": [
+      {
+        "id": "cyclops-lineart",
+        "name": "Line art",
+        "original": "Cyclops-CP-10-Z.stl",
+        "sha256": "54ec138ab4f45aebf16c4638777ca2e7c6da06509c67a1d08122efa94d009b20",
+        "designId": "cyclops-cp-10-z"
+      }
+    ],
+    "default": "cyclops-lineart"
   }
 ]
