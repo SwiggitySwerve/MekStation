@@ -6,6 +6,7 @@ import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { mayOfferContractBattle } from '@/lib/campaign/scenario/scenarioConditions';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
   logTravelCommitSucceeded,
@@ -109,7 +110,8 @@ function advanceDayAction(
  * advances through the host first (advanceCoopDayThroughHost). Any other
  * campaign runs the day locally and saves it; a co-op host whose socket is
  * not up then warns that guests may need to refetch once the save committed.
- * Finding parts by the planet the company is on needs the star map first.
+ * Finding parts by the planet the company is on needs the star map first, and
+ * so does a contract battle, for its gravity.
  */
 function advanceOneDay(
   set: CampaignSet,
@@ -128,7 +130,10 @@ function advanceOneDay(
     });
     return null;
   }
-  if (campaign.options.planetAffectsParts && !isStarMapLoaded()) {
+  if (
+    (campaign.options.planetAffectsParts || mayOfferContractBattle(campaign)) &&
+    !isStarMapLoaded()
+  ) {
     return withStarMap(null, () => advanceOneDay(set, get, loadVault, advance));
   }
   const vaultLoad = loadVault(campaign, get().pendingBattleOutcomes);

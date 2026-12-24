@@ -5,6 +5,8 @@
 import { toast } from '@/components/shared/Toast';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { MissionStatus } from '@/types/campaign/enums';
+import { createContract } from '@/types/campaign/Mission';
 
 import { createCampaignStore } from '../useCampaignStore';
 
@@ -48,6 +50,29 @@ it('leaves the company where it is when the map cannot be fetched', async () => 
       message: expect.stringContaining('could not be loaded'),
     }),
   );
+  isOffline = false;
+});
+
+it('does not play a day that may offer a contract battle without the map', async () => {
+  isOffline = true;
+  const store = storeWith(false);
+  const campaign = store.getState().campaign!;
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Tamar Raid',
+    employerId: 'steiner',
+    targetId: 'kurita',
+    systemId: 'Tamar',
+    status: MissionStatus.ACTIVE,
+  });
+  store.setState({
+    campaign: {
+      ...campaign,
+      missions: new Map([[contract.id, contract]]),
+      options: { ...campaign.options, useAtBScenarios: true },
+    } as never,
+  });
+  expect(await store.getState().advanceDay()).toBeNull();
   isOffline = false;
 });
 
