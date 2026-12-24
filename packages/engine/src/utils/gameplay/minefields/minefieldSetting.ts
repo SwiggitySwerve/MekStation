@@ -9,7 +9,7 @@ import type { IHexGrid, IRepresentedMinefieldState } from '@/types/gameplay';
 import {
   OPPONENT_DEPLOY_ROW,
   PLAYER_DEPLOY_ROW,
-} from '@/utils/gameplay/deployPlacement';
+} from '@/utils/gameplay/deployRows';
 
 import { randomMinefields } from './randomMinefields';
 
