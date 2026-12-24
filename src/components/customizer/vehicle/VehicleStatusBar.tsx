@@ -524,7 +524,7 @@ function VehicleReadouts({
         aria-expanded={checksPanel.open}
         aria-controls={checksPanel.open ? checksPanel.panelProps.id : undefined}
         onClick={checksPanel.toggle}
-        className="hover:bg-surface-hover focus-visible:outline-accent-theme min-h-11 rounded !p-0 focus-visible:outline-2"
+        className="hover:bg-surface-raised focus-visible:outline-accent min-h-11 rounded !p-0 focus-visible:outline-2"
       >
         {preview && (
           <span className="text-text-theme-primary flex min-h-11 w-full items-center justify-between gap-2 px-3 text-sm sm:hidden">
@@ -576,7 +576,7 @@ function VehicleReadouts({
       <button
         type="button"
         onClick={() => setBvDialogOpen(true)}
-        className="hover:bg-surface-hover focus:ring-accent-theme min-h-11 rounded !p-0 transition focus:ring-2 focus:outline-none"
+        className="hover:bg-surface-raised focus:ring-accent min-h-11 rounded !p-0 transition focus:ring-2 focus:outline-none"
         aria-label="Show Battle Value breakdown"
         data-testid="vehicle-bv-status-item"
       >

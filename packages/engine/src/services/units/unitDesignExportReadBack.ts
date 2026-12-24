@@ -295,7 +295,10 @@ export function settingCaveats(saved: object, readBack: object): string[] {
     : [`Saved settings that read back differently: ${listed(changed)}.`];
 }
 
-/** Lines that differ between two writes, by longest common subsequence. */
+/**
+ * Lines that differ between two writes, by longest common subsequence. A line
+ * lost in one place and gained in another has moved.
+ */
 function lineChanges(first: string, second: string): string[] {
   const a = first.split('\n');
   const b = second.split('\n');
@@ -308,7 +311,8 @@ function lineChanges(first: string, second: string): string[] {
         a[i] === b[j]
           ? common[i + 1][j + 1] + 1
           : Math.max(common[i + 1][j], common[i][j + 1]);
-  const changes: string[] = [];
+  const lost: string[] = [];
+  const gained: string[] = [];
   let i = 0;
   let j = 0;
   while (i < a.length || j < b.length) {
@@ -319,14 +323,20 @@ function lineChanges(first: string, second: string): string[] {
       j < b.length &&
       (i === a.length || common[i][j + 1] >= common[i + 1][j])
     ) {
-      if (b[j].trim()) changes.push(`gains "${b[j].trim()}"`);
+      if (b[j].trim()) gained.push(b[j].trim());
       j++;
     } else {
-      if (a[i].trim()) changes.push(`loses "${a[i].trim()}"`);
+      if (a[i].trim()) lost.push(a[i].trim());
       i++;
     }
   }
-  return changes;
+  const changes = lost.map((line) => {
+    const at = gained.indexOf(line);
+    if (at < 0) return `loses "${line}"`;
+    gained.splice(at, 1);
+    return `moves "${line}"`;
+  });
+  return [...changes, ...gained.map((line) => `gains "${line}"`)];
 }
 
 export function rewriteCaveats(content: string, rewritten: IWritten): string[] {

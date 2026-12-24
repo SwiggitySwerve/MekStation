@@ -27,6 +27,8 @@ export interface ILegAttackFacts {
   readonly activeTroopers: number;
   readonly vibroClaws: number;
   readonly myomerBooster: boolean;
+  /** Too heavy, or without the hands for it. */
+  readonly cannotClimb?: boolean;
   /** Rounds are left for a launcher on the body. */
   readonly burdened: boolean;
   /** The squad jumped this turn, and only its booster lets it jump. */
@@ -50,6 +52,7 @@ export function legAttackFacts(
     activeTroopers: getSurvivingTroopers(squad),
     vibroClaws: squad.vibroClawCount,
     myomerBooster: squad.hasMyomerBooster === true,
+    cannotClimb: squad.cannotClimbLegs,
     burdened:
       squad.hasBodyLauncher === true &&
       Object.values(attacker.ammoState ?? {}).some(
@@ -85,6 +88,12 @@ export function canLegAttack(
   const facts = input.legAttack;
   if (!facts || facts.activeTroopers === 0) {
     return blocked('Only battle armor can attack legs', 'AttackerNotSquad');
+  }
+  if (facts.cannotClimb) {
+    return blocked(
+      'The suits are too heavy, or lack the hands, to attack legs',
+      'SquadCannotClimb',
+    );
   }
   if (!knownMekUnitType(input.targetUnitType)) {
     return blocked("Leg attacks require a 'Mech target", 'TargetNotMek');

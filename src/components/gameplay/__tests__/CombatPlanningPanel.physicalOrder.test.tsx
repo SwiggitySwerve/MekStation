@@ -47,11 +47,14 @@ function unitState(
   };
 }
 
-function seed(enemyPosition: {
-  q: number;
-  r: number;
-}): ISelectedUnitProjection {
-  const attackerState = unitState('attacker', GameSide.Player, { q: 0, r: 0 });
+function seed(
+  enemyPosition: { q: number; r: number },
+  combatState?: IUnitGameState['combatState'],
+): ISelectedUnitProjection {
+  const attackerState = {
+    ...unitState('attacker', GameSide.Player, { q: 0, r: 0 }),
+    combatState,
+  };
   const unit = {
     id: 'attacker',
     name: 'Attacker',
@@ -129,6 +132,19 @@ describe('PhysicalAttackPlanningSection layout', () => {
     expect(
       screen.getByTestId('physical-attack-phase-announcement'),
     ).toHaveTextContent('no eligible targets in adjacent hexes');
+  });
+
+  it("tells a squad that a leg attack needs the 'Mech's own hex", () => {
+    const squad = {
+      kind: 'squad',
+      state: { unitId: 'attacker', squadSize: 1, troopers: [] },
+    } as unknown as IUnitGameState['combatState'];
+    renderSection(seed({ q: 1, r: 0 }, squad));
+
+    expect(screen.getByText(/in this squad's own hex/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Pick an adjacent enemy/),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the pick-a-target direction and target list ahead of the locked weapons when an enemy is adjacent', () => {

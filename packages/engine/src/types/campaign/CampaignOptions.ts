@@ -102,6 +102,8 @@ export interface ICampaignOptions {
 
   readonly limitByYear: boolean;
   readonly allowClanEquipment: boolean;
+  /** Read `techLevel`, `limitByYear` and `allowClanEquipment` through `withPartLimits`. */
+  readonly partLimitsCount?: boolean;
   readonly useRandomEvents: boolean;
   readonly usePrisonerEvents?: boolean;
   readonly useLifeEvents?: boolean;

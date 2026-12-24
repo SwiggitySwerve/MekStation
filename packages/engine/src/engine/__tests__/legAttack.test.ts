@@ -1,12 +1,21 @@
 /** Battle armor attacks the legs of a 'Mech in its own hex. */
 import type { IGameEvent } from '@/types/gameplay';
 
+import { buildMovementGrid } from '@/lib/battle-session/planning/movementRange';
 import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
 import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { SeededRandom } from '@/simulation/core';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 import {
   calculatePhysicalDamage,
   calculatePhysicalToHit,
@@ -18,10 +27,19 @@ import {
   type ILegAttackFacts,
 } from '@/utils/gameplay/physicalAttacks/legAttack';
 
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { prefersLegAttack } from '../aiLegAttack';
+import { createMinimalGrid } from '../GameEngine.helpers';
+import { InteractiveSession } from '../InteractiveSession';
+import {
+  adapted,
+  catalogBattle,
+  pilot,
+  type ICatalogBattle,
+} from './catalogBattle';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
-const BOOSTED = 'battlearmor/Buraq Fast Battle Armor (Sqd4)';
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const BOOSTED = 'battlearmor/Sylph Battle Armor XR(Sqd4)';
 
 const facts: ILegAttackFacts = {
   squadSize: 5,
@@ -72,6 +90,7 @@ it.each<[string, Partial<ILegAttackFacts>, Partial<IPhysicalAttackInput>]>([
   ['SquadFiredThisTurn', {}, { weaponsFiredFromArm: ['laser'] }],
   ['SquadFlying', { motion: 'vtol' }, {}],
   ['TargetNotInWater', { motion: 'umu' }, {}],
+  ['SquadCannotClimb', { cannotClimb: true }, {}],
   ['SquadBurdened', { burdened: true }, {}],
   ['SquadJumpedOnBooster', { jumpedOnBooster: true }, {}],
   ['SquadSwarming', { swarming: true }, {}],
@@ -202,3 +221,143 @@ it.each([
     ]),
   );
 });
+
+it.each([
+  'Fenrir II Assault Battle Armor (Med. Laser)(Sqd5)',
+  // A medium suit with armored gloves only.
+  'Angerona Scout Suit (Recon)(Sqd4)',
+])('%s cannot attack legs, nor after a reload', (name) => {
+  const battle = catalogBattle(`battlearmor/${name}`, 0);
+  battle.session.advancePhase();
+  battle.session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+  expect(
+    battle.session
+      .getSession()
+      .events.some(({ type }) => type === GameEventType.PhysicalAttackDeclared),
+  ).toBe(false);
+  expectReloads(battle);
+});
+
+it.each([
+  [{}, true],
+  [{ isRetreating: true }, false],
+  [{ isWithdrawing: true }, false],
+])(
+  'a computer squad that is %j holds its fire for the legs: %s',
+  (leaving, holds) => {
+    // One that leaves gets no melee order, so holding fire would waste its turn.
+    const { attacker, target } = state(catalogBattle(BOOSTED, 0)).units;
+    expect(
+      prefersLegAttack({
+        unit: { ...attacker, ...leaving },
+        enemies: [target],
+        attack: null,
+        weapons: [],
+        gunnery: 4,
+        piloting: 5,
+      }),
+    ).toBe(holds);
+  },
+);
+
+// Quick Game and encounters play one unit at a time, unlike `catalogBattle`.
+it.each([
+  ['walks', MovementType.Walk, 1],
+  ['jumps', MovementType.Jump, -1],
+])(
+  "a squad %s into a 'Mech's hex and damages its leg",
+  (_name, mode, targetRow) => {
+    const queue: number[] = [];
+    const session = new InteractiveSession(
+      20,
+      0,
+      new SeededRandom(7),
+      createMinimalGrid(20),
+      [adapted(SQUAD, GameSide.Player, 'attacker')],
+      [adapted(ATLAS, GameSide.Opponent, 'target')],
+      [pilot('attacker', GameSide.Player), pilot('target', GameSide.Opponent)],
+      {},
+      () => queue.shift() ?? 3,
+      [],
+      ['elimination'],
+      7,
+      undefined,
+      undefined,
+      { sequencedTurns: true },
+    );
+    const now = () => session.getSession().currentState;
+    /** Every unit acts or passes, then the phase ends. */
+    const play = (act: (id: string) => void = () => {}): void => {
+      if (now().phase === GamePhase.Initiative) {
+        queue.push(6, 6, 1, 1);
+        session.advancePhase();
+        session.advancePhase(GameSide.Opponent);
+        return;
+      }
+      for (let id = session.getActiveUnitId(); id; ) {
+        act(id);
+        if (session.getActiveUnitId() === id) session.passActivation(id);
+        id = session.getActiveUnitId();
+      }
+      session.advancePhase();
+    };
+    const moveTo = (rows: Readonly<Record<string, [number, MovementType]>>) => {
+      while (now().phase !== GamePhase.Movement) play();
+      play((id) => {
+        const unit = now().units[id];
+        const [r, type] = rows[id];
+        const to = { q: unit.position.q, r };
+        const capability = session.getMovementCapability(id);
+        const grid = buildMovementGrid(
+          session,
+          session.getSession(),
+          unit,
+          unit.side,
+        );
+        if (!capability || !grid) throw new Error('No movement for ' + id);
+        // The hexes the map offers must hold the one that is ordered.
+        expect(
+          deriveReachableHexes(unit, type, grid, capability).some(
+            ({ hex, reachable }) => reachable && hex.q === to.q && hex.r === r,
+          ),
+        ).toBe(true);
+        session.applyMovement(id, to, unit.facing, type);
+        expect(now().units[id].position).toEqual(to);
+      });
+    };
+    moveTo({
+      attacker: [2, MovementType.Jump],
+      target: [-2, MovementType.Walk],
+    });
+    moveTo({
+      attacker: [targetRow, mode],
+      target: [targetRow, MovementType.Walk],
+    });
+    const leg = now().units.target.armor.right_leg;
+    const turn = now().turn;
+    while (now().turn === turn) {
+      play((id) => {
+        if (id !== 'attacker' || now().phase !== GamePhase.PhysicalAttack)
+          return;
+        session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+        // Both physical windows ask; only the one that resolves uses the dice.
+        queue.splice(0, queue.length, ...[6, 6, 1].flatMap((die) => [die, 3]));
+      });
+    }
+    expect(
+      session
+        .getSession()
+        .events.filter(
+          ({ type }) => type === GameEventType.PhysicalAttackResolved,
+        )
+        .map(({ payload }) => payload),
+    ).toEqual([
+      expect.objectContaining({
+        attackType: 'leg-attack',
+        hit: true,
+        damage: 4,
+      }),
+    ]);
+    expect(now().units.target.armor.right_leg).toBe(leg - 4);
+  },
+);

@@ -124,19 +124,19 @@ const button = {
 
   /** Stepper button (increment/decrement) - small */
   stepper:
-    'min-h-11 min-w-11 px-2 py-1 bg-surface-raised hover:bg-surface-raised-hover disabled:opacity-50 disabled:cursor-not-allowed rounded border border-border-theme text-text-theme-primary text-sm',
+    'min-h-11 min-w-11 px-2 py-1 bg-surface-raised hover:bg-border-theme disabled:opacity-50 disabled:cursor-not-allowed rounded border border-border-theme text-text-theme-primary text-sm',
 
   /** Stepper button - medium */
   stepperMd:
-    'px-3 py-2 bg-surface-raised hover:bg-surface-raised-hover disabled:opacity-50 disabled:cursor-not-allowed rounded border border-border-theme text-text-theme-primary text-sm',
+    'px-3 py-2 bg-surface-raised hover:bg-border-theme disabled:opacity-50 disabled:cursor-not-allowed rounded border border-border-theme text-text-theme-primary text-sm',
 
   /** Left stepper in grouped control */
   stepperLeft:
-    'min-h-11 min-w-11 px-2 py-1 bg-surface-raised hover:bg-surface-raised-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-l border border-border-theme text-text-theme-primary text-sm',
+    'min-h-11 min-w-11 px-2 py-1 bg-surface-raised hover:bg-border-theme disabled:opacity-50 disabled:cursor-not-allowed rounded-l border border-border-theme text-text-theme-primary text-sm',
 
   /** Right stepper in grouped control */
   stepperRight:
-    'min-h-11 min-w-11 px-2 py-1 bg-surface-raised hover:bg-surface-raised-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-r border border-border-theme text-text-theme-primary text-sm',
+    'min-h-11 min-w-11 px-2 py-1 bg-surface-raised hover:bg-border-theme disabled:opacity-50 disabled:cursor-not-allowed rounded-r border border-border-theme text-text-theme-primary text-sm',
 
   /** Primary action button - blue */
   action:

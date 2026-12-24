@@ -269,6 +269,7 @@ export type PhysicalAttackInvalidReason =
   | 'SquadFiredThisTurn'
   | 'SquadFlying'
   | 'SquadBurdened'
+  | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
   | 'TargetNotInWater';

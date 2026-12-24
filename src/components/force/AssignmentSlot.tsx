@@ -163,7 +163,7 @@ export function AssignmentSlot({
           {!isEmpty && onClear && (
             <button
               onClick={handleClear}
-              className="hover:bg-surface-theme-elevated text-text-theme-muted hover:text-text-theme-secondary rounded p-1 opacity-0 transition-opacity group-hover:opacity-100"
+              className="hover:bg-surface-raised text-text-theme-muted hover:text-text-theme-secondary rounded p-1 opacity-0 transition-opacity group-hover:opacity-100"
               title="Clear assignment"
             >
               <SvgIcon

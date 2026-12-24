@@ -16,9 +16,13 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
+import {
+  buildMovementBands,
+  resolveMovementBandMode,
+} from '@/lib/battle-session/planning/movementBands';
 import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
 import { GamePhase } from '@/types/gameplay';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 
 import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
@@ -133,7 +137,7 @@ export function GameplayMapPanel({
     surface && session.currentState.phase === GamePhase.PhysicalAttack
       ? undefined
       : controls.handleHexClick;
-  const onTokenClick = surface
+  const onUnitClick = surface
     ? (id: string) => {
         const target = mapTokens.find((token) => token.unitId === id);
         if (
@@ -146,6 +150,26 @@ export function GameplayMapPanel({
         } else surface.inspect(id);
       }
     : controls.handleTokenClick;
+  /** The hex is the last waypoint, or the drawn range reaches it. */
+  const hexTakesMove = (hex: IUnitToken['position']): boolean => {
+    const last = intentComposer?.lastWaypointHex;
+    if (last && hexEquals(last, hex)) return true;
+    const cell = movementRange.find((each) => hexEquals(each.hex, hex));
+    return cell !== undefined && resolveMovementBandMode(cell) !== null;
+  };
+  // A squad may end its move in an enemy's hex. The enemy's token covers that
+  // hex, so a click on it goes to the hex while the route can use it.
+  const onTokenClick = (id: string): void => {
+    const token = mapTokens.find((each) => each.unitId === id);
+    if (
+      token &&
+      token.side !== playerSide &&
+      intentComposer?.composerActive &&
+      hexTakesMove(token.position)
+    )
+      controls.handleHexClick(token.position);
+    else onUnitClick(id);
+  };
   const onTokenDoubleClick =
     surface?.inspect ?? controls.handleTokenDoubleClick;
   const fogOfWar = session.config.fogOfWar === true;

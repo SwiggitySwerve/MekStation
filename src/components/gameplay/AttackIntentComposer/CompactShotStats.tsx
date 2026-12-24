@@ -4,6 +4,7 @@ import type { IWeaponStatus } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { readShotCover } from '@/lib/battle-session/planning/shotCover';
+import { plural } from '@/utils/formatting/plural';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
@@ -195,8 +196,8 @@ export function CompactShotStats({
                 (number ? 'Target ' + number + ', ' : '') +
                 names.get(id) +
                 ', ' +
-                distance +
-                ' hexes, ' +
+                plural(distance, 'hex', 'hexes') +
+                ', ' +
                 need +
                 '+, ' +
                 chance +

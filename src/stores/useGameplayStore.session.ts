@@ -228,7 +228,14 @@ export function deriveSupplementalDisplayData(
         engineWeapons.length > 0 ||
         interactiveSession.hasUnitWeaponRoster?.(unit.id)
       ) {
-        unitWeapons[unit.id] = engineWeapons.map(weaponStatusFromEngineWeapon);
+        // A battle armor squad's weapons have no location: the squad fires them.
+        const unplaced =
+          session.currentState.units[unit.id]?.combatState?.kind === 'squad'
+            ? 'squad'
+            : 'unknown';
+        unitWeapons[unit.id] = engineWeapons.map((weapon) =>
+          weaponStatusFromEngineWeapon(weapon, unplaced),
+        );
       }
     }
   }
@@ -238,8 +245,11 @@ export function deriveSupplementalDisplayData(
 
 // Known source location labels -> the snake_case keys the record sheet's
 // location tables use (same normalization rule as the armor adapter).
-function normalizeWeaponLocation(location: string | undefined): string {
-  if (!location) return 'unknown';
+function normalizeWeaponLocation(
+  location: string | undefined,
+  unplaced: string,
+): string {
+  if (!location) return unplaced;
   return location.toLowerCase().replace(/[^a-z0-9]+/g, '_');
 }
 
@@ -250,12 +260,15 @@ function normalizeWeaponLocation(location: string | undefined): string {
  * display falls back gracefully) because bin-level ammo lives on the unit
  * state, not the weapon.
  */
-function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
+function weaponStatusFromEngineWeapon(
+  weapon: IWeapon,
+  unplaced: string,
+): IWeaponStatus {
   return {
     id: weapon.id,
     name: weapon.name,
     category: inferWeaponCategory(weapon),
-    location: normalizeWeaponLocation(weapon.location),
+    location: normalizeWeaponLocation(weapon.location, unplaced),
     ...(weapon.mountingArc !== undefined
       ? { mountingArc: weapon.mountingArc }
       : {}),

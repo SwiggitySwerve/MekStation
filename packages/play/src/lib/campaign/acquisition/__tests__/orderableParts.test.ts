@@ -1,8 +1,13 @@
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { campaignOptionsWith } from '@/types/campaign/options/workingOptions';
 
-import { orderableParts, partOrderRefusal } from '../orderableParts';
+import {
+  orderableParts,
+  partOrderRefusal,
+  savedOrderRefusal,
+} from '../orderableParts';
 
 const campaign = (
   options: Partial<ReturnType<typeof createDefaultCampaignOptions>> = {},
@@ -60,4 +65,48 @@ it('lists each name once per side and no infantry gear', () => {
   const names = parts.map((part) => `${part.partName}|${part.techSide}`);
   expect(new Set(names).size).toBe(names.length);
   expect(names.join()).not.toMatch(/Infantry Kit|Parka|Chassis Mod|\[BA\]/);
+});
+
+describe('a campaign from before the limits counted', () => {
+  // What every such save holds; nobody chose it.
+  const old = campaign({
+    techLevel: 1,
+    allowClanEquipment: false,
+    partLimitsCount: undefined,
+  });
+  // Saved and loaded again.
+  const reload = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+  it('orders Advanced, Clan and later parts, on the server too', () => {
+    const saved = reload({ ...old, currentDate: '3025-01-01T00:00:00.000Z' });
+    const order = {
+      id: 'new',
+      partId: 'clan-er-ppc',
+      partName: 'ER PPC (Clan)',
+      quantity: 1,
+      availability: AvailabilityRating.D,
+      isConsumable: false,
+      status: 'pending' as const,
+      attempts: 0,
+    };
+    for (const id of ['clan-er-ppc', 'angel-ecm', 'mml-3'])
+      expect(partOrderRefusal(saved, id)).toBeUndefined();
+    expect(
+      savedOrderRefusal(saved, { ...saved, shoppingList: { items: [order] } }),
+    ).toBeUndefined();
+  });
+
+  it('keeps what its player picks afterwards', () => {
+    const other = campaignOptionsWith(old.options, 'restockParts', true);
+    expect(partOrderRefusal({ ...old, options: other }, 'clan-er-ppc')).toBe(
+      undefined,
+    );
+    const picked = reload({
+      ...old,
+      options: campaignOptionsWith(other, 'allowClanEquipment', false),
+    });
+    expect(partOrderRefusal(picked, 'clan-er-ppc')).toMatch(/Clan/);
+    // Only the picked limit counts.
+    expect(partOrderRefusal(picked, 'angel-ecm')).toBeUndefined();
+  });
 });

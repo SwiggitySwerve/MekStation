@@ -178,7 +178,7 @@ function CampaignStarmap({
   return (
     <>
       <div
-        className="border-border-theme bg-surface-theme mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
+        className="border-border-theme bg-surface-base mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
         data-testid="starmap-travel-controls"
       >
         <div className="space-y-4">
@@ -255,7 +255,7 @@ function CampaignStarmap({
             disabled={travelDisabled}
             className={
               canApproveTravel
-                ? 'bg-accent text-text-on-accent mt-4 w-full rounded px-4 py-2 text-sm font-semibold transition-colors hover:opacity-90'
+                ? 'bg-accent text-on-accent mt-4 w-full rounded px-4 py-2 text-sm font-semibold transition-colors hover:opacity-90'
                 : 'border-border-theme-subtle bg-surface-raised text-text-theme-secondary mt-4 w-full cursor-not-allowed rounded border px-4 py-2 text-sm font-semibold'
             }
             data-testid="starmap-travel-btn"

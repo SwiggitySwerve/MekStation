@@ -109,6 +109,7 @@ const ALL_REASON_CODES = [
   'SquadFiredThisTurn',
   'SquadFlying',
   'SquadBurdened',
+  'SquadCannotClimb',
   'SquadJumpedOnBooster',
   'SquadSwarming',
   'TargetNotInWater',

@@ -254,6 +254,7 @@ describe.each([
           useAcquisitionSystem: true,
           limitByYear: false,
           techLevel: 3,
+          partLimitsCount: true,
           allowClanEquipment,
         },
         shoppingList: { items },
