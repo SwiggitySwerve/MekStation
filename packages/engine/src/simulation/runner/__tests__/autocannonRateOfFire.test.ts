@@ -104,6 +104,29 @@ describe('Rotary autocannon jams (RACHandler.java:122-129)', () => {
   });
 });
 
+describe('a crew clearing a jammed Rotary (TWGameManager.java:11742-11780)', () => {
+  // Gunnery 4: a 7 or more clears it. The crew rolls and fires nothing.
+  it.each([
+    [6, true],
+    [7, false],
+  ])('on a roll of %i leaves it jammed: %s', (roll, jammed) => {
+    const gun = toAIWeapon(weaponLookup('rac-5') as ICatalogWeaponStats, 0);
+    const jam = { weaponId: gun.id, weaponName: gun.name };
+    const shot = fire({
+      weapon: 'rac-5',
+      mode: 'Burst2',
+      dice: diceFor(roll),
+      gunnery: 4,
+      attacker: {
+        clearingJams: true,
+        jammedWeapons: [gun.id],
+        rotaryJams: [jam],
+      },
+    });
+    expect(shot).toMatchObject({ jammed, declared: 0, roundsLeft: 20 });
+  });
+});
+
 describe('Ultra and ordinary autocannon jams (UltraWeaponHandler.java:164)', () => {
   it.each([
     ['uac-5', 'Direct', 2, false],

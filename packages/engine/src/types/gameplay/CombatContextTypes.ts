@@ -7,7 +7,7 @@ import type {
   IToHitModifierDetail,
   IWeaponAttack,
 } from './CombatAttackTypes';
-import type { CombatLocation } from './CombatLocationTypes';
+import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type { ITerrainFeature } from './TerrainTypes';
@@ -176,6 +176,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly apolloGuided?: boolean;
   /** A laser fired in the Pulse mode of its RISC laser pulse module. */
   readonly riscPulseShot?: boolean;
+  /** The location of the target this shot is aimed at. */
+  readonly aimedLocation?: AimedLocation;
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;

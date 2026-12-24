@@ -94,8 +94,10 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   }
   if (phase === GamePhase.WeaponAttack) {
     // Battles saved before turns were taken one by one refuse a twist.
+    // They also refuse a rate of fire and an aim, so those guns fire plainly.
+    const composed = session.currentState.sequencedTurns === true;
     const proposal = chooseInteractiveWeaponAttack(context, unit, {
-      canTwist: session.currentState.sequencedTurns === true,
+      canTwist: composed,
     });
     // One order to a step; the shots are chosen anew after each.
     const order = chooseInteractiveGearOrders(context, unit, proposal).find(
@@ -104,12 +106,17 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     if (order) return { ...order, unitId };
     if (!proposal) return pass;
     const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
+    const modesByWeaponId = weaponFireModesOf(proposal.payload);
+    const aimedLocation = proposal.payload.aimedLocations?.[targetId];
     return {
       kind: 'Attack',
       attackerId: unitId,
       targetId,
       weaponIds: [...weaponIds],
-      modesByWeaponId: weaponFireModesOf(proposal.payload),
+      ...(composed && Object.keys(modesByWeaponId).length > 0
+        ? { modesByWeaponId }
+        : {}),
+      ...(composed && aimedLocation ? { aimedLocation } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }

@@ -70,11 +70,21 @@ export function calculateProneModifier(
   };
 }
 
+/** -4, or +3 for a shot aimed at the head (Compute.java:1272-1290). */
 export function calculateImmobileModifier(
   immobile: boolean,
+  aimedAtHead = false,
 ): IToHitModifierDetail | null {
   if (!immobile) {
     return null;
+  }
+  if (aimedAtHead) {
+    return {
+      name: 'Aimed at Head',
+      value: 3,
+      source: 'other',
+      description: 'Aimed at the head of an immobile target: +3',
+    };
   }
 
   return {

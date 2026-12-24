@@ -314,6 +314,7 @@ function WeaponRow({
             >
               {'→ '}
               {row.assignedTargetName}
+              {row.aimedAt && `, aimed at the ${row.aimedAt}`}
               {row.isSecondaryAssignment &&
                 row.secondaryPenalty !== null &&
                 ' '}

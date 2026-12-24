@@ -25,11 +25,13 @@ const attack = {
   weaponIds: ['left'],
   secondaryFacing: 5,
   modesByWeaponId: { left: 'Direct' as const },
+  aimedLocation: 'head' as const,
   secondaryTargets: [
     {
       targetId: 'green',
       weaponIds: ['right'],
       modesByWeaponId: { right: 'Indirect' as const },
+      aimedLocation: 'left_leg' as const,
     },
   ],
 };
@@ -118,6 +120,7 @@ it('delivers a twisted split volley with its modes as one ordered engine call', 
       targetId: 'blue',
       weaponIds: ['left'],
       modesByWeaponId: { left: 'Direct' },
+      aimedLocation: 'head',
     },
     ...attack.secondaryTargets,
   ]);

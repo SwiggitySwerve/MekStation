@@ -1,3 +1,4 @@
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
@@ -93,6 +94,8 @@ export function resolveWeaponHit(options: {
    * p. 53) — the cover absorbs the shot.
    */
   partialCover: boolean;
+  /** The location of the target the shot was aimed at. */
+  aimedLocation?: AimedLocation;
   damageableCoverProvider?: ILOSDamageableCoverProvider;
   grid?: IHexGrid;
   /**
@@ -155,6 +158,9 @@ export function resolveWeaponHit(options: {
     d6Roller,
     {
       hullDown: hullDown ?? false,
+      ...(options.aimedLocation && {
+        aimed: { location: options.aimedLocation },
+      }),
       isTripod: currentState.units[targetId]?.isTripod,
       edge: {
         edgePointsRemaining: currentState.units[targetId]?.edgePointsRemaining,

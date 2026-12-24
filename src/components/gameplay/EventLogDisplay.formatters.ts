@@ -230,6 +230,7 @@ function formatAttackDeclared(
     weapons: readonly string[];
     toHitNumber: number;
     weaponAttacks?: IAttackDeclaredPayload['weaponAttacks'];
+    aimedLocation?: IAttackDeclaredPayload['aimedLocation'];
   };
   const modes = (payload.weaponAttacks ?? [])
     .map((weapon) => {
@@ -242,6 +243,9 @@ function formatAttackDeclared(
         : '';
     })
     .join('');
+  const [aimed] = [payload, ...(payload.weaponAttacks ?? [])].flatMap(
+    ({ aimedLocation }) => aimedLocation ?? [],
+  );
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -249,7 +253,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at the ${humanLocation(aimed)}` : ''}`,
   };
 }
 

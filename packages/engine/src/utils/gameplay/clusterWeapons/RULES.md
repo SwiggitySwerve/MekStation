@@ -112,10 +112,10 @@ rocket launchers -1 (`PrototypeRLHandler`) and the range shift of a
 Hyper-Assault Gauss rifle (+2 to short range, -2 beyond medium,
 `HAGWeaponHandler.calcHits`).
 
-Not corrected, left open: UAC/RAC/LB-X previews (no firing-mode input), Artemis
-and Narc in the preview, ATM extended-range and high-explosive damage (every ATM
-hydrates as standard 2 per missile), MML's LRM/SRM mode (hydrated as SRM
-damage), and `critProbability`'s one location roll per landed missile.
+Not corrected, left open: Artemis and Narc in the preview, ATM extended-range
+and high-explosive damage (every ATM hydrates as standard 2 per missile), MML's
+LRM/SRM mode (hydrated as SRM damage), and `critProbability`'s one location roll
+per landed missile.
 
 ## Committed (interactive and host) missile attacks
 
@@ -138,7 +138,7 @@ own location and takes its own cover (`WeaponHandler.java:1126-1236`,
 | LRM, MRM, rocket launcher, Streak LRM, HAG  | 5 points         | `MissileWeaponHandler.java:303`, `StreakLRMHandler.java:90` |
 | SRM, Streak SRM, MML as SRM                 | 1 missile (2)    | `SRMHandler.java:82`, `StreakHandler.java:92`               |
 | ATM                                         | 6 points         | `ATMHandler.java:123-125`, `CoreRulesWeapons.java:62-64`    |
-| LB-X cluster (simulator only)               | 1 pellet         | `WeaponHandler.java:599`                                    |
+| LB-X cluster round                          | 1 pellet         | `WeaponHandler.java:599`                                    |
 | Thunderbolt and every weapon without a rack | the whole damage | `ThunderBoltWeaponHandler.java`                             |
 
 One shot stays one `AttackResolved` event. With more than one group it carries
@@ -151,26 +151,18 @@ have no cluster roll until the catalog carries 2 per shell.
 
 ## LB-X cluster rounds and rates of fire
 
-`autocannonFire.ts` owns both cluster rolls: `rateOfFireHits` (Ultra, Rotary,
-rapid fire) and `clusterRoundPellets` (LB-X), with the pilot's Sandblaster,
-Cluster Master or Cluster Hitter and a Low Profile glancing blow. Only the
-simulator calls them. A player's battle has no way to choose either fire, so
-those guns fire one slug or one shot there. To offer the choice:
+`autocannonFire.ts` owns both cluster rolls: `rateOfFireHits` (Ultra and
+Rotary) and `clusterRoundPellets` (LB-X), with the pilot's Sandblaster, Cluster
+Master or Cluster Hitter and a Low Profile glancing blow. Its
+`autocannonDamageGroups` turns either into damage groups for a player's battle
+and the simulator alike.
 
-- A mode value: `WeaponFireMode` is Direct, Indirect or Heat, and so is the
-  server's intent schema (`types/multiplayer/Protocol.ts`). `weaponFireModes`
-  lists what the weapon panel shows. The mode tables (`buildCatalogFiringModes`,
-  `simulation/runner/UnitHydrationWeapons.ts`) are on the simulator's weapons only.
-- Declaration: heat for each shot, and -1 to hit for an LB-X cluster round.
-- Ammunition: one round for each shot, cut to the rounds left. An LB-X needs
-  its slug and cluster bins told apart: `lb-10-x` and `lb-10-x-cluster` bins
-  both feed the gun, so today's slug can draw a cluster round, here and in the
-  simulator.
-- Jams: `autocannonJamThreshold` is in the runner, a player's battle records no
-  jam from firing, and neither has the action that clears a jammed Rotary gun.
-- Resolution: `prepareWeaponHit` turns the roll into damage groups, one for
-  each pellet or shot.
-- Preview: `clusterProfile` (`damage/expectedDamage.ts`) has no mode.
+`../autocannonModes.ts` owns what may be fired: `Burst2` to `Burst6`, and
+`Cluster` for an LB-X; a single shot and a slug are `Direct`. Heat counts every
+shot of the mode, ammunition one round for each shot, cut to the rounds left.
+A slug never draws a cluster round, nor the other way round. Jams and clearing a
+Rotary are `../autocannonJam.ts`. `damage/expectedDamage.ts` previews a mode
+from the same tables.
 
 ## Guidance
 

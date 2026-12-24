@@ -133,6 +133,7 @@ export function declareAuthoritativeAIAttack(input: {
     ordered.map((group) => ({
       ...group,
       modesByWeaponId: weaponModesByWeaponId,
+      aimedLocation: attackEvent.payload.aimedLocations?.[group.targetId],
     })),
     { compactRedundantEnrichment },
   );

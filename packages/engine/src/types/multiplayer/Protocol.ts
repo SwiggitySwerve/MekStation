@@ -28,6 +28,7 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
@@ -226,6 +227,7 @@ const attackGroup = z.object({
   modesByWeaponId: z
     .record(z.string().min(1), z.enum(WEAPON_FIRE_MODES))
     .optional(),
+  aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({
   kind: z.literal('Attack'),

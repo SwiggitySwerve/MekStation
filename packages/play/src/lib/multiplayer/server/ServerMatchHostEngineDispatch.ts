@@ -92,6 +92,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     if (
       intent.secondaryTargets ||
       intent.modesByWeaponId ||
+      intent.aimedLocation ||
       intent.secondaryFacing !== undefined ||
       intent.frontTurretFacing !== undefined
     ) {

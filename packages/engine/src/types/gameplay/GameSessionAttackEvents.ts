@@ -49,6 +49,11 @@ export interface IAttackDeclaredPayload {
   >;
   /** Full weapon attack data (damage, heat, ranges per weapon) */
   readonly weaponAttacks?: readonly IWeaponAttackData[];
+  /**
+   * The location a simulated shot was aimed at. The simulator declares each
+   * shot by itself and writes no `weaponAttacks`.
+   */
+  readonly aimedLocation?: import('./CombatLocationTypes').AimedLocation;
   /** Calculated to-hit number */
   readonly toHitNumber: number;
   /** All to-hit modifiers */
@@ -110,6 +115,8 @@ export interface IAttacksRevealedPayload {
 export interface IWeaponAttackData {
   readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
   readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
+  /** The location the shot was aimed at. */
+  readonly aimedLocation?: import('./CombatLocationTypes').AimedLocation;
   /** Weapon ID */
   readonly weaponId: string;
   /** Weapon name */

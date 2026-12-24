@@ -1,3 +1,4 @@
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
@@ -73,6 +74,7 @@ export interface IDeclaredWeaponShot {
   readonly rangeBracket: RangeBracket;
   readonly firingArc: FiringArc;
   readonly targetPartialCover: boolean;
+  readonly aimedLocation?: AimedLocation;
   readonly damageableCoverProvider: ReturnType<
     typeof validateLineOfSightForAttack
   >['losResult'] extends infer T
@@ -151,6 +153,7 @@ export function declareWeaponAttackShot(
         ...(declaredSelectedAMSWeaponIds
           ? { selectedAMSWeaponIds: declaredSelectedAMSWeaponIds }
           : {}),
+        ...(shot.aimedLocation ? { aimedLocation: shot.aimedLocation } : {}),
         toHitNumber: declaredAttack.toHitNumber,
         modifiers: declaredAttack.modifiers,
         range: bracketToPayloadRange(shot.rangeBracket),
@@ -402,6 +405,7 @@ function resolveShotOnBoard(
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
       partialCover: targetPartialCover,
+      aimedLocation: shot.aimedLocation,
       damageableCoverProvider: shot.damageableCoverProvider,
       grid,
       hullDown: targetBefore.hullDown ?? false,

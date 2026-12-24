@@ -42,6 +42,11 @@ import {
   type IVolleyLedgerTotals,
 } from '@/lib/battle-session/planning/attackIntent.derive';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  AIMED_LOCATIONS,
+  type AimedLocation,
+} from '@/types/gameplay/CombatLocationTypes';
+import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
@@ -65,11 +70,14 @@ import {
 import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
+  IAimControl,
   IListedWeaponStats,
   IResolverGroupLine,
   IThresholdChip,
   IWeaponPaletteRow,
 } from './composer.types';
+
+import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 
 function unitName(
   context: IAttackComposerContext,
@@ -215,6 +223,13 @@ function buildWeaponPaletteRow(
           weapon.name,
           context.unit!,
         );
+  const target = assignment && viewState.units[assignment.targetId];
+  const aimedLocation = aimedLocationOf(
+    context.unit!,
+    target,
+    { ...weapon, mode },
+    assignment && intent.aimedLocations?.[assignment.targetId],
+  );
   const { ammoState } = context.unit!;
   return {
     weaponId: weapon.id,
@@ -259,6 +274,9 @@ function buildWeaponPaletteRow(
     fireModes: mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
       ? []
       : weaponFireModes(weapon.id, weapon.name, context.unit!),
+    aimedAt: aimedLocation
+      ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
+      : null,
     // The figures of this shot: the heat of its mode, an MML's loaded missiles.
     listedStats: listedWeaponStats(
       loadedStatus(
@@ -341,6 +359,48 @@ export function buildWeaponPaletteRows(
       preview,
     }),
   );
+}
+
+/**
+ * What the weapons assigned to the focused target may aim at; null when none
+ * of them may aim. One aim serves them all, and the others fire as usual.
+ */
+export function buildAimControl(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): IAimControl | null {
+  const { unit, session } = context;
+  const targetId = intent.focusedTargetId;
+  if (!unit || !session || targetId === null) return null;
+  const target = viewerKnownState(context, session).units[targetId];
+  const offered = new Set<AimedLocation>();
+  for (const { weaponId, targetId: at, mode } of intent.assignments) {
+    const weapon = context.weapons.find((each) => each.id === weaponId);
+    if (at !== targetId || !weapon) continue;
+    const chosen = resolveWeaponFireMode(
+      weaponId,
+      mode ?? weapon.mode,
+      weapon.name,
+      unit,
+    );
+    for (const location of aimableLocations(unit, target, {
+      ...weapon,
+      mode: chosen,
+    }))
+      offered.add(location);
+  }
+  if (offered.size === 0) return null;
+  const aim = intent.aimedLocations?.[targetId];
+  return {
+    targetId,
+    chosen: aim && offered.has(aim) ? aim : null,
+    options: AIMED_LOCATIONS.filter((location) => offered.has(location)).map(
+      (location) => ({
+        location,
+        label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
+      }),
+    ),
+  };
 }
 
 /** Ledger view-model: totals + projected heat + always-visible chips. */

@@ -4,19 +4,21 @@ import type {
   ITargetState,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { processorAims } from '../aimedShots';
 import { isApolloGuided } from '../apolloGuidance';
 import { armDamageByWeapon } from '../armDamage';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { unitSensorHits } from '../sensorDamage';
-import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
+import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   deriveVehicleToHitContext,
   type VehicleWeaponToHitContext,
@@ -29,6 +31,7 @@ interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly category?: string;
   readonly location?: string;
   readonly mode?: WeaponFireMode;
+  readonly aimedLocation?: AimedLocation;
 }
 
 /**
@@ -54,20 +57,6 @@ export interface ICalledShotHydrationOptions {
    * the full +3 without the local helper SPA.
    */
   readonly applyLocalCalledShotAbilityReduction?: boolean;
-}
-
-function hasRepresentedTripleCoreProcessorAimedShotCapability(
-  unit: IUnitGameState,
-  calledShot: boolean | undefined,
-): boolean {
-  if (calledShot !== true) return false;
-  if (unit.neuralInterfaceActive === false) return false;
-
-  const abilities = unitAbilityIds(unit);
-  return (
-    hasSPA(abilities, 'triple_core_processor') &&
-    (hasSPA(abilities, 'vdni') || hasSPA(abilities, 'bvdni'))
-  );
 }
 
 /** Keep crew injuries before any modifiers calculated for this particular
@@ -119,10 +108,8 @@ export function buildWeaponAttackAttackerToHitState(
     armDamageByWeapon: armDamageByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
-      hasRepresentedTripleCoreProcessorAimedShotCapability(
-        unit,
-        calledShotOptions.calledShot,
-      ),
+      (calledShotOptions.calledShot === true &&
+        processorAims(unitAbilityIds(unit), unit.neuralInterfaceActive)),
     prone: unit.prone ?? false,
     isSpotting: unit.isSpotting,
     abilities: unit.abilities,
@@ -131,6 +118,7 @@ export function buildWeaponAttackAttackerToHitState(
     ...(isApolloGuided(unit, weapon?.id) && { apolloGuided: true }),
     ...(weapon?.mode === 'Pulse' && { riscPulseShot: true }),
     ...(weapon?.mode === 'Cluster' && { firesClusterRound: true }),
+    ...(weapon?.aimedLocation && { aimedLocation: weapon.aimedLocation }),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
     }),

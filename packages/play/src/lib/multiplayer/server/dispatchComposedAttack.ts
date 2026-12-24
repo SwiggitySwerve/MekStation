@@ -40,7 +40,7 @@ export function dispatchComposedAttack(
   );
   const targets = new Set<string>();
   const groups: IVolleyGroup[] = [];
-  for (const { targetId, weaponIds, modesByWeaponId = {} } of [
+  for (const { targetId, weaponIds, modesByWeaponId = {}, aimedLocation } of [
     intent,
     ...(secondaryTargets ?? []),
   ]) {
@@ -60,7 +60,7 @@ export function dispatchComposedAttack(
     for (const id of weaponIds) {
       if (id === ALL_AVAILABLE_WEAPONS || !available.delete(id)) refuse();
     }
-    groups.push({ targetId, weaponIds, modesByWeaponId });
+    groups.push({ targetId, weaponIds, modesByWeaponId, aimedLocation });
   }
   if (secondaryFacing !== undefined) {
     session.torsoTwist(attackerId, secondaryFacing);

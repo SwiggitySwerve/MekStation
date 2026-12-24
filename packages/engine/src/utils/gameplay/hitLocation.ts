@@ -3,6 +3,7 @@
  * Implements BattleTech hit location tables and damage location determination.
  */
 
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import { FiringArc } from '@/types/gameplay';
@@ -182,6 +183,9 @@ export function determineHitLocation(
           },
         }
       : {}),
+    ...(options.aimed && !options.aimed.roll
+      ? { aimed: { ...options.aimed, roll: () => roll2d6(diceRoller) } }
+      : {}),
   };
   return determineHitLocationFromRoll(arc, roll, optionsWithDice);
 }
@@ -196,6 +200,14 @@ export interface IHitLocationOptions {
   readonly isTripod?: boolean;
   /** Optional deterministic 1d6 value or roller for the tripod leg-selection roll. */
   readonly tripodLegRoll?: number | D6Roller;
+  /**
+   * An aimed shot: the first roll decides whether the aim holds. `roll` makes
+   * the ordinary location roll when it does not.
+   */
+  readonly aimed?: {
+    readonly location: AimedLocation;
+    readonly roll?: () => IDiceRoll;
+  };
 }
 
 export interface IHitLocationEdgeOptions {
@@ -219,11 +231,43 @@ export function determineHitLocationFromRoll(
   return applyHitLocationEdgeReroll(result, options);
 }
 
+/** From behind, an aimed torso is hit in its rear armor (Mek.java:2787-2795). */
+function aimedHitLocation(
+  location: AimedLocation,
+  arc: FiringArc,
+): CombatLocation {
+  if (arc !== FiringArc.Rear) return location;
+  switch (location) {
+    case 'center_torso':
+      return 'center_torso_rear';
+    case 'left_torso':
+      return 'left_torso_rear';
+    case 'right_torso':
+      return 'right_torso_rear';
+    default:
+      return location;
+  }
+}
+
+/** A first roll of 6 to 8 hits the location aimed at (TWRulesTarget.java:78-86).
+ * An aim that holds makes no location roll, so a roll of 2 has no meaning
+ * for it (Mek.java:2787-2795). */
 function buildHitLocationResult(
   arc: FiringArc,
-  roll: IDiceRoll,
+  firstRoll: IDiceRoll,
   options: IHitLocationOptions,
 ): IHitLocationResult {
+  const { aimed } = options;
+  if (aimed && firstRoll.total >= 6 && firstRoll.total <= 8) {
+    const aimedAt = aimedHitLocation(aimed.location, arc);
+    return {
+      roll: firstRoll,
+      arc,
+      location: aimedAt,
+      isCritical: isCriticalLocation(aimedAt),
+    };
+  }
+  const roll = aimed?.roll?.() ?? firstRoll;
   const table = getHitLocationTable(arc);
   let location = table[roll.total];
 
