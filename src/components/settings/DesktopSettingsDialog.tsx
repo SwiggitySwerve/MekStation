@@ -7,9 +7,9 @@
 
 import React from 'react';
 
-import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import type {
@@ -116,7 +116,7 @@ function DesktopSettingsDialogShell({
           />
         </div>
       </ModalOverlay>
-      <DialogTemplate
+      <Dialog
         topLayer
         isOpen={dialog.isOpen && dialog.decision !== null}
         onClose={dialog.dismissDecision}
@@ -150,7 +150,7 @@ function DesktopSettingsDialogShell({
         {dialog.decision?.action === 'reset'
           ? 'Restore all desktop settings to their defaults?'
           : 'Your unsaved settings changes will be lost.'}
-      </DialogTemplate>
+      </Dialog>
     </>
   );
 }

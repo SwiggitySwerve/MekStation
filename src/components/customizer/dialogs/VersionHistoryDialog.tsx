@@ -7,6 +7,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 
@@ -22,7 +23,6 @@ import {
   ErrorIcon,
   SpinnerIcon,
 } from './dialogPresentation';
-import { ModalOverlay } from './ModalOverlay';
 import { useVersionHistoryDialog } from './useVersionHistoryDialog';
 
 export interface VersionHistoryDialogProps {

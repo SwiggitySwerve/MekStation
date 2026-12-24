@@ -1,18 +1,13 @@
-/**
- * Input Component
- * Reusable input and select components for dark theme.
- */
-import React from 'react';
-
-import { SvgIcon } from '@/components/ui/SvgIcon';
+/** Text fields and selects. `Field` is the one frame: label, hint and error. */
+import React, { useId } from 'react';
 
 type InputAccent = 'amber' | 'cyan' | 'emerald' | 'violet';
-type InputVariant = 'default' | 'large';
+type InputVariant = 'default' | 'large' | 'compact';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  accent?: InputAccent;
-  variant?: InputVariant;
+interface FieldTexts {
   label?: string;
+  /** One line under the label. */
+  description?: string;
   error?: string;
 }
 
@@ -23,184 +18,181 @@ const accentFocusClasses: Record<InputAccent, string> = {
   violet: 'focus:border-violet-500',
 };
 
+/** `compact` is for dense editors: 36 px with a mouse, 44 px for touch. */
 const variantClasses: Record<InputVariant, string> = {
   default: 'px-4 py-2 rounded-lg min-h-[44px]',
   large: 'px-5 py-3 rounded-xl min-h-[44px]',
+  compact: 'px-2 py-1 rounded text-sm min-h-9 pointer-coarse:min-h-11',
 };
+
+const controlClasses =
+  'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors';
+
+/** The ids and ARIA links between a control and the texts around it. */
+function useFieldIds(
+  { label, description, error }: FieldTexts,
+  id: string | undefined,
+  describedBy: string | undefined,
+) {
+  const generated = useId();
+  const controlId = id || (label ? generated : undefined);
+  const descriptionId = `${generated}-description`;
+  const errorId = `${generated}-error`;
+  const links = [
+    describedBy,
+    description && descriptionId,
+    error && errorId,
+  ].filter(Boolean);
+  return {
+    descriptionId,
+    errorId,
+    control: {
+      id: controlId,
+      'aria-describedby': links.length ? links.join(' ') : undefined,
+      'aria-invalid': error ? true : undefined,
+    },
+  };
+}
+
+function Field({
+  texts: { label, description, error },
+  ids,
+  children,
+}: {
+  texts: FieldTexts;
+  ids: ReturnType<typeof useFieldIds>;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="w-full">
+      {label && (
+        <label
+          htmlFor={ids.control.id}
+          className="text-text-theme-secondary mb-1 block text-sm"
+        >
+          {label}
+        </label>
+      )}
+      {description && (
+        <p
+          id={ids.descriptionId}
+          className="text-text-theme-secondary mb-2 text-xs"
+        >
+          {description}
+        </p>
+      )}
+      {children}
+      {error && (
+        <p id={ids.errorId} role="alert" className="mt-1 text-sm text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface InputProps extends React.ComponentPropsWithRef<'input'>, FieldTexts {
+  accent?: InputAccent;
+  variant?: InputVariant;
+}
 
 export function Input({
   accent = 'amber',
   variant = 'default',
   label,
+  description,
   error,
   className = '',
   id,
+  'aria-describedby': describedBy,
   ...props
 }: InputProps): React.ReactElement {
-  const generatedId = React.useId();
-  const inputId = id || props.name || (label ? generatedId : undefined);
-  const baseClasses =
-    'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors';
-
+  const texts = { label, description, error };
+  const ids = useFieldIds(texts, id || props.name, describedBy);
   return (
-    <div className="w-full">
-      {label && (
-        <label
-          htmlFor={inputId}
-          className="text-text-theme-secondary mb-1 block text-sm"
-        >
-          {label}
-        </label>
-      )}
+    <Field texts={texts} ids={ids}>
       <input
-        id={inputId}
-        className={`${baseClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+        {...ids.control}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
         {...props}
       />
-      {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
-    </div>
+    </Field>
   );
 }
 
-// Select component
-interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectProps
+  extends React.ComponentPropsWithRef<'select'>, FieldTexts {
   accent?: InputAccent;
-  label?: string;
-  options: Array<{ value: string; label: string }>;
+  variant?: InputVariant;
+  /** Or give `<option>`s as children, for groups. */
+  options?: ReadonlyArray<{ value: string; label: string; disabled?: boolean }>;
   placeholder?: string;
 }
 
 export function Select({
   accent = 'amber',
+  variant = 'default',
   label,
-  options,
+  description,
+  error,
+  options = [],
   placeholder,
   className = '',
   id,
+  'aria-describedby': describedBy,
+  children,
   ...props
 }: SelectProps): React.ReactElement {
-  const generatedId = React.useId();
-  const selectId = id || props.name || (label ? generatedId : undefined);
-  const baseClasses =
-    'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong rounded-lg px-4 py-2 text-text-theme-primary focus:outline-none transition-colors min-h-[44px]';
-
+  const texts = { label, description, error };
+  const ids = useFieldIds(texts, id || props.name, describedBy);
+  // The arrow needs its room on the right, so a long choice never runs under it.
   return (
-    <div className="w-full">
-      {label && (
-        <label
-          htmlFor={selectId}
-          className="text-text-theme-secondary mb-1 block text-sm"
-        >
-          {label}
-        </label>
-      )}
+    <Field texts={texts} ids={ids}>
       <select
-        id={selectId}
-        className={`${baseClasses} ${accentFocusClasses[accent]} ${className}`}
+        {...ids.control}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate !pr-9 ${error ? 'border-red-500' : ''} ${className}`}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
+        {options.map((option) => (
+          <option
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+          >
+            {option.label}
           </option>
         ))}
+        {children}
       </select>
-    </div>
+    </Field>
   );
 }
 
-// Textarea component
-interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface TextareaProps
+  extends React.ComponentPropsWithRef<'textarea'>, FieldTexts {
   accent?: InputAccent;
-  label?: string;
-  error?: string;
 }
 
 export function Textarea({
   accent = 'amber',
   label,
+  description,
   error,
   className = '',
   id,
+  'aria-describedby': describedBy,
   ...props
 }: TextareaProps): React.ReactElement {
-  const generatedId = React.useId();
-  const textareaId = id || props.name || (label ? generatedId : undefined);
-  const baseClasses =
-    'w-full bg-surface-raised/50 border border-border-theme text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors rounded-lg px-4 py-2.5 resize-none min-h-[44px]';
-
+  const texts = { label, description, error };
+  const ids = useFieldIds(texts, id || props.name, describedBy);
   return (
-    <div className="w-full">
-      {label && (
-        <label
-          htmlFor={textareaId}
-          className="text-text-theme-secondary mb-1 block text-sm"
-        >
-          {label}
-        </label>
-      )}
+    <Field texts={texts} ids={ids}>
       <textarea
-        id={textareaId}
-        className={`${baseClasses} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
+        {...ids.control}
+        className={`${controlClasses} ${variantClasses.default} resize-none ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
         {...props}
       />
-      {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
-    </div>
-  );
-}
-
-// Search input with icon
-interface SearchInputProps extends Omit<InputProps, 'type'> {
-  onClear?: () => void;
-}
-
-export function SearchInput({
-  onClear,
-  value,
-  ...props
-}: SearchInputProps): React.ReactElement {
-  return (
-    <div className="relative">
-      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-        <SvgIcon
-          size="control"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          className="text-text-theme-secondary h-5 w-5"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-          />
-        </SvgIcon>
-      </div>
-      <Input type="text" value={value} className="pr-10 pl-10" {...props} />
-      {value && onClear && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="text-text-theme-secondary hover:text-text-theme-primary absolute inset-y-0 right-0 flex items-center pr-3"
-        >
-          <SvgIcon
-            size="control"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            className="h-5 w-5"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </SvgIcon>
-        </button>
-      )}
-    </div>
+    </Field>
   );
 }

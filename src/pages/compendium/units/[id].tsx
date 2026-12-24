@@ -8,14 +8,13 @@ import { useEffect, useState } from 'react';
 import { CompendiumLayout } from '@/components/compendium';
 import { ArmorAllocationCard } from '@/components/compendium/units/ArmorAllocationCard';
 import {
-  PageLoading,
+  LoadingState,
   PageError,
   Card,
   CardSection,
   Badge,
   StatRow,
   StatList,
-  StatCard,
   StatGrid,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
@@ -82,7 +81,12 @@ function MovementCard({
   readonly stats?: readonly IDetailMovementStat[];
 }): React.ReactElement {
   return (
-    <StatCard title="Movement" icon={<MovementIcon />} variant="amber">
+    <CardSection
+      asCard
+      title="Movement"
+      icon={<MovementIcon />}
+      titleColor="amber"
+    >
       {stats?.length === 0 && (
         <p className="text-text-theme-secondary text-sm">Not Yet Available</p>
       )}
@@ -127,7 +131,7 @@ function MovementCard({
           </div>
         </div>
       )}
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -139,7 +143,12 @@ function CoreSystemsCard({
   readonly structuralIntegrity?: number;
 }): React.ReactElement {
   return (
-    <StatCard title="Core Systems" icon={<GearIcon />} variant="cyan">
+    <CardSection
+      asCard
+      title="Core Systems"
+      icon={<GearIcon />}
+      titleColor="cyan"
+    >
       <StatList>
         {structuralIntegrity !== undefined && (
           <StatRow label="SI" value={structuralIntegrity} />
@@ -160,7 +169,7 @@ function CoreSystemsCard({
           <StatRow label="Structure" value={unit.structure.type} mono={false} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -172,7 +181,12 @@ function HeatArmorCard({
   readonly totalArmor: number;
 }): React.ReactElement {
   return (
-    <StatCard title="Heat & Armor" icon={<FlameIcon />} variant="rose">
+    <CardSection
+      asCard
+      title="Heat & Armor"
+      icon={<FlameIcon />}
+      titleColor="rose"
+    >
       <StatList>
         {unit.heatSinks && (
           <>
@@ -187,7 +201,7 @@ function HeatArmorCard({
           </>
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -285,7 +299,7 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
   }, [id, family]);
 
   if (loading) {
-    return <PageLoading message="Loading unit data..." />;
+    return <LoadingState fullPage message="Loading unit data..." />;
   }
 
   if (error || !unit || !isUnitFamily(family)) {

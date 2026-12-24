@@ -12,6 +12,7 @@ import type {
 } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
+import { Disclosure } from '@/components/ui/Disclosure';
 import { MovementType } from '@/types/gameplay';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
@@ -167,10 +168,10 @@ export function PhysicalAttackPlanningSection({
         onIntentChange={onIntentChange}
       />
       {weapons.length > 0 && (
-        <details className="border-border-theme-subtle border-t">
-          <summary className="text-text-theme-secondary focus-visible:outline-accent min-h-11 cursor-pointer py-3 text-xs font-medium focus-visible:outline-2">
-            {'Weapons locked \u2014 Physical Attack phase'}
-          </summary>
+        <Disclosure
+          title={'Weapons locked \u2014 Physical Attack phase'}
+          className="border-border-theme-subtle border-t"
+        >
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
             <WeaponSelector
               weapons={weapons}
@@ -181,7 +182,7 @@ export function PhysicalAttackPlanningSection({
               onToggle={() => undefined}
             />
           </div>
-        </details>
+        </Disclosure>
       )}
     </section>
   );

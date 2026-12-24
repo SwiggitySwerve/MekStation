@@ -10,7 +10,7 @@ import {
   EmptyState,
   PageError,
   PageLayout,
-  PageLoading,
+  LoadingState,
 } from '@/components/ui';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
 import {
@@ -91,7 +91,7 @@ export default function SharedPage(): React.ReactElement {
   const currentItems = viewMode === 'received' ? sharedWithMe : mySharedItems;
 
   if (loading) {
-    return <PageLoading message="Loading shared items..." />;
+    return <LoadingState fullPage message="Loading shared items..." />;
   }
 
   if (error) {

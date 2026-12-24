@@ -13,7 +13,7 @@ import {
   EmptyState,
   PageError,
   PageLayout,
-  PageLoading,
+  LoadingState,
   PaginationButtons,
 } from '@/components/ui';
 import { UnitFolderBar } from '@/components/units/folders/UnitFolderBar';
@@ -200,7 +200,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
   const clearFilters = () => setFilters(EMPTY_FILTERS);
 
   if (loading) {
-    return <PageLoading message="Loading custom units..." />;
+    return <LoadingState fullPage message="Loading custom units..." />;
   }
 
   if (error) {

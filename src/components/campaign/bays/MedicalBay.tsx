@@ -16,9 +16,7 @@ import React from 'react';
 import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge } from '@/components/ui';
-
-import { BayEmpty } from './BayStates';
+import { Badge, EmptyState } from '@/components/ui';
 
 // =============================================================================
 // Injury Level Badge
@@ -123,9 +121,10 @@ export function MedicalBay({
 }: MedicalBayProps): React.ReactElement {
   if (medicalBay.length === 0) {
     return (
-      <BayEmpty
+      <EmptyState
         title="No pilots in the infirmary"
         message="Injured pilots appear here after a battle. Everyone is fit for duty."
+        data-testid="bay-empty"
       />
     );
   }

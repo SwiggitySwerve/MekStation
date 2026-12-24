@@ -25,12 +25,10 @@ import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { RollText } from '@/components/gameplay/RollText';
-import { Badge } from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
 import { isVehicleReference } from '@/types/unit/UnitIndex';
-
-import { BayEmpty } from './BayStates';
 
 // =============================================================================
 // Readiness Badge
@@ -300,9 +298,10 @@ export function MechBay({
 }: MechBayProps): React.ReactElement {
   if (units.length === 0) {
     return (
-      <BayEmpty
+      <EmptyState
         title="No units in the bay"
         message="Add units to this campaign's roster to see their post-battle status here."
+        data-testid="bay-empty"
       />
     );
   }

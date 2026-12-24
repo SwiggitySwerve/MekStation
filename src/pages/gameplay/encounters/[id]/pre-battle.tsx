@@ -13,10 +13,9 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout } from '@/components/ui';
+import { PageLayout, Notice } from '@/components/ui';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -456,11 +455,9 @@ export default function PreBattlePage(): React.ReactElement {
           </div>
         )}
 
-        {launchError && (
-          <div role="alert" data-testid="pre-battle-launch-error">
-            <InlineErrorMessage message={launchError} />
-          </div>
-        )}
+        <Notice className="mb-6" data-testid="pre-battle-launch-error">
+          {launchError}
+        </Notice>
         {retry && (
           <div className="mb-6 text-sm">
             <p>

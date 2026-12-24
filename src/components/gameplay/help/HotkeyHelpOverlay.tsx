@@ -40,8 +40,8 @@ import React, {
   useState,
 } from 'react';
 
-import { trapFocus } from '@/components/customizer/dialogs/ModalOverlay';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { trapFocus } from '@/components/ui/ModalOverlay';
 
 import { ShotSymbolKey } from '../AttackIntentComposer/ShotSymbols';
 import { useBattleSurface } from '../compactBattle/BattleSurface';

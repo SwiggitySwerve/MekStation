@@ -14,11 +14,11 @@ import React, { useState, useRef, useEffect } from 'react';
  */
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { TECH_BASE_MODE_LABELS } from '@/types/construction/TechBaseConfiguration';
+import { getTechBaseModeBadge } from '@/utils/colors/techBaseColors';
 
 import type { TabDisplayInfo } from './tabTypes';
-
-import { TechBaseBadge } from '../shared/TechBaseBadge';
 
 interface UnitTabProps {
   /** Tab data */
@@ -149,10 +149,9 @@ export function UnitTab({
               {tab.name}
             </span>
             {tab.techBaseMode && (
-              <TechBaseBadge
-                techBaseMode={tab.techBaseMode}
-                className="shrink-0 !px-1 !py-0 !text-[10px] max-sm:hidden"
-              />
+              <span className="flex shrink-0 max-sm:hidden [&>span]:!px-1 [&>span]:!py-0 [&>span]:!text-[10px]">
+                <TechBaseBadge {...getTechBaseModeBadge(tab.techBaseMode)} />
+              </span>
             )}
           </button>
         )}

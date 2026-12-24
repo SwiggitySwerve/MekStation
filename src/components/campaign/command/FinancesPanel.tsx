@@ -18,13 +18,12 @@ import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelecto
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, EmptyState } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { CommandEmpty } from './CommandStates';
 import { FinanceSummarySection } from './FinanceSummarySection';
 
 // =============================================================================
@@ -96,9 +95,10 @@ interface LedgerProps {
 function Ledger({ transactions }: LedgerProps): React.ReactElement {
   if (transactions.length === 0) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="No transactions yet"
         message="The campaign ledger is empty. Daily costs, contract payouts, and loans will appear here."
+        data-testid="command-empty"
       />
     );
   }
@@ -148,9 +148,10 @@ function OutstandingLoans({
 }: OutstandingLoansProps): React.ReactElement {
   if (loans.length === 0) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="No outstanding loans"
         message="The campaign carries no debt. Take a loan below to raise capital."
+        data-testid="command-empty"
       />
     );
   }

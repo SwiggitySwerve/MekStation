@@ -8,6 +8,7 @@ import React from 'react';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import { Breadcrumb, BreadcrumbItem } from './Breadcrumb';
+import { Notice } from './Notice';
 
 interface PageLayoutProps {
   children: React.ReactNode;
@@ -130,79 +131,36 @@ export function PageLayout({
   );
 }
 
-// Loading state component
-export function PageLoading({
-  message = 'Loading...',
-}: {
-  message?: string;
-}): React.ReactElement {
-  return (
-    <div className="bg-surface-deep flex min-h-screen items-center justify-center">
-      <div className="text-center">
-        <div className="border-accent mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-t-transparent" />
-        <p className="text-text-theme-secondary">{message}</p>
-      </div>
-    </div>
-  );
-}
-
-// Error state component
-interface PageErrorProps {
-  title?: string;
-  message: string;
-  backLink?: string;
-  backLabel?: string;
-}
-
+/** A page that cannot be shown, with the way back. */
 export function PageError({
   title = 'Error',
   message,
   backLink,
   backLabel = 'Go Back',
-}: PageErrorProps): React.ReactElement {
+}: {
+  title?: string;
+  message: string;
+  backLink?: string;
+  backLabel?: string;
+}): React.ReactElement {
   return (
     <div className="bg-surface-deep flex min-h-screen items-center justify-center p-8">
-      <div className="max-w-md rounded-xl border border-red-600/30 bg-red-900/20 p-8 text-center">
-        <h2 className="mb-2 text-xl font-semibold text-red-400">{title}</h2>
-        <p className="text-text-theme-secondary mb-6">{message}</p>
-        {backLink && (
-          <Link
-            href={backLink}
-            className="bg-surface-raised hover:bg-border-theme text-text-theme-primary inline-block rounded-lg px-6 py-2 transition-colors"
-          >
-            {backLabel}
-          </Link>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Empty state component
-interface EmptyStateProps {
-  icon?: React.ReactNode;
-  title: string;
-  message?: string;
-  action?: React.ReactNode;
-  'data-testid'?: string;
-}
-
-export function EmptyState({
-  icon,
-  title,
-  message,
-  action,
-  'data-testid': testId,
-}: EmptyStateProps): React.ReactElement {
-  return (
-    <div
-      className="bg-surface-raised/30 text-text-theme-secondary border-border-theme rounded-lg border border-dashed p-8 text-center"
-      data-testid={testId}
-    >
-      {icon && <div className="mb-3">{icon}</div>}
-      <p className="font-medium">{title}</p>
-      {message && <p className="mt-1 text-sm">{message}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <Notice
+        title={title}
+        className="max-w-md"
+        action={
+          backLink && (
+            <Link
+              href={backLink}
+              className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded-lg px-4 py-2 transition-colors"
+            >
+              {backLabel}
+            </Link>
+          )
+        }
+      >
+        {message}
+      </Notice>
     </div>
   );
 }

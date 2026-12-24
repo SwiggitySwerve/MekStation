@@ -5,7 +5,14 @@ import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/m
 
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { computeDamagePercent } from '@/components/campaign/RosterStateCards';
-import { Badge, Button, Card, EmptyState, PageLayout } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageLayout,
+  StatCard,
+} from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -17,26 +24,6 @@ import type {
 } from './CampaignDashboardPage.types';
 
 import { getReadinessBadge } from './CampaignDashboardPage.utils';
-
-interface StatCardProps {
-  label: string;
-  value: string | number;
-  icon?: React.ReactNode;
-}
-
-function StatCard({ label, value, icon }: StatCardProps): React.ReactElement {
-  return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-text-theme-secondary mb-1 text-sm">{label}</p>
-          <p className="text-text-theme-primary text-3xl font-bold">{value}</p>
-        </div>
-        {icon && <div className="text-accent opacity-50">{icon}</div>}
-      </div>
-    </Card>
-  );
-}
 
 export function CampaignLoadingState(): React.ReactElement {
   return (

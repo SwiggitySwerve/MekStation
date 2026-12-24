@@ -6,12 +6,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
-import {
-  PageLayout,
-  PageLoading,
-  PageError,
-  EmptyState,
-} from '@/components/ui/PageLayout';
+import { PageLayout, PageError } from '@/components/ui/PageLayout';
 
 // Mock next/link
 jest.mock('next/link', () => {
@@ -153,30 +148,6 @@ describe('PageLayout Components', () => {
     });
   });
 
-  describe('PageLoading', () => {
-    it('should render default loading message', () => {
-      render(<PageLoading />);
-      expect(screen.getByText('Loading...')).toBeInTheDocument();
-    });
-
-    it('should render custom loading message', () => {
-      render(<PageLoading message="Fetching data..." />);
-      expect(screen.getByText('Fetching data...')).toBeInTheDocument();
-    });
-
-    it('should show spinner animation', () => {
-      const { container } = render(<PageLoading />);
-      expect(container.querySelector('.animate-spin')).toBeInTheDocument();
-    });
-
-    it('should be centered', () => {
-      const { container } = render(<PageLoading />);
-      expect(container.firstChild).toHaveClass('flex');
-      expect(container.firstChild).toHaveClass('items-center');
-      expect(container.firstChild).toHaveClass('justify-center');
-    });
-  });
-
   describe('PageError', () => {
     it('should render default error title', () => {
       render(<PageError message="Something went wrong" />);
@@ -209,48 +180,9 @@ describe('PageLayout Components', () => {
       expect(screen.getByRole('link', { name: 'Go Back' })).toBeInTheDocument();
     });
 
-    it('should have error styling', () => {
-      const { container } = render(<PageError message="Error" />);
-      expect(container.querySelector('.bg-red-900\\/20')).toBeInTheDocument();
-      expect(
-        container.querySelector('.border-red-600\\/30'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  describe('EmptyState', () => {
-    it('should render title', () => {
-      render(<EmptyState title="No Items" />);
-      expect(screen.getByText('No Items')).toBeInTheDocument();
-    });
-
-    it('should render message', () => {
-      render(<EmptyState title="Empty" message="Try adding some items" />);
-      expect(screen.getByText('Try adding some items')).toBeInTheDocument();
-    });
-
-    it('should render icon', () => {
-      render(
-        <EmptyState title="Empty" icon={<span data-testid="icon">📭</span>} />,
-      );
-      expect(screen.getByTestId('icon')).toBeInTheDocument();
-    });
-
-    it('should render action', () => {
-      render(
-        <EmptyState
-          title="Empty"
-          action={<button data-testid="action-btn">Add Item</button>}
-        />,
-      );
-      expect(screen.getByTestId('action-btn')).toBeInTheDocument();
-    });
-
-    it('should have empty state styling', () => {
-      const { container } = render(<EmptyState title="Empty" />);
-      expect(container.firstChild).toHaveClass('bg-surface-raised/30');
-      expect(container.firstChild).toHaveClass('border-dashed');
-      expect(container.firstChild).toHaveClass('text-center');
+    it('announces the error', () => {
+      render(<PageError message="Unit not found" />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Unit not found');
     });
   });
 });

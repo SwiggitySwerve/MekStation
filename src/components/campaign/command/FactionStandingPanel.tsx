@@ -7,7 +7,7 @@ import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { Card } from '@/components/ui';
+import { Card, EmptyState } from '@/components/ui';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
@@ -16,8 +16,6 @@ import {
   STANDING_LEVEL_NAMES,
   type IFactionStanding,
 } from '@/types/campaign/factionStanding/IFactionStanding';
-
-import { CommandEmpty } from './CommandStates';
 
 /** How many of a faction's latest changes are listed. */
 const SHOWN_CHANGES = 5;
@@ -151,9 +149,10 @@ export function FactionStandingPanel({
   );
   if (standings.length === 0) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="No Faction Standing Yet"
         message="Standing changes when a contract ends."
+        data-testid="command-empty"
       />
     );
   }

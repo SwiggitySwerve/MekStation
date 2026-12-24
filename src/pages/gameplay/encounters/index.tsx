@@ -5,15 +5,15 @@ import { useRouter } from 'next/router';
  */
 import { useEffect, useState, useCallback } from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { EncounterCard } from '@/components/gameplay/encounters/EncounterCard';
 import {
   PageLayout,
-  PageLoading,
+  LoadingState,
   Card,
   Input,
   Button,
   EmptyState,
+  Notice,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
@@ -101,7 +101,7 @@ export default function EncountersListPage(): React.ReactElement {
   );
 
   if (!isInitialized || isLoading) {
-    return <PageLoading message="Loading encounters..." />;
+    return <LoadingState fullPage message="Loading encounters..." />;
   }
 
   // Truly-empty (no filter, no search) is the only state where seeding
@@ -192,7 +192,7 @@ export default function EncountersListPage(): React.ReactElement {
         </div>
       </Card>
 
-      <InlineErrorMessage message={error} />
+      <Notice className="mb-6">{error}</Notice>
 
       {/* Encounters Grid */}
       {filteredEncounters.length === 0 ? (

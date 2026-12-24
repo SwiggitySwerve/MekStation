@@ -6,14 +6,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import {
   Button,
   Card,
   EmptyState,
   PageError,
   PageLayout,
-  PageLoading,
+  LoadingState,
+  Notice,
 } from '@/components/ui';
 import {
   buildEncounterDetailHref,
@@ -103,7 +103,7 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
   );
 
   if (!router.isReady || !initialized) {
-    return <PageLoading message="Loading saved forces..." />;
+    return <LoadingState fullPage message="Loading saved forces..." />;
   }
 
   if (!encounterId || !encounter) {
@@ -138,7 +138,7 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
       backLabel="Back to Encounter"
       data-testid="encounter-force-selection-page"
     >
-      <InlineErrorMessage message={encounterError ?? forceError} />
+      <Notice className="mb-6">{encounterError ?? forceError}</Notice>
 
       {forces.length === 0 ? (
         <EmptyState

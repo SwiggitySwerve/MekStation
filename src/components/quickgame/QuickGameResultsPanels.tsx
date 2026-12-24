@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 import type { IGameEvent } from '@/types/gameplay';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
+import { TabPanel } from '@/components/ui';
+
 import type {
   IQuickGameUnitCondition,
   QuickGameResultsViewModel,
@@ -19,6 +21,10 @@ import {
   UnitStatusRow,
 } from './QuickGameResultsSections';
 
+/** Joins the results tabs to the panel below them. */
+export const RESULTS_TABS_ID = 'quick-game-results';
+
+/** Renders the content of the chosen results tab inside the one tab panel. */
 export function ResultsTabPanels({
   activeTab,
   gameId,
@@ -41,37 +47,37 @@ export function ResultsTabPanels({
   readonly keyMoments: readonly IKeyMoment[];
 }): React.ReactElement {
   return (
-    <>
-      <SummaryPanel
-        activeTab={activeTab}
-        scenario={scenario}
-        viewModel={viewModel}
-        keyMoments={keyMoments}
-      />
-      <UnitsPanel
-        activeTab={activeTab}
-        units={viewModel.allUnits}
-        events={events}
-        conditions={viewModel.unitConditions}
-      />
-      <DamagePanel
-        activeTab={activeTab}
-        events={events}
-        units={viewModel.damageUnits}
-      />
-      <TimelinePanel activeTab={activeTab} events={events} />
-      <ReplayPanel activeTab={activeTab} events={events} gameId={gameId} />
-    </>
+    <TabPanel idBase={RESULTS_TABS_ID} active={activeTab}>
+      {activeTab === 'summary' && (
+        <SummaryPanel
+          scenario={scenario}
+          viewModel={viewModel}
+          keyMoments={keyMoments}
+        />
+      )}
+      {activeTab === 'units' && (
+        <UnitsPanel
+          units={viewModel.allUnits}
+          events={events}
+          conditions={viewModel.unitConditions}
+        />
+      )}
+      {activeTab === 'damage' && (
+        <DamagePanel events={events} units={viewModel.damageUnits} />
+      )}
+      {activeTab === 'timeline' && <TimelinePanel events={events} />}
+      {activeTab === 'replay' && (
+        <QuickGameReplayPanel events={events} gameId={gameId} />
+      )}
+    </TabPanel>
   );
 }
 
 function SummaryPanel({
-  activeTab,
   scenario,
   viewModel,
   keyMoments,
 }: {
-  readonly activeTab: ResultsTab;
   readonly scenario: {
     readonly template: { readonly name: string };
     readonly mapPreset: {
@@ -83,13 +89,7 @@ function SummaryPanel({
   readonly keyMoments: readonly IKeyMoment[];
 }): React.ReactElement {
   return (
-    <div
-      role="tabpanel"
-      id="tabpanel-summary"
-      aria-labelledby="tab-summary"
-      hidden={activeTab !== 'summary'}
-      className="p-4"
-    >
+    <div className="p-4">
       <BattleSummary
         outcome={viewModel.outcome}
         combatStats={viewModel.combatStats}
@@ -125,23 +125,16 @@ function ScenarioSummary({
 }
 
 function UnitsPanel({
-  activeTab,
   units,
   events,
   conditions,
 }: {
-  readonly activeTab: ResultsTab;
   readonly units: readonly QuickGameUnitRow[];
   readonly events: readonly IGameEvent[];
   readonly conditions: ReadonlyMap<string, IQuickGameUnitCondition>;
 }): React.ReactElement {
   return (
-    <div
-      role="tabpanel"
-      id="tabpanel-units"
-      aria-labelledby="tab-units"
-      hidden={activeTab !== 'units'}
-    >
+    <div>
       {units.length === 0 ? (
         <p className="text-text-theme-muted p-4 text-center">
           No units in this battle.
@@ -164,11 +157,9 @@ function UnitsPanel({
 }
 
 function DamagePanel({
-  activeTab,
   events,
   units,
 }: {
-  readonly activeTab: ResultsTab;
   readonly events: readonly IGameEvent[];
   readonly units: QuickGameResultsViewModel['damageUnits'];
 }): React.ReactElement {
@@ -183,35 +174,20 @@ function DamagePanel({
     [events, units],
   );
   return (
-    <div
-      role="tabpanel"
-      id="tabpanel-damage"
-      aria-labelledby="tab-damage"
-      hidden={activeTab !== 'damage'}
-      className="p-4"
-    >
+    <div className="p-4">
       <DamageMatrix events={events} units={units} />
-      {activeTab === 'damage' && (
-        <BattleLosses className="mt-4" heading="h3" report={report} />
-      )}
+      <BattleLosses className="mt-4" heading="h3" report={report} />
     </div>
   );
 }
 
 function TimelinePanel({
-  activeTab,
   events,
 }: {
-  readonly activeTab: ResultsTab;
   readonly events: readonly IGameEvent[];
 }): React.ReactElement {
   return (
-    <div
-      role="tabpanel"
-      id="tabpanel-timeline"
-      aria-labelledby="tab-timeline"
-      hidden={activeTab !== 'timeline'}
-    >
+    <div>
       {events.length === 0 ? (
         <p className="text-text-theme-muted p-4 text-center">
           No events recorded.
@@ -222,29 +198,6 @@ function TimelinePanel({
             <TimelineEventRow key={event.id} event={event} index={index} />
           ))}
         </div>
-      )}
-    </div>
-  );
-}
-
-function ReplayPanel({
-  activeTab,
-  events,
-  gameId,
-}: {
-  readonly activeTab: ResultsTab;
-  readonly events: readonly IGameEvent[];
-  readonly gameId: string;
-}): React.ReactElement {
-  return (
-    <div
-      role="tabpanel"
-      id="tabpanel-replay"
-      aria-labelledby="tab-replay"
-      hidden={activeTab !== 'replay'}
-    >
-      {activeTab === 'replay' && (
-        <QuickGameReplayPanel events={events} gameId={gameId} />
       )}
     </div>
   );

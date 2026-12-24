@@ -25,6 +25,7 @@ import React from 'react';
 import type { WeaponFireMode } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
+import { Badge } from '@/components/ui/Badge';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { type IAttackPreview } from '@/utils/gameplay/toHit/preview';
 
@@ -34,7 +35,6 @@ import {
   minimumRangePenaltyForWeapon,
   RangeBadge,
 } from './WeaponSelector.range';
-import { StatusBadge } from './WeaponStatusBadge';
 
 interface WeaponRowProps {
   weapon: IWeapon;
@@ -147,18 +147,22 @@ function WeaponRow({
           </span>
         )}
         {destroyed && (
-          <StatusBadge
-            label="Destroyed"
-            testid={`weapon-destroyed-${weapon.id}`}
-            tone="gray"
-          />
+          <Badge
+            size="sm"
+            variant="muted"
+            data-testid={`weapon-destroyed-${weapon.id}`}
+          >
+            Destroyed
+          </Badge>
         )}
         {!destroyed && noAmmo && (
-          <StatusBadge
-            label="No ammo"
-            testid={`weapon-no-ammo-${weapon.id}`}
-            tone="red"
-          />
+          <Badge
+            size="sm"
+            variant="red"
+            data-testid={`weapon-no-ammo-${weapon.id}`}
+          >
+            No Ammo
+          </Badge>
         )}
         {!destroyed && !automatic && outOfRange && (
           /*
@@ -166,25 +170,31 @@ function WeaponRow({
            * uses the red tone so it's visually distinct from amber
            * warnings (previously both used amber which blurred meaning).
            */
-          <StatusBadge
-            label="Out of range"
-            testid={`weapon-out-of-range-${weapon.id}`}
-            tone="red"
-          />
+          <Badge
+            size="sm"
+            variant="red"
+            data-testid={`weapon-out-of-range-${weapon.id}`}
+          >
+            Out of Range
+          </Badge>
         )}
         {!destroyed && automatic && (
-          <StatusBadge
-            label="Fires Automatically"
-            testid={`weapon-automatic-${weapon.id}`}
-            tone="gray"
-          />
+          <Badge
+            size="sm"
+            variant="muted"
+            data-testid={`weapon-automatic-${weapon.id}`}
+          >
+            Fires Automatically
+          </Badge>
         )}
         {!destroyed && !outOfRange && insideMinimumRange && (
-          <StatusBadge
-            label={`Min +${minimumRangePenalty}`}
-            testid={`weapon-min-range-${weapon.id}`}
-            tone="amber"
-          />
+          <Badge
+            size="sm"
+            variant="amber"
+            data-testid={`weapon-min-range-${weapon.id}`}
+          >
+            Min +{minimumRangePenalty}
+          </Badge>
         )}
       </div>
       {onModeChange && (

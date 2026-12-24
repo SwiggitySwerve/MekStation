@@ -8,7 +8,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import type { Money } from '@/types/campaign/Money';
 
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import {
   dayAdvanceWarnings,
   type IDayWarning,
@@ -66,7 +66,7 @@ export function useDayWarningGate(): IDayWarningGate {
   };
 
   const dialog = (
-    <DialogTemplate
+    <Dialog
       isOpen={warnings.length > 0}
       onClose={cancel}
       title="Before You Advance"
@@ -97,7 +97,7 @@ export function useDayWarningGate(): IDayWarningGate {
           </li>
         ))}
       </ul>
-    </DialogTemplate>
+    </Dialog>
   );
 
   return { guard, dialog };

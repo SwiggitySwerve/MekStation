@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import React from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
-import { Button, Card, PageLayout } from '@/components/ui';
+import { Button, Card, PageLayout, Notice } from '@/components/ui';
 
 interface PreBattleLoadingProps {
   backLink: string;
@@ -46,9 +45,7 @@ export function PreBattleLoadError({
       data-testid="pre-battle-load-error"
     >
       <Card className="p-6">
-        <div role="alert">
-          <InlineErrorMessage message={message} />
-        </div>
+        <Notice className="mb-6">{message}</Notice>
         <Button onClick={reload}>Reload encounter</Button>
       </Card>
     </PageLayout>

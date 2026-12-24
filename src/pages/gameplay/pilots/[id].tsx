@@ -5,14 +5,13 @@ import type { IAward } from '@/types/award';
 
 import { AwardDetailModal, AwardRibbon } from '@/components/award';
 import {
-  DeleteConfirmModal,
   EditIdentityModal,
   PilotCareerTab,
   PilotOverviewTab,
   PilotDetailSkeleton,
 } from '@/components/pilots';
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout, PageError, Button } from '@/components/ui';
+import { PageLayout, PageError, Button, ConfirmDialog } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { usePilotSelector, usePilotById } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot';
@@ -238,13 +237,18 @@ export default function PilotDetailPage(): React.ReactElement {
         <PilotCareerTab pilotId={pilotId!} pilotName={pilot.name} />
       )}
 
-      <DeleteConfirmModal
-        pilotName={pilot.name}
+      <ConfirmDialog
         isOpen={isDeleteModalOpen}
-        isDeleting={isDeleting}
+        title="Delete Pilot?"
+        confirmLabel="Delete Pilot"
+        busy={isDeleting}
         onConfirm={handleDelete}
         onCancel={() => setIsDeleteModalOpen(false)}
-      />
+      >
+        Are you sure you want to permanently delete{' '}
+        <span className="text-accent font-semibold">{pilot.name}</span>? This
+        action cannot be undone.
+      </ConfirmDialog>
 
       {selectedAward && (
         <AwardDetailModal

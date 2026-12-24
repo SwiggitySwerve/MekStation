@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 import {
-  PageLoading,
+  LoadingState,
   PageError,
   Card,
   CardSection,
@@ -15,7 +15,6 @@ import {
   TechBaseBadge,
   StatRow,
   StatList,
-  StatCard,
   StatGrid,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
@@ -105,7 +104,12 @@ function PhysicalPropertiesCard({
   readonly equipment: EquipmentData;
 }): React.ReactElement {
   return (
-    <StatCard title="Physical Properties" icon={<CubeIcon />} variant="cyan">
+    <CardSection
+      asCard
+      title="Physical Properties"
+      icon={<CubeIcon />}
+      titleColor="cyan"
+    >
       <StatList>
         {equipment.weight !== undefined && (
           <StatRow label="Weight" value={`${equipment.weight} tons`} />
@@ -124,7 +128,7 @@ function PhysicalPropertiesCard({
           <StatRow label="Battle Value" value={equipment.battleValue} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -134,7 +138,12 @@ function AvailabilityCard({
   readonly equipment: EquipmentData;
 }): React.ReactElement {
   return (
-    <StatCard title="Availability" icon={<CalendarIcon />} variant="amber">
+    <CardSection
+      asCard
+      title="Availability"
+      icon={<CalendarIcon />}
+      titleColor="amber"
+    >
       <StatList>
         {equipment.introductionYear !== undefined && (
           <StatRow label="Introduced" value={equipment.introductionYear} />
@@ -146,7 +155,7 @@ function AvailabilityCard({
           <StatRow label="Reintroduced" value={equipment.reintroductionYear} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -164,7 +173,12 @@ function CombatStatsGrid({
 
   return (
     <StatGrid cols={2} className="mb-6">
-      <StatCard title="Combat Stats" icon={<FlameIcon />} variant="rose">
+      <CardSection
+        asCard
+        title="Combat Stats"
+        icon={<FlameIcon />}
+        titleColor="rose"
+      >
         <StatList>
           {equipment.damage !== undefined && (
             <StatRow label="Damage" value={equipment.damage} highlight />
@@ -176,10 +190,15 @@ function CombatStatsGrid({
             <StatRow label="Ammo/Ton" value={equipment.ammoPerTon} />
           )}
         </StatList>
-      </StatCard>
+      </CardSection>
 
       {hasRangeData && (
-        <StatCard title="Range Profile" icon={<TargetIcon />} variant="emerald">
+        <CardSection
+          asCard
+          title="Range Profile"
+          icon={<TargetIcon />}
+          titleColor="emerald"
+        >
           <StatList>
             {equipment.minimumRange !== undefined &&
               equipment.minimumRange > 0 && (
@@ -198,7 +217,7 @@ function CombatStatsGrid({
               <StatRow label="Extreme Range" value={equipment.extremeRange} />
             )}
           </StatList>
-        </StatCard>
+        </CardSection>
       )}
     </StatGrid>
   );
@@ -278,7 +297,7 @@ export default function EquipmentDetailPage(): React.ReactElement {
   }, [id]);
 
   if (loading) {
-    return <PageLoading message="Loading equipment data..." />;
+    return <LoadingState fullPage message="Loading equipment data..." />;
   }
 
   if (error || !equipment) {

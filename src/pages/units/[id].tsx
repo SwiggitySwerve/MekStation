@@ -9,8 +9,7 @@ import {
   CardSection,
   PageError,
   PageLayout,
-  PageLoading,
-  StatCard,
+  LoadingState,
   StatGrid,
   StatList,
   StatRow,
@@ -100,7 +99,12 @@ function PhysicalPropertiesCard({
   readonly engine?: IParsedUnitFields['engine'];
 }) {
   return (
-    <StatCard title="Physical Properties" icon={<CubeIcon />} variant="emerald">
+    <CardSection
+      asCard
+      title="Physical Properties"
+      icon={<CubeIcon />}
+      titleColor="emerald"
+    >
       <StatList>
         <StatRow label="Tonnage" value={`${unit.tonnage} tons`} highlight />
         <StatRow label="Weight Class" value={resolveWeightClass(unit)} />
@@ -117,7 +121,7 @@ function PhysicalPropertiesCard({
           <StatRow label="Engine Rating" value={engine.rating} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -127,7 +131,7 @@ function MovementCard({
   readonly movement?: IParsedUnitFields['movement'];
 }) {
   return (
-    <StatCard title="Movement" icon={<SpeedIcon />} variant="cyan">
+    <CardSection asCard title="Movement" icon={<SpeedIcon />} titleColor="cyan">
       <StatList>
         {movement?.walkMP !== undefined && (
           <StatRow label="Walk MP" value={movement.walkMP} highlight />
@@ -145,7 +149,7 @@ function MovementCard({
           <StatRow label="Jump MP" value={movement.jumpMP} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -157,7 +161,7 @@ function ArmorCard({
   readonly totalArmor?: IParsedUnitFields['totalArmor'];
 }) {
   return (
-    <StatCard title="Armor" icon={<ShieldIcon />} variant="rose">
+    <CardSection asCard title="Armor" icon={<ShieldIcon />} titleColor="rose">
       <StatList>
         {totalArmor !== undefined && (
           <StatRow label="Total Armor" value={totalArmor} highlight />
@@ -171,7 +175,7 @@ function ArmorCard({
             />
           ))}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -183,7 +187,12 @@ function HeatManagementCard({
   if (!heatSinks) return null;
 
   return (
-    <StatCard title="Heat Management" icon={<FlameIcon />} variant="amber">
+    <CardSection
+      asCard
+      title="Heat Management"
+      icon={<FlameIcon />}
+      titleColor="amber"
+    >
       <StatList>
         {heatSinks.total !== undefined && (
           <StatRow label="Heat Sinks" value={heatSinks.total} highlight />
@@ -192,7 +201,7 @@ function HeatManagementCard({
           <StatRow label="Type" value={heatSinks.type.replace(/_/g, ' ')} />
         )}
       </StatList>
-    </StatCard>
+    </CardSection>
   );
 }
 
@@ -258,7 +267,7 @@ export default function CustomUnitDetailPage(): React.ReactElement {
   const router = useRouter();
   const { id } = router.query;
   if (!id || typeof id !== 'string')
-    return <PageLoading message="Loading unit data..." />;
+    return <LoadingState fullPage message="Loading unit data..." />;
   return <SavedUnitDetail key={id} id={id} />;
 }
 
@@ -324,7 +333,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
   const restore = useRestoreVersion(id, reloadAfterRestore);
 
   if (loading) {
-    return <PageLoading message="Loading unit data..." />;
+    return <LoadingState fullPage message="Loading unit data..." />;
   }
 
   if (error || !unit) {

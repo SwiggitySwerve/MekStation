@@ -4,19 +4,20 @@ import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { BayError, BayLoading } from '@/components/campaign/bays/BayStates';
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
-import {
-  CommandError,
-  CommandLoading,
-} from '@/components/campaign/command/CommandStates';
 import {
   CampaignCoopRouteSurfaceConnected,
   type CampaignCoopRouteId,
 } from '@/components/campaign/coop';
 import { isElectron } from '@/components/settings/useElectron';
-import { EmptyState, PageLayout } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  LoadingCards,
+  Notice,
+  PageLayout,
+} from '@/components/ui';
 import {
   isLifecycleRefusalCode,
   LIFECYCLE_UNSUPPORTED_CODE,
@@ -294,10 +295,11 @@ export function CampaignLoadingState({
   subtitle,
   variant = 'command',
 }: LoadingStateProps): React.ReactElement {
-  const Loading = variant === 'bay' ? BayLoading : CommandLoading;
   return (
     <PageLayout title={title} subtitle={subtitle} maxWidth="wide">
-      <Loading />
+      <LoadingCards
+        data-testid={variant === 'bay' ? 'bay-loading' : 'command-loading'}
+      />
     </PageLayout>
   );
 }
@@ -435,6 +437,47 @@ export function CampaignPageFrameFromShell({
   );
 }
 
+const campaignErrorTitles = {
+  bay: 'Could Not Load Bay',
+  command: 'Could Not Complete the Command',
+} as const;
+
+/**
+ * The error Notice of a bay or command surface. It has a button, reading
+ * `retryLabel`, only when `onRetry` is given.
+ */
+function CampaignErrorNotice({
+  surface,
+  message,
+  onRetry,
+  retryLabel = 'Retry',
+}: {
+  readonly surface: keyof typeof campaignErrorTitles;
+  readonly message: string;
+  readonly onRetry?: () => void;
+  readonly retryLabel?: string;
+}): React.ReactElement {
+  return (
+    <Notice
+      data-testid={`${surface}-error`}
+      title={campaignErrorTitles[surface]}
+      action={
+        onRetry && (
+          <Button
+            size="sm"
+            onClick={onRetry}
+            data-testid={`${surface}-error-retry`}
+          >
+            {retryLabel}
+          </Button>
+        )
+      }
+    >
+      {message}
+    </Notice>
+  );
+}
+
 export function CampaignBayLoadError({
   campaignId,
   loadStatus,
@@ -442,7 +485,8 @@ export function CampaignBayLoadError({
   reloadPage,
 }: CampaignLoadErrorProps): React.ReactElement {
   return (
-    <BayError
+    <CampaignErrorNotice
+      surface="bay"
       message={loadStatus.errorMessage ?? message}
       {...loadErrorAction(campaignId, loadStatus, reloadPage)}
     />
@@ -456,7 +500,8 @@ export function CampaignCommandLoadError({
   reloadPage,
 }: CampaignLoadErrorProps): React.ReactElement {
   return (
-    <CommandError
+    <CampaignErrorNotice
+      surface="command"
       message={loadStatus.errorMessage ?? message}
       {...loadErrorAction(campaignId, loadStatus, reloadPage)}
     />
@@ -487,7 +532,8 @@ export function renderCampaignCommandFeedback({
 }: CampaignCommandFeedbackProps): React.ReactElement | null {
   if (actionError) {
     return (
-      <CommandError
+      <CampaignErrorNotice
+        surface="command"
         message={actionError}
         onRetry={onClearActionError ?? (() => undefined)}
       />

@@ -137,7 +137,7 @@ describe('InstalledMassDetails in BuildSummaryCard', () => {
     const summary = details.querySelector('summary');
     expect(summary).not.toBeNull();
     expect(summary).toHaveTextContent('Installed Mass Breakdown');
-    expect(summary).toHaveClass('min-h-11');
+    expect(summary).toHaveClass('pointer-coarse:min-h-11');
 
     // Toggle disclosure open and closed via native summary control.
     fireEvent.click(summary!);

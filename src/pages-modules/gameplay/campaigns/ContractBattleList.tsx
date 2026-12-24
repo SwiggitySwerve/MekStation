@@ -5,7 +5,7 @@ import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import {
   openBattles,
   refusalCounts,
@@ -95,7 +95,7 @@ export function ContractBattleList({
           {error}
         </p>
       )}
-      <DialogTemplate
+      <Dialog
         isOpen={declining !== null}
         onClose={() => setDeclining(null)}
         title="Decline This Battle?"
@@ -130,7 +130,7 @@ export function ContractBattleList({
             ? 'It does not count against the contract.'
             : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
         </p>
-      </DialogTemplate>
+      </Dialog>
     </section>
   );
 }

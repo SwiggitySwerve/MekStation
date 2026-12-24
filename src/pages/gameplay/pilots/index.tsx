@@ -7,55 +7,23 @@ import { useRouter } from 'next/router';
 import { useEffect, useState, useCallback } from 'react';
 
 import { AwardRibbon } from '@/components/award';
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import {
   SkeletonText,
   SkeletonInput,
 } from '@/components/common/SkeletonLoader';
+import { PilotStatusBadge } from '@/components/pilots/PilotStatusBadge';
 import {
   PageLayout,
   Card,
   Input,
   Button,
-  Badge,
   EmptyState,
+  Notice,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import { usePilotSelector, useFilteredPilots } from '@/stores/usePilotStore';
 import { IPilot, PilotStatus, PilotType, getPilotRating } from '@/types/pilot';
-
-// =============================================================================
-// Status Badge Component
-// =============================================================================
-
-interface StatusBadgeProps {
-  status: PilotStatus;
-}
-
-function StatusBadge({ status }: StatusBadgeProps): React.ReactElement {
-  const variants: Record<
-    PilotStatus,
-    { variant: 'emerald' | 'amber' | 'orange' | 'red' | 'slate'; label: string }
-  > = {
-    [PilotStatus.Active]: { variant: 'emerald', label: 'Active' },
-    [PilotStatus.Injured]: { variant: 'orange', label: 'Injured' },
-    [PilotStatus.MIA]: { variant: 'amber', label: 'MIA' },
-    [PilotStatus.KIA]: { variant: 'red', label: 'KIA' },
-    [PilotStatus.Retired]: { variant: 'slate', label: 'Retired' },
-  };
-
-  const { variant, label } = variants[status] || {
-    variant: 'slate',
-    label: status,
-  };
-
-  return (
-    <Badge variant={variant} size="sm">
-      {label}
-    </Badge>
-  );
-}
 
 // =============================================================================
 // Pilot Card Component
@@ -117,7 +85,7 @@ function PilotCard({ pilot }: PilotCardProps): React.ReactElement {
 
         {/* Stats Row */}
         <div className="flex items-center justify-between">
-          <StatusBadge status={pilot.status} />
+          <PilotStatusBadge status={pilot.status} size="sm" />
 
           {pilot.affiliation && (
             <span className="text-text-theme-secondary max-w-[120px] truncate text-xs">
@@ -364,7 +332,7 @@ export default function PilotRosterPage(): React.ReactElement {
         </div>
       </Card>
 
-      <InlineErrorMessage message={error} />
+      <Notice className="mb-6">{error}</Notice>
 
       {/* Pilot Grid */}
       {filteredPilots.length === 0 ? (

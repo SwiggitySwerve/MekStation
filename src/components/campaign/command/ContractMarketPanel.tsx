@@ -18,14 +18,12 @@ import React from 'react';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge } from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import {
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
-
-import { CommandEmpty } from './CommandStates';
 
 // =============================================================================
 // Duration Helper
@@ -221,17 +219,19 @@ export function ContractMarketPanel({
 }: ContractMarketPanelProps): React.ReactElement {
   if (offers.length === 0 && marketOff) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="The Contract Market Is Off"
         message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+        data-testid="command-empty"
       />
     );
   }
   if (offers.length === 0) {
     return (
-      <CommandEmpty
+      <EmptyState
         title="No contracts on the market"
         message="The contract market has no offers this cycle. Advance to the next month to refresh the market."
+        data-testid="command-empty"
       />
     );
   }

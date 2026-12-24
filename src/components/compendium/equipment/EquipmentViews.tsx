@@ -4,7 +4,9 @@
  */
 import Link from 'next/link';
 
-import { Badge, TechBaseBadge } from '@/components/ui';
+import type { DataColumn } from '@/components/ui';
+
+import { Badge, DataTable, TechBaseBadge } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -209,109 +211,101 @@ export function EquipmentListView({
   );
 }
 
+/** The table's columns. The name is the link to the equipment's page. */
+const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
+  {
+    key: 'name',
+    header: 'Name',
+    cell: (eq) => (
+      <Link
+        href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
+        aria-label={`Open ${eq.name} equipment details`}
+        data-testid={`equipment-table-link-${eq.id}`}
+        className="text-text-theme-primary hover:text-accent focus-visible:ring-accent flex min-h-6 items-center rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+      >
+        {eq.name}
+      </Link>
+    ),
+  },
+  {
+    key: 'type',
+    header: 'Type',
+    cell: (eq) => {
+      const colors = getEquipmentDisplayColors(eq.category, eq.name);
+      return (
+        colors && (
+          <Badge
+            variant={
+              colors.badgeVariant as
+                | 'rose'
+                | 'amber'
+                | 'sky'
+                | 'violet'
+                | 'fuchsia'
+                | 'slate'
+                | 'yellow'
+                | 'teal'
+                | 'emerald'
+                | 'lime'
+                | 'red'
+            }
+            size="sm"
+          >
+            {colors.label}
+          </Badge>
+        )
+      );
+    },
+  },
+  {
+    key: 'tech',
+    header: 'Tech',
+    cell: (eq) =>
+      eq.techBase && (
+        <TechBaseBadge
+          techBase={eq.techBase}
+          sharedTechBase={eq.sharedTechBase}
+        />
+      ),
+  },
+  {
+    key: 'weight',
+    header: 'Weight',
+    numeric: true,
+    cell: (eq) => (eq.weight !== undefined ? `${eq.weight}` : '-'),
+  },
+  {
+    key: 'slots',
+    header: 'Slots',
+    numeric: true,
+    cell: (eq) => eq.criticalSlots ?? '-',
+  },
+  {
+    key: 'damage',
+    header: 'Damage',
+    numeric: true,
+    cell: (eq) => <span className="text-cyan-400">{eq.damage ?? '-'}</span>,
+  },
+  {
+    key: 'heat',
+    header: 'Heat',
+    numeric: true,
+    cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
+  },
+];
+
 // Table View - Compact data table
 export function EquipmentTableView({
   equipment,
 }: ViewProps): React.ReactElement {
   return (
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-surface-base/60 border-border-theme-subtle/50 border-b">
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
-                Name
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase">
-                Type
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-center text-xs font-semibold tracking-wider uppercase">
-                Tech
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-semibold tracking-wider uppercase">
-                Wt
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-semibold tracking-wider uppercase">
-                Slots
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-semibold tracking-wider uppercase">
-                Dmg
-              </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-semibold tracking-wider uppercase">
-                Heat
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-border-theme-subtle/30 divide-y">
-            {equipment.map((eq) => {
-              const colors = getEquipmentDisplayColors(eq.category, eq.name);
-              const detailHref = `/compendium/equipment/${encodeURIComponent(eq.id)}`;
-
-              return (
-                <tr
-                  key={eq.id}
-                  className="hover:bg-surface-raised/20 relative transition-colors"
-                >
-                  <td className="relative px-3 py-2">
-                    <Link
-                      href={detailHref}
-                      aria-label={`Open ${eq.name} equipment details`}
-                      data-testid={`equipment-table-link-${eq.id}`}
-                      className="focus-visible:ring-accent absolute inset-0 z-0 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-                    />
-                    <span className="text-text-theme-primary pointer-events-none relative z-10 font-medium">
-                      {eq.name}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    {colors && (
-                      <Badge
-                        variant={
-                          colors.badgeVariant as
-                            | 'rose'
-                            | 'amber'
-                            | 'sky'
-                            | 'violet'
-                            | 'fuchsia'
-                            | 'slate'
-                            | 'yellow'
-                            | 'teal'
-                            | 'emerald'
-                            | 'lime'
-                            | 'red'
-                        }
-                        size="sm"
-                      >
-                        {colors.label}
-                      </Badge>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-center">
-                    {eq.techBase && (
-                      <TechBaseBadge
-                        techBase={eq.techBase}
-                        sharedTechBase={eq.sharedTechBase}
-                      />
-                    )}
-                  </td>
-                  <td className="text-text-theme-primary/80 px-3 py-2 text-right font-mono">
-                    {eq.weight !== undefined ? `${eq.weight}` : '-'}
-                  </td>
-                  <td className="text-text-theme-primary/80 px-3 py-2 text-right font-mono">
-                    {eq.criticalSlots ?? '-'}
-                  </td>
-                  <td className="px-3 py-2 text-right font-mono text-cyan-400">
-                    {eq.damage ?? '-'}
-                  </td>
-                  <td className="text-accent px-3 py-2 text-right font-mono">
-                    {eq.heat ?? '-'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        label="Equipment"
+        columns={EQUIPMENT_COLUMNS}
+        rows={equipment}
+        rowKey={(eq) => eq.id}
+      />
     </div>
   );
 }

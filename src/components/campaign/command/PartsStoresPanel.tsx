@@ -6,10 +6,8 @@ import React, { useState } from 'react';
 
 import type { IStoredPart } from '@/lib/campaign/markets/partSale';
 
-import { Button, Card, Input } from '@/components/ui';
+import { Button, Card, Input, EmptyState } from '@/components/ui';
 import { Money } from '@/types/campaign/Money';
-
-import { CommandEmpty } from './CommandStates';
 
 export interface PartsStoresPanelProps {
   readonly parts: readonly IStoredPart[];
@@ -90,9 +88,10 @@ export function PartsStoresPanel({
         Parts In Stores
       </h2>
       {parts.length === 0 ? (
-        <CommandEmpty
+        <EmptyState
           title="No Parts In Stores"
           message="Delivered orders and salvaged parts are kept here."
+          data-testid="command-empty"
         />
       ) : (
         parts.map((part) => <PartRow key={part.partId} part={part} {...sale} />)

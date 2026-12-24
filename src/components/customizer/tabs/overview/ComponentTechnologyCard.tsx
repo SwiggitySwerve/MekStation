@@ -12,6 +12,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { getArmorDefinition } from '@/types/construction/ArmorType';
 import { getEngineDefinition } from '@/types/construction/EngineType';
@@ -236,33 +237,21 @@ export function ComponentTechnologyCard({
 
       {/* Full-width footer row; its rule overlaps the last rows' rules so the
           divider runs unbroken under both columns. */}
-      <details
-        className="group border-border-theme -mt-px border-t"
+      <Disclosure
+        title={readOnly ? 'Tech Base Settings' : 'Change Tech Base'}
         open={isEditorOpen}
-        onToggle={(event) => setIsEditorOpen(event.currentTarget.open)}
+        onOpenChange={setIsEditorOpen}
+        className="border-border-theme -mt-px border-t"
       >
-        {/* The same disclosure row as Armor's "Advanced Allocation Details":
-            trailing chevron, secondary text that brightens on hover. */}
-        <summary className="focus-visible:ring-accent text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-2 rounded text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-          {readOnly ? 'Tech Base Settings' : 'Change Tech Base'}
-          <AppIcon
-            name="chevron-down"
-            size="inline"
-            className="shrink-0 transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <div className="mt-2">
-          <TechBaseConfiguration
-            mode={techBaseMode}
-            components={componentTechBases}
-            componentValues={componentValues}
-            onModeChange={handleModeChange}
-            onComponentChange={handleComponentChange}
-            readOnly={readOnly}
-          />
-        </div>
-      </details>
+        <TechBaseConfiguration
+          mode={techBaseMode}
+          components={componentTechBases}
+          componentValues={componentValues}
+          onModeChange={handleModeChange}
+          onComponentChange={handleComponentChange}
+          readOnly={readOnly}
+        />
+      </Disclosure>
     </section>
   );
 }
