@@ -1114,43 +1114,6 @@
     ],
     "lightray-lgh-7w": ["collision: MML 3 + MML 3 (Left Torso)"]
   },
-  "locust-primitive": {
-    "locust-lct-1e": [
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "locust-lct-1e2": [
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "locust-lct-1v2": [
-      "missing: Rocket Launcher 10 (Left Arm)",
-      "missing: Rocket Launcher 10 (Right Arm)"
-    ],
-    "locust-lct-1vb": [
-      "missing: Small Pulse Laser (Left Arm)",
-      "missing: Small Pulse Laser (Right Arm)"
-    ],
-    "locust-lct-3m": [
-      "missing: Anti-Missile System (Left Arm)",
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "locust-lct-3v": ["missing: Medium Laser (Center Torso)"],
-    "locust-lct-5m": [
-      "missing: ER Small Laser (Left Arm)",
-      "missing: ER Small Laser (Right Arm)"
-    ],
-    "locust-lct-5t": [
-      "missing: Light Machine Gun Array (Left Arm)",
-      "missing: Light Machine Gun (Left Arm)",
-      "missing: Light Machine Gun (Left Arm)",
-      "missing: Light Machine Gun Array (Right Arm)",
-      "missing: Light Machine Gun (Right Arm)",
-      "missing: Light Machine Gun (Right Arm)"
-    ],
-    "locust-lct-5v": ["missing: ER Medium Laser (Center Torso)"]
-  },
   "lu-wei-bing-standard": {
     "lu-wei-bing-ln-4b": ["collision: Light PPC + Light PPC (Left Arm)"]
   },

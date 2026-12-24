@@ -2935,6 +2935,7 @@
   "scripts/miniatures/__tests__/galleryLightCannons.test.ts",
   "scripts/miniatures/__tests__/galleryLightLegs.test.ts",
   "scripts/miniatures/__tests__/galleryLimbOpenings.test.ts",
+  "scripts/miniatures/__tests__/galleryLocustGuns.test.ts",
   "scripts/miniatures/__tests__/galleryLocustHipCuts.test.ts",
   "scripts/miniatures/__tests__/galleryMantisLance.test.ts",
   "scripts/miniatures/__tests__/galleryMarauderHardware.test.ts",
