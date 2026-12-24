@@ -246,7 +246,11 @@ export function generateAtBContracts(
     );
 
     // Variable contract length
-    const lengthMonths = calculateContractLength(atbType, random);
+    const lengthMonths = calculateContractLength(
+      atbType,
+      random,
+      campaign.options.variableContractLength,
+    );
     const durationDays = contractLengthToDays(lengthMonths);
 
     const basePayment = (
@@ -414,7 +418,11 @@ export function generateFollowupContract(
   // Duration: use AtB length if applicable, otherwise legacy random
   let durationDays: number;
   if (atbType) {
-    const lengthMonths = calculateContractLength(atbType, random);
+    const lengthMonths = calculateContractLength(
+      atbType,
+      random,
+      campaign.options.variableContractLength,
+    );
     durationDays = contractLengthToDays(lengthMonths);
   } else {
     durationDays = generateRandomDuration(random);

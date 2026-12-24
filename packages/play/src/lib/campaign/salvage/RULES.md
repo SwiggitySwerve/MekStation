@@ -62,3 +62,14 @@ queued battles (`wreckDesigns.ts`), and the wrecks of any battle, hosted or
 played in this browser, get their design's name, tonnage and price. Prices on
 the outcome win. A design that cannot be read keeps the estimate and does not
 stop the day. Salvage already saved does not change.
+
+A wiped-out battle armor squad leaves a wreck only on 10 or more on 2d6
+(`ResolveScenarioTracker.java:478-482`); a platoon leaves one without a roll.
+
+# Repaying excess salvage
+
+With Repay Excess Salvage on, the day that settles a contract takes out of the
+funds what the company kept beyond its share of all that contract's salvage
+([salvageRepayment](salvageRepayment.ts)). Salvage not declined counts as
+kept, and after settlement declined salvage can no longer be accepted.
+Contracts saved before staged settlement are not charged.

@@ -7,6 +7,17 @@ interface ILabelledUnit {
   readonly name: string;
 }
 
+/** The leading whole words that fit; empty when not even the first does. */
+function leadingWords(name: string, limit: number): string {
+  let fit = '';
+  for (const word of name.split(' ')) {
+    const next = fit ? `${fit} ${word}` : word;
+    if (next.length > limit) break;
+    fit = next;
+  }
+  return fit;
+}
+
 export function shortUnitLabels(
   units: readonly ILabelledUnit[],
   surface: 'rail' | 'pill' = 'rail',
@@ -33,7 +44,9 @@ export function shortUnitLabels(
       id,
       chassis,
       model: model.length > 1 ? model : '',
-      short: suffix ? chassis.slice(0, 4) + suffix : chassis.slice(0, 7),
+      short: suffix
+        ? chassis.slice(0, 4) + suffix
+        : leadingWords(chassis, limit) || chassis.slice(0, 7),
     };
   });
   for (const field of ['chassis', 'model', 'short'] as const) {
@@ -60,7 +73,9 @@ export function shortUnitLabels(
   for (const { id, chassis } of candidates) {
     if (labels.has(id)) continue;
     // Leave room for the ordinal even on checked cells with a long name.
-    const stem = chassis.slice(0, 5).trimEnd();
+    // A pill has room for longer whole words than a rail cell.
+    const words = surface === 'pill' ? leadingWords(chassis, limit - 2) : '';
+    const stem = words || chassis.slice(0, 5).trimEnd();
     const key = stem.toLowerCase();
     const ordinal = (ordinals.get(key) ?? 0) + 1;
     ordinals.set(key, ordinal);

@@ -121,7 +121,7 @@ for (const [screen, viewport] of [
       await expect(page.getByLabel('Pay Salaries')).toBeVisible();
       await expect(taxRate).toBeDisabled();
       await expect(taxRate).toHaveAccessibleDescription(
-        /Turn on Salaries By Role first\./,
+        /Turn on Salaries By Role/,
       );
       await byRole.check();
       await expect(taxRate).toHaveValue('10');

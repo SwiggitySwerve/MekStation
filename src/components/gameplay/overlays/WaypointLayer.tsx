@@ -31,7 +31,10 @@
 
 import React from 'react';
 
-import type { ITabletopOverlayProjection } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
+import type {
+  IOverlayPoint,
+  ITabletopOverlayProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import type {
   Facing,
   IHexCoordinate,
@@ -62,6 +65,7 @@ import {
   legPriceChip,
   pivotPrice,
   showLegPrices,
+  routePriceShifts,
   LAST_WAYPOINT_RADIUS,
   type IWaypointPath,
   type IWaypointRouteTotal,
@@ -222,7 +226,9 @@ function WaypointPrice({
   mode,
   projection,
   pivot = false,
+  shift,
 }: {
+  readonly shift: IOverlayPoint;
   readonly leg: ILocomotionLeg;
   readonly mode?: MovementType;
   readonly projection: ITabletopOverlayProjection | null;
@@ -245,29 +251,33 @@ function WaypointPrice({
   return (
     <g {...attributes} pointerEvents="none">
       <OverlayUpright projection={projection} anchor={anchor}>
-        {({ x, y }) => (
-          <>
-            <rect
-              x={x + rect.x}
-              y={y + rect.y}
-              width={rect.width}
-              height={rect.height}
-              rx={isLeg ? 9 : 4}
-              fill="#0f172a"
-              fillOpacity={isLeg ? 0.85 : 0.9}
-            />
-            <text
-              x={x}
-              y={y + (isLeg ? 3 : price.baseline)}
-              textAnchor="middle"
-              fontSize={isLeg ? 11 : price.fontSize}
-              fontWeight={600}
-              fill="#f8fafc"
-            >
-              {label}
-            </text>
-          </>
-        )}
+        {(origin) => {
+          const x = origin.x + shift.x;
+          const y = origin.y + shift.y;
+          return (
+            <>
+              <rect
+                x={x + rect.x}
+                y={y + rect.y}
+                width={rect.width}
+                height={rect.height}
+                rx={isLeg ? 9 : 4}
+                fill="#0f172a"
+                fillOpacity={isLeg ? 0.85 : 0.9}
+              />
+              <text
+                x={x}
+                y={y + (isLeg ? 3 : price.baseline)}
+                textAnchor="middle"
+                fontSize={isLeg ? 11 : price.fontSize}
+                fontWeight={600}
+                fill="#f8fafc"
+              >
+                {label}
+              </text>
+            </>
+          );
+        }}
       </OverlayUpright>
     </g>
   );
@@ -368,6 +378,10 @@ export function WaypointLayer({
   const showCostChips = showLegPrices({ legs, zoom });
   const lastIndex = legs.length - 1;
   const showBadge = showTipBadge({ legs, zoom, routeTotal, totalInSummary });
+  const shifts = routePriceShifts(
+    { legs, zoom, routeTotal },
+    projection?.screen ?? hexToPixel,
+  );
 
   return (
     <g data-testid={testId} data-waypoint-count={legs.length}>
@@ -402,6 +416,7 @@ export function WaypointLayer({
         legs.map((leg, index) => (
           <WaypointPrice
             key={`leg-chip-${index}`}
+            shift={shifts[index].chip}
             mode={routeTotal?.mode}
             leg={leg}
             projection={projection}
@@ -411,6 +426,7 @@ export function WaypointLayer({
         <WaypointPrice
           pivot
           key={`leg-pivot-${index}`}
+          shift={shifts[index].pivot}
           mode={routeTotal?.mode}
           leg={leg}
           projection={projection}

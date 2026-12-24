@@ -19,6 +19,7 @@ import {
   type IBattleArmor,
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
+import { plural } from '@/utils/formatting/plural';
 
 import { stripBattleArmorMountQualifiers } from './libraryMapping';
 import {
@@ -191,7 +192,7 @@ export function validateBattleArmorSourceCriticals(
 
   if (unresolved.length > 0) {
     headerGaps.push(
-      `Unresolved critical-slot metadata for ${unresolved.length} equipment line(s)`,
+      `Unresolved critical-slot metadata for ${plural(unresolved.length, 'equipment line')}`,
     );
   }
 
@@ -420,7 +421,7 @@ export function validateBattleArmorUnitCriticals(
 
   if (unresolved.length > 0) {
     gaps.push(
-      `Unresolved critical-slot metadata for ${unresolved.length} equipment line(s)`,
+      `Unresolved critical-slot metadata for ${plural(unresolved.length, 'equipment line')}`,
     );
   }
 
