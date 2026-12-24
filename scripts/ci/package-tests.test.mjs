@@ -134,6 +134,11 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
       /^npx jest --selectProjects unit --ci .* --runTestsByPath \S+\/simulation-combat-integration\.test\.ts$/,
     ],
     [
+      'Choose the miniature model tests',
+      'miniatures',
+      /^node scripts\/ci\/reached-model-tests\.mjs --out "\$RUNNER_TEMP\/model-tests\.txt"$/,
+    ],
+    [
       'Fetch the miniature model pack',
       'miniatures',
       /^npm run miniatures:fetch$/,
@@ -142,7 +147,7 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
     [
       'Miniature model tests',
       'miniatures',
-      /^node scripts\/ci\/miniature-model-tests\.mjs --part pr -- --ci /,
+      /^node scripts\/ci\/miniature-model-tests\.mjs --part pr --only "\$RUNNER_TEMP\/model-tests\.txt" -- --ci /,
     ],
   ]) {
     const step = steps[at(name)];
@@ -161,6 +166,19 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
     at('Miniature model tests') > at('Fetch the miniature model pack'),
     'the pack is fetched first',
   );
+  assert.ok(
+    at('Fetch the miniature model pack') >
+      at('Choose the miniature model tests'),
+  );
+  // Only an explicit count of none skips them: a choice that crashed does not.
+  for (const name of [
+    'Fetch the miniature model pack',
+    'Miniature model tests',
+  ])
+    assert.equal(
+      steps[at(name)].if,
+      "${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' && steps.model-tests.outputs.count != '0' }}",
+    );
   // Nothing else fetches the pack or runs these tests.
   for (const pattern of [
     /miniature-model-tests\.mjs\b/,

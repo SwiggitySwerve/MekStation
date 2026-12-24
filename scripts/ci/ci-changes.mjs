@@ -236,7 +236,8 @@ export const CLOSURE_GATES = {
   // manifests, so their job fetches the pack and runs that part with the
   // pack required (scripts/ci/miniature-model-tests.mjs). Nightly Validation
   // runs the gallery part, so a change only that part can exercise leaves the
-  // gate off.
+  // gate off. The job then runs only the files the change reaches
+  // (scripts/ci/reached-model-tests.mjs).
   miniatures: {
     entries(root) {
       return selectModelFiles(modelTestFiles(root), { part: 'pr' });
@@ -339,8 +340,11 @@ function allGates(value, reason) {
   };
 }
 
-const matchesAny = (file, rules) =>
+export const matchesAny = (file, rules) =>
   rules.some((rule) => rule.test(file) || rule.test(srcPath(file)));
+
+/** Whether a changed path can alter what every check does. */
+export const isGlobalInput = (file) => matchesAny(file, GLOBAL);
 
 // Whether a changed path turns on the code or e2e gate, which the E2E job's
 // checkout needs. A flow path outside them would run the data step uncloned.
@@ -386,7 +390,7 @@ function readPackagingServerInputs(root) {
 /** Gate decisions for a list of changed repo-relative paths. */
 export function decide(root, changed) {
   const compilers = changed.some((file) => matchesAny(file, COMPILERS));
-  const global = changed.filter((file) => matchesAny(file, GLOBAL));
+  const global = changed.filter(isGlobalInput);
   if (global.length > 0) {
     const all = allGates(
       true,
@@ -421,7 +425,7 @@ export function decide(root, changed) {
   return { gates, reason: `${changed.length} changed file(s)` };
 }
 
-function changedFiles(root, base, head) {
+export function changedFiles(root, base, head) {
   return execFileSync(
     'git',
     ['diff', '--name-only', '--no-renames', base, head],

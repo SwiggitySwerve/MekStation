@@ -15,7 +15,9 @@
 // Checks runs it.
 //
 // Usage: node scripts/ci/miniature-model-tests.mjs --part pr|gallery
-//   [--shard k/n] [--report <file>] [--list] [-- <jest args>]
+//   [--shard k/n] [--only <file>] [--report <file>] [--list] [-- <jest args>]
+// --only: run the files that <file> names, one a line (reached-model-tests.mjs
+// writes it). Each must be in the part, and an empty list is an error.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -92,6 +94,18 @@ export function selectModelFiles(files, { part, shard }) {
   return selected;
 }
 
+/** The files `list` names, one a line. Throws unless each is in `files`. */
+export function onlyListed(files, list) {
+  const wanted = list.split('\n').filter(Boolean);
+  if (wanted.length === 0) throw new Error('--only names no test file');
+  const unknown = wanted.filter((file) => !files.includes(file));
+  if (unknown.length > 0)
+    throw new Error(
+      `--only names files not in the part: ${unknown.join(', ')}`,
+    );
+  return files.filter((file) => wanted.includes(file));
+}
+
 /** The Jest command line and environment for `files`. */
 export function jestInvocation(root, files, reportFile, jestArgs) {
   return {
@@ -146,6 +160,7 @@ function parseCommandLine(argv) {
     options: {
       part: { type: 'string' },
       shard: { type: 'string' },
+      only: { type: 'string' },
       report: { type: 'string' },
       list: { type: 'boolean' },
     },
@@ -160,6 +175,8 @@ function main(argv) {
   try {
     options = parseCommandLine(argv);
     files = selectModelFiles(modelTestFiles(root), options);
+    if (options.only !== undefined)
+      files = onlyListed(files, fs.readFileSync(options.only, 'utf8'));
   } catch (error) {
     console.error(`miniature model tests: FAIL: ${error.message}`);
     return 1;
