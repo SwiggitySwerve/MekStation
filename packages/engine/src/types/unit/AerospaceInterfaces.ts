@@ -5,6 +5,8 @@
  * Extended by add-aerospace-construction to include construction-time types.
  */
 
+import type { IMountedWeaponQuirks } from '@/types/equipment/MountedEquipment';
+
 import type { AerospaceLocation } from '../construction/UnitLocation';
 import type { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
@@ -84,6 +86,8 @@ export interface ISmallCraftCrew {
  * Aerospace-mounted equipment item
  */
 export interface IAerospaceMountedEquipment extends IUnitMountedEquipmentIdentity {
+  /** Design quirks of this weapon; see serialization/carriedWeaponQuirks. */
+  readonly weaponQuirks?: IMountedWeaponQuirks;
   /** Firing arc/location */
   readonly location: AerospaceLocation;
   /** Rear-mounted; a rear side mount fires into the aft-side arc */

@@ -28,6 +28,7 @@ import { appendEvent } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 
+import { chooseAntiMekOrder } from '../aiLegAttack';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
@@ -50,9 +51,8 @@ const since = (log: IGameSession, from: number, type: GameEventType) =>
 /** A battle in which the squad has just attached to the tank. */
 function attached(): ICatalogBattle {
   const battle = catalogBattle(SQUAD, 0, TANK);
-  battle.session.advancePhase();
-  // The tank, first to act, gives no order.
-  battle.session.completePhysicalAttack('target');
+  // The tank, first to act, holds its fire.
+  battle.session.applyVolley('target', []);
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
@@ -247,14 +247,17 @@ it('is ordered by a computer driver', () => {
 });
 
 it('is what a computer squad does to a tank in its hex', () => {
-  const battle = catalogBattle(SQUAD, 0, TANK);
-  battle.session.advancePhase();
-  battle.session.completePhysicalAttack('target');
-  const from = session(battle).events.length;
-  battle.session.runAITurn(GameSide.Player);
+  const { attacker, target } = units(catalogBattle(SQUAD, 0, TANK));
   expect(
-    since(session(battle), from, GameEventType.PhysicalAttackDeclared),
-  ).toMatchObject({ targetId: 'target', attackType: 'swarm' });
+    chooseAntiMekOrder({
+      unit: attacker,
+      enemies: [target],
+      attack: null,
+      weapons: [],
+      gunnery: 4,
+      piloting: 5,
+    }),
+  ).toEqual({ targetId: 'target', attackType: 'swarm' });
 });
 
 it('moves at flank speed however the draft stood', () => {
@@ -323,8 +326,7 @@ it('takes a platoon on its back in groups of 2', () => {
     [],
     { attackerPilot: { piloting: 0 } },
   );
-  battle.session.advancePhase();
-  battle.session.completePhysicalAttack('target');
+  battle.session.applyVolley('target', []);
   battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
   battle.load([6, 3, 6, 3]);
   battle.session.advancePhase();
