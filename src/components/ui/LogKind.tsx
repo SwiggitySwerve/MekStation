@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { withWholeCBills } from '@/types/campaign/Money';
+
 import type { AppIconName } from './AppIcon';
 
 import { LogRow, LogSign } from './Log';
@@ -134,7 +136,7 @@ export function KindSign({
   );
 }
 
-/** Text of a log, with the C-bills sign beside every amount. */
+/** Text of a log: whole C-bills, with their sign beside every amount. */
 export function LogMoney({
   text,
 }: {
@@ -142,7 +144,7 @@ export function LogMoney({
 }): React.ReactElement {
   return (
     <>
-      {text
+      {withWholeCBills(text)
         .split(/(?<=\d )(C-[Bb]ills)/)
         .map((part, index) =>
           index % 2 ? <KindSign key={index} kind="cbills" word={part} /> : part,

@@ -60,7 +60,7 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button
-            variant={tone}
+            variant={tone === 'danger' ? 'danger-confirm' : tone}
             onClick={onConfirm}
             isLoading={busy}
             data-testid={confirmTestId}

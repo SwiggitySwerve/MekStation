@@ -15,6 +15,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { wholeCBills } from '@/types/campaign/Money';
 import {
   type ISalvageCandidate,
   type ISalvageReport,
@@ -31,7 +32,7 @@ export interface SalvagePanelProps {
  * campaign UI.
  */
 function formatCBills(value: number): string {
-  return `${Math.round(value).toLocaleString('en-US')} CB`;
+  return `${wholeCBills(value)} CB`;
 }
 
 function dispositionBadgeVariant(

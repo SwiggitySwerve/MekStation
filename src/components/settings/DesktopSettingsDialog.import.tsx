@@ -182,7 +182,10 @@ export function ImportData({
             campaigns from the file cannot be opened.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="danger" onClick={() => replace(state.pageData)}>
+            <Button
+              variant="danger-confirm"
+              onClick={() => replace(state.pageData)}
+            >
               Replace Everything
             </Button>
             <Button variant="secondary" onClick={cancel}>

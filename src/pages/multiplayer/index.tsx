@@ -28,7 +28,7 @@ import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { AppIcon, Button, Input, Notice } from '@/components/ui';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 // =============================================================================
@@ -243,36 +243,30 @@ export default function MultiplayerHubPage(): React.ReactElement {
           >
             Set up vault identity
           </Link>
-          <input
+          <Input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Vault password"
-            className="bg-surface-deep text-text-theme-primary mt-3 w-full rounded border border-amber-700 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+            className="mt-3"
           />
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            fullWidth
             onClick={() => {
               void withAuth('create', async () => {
                 /* token cached after withAuth returns */
               });
             }}
             disabled={busy === 'auth' || password.length === 0}
-            className="disabled:bg-surface-raised mt-2 rounded bg-amber-700 px-3 py-1 text-xs font-medium text-amber-50 hover:bg-amber-600 disabled:cursor-not-allowed"
+            className="mt-2"
           >
             Mint token
-          </button>
+          </Button>
         </section>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="mb-4 rounded border border-rose-700 bg-rose-900/30 p-3 text-sm text-rose-200"
-        >
-          {error}
-        </div>
-      )}
+      <Notice className="mb-4">{error}</Notice>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="border-border-theme bg-surface-deep rounded-lg border p-6">

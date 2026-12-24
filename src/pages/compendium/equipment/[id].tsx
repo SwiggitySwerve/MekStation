@@ -1,7 +1,3 @@
-/**
- * Equipment Detail Page (Compendium Section)
- * Displays full specifications for a single equipment item.
- */
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
@@ -18,6 +14,11 @@ import {
   StatGrid,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+/**
+ * Equipment Detail Page (Compendium Section)
+ * Displays full specifications for a single equipment item.
+ */
+import { wholeCBills } from '@/types/campaign/Money';
 import { TechBase } from '@/types/enums/TechBase';
 
 interface EquipmentData {
@@ -120,7 +121,7 @@ function PhysicalPropertiesCard({
         {equipment.costCBills !== undefined && (
           <StatRow
             label="Cost (C-Bills)"
-            value={equipment.costCBills.toLocaleString()}
+            value={wholeCBills(equipment.costCBills)}
             highlight
           />
         )}

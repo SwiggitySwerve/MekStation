@@ -2,6 +2,7 @@ import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignStore } from './useCampaignStore.types';
 
@@ -64,7 +65,7 @@ export function appendContractPaymentActivityEntries(
       category: 'finances',
       timestamp,
       campaignDay,
-      message: `Contract "${contractName}" final payment: ${payoutAmount.toLocaleString()} C-bills`,
+      message: `Contract "${contractName}" final payment: ${formatCBills(payoutAmount)}`,
       payload: {
         event: 'contract-payout',
         amount: payoutAmount,

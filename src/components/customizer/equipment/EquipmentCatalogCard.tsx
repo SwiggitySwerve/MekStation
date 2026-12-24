@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
 import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
@@ -234,7 +235,11 @@ export function EquipmentCatalogCard({
             <Detail label="Rules" value={equipment.rulesLevel} />
             <Detail
               label="Cost"
-              value={equipment.costCBills?.toLocaleString()}
+              value={
+                equipment.costCBills === undefined
+                  ? undefined
+                  : wholeCBills(equipment.costCBills)
+              }
               suffix=" C-bills"
             />
             <Detail label="Battle Value" value={equipment.battleValue} />
