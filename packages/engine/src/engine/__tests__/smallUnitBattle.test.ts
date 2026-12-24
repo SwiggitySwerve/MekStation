@@ -168,6 +168,14 @@ it('records, with its heat, a shot at a squad the same volley wiped out', () => 
   ).toHaveLength(1);
 });
 
+it.each([PLATOON, SQUAD])('%s cannot eject', (small) => {
+  const battle = catalogBattle(small, 3);
+  battle.session.ejectUnit('attacker');
+  expect(unit(battle, 'attacker').hasEjected).toBeFalsy();
+  battle.session.ejectUnit('target');
+  expect(unit(battle, 'target').hasEjected).toBe(true);
+});
+
 it('a platoon in the hex of a BattleMech is stomped for a tenth of the kick', () => {
   const attacker = adapted(ATLAS, GameSide.Player, 'attacker');
   const kick = {
