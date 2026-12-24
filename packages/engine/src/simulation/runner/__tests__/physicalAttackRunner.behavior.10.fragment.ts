@@ -55,7 +55,8 @@ it('emits represented Zweihander self-critical events for two-handed punch hits'
     },
     twoHandedZweihander: true,
     manifestsByUnit,
-    random: scriptedD6Random([6, 6, 5, 1, 1]),
+    // To hit, hit location, then for each arm an 8 for criticals and slot 1.
+    random: scriptedD6Random([6, 6, 5, 4, 4, 1, 1, 4, 4, 1, 1]),
   });
 
   const selfCriticals = events.filter(
@@ -131,7 +132,8 @@ it('emits represented Zweihander self-critical events alongside the miss PSR', (
     },
     twoHandedZweihander: true,
     manifestsByUnit,
-    random: scriptedD6Random([1, 1, 1, 1]),
+    // A miss, then for each arm an 8 for criticals and slot 1.
+    random: scriptedD6Random([1, 1, 4, 4, 1, 1, 4, 4, 1, 1]),
   });
 
   expect(resolvedPayload(events)).toMatchObject({
