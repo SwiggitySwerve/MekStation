@@ -52,7 +52,10 @@ export async function publishServerReplay(
 export async function publishPvPReplay(
   events: readonly IGameEvent[],
   state: IGameState,
-  sides: Pick<IPvPReplayManifestEntry, 'playerName' | 'opponentName'>,
+  sides: Pick<
+    IPvPReplayManifestEntry,
+    'playerName' | 'opponentName' | 'winnerName'
+  >,
 ): Promise<boolean> {
   if (!shouldPersistToDisk(false)) return false;
   const { gameId } = itemAt(events, 0);

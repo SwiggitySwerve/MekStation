@@ -85,7 +85,7 @@ async function sidesOf(meta: IMatchMeta): Promise<readonly ISide[]> {
     ];
   }
   const seats = meta.seats.filter(isPlayingSeat);
-  const battleSides = battleSidesOfSeats(seats);
+  const battleSides = battleSidesOfSeats(seats, meta.unitBootstrap);
   return Array.from(battleSides.keys(), (side) => ({
     battleSide: battleSides.get(side),
     players: seats.flatMap((seat) => {

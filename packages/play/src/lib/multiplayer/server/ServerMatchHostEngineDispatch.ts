@@ -192,8 +192,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.declareWithdrawal(intent.unitId, intent.edge);
   },
   Concede: (session, intent) => {
-    const side = intent.side === 'player' ? GameSide.Player : GameSide.Opponent;
-    session.concede(side);
+    session.concede(intent.side as GameSide);
   },
 };
 

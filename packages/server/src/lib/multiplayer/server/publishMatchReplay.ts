@@ -12,6 +12,7 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
   IGameState,
+  GameSide,
 } from '@/types/gameplay';
 
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
@@ -133,16 +134,20 @@ async function saveCoopMission(
 }
 
 /**
- * Who sat on each side, from the match's seats. Both names or neither: with a
+ * Who sat on each side, from the match's seats. Every name or none: with a
  * side that has no seat the entry cannot say who fought whom.
  */
-function sideNames(meta: IMatchMeta): {
+function sideNames(
+  meta: IMatchMeta,
+  winner: GameSide | 'draw' | undefined,
+): {
   readonly playerName?: string;
   readonly opponentName: string;
+  readonly winnerName?: string;
 } {
   const seats = (meta.seats ?? []).filter(isPlayingSeat);
-  const sides = battleSidesOfSeats(seats);
-  const named = (side: 'player' | 'opponent'): string =>
+  const sides = battleSidesOfSeats(seats, meta.unitBootstrap);
+  const named = (side: GameSide): string =>
     Array.from(
       new Set(
         seats
@@ -152,11 +157,21 @@ function sideNames(meta: IMatchMeta): {
           ),
       ),
     ).join(' and ');
-  const playerName = named('player');
-  const opponentName = named('opponent');
-  return playerName && opponentName
-    ? { playerName, opponentName }
-    : { opponentName: '' };
+  const names = new Map(
+    Array.from(new Set(sides.values()), (side) => [side, named(side)] as const),
+  );
+  const [playerName, ...others] = names.values();
+  if (!playerName || others.length === 0 || others.includes(''))
+    return { opponentName: '' };
+  const winnerName =
+    others.length > 1 && winner && winner !== 'draw'
+      ? names.get(winner)
+      : undefined;
+  return {
+    playerName,
+    opponentName: others.join(' vs '),
+    ...(winnerName && { winnerName }),
+  };
 }
 
 /** A match without a co-op mission is filed as a match between players. */
@@ -166,7 +181,11 @@ async function saveMatchBetweenPlayers(
 ): Promise<boolean> {
   const battle = await readEndedBattle(store, meta);
   if (!battle) return false;
-  return publishPvPReplay(battle.events, battle.state, sideNames(meta));
+  return publishPvPReplay(
+    battle.events,
+    battle.state,
+    sideNames(meta, battle.state.result?.winner),
+  );
 }
 
 /**

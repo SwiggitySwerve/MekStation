@@ -1051,6 +1051,25 @@ export class ServerMatchHost {
     return true;
   };
 
+  /**
+   * The reconnect time of a player ran out and nobody stands in: with two or
+   * more other sides left, theirs leaves and the battle goes on.
+   */
+  private leaveFreeForAll = (playerId: string): boolean => {
+    if (!this.unitControl.sideLeaving(playerId)) return false;
+    void this.queueCommand(async () => {
+      // Orders queued before this one may have thinned the field.
+      const side = this.unitControl.sideOf(playerId);
+      if (side) await this.unitControl.concede(side);
+      if (!this.maybeResume() && this.isPaused && !this.closed)
+        this.broadcastPauseState();
+      await this.driveOpponent();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] side removal failed', error);
+    });
+    return true;
+  };
+
   /** The host does not wait for the reconnect time of an awaited teammate. */
   private takeOverSeat = async (
     playerId: string,
@@ -1868,6 +1887,7 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,
+      leaveFreeForAll: this.leaveFreeForAll,
       takeOverSeat: this.takeOverSeat,
       noteSeatReplaced: async (playerId) => {
         this.unitControl.noteLost(playerId, () => true);

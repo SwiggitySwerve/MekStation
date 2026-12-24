@@ -23,6 +23,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   crippleEndLabel,
+  freeForAllEndLabel,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
 
@@ -84,6 +85,7 @@ export function PostBattleHeader({
         data-testid="post-battle-end-reason"
       >
         {crippleEndLabel(outcome.report, outcomeKey) ??
+          freeForAllEndLabel(outcome.report, outcomeKey) ??
           endReasonLabel(outcome.endReason, outcomeKey)}{' '}
         &middot; Turn {outcome.report.turnCount}
         {winnerName && <> &middot; {winnerName}</>}

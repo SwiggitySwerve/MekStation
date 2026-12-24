@@ -36,6 +36,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
@@ -842,48 +843,52 @@ export function NetworkedGameSurface({
   );
   if (fitViewport)
     return (
-      <section
-        data-testid="networked-game-surface"
-        data-fit-viewport="true"
-        className={styles.room}
-      >
-        {watchTitle}
-        {board}
-      </section>
+      <BattleSidesProvider units={mirrorSession.units}>
+        <section
+          data-testid="networked-game-surface"
+          data-fit-viewport="true"
+          className={styles.room}
+        >
+          {watchTitle}
+          {board}
+        </section>
+      </BattleSidesProvider>
     );
   return (
-    <section
-      data-testid="networked-game-surface"
-      className="relative grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-    >
-      <div className="flex min-w-0 flex-col gap-2">
-        {phase}
-        {guidance && (
-          <p className="text-text-theme-secondary text-sm">{guidance}</p>
-        )}
-        {board}
-        <div
-          data-testid="networked-action-dock"
-          className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
-        >
-          <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
-          {crewNotice}
-          {error}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {orders()}
-          </div>
-        </div>
-        {forecast}
-      </div>
-      <aside
-        data-testid="networked-surface-side"
-        aria-label="Match Details"
-        className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
+    <BattleSidesProvider units={mirrorSession.units}>
+      <section
+        data-testid="networked-game-surface"
+        className="relative grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
       >
-        {review}
-        {details}
-      </aside>
-    </section>
+        <div className="flex min-w-0 flex-col gap-2">
+          {phase}
+          {guidance && (
+            <p className="text-text-theme-secondary text-sm">{guidance}</p>
+          )}
+          {board}
+          <div
+            data-testid="networked-action-dock"
+            className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
+          >
+            <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
+            {crewNotice}
+            {error}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {orders()}
+            </div>
+          </div>
+          {forecast}
+        </div>
+        <aside
+          data-testid="networked-surface-side"
+          aria-label="Match Details"
+          className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
+        >
+          {review}
+          {details}
+        </aside>
+      </section>
+    </BattleSidesProvider>
   );
 }
 

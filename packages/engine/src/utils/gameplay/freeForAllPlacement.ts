@@ -96,14 +96,15 @@ export function freeForAllPlacements(
 
   return order.map((index) => {
     const position = positions.get(index)!;
-    return {
-      position,
-      facing:
-        coordToKey(position) === coordToKey(CENTER)
-          ? Facing.North
-          : angleToFacing(hexAngle(position, CENTER)),
-    };
+    return { position, facing: facingMiddle(position) };
   });
+}
+
+/** The direction from a hex to the middle of the board. */
+export function facingMiddle(position: IHexCoordinate): Facing {
+  return coordToKey(position) === coordToKey(CENTER)
+    ? Facing.North
+    : angleToFacing(hexAngle(position, CENTER));
 }
 
 /** hexesInRange has a stable axial order, including ties for nearest. */

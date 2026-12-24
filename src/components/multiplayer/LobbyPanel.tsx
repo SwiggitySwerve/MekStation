@@ -14,6 +14,7 @@ import {
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import { MatchActionBar } from './MatchActionBar';
@@ -263,7 +264,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           <SidePanel
             key={side}
             name={side}
-            battleSide={battleSides.get(side) ?? 'player'}
+            battleSide={battleSides.get(side) ?? GameSide.Player}
           >
             {sideSeats.map((seat) => (
               <SeatRow

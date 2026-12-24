@@ -25,6 +25,7 @@ import {
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
+  battleEndLabel,
   derivePostBattleReport,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
@@ -264,6 +265,31 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       expect(victoryReasonLabel('concede')).toBe('Opponent conceded');
       expect(victoryReasonLabel('turn_limit')).toBe('Turn limit reached');
       expect(victoryReasonLabel('objective')).toBe('Objective complete');
+    });
+
+    it('does not blame one opponent in a free-for-all', () => {
+      const report = derivePostBattleReport(
+        createGameSession(
+          {
+            mapRadius: 5,
+            turnLimit: 0,
+            victoryConditions: [],
+            optionalRules: [],
+          },
+          [],
+        ),
+      );
+      const [unit] = [
+        { side: GameSide.Player },
+      ] as unknown as typeof report.units;
+      const conceded = { ...report, reason: 'concede' as const };
+      const third = { ...unit!, side: Object.values(GameSide)[2]! };
+      expect(battleEndLabel({ ...conceded, units: [unit!, third] })).toBe(
+        'Last side standing',
+      );
+      expect(battleEndLabel({ ...conceded, units: [unit!] })).toBe(
+        'Opponent conceded',
+      );
     });
 
     it('uses words that fit a lost or drawn battle', () => {

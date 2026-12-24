@@ -29,7 +29,10 @@ export function isFreeForAll(sides: readonly GameSide[]): boolean {
   );
 }
 
-/** The sides that still have a unit in the fight, in seat order. */
+/**
+ * The sides that still have a unit in the fight, in seat order. A unit that
+ * withdrew or ejected does not count, though it is not `destroyed`.
+ */
 export function sidesStanding(
   state: Pick<IGameState, 'units'>,
 ): readonly GameSide[] {

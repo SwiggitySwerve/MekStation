@@ -90,6 +90,7 @@ export function replayTitle(entry: IReplayManifestEntry): string {
 function matchWinner(
   entry: Extract<IReplayManifestEntry, { replaySource: ReplaySource.PvP }>,
 ): string {
+  if (entry.winnerName) return entry.winnerName;
   const won = entry.winner === GameSide.Player;
   return (
     (won ? entry.playerName : entry.opponentName) ||
@@ -106,7 +107,9 @@ function resultOf(entry: IReplayManifestEntry): {
   readonly word?: string;
 } {
   const { replaySource, winner } = entry;
-  if (!winner) return { kind: 'draw', word: 'No winner' };
+  const named =
+    entry.replaySource === ReplaySource.PvP && entry.winnerName !== undefined;
+  if (!winner && !named) return { kind: 'draw', word: 'No winner' };
   if (entry.replaySource === ReplaySource.PvP)
     return { kind: 'victory', word: `${matchWinner(entry)} wins` };
   const won = winner === GameSide.Player;

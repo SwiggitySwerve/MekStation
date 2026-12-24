@@ -170,32 +170,6 @@ export function isGameOver(state: IGameState): boolean {
   );
 }
 
-function getSurvivingUnitsForSide(
-  state: IGameState,
-  side: GameSide,
-): readonly IUnitGameState[] {
-  // Per `add-bot-retreat-behavior` § 7.4: a unit that has emitted
-  // `UnitRetreated` (i.e., crossed a map edge during retreat) is
-  // considered withdrawn and SHALL NOT count toward its side's
-  // remaining-unit total — even though `destroyed` stays false so that
-  // post-battle summaries can distinguish withdrawal from combat loss.
-  // `onField` is the shared "still in the fight" read (not destroyed,
-  // retreated or ejected). The engine winner check
-  // (`GameEngine.determineWinnerFromState`) and the outcome calculator
-  // (`GameOutcomeCalculator`) count survivors with the same one.
-  return Object.values(state.units).filter(
-    (unit) => getUnitOperability(unit).onField && unit.side === side,
-  );
-}
-
-function countSurvivingUnits(state: IGameState, side: GameSide): number {
-  return getSurvivingUnitsForSide(state, side).length;
-}
-
-function isSideEliminated(state: IGameState, side: GameSide): boolean {
-  return countSurvivingUnits(state, side) === 0;
-}
-
 export function checkVictoryConditions(
   state: IGameState,
   config: IGameConfig,

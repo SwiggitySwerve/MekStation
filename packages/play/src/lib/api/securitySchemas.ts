@@ -6,10 +6,12 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
-import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
+import { seatLayoutSpec, TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 const PASSWORD_MAX_LENGTH = 512;
@@ -79,7 +81,7 @@ export const UnlockIdentityBodySchema = z
 const SideAssignmentSchema = z
   .object({
     playerId: MultiplayerEntityIdSchema,
-    side: z.enum(['player', 'opponent']),
+    side: z.enum(GameSide),
   })
   .strict();
 
@@ -108,6 +110,7 @@ const PilotChoiceSchema = z.string().trim().min(1).max(64).optional();
 
 /** A hosted unit may also name its pilot's abilities and their choices. */
 const MatchUnitBootstrapEntrySchema = CoopUnitBootstrapEntrySchema.extend({
+  side: z.enum(GameSide),
   abilities: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
   designatedWeaponType: PilotChoiceSchema,
   designatedWeaponCategory: PilotChoiceSchema,
@@ -229,10 +232,19 @@ export const CreateMultiplayerMatchBodySchema =
       message: 'Either layout or playerIds is required',
       path: ['layout'],
     },
-  ).refine((body) => body.layout !== undefined || body.aiSlots === undefined, {
-    message: 'aiSlots require a layout',
-    path: ['aiSlots'],
-  });
+  )
+    .refine((body) => body.layout !== undefined || body.aiSlots === undefined, {
+      message: 'aiSlots require a layout',
+      path: ['aiSlots'],
+    })
+    .refine(
+      ({ layout, unitBootstrap = [] }) => {
+        const count = layout ? seatLayoutSpec(layout).sides.length : 2;
+        const sides = ALL_GAME_SIDES.slice(0, count);
+        return unitBootstrap.every(({ side }) => sides.includes(side));
+      },
+      { message: 'A unit names a side with no seat', path: ['unitBootstrap'] },
+    );
 
 export const CreateCoopMissionMatchBodySchema =
   CreateMultiplayerMatchObjectSchema.extend({

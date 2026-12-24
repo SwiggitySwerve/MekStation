@@ -45,7 +45,7 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
   const seats = defaultSeats(layout);
   return {
     value: layout,
-    label: `${teamSize(seats)} (${seats.length} Seats)`,
+    label: `${layout.startsWith('ffa') ? 'Free-for-All' : teamSize(seats)} (${seats.length} Seats)`,
   };
 });
 

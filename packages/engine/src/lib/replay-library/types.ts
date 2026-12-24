@@ -82,10 +82,12 @@ export interface IQuickReplayManifestEntry extends IReplayManifestEntryBase {
  */
 export interface IPvPReplayManifestEntry extends IReplayManifestEntryBase {
   readonly replaySource: ReplaySource.PvP;
-  /** The players of the `opponent` side; empty when unknown. */
+  /** Everyone who faced them, side by side; empty when unknown. */
   readonly opponentName: string;
   /** The players of the `player` side; absent when unknown. */
   readonly playerName?: string;
+  /** In a free-for-all, who won; `winner` only knows the first two sides. */
+  readonly winnerName?: string;
   readonly matchId: string;
 }
 

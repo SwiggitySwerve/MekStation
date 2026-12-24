@@ -5,6 +5,7 @@ import type {
   PendingPeerTracker,
 } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
+import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IEventMessage,
   IMatchPaused,
@@ -14,7 +15,6 @@ import type {
 
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { missionSlotId } from '@/lib/multiplayer/unitCommand';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from './intentRefusal';
@@ -39,6 +39,11 @@ export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptur
    * False when nobody is left on their side to do so.
    */
   readonly takeOverUnits?: (playerId: string) => boolean;
+  /**
+   * Take the missing player's side out of a free-for-all. False when its
+   * concession ends the battle.
+   */
+  readonly leaveFreeForAll?: (playerId: string) => boolean;
 }
 
 export interface IPauseCauses {
@@ -143,6 +148,7 @@ export function handleGraceTimeout(
     playerId: entry.playerId,
   };
   ctx.broadcast(msg);
+  if (ctx.leaveFreeForAll?.(entry.playerId)) return;
   void completeExpiredPendingMatch(ctx, entry.playerId);
 }
 
@@ -215,7 +221,7 @@ async function completeExpiredPendingMatch(
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     const side = sideOfPlayer(meta.sideAssignments, timedOutPlayerId);
     if (side !== undefined) {
-      concededSide = side === 'player' ? GameSide.Player : GameSide.Opponent;
+      concededSide = side as GameSide;
     }
   } catch {
     concededSide = null;

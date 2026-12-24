@@ -4,6 +4,7 @@ import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEve
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
@@ -58,25 +59,27 @@ export function ReplayVisualization({
     const positions = viewerKnownTokenHexes(hexMapState.tokens);
     const frameKey = JSON.stringify([hexMapState.mapRadius, positions]);
     return (
-      <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
-        <HexMapDisplay
-          mapId="replay"
-          projectionMode="tabletop"
-          defaultFrameKey={frameKey}
-          overlayChildren={overlay}
-          edgeControls="camera"
-          className={
-            overlay
-              ? 'h-full w-full [--map-controls-top:3rem]'
-              : 'h-full w-full'
-          }
-          radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
-          tokens={hexMapState.tokens}
-          hexTerrain={hexMapState.hexTerrain}
-          selectedHex={null}
-          events={visibleEvents}
-        />
-      </DamagePlayheadContext.Provider>
+      <BattleSidesProvider units={hexMapState.tokens}>
+        <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
+          <HexMapDisplay
+            mapId="replay"
+            projectionMode="tabletop"
+            defaultFrameKey={frameKey}
+            overlayChildren={overlay}
+            edgeControls="camera"
+            className={
+              overlay
+                ? 'h-full w-full [--map-controls-top:3rem]'
+                : 'h-full w-full'
+            }
+            radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
+            tokens={hexMapState.tokens}
+            hexTerrain={hexMapState.hexTerrain}
+            selectedHex={null}
+            events={visibleEvents}
+          />
+        </DamagePlayheadContext.Provider>
+      </BattleSidesProvider>
     );
   }
 

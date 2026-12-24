@@ -50,7 +50,7 @@ import {
   replayCampaignLink,
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
-import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
+import { ReplaySource, type IGameEvent } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
