@@ -192,7 +192,7 @@ function ComparisonTable({
         <thead className="bg-surface-base block md:table-header-group">
           <tr className={ROW_CLASSES}>
             <th
-              className={`${CELL_CLASSES} text-text-theme-secondary font-medium max-md:sr-only md:w-40`}
+              className={`${CELL_CLASSES} text-text-theme-secondary font-medium max-md:hidden md:w-40`}
             >
               Stat
             </th>

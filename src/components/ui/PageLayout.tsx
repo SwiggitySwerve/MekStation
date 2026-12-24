@@ -95,9 +95,9 @@ export function PageLayout({
         {/* Header */}
         <div className="mb-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <h1
-                className="text-text-theme-primary mb-1 text-3xl font-bold break-words"
+                className="text-text-theme-primary mb-1 text-3xl font-bold [overflow-wrap:anywhere]"
                 data-testid="page-title"
               >
                 {title}

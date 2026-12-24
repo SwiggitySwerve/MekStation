@@ -363,7 +363,7 @@ test('storage failure is reported and a retry saves the selected colors @appeara
     restoreWrites();
   });
   await page
-    .getByRole('button', { name: 'Retry saving colors', exact: true })
+    .getByRole('button', { name: 'Retry Saving Colors', exact: true })
     .click();
   expect(await appearance(page)).toMatchObject({ uiTheme: 'field' });
   await page.reload();

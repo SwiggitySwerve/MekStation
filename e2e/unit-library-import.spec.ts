@@ -3,6 +3,10 @@ import { createHash } from 'node:crypto';
 
 import fixtures from './fixtures/unit-library-import.pinned.json';
 
+// The tests share one library and import the same pinned unit, so side by
+// side one of them would be told that the name is taken.
+test.describe.configure({ mode: 'default' });
+
 test('retains unsupported-family, malformed-source and server diagnostics with recovery @customizer', async ({
   page,
   request,
