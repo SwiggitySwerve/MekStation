@@ -13,6 +13,7 @@ import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Badge, Notice } from '@/components/ui';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
 export function BackToMultiplayerLink(): React.ReactElement {
@@ -33,12 +34,9 @@ export function sessionErrorNotice(
   session: Pick<IUseMultiplayerSessionResult, 'error' | 'status'>,
 ): React.ReactElement | null {
   return session.error && session.status !== 'ready' ? (
-    <div
-      role="alert"
-      className="mb-1 shrink-0 rounded border border-rose-700 bg-rose-900/20 p-3 text-sm text-rose-200"
-    >
+    <Notice className="mb-1 shrink-0">
       {session.error.code}: {session.error.reason}
-    </div>
+    </Notice>
   ) : null;
 }
 
@@ -90,9 +88,9 @@ export function LobbyMatchHeader(
           {identity.roomCode}
         </span>
       ) : (
-        <span className="ml-auto shrink-0 rounded border border-sky-700 bg-sky-900/30 px-2 py-1 text-sky-300">
+        <Badge variant="sky" className="ml-auto shrink-0">
           Spectator
-        </span>
+        </Badge>
       )}
     </header>
   );
