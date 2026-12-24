@@ -29,6 +29,12 @@ Rebuilding a location restores `combatReady` only when that location is the cent
 
 A vehicle's motive system and its wounded crew positions are component tickets without a part: they take the hours of a component and nothing from stores. MekHQ has no replacement for a motive system either (`MekHQ/src/mekhq/campaign/parts/MotiveSystem.java:163-166`).
 
+## Orders for parts priced by the unit
+
+An order names no unit. [`unitPartOrder`](supplyPrice.ts) gives an armor point, structure point, engine, gyro or other part priced by the unit the dearest price among the units whose open repairs need it, from `unitMaxStates[].newPrice.partPrices`. With no such repair the order is refused, so the order list leaves the part out and the restock skips it, spare armor included. A needed part its unit cannot price, and every part of a save without `partPrices`, keep the stand-in price. Orders already placed keep their price.
+
+Part ids do not name the unit. A part bought at one unit's price fits any repair that asks for the same id, such as an engine of another rating.
+
 ## Battle wrecks
 
 [`isBeyondRepair`](beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.

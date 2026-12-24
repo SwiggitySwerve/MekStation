@@ -13,7 +13,11 @@ import { starMap } from '@/lib/starmap/starMap';
 import { selectActiveContracts } from '../campaignCommandSelectors';
 import { partIdFor } from '../partIdentity';
 import { partsNeeded } from '../repair/partsNeeded';
-import { orderedPartPrice } from '../repair/supplyPrice';
+import {
+  supplyKindOf,
+  supplyPrice,
+  unitPartOrder,
+} from '../repair/supplyPrice';
 import { termShare } from './contractTerms';
 
 function bestShare(
@@ -41,10 +45,18 @@ export function companyPartPrice(
   part: string,
   quantity: number,
 ): number {
-  const price = orderedPartPrice(campaign.options, part, quantity);
+  const partId = partIdFor(part);
+  const { unit, listed } = unitPartOrder(campaign, partId);
+  const price = supplyPrice(
+    campaign.options,
+    supplyKindOf(partId),
+    partId,
+    quantity,
+    unit,
+    listed,
+  );
   const share = repairSupportShare(campaign);
   if (!share || !(price > 0)) return price;
-  const partId = partIdFor(part);
   const lacking =
     partsNeeded(
       campaign.repairQueue,

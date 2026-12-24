@@ -32,6 +32,7 @@ import {
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
 import { partIdFor } from '../partIdentity';
+import { unitPartOrder } from '../repair/supplyPrice';
 
 export interface IOrderablePart {
   readonly partId: string;
@@ -176,15 +177,24 @@ function readCatalog(): readonly EquipmentCatalogEntry[] {
 let catalog: readonly EquipmentCatalogEntry[] = [];
 let catalogRevision = -1;
 
-/** Every catalog part this campaign can order today, by name. */
-export function orderableParts(campaign: Orderer): readonly IOrderablePart[] {
+/**
+ * Every catalog part this campaign can order today, by name. A part priced by
+ * the unit is listed only while `unitPartOrder` allows ordering it.
+ */
+export function orderableParts(
+  campaign: Orderer & Partial<Pick<ICampaign, 'repairQueue' | 'unitMaxStates'>>,
+): readonly IOrderablePart[] {
   if (catalogRevision !== getEquipmentDependencyRevision()) {
     catalog = readCatalog();
     // Reading loads the catalog, which moves the revision.
     catalogRevision = getEquipmentDependencyRevision();
   }
   return catalog
-    .filter((part) => !entryRefusal(campaign, part))
+    .filter(
+      (part) =>
+        !entryRefusal(campaign, part) &&
+        !unitPartOrder(campaign, part.id).refusal,
+    )
     .map(({ id, name, techBase }) => ({
       partId: id,
       partName: name,

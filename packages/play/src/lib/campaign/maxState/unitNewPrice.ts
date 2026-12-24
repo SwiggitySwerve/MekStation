@@ -10,6 +10,54 @@ import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
 
+import { partIdFor } from '../partIdentity';
+import { isStandInPrice, listPrice, supplyKindOf } from '../repair/supplyPrice';
+
+/** Parts repairs ask for that the critical slots may not spell out. */
+const SYSTEM_PARTS = [
+  'standard-armor-pt',
+  'Engine',
+  'Gyro',
+  'Cockpit',
+  'Sensors',
+  'Life Support',
+  'Upper Arm Actuator',
+  'Lower Arm Actuator',
+  'Hand Actuator',
+  'Upper Leg Actuator',
+  'Lower Leg Actuator',
+  'Foot Actuator',
+  ...[
+    'head',
+    'center_torso',
+    'left_torso',
+    'right_torso',
+    'left_arm',
+    'right_arm',
+    'left_leg',
+    'right_leg',
+    'center_leg',
+  ].map((location) => `internal-structure-${location}`),
+];
+
+/** The price of one of each part that this design, and only a design, prices. */
+function unitPartPrices(design: object): Record<string, number> {
+  const { criticalSlots } = design as {
+    readonly criticalSlots?: Readonly<Record<string, readonly unknown[]>>;
+  };
+  const slots = Object.values(criticalSlots ?? {})
+    .flat()
+    .filter((slot): slot is string => typeof slot === 'string');
+  return Object.fromEntries(
+    Array.from(new Set([...SYSTEM_PARTS, ...slots]))
+      .filter((part) => isStandInPrice(part) && !isStandInPrice(part, design))
+      .map((part) => [
+        partIdFor(part),
+        listPrice(supplyKindOf(part), part, design),
+      ]),
+  );
+}
+
 /**
  * The new price of a unit file or saved design, or undefined when its kind has
  * none or it cannot be priced. Parts without a known price add nothing, as they
@@ -24,8 +72,10 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
   try {
     const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
+    const partPrices = unitPartPrices(design);
     return {
       cBills: total,
+      ...(Object.keys(partPrices).length > 0 && { partPrices }),
       priceGroup: unitPriceGroup(design),
       ...(typeof techBase === 'string' && { techBase }),
       ...(typeof techBaseMode === 'string' && { techBaseMode }),

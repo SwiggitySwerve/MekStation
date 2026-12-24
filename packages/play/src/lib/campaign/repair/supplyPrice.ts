@@ -10,8 +10,10 @@
  * Prices come from the catalog files built into the app, so the browser and the
  * server agree. Labor is free and parts already in stores cost nothing.
  */
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
+import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
@@ -27,6 +29,7 @@ import {
 } from '@/utils/construction/equipmentBV/catalogData';
 
 import { partIdFor } from '../partIdentity';
+import { isActiveRepairTicket } from './repairTicketLifecycle';
 
 /** Stand-in C-bills per point, round or component where nothing prices it. */
 export const SUPPLY_RATES = {
@@ -117,13 +120,14 @@ export function supplyPrice(
   partId: string,
   quantity: number,
   design: IPartDesign = {},
+  listed?: number,
 ): number {
   const pays =
     kind === 'ammo' ? options.payForAmmunition : options.payForRepairs;
   return pays
     ? Math.round(
         quantity *
-          listPrice(kind, partId, design) *
+          (listed ?? listPrice(kind, partId, design)) *
           options.acquisitionCostMultiplier *
           partPriceMultiplier(options, partId, design),
       )
@@ -143,6 +147,62 @@ export function orderedPartPrice(
   const partId = partIdFor(part);
   const kind = supplyKindOf(partId);
   return supplyPrice(options, kind, partId, quantity, design);
+}
+
+type Orderer = Pick<ICampaign, 'options'> &
+  Partial<Pick<ICampaign, 'repairQueue' | 'unitMaxStates'>>;
+
+/** How an order prices a part that only the unit it goes in can price. */
+export interface IUnitPartOrder {
+  /** The unit whose price is taken, and its price for one before settings. */
+  readonly unit?: IUnitNewPrice;
+  readonly listed?: number;
+  readonly refusal?: string;
+}
+
+/**
+ * An order names no unit, so a part priced by the unit takes the dearest price
+ * among the units whose open repairs need it, and is refused when no open
+ * repair does. An empty answer is the ordinary price (`orderedPartPrice`): for
+ * a part that needs no unit, a campaign that pays nothing for repairs, a save
+ * without part prices, and a needed part its unit cannot price either, which
+ * the repair buys at the same stand-in.
+ */
+export function unitPartOrder(
+  { options, repairQueue, unitMaxStates }: Orderer,
+  part: string,
+): IUnitPartOrder {
+  const partId = partIdFor(part);
+  if (
+    !options.payForRepairs ||
+    supplyKindOf(partId) === 'ammo' ||
+    !isStandInPrice(partId) ||
+    !Object.values(unitMaxStates ?? {}).some((one) => one.newPrice?.partPrices)
+  )
+    return {};
+  const needing = (repairQueue ?? []).filter(
+    (ticket) =>
+      isActiveRepairTicket(ticket) &&
+      ticket.partsRequired.some(
+        (need) =>
+          !need.matched &&
+          need.quantity > 0 &&
+          partIdFor(need.partId) === partId,
+      ),
+  );
+  if (needing.length === 0)
+    return {
+      refusal:
+        'The price of this part depends on the unit it goes in, and no open repair needs it. Order it from the repair.',
+    };
+  const priced = needing.flatMap(({ unitId }) => {
+    const unit = unitMaxStates?.[unitId]?.newPrice;
+    const listed = unit?.partPrices?.[partId];
+    return unit && listed !== undefined ? [{ unit, listed }] : [];
+  });
+  const cost = ({ unit, listed }: (typeof priced)[number]): number =>
+    listed * partPriceMultiplier(options, partId, unit);
+  return priced.toSorted((a, b) => cost(b) - cost(a))[0] ?? {};
 }
 
 /** Whole C-bills for a refit, from the fixed estimate of its order. */

@@ -120,6 +120,11 @@ export interface IUnitNewPrice {
   readonly techBaseMode?: string;
   /** Which group prices it (`priceGroups.ts`); absent in older saves. */
   readonly priceGroup?: string;
+  /**
+   * C-bills, before the price settings, for one of each part priced by this
+   * unit, keyed by part id. Absent in older saves.
+   */
+  readonly partPrices?: Readonly<Record<string, number>>;
 }
 
 /** One mounted item that a failed maintenance check can break. */

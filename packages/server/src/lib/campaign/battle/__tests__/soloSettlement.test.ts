@@ -107,10 +107,18 @@ it.each(['snapshot', 'journal'] as const)(
     expect(body.salvageReports![id].matchId).toBe(id);
     // The session names the Locust after its pilot. Only the unit label
     // changes: order, shares and every amount match unlabelled salvage.
+    // The Locust is valued from its design's new price, not the estimate.
     const raw = applySalvage(
       outcome.combat,
       deserializeCampaignBody(before.record.body),
+      undefined,
+      { 'locust-lct-1v': { cBills: 1_512_400, priceGroup: 'mech' } },
     ).campaign;
+    expect(
+      body.salvageReports![id].candidates.find((c) => c.source === 'unit')
+        ?.originalValue,
+    ).toBe(1_512_400);
+    expect(body).not.toHaveProperty('salvageNewPrices');
     const named = (candidates: readonly ISalvageCandidate[]) =>
       candidates.map((c) =>
         c.source === 'unit' ? { ...c, designation: 'Locust LCT-1V' } : c,

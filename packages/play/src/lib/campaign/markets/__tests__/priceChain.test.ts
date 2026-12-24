@@ -317,11 +317,9 @@ it('salvage paid as a share or in cash is one number', () => {
     };
     const { campaign: after } = applySalvage(
       { ...outcome, unitDeltas: [damaged] },
-      {
-        ...campaign,
-        missions: new Map([[contract.id, contract]]),
-        salvageNewPrices: newPrices,
-      },
+      { ...campaign, missions: new Map([[contract.id, contract]]) },
+      undefined,
+      newPrices,
     );
     return after.salvageAllocations!['match-1']!;
   };

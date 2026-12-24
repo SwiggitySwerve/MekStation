@@ -60,6 +60,7 @@ import {
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
+import { unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -203,6 +204,7 @@ export function addAcquisitionRequest(
     const refusal =
       orderChangeRefusal(campaign) ??
       partOrderRefusal(campaign, partId) ??
+      unitPartOrder(campaign, partId).refusal ??
       orderPriceRefusal(campaign, price);
     if (refusal) {
       result = { applied: false, reason: refusal };
