@@ -1,12 +1,6 @@
-import type {
-  IForce,
-  IAssignment,
-  IForceStats,
-  ForceType,
-  ForceStatus,
-  ForcePosition,
-} from '@/types/force';
+import type { IAssignment, IForceStats } from '@/types/force';
 
+import { unitBVCache } from '@/services/forces/ForceRepository.bvCache.server';
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import {
@@ -15,6 +9,7 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 import { calculateUnitBV as calculateBV } from '@/utils/construction/bvAdapter';
+import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
@@ -41,19 +36,6 @@ export interface AssignmentRow {
   /** Absent on rows read before the column existed. */
   roster_unit_id?: string | null;
   campaign_id?: string | null;
-}
-
-function rowToAssignment(row: AssignmentRow): IAssignment {
-  return {
-    id: row.id,
-    pilotId: row.pilot_id,
-    unitId: row.unit_id,
-    position: row.position as ForcePosition,
-    slot: row.slot,
-    notes: row.notes ?? undefined,
-    ...(row.roster_unit_id ? { rosterUnitId: row.roster_unit_id } : {}),
-    ...(row.campaign_id ? { campaignId: row.campaign_id } : {}),
-  };
 }
 
 export interface CalculatedUnitStats {
@@ -89,6 +71,8 @@ export interface ForceStatsResolutionOptions {
 export function calculateStats(
   assignments: IAssignment[],
   options: ForceStatsResolutionOptions = {},
+  statsOf = (unitId: string): CalculatedUnitStats | MissingUnitStats =>
+    calculateUnitStats(unitId, options),
 ): IForceStats {
   const assignedPilots = assignments.filter((a) => a.pilotId !== null).length;
   const assignedUnits = assignments.filter((a) => a.unitId !== null).length;
@@ -110,7 +94,7 @@ export function calculateStats(
               rosterUnitId,
             })
           : undefined;
-      const unitStats = assigned ?? calculateUnitStats(unitId, options);
+      const unitStats = assigned ?? statsOf(unitId);
       if ('missingUnit' in unitStats) {
         missingUnits.push(unitStats.missingUnit);
         continue;
@@ -150,9 +134,10 @@ export function calculateUnitBV(
 export function calculateUnitStats(
   unitId: string,
   options: ForceStatsResolutionOptions = {},
+  savedDesigns = readSavedDesigns([unitId]),
 ): CalculatedUnitStats | MissingUnitStats {
   return (
-    calculateCustomUnitStats(unitId) ??
+    calculateCustomUnitStats(unitId, savedDesigns) ??
     calculateCanonicalUnitStats(unitId, options.canonicalUnitStatsResolver) ??
     missingUnitStats(unitId)
   );
@@ -237,24 +222,69 @@ export function resolveSavedDesignFamily(
   return familyForUnitType(rowUnitType) ?? 'battlemechs';
 }
 
-function calculateCustomUnitStats(unitId: string): CalculatedUnitStats | null {
+function savedUnitError(unitId: string, error: unknown): Error {
+  return new Error(
+    `Cannot calculate BV for saved unit ${unitId}: ${error instanceof Error ? error.message : String(error)}`,
+  );
+}
+
+interface SavedDesignRow {
+  readonly id: string;
+  readonly data: string;
+  readonly tonnage: number;
+  readonly unit_type?: string | null;
+}
+
+/** The saved designs among these units, by id; none when they cannot be read. */
+export function readSavedDesigns(
+  unitIds: readonly string[],
+): ReadonlyMap<string, SavedDesignRow> {
+  try {
+    const rows = getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT id, data, tonnage, unit_type FROM custom_units
+         WHERE id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(
+        JSON.stringify(unitIds.map((unitId) => parseUnitReference(unitId).id)),
+      ) as SavedDesignRow[];
+    return new Map(rows.map((row) => [row.id, row]));
+  } catch {
+    return new Map();
+  }
+}
+
+function calculateCustomUnitStats(
+  unitId: string,
+  savedDesigns: ReadonlyMap<string, SavedDesignRow>,
+): CalculatedUnitStats | null {
   const reference = parseUnitReference(unitId);
   const requestedFamily: UnitFamily = reference.family ?? 'battlemechs';
-  let customUnit:
-    | { data: string; tonnage: number; unit_type?: string | null }
-    | undefined;
-  try {
-    const db = getSQLiteService().getDatabase();
-
-    customUnit = db
-      .prepare('SELECT data, tonnage, unit_type FROM custom_units WHERE id = ?')
-      .get(reference.id) as
-      | { data: string; tonnage: number; unit_type?: string | null }
-      | undefined;
-  } catch {
-    return null;
-  }
+  const customUnit = savedDesigns.get(reference.id);
   if (!customUnit) return null;
+
+  // The row is read for every answer and its exact content is part of the key, so
+  // any write, by any code path or process, is worked out again.
+  const scope = JSON.stringify([
+    'saved',
+    requestedFamily,
+    reference.id,
+    customUnit.unit_type ?? null,
+  ]);
+  const equipmentRevision = getEquipmentDependencyRevision();
+  const cachedBV = unitBVCache.getDesignBV(scope, customUnit.data);
+
+  if (cachedBV !== undefined) {
+    try {
+      return validateCalculatedStats(unitId, {
+        bv: cachedBV,
+        tonnage: customUnit.tonnage,
+      });
+    } catch (error) {
+      throw savedUnitError(unitId, error);
+    }
+  }
 
   let unitData: unknown;
   try {
@@ -264,9 +294,7 @@ function calculateCustomUnitStats(unitId: string): CalculatedUnitStats | null {
     if (rowFamily !== undefined && rowFamily !== requestedFamily) {
       return null;
     }
-    throw new Error(
-      `Cannot calculate BV for saved unit ${unitId}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw savedUnitError(unitId, error);
   }
 
   try {
@@ -283,11 +311,20 @@ function calculateCustomUnitStats(unitId: string): CalculatedUnitStats | null {
         return null;
       }
     }
-    return calculateSavedDesignStats(unitId, unitData, customUnit.tonnage);
-  } catch (error) {
-    throw new Error(
-      `Cannot calculate BV for saved unit ${unitId}: ${error instanceof Error ? error.message : String(error)}`,
+    const stats = calculateSavedDesignStats(
+      unitId,
+      unitData,
+      customUnit.tonnage,
     );
+    unitBVCache.setDesignBV(
+      scope,
+      customUnit.data,
+      stats.bv,
+      equipmentRevision,
+    );
+    return stats;
+  } catch (error) {
+    throw savedUnitError(unitId, error);
   }
 }
 
@@ -345,44 +382,6 @@ function calculateCanonicalUnitStats(
     return resolved;
   }
   return validateCalculatedStats(unitId, resolved);
-}
-
-export function hydrateForce(
-  row: ForceRow,
-  options: ForceStatsResolutionOptions = {},
-): IForce {
-  const db = getSQLiteService().getDatabase();
-
-  const assignments = getAssignments(row.id);
-  const childRows = db
-    .prepare('SELECT id FROM forces WHERE parent_id = ?')
-    .all(row.id) as Array<{ id: string }>;
-  const childIds = childRows.map((r) => r.id);
-  const stats = calculateStats(assignments, options);
-
-  return {
-    id: row.id,
-    name: row.name,
-    forceType: row.force_type as ForceType,
-    status: row.status as ForceStatus,
-    affiliation: row.affiliation ?? undefined,
-    parentId: row.parent_id ?? undefined,
-    childIds,
-    assignments,
-    stats,
-    description: row.description ?? undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function getAssignments(forceId: string): IAssignment[] {
-  const db = getSQLiteService().getDatabase();
-  const rows = db
-    .prepare('SELECT * FROM force_assignments WHERE force_id = ? ORDER BY slot')
-    .all(forceId) as AssignmentRow[];
-
-  return rows.map(rowToAssignment);
 }
 
 export function wouldCreateCycle(

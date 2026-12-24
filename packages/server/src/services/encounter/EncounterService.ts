@@ -49,6 +49,7 @@ import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
 import {
   hydrateEncounter,
+  hydrateEncounters,
   resetOrphanWarnDedup,
   type IEncounterWithForces,
 } from './encounterHydration';
@@ -146,21 +147,19 @@ export class EncounterService {
   };
 
   getAllEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getAllEncounters()
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(this.repository.getAllEncounters());
   };
 
   getReadyEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Ready)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(
+      this.repository.getEncountersByStatus(EncounterStatus.Ready),
+    );
   };
 
   getDraftEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Draft)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(
+      this.repository.getEncountersByStatus(EncounterStatus.Draft),
+    );
   };
 
   updateEncounter = (
