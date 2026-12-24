@@ -15,6 +15,7 @@ import type {
   IPilotHitPayload,
   IPSRResolvedPayload,
   ISpottingDeclaredPayload,
+  IViewedSpotterPayload,
 } from '@/types/gameplay';
 
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
@@ -31,7 +32,7 @@ import {
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, UNSEEN_SPOTTER_NAME } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import {
   PLATOON_LOCATION,
@@ -226,12 +227,13 @@ function rowParts(
       };
     }
     case GameEventType.IndirectFireSpotterSelected: {
-      const spot = event.payload as IIndirectFireSpotterSelectedPayload;
+      const spot =
+        event.payload as IViewedSpotterPayload<IIndirectFireSpotterSelectedPayload>;
       return {
         icon: 'status',
         actor: unit(spot.attackerId),
         text: 'Indirect fire',
-        target: unit(spot.spotterId),
+        target: unit(spot.spotterId) ?? { name: UNSEEN_SPOTTER_NAME },
         spotted: true,
         result: spot.toHitPenalty ? `TN +${spot.toHitPenalty}` : undefined,
       };

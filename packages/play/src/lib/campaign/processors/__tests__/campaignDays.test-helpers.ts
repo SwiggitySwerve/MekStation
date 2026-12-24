@@ -2,6 +2,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
@@ -12,6 +13,9 @@ import {
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import { _resetBuiltinRegistration, registerBuiltinProcessors } from '../index';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 export function makeRosterPilot(
   pilotId: string,

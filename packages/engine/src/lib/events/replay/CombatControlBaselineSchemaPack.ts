@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 
-import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
@@ -45,6 +45,31 @@ const gmCorrectionAppliedSchema = z.discriminatedUnion('family', [
       position: hexCoordinateSchema,
       facing: z.nativeEnum(Facing),
       secondaryFacing: z.nativeEnum(Facing),
+    })
+    .strict(),
+  z
+    .object({
+      family: z.literal('damage'),
+      unitId: z.string().min(1),
+      location: z.string().min(1),
+      armor: z.number().int().nonnegative(),
+      structure: z.number().int().positive(),
+    })
+    .strict(),
+  z
+    .object({
+      family: z.literal('initiative'),
+      winner: z.nativeEnum(GameSide),
+      firstMover: z.nativeEnum(GameSide),
+    })
+    .strict(),
+  z.object({ family: z.literal('rescue'), unitId: z.string().min(1) }).strict(),
+  z
+    .object({
+      family: z.literal('objective'),
+      objectiveId: z.string().min(1),
+      controlSide: z.enum(['player', 'opponent', 'neutral']),
+      holdProgress: z.number().int().nonnegative(),
     })
     .strict(),
 ]);

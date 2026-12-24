@@ -206,6 +206,50 @@ describe('materializeCampaignMissionEncounter', () => {
     disableDiagnosticCapture(true);
   });
 
+  it('refuses a unit with a broken cockpit and says why', async () => {
+    const roster = makeRoster();
+    const unit = roster[0];
+    const fetchImpl = makeMaterializationFetch([]);
+    const state = {
+      ...createInitialCombatState({
+        unitId: unit.unitId,
+        armorPerLocation: { center_torso: 30 },
+        structurePerLocation: { center_torso: 20, head: 3 },
+      }),
+      destroyedComponents: [
+        {
+          location: 'head',
+          slot: 2,
+          componentType: 'cockpit',
+          name: 'Cockpit',
+          destroyedAt: 'match-1',
+        },
+      ],
+    };
+    await expect(
+      materializeCampaignMissionEncounter({
+        campaign: makeCampaign(),
+        missionId: 'contract-1',
+        rosterUnits: roster,
+        catalog: readyCatalog,
+        fetchImpl,
+        readinessContext: {
+          campaign: { unitCombatStates: { [unit.unitId]: state } },
+          pilots: [
+            {
+              pilotId: unit.pilotId ?? '',
+              pilotName: 'Ari',
+              status: CampaignPilotStatus.Active,
+            },
+          ],
+        },
+      }),
+    ).rejects.toThrow(
+      "The cockpit is broken. Repair it before this 'Mech goes out.",
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('plays a campaign without quirks in the mission a player launches', async () => {
     const calls: FetchCall[] = [];
     await materializeCampaignMissionEncounter({

@@ -15,7 +15,7 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 
 import type { IAimControl, IWeaponPaletteRow } from './composer.types';
 
-/** One choice of location; `onAim` gets `null` for "No Aim". */
+/** One choice of location; `onAim` gets `null` for none. */
 function AimSelect({
   label,
   testId,
@@ -44,7 +44,7 @@ function AimSelect({
         onAim((value || null) as AimedLocation | null)
       }
     >
-      <option value="">No Aim</option>
+      <option value="">{prefix}: None</option>
       {options.map(({ location, label: name }) => (
         <option key={location} value={location}>
           {prefix}: {name}

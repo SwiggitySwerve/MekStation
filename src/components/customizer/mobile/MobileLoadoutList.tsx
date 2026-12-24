@@ -226,7 +226,7 @@ export function MobileLoadoutList({
           {removableCount > 0 && (
             <button
               onClick={handleRemoveAll}
-              className="min-h-11 rounded bg-red-900/40 px-3 py-1.5 text-xs text-red-300 transition-all hover:bg-red-900/60 active:scale-95"
+              className="min-h-11 rounded bg-red-900/40 px-3 py-1.5 text-sm text-red-300 transition-all hover:bg-red-900/60 active:scale-95"
             >
               Clear All
             </button>

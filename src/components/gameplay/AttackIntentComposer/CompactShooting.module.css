@@ -274,9 +274,19 @@
   color: var(--tactical-warning);
   font-weight: 700;
 }
+/* Under the weapon wheel along the right edge, clear of the firing unit; a
+   second column goes to the left when the screen is too low for one. */
 .shooting .queue {
+  top: calc(50% + 25px);
   right: 0;
-  bottom: calc(144px + var(--turret-rise, 0px));
+  flex-flow: column wrap-reverse;
+  align-items: flex-start;
+  max-height: calc(50% - 172px - var(--turret-rise, 0px));
+}
+/* The open weapon list takes that place. */
+.shooting:has([data-testid='attack-weapon-palette'][data-expanded='true'])
+  .queue {
+  display: none;
 }
 /* The list a browser opens does not take the glass behind the control. */
 .queue select option {
@@ -424,13 +434,9 @@
     grid-column: auto;
   }
   .shooting .queue {
-    top: calc(50% + 25px);
-    bottom: auto;
-    right: 0;
-  }
-  .shooting:has([data-testid='attack-weapon-palette'][data-expanded='true'])
-    .queue {
-    display: none;
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    max-height: none;
   }
   .shooting .reading {
     max-width: calc(100% - 235px);

@@ -11,6 +11,7 @@ import {
 import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { bindNewSoloOwner } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
@@ -192,6 +193,51 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       code: 'COOP_MISSION_UNIT_NOT_READY',
     });
     expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  it('refuses a deploying unit with a broken cockpit and says why', async () => {
+    const read = readCampaign(fixture.entry.campaignId);
+    assert.equal(read.kind, 'ok');
+    if (read.kind !== 'ok') throw new Error('Campaign fixture is unreadable.');
+    const record = read.record;
+    const state = {
+      ...createInitialCombatState({
+        unitId: 'unit-host',
+        armorPerLocation: { center_torso: 30 },
+        structurePerLocation: { center_torso: 20, head: 3 },
+      }),
+      destroyedComponents: [
+        {
+          location: 'head',
+          slot: 2,
+          componentType: 'cockpit',
+          name: 'Cockpit',
+          destroyedAt: 'match-1',
+        },
+      ],
+    };
+    expect(
+      saveCampaign(
+        {
+          ...record,
+          body: {
+            ...record.body,
+            unitCombatStates: {
+              ...record.body.unitCombatStates,
+              'unit-host': state,
+            },
+          },
+        },
+        record.version,
+      ).kind,
+    ).toBe('ok');
+    const response = await post(fixture.request, fixture.host);
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_UNIT_NOT_READY',
+      error: "The cockpit is broken. Repair it before this 'Mech goes out.",
+    });
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 

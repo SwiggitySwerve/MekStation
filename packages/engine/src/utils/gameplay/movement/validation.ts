@@ -47,7 +47,6 @@ import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
 import { createPathSearchSpace, findPath } from './pathfinding';
-import { CANNOT_RUN_REASON } from './runtimeLegDamage';
 import { isStuckMovementBlocked } from './stuckState';
 import {
   findCheaperTurnAwareGroundPath,
@@ -219,7 +218,7 @@ function movementPreconditionFailure(
     (!hexEquals(input.position.coord, input.destination) ||
       (!input.startsAfterStanding && input.newFacing !== input.position.facing))
   ) {
-    return invalidMovement(CANNOT_RUN_REASON);
+    return invalidMovement(input.capability.runBarred);
   }
   if (!isInBounds(input.grid, input.destination)) {
     return invalidMovement('Destination is outside map bounds');

@@ -16,13 +16,10 @@ import type {
 
 import { itemAt } from '@/utils/indexed';
 
-import type {
-  IStarMapFile,
-  StarMapTimeline,
-  StarMapWorldRow,
-} from './starMapFile';
+import type { IStarMapFile, StarMapWorldRow } from './starMapFile';
 
 import { createJumpGraph, type IJumpGraph } from './jumpGraph';
+import { dayOf, valueOn } from './starMapFile';
 
 export interface IStarMap extends IJumpGraph {
   /**
@@ -71,19 +68,6 @@ export function starMap(): IStarMap {
   }
   return loaded;
 }
-
-function valueOn(timeline: StarMapTimeline, day: number): number | undefined {
-  let value: number | undefined;
-  for (let i = 0; i < timeline.length && itemAt(timeline, i) <= day; i += 2) {
-    value = timeline[i + 1];
-  }
-  return value;
-}
-
-const dayOf = (date: Date): number =>
-  date.getUTCFullYear() * 10_000 +
-  (date.getUTCMonth() + 1) * 100 +
-  date.getUTCDate();
 
 /** `color` mixed with white until it shows on a dark map. */
 function readable(color: string): string {

@@ -15,6 +15,7 @@ import {
   forceHoldsSoloLink,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
+import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
   initializeApiDatabase as initForceDb,
   rejectMissingQueryString as readForceId,
@@ -139,7 +140,7 @@ function handlePatch(
 /**
  * DELETE /api/forces/[id] - Delete a force
  */
-function handleDelete(
+async function handleDelete(
   forceService: ReturnType<typeof getForceService>,
   id: string,
   res: NextApiResponse<DeleteResponse | ApiErrorResponse>,
@@ -152,6 +153,7 @@ function handleDelete(
     const result = forceService.deleteForce(id);
 
     if (result.success) {
+      await removeDeletedFromFolders(id, 'force');
       return res.status(200).json(result);
     } else {
       sendForceFailure(res, result, FORCES_ID_TS_FAILED_TO_DELETE_FORCE_3);

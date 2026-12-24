@@ -77,9 +77,10 @@ describe('restocking', () => {
       await campaignStore().getState().advanceDay();
     expect(orders()).toEqual([
       { partId: 'standard-armor', quantity: 15, price: 15 * 625 },
-      { partId: 'ammo-lt-1-ammo-lrm-20', quantity: 3, price: 300 },
+      // A ton of LRM 20 costs 30,000 and holds 6 rounds.
+      { partId: 'ammo-lt-1-ammo-lrm-20', quantity: 3, price: 15_000 },
     ]);
-    expect(live().finances.balance.amount).toBe(START - 15 * 625 - 300);
+    expect(live().finances.balance.amount).toBe(START - 15 * 625 - 15_000);
   });
 
   it('counts what is already in stores', async () => {
@@ -109,18 +110,29 @@ describe('restocking', () => {
   it('says what it cannot pay for and leaves the money alone', async () => {
     seed(
       { restockParts: true },
-      { finances: { transactions: [], balance: new Money(1_000) } },
+      {
+        finances: { transactions: [], balance: new Money(8_000) },
+        // A ton of LRM 5 costs 30,000 and holds 24 rounds.
+        unitMaxStates: {
+          'unit-1': {
+            unitId: 'unit-1',
+            maxArmorPerLocation: { CT: 20, LT: 10 },
+            maxStructurePerLocation: { CT: 10 },
+            maxAmmoPerBin: { 'lt-1-ammo-lrm-5': 6 },
+          },
+        },
+      },
     );
     await campaignStore().getState().advanceDay();
     const { events } = restockProcessor.process(live(), live().currentDate);
     await campaignStore().getState().advanceDay();
     expect(orders()).toEqual([
-      { partId: 'ammo-lt-1-ammo-lrm-20', quantity: 6, price: 600 },
+      { partId: 'ammo-lt-1-ammo-lrm-5', quantity: 6, price: 7_500 },
     ]);
-    expect(live().finances.balance.amount).toBe(400);
+    expect(live().finances.balance.amount).toBe(500);
     expect(events.map(({ description }) => description)).toEqual([
-      'Could not restock 30 Armor Points. This costs 18,750 C-bills and the campaign has 1,000.',
-      'Ordered 6 Ammo Rounds (lt-1-ammo-lrm-20) for stores',
+      'Could not restock 30 Armor Points. This costs 18,750 C-bills and the campaign has 8,000.',
+      'Ordered 6 Ammo Rounds (lt-1-ammo-lrm-5) for stores',
     ]);
   });
 

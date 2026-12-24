@@ -22,7 +22,6 @@ import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
-import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
 
 formulaRegistry.useStorage(customFormulaStorage);
 
@@ -135,10 +134,7 @@ export default function App({
   useEffect(() => {
     if (bare) return;
     initializeBrowserServices()
-      .then(() => {
-        installMatchLogMaintenance();
-        setServicesReady(true);
-      })
+      .then(() => setServicesReady(true))
       .catch((error) => {
         logger.error('Browser service initialization failed', error);
       });

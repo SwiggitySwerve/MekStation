@@ -1,36 +1,47 @@
-/** A new campaign begins on the player's own calendar date. */
+/** The date a new campaign begins on: the player's choice, else 1 January 3025. */
 import { createCampaign } from '../Campaign';
+import { campaignStartProblem, COMMON_CAMPAIGN_STARTS } from '../campaignStart';
+import { CampaignType } from '../CampaignType';
 
-/**
- * Puts the player's clock on a local calendar date that differs from the UTC
- * date. The process keeps its own zone, so the local date parts are stubbed.
- */
-function playerCalendarReads(year: number, month: number, day: number): void {
-  jest.spyOn(Date.prototype, 'getFullYear').mockReturnValue(year);
-  jest.spyOn(Date.prototype, 'getMonth').mockReturnValue(month - 1);
-  jest.spyOn(Date.prototype, 'getDate').mockReturnValue(day);
-}
+const MERCENARY = CampaignType.MERCENARY;
 
-describe('campaign start date', () => {
-  beforeEach(() => jest.useFakeTimers());
+it('is 1 January 3025, or the date asked for', () => {
+  const usual = createCampaign('Usual', 'mercenary');
+  expect(usual.currentDate).toEqual(new Date('3025-01-01T00:00:00Z'));
+  expect(usual.campaignStartDate).toEqual(usual.currentDate);
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+  const date = new Date('3050-03-07T00:00:00Z');
+  const chosen = createCampaign('Later', 'mercenary', {}, MERCENARY, date);
+  expect(chosen.currentDate).toEqual(date);
+  expect(chosen.campaignStartDate).toEqual(date);
+});
+
+it.each([
+  ['2755-01-01', MERCENARY],
+  ['3152-12-31', MERCENARY],
+  ['2807-01-01', CampaignType.CLAN],
+  ['2784-01-01', CampaignType.COMSTAR],
+])('can be %s for a %s campaign', (date, type) => {
+  expect(campaignStartProblem(date, type)).toBeNull();
+});
+
+it.each([
+  ['', MERCENARY, 'Choose a start date.'],
+  ['3025-02-30', MERCENARY, 'Choose a start date.'],
+  ['2754-12-31', MERCENARY, /from 2755 to 3152/],
+  ['3153-01-01', MERCENARY, /from 2755 to 3152/],
+  ['2806-12-31', CampaignType.CLAN, /Clans .* 2807/],
+  ['2783-12-31', CampaignType.COMSTAR, /ComStar .* 2784/],
+  ['3082-01-01', CampaignType.COMSTAR, /ComStar .* 3081/],
+])('cannot be "%s" for a %s campaign', (date, type, reason) => {
+  expect(campaignStartProblem(date, type)).toMatch(reason);
+});
+
+it('offers common years by the name of their era', () => {
+  expect(COMMON_CAMPAIGN_STARTS).toContainEqual({
+    date: '3050-01-01',
+    label: '3050 Clan Invasion',
   });
-
-  it.each([
-    ['an evening west of UTC', '2026-12-24T02:00:00Z', [2026, 12, 23]],
-    ['a morning east of UTC', '2026-12-31T22:00:00Z', [2027, 1, 1]],
-    ['midday in UTC', '2026-12-24T12:00:00Z', [2026, 12, 24]],
-  ] as const)('is the player date on %s', (_name, now, [year, month, day]) => {
-    jest.setSystemTime(new Date(now));
-    playerCalendarReads(year, month, day);
-
-    const campaign = createCampaign('Evening Start', 'mercenary');
-
-    const expected = new Date(Date.UTC(year, month - 1, day));
-    expect(campaign.currentDate).toEqual(expected);
-    expect(campaign.campaignStartDate).toEqual(expected);
-  });
+  for (const { date } of COMMON_CAMPAIGN_STARTS)
+    expect(campaignStartProblem(date, MERCENARY)).toBeNull();
 });

@@ -364,7 +364,10 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
           },
         ]),
         opponentForce: OPPONENT_FORCE,
-        mapConfig: makeEncounter().mapConfig,
+        mapConfig: {
+          ...makeEncounter().mapConfig,
+          minefields: { count: 8, density: 10 },
+        },
         linkage: { encounterId: 'enc-slot-only' },
         reviewedRules: {
           campaignId,
@@ -394,6 +397,10 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
       houseRules: { sourceRevision: 4 },
       seed: 11,
     });
+    // The encounter's minefield setting reaches the battle that is fought.
+    expect(
+      Object.keys(launchedSession!.getSession().currentState.minefields ?? {}),
+    ).toHaveLength(8);
     expect(fetchAssignedDesign).toHaveBeenCalledWith(
       campaignId,
       expect.objectContaining({

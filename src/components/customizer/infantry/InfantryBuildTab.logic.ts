@@ -13,10 +13,7 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import {
-  HEAVY_WEAPON_MOTIVES,
-  totalTroopers,
-} from '@/utils/construction/infantry/platoonComposition';
+import { HEAVY_WEAPON_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 import {
   getInfantryWeaponTable,
   getPrimaryWeaponOptions,
@@ -46,7 +43,6 @@ const SNEAK_KIT_VALUES = new Set<string>([
 export interface InfantryPlatoonControls {
   infantryMotive: InfantryMotive;
   platoonComposition: IPlatoonComposition;
-  platoonStrength: number;
   groundMP: number;
   jumpMP: number;
   handleMotiveChange: (event: ChangeEvent<HTMLSelectElement>) => void;
@@ -126,11 +122,6 @@ export function useInfantryPlatoonControls(
     (s) => s.setPlatoonComposition,
   );
 
-  const platoonStrength = useMemo(
-    () => totalTroopers(platoonComposition),
-    [platoonComposition],
-  );
-
   const handleMotiveChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       if (!readOnly) {
@@ -183,7 +174,6 @@ export function useInfantryPlatoonControls(
   return {
     infantryMotive,
     platoonComposition,
-    platoonStrength,
     groundMP,
     jumpMP,
     handleMotiveChange,

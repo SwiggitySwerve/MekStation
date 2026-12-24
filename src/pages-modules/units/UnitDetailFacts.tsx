@@ -15,6 +15,7 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
+import { getUnitEra } from '@/types/enums/Era';
 import { type IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
@@ -37,6 +38,7 @@ function UnitFacts({
   readonly unit: IUnitDetails;
   readonly badges?: React.ReactNode;
 }): React.ReactElement {
+  const era = getUnitEra(unit.year, unit.era);
   return (
     <div className="-mt-3 mb-6 space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -53,7 +55,7 @@ function UnitFacts({
         {badges}
       </div>
       <div className="text-text-theme-secondary flex flex-wrap gap-x-4 text-sm">
-        {unit.era && <span>Era: {eraName(unit.era)}</span>}
+        {era && <span>Era: {eraName(era)}</span>}
         {unit.year && <span>Year: {unit.year}</span>}
         {unit.rulesLevel && (
           <span>Rules: {enumWords(rulesLevelName(unit.rulesLevel))}</span>

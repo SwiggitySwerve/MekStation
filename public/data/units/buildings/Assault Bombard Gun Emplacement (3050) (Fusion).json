@@ -1,0 +1,150 @@
+{
+  "id": "assault-bombard-gun-emplacement-3050-fusion",
+  "chassis": "Assault Bombard Gun Emplacement",
+  "model": "(3050) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "buildingType": "Hardened",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 150,
+  "armorPoints": 150,
+  "equipment": [
+    {
+      "id": "isthumper",
+      "name": "ISThumper(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-mech-mortar-8",
+      "name": "IS Mech Mortar-8(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-mech-mortar-8",
+      "name": "IS Mech Mortar-8(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-mech-mortar-8",
+      "name": "IS Mech Mortar-8(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "isthumperammo",
+      "name": "ISThumperAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-sc-mortar-8",
+      "name": "IS Ammo SC Mortar-8",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:16.0",
+      "location": "Level 0",
+      "size": 16
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

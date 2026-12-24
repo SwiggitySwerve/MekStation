@@ -539,9 +539,10 @@ test.describe('live co-op campaign two-browser journey', () => {
 
       // A destroyed unit stays on the roster with status destroyed
       // (OD-u35g-coop-outcome-rewrites-record), so the mirror keeps it.
-      await expect
-        .poll(() => readGuestMirrorUnitCount(guestPage), { timeout: 20_000 })
-        .toBe(1);
+      await expect(guestPage.getByTestId('guest-mirror-unit-count')).toHaveText(
+        '1, 1 destroyed',
+        { timeout: 20_000 },
+      );
       await expect
         .poll(() => readGuestMirrorSalvage(guestPage), { timeout: 20_000 })
         .toBe(100_000);

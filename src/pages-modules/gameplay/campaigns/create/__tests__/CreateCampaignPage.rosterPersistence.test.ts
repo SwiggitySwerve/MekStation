@@ -63,6 +63,7 @@ async function submitWizardRoster({
   await submitCampaignCreation({
     campaignType: CampaignType.MERCENARY,
     description: '',
+    startDate: '3025-01-01',
     name: 'Roster Persistence Co.',
     pilotAssignments,
     router: makeRouter(),

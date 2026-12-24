@@ -11,6 +11,7 @@ import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { MechBay } from '@/components/campaign/bays/MechBay';
 import { RefitOrdersPanel } from '@/components/campaign/bays/RefitOrdersPanel';
+import { unitCountText } from '@/components/campaign/coop/unitCountText';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
@@ -200,7 +201,15 @@ export default function MechBayPage(): React.ReactElement {
   });
   const frame = {
     title: 'Mech Bay',
-    subtitle: `${campaign.name} — ${units.length} units`,
+    // A co-op campaign names its destroyed units apart from the total.
+    subtitle: `${campaign.name} — ${
+      campaign.coopSession
+        ? unitCountText(
+            units.length,
+            units.filter((unit) => unit.readiness === 'Destroyed').length,
+          )
+        : `${units.length} units`
+    }`,
     currentPage: 'mech-bay',
     coopRouteId: 'mech-bay',
   } as const;

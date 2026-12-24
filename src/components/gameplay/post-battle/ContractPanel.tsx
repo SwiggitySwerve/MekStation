@@ -59,9 +59,9 @@ function statusBadgeProps(status: 'success' | 'failed' | 'unchanged'): {
   variant: 'emerald' | 'red' | 'slate';
   label: string;
 } {
-  if (status === 'success') return { variant: 'emerald', label: 'COMPLETED' };
-  if (status === 'failed') return { variant: 'red', label: 'FAILED' };
-  return { variant: 'slate', label: 'IN PROGRESS' };
+  if (status === 'success') return { variant: 'emerald', label: 'Completed' };
+  if (status === 'failed') return { variant: 'red', label: 'Failed' };
+  return { variant: 'slate', label: 'In Progress' };
 }
 
 function formatPaymentDelta(delta: number): string {
@@ -89,15 +89,17 @@ export function ContractPanel({
     <Card data-testid="contract-panel">
       <CardSection title="Contract" titleColor="violet">
         <div className="space-y-2 text-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-text-theme-secondary">Contract</span>
-            <span
-              className="text-text-theme-primary font-medium"
-              data-testid="contract-name"
-            >
-              {contractName ?? outcome.contractId}
-            </span>
-          </div>
+          {contractName ? (
+            <div className="flex items-center justify-between">
+              <span className="text-text-theme-secondary">Name</span>
+              <span
+                className="text-text-theme-primary font-medium"
+                data-testid="contract-name"
+              >
+                {contractName}
+              </span>
+            </div>
+          ) : null}
           {employerName ? (
             <div className="flex items-center justify-between">
               <span className="text-text-theme-secondary">Employer</span>
@@ -117,7 +119,7 @@ export function ContractPanel({
           </div>
           {paymentDelta !== null && paymentDelta !== 0 ? (
             <div className="flex items-center justify-between">
-              <span className="text-text-theme-secondary">Payment delta</span>
+              <span className="text-text-theme-secondary">Payment Change</span>
               <span
                 className={
                   paymentDelta >= 0 ? 'text-emerald-400' : 'text-red-400'

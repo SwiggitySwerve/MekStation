@@ -27,7 +27,7 @@ export function CategoryFilterBar({
 
   const buttonBaseClass = compact
     ? 'flex-shrink-0 flex items-center justify-center w-7 h-7 rounded transition-all'
-    : 'min-h-11 min-w-11 flex-shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all active:scale-95';
+    : 'min-h-11 min-w-11 flex-shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg text-sm font-medium transition-all active:scale-95';
 
   return (
     <div className={`${containerClass} ${className}`}>

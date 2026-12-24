@@ -316,14 +316,15 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       ...indirectFireBaseShape,
       basis: z.literal('los'),
-      spotterId: z.string(),
+      // Absent from the copy sent to a viewer who does not know the spotter.
+      spotterId: z.string().optional(),
     })
     .strict(),
   [GameEventType.IndirectFireSpotterLost]: z
     .object({
       ...indirectFireBaseShape,
       basis: z.enum(['los', 'narc', 'inarc', 'semi-guided-tag']),
-      spotterId: z.string().nullable(),
+      spotterId: z.string().nullable().optional(),
       reason: z.string(),
     })
     .strict(),
@@ -331,7 +332,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
     .object({
       ...indirectFireBaseShape,
       basis: z.enum(['los', 'narc', 'inarc', 'semi-guided-tag']),
-      spotterId: z.string().nullable(),
+      spotterId: z.string().nullable().optional(),
       penaltyCancelled: finiteNumber,
     })
     .strict(),

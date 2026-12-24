@@ -320,7 +320,7 @@ async function captureStarmapScreens(
       'Luthien',
     );
     await expect(page.getByTestId('starmap-arrival-date')).toContainText(
-      '3025-04-11',
+      '3025-04-09',
     );
     await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
     await expect(page.getByTestId('starmap-travel-btn')).toContainText(

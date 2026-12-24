@@ -218,6 +218,7 @@ async function createInteractiveSkirmishSession(
     victoryConditions: session.config.victoryConditions,
     optionalRules: session.config.optionalRules,
     minefields: launchConfig.minefields,
+    minefieldSetting: encounter.mapConfig.minefields,
     environmentalConditions,
     grid,
   });

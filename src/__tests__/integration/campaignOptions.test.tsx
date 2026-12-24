@@ -10,6 +10,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import { takeLoan } from '@/stores/campaign/campaignCommandActions';
 import { changeCampaignOption } from '@/stores/campaign/campaignOptionActions';
@@ -25,6 +26,8 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
+
+beforeAll(loadStarMap);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -111,7 +114,7 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     ['scenarioXP', 1.5],
     ['turnoverCheckFrequency', 'hourly'],
     ['payForSalaries', 'yes'],
-    ['trackAmmunition', false],
+    ['autoEject', false],
     // Taxes only exist with salaries by role.
     ['taxRate', 5],
   ] as const)

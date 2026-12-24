@@ -22,6 +22,8 @@ const RANGE_DAMAGE: Readonly<Record<string, IRangeDamage>> = {
   // ISHGaussRifle.java:78-84. The improved one always does 22.
   'heavy gauss rifle': { short: [6, 25], medium: [13, 20], farther: 10 },
   // ISVariableSpeedPulseLaserSmall.java:75-77, -Medium:74-76, -Large:75-77.
+  // Battle armor's "VSP" ones are the same: ISBALaserVSPSmall.java:74-76,
+  // ISBALaserVSPMedium.java:73-75.
   'small variable speed pulse laser': {
     short: [2, 5],
     medium: [4, 4],
@@ -71,7 +73,10 @@ export function damageAtRange(
   if (distance === undefined) return damage;
   const halved = damageInsideMinimum(weaponName, damage, distance);
   if (halved !== undefined) return halved;
-  const weapon = RANGE_DAMAGE[weaponName.toLowerCase()];
+  const weapon =
+    RANGE_DAMAGE[
+      weaponName.toLowerCase().replace(' vsp ', ' variable speed pulse ')
+    ];
   if (!weapon) return damage;
   if (distance <= weapon.short[0]) return weapon.short[1];
   return distance <= weapon.medium[0] ? weapon.medium[1] : weapon.farther;

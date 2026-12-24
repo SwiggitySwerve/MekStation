@@ -10,6 +10,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
   initializeApiDatabase as initCustomUnitDb,
   rejectMissingQueryString as readCustomUnitId,
@@ -18,14 +19,12 @@ import {
 } from '@/api-routes/routeHelpers';
 import { customUnitConflictBody } from '@/services/units/customUnitCas';
 import { getUnitRepository } from '@/services/units/UnitRepository';
-import { getVaultService } from '@/services/vault/VaultService';
 import {
   ICustomUnitRecord,
   IUpdateUnitRequest,
   IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
-import { logger } from '@/utils/logger';
 
 /**
  * Response types
@@ -149,7 +148,7 @@ async function handleDelete(
     const result = unitRepository.delete(id);
 
     if (result.success) {
-      await removeFromFolders(id);
+      await removeDeletedFromFolders(id, 'unit');
       return res.status(200).json(result);
     } else {
       return res.status(400).json(result);
@@ -157,17 +156,5 @@ async function handleDelete(
   } catch (error) {
     sendCustomUnitError(res, error, 'Failed to delete unit');
     return;
-  }
-}
-
-/**
- * Takes a deleted design out of every folder. A failure is only logged: the
- * design is already gone, so the deletion still succeeded.
- */
-async function removeFromFolders(id: string): Promise<void> {
-  try {
-    await getVaultService().removeItemFromAllFolders(id, 'unit');
-  } catch (error) {
-    logger.error(`Deleted unit ${id} is still listed in a folder:`, error);
   }
 }

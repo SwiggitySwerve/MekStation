@@ -294,3 +294,23 @@ than 1. Only `Guns Equipment` is read; another equipment block is refused.
 The source publishes different designs under one name and model, so the id and
 file name end in the source `type` rating. The family has no Battle Value and is
 not in `strict-families.json`, the list of the Battle Value tools.
+
+## Building and handheld weapon source loading
+
+`families/lookup-only.ts` holds what these two and the gun emplacements share.
+Both follow MegaMek 48fcb2f64, have no Battle Value and are not in
+`strict-families.json`. The long description texts are left out. A mount keeps
+the name its file writes; its id leaves out `(ST)`, `:Shots<n>#` and
+`:SIZE:<t>`, which the loader strips (`BLKFile.java:268-301`).
+
+`families/building.ts` owns `advancedbuildings` (`BLKStructureFile.java:60-141`).
+`armor` and `cf` are the armor points and construction factor of each floor.
+`building_type` is the ordinal of `BuildingType.java:43-48,108-113`;
+`building_class` is named by `IBuilding.java:67-70,259-265`. MegaMek sets no
+weight. Every published design is one hex of one floor, so only
+`Level 0 0.0,0.0,0.0 Equipment` is read. `SIZE` of a power generator is its
+weight in tons (`PowerGeneratorType.java:87-90`).
+
+`families/handheld.ts` owns `handheld` (`BLKHandheldWeaponFile.java:46-70`).
+`armor` is the armor points of the one location, `Gun`
+(`HandheldWeapon.java:100-102`). Only `Gun Equipment` is read.

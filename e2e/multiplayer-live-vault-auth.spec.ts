@@ -407,7 +407,7 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   expect(sentence).toMatch(/ (hit|missed)\b.* \(rolled \d+/);
   const weapon = (await shots.first().getAttribute('data-event-text'))!;
   expect(sentence).toContain(`${weapon} `);
-  expect(weapon).not.toMatch(/^(atlas-|marauder-|Attack$)/i);
+  expect(weapon).not.toMatch(/^(warhammer-|battlemaster-|Attack$)/i);
   expect(sentence).not.toContain('_');
   await page.screenshot({
     animations: 'disabled',
@@ -666,7 +666,10 @@ test.describe('multiplayer live vault-auth flow', () => {
           waitUntil: 'domcontentloaded',
           timeout: 90_000,
         }),
-        createMatch(hostPage),
+        createMatch(hostPage, {
+          'Alpha 1': 'Warhammer WHM-6R',
+          'Bravo 1': 'BattleMaster BLR-1G',
+        }),
       ]);
 
       const hostToken = (await (
@@ -683,13 +686,15 @@ test.describe('multiplayer live vault-auth flow', () => {
       expect(created.meta.unitBootstrap).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            unitId: 'player-1-atlas-as7-d',
-            unitRef: 'atlas-as7-d',
+            unitId: 'player-1-warhammer-whm-6r',
+            unitRef: 'warhammer-whm-6r',
+            name: 'Warhammer WHM-6R',
             side: 'player',
           }),
           expect.objectContaining({
-            unitId: 'opponent-1-marauder-mad-3r',
-            unitRef: 'marauder-mad-3r',
+            unitId: 'opponent-1-battlemaster-blr-1g',
+            unitRef: 'battlemaster-blr-1g',
+            name: 'BattleMaster BLR-1G',
             side: 'opponent',
           }),
         ]),
@@ -763,10 +768,10 @@ test.describe('multiplayer live vault-auth flow', () => {
         { timeout: 30_000 },
       );
       await expect(
-        hostPage.getByTestId('unit-token-player-1-atlas-as7-d'),
+        hostPage.getByTestId('unit-token-player-1-warhammer-whm-6r'),
       ).toBeVisible({ timeout: 20_000 });
       await expect(
-        guestPage.getByTestId('unit-token-opponent-1-marauder-mad-3r'),
+        guestPage.getByTestId('unit-token-opponent-1-battlemaster-blr-1g'),
       ).toBeVisible({ timeout: 20_000 });
 
       await expect(hostPage.getByTestId('phase-name')).toContainText(
@@ -792,7 +797,7 @@ test.describe('multiplayer live vault-auth flow', () => {
 
       await first.setViewportSize({ width: 1440, height: 900 });
       await checkPlayerBoard(first);
-      const actor = first === hostPage ? 'atlas' : 'marauder';
+      const actor = first === hostPage ? 'warhammer' : 'battlemaster';
       await expect(first.getByTestId('compact-focus')).toContainText(
         new RegExp(actor, 'i'),
       );
@@ -931,7 +936,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         { timeout: 30_000 },
       );
       await expect(
-        guestPage.getByTestId('unit-token-opponent-1-marauder-mad-3r'),
+        guestPage.getByTestId('unit-token-opponent-1-battlemaster-blr-1g'),
       ).toBeVisible({ timeout: 20_000 });
 
       await expect(pass(first)).toBeEnabled({ timeout: 20_000 });
@@ -983,22 +988,22 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(spectatorPage.getByTestId('movement-bands')).toHaveCount(0);
       for (const page of viewers) {
         await expect(
-          page.getByTestId('unit-token-player-1-atlas-as7-d'),
+          page.getByTestId('unit-token-player-1-warhammer-whm-6r'),
         ).toBeVisible();
         await expect(
-          page.getByTestId('unit-token-opponent-1-marauder-mad-3r'),
+          page.getByTestId('unit-token-opponent-1-battlemaster-blr-1g'),
         ).toBeVisible();
         await expect(page.locator('[data-miniature-asset]')).toHaveCount(0);
       }
       await expectHostedMapTools(spectatorPage);
-      for (const [page, atlas, marauder] of [
+      for (const [page, warhammer, battlemaster] of [
         [hostPage, 'allied', 'opposing'],
         [guestPage, 'opposing', 'allied'],
         [spectatorPage, 'Player', 'Opponent'],
       ] as const) {
         for (const [unit, side] of [
-          ['player-1-atlas-as7-d', atlas],
-          ['opponent-1-marauder-mad-3r', marauder],
+          ['player-1-warhammer-whm-6r', warhammer],
+          ['opponent-1-battlemaster-blr-1g', battlemaster],
         ]) {
           const plate = page.locator(
             `[data-testid="tabletop-label"][data-unit-id="${unit}"]`,
@@ -1048,7 +1053,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       await winner.setViewportSize({ width: 1440, height: 900 });
       await checkHostedMovementBudget(
         winner,
-        winner === hostPage ? 'atlas' : 'marauder',
+        winner === hostPage ? 'warhammer' : 'battlemaster',
       );
       await pass(winner).click();
       await expect(advance).toHaveText('Lock movement');
@@ -1058,7 +1063,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
       }
       await spectatorPage
-        .getByTestId('unit-token-opponent-1-marauder-mad-3r')
+        .getByTestId('unit-token-opponent-1-battlemaster-blr-1g')
         .click();
       await expect(
         spectatorPage.getByTestId('tabletop-label-target-marker'),
@@ -1072,8 +1077,8 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(pass(winner)).toHaveCount(0);
       const enemyFor = (page: Page) =>
         page === guestPage
-          ? 'player-1-atlas-as7-d'
-          : 'opponent-1-marauder-mad-3r';
+          ? 'player-1-warhammer-whm-6r'
+          : 'opponent-1-battlemaster-blr-1g';
       await expect(
         winner.getByRole('combobox', { name: 'Target', exact: true }),
       ).toHaveCount(0);
@@ -1159,7 +1164,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(previous).toBeDisabled();
       const shotText = review.locator('p').first();
       await expect(review.getByTestId('shot-outcome')).toBeVisible();
-      const attacker = first === hostPage ? 'Atlas' : 'Marauder';
+      const attacker = first === hostPage ? 'Warhammer' : 'BattleMaster';
       const expectResultTitle = async (view: Page | Locator, index: number) => {
         const title = view.getByTestId('shooting-review-position');
         await expect(title).toBeVisible();

@@ -53,6 +53,7 @@ export interface IVehicleCostUnit extends Pick<
     readonly byLocation?: Readonly<Record<string, number>>;
   };
   readonly hasNoControlSystems?: boolean;
+  readonly extraCrewSeats?: number;
   readonly equipment?: readonly {
     readonly name: string;
     readonly location: string;
@@ -251,7 +252,9 @@ export function calculateVehicleCost(
     // CVC:204-213.
     (motion === GroundMotionType.VTOL ? 40_000 : 20_000) * lift +
     weaponSupportCost(engine, armorType, weapons, unpriced) +
-    equipmentCost(unit, mounts, weapons, priceOf, unpriced);
+    equipmentCost(unit, mounts, weapons, priceOf, unpriced) +
+    // CVC:189.
+    100 * (unit.extraCrewSeats ?? 0);
   const has = (item: RegExp) => mounts.some(({ key }) => item.test(key));
   const exact =
     parts *

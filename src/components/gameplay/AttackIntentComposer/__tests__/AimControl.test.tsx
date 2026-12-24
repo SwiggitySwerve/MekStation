@@ -13,7 +13,7 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 
 import { MapMenuContext } from '../../compactBattle/MapMenu';
-import { AimControl } from '../AimControl';
+import { AimControl, WeaponAimControl } from '../AimControl';
 import { AttackIntentComposer } from '../AttackIntentComposer';
 import {
   buildAimControl,
@@ -202,6 +202,22 @@ describe('the aim of one weapon', () => {
 
   it('is chosen on the weapon itself', () => {
     useGameplayStore.setState({ attackIntent: assigned('ER Medium Laser') });
+    const phone = render(
+      <WeaponAimControl
+        row={
+          buildWeaponPaletteRows(intent(), context).find(
+            ({ weaponId }) => weaponId === laser,
+          )!
+        }
+        prefix="This Shot"
+      />,
+    );
+    // Beside the choice for all weapons, this one says which shot it means.
+    expect(
+      screen.getByRole('option', { name: 'This Shot: None' }),
+    ).toBeInTheDocument();
+    phone.unmount();
+
     render(<AttackIntentComposer context={context} />);
     fireEvent.change(
       screen.getByRole('combobox', { name: 'ER Medium Laser aim' }),

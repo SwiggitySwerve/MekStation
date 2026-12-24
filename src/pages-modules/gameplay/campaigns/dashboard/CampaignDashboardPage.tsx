@@ -65,6 +65,7 @@ import type {
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
 
+import { BattleLossOffers } from './BattleLossOffers';
 import {
   useCampaignDayReports,
   useCampaignLaunchHead,
@@ -441,6 +442,13 @@ export default function CampaignDashboardPage(): React.ReactElement {
         outcomes={pendingOutcomes}
         applyErrors={applyErrors}
       />
+
+      {liveCampaign && (
+        <BattleLossOffers
+          campaign={liveCampaign as CampaignDashboardCampaign & ICampaign}
+          isAdvancing={isAdvancing}
+        />
+      )}
 
       <LegacyCombatStateFlagsBanner
         flags={liveCampaign?.legacyCombatStateFlags}

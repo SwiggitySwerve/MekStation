@@ -7,6 +7,7 @@ import { useToast } from '@/components/shared/Toast';
 import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
+import { DEFAULT_CAMPAIGN_START } from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
@@ -66,6 +67,8 @@ interface StepContentInput {
   onRemoveUnit: (unitId: string) => void;
   onSelectPreset: (preset: CampaignPreset) => void;
   onSelectType: (type: CampaignType) => void;
+  startDate: string;
+  onStartDateChange: (day: string) => void;
 }
 
 interface CampaignWizardActionsProps {
@@ -97,6 +100,8 @@ function renderStepContent({
   onRemoveUnit,
   onSelectPreset,
   onSelectType,
+  startDate,
+  onStartDateChange,
 }: StepContentInput): React.ReactNode {
   switch (currentStep) {
     case 0:
@@ -104,6 +109,8 @@ function renderStepContent({
         <BasicInfoStep
           name={name}
           description={description}
+          startDate={startDate}
+          onStartDateChange={onStartDateChange}
           onNameChange={onNameChange}
           onDescriptionChange={onDescriptionChange}
         />
@@ -139,6 +146,7 @@ function renderStepContent({
     case 4:
       return (
         <ReviewStep
+          startDate={startDate}
           name={name}
           description={description}
           campaignType={campaignType}
@@ -207,6 +215,7 @@ export default function CreateCampaignPage(): React.ReactElement {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
   const [campaignType, setCampaignType] = useState<CampaignType>(
     CampaignType.MERCENARY,
   );
@@ -231,6 +240,8 @@ export default function CreateCampaignPage(): React.ReactElement {
     useCampaignWizardNavigation({
       stepCount: WIZARD_STEPS.length,
       campaignName: name,
+      startDate,
+      campaignType,
     });
 
   const selectedPresetDef = useMemo(() => {
@@ -245,6 +256,7 @@ export default function CreateCampaignPage(): React.ReactElement {
         ? deriveSoloEnrollment({
             name,
             description,
+            startDate,
             campaignType,
             selectedPreset,
             selectedUnits,
@@ -258,6 +270,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       solo.battleRules,
       name,
       description,
+      startDate,
       campaignType,
       selectedPreset,
       selectedUnits,
@@ -280,6 +293,7 @@ export default function CreateCampaignPage(): React.ReactElement {
         setIsSubmitting,
         setLocalError,
         showToast,
+        startDate,
         store,
       }),
     [
@@ -293,6 +307,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       selectedUnits,
       setLocalError,
       showToast,
+      startDate,
       store,
     ],
   );
@@ -347,6 +362,8 @@ export default function CreateCampaignPage(): React.ReactElement {
     onRemoveUnit: handleRemoveUnit,
     onSelectPreset: setSelectedPreset,
     onSelectType: setCampaignType,
+    startDate,
+    onStartDateChange: setStartDate,
   });
 
   return (

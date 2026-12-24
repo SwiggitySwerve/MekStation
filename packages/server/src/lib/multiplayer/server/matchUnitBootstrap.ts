@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { IAdaptedUnit } from '@/engine/types';
 import type {
@@ -50,6 +52,10 @@ import {
 import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
+import {
+  layMinefields,
+  minefieldSettingSchema,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { logger } from '@/utils/logger';
@@ -59,6 +65,7 @@ import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
+import { nameMatchUnits } from './matchUnitAdmission';
 
 export const DEFAULT_SERVER_RANDOM_SEED = 0xc0ffee;
 
@@ -92,7 +99,7 @@ export function buildDefaultMatchUnitBootstrap(
   layout: TeamLayout | undefined,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  return buildMatchRoster(layout ?? '1v1', {}, mapRadius);
+  return nameMatchUnits(buildMatchRoster(layout ?? '1v1', {}, mapRadius));
 }
 
 function gameSideFromBootstrap(
@@ -268,12 +275,25 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side === GameSide.Opponent)
     .map((entry) => entry.adapted);
 
+  const grid = createMinimalGrid(meta.config.mapRadius);
+  // The simulation seed above is public and the same in every match, so the
+  // fields take a private one, like the dice. They are drawn once: recovery
+  // reads them from the stored opening.
+  const minefields = meta.config.minefields
+    ? layMinefields(
+        grid,
+        options.diceSeed ?? randomInt(2 ** 32),
+        minefieldSettingSchema.parse(meta.config.minefields),
+      )
+    : undefined;
+
   return {
     sequencedTurns: true,
+    ...(minefields && { minefields }),
     mapRadius: meta.config.mapRadius,
     turnLimit: meta.config.turnLimit,
     random: new SeededRandom(DEFAULT_SERVER_RANDOM_SEED),
-    grid: createMinimalGrid(meta.config.mapRadius),
+    grid,
     playerUnits,
     opponentUnits,
     gameUnits: adapted.map((entry) => entry.gameUnit),

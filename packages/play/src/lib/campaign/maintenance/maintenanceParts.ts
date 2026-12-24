@@ -4,10 +4,9 @@
  * hit, and AmmoBin.java:902 gives ammunition no check. A critical layout lists
  * slots, so the slots of one item are joined here.
  *
- * Engine, gyro, sensor and life support slots are listed one by one: each
- * system is one part (`WHOLE_SYSTEMS`). The cockpit is left out: without it a
- * 'Mech cannot deploy in MekHQ (Unit.java:1029), and no readiness check here
- * asks about it. MekHQ makes no shoulder or hip
+ * Engine, gyro, sensor, life support and cockpit slots are listed one by one:
+ * each system is one part (`WHOLE_SYSTEMS`). A broken cockpit keeps the 'Mech
+ * home until repaired (`whyUnitStaysHome`). MekHQ makes no shoulder or hip
  * part (Unit.java:5048-5170), so those two actuators are not listed.
  *
  * A combat vehicle has no critical slots. Its weapons are listed by location
@@ -33,6 +32,7 @@ export const WHOLE_SYSTEMS = [
   'gyro',
   'sensor',
   'life_support',
+  'cockpit',
 ] as const satisfies readonly IUnitMountedPart['componentType'][];
 
 const CHECKED: readonly string[] = [

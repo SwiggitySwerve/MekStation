@@ -53,6 +53,7 @@ import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
 } from '@/lib/command-screen';
+import { concedeIntent } from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
@@ -86,6 +87,7 @@ import {
   networkedOrderAvailability,
 } from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
+import { ConcedeControl } from './NetworkedGameSurface.concede';
 import { NetworkedHostGmControls } from './NetworkedGameSurface.gmCorrection';
 import { NetworkedGmRewindControls } from './NetworkedGameSurface.gmRewind';
 import styles from './NetworkedGameSurface.module.css';
@@ -116,6 +118,7 @@ import {
   UnitControlNotice,
   useCrewCommand,
 } from './NetworkedGameSurface.unitControl';
+import { MenuOutlet } from './NetworkedMenuOutlet';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -512,6 +515,13 @@ export function NetworkedGameSurface({
           hostPlayerId={playerId}
           onTakeOver={onTakeOver}
           onMarkSeatAi={onMarkSeatAi}
+          mission={
+            unitOwners && {
+              owners: unitOwners,
+              units: state.units,
+              unitName: (unitId) => unitNames.get(unitId)?.full ?? 'a unit',
+            }
+          }
         />
       )}
       {roomHeader}
@@ -579,7 +589,22 @@ export function NetworkedGameSurface({
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
     <>
       {spectator ? (
-        <SpectatorIndicator compact={fitViewport} />
+        <>
+          <SpectatorIndicator compact={fitViewport} />
+          {crew.leadsMission && !completed && (
+            <MenuOutlet host={menuHost}>
+              <ConcedeControl
+                enabled={!paused && !crew.offline}
+                authorityKey={mirrorSession.id + ':host'}
+                onConcede={() =>
+                  onSendGameIntent(
+                    concedeIntent(playerId, { side: GameSide.Player }),
+                  )
+                }
+              />
+            </MenuOutlet>
+          )}
+        </>
       ) : (
         <NetworkedActionBar
           detailsOnly={detailsOnly}

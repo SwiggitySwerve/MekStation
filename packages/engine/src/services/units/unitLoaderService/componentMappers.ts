@@ -37,7 +37,7 @@ import {
 import { RULES_LEVEL_TAGS, RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
-import { getEraForYear } from '@/types/temporal/Era';
+import { getUnitEra } from '@/types/temporal/Era';
 
 type RawArmorValue = number | { front: number; rear: number };
 type RearArmorField = 'centerTorsoRear' | 'leftTorsoRear' | 'rightTorsoRear';
@@ -448,7 +448,7 @@ export function mapUnitPublication(
     typeof era === 'string' &&
     era.trim() &&
     definition.year !== undefined &&
-    era !== getEraForYear(year);
+    era !== getUnitEra(year);
   const hasRulesTag =
     typeof rulesTag === 'string' &&
     rulesTag.trim() &&

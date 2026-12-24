@@ -58,7 +58,7 @@ export function MountedEquipmentCard({
         />
       ) : (
         <ul
-          className="max-h-64 space-y-1 overflow-auto"
+          className="max-h-64 space-y-1 overflow-auto max-sm:max-h-96"
           data-testid={id('list')}
         >
           {children}
@@ -97,12 +97,13 @@ export function MountedEquipmentRow<Location extends string>({
 }): React.ReactElement {
   return (
     <li
-      className="bg-surface-raised/50 border-border-theme-subtle flex items-center gap-2 rounded border px-2 py-1"
+      className="bg-surface-raised/50 border-border-theme-subtle flex flex-wrap items-center gap-2 rounded border px-2 py-1"
       data-testid={testIds?.row}
     >
-      <div className="min-w-0 flex-1">
+      {/* On a phone the whole name has a line of its own above the controls. */}
+      <div className={`min-w-0 flex-1 ${locations ? 'max-sm:basis-full' : ''}`}>
         <span
-          className="text-text-theme-primary block truncate text-sm"
+          className="text-text-theme-primary block text-sm max-sm:[overflow-wrap:anywhere] sm:truncate"
           title={name}
           data-testid={testIds?.name}
         >
@@ -111,7 +112,7 @@ export function MountedEquipmentRow<Location extends string>({
         {tags && <div className="flex items-center gap-2 text-xs">{tags}</div>}
       </div>
       {locations && (
-        <div className="w-32 shrink-0">
+        <div className="w-32 shrink-0 max-sm:flex-1">
           <Select
             variant="compact"
             aria-label={`Location of ${name}`}

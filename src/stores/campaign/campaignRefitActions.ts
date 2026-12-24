@@ -18,6 +18,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder, ISavedRefitDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
 import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import { estimateRefit } from '@/lib/campaign/refit/refitEstimator';
@@ -155,6 +156,9 @@ export async function commitRefitOrder(
       reason: 'This unit already has an open refit order.',
     };
   }
+
+  const claimed = wreckClaimRefusal(campaign, params.unitId);
+  if (claimed) return { applied: false, reason: claimed };
 
   // Build the proposed order with a fixed estimate.
   const proposed = createRefitOrder({

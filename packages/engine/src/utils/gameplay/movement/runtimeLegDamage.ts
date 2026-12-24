@@ -135,7 +135,7 @@ export function withLegDamageRunLimits(
     ? {
         ...capability,
         runMP: walkMP,
-        runBarred: true as const,
+        runBarred: CANNOT_RUN_REASON,
         ...(capability.unboostedRunMP !== undefined
           ? { unboostedRunMP: walkMP }
           : {}),

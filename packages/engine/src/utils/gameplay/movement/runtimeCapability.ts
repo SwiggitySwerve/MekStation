@@ -14,6 +14,7 @@ import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import { withShields } from '../shields';
 import { withPowerReverse } from './backwardMove';
 import { withBattleMovement } from './conditionsMovement';
+import { withJamClearingLimits } from './jamClearingMove';
 import { withPoorPerformance } from './poorPerformance';
 import {
   applyRuntimeCapabilityAdjustments,
@@ -421,9 +422,12 @@ export function resolveRuntimeMovementCapability(
   // mode's MP, which no equipment here raises. A LAM's comes from its thrust,
   // so leg damage does not count there.
   const limited = (after: typeof adjusted) =>
-    withPowerReverse(
+    withJamClearingLimits(
       unit,
-      withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+      withPowerReverse(
+        unit,
+        withPoorPerformance(unit, withAmmoDumpLimits(unit, after)),
+      ),
     );
   if (converted) return limited(adjusted);
   return limited(

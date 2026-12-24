@@ -49,6 +49,7 @@ import {
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import { refusedBattles } from '../contracts/contractBattles';
+import { employersOn } from '../contracts/contractMarketConstants';
 import { randomTarget } from '../contracts/contractSelection';
 import {
   DayPhase,
@@ -167,7 +168,13 @@ function reinforcements(
     moraleLevel,
     lifecycle,
     ...(newEnemy
-      ? { targetId: randomTarget(contract.employerId, random) }
+      ? {
+          targetId: randomTarget(
+            contract.employerId,
+            random,
+            employersOn(date),
+          ),
+        }
       : {}),
   };
 }

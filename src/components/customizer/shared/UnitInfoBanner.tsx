@@ -31,6 +31,7 @@ import {
   getCapacityStatus,
   getHeatReadout,
   getSlotFillStatus,
+  getSlotsShown,
   getWeightReadout,
 } from './unitStatStatus';
 import { ValidationSummary } from './ValidationSummary';
@@ -117,11 +118,7 @@ export function UnitInfoBanner({
     stats.heatDissipation,
     stats.equipmentDataError,
   );
-  // The readout counts placed slots; over capacity it keeps the full demand.
-  const slotsShown =
-    slotStatus === 'error'
-      ? stats.criticalSlotsUsed
-      : (stats.criticalSlotsPlaced ?? stats.criticalSlotsUsed);
+  const slotsShown = getSlotsShown(slotFill);
   const slotsTitle =
     (stats.criticalSlotsPending ?? 0) > 0
       ? describeSlotFill(slotFill)
@@ -241,7 +238,7 @@ export function UnitInfoBanner({
       {!compact && (
         <button
           type="button"
-          className="text-text-theme-secondary flex min-h-11 w-full items-center justify-between gap-2 text-xs sm:hidden"
+          className="text-text-theme-secondary flex min-h-11 w-full items-center justify-between gap-2 text-sm sm:hidden"
           aria-expanded={showReadouts}
           aria-controls={readoutsId}
           onClick={() => setShowReadouts((value) => !value)}
