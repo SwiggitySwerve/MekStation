@@ -5,12 +5,13 @@
  * All created items are configuration-based (isRemovable: false).
  */
 
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import {
   ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { EquipmentCategory } from '@/types/equipment';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';

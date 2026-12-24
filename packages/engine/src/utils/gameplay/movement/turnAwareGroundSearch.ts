@@ -20,6 +20,8 @@
  */
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
 
+import { FACINGS } from '@/types/gameplay';
+
 import type { IGroundTurnRules } from './groundTurnRules';
 import type {
   IFindPathOptions,
@@ -140,8 +142,7 @@ export class TurnAwareGroundSearch {
       seq: nextSeq++,
     });
 
-    while (open.size > 0) {
-      const current = open.pop();
+    for (let current = open.pop(); current; current = open.pop()) {
       const { hex, facing } = current;
       // A cheaper route replaced this entry.
       if (this.states.get(hex)?.[facing] !== current) continue;
@@ -149,25 +150,24 @@ export class TurnAwareGroundSearch {
 
       const isFirstStep = current.parent === null;
       const neighbours = space.neighboursOf(hex);
-      for (let direction = 0; direction < neighbours.length; direction++) {
+      for (const direction of FACINGS) {
         const neighbour = neighbours[direction];
         if (neighbour === space.startHex) continue;
         const entry = space.entryOf(neighbour, options);
         if (entry === 'blocked') continue;
         const stepCost = space.stepCost(hex, direction, isFirstStep);
         if (!Number.isFinite(stepCost)) continue;
-        const stepFacing = direction as Facing;
         const turnCost =
           isFirstStep && startsAfterStanding === true
             ? 0
-            : groundTurnMpCost(facing, stepFacing, turnRules);
+            : groundTurnMpCost(facing, direction, turnRules);
         const f = current.f + stepCost + turnCost;
         if (f > maxCost || space.overLandBudget(hex, direction, f)) continue;
         const existing = this.states.get(neighbour)?.[direction];
         if (existing && existing.f <= f) continue;
         put({
           hex: neighbour,
-          facing: stepFacing,
+          facing: direction,
           f,
           parent: current,
           endOnly: entry === 'endOnly',

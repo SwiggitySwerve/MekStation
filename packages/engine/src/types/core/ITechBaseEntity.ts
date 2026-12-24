@@ -3,8 +3,8 @@
  * All components and equipment SHALL implement ITechBaseEntity to declare their tech base.
  */
 
-import { RulesLevel } from '../enums/RulesLevel';
-import { TechBase } from '../enums/TechBase';
+import type { RulesLevel } from '../enums/RulesLevel';
+import type { TechBase } from '../enums/TechBase';
 
 /**
  * Interface for entities that have a technology base classification.

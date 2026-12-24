@@ -20,9 +20,9 @@
  */
 
 import {
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
-  IGameEvent,
+  type IAttackDeclaredPayload,
+  type IAttackResolvedPayload,
+  type IGameEvent,
   GameEventType,
 } from '@/types/gameplay';
 

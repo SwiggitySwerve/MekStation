@@ -1,6 +1,7 @@
 import type { IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import {
@@ -239,7 +240,7 @@ export const declareAttack: DeclareAttack = (...args) => {
         targetId,
         'OutOfRange',
         rangeBlockedReason ?? 'Target is outside the selected weapons’ range',
-        weapons[0].weaponId,
+        itemAt(weapons, 0).weaponId,
       );
     context = {
       ...context,

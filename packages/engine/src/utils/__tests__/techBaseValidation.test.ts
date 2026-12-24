@@ -17,7 +17,7 @@ import {
   getSelectionWithMemory,
   getFullyValidatedSelections,
   isHeatSinkTypeValid,
-  ComponentSelections,
+  type ComponentSelections,
 } from '@/utils/techBaseValidation';
 import { isComponentAllowedForTechMode } from '@/utils/techBaseValidation.compatibility';
 

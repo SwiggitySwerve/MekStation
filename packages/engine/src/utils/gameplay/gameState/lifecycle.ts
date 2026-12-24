@@ -1,12 +1,13 @@
 import {
   GamePhase,
   GameStatus,
-  IGameCreatedPayload,
-  IGameEndedPayload,
-  IGameStartedPayload,
-  IGameState,
-  IUnitGameState,
+  type IGameCreatedPayload,
+  type IGameEndedPayload,
+  type IGameStartedPayload,
+  type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
@@ -33,7 +34,7 @@ export function applyGameCreated(
     readBattleDeployment(input);
 
   payload.units.forEach((unit, index) => {
-    const { position, facing } = placements[index];
+    const { position, facing } = itemAt(placements, index);
     const condition = campaignDeployment ? unit.campaignCondition : undefined;
     units[unit.id] = applyCarriedDamage(
       createInitialUnitState(

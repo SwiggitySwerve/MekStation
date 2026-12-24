@@ -36,7 +36,7 @@ import {
 import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import {
-  Facing,
+  type Facing,
   MovementType,
   type IBudgetOption,
   type IEnvironmentalConditions,
@@ -67,6 +67,7 @@ import {
 } from '@/utils/gameplay/movement/lateralShift';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 import { resolveStandingPostureAccounting } from '@/utils/gameplay/movement/standaloneStandUp';
+import { itemAt } from '@/utils/indexed';
 
 import {
   buildFollowOnEnvelopeHexes,
@@ -117,11 +118,12 @@ export function currentPathAnchor(
   unit: IUnitGameState,
 ): IRouteAnchor {
   const legs = composedLegs(intent);
-  if (legs.length === 0) {
+  const lastLeg = legs[legs.length - 1];
+  if (!lastLeg) {
     return { hex: unit.position, facing: unit.facing };
   }
   return {
-    hex: legs[legs.length - 1].to.hex,
+    hex: lastLeg.to.hex,
     facing: facingForPathEnd(composedPath(intent, unit), unit.facing),
   };
 }
@@ -130,7 +132,7 @@ export function currentPathAnchor(
 function composedPath(
   intent: IMovementIntentState,
   unit: IUnitGameState,
-): readonly IHexCoordinate[] {
+): ReturnType<typeof movementLegPath> {
   return movementLegPath(unit.position, composedLegs(intent));
 }
 
@@ -178,7 +180,7 @@ export function finalFacingTurningMpCost(
   );
   const lateralSurcharge = resolveSingleForwardLateralShiftSurcharge({
     from: path[0],
-    to: path[path.length - 1],
+    to: itemAt(path, path.length - 1),
     fromFacing: unit.facing,
     toFacing: finalFacing,
     movementType: mode,
@@ -249,7 +251,8 @@ export function lastWaypointHex(
   intent: IMovementIntentState,
 ): IHexCoordinate | null {
   const legs = composedLegs(intent);
-  return legs.length === 0 ? null : legs[legs.length - 1].to.hex;
+  const lastLeg = legs[legs.length - 1];
+  return lastLeg ? lastLeg.to.hex : null;
 }
 
 /**
@@ -277,7 +280,7 @@ function legArrivalFacing(
   index: number,
   unit: IUnitGameState,
 ): Facing {
-  const leg = legs[index];
+  const leg = itemAt(legs, index);
   if (
     index === 0 &&
     leg.path.length === 1 &&
@@ -345,9 +348,9 @@ export function selectIntentForNextWaypoint(
  */
 function facingFromLegPath(leg: ILocomotionLeg, fallback: Facing): Facing {
   const path = leg.path;
-  if (path.length === 0) return fallback;
   const to = path[path.length - 1];
-  const from = path.length >= 2 ? path[path.length - 2] : leg.from.hex;
+  if (!to) return fallback;
+  const from = path[path.length - 2] ?? leg.from.hex;
   return facingForHexTransition(from, to) ?? fallback;
 }
 

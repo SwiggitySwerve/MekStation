@@ -32,6 +32,9 @@
  * @module campaign/processors/scenarioGenerationProcessor
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContract } from '@/types/campaign/Mission';
+
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
   campaignDay,
@@ -40,9 +43,9 @@ import {
 } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import {
-  IDayEvent,
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayEvent,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
   isMonday,
 } from '@/lib/campaign/dayPipeline';
@@ -58,9 +61,7 @@ import {
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { ICampaign } from '@/types/campaign/Campaign';
 import { ForceRole } from '@/types/campaign/enums';
-import { IContract } from '@/types/campaign/Mission';
 import {
   AtBMoraleLevel,
   CombatRole,

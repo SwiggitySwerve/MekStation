@@ -14,7 +14,7 @@ import {
   campaignDayStores,
   useCampaignRosterStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { DayPhase, IDayEvent } from '../../dayPipeline';
+import { DayPhase, type IDayEvent } from '../../dayPipeline';
 import { createDailyCostsProcessor } from '../dailyCostsProcessor';
 import { createFinancialProcessor } from '../financialProcessor';
 

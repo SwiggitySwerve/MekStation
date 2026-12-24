@@ -4,6 +4,10 @@
  * Handler for parsing, validating, and serializing Battle Armor units.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import {
   readBlkFieldLines,
   readBlkArmorTechLevel,
@@ -11,21 +15,18 @@ import {
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   SquadMotionType,
-  ISquadMovement,
+  type ISquadMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { BA_WEIGHT_CLASS_LIMITS } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IBattleArmor,
-  IBattleArmorMountedEquipment,
+  type IBattleArmor,
+  type IBattleArmorMountedEquipment,
   BattleArmorChassisType,
   BattleArmorWeightClass,
 } from '@/types/unit/PersonnelInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateBattleArmorBVFromUnit } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import {
   battleArmorSourceMassIssue,
@@ -69,8 +70,8 @@ import {
   reconcileNativeBattleArmorUnit,
 } from './battleArmorNativeRevalidation';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   createParseMessages,
   createValidationMessages,
   getRawTagBoolean,

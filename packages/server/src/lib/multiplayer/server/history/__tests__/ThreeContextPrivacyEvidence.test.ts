@@ -42,7 +42,7 @@ import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal'
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
-  HumanActionAuthorizationError,
+  type HumanActionAuthorizationError,
   authorizeHumanAction,
   isHumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';

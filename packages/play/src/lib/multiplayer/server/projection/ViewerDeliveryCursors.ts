@@ -163,7 +163,8 @@ export class ViewerDeliveryCursors {
     let first = this.isolationResume.get(playerId) ?? Infinity;
     for (let index = cursor + 1; index < list.length; index += 1) {
       const authority = list[index];
-      if (authority >= 0) first = Math.min(first, authority);
+      if (authority !== undefined && authority >= 0)
+        first = Math.min(first, authority);
     }
     return first === Infinity ? null : first;
   }
@@ -286,8 +287,8 @@ function isContiguousFromZero(
   entries: readonly ViewerDeliveryRecordSlot[],
 ): boolean {
   if (entries.length === 0) return false;
-  for (let index = 0; index < entries.length; index += 1) {
-    if (entries[index].deliverySequence !== index) return false;
+  for (const [index, entry] of entries.entries()) {
+    if (entry.deliverySequence !== index) return false;
   }
   return true;
 }

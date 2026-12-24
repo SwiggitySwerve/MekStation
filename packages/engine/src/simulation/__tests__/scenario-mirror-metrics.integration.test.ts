@@ -23,14 +23,15 @@ import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import {
   GameEventType,
   GameSide,
-  IDamageAppliedPayload,
-  ICriticalHitPayload,
+  type IDamageAppliedPayload,
+  type ICriticalHitPayload,
 } from '@/types/gameplay';
 
-import { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { IHydratedUnitData } from '../runner/UnitHydration';
+
 import { MetricsCollector } from '../metrics/MetricsCollector';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
 

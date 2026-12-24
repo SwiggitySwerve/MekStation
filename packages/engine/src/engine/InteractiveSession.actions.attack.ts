@@ -123,14 +123,15 @@ export function declareInteractiveSessionAttackGroup(
       );
       return aimedLocation ? { ...weapon, aimedLocation } : weapon;
     });
-  if (selectedAttacks.length && !weaponAttacks.length) {
+  const [firstSelected] = selectedAttacks;
+  if (firstSelected && !weaponAttacks.length) {
     return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
       'OutOfAmmo',
       'No selected weapons have ammunition remaining',
-      selectedAttacks[0].weaponId,
+      firstSelected.weaponId,
     );
   }
 

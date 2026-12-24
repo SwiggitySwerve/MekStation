@@ -4,7 +4,8 @@ import path from 'path';
 import { UnitContract } from '@/types/contracts';
 import { getEditorSaveEra } from '@/utils/serialization/CustomUnitSerializer';
 
-import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
+import type { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
+
 import { isDefinitionForFamily } from '../definitionTypes';
 
 const directory = 'public/data/units/aerospace';

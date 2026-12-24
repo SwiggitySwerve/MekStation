@@ -1,11 +1,12 @@
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameSession,
+  type IGameEvent,
+  type IGameSession,
 } from '@/types/gameplay';
 
-import { type CriticalHitEvent } from './criticalHitResolution';
+import type { CriticalHitEvent } from './criticalHitResolution';
+
 import {
   createComponentDestroyedEvent,
   createCriticalHitResolvedEvent,

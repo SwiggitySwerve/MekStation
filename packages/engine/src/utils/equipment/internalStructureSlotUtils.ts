@@ -5,12 +5,13 @@
  * All created items are configuration-based (isRemovable: false).
  */
 
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import {
-  InternalStructureType,
+  type InternalStructureType,
   getInternalStructureDefinition,
 } from '@/types/construction/InternalStructureType';
 import { EquipmentCategory } from '@/types/equipment';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';

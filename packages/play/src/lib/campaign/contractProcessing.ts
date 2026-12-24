@@ -11,15 +11,17 @@
  * @module lib/campaign/contractProcessing
  */
 
-import { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import {
   hasContractLifecycleRule,
   isContractInert,
 } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { isContract, IMission } from '@/types/campaign/Mission';
+import { isContract, type IMission } from '@/types/campaign/Mission';
 
-import { ExpiredContractEvent } from './dayReportTypes';
+import type { ExpiredContractEvent } from './dayReportTypes';
+
 import { transitionMissionStatus } from './missionStatusMachine';
 
 /**

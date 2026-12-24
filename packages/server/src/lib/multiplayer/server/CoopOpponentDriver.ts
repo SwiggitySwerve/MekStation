@@ -22,6 +22,7 @@ import {
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -73,7 +74,7 @@ function serverPlayedForces(
     session.units
       .filter((unit) => unit.side === side)
       .forEach((unit, index) => {
-        if (sideSeats[index % sideSeats.length].kind === 'ai')
+        if (itemAt(sideSeats, index % sideSeats.length).kind === 'ai')
           units.add(unit.id);
       });
   }

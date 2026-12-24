@@ -55,6 +55,7 @@ function SideHeader({
     <div className="min-w-0 px-2 py-1.5 sm:px-3">
       <div className="text-text-theme-secondary text-xs">{label}</div>
       <Link
+        prefetch={false}
         href={design.href}
         className="text-text-theme-primary flex min-h-11 items-center text-sm leading-tight font-semibold hover:underline sm:text-base"
       >

@@ -161,7 +161,7 @@ it('keeps the playhead on its row through the steps it covers', () => {
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
   expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   rerender(list(18));
-  expect(current()).toEqual(['Game ended · Draw (turn limit)']);
+  expect(current()).toEqual(['Game ended · Draw turn limit']);
 });
 
 it('opens the event a row describes, by list position across sequence gaps', () => {

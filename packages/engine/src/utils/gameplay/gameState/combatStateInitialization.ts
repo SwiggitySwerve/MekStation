@@ -8,6 +8,7 @@ import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state
 import { createInfantryCombatStateFromUnit } from '@/utils/gameplay/infantry/state';
 import { createProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
+import { entryAt } from '@/utils/indexed';
 
 type CombatStateEnvelope = Exclude<IUnitGameState['combatState'], undefined>;
 type CombatStateBuilder = (
@@ -116,7 +117,8 @@ function buildAerospaceCombatState(
   // of the current damage carried by the campaign.
   if (condition) {
     state.armorByArc = { ...state.armorByArc, ...condition.armor };
-    state.currentSI = condition.structure.si;
+    // The opening schema requires `si` for an aircraft with a condition.
+    state.currentSI = entryAt(condition.structure, 'si');
     state.heat = condition.heat;
   }
   return { kind: 'aero', state };

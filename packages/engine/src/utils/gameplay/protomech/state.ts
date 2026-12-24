@@ -9,7 +9,10 @@
  * (`../gameSessionProtoMechAttackResolution.ts`).
  */
 
-import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import {
+  ProtoChassis,
+  type ProtoLocation,
+} from '@/types/unit/ProtoMechInterfaces';
 
 // =============================================================================
 // Per-location combat slots

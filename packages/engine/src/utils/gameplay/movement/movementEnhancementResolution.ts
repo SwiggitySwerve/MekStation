@@ -1,6 +1,6 @@
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { roll2d6 } from '@/utils/gameplay/diceTypes';
+import { dicePair, roll2d6 } from '@/utils/gameplay/diceTypes';
 import {
   canUseEdge,
   type EdgeTriggerType,
@@ -87,17 +87,15 @@ export function resolveMovementEnhancementCheck(options: {
 
   const first = attempt(check, roller);
   let attempts: readonly IEnhancementAttempt[] = [first];
+  let decisive = first;
   let edgePointsRemaining = edge?.pointsRemaining;
 
   if (!first.passed && edge && canSpendEdge(edge)) {
     edgePointsRemaining = spendEdge(edge, check);
-    attempts = [
-      { ...first, edgeSuperseded: true },
-      { ...attempt(check, roller), edgeReroll: true },
-    ];
+    decisive = { ...attempt(check, roller), edgeReroll: true };
+    attempts = [{ ...first, edgeSuperseded: true }, decisive];
   }
 
-  const decisive = attempts[attempts.length - 1];
   if (decisive.passed) {
     return { check, attempts, passed: true, edgePointsRemaining };
   }
@@ -152,7 +150,7 @@ function attempt(
   const rolled = roll2d6(roller);
   const modifiedRoll = rolled.total + check.rollModifier;
   return {
-    dice: [rolled.dice[0], rolled.dice[1]],
+    dice: dicePair(rolled),
     roll: rolled.total,
     modifiedRoll,
     passed: modifiedRoll >= check.targetNumber,

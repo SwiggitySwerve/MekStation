@@ -3,16 +3,18 @@
  * Implements BattleTech hit location tables and damage location determination.
  */
 
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
-import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
-
-import { FiringArc } from '@/types/gameplay';
-import {
+import type {
   CombatLocation,
   IDiceRoll,
   IHitLocationResult,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
+import { FiringArc } from '@/types/gameplay';
 export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
+import { entryAt } from '@/utils/indexed';
+
 import { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import {
   createEdgeState,
@@ -269,7 +271,7 @@ function buildHitLocationResult(
   }
   const roll = aimed?.roll?.() ?? firstRoll;
   const table = getHitLocationTable(arc);
-  let location = table[roll.total];
+  let location = entryAt(table, roll.total);
 
   if (options.hullDown && arc === FiringArc.Front && isLegLocation(location)) {
     location = 'center_torso';
@@ -463,7 +465,7 @@ export function determinePunchLocation(
   const roll = rollD6(diceRoller);
   return {
     roll,
-    location: PUNCH_HIT_LOCATION_TABLE[roll],
+    location: entryAt(PUNCH_HIT_LOCATION_TABLE, roll),
   };
 }
 
@@ -496,7 +498,7 @@ export function resolveKickHitFromRoll(
   }
   if (arc === FiringArc.Left) return 'left_leg';
   if (arc === FiringArc.Right) return 'right_leg';
-  return KICK_HIT_LOCATION_TABLE[roll];
+  return entryAt(KICK_HIT_LOCATION_TABLE, roll);
 }
 
 /** Determine kick hit location. */

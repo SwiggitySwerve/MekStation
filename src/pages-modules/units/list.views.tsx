@@ -82,6 +82,7 @@ export function UnitGridView({
               <SelectUnitCheckbox unit={unit} selection={selection} />
             )}
             <Link
+              prefetch={false}
               href={`/units/${encodeURIComponent(unit.id)}`}
               className="min-w-0 flex-1"
             >
@@ -361,6 +362,7 @@ export function UnitTableView({
                   )}
                   <td className="px-3 py-2">
                     <Link
+                      prefetch={false}
                       href={href}
                       onClick={(event) => {
                         if (!isPlainPrimaryClick(event)) return;

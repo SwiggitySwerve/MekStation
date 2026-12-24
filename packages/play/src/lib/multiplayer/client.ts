@@ -601,8 +601,7 @@ function applyQueuedEvents({
   replayAppliedIdentityByDelivery,
   queued,
 }: IApplyQueuedEventsContext): boolean {
-  for (let index = 0; index < queued.length; index += 1) {
-    const current = queued[index];
+  for (const current of queued) {
     if (state.blockedBySequenceCollision) return false;
     // Replay and live queues may overlap. Check again at application,
     // after earlier items have actually reached the projection.

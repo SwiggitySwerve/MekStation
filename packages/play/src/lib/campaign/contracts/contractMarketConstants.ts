@@ -11,7 +11,7 @@
 
 import {
   AtBContractType,
-  ContractGroup,
+  type ContractGroup,
 } from '@/types/campaign/contracts/contractTypes';
 
 /**

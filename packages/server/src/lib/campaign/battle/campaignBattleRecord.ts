@@ -9,6 +9,7 @@ import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';
 import { GameEventType, type IGameEvent } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { itemAt } from '@/utils/indexed';
 
 export interface ICampaignBattleSave {
   readonly deployment: ICampaignBattle['deployment'];
@@ -38,10 +39,10 @@ export function readCampaignBattleRecord(
   if (
     digest !== hashState(body) ||
     events.length < 2 ||
-    events[1].type !== GameEventType.GameStarted
+    itemAt(events, 1).type !== GameEventType.GameStarted
   )
     throw new Error('Invalid campaign battle record');
-  const id = events[0].gameId;
+  const id = itemAt(events, 0).gameId;
   if (
     events.some(
       (event, index) =>

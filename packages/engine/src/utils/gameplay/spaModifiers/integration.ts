@@ -26,14 +26,14 @@
  *   - Oblique Attacker terrain refinement (currently unconditional)
  */
 
-import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
-
-import { RangeBracket } from '@/types/gameplay';
-import {
+import type { RangeBracket } from '@/types/gameplay';
+import type {
   IToHitModifierDetail,
   IAttackerState,
   ITargetState,
 } from '@/types/gameplay';
+import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
+
 import {
   isRangeBracketDesignation,
   isTargetDesignation,

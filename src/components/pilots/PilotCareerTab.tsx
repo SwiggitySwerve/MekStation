@@ -1,31 +1,17 @@
 /**
  * PilotCareerTab
  *
- * Career History timeline tab for the Pilot Detail page.
+ * Career-history timeline tab for the Pilot Detail page.
  * Displays filterable event timeline with selected-event details.
  */
 
-import { useState, useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
-import {
-  formatAuditEventType,
-  formatAuditTimestamp,
-} from '@/components/audit/auditEventFormatters';
 import { EventTimeline, TimelineFilters } from '@/components/audit/timeline';
-import {
-  Card,
-  CardSection,
-  Disclosure,
-  EmptyState,
-  IconButton,
-  LoadingState,
-  Notice,
-  StatList,
-  StatRow,
-} from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { EmptyState, IconButton, Notice } from '@/components/ui';
 import { usePilotTimeline } from '@/hooks/audit';
-import { IBaseEvent, EventCategory } from '@/types/events';
+import { getEventStore } from '@/lib/events/EventStoreService';
+import { IBaseEvent } from '@/types/events';
 
 // =============================================================================
 // Types
@@ -42,12 +28,7 @@ export interface PilotCareerTabProps {
 export function PilotCareerTab({
   pilotId,
 }: PilotCareerTabProps): React.ReactElement {
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState<
-    EventCategory | undefined
-  >(undefined);
-  const [rootEventsOnly, setRootEventsOnly] = useState(false);
-
+  const [selectedEventId, setSelectedEventId] = useState<string>();
   const {
     allEvents,
     isLoading,
@@ -57,130 +38,49 @@ export function PilotCareerTab({
     setFilters,
     loadMore,
     refresh,
-  } = usePilotTimeline(pilotId, {
-    pageSize: 50,
-    infiniteScroll: true,
-  });
+  } = usePilotTimeline(pilotId, { pageSize: 50, infiniteScroll: true });
+  // The store does not notify, so every render reads it again.
+  const everything = getEventStore()
+    .getAllEvents()
+    .filter((event) => event.context.pilotId === pilotId);
 
   const handleEventClick = useCallback((event: IBaseEvent) => {
-    setSelectedEventId((prev) => (prev === event.id ? null : event.id));
+    setSelectedEventId((shown) => (shown === event.id ? undefined : event.id));
   }, []);
 
-  const handleCategoryChange = useCallback(
-    (category: EventCategory | undefined) => {
-      setCategoryFilter(category);
-      setFilters({ ...filters, category });
-    },
-    [filters, setFilters],
-  );
-
-  const handleRootEventsToggle = useCallback(
-    (rootOnly: boolean) => {
-      setRootEventsOnly(rootOnly);
-      setFilters({ ...filters, rootEventsOnly: rootOnly || undefined });
-    },
-    [filters, setFilters],
-  );
-
-  const isFiltered = !!categoryFilter || rootEventsOnly;
-  const selectedEvent = allEvents.find((e) => e.id === selectedEventId);
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
-        {isLoading && allEvents.length === 0 ? (
-          <LoadingState />
-        ) : (
-          <div className="text-text-theme-secondary text-sm">
-            <span className="text-text-theme-primary font-medium">
-              {pagination.total}
-            </span>{' '}
-            events
-          </div>
-        )}
-        <IconButton
-          icon="refresh"
-          label="Refresh timeline"
-          onClick={refresh}
-          disabled={isLoading}
-          className={isLoading ? '[&>svg]:animate-spin' : ''}
-        />
+        <p className="text-text-theme-secondary text-sm" role="status">
+          {everything.length > 0 &&
+            `${pagination.total} ${pagination.total === 1 ? 'event' : 'events'}`}
+        </p>
+        <IconButton icon="refresh" label="Refresh timeline" onClick={refresh} />
       </div>
 
-      {/* Nothing to filter while there are no events at all. */}
-      {(allEvents.length > 0 || isFiltered) && (
-        <Card className="p-4">
-          <TimelineFilters
-            filters={{
-              category: categoryFilter,
-              rootEventsOnly,
-            }}
-            onChange={(f) => {
-              handleCategoryChange(f.category);
-              handleRootEventsToggle(f.rootEventsOnly || false);
-            }}
-          />
-        </Card>
-      )}
-
-      {/* Error State */}
-      <Notice>{error?.message}</Notice>
-
-      {/* Empty State */}
-      {!isLoading && allEvents.length === 0 && (
+      {error && <Notice>{error.message}</Notice>}
+      {everything.length === 0 ? (
         <EmptyState
-          icon={<AppIcon name="clock" size="feature" />}
-          title={isFiltered ? 'No Matching Events' : 'No Events Yet'}
-          message={
-            isFiltered
-              ? 'Choose another category, or show all events.'
-              : 'This pilot has no recorded events. Events will appear here as they participate in missions and games.'
-          }
+          title="No Events Yet"
+          message="Missions and games this pilot takes part in show up here."
         />
-      )}
-
-      {/* Timeline */}
-      {allEvents.length > 0 && (
-        <Card className="overflow-hidden p-0">
+      ) : (
+        <>
+          <TimelineFilters
+            filters={filters}
+            onChange={setFilters}
+            events={everything}
+          />
           <EventTimeline
-            events={allEvents as IBaseEvent[]}
+            events={allEvents}
             onEventClick={handleEventClick}
             onLoadMore={loadMore}
             hasMore={pagination.hasMore}
             isLoading={isLoading}
-            selectedEventId={selectedEventId || undefined}
+            selectedEventId={selectedEventId}
             maxHeight="calc(100vh - 400px)"
           />
-        </Card>
-      )}
-
-      {selectedEvent && (
-        <Card>
-          <CardSection title="Event Details">
-            <StatList>
-              <StatRow
-                label="Type"
-                value={formatAuditEventType(selectedEvent.type)}
-                mono={false}
-              />
-              <StatRow
-                label="Category"
-                value={formatAuditEventType(selectedEvent.category)}
-                mono={false}
-              />
-              <StatRow
-                label="When"
-                value={formatAuditTimestamp(selectedEvent.timestamp)}
-                mono={false}
-              />
-            </StatList>
-            <Disclosure title="Raw Data" className="mt-3">
-              <pre className="bg-surface-base/50 overflow-x-auto rounded-lg p-3 text-xs">
-                {JSON.stringify(selectedEvent.payload, null, 2)}
-              </pre>
-            </Disclosure>
-          </CardSection>
-        </Card>
+        </>
       )}
     </div>
   );

@@ -4,10 +4,9 @@
  */
 
 import type { IPilotAward } from '../award/AwardInterfaces';
+import type { IEntity } from '../core/IEntity';
 import type { BattleResult } from '../gameplay/BattleResult';
 import type { ISPADesignation } from './SPADesignation';
-
-import { IEntity } from '../core/IEntity';
 
 // =============================================================================
 // Enums
@@ -470,117 +469,9 @@ export interface IPilotStatblock {
 // Type Guards
 // =============================================================================
 
-/**
- * Type guard to check if an object is an IPilot.
- */
-export function isPilot(obj: unknown): obj is IPilot {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const pilot = obj as IPilot;
-  return (
-    typeof pilot.id === 'string' &&
-    typeof pilot.name === 'string' &&
-    typeof pilot.type === 'string' &&
-    typeof pilot.status === 'string' &&
-    typeof pilot.skills === 'object' &&
-    typeof pilot.skills.gunnery === 'number' &&
-    typeof pilot.skills.piloting === 'number' &&
-    typeof pilot.wounds === 'number' &&
-    Array.isArray(pilot.abilities)
-  );
-}
-
-/**
- * Type guard to check if an object is an IPilotStatblock.
- */
-export function isPilotStatblock(obj: unknown): obj is IPilotStatblock {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const statblock = obj as IPilotStatblock;
-  return (
-    typeof statblock.name === 'string' &&
-    typeof statblock.gunnery === 'number' &&
-    typeof statblock.piloting === 'number'
-  );
-}
-
 // =============================================================================
 // Effect Parameter Type Guards
 // =============================================================================
-
-/**
- * Type guard for to-hit modifier parameters.
- */
-export function isToHitModifierParams(
-  params: AbilityEffectParams,
-): params is IToHitModifierParams {
-  return 'modifier' in params && typeof params.modifier === 'number';
-}
-
-/**
- * Type guard for damage modifier parameters.
- */
-export function isDamageModifierParams(
-  params: AbilityEffectParams,
-): params is IDamageModifierParams {
-  return 'multiplier' in params || 'clusterColumnShift' in params;
-}
-
-/**
- * Type guard for piloting modifier parameters.
- */
-export function isPilotingModifierParams(
-  params: AbilityEffectParams,
-): params is IPilotingModifierParams {
-  return 'modifier' in params && typeof params.modifier === 'number';
-}
-
-/**
- * Type guard for TMM modifier parameters.
- */
-export function isTMMModifierParams(
-  params: AbilityEffectParams,
-): params is ITMMModifierParams {
-  return 'modifier' in params && typeof params.modifier === 'number';
-}
-
-/**
- * Type guard for consciousness modifier parameters.
- */
-export function isConsciousnessModifierParams(
-  params: AbilityEffectParams,
-): params is IConsciousnessModifierParams {
-  return 'modifier' in params && typeof params.modifier === 'number';
-}
-
-/**
- * Type guard for heat modifier parameters.
- */
-export function isHeatModifierParams(
-  params: AbilityEffectParams,
-): params is IHeatModifierParams {
-  return 'heatReduction' in params || 'shutdownThresholdIncrease' in params;
-}
-
-/**
- * Type guard for initiative modifier parameters.
- */
-export function isInitiativeModifierParams(
-  params: AbilityEffectParams,
-): params is IInitiativeModifierParams {
-  return 'modifier' in params && typeof params.modifier === 'number';
-}
-
-/**
- * Type guard for special ability parameters.
- */
-export function isSpecialAbilityParams(
-  params: AbilityEffectParams,
-): params is ISpecialAbilityParams {
-  return (
-    'ignoreFirstWoundPenalty' in params ||
-    'rerollsPerGame' in params ||
-    'extraMovement' in params
-  );
-}
 
 type TypedEffectParamsResult =
   | { type: 'ToHitModifier'; params: IToHitModifierParams }

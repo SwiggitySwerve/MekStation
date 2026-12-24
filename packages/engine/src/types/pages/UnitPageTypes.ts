@@ -1,4 +1,13 @@
 import type { IUnitContract } from '@/types/contracts';
+import type { Era } from '@/types/enums/Era';
+/**
+ * Shared Types for Unit Pages
+ *
+ * Common interfaces used across unit-related pages.
+ * Extracted to avoid DRY violations.
+ */
+import type { TechBase } from '@/types/enums/TechBase';
+import type { WeightClass } from '@/types/enums/WeightClass';
 import type {
   IAerospaceMovement,
   IAerospaceUnit,
@@ -6,16 +15,6 @@ import type {
   ISquadMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
-
-import { Era } from '@/types/enums/Era';
-/**
- * Shared Types for Unit Pages
- *
- * Common interfaces used across unit-related pages.
- * Extracted to avoid DRY violations.
- */
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
 
 /**
  * Lightweight unit entry for lists and search results

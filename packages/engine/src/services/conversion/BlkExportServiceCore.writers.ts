@@ -53,10 +53,7 @@ export function writeVehicleEquipment(
     } else {
       loc = rawLoc;
     }
-    if (!locationMap[loc]) {
-      locationMap[loc] = [];
-    }
-    locationMap[loc].push(eq.name);
+    (locationMap[loc] ??= []).push(eq.name);
   }
 
   const locationOrder = [

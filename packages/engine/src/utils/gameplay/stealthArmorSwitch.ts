@@ -5,6 +5,7 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import {
   hasECMSuiteForStealth,
@@ -54,10 +55,10 @@ export function orderStealthArmor(
   unitId: string,
   on: boolean,
 ): IGameSession {
-  const unit = session.currentState.units[unitId];
+  const { units } = session.currentState;
   if (
     !mayOrderStealthArmorSwitch(session, unitId) ||
-    orderedStealthArmorOn(unit) === on
+    orderedStealthArmorOn(entryAt(units, unitId)) === on
   ) {
     return session;
   }

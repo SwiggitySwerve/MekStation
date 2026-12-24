@@ -82,6 +82,7 @@ function BatchLineItem({
       )}
       {issues > 0 && line.id && !batch.running && (
         <Link
+          prefetch={false}
           href={`/units/${encodeURIComponent(line.id)}`}
           className="text-accent inline-flex min-h-11 items-center underline"
         >

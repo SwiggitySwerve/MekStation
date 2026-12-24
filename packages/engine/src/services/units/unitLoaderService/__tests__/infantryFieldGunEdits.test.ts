@@ -8,7 +8,7 @@ import {
 } from '@/utils/construction/infantry/fieldGuns';
 
 import {
-  Mount,
+  type Mount,
   catalog,
   rows,
   troopers,

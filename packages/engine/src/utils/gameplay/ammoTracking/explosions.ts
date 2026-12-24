@@ -3,7 +3,7 @@
  * Ammo explosions, heat-induced explosions and CASE protection levels.
  */
 
-import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import type {
   CASEProtectionLevel,

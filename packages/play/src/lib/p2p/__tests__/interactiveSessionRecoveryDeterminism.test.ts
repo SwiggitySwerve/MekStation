@@ -58,7 +58,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { GameEngine } from '@/engine/GameEngine';
 import {
-  InteractiveSession,
+  type InteractiveSession,
   recoverInteractiveSession,
 } from '@/engine/InteractiveSession';
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';

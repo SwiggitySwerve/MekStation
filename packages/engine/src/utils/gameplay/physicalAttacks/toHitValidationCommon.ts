@@ -15,6 +15,13 @@ import {
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { calculateTargetEvasionModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
+import type {
+  IPhysicalAttackInput,
+  IPhysicalModifier,
+  IPhysicalToHitResult,
+  PhysicalAttackType,
+} from './types';
+
 import {
   LOWER_ARM_PUNCH_MODIFIER,
   TSM_ACTIVATION_HEAT,
@@ -24,12 +31,6 @@ import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
 import { legacyOrMekUnitType } from './restrictionValidationShared';
 import { appendBuildModifiers } from './toHitBuildModifiers';
-import {
-  IPhysicalAttackInput,
-  IPhysicalModifier,
-  IPhysicalToHitResult,
-  PhysicalAttackType,
-} from './types';
 
 export const AUTOMATIC_SUCCESS_TO_HIT = 0;
 const GUN_EMPLACEMENT_AUTOMATIC_HIT_REASON =

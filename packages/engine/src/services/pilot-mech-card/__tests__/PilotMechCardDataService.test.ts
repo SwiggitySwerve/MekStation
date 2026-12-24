@@ -2,8 +2,9 @@
  * Pilot-Mech Card Data Service Tests
  */
 
-import { PilotStatus, PilotType, IPilot } from '@/types/pilot';
-import { IPilotMechCardData } from '@/types/pilot/pilot-mech-card';
+import type { IPilotMechCardData } from '@/types/pilot/pilot-mech-card';
+
+import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 
 import {
   calculateBaseToHit,

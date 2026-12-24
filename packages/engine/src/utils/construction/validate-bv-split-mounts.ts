@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { ExplosiveEquipmentEntry } from './battleValueExplosivePenalties';
 import type { UnitData } from './validate-bv-types';
 
@@ -16,8 +18,10 @@ export function linkSplitExplosiveMounts(
       (eq) => criticalWeaponIdentity(eq.id).key === identity,
     );
     // Multiple mounts or a quantity token cannot identify critical membership.
-    if (mounts.length !== 1 || Number.parseInt(mounts[0].id, 10) > 1) continue;
-    const primary = toMechLoc(mounts[0].location.split(',')[0]);
+    const [mount] = mounts;
+    if (!mount || mounts.length !== 1 || Number.parseInt(mount.id, 10) > 1)
+      continue;
+    const primary = toMechLoc(itemAt(mount.location.split(','), 0));
     if (!primary || !locations.includes(primary)) continue;
     for (const part of parts) {
       part.location = primary;

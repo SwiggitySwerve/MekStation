@@ -8,9 +8,9 @@
  * Pathfinding Algorithms
  */
 
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import type { UnitMovementType } from '@/utils/gameplay/movement/types';
 
-import { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import { isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
 import {
   hexDistance,

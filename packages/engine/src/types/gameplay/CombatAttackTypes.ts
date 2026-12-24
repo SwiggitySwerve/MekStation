@@ -2,14 +2,17 @@
  * Combat attack declaration and resolution types.
  */
 
+import type {
+  VehicleLocation,
+  VTOLLocation,
+} from '../construction/UnitLocation';
+import type { WeaponCategory } from '../equipment/weapons/interfaces';
 import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
+import type { FiringArc, RangeBracket } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
-import { VehicleLocation, VTOLLocation } from '../construction/UnitLocation';
-import { WeaponCategory } from '../equipment/weapons/interfaces';
-import { FiringArc, RangeBracket } from './HexGridInterfaces';
 
 export function combatLocationToMechLocation(
   loc: CombatLocation,

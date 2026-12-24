@@ -42,6 +42,7 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { hashState } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 
 import type { ISoloAuthority } from '../authority/soloAuthority';
 
@@ -73,9 +74,10 @@ function restOrders(
 ): ISoloRecoveryWork[] {
   const days = new Set<number>();
   if (
-    roster.units.some(
-      ({ unitId }) => campaign.unitCombatStates[unitId]?.heatEnd > 0,
-    )
+    roster.units.some(({ unitId }) => {
+      const heat = campaign.unitCombatStates[unitId]?.heatEnd;
+      return heat !== undefined && heat > 0;
+    })
   )
     days.add(1);
   for (const pilot of roster.pilots) {
@@ -136,14 +138,14 @@ function companyDays(
   const after = [campaign];
   return (days) => {
     while (after.length <= days) {
-      const today = after[after.length - 1];
+      const today = itemAt(after, after.length - 1);
       const paid = steps.reduce(
         (current, step) => step.process(current, today.currentDate).campaign,
         today,
       );
       after.push({ ...paid, currentDate: nextCampaignDay(today.currentDate) });
     }
-    return after[days];
+    return itemAt(after, days);
   };
 }
 

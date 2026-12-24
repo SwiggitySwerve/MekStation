@@ -14,9 +14,8 @@
  */
 
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
+import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
-
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 
 /**
  * Adapter so a `SeededRandom` can stand in for a `CryptoDiceRoller` on

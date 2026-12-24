@@ -19,8 +19,8 @@ import {
 } from '@/test-utils/stateMachineModelChecker';
 import {
   GameEventType as Event,
-  GamePhase as Phase,
-  GameSide as Side,
+  type GamePhase as Phase,
+  type GameSide as Side,
   type IGameSession,
 } from '@/types/gameplay';
 import { getPhaseActivationOrder } from '@/utils/gameplay/gameSessionCore';

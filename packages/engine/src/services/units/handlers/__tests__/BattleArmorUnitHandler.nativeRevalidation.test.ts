@@ -24,7 +24,7 @@ import {
 } from '@/types/unit/PersonnelInterfaces';
 
 import {
-  BattleArmorUnitHandler,
+  type BattleArmorUnitHandler,
   createBattleArmorHandler,
 } from '../BattleArmorUnitHandler';
 import personnelFixtures from './fixtures/personnel-validity.json';

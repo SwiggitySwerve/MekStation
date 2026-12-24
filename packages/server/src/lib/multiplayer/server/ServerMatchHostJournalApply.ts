@@ -14,6 +14,7 @@ import {
   intentRefusalMessage as errorMessage,
 } from '@/lib/multiplayer/server/intentRefusal';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { itemAt } from '@/utils/indexed';
 
 import type { ICommandDecision } from './ServerMatchHostDecision';
 import type {
@@ -82,7 +83,7 @@ export async function adoptCommittedBatch(
   const appliedSession = alreadyApplied
     ? ctx.session
     : matchJournalAuthority.applyCommittedEvents(ctx.session, events, hostDeps);
-  const lastSequence = events[events.length - 1].sequence;
+  const lastSequence = itemAt(events, events.length - 1).sequence;
   const appliedDigest = digestCommandPostState(appliedSession.getSession());
   if (
     !matchJournalAuthority.verifyAppliedDigest(appliedDigest, expectedDigest)

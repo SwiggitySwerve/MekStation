@@ -24,6 +24,8 @@ import { randomBytes } from 'node:crypto';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
+import { itemAt } from '@/utils/indexed';
+
 /**
  * Largest multiple of 6 that fits in a byte: 252. Bytes in [252, 255]
  * are rejected and re-drawn so the retained range maps uniformly onto
@@ -77,7 +79,7 @@ export class CryptoDiceRoller implements IServerDiceRoller {
       this.buffer = randomBytes(REFILL_BYTES);
       this.offset = 0;
     }
-    const byte = this.buffer[this.offset];
+    const byte = itemAt(this.buffer, this.offset);
     this.offset += 1;
     return byte;
   }

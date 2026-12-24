@@ -25,7 +25,11 @@ export interface IMechTemplate {
 /**
  * Default unit templates
  */
-export const UNIT_TEMPLATES: readonly IMechTemplate[] = [
+export const UNIT_TEMPLATES: readonly [
+  IMechTemplate,
+  IMechTemplate,
+  ...IMechTemplate[],
+] = [
   {
     id: 'light',
     name: 'Light Mech',

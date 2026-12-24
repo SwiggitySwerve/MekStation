@@ -61,6 +61,7 @@ export default function CompendiumPage(): React.ReactElement {
       >
         {CATALOGS.map((catalog) => (
           <Link
+            prefetch={false}
             key={catalog.href}
             href={catalog.href}
             data-testid={catalog.testId}
@@ -86,6 +87,7 @@ export default function CompendiumPage(): React.ReactElement {
             <div className="mb-4 flex items-center justify-between gap-3">
               <CardSection title="Construction Rules" />
               <Link
+                prefetch={false}
                 href="/compendium/rules"
                 className="text-accent focus-visible:ring-accent flex min-h-11 items-center gap-1 rounded text-sm focus-visible:ring-2 md:pointer-fine:min-h-8"
               >
@@ -105,6 +107,7 @@ export default function CompendiumPage(): React.ReactElement {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {filteredSections.map((section) => (
                   <Link
+                    prefetch={false}
                     key={section.id}
                     href={`/compendium/rules#${section.id}`}
                     className="border-border-theme-subtle text-text-theme-secondary hover:border-accent hover:text-text-theme-primary focus-visible:ring-accent flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm transition-colors focus-visible:ring-2"

@@ -1,8 +1,3 @@
-/**
- * Which of its switched gear the computer changes this turn. It weighs only its
- * own unit and the enemies its side can see, draws no dice, and proposes: the
- * orders themselves still decide what is allowed.
- */
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
@@ -34,6 +29,12 @@ import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
+/**
+ * Which of its switched gear the computer changes this turn. It weighs only its
+ * own unit and the enemies its side can see, draws no dice, and proposes: the
+ * orders themselves still decide what is allowed.
+ */
+import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from './AIPlayerEvents';
 import type { IAIUnitState, IWeapon } from './types';
@@ -210,7 +211,7 @@ function guidanceBonus(
 ): number {
   return weapons.reduce((sum, weapon) => {
     const bin = findAvailableAmmoBin(
-      known.units[shooterId].ammoState ?? {},
+      entryAt(known.units, shooterId).ammoState ?? {},
       selectedAmmoWeaponType(weapon),
       weapon.id,
     );

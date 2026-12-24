@@ -1,5 +1,5 @@
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
-import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 /**
  * Vehicle Construction Validation Pipeline
  *
@@ -13,8 +13,8 @@ import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfa
  *   VAL-VEHICLE-SOURCE       — the shared source rules (validateVehicleSourceRules)
  *   VAL-VEHICLE-WEIGHT       — total mass within tonnage (unitOverweightErrors)
  */
+import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -44,7 +44,7 @@ import {
 import {
   computeVehicleStructureWeight,
   hasSixSideVehicleHull,
-  VehicleStructureType,
+  type VehicleStructureType,
 } from './structure';
 import { computeSupportTransportWeights } from './supportTransport';
 import {

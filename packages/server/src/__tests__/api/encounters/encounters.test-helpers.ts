@@ -27,13 +27,13 @@ import validateHandler from '@/pages/api/encounters/[id]/validate';
 import encountersHandler from '@/pages/api/encounters/index';
 import { ENCOUNTER_SESSION_BODY_LIMIT } from '@/services/encounter/encounterLifecycleClient';
 import {
-  IEncounterOperationResult,
+  type IEncounterOperationResult,
   EncounterErrorCode,
 } from '@/services/encounter/EncounterRepository';
 import {
-  IEncounter,
-  ICreateEncounterInput,
-  IUpdateEncounterInput,
+  type IEncounter,
+  type ICreateEncounterInput,
+  type IUpdateEncounterInput,
   ScenarioTemplateType,
   EncounterStatus,
   TerrainPreset,

@@ -27,9 +27,9 @@ export function waterDepthAtPosition(
 
 export function parseWaterDepth(terrain: string): number {
   if (terrain.startsWith('water')) {
-    const parts = terrain.split(':');
-    if (parts.length === 1) return 1;
-    const depth = Number.parseInt(parts[1], 10);
+    const [, level] = terrain.split(':');
+    if (level === undefined) return 1;
+    const depth = Number.parseInt(level, 10);
     return Number.isFinite(depth) && depth >= 0 ? depth : 0;
   }
 

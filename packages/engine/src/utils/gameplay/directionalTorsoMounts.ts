@@ -1,3 +1,5 @@
+import type { IEquipmentOrder, IUnitGameState } from '@/types/gameplay';
+
 /**
  * Directional Torso Mounts: which of a 'Mech's weapons can be turned, and the
  * orders that turn them. A mount holds every such weapon of one location, so
@@ -8,7 +10,7 @@
  * Not built: the roll of 9+ on a hit that locks the mount
  * (DirectionalTorsoMountRules.java:64-107).
  */
-import type { IEquipmentOrder, IUnitGameState } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 /** The `weaponId` of a mount order: `mount:<location>[:<facing>]`. */
 const ORDER_PREFIX = 'mount:';
@@ -68,9 +70,9 @@ function chassisMounts(unit: Carrier, quirk: string): readonly string[] {
       ? 'LT RT CT'
       : value.slice(quirk.length + 1);
   const codes = listed.toUpperCase().split(/[ ,]+/);
-  return Object.keys(LOCATION_CODE).filter((location) =>
-    LOCATION_CODE[location].some((code) => codes.includes(code)),
-  );
+  return Object.entries(LOCATION_CODE)
+    .filter(([, aliases]) => aliases.some((code) => codes.includes(code)))
+    .map(([location]) => location);
 }
 
 /**
@@ -97,8 +99,9 @@ function directionalWeapons(unit: Carrier): readonly IDirectionalWeapon[] {
     ? chassisMounts(unit, 'directional_torso_mount_360')
     : [];
   return Array.from(carried).flatMap(([weaponId, { name, locations }]) => {
-    if (locations.size !== 1 || /heavy\s*gauss/i.test(name)) return [];
-    const [location] = Array.from(locations);
+    const [location, ...others] = locations;
+    if (location === undefined || others.length > 0) return [];
+    if (/heavy\s*gauss/i.test(name)) return [];
     const quirks = unit.weaponQuirks?.[weaponId] ?? [];
     const all =
       allRound.includes(location) ||
@@ -128,7 +131,7 @@ export function mountOrders(
   return locations.flatMap((location): IEquipmentOrder[] => {
     const mount = weapons.filter((w) => w.location === location);
     if (mount.some((w) => declared.includes(w.weaponId))) return [];
-    const present = unit.mountFacings?.[mount[0].weaponId] ?? 0;
+    const present = unit.mountFacings?.[itemAt(mount, 0).weaponId] ?? 0;
     const allRound = mount.some((w) => w.allRound);
     const facings = (allRound ? [0, 1, 2, 3, 4, 5] : [0, 3]).filter(
       (facing) => facing !== present,
@@ -163,7 +166,9 @@ export function mountFacingsAfter(
 
 /** What an order reads as in the event log. */
 export function mountOrderText(order: string, on: boolean): string {
-  const [location, chosen] = order.slice(ORDER_PREFIX.length).split(':');
+  const parts = order.slice(ORDER_PREFIX.length).split(':');
+  const location = itemAt(parts, 0);
+  const chosen = parts[1];
   const facing = FACING_LABEL[Number(chosen ?? (on ? 3 : 0))] ?? 'Front';
   return `turns its ${(LOCATION_LABEL[location] ?? location).toLowerCase()} mount to the ${facing.toLowerCase()}`;
 }

@@ -5,6 +5,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
+import { itemAt } from '@/utils/indexed';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IWeapon } from './types';
@@ -91,7 +92,7 @@ export class AttackAI {
       // Legacy uniform-random behavior preserved for tests / callers
       // that don't yet supply the attacker.
       const index = random.nextInt(targets.length);
-      return targets[index];
+      return itemAt(targets, index);
     }
     // Threat-scored pick: highest score wins; ties broken by random.
     // ALWAYS call `random.nextInt` (even when tied.length === 1) so the
@@ -111,10 +112,10 @@ export class AttackAI {
       score: scoreTarget(attacker, t, resource, options),
     }));
     scored.sort((a, b) => b.score - a.score);
-    const topScore = scored[0].score;
+    const topScore = itemAt(scored, 0).score;
     const tied = scored.filter((s) => s.score === topScore);
     const idx = random.nextInt(tied.length);
-    return tied[idx].target;
+    return itemAt(tied, idx).target;
   }
 
   /**
@@ -311,9 +312,10 @@ export interface IFireListEntry {
  */
 function defaultShotsPerTurn(weapon: IWeapon): number {
   const modes = weapon.firingModes;
-  if (modes && modes.modes.length > 0) {
+  const firstMode = modes?.modes[0];
+  if (modes && firstMode) {
     const def =
-      modes.modes.find((m) => m.id === modes.defaultModeId) ?? modes.modes[0];
+      modes.modes.find((m) => m.id === modes.defaultModeId) ?? firstMode;
     return Math.max(1, def.shotsPerTurn);
   }
   return isAmmoDependent(weapon) ? 1 : 0;

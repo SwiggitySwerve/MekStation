@@ -1,14 +1,15 @@
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
-import { describeEffect } from './effectDescriptions';
-import { resolveCriticalSlotEffect } from './slotEffectResolution';
-import {
+import type {
   CriticalHitEvent,
   IComponentDamageState,
   ICriticalEffectOptions,
   ICriticalHitApplicationResult,
   ICriticalSlotEntry,
 } from './types';
+
+import { describeEffect } from './effectDescriptions';
+import { resolveCriticalSlotEffect } from './slotEffectResolution';
 
 export function applyCriticalHitEffect(
   slot: ICriticalSlotEntry,

@@ -37,10 +37,6 @@ export function getWeaponBV(weaponId: string): number {
   return resolveEquipmentBV(weaponId).battleValue;
 }
 
-export function getWeaponHeat(weaponId: string): number {
-  return resolveEquipmentBV(weaponId).heat;
-}
-
 export function calculateOffensiveBV(
   weapons: Array<{ id: string; rear?: boolean }>,
   hasTargetingComputer: boolean = false,

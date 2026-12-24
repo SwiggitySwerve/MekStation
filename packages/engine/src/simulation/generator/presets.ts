@@ -1,4 +1,4 @@
-import { ISimulationConfig } from '../core/types';
+import type { ISimulationConfig } from '../core/types';
 
 export const LIGHT_SKIRMISH: ISimulationConfig = {
   seed: 0,

@@ -9,19 +9,20 @@
  * @design D5 — greedy fill, inverse-BV weights, chassis cap, no retry loop
  */
 
-import { SeededRandom } from '@/simulation/core/SeededRandom';
+import type { SeededRandom } from '@/simulation/core/SeededRandom';
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
+
 import { WeightedTable } from '@/simulation/core/WeightedTable';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   ForcePosition,
   ForceStatus,
   ForceType,
-  IAssignment,
-  IForce,
-  IForceStats,
+  type IAssignment,
+  type IForce,
+  type IForceStats,
   createEmptyStats,
 } from '@/types/force/ForceInterfaces';
-import { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 // =============================================================================
 // Public Types

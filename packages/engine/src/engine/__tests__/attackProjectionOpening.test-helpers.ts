@@ -4,10 +4,10 @@ import type {
   IGameUnit,
   IHexGrid,
 } from '@/types/gameplay';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import {
   createGameSession,

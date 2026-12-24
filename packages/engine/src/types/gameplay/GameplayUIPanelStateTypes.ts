@@ -12,16 +12,16 @@ import type { AimedLocation } from './CombatLocationTypes';
 import type { ILayoutConfig } from './GameplayUIMapTokenTypes';
 import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
-import type { WeaponFireMode } from './IndirectFireInterfaces';
-
-import { DEFAULT_LAYOUT_CONFIG } from './GameplayUIMapTokenTypes';
-import { GamePhase, GameSide } from './GameSessionInterfaces';
-import {
+import type {
   IHexCoordinate,
   Facing,
   FiringArc,
   MovementType,
 } from './HexGridInterfaces';
+import type { WeaponFireMode } from './IndirectFireInterfaces';
+
+import { DEFAULT_LAYOUT_CONFIG } from './GameplayUIMapTokenTypes';
+import { GamePhase, type GameSide } from './GameSessionInterfaces';
 
 export interface IMovementPreview {
   /** Unit being moved */

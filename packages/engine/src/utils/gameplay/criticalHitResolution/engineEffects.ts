@@ -1,8 +1,10 @@
 import {
   CriticalEffectType,
-  ICriticalEffect,
+  type ICriticalEffect,
   PSRTrigger,
 } from '@/types/gameplay';
+
+import type { CriticalHitEvent, IComponentDamageState } from './types';
 
 import {
   ENGINE_DESTRUCTION_THRESHOLD,
@@ -12,7 +14,6 @@ import {
   CANNOT_STAND_PENALTY,
   LETHAL_PILOT_WOUNDS,
 } from './constants';
-import { CriticalHitEvent, IComponentDamageState } from './types';
 
 export function applyEngineHit(
   unitId: string,

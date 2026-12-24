@@ -6,8 +6,8 @@
  */
 
 import {
-  IPilot,
-  IPilotIdentity,
+  type IPilot,
+  type IPilotIdentity,
   PilotType,
   PilotStatus,
   PilotExperienceLevel,
@@ -17,7 +17,7 @@ import {
   MAX_SKILL_VALUE,
 } from '@/types/pilot';
 
-import { IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
+import { type IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
 
 // =============================================================================
 // Mock Repository

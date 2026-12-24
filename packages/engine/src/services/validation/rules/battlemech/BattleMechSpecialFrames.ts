@@ -10,17 +10,17 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import {
   getInternalStructureDefinition,
-  InternalStructureType,
+  type InternalStructureType,
 } from '@/types/construction/InternalStructureType';
 import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationContext,
-  IUnitValidationError,
-  IUnitValidationRuleDefinition,
-  IUnitValidationRuleResult,
+  type IUnitValidationContext,
+  type IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationRuleResult,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';

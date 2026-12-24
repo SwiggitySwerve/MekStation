@@ -9,7 +9,7 @@ import {
   createEmptyC3State,
   getTerrainToHitModifier,
   DEFAULT_COMPONENT_DAMAGE,
-  IGameState,
+  type IGameState,
   MEDIUM_LASER_ID,
   createUnit,
   createGrid,

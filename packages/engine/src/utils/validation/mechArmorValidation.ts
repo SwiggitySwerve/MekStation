@@ -22,6 +22,7 @@
  *     - `equipment/ArmorType.java:301-331`: `BASE_POINTS_PER_TON * pptMultiplier` for Mechs.
  */
 
+import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 import type { IArmorByLocation } from '@/types/validation/UnitValidationInterfaces';
 
@@ -32,7 +33,6 @@ import {
   getUniformArmorMassType,
 } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   calculateArmorPoints,
   getMaxArmorForLocation,

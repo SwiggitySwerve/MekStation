@@ -22,7 +22,7 @@ import {
 } from './damage/expectedDamage';
 import { damageAtRange } from './damage/rangeDamage';
 import { averageHitDamage } from './damage/targetHeat';
-import { determineArc, firingArcProjectionLabel } from './firingArcs';
+import { type determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { zeroRangeAttackDetails } from './weaponAttackDistance';
 import {

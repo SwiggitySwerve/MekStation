@@ -2,18 +2,19 @@ import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEv
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   GamePhase,
-  IGameSession,
+  type IGameSession,
   type IHexCoordinate,
 } from '@/types/gameplay';
+
+import type { D6Roller } from './diceTypes';
 
 import {
   phaseDamageField,
   resolveDamage as resolveDamagePipeline,
 } from './damage';
 import { SPIKES_BROKEN } from './damage/spikeBreakage';
-import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';

@@ -51,6 +51,7 @@ import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * The part of a stored event this resolver reasons about. Narrower than
@@ -210,9 +211,10 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
   // The event the next segment must continue from. Starts at genesis, and
   // survives an empty segment unchanged - a branch whose base equals its
   // parent's base contributes no event of its own to chain through.
+  const root = itemAt(path.segments, 0);
   let anchor: { readonly eventId: string | null; readonly digest: string } = {
-    eventId: path.segments[0].baseEventId,
-    digest: path.segments[0].baseDigest,
+    eventId: root.baseEventId,
+    digest: root.baseDigest,
   };
   for (const segment of path.segments) {
     assertSegmentAnchor(segment, anchor);
@@ -287,9 +289,10 @@ export function journalBranchSegmentReader<TPayload>(
             segment.throughRevision - after,
           ),
         });
-        if (page.length === 0) break;
+        const last = page[page.length - 1];
+        if (!last) break;
         collected.push(...page);
-        after = page[page.length - 1].streamRevision;
+        after = last.streamRevision;
       }
       return collected;
     },

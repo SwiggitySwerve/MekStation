@@ -3,7 +3,7 @@
  * Extracted from simulation layer to allow component-level imports.
  */
 
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 /**
  * Static information about a unit in the battle.

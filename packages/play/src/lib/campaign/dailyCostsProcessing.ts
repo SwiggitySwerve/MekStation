@@ -15,19 +15,19 @@
  * @module lib/campaign/dailyCostsProcessing
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { Transaction } from '@/types/campaign/Transaction';
 
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
-import { ICampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
-import { Transaction } from '@/types/campaign/Transaction';
 
 import {
-  DailyCostBreakdown,
+  type DailyCostBreakdown,
   DEFAULT_DAILY_MAINTENANCE,
   DEFAULT_DAILY_SALARY,
 } from './dayReportTypes';

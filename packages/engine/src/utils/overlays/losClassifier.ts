@@ -103,7 +103,7 @@ function partialCoverAnnotationsFromEffects(
 ): readonly LOSBlockerMetadata[] {
   const groups = new Map<
     string,
-    { coord: IHexCoordinate; terrains: TerrainType[] }
+    { coord: IHexCoordinate; terrains: [TerrainType, ...TerrainType[]] }
   >();
 
   for (const effect of effects) {

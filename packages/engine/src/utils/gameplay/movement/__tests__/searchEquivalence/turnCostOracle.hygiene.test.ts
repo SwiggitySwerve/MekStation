@@ -27,8 +27,9 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 
+import type { findPath as referenceFindPath } from './referencePathfinding.test-helpers';
+
 import { makeUnitAtOrigin } from '../reachable.test-helpers';
-import { findPath as referenceFindPath } from './referencePathfinding.test-helpers';
 import {
   oracleGroundPathTurningMpCost,
   oracleHullDownExitCost,

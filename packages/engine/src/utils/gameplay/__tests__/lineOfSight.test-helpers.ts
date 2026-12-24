@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
 
-import {
+import type {
   IHexGrid,
   IHex,
   IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
-import { TerrainType, ITerrainFeature } from '@/types/gameplay/TerrainTypes';
+
+import {
+  TerrainType,
+  type ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   calculateLOS,

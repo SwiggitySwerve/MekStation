@@ -6,7 +6,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   Profession,
-  IRankSystem,
+  type IRankSystem,
   createRanks,
 } from '@/types/campaign/ranks/rankTypes';
 

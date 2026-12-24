@@ -6,7 +6,7 @@ import { nativeModules } from '../../desktop/scripts/electron-native-modules.js'
 
 const nativeOutputs = nativeModules.map(({ name, runtimeBinding }) => {
   const file = `node_modules/${name}/${runtimeBinding.replaceAll('\\', '/')}`;
-  return { file, root: path.posix.dirname(path.posix.dirname(file)) };
+  return { file, root: path.posix.dirname(file) };
 });
 
 // Build traces and development material are inputs to packaging, not runtime
@@ -47,8 +47,8 @@ export function isDeploymentFile(relative) {
     ({ root }) => normalized === root || normalized.startsWith(`${root}/`),
   );
   if (native) {
-    // Keep the binding and its parent directories; every other build output
-    // (objects, PDBs, intermediate copies) is reconstructed before rebuilding.
+    // Keep the binding this platform loads and its folder, not the binaries of
+    // other platforms.
     return (
       normalized === native.file || native.file.startsWith(`${normalized}/`)
     );

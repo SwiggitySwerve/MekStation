@@ -138,9 +138,10 @@ export function parseElectronicsCategory(value: string): ElectronicsCategory {
 export function parseMiscEquipmentCategory(
   value: string,
 ): MiscEquipmentCategory {
-  return Object.hasOwn(miscEquipmentCategoryMap, value)
+  const category = Object.hasOwn(miscEquipmentCategoryMap, value)
     ? miscEquipmentCategoryMap[value]
-    : MiscEquipmentCategory.UNKNOWN;
+    : undefined;
+  return category ?? MiscEquipmentCategory.UNKNOWN;
 }
 
 function parseUnitType(value: string): UnitType | undefined {

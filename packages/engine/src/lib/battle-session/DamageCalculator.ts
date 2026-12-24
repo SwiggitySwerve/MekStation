@@ -3,7 +3,7 @@
  * Shared logic for calculating damage percentages and unit status.
  */
 
-import { IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay';
 
 // =============================================================================
 // Types

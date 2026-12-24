@@ -76,6 +76,7 @@ export function ChassisBrowser({
           {visible.map((chassis) => (
             <li key={chassis.id}>
               <Link
+                prefetch={false}
                 href={{
                   pathname: '/compendium/chassis',
                   query: { chassis: chassis.id },

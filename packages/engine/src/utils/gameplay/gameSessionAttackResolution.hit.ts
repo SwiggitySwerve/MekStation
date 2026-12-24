@@ -1,12 +1,15 @@
-import {
+import type {
   CombatLocation,
   IAttackDeclaredPayload,
   IGameSession,
-  type IHexGrid,
+  IHexGrid,
   IWeaponAttackData,
 } from '@/types/gameplay';
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import type { ILiveWeaponCandidate } from './attackLegality';
+import type { calculateFiringArc } from './firingArc';
 
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
@@ -24,7 +27,6 @@ import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
-import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {
@@ -105,17 +107,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
 } {
   let currentSession = input.session;
   const { units } = currentSession.currentState;
-  const { distance } = weaponAttackGeometry(
-    units[input.attackerId],
-    units[input.targetId],
-  );
+  const attacker = entryAt(units, input.attackerId);
+  const target = entryAt(units, input.targetId);
+  const { distance } = weaponAttackGeometry(attacker, target);
   const weaponDamage = iNarcRoundDamage(
     input.ammoBinIdForResolved ?? undefined,
     ppcHitDamage(
       damageAtRange(input.weaponName, input.weaponData.damage, distance),
       input.weaponName,
-      holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
-      units[input.targetId],
+      holdsCharge(attacker.ppcCapacitors?.[input.weaponId]),
+      target,
     ),
   );
   let resolvedWeaponData: IWeaponAttackData = {
@@ -123,9 +124,9 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     damage: weaponDamage,
   };
   const smallUnitGroups = smallUnitDamageGroups({
-    attacker: units[input.attackerId],
+    attacker,
     target: input.targetState,
-    facts: units[input.attackerId].smallUnitWeaponsById?.[input.weaponId],
+    facts: attacker.smallUnitWeaponsById?.[input.weaponId],
     weapon: {
       ...input.weaponData,
       id: input.weaponId,
@@ -217,16 +218,15 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           hasArtemisIV: guidance === 'artemis-iv',
           hasPrototypeArtemisIV: guidance === 'prototype-artemis-iv',
           hasArtemisV: guidance === 'artemis-v',
-          hasApollo: isApolloGuided(units[input.attackerId], input.weaponId),
+          hasApollo: isApolloGuided(attacker, input.weaponId),
         },
         {
           ...shot,
           isIndirectFire,
         },
         getPilotClusterModifier({
-          abilities: units[input.attackerId].abilities,
-          designatedClusterWeaponType:
-            units[input.attackerId].designatedClusterWeaponType,
+          abilities: attacker.abilities,
+          designatedClusterWeaponType: attacker.designatedClusterWeaponType,
           weaponId: input.weaponId,
           weaponName: input.weaponName,
           range: distance,
@@ -329,7 +329,7 @@ export function applyWeaponHit(
     const targetState =
       index === 0
         ? input.targetState
-        : sessionCombatState(board).units[input.targetId];
+        : entryAt(sessionCombatState(board).units, input.targetId);
     if (index > 0 && targetState.destroyed) break;
     board = applyHitGroup(
       { ...input, session: board, targetState },
@@ -470,7 +470,7 @@ function applyHitGroup(
     unitId: input.targetId,
     locations: [location],
     phase: currentSession.currentState.phase,
-    d6Roller: () => input.diceRoller().dice[0],
+    d6Roller: () => itemAt(input.diceRoller().dice, 0),
   });
 
   const preAttackDamageThisPhase =
@@ -505,7 +505,7 @@ function applyHitGroup(
     ),
     turn: input.turn,
   };
-  const d6Roller = () => input.diceRoller().dice[0];
+  const d6Roller = () => itemAt(input.diceRoller().dice, 0);
   const damageResult = resolveDamagePipeline(
     damageState,
     location as CombatLocation,

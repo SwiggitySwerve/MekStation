@@ -1,10 +1,10 @@
 import {
   GameEventType,
-  GamePhase,
-  IGameEvent,
-  IPilotHitPayload,
-  IPilotWakeUpRolledPayload,
-  IUnitDestroyedPayload,
+  type GamePhase,
+  type IGameEvent,
+  type IPilotHitPayload,
+  type IPilotWakeUpRolledPayload,
+  type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

@@ -1,10 +1,11 @@
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import {
   CapitalArc,
-  ICapitalCrewConfiguration,
-  ICapitalMountedEquipment,
-  ICrewQuarters,
-  ITransportBay,
+  type ICapitalCrewConfiguration,
+  type ICapitalMountedEquipment,
+  type ICrewQuarters,
+  type ITransportBay,
   QuartersType,
 } from '@/types/unit/CapitalShipInterfaces';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';

@@ -39,7 +39,7 @@ export const MECH_SPRITE_DIAMETER = HEX_SIZE * 2 * 0.8;
  * Color palette for hex map rendering.
  * Uses string type instead of literal types for assignment flexibility.
  */
-export const HEX_COLORS: Record<string, string> = {
+export const HEX_COLORS = {
   /** Grid line color */
   gridLine: '#94a3b8',
   /** Default hex fill */
@@ -81,7 +81,7 @@ export const HEX_COLORS: Record<string, string> = {
   opponentToken: '#ef4444',
   /** Destroyed unit token */
   destroyedToken: '#6b7280',
-};
+} satisfies Record<string, string>;
 
 // =============================================================================
 // Hex Math Utilities

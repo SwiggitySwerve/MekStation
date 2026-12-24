@@ -1,4 +1,8 @@
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
+import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
+import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import type { IEquipmentItem } from '@/types/equipment';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
@@ -18,7 +22,6 @@ import type {
 } from '@/utils/construction/armActuators';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
-import { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -30,23 +33,20 @@ import {
   LAMMode,
   QuadVeeMode,
 } from '@/types/construction/MechConfigurationSystem';
-import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import {
   TechBaseMode,
-  IComponentTechBases,
+  type IComponentTechBases,
   createDefaultComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { IEquipmentItem } from '@/types/equipment';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   getMaxTotalArmor,
   calculateArmorWeight,
   calculateArmorPoints,
   calculateOptimalArmorAllocation,
-  ArmorAllocationResult,
+  type ArmorAllocationResult,
 } from '@/utils/construction/armorCalculations';
 import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';

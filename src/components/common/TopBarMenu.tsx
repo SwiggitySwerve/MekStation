@@ -8,7 +8,6 @@ export interface NavItemConfig {
   icon: ReactElement;
   label: string;
   badge?: ReactElement;
-  prefetch?: false;
 }
 
 export interface DropdownProps {
@@ -108,7 +107,7 @@ export function DropdownMenu({
           <Link
             key={item.href}
             href={item.href}
-            prefetch={item.prefetch}
+            prefetch={false}
             className={`flex items-center gap-2.5 px-3 py-2.5 text-sm transition-colors duration-150 ${
               isPathActive(item.href)
                 ? 'text-accent bg-accent/10'
@@ -141,6 +140,7 @@ export function NavLink({
 }): ReactElement {
   return (
     <Link
+      prefetch={false}
       href={href}
       className={`group relative flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
         isActive

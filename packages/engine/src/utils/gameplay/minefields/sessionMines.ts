@@ -12,6 +12,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GamePhase, MovementType } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
 
@@ -64,7 +65,7 @@ function runSessionMines(
     phase,
     history: current.events,
     roster: current.units,
-    unit: current.currentState.units[unitId],
+    unit: entryAt(current.currentState.units, unitId),
     d6Roller,
     grid,
   });
@@ -79,7 +80,7 @@ function runSessionMines(
     strikeMech: (unitId, location, damage) => {
       const damageResult = resolvePhysicalLocationDamage(
         current,
-        current.currentState.units[unitId],
+        entryAt(current.currentState.units, unitId),
         location,
         damage,
         d6Roller,

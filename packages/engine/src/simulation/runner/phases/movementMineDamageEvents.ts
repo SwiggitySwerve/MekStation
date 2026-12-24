@@ -1,5 +1,5 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   GameEventType,
   type IGameEvent,
   type IGameState,
@@ -42,8 +42,7 @@ export function emitMovementDamageChainEvents(options: {
     (location) => !previouslyDestroyed.includes(location),
   );
 
-  for (let i = 0; i < damageResult.result.locationDamages.length; i++) {
-    const locDamage = damageResult.result.locationDamages[i];
+  for (const [i, locDamage] of damageResult.result.locationDamages.entries()) {
     const isTransferStep = i > 0;
 
     events.push(

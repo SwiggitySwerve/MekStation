@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import { Facing, IHexCoordinate } from '@/types/gameplay';
+import { Facing, type IHexCoordinate } from '@/types/gameplay';
 import { createHexGrid, placeUnit } from '@/utils/gameplay/hexGrid';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,

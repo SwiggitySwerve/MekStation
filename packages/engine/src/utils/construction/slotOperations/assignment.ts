@@ -1,18 +1,20 @@
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import {
   getLocationsForConfig,
   getLocationSlotCount,
   MechConfiguration,
 } from '@/types/construction/MechConfigurationSystem';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { isFixedOmniEquipment } from '@/utils/construction/equipmentMutationPolicy';
+
+import type { SlotAssignment, SlotOperationResult } from './types';
 
 import { getSlotParts } from './parts';
 import { getFixedSlotIndices } from './queries';
 import { findContiguousSlotStarts, type ArmActuatorConfig } from './topology';
-import { SlotAssignment, SlotOperationResult } from './types';
 
 type EquipmentComparator = (
   a: IMountedEquipmentInstance,

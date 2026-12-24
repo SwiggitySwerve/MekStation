@@ -5,16 +5,17 @@
  */
 
 import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
+import { LOCATION_ABBREVIATION_MAP } from '@/types/construction/MechConfigurationSystem';
 import {
-  IRecordSheetHeader,
-  IRecordSheetMovement,
-  IRecordSheetHeatSinks,
-  ILocationCriticals,
-  IRecordSheetCriticalSlot,
-  LOCATION_ABBREVIATIONS,
-  LOCATION_NAMES,
+  type IRecordSheetHeader,
+  type IRecordSheetMovement,
+  type IRecordSheetHeatSinks,
+  type ILocationCriticals,
+  type IRecordSheetCriticalSlot,
 } from '@/types/printing';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
+
+import type { IUnitConfig } from './types';
 
 import {
   getFixedSlotContent,
@@ -24,7 +25,6 @@ import {
 } from './criticalSlotUtils';
 import { isUnhittableEquipmentName } from './equipmentUtils';
 import { getMechType, getCriticalLocationsForMechType } from './mechTypeUtils';
-import { IUnitConfig } from './types';
 
 export { extractArmor } from './dataExtractors.armor';
 export { extractStructure } from './dataExtractors.structure';
@@ -177,8 +177,8 @@ export function extractCriticals(
     }
 
     return {
-      location: LOCATION_NAMES[loc],
-      abbreviation: LOCATION_ABBREVIATIONS[loc],
+      location: loc,
+      abbreviation: LOCATION_ABBREVIATION_MAP[loc],
       slots,
     };
   });

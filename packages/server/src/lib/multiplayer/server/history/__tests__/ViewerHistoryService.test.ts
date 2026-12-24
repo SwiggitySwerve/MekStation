@@ -90,7 +90,7 @@ import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projec
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
   VIEWER_PROJECTION_MESSAGES,
-  ViewerProjectionError,
+  type ViewerProjectionError,
   isViewerProjectionError,
 } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 import {

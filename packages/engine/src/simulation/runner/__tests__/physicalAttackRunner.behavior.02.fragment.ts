@@ -8,7 +8,7 @@ import {
   Facing,
   GameEventType,
   GameSide,
-  IPhysicalAttackDeclaredPayload,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 

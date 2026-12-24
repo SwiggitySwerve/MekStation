@@ -24,6 +24,7 @@ interface PageLayoutProps {
   backLabel?: string;
   /** Callback for custom back navigation (e.g., state change instead of route) */
   onBack?: () => void;
+  backTestId?: string;
   headerContent?: React.ReactNode;
   'data-testid'?: string;
 }
@@ -44,6 +45,7 @@ export function PageLayout({
   backLink,
   backLabel = 'Back',
   onBack,
+  backTestId,
   headerContent,
   'data-testid': testId,
 }: PageLayoutProps): React.ReactElement {
@@ -75,6 +77,7 @@ export function PageLayout({
           (onBack ? (
             <button
               onClick={onBack}
+              data-testid={backTestId}
               className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
             >
               <BackIcon />
@@ -83,6 +86,7 @@ export function PageLayout({
           ) : (
             normalizedBackLink && (
               <Link
+                prefetch={false}
                 href={normalizedBackLink.href}
                 className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
               >
@@ -136,13 +140,13 @@ export function PageError({
         className="max-w-md"
         action={
           backLink && (
-            <Link href={backLink} className={buttonClasses()}>
+            <Link prefetch={false} href={backLink} className={buttonClasses()}>
               {backLabel}
             </Link>
           )
         }
       >
-        {message}
+        <p>{message}</p>
       </Notice>
     </div>
   );

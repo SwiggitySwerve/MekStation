@@ -49,6 +49,7 @@ import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/te
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { entryAt } from '@/utils/indexed';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -316,9 +317,10 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     targetId,
   );
   const target = session.currentState.units[targetId];
+  const attacker = entryAt(session.currentState.units, attackerId);
   // A jump jet attack counts working jets, not the wing's MP.
   const movement = resolveRuntimeMovementCapability(
-    session.currentState.units[attackerId],
+    attacker,
     context.movementByUnit.get(attackerId),
   );
   const attackContext: IPhysicalAttackContext = {
@@ -333,7 +335,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     elevationDifference,
     ...(target && {
       terrainContext: buildPhysicalTerrainContext(
-        session.currentState.units[attackerId],
+        attacker,
         target,
         context.grid,
       ),
@@ -345,9 +347,8 @@ export function applyInteractiveSessionPhysicalAttackCommand(
 
   const allowedPhysicalAttacks = physicalAttackLimit(
     session.currentState,
-    session.currentState.units[attackerId],
-    attackContext.pilotAbilities ??
-      session.currentState.units[attackerId]?.abilities,
+    attacker,
+    attackContext.pilotAbilities ?? attacker.abilities,
   );
   const priorDeclarations = physicalAttackDeclarationsForTurn(
     session.events,

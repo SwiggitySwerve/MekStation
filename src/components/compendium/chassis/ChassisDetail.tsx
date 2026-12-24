@@ -53,6 +53,7 @@ export function ChassisDetail({
         {chassis.variants.map((variant) => (
           <li key={variant.unitId}>
             <Link
+              prefetch={false}
               href={`/compendium/units/${encodeURIComponent(variant.unitId)}`}
               className="border-border-theme-subtle bg-surface-base/50 hover:border-accent focus-visible:ring-accent block h-full rounded-xl border p-4 focus-visible:ring-2"
             >

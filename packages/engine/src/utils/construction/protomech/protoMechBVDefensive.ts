@@ -1,4 +1,7 @@
-import { IProtoMechUnit, ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  type IProtoMechUnit,
+  ProtoChassis,
+} from '@/types/unit/ProtoMechInterfaces';
 
 import { calculateTMM } from '../battleValueMovement';
 import { resolveEquipmentBV } from '../equipmentBVResolver';

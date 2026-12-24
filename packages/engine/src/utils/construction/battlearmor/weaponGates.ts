@@ -10,7 +10,7 @@
 import {
   BAWeightClass,
   BA_VALIDATION_RULES,
-  IBAWeaponMount,
+  type IBAWeaponMount,
 } from '@/types/unit/BattleArmorInterfaces';
 
 import { battleArmorWeightClassToCode } from './weightClass';

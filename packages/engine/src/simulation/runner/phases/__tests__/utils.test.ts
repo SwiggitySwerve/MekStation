@@ -20,8 +20,8 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IDamageAppliedPayload,
-  ITurnStartedPayload,
+  type IDamageAppliedPayload,
+  type ITurnStartedPayload,
   ReplaySource,
 } from '@/types/gameplay';
 

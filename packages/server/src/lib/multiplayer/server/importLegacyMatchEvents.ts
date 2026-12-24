@@ -33,6 +33,7 @@ import type { IMatchAuthorityBaseline } from '@/lib/multiplayer/server/matchAuth
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { itemAt } from '@/utils/indexed';
 
 import { firstNonContiguousSequence } from './matchCommandBatch';
 
@@ -160,8 +161,8 @@ export function importLegacyMatchEvents(
 
   const marker: ILegacyImportMarker = {
     matchId: deps.matchId,
-    firstRevision: sequenceOf(toCopy[0].event),
-    lastRevision: sequenceOf(toCopy[toCopy.length - 1].event),
+    firstRevision: sequenceOf(itemAt(toCopy, 0).event),
+    lastRevision: sequenceOf(itemAt(toCopy, toCopy.length - 1).event),
     eventCount: toCopy.length,
     sourceLabel: IMPORTED_LEGACY_SOURCE_KIND,
     importedAt: deps.nowIso(),

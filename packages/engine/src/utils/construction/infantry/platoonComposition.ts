@@ -11,9 +11,9 @@ import { readBlkFieldLines } from '@/services/conversion/blkConstructionFields';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   InfantryMotive,
-  IPlatoonComposition,
-  IInfantryMP,
-  IInfantryMotiveProfile,
+  type IPlatoonComposition,
+  type IInfantryMP,
+  type IInfantryMotiveProfile,
   INFANTRY_MOTIVE_PROFILES,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';

@@ -1,8 +1,9 @@
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 
 import {

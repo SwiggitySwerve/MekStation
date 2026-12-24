@@ -10,8 +10,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   UnitCategory,
-  IValidatableUnit,
-  IUnitValidationRuleDefinition,
+  type IValidatableUnit,
+  type IUnitValidationRuleDefinition,
   UnitValidationSeverity,
   createUnitValidationError,
   createUnitValidationRuleResult,

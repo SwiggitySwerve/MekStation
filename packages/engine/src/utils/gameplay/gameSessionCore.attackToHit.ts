@@ -5,6 +5,7 @@ import {
   type IToHitModifier,
   type IWeaponAttack,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   IAttackParticipants,
@@ -329,7 +330,7 @@ export function buildDeclaredAttackToHit(
   const primary = buildAttackToHit(context, participants);
   if (context.weapons.length < 2) return primary;
   const mixedCategories = context.weapons.some(
-    (w) => w.category !== context.weapons[0].category,
+    (w) => w.category !== itemAt(context.weapons, 0).category,
   );
   // MegaMek 48fcb2f64a1b, ComputeToHit.java:79-87 and
   // Compute.java:1311-1314,1480,1570,1670-1672. The volley summary stays

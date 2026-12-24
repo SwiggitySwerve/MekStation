@@ -2,8 +2,8 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
   GamePhase,
-  IGameState,
-  IMovementCapability,
+  type IGameState,
+  type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
 import {

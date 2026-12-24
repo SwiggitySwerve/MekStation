@@ -35,7 +35,7 @@ function PilotCard({ pilot }: { pilot: IPilot }): React.ReactElement {
     pilot.type === PilotType.Persistent && (pilot.awards?.length ?? 0) > 0;
 
   return (
-    <Link href={`/gameplay/pilots/${pilot.id}`}>
+    <Link prefetch={false} href={`/gameplay/pilots/${pilot.id}`}>
       <Card
         variant="interactive"
         className={`h-full space-y-3 ${isInactive ? 'opacity-60' : ''}`}

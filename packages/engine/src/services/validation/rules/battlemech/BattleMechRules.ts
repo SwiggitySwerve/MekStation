@@ -20,10 +20,10 @@ import { ARM_ACTUATOR_NEEDS } from '@/types/equipment/PhysicalWeaponTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
-  IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
+  type IUnitValidationError,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { isCombatMech } from '@/utils/validation/UnitCategoryMapper';

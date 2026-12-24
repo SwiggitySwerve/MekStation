@@ -9,14 +9,15 @@
  * @module lib/campaign/contracts/contractSelection
  */
 
+import type { IContract } from '@/types/campaign/Mission';
+
 import {
-  AtBContractType,
+  type AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
-  ContractGroup,
+  type ContractGroup,
   getAvailableContractTypes,
   getContractTypesByGroup,
 } from '@/types/campaign/contracts/contractTypes';
-import { IContract } from '@/types/campaign/Mission';
 
 import {
   CONTRACT_GROUP_WEIGHTS,
@@ -32,7 +33,7 @@ import {
   defaultRandom,
   pickRandom,
   randomInt,
-  RandomFn,
+  type RandomFn,
 } from './contractRandomHelpers';
 
 /**

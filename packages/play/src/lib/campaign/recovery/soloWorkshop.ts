@@ -43,6 +43,7 @@ export function soloWorkshopOrders(
     const max = campaign.unitMaxStates?.[unit.unitId];
     if (
       unit.readiness === 'Destroyed' ||
+      !state ||
       deriveRosterReadiness(state, max) === 'Destroyed'
     )
       return [];
@@ -63,8 +64,9 @@ export function soloWorkshopOrders(
       'Full service',
       targets,
     );
+    const [only, ...others] = targets;
     const singles =
-      targets.length === 1 && targets[0].kind !== 'ammo'
+      only && others.length === 0 && only.kind !== 'ammo'
         ? []
         : targets.map((t) =>
             quote(

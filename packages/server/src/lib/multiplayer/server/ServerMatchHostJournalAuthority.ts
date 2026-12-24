@@ -19,6 +19,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   IJournalAuthorityHostHandle,
@@ -119,7 +120,7 @@ export async function resumeCommittedCommand(
         ((missingTail && live.length !== prior.firstRevision) ||
           prior.lastRevision + 1 !== stored.length ||
           prior.expectedPostStateDigest == null ||
-          live.some((event, index) => event.id !== stored[index].id)))
+          live.some((event, index) => event.id !== itemAt(stored, index).id)))
     )
       return journalPersistenceFailure(
         ctx,
@@ -300,7 +301,7 @@ export async function commitJournalAuthorityCommand(
     return finishJournalCommand(journal, [], null);
   }
 
-  const expectedRevision = events[0].sequence;
+  const expectedRevision = itemAt(events, 0).sequence;
   const commandId =
     envelope.intentId ?? `match-cmd:${ctx.matchId}:${expectedRevision}`;
   // NO STARTED MARKER IS WRITTEN HERE ANY MORE (task 1.3, sub-prefix 3).

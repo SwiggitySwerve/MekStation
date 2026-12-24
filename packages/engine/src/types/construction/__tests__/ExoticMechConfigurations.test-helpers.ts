@@ -8,6 +8,8 @@
  * - Mode switching for transformable units
  */
 
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import {
   MechConfiguration,
@@ -17,7 +19,6 @@ import {
   BIPED_LOCATIONS,
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 // ============================================================================
 // Test Helpers

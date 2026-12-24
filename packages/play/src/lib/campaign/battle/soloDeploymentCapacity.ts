@@ -9,6 +9,7 @@ import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
 import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
+import { itemAt } from '@/utils/indexed';
 
 /** Formations whose slots can hold the whole selection, smallest first. */
 const SOLO_FORMATIONS = [
@@ -19,7 +20,7 @@ const SOLO_FORMATIONS = [
 
 /** The largest solo formation's slot count. */
 export const SOLO_DEPLOYMENT_MAX_UNITS = getDefaultSlotCount(
-  SOLO_FORMATIONS[SOLO_FORMATIONS.length - 1],
+  itemAt(SOLO_FORMATIONS, SOLO_FORMATIONS.length - 1),
 );
 
 /** Only a message derived from the numeric deployment limits may reach a player. */

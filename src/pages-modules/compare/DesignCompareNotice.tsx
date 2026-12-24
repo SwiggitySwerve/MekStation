@@ -50,7 +50,11 @@ export function StockBaseNotice({
         <span className="text-text-theme-secondary">Base: </span>
         <span className="text-text-theme-primary font-semibold">
           {preview !== 'loading' && preview.status === 'ready' ? (
-            <Link href={preview.base.href} className="hover:underline">
+            <Link
+              prefetch={false}
+              href={preview.base.href}
+              className="hover:underline"
+            >
               {preview.base.label}
             </Link>
           ) : (

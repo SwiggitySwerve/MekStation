@@ -18,21 +18,22 @@
 
 import {
   GameEventType,
-  IAmmoExplosionPayload,
-  IComponentDestroyedPayload,
-  ICriticalHitPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  IHeatEffectAppliedPayload,
-  IPilotHitPayload,
-  IUnitDestroyedPayload,
-  IUnitFellPayload,
+  type IAmmoExplosionPayload,
+  type IComponentDestroyedPayload,
+  type ICriticalHitPayload,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type IHeatEffectAppliedPayload,
+  type IPilotHitPayload,
+  type IUnitDestroyedPayload,
+  type IUnitFellPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 
+import type { ISimulationResult } from '../core/types';
+import type { IAggregateMetrics, ISimulationMetrics } from './types';
+
 import { sideFromUnitId } from '../core/sideFromActor';
-import { ISimulationResult } from '../core/types';
-import { IAggregateMetrics, ISimulationMetrics } from './types';
 
 /**
  * Per `add-event-log-query-and-unified-readable-format` (combat-analytics

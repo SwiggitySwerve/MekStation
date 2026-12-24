@@ -58,6 +58,9 @@ export type ExperienceLevel =
 // Salary Lookup Tables
 // =============================================================================
 
+/** The base monthly salary of a role that has no entry of its own. */
+const UNASSIGNED_MONTHLY_SALARY = 400;
+
 /**
  * Base monthly salary in C-bills for each canonical campaign role.
  *
@@ -75,7 +78,7 @@ export const BASE_MONTHLY_SALARY: Record<string, number> = {
   [CampaignPersonnelRole.MEDIC]: 900,
   [CampaignPersonnelRole.SUPPORT]: 600,
   [CampaignPersonnelRole.SOLDIER]: 1000,
-  [CampaignPersonnelRole.UNASSIGNED]: 400,
+  [CampaignPersonnelRole.UNASSIGNED]: UNASSIGNED_MONTHLY_SALARY,
 };
 
 /**
@@ -265,10 +268,7 @@ export function createSalaryOptions(
 export function getBaseSalaryForRole(role: CampaignPersonnelRole): number {
   const canonicalRole =
     ROLE_SALARY_MAPPING[role] ?? CampaignPersonnelRole.UNASSIGNED;
-  return (
-    BASE_MONTHLY_SALARY[canonicalRole] ??
-    BASE_MONTHLY_SALARY[CampaignPersonnelRole.UNASSIGNED]
-  );
+  return BASE_MONTHLY_SALARY[canonicalRole] ?? UNASSIGNED_MONTHLY_SALARY;
 }
 
 /**

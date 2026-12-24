@@ -1,4 +1,5 @@
-import { EngineType } from '../../types/construction/EngineType';
+import type { EngineType } from '../../types/construction/EngineType';
+
 import { calculateDefensiveBV } from './battleValueDefensive';
 import { calculateOffensiveBVWithHeatTracking } from './battleValueOffensive';
 import { resolveEquipmentBV } from './equipmentBVResolver';

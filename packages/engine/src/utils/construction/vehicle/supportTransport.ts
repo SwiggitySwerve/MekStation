@@ -1,6 +1,8 @@
 /** Shared vehicle transport mass. Pinned MegaMek 48fcb2f6 TestEntity.java:1995-2003,
  * TestSupportVehicle.java:818-833. Quarters are controls; they are not added twice.
  */
+
+import { itemAt } from '@/utils/indexed';
 export function computeSupportTransportWeights(
   transporters: readonly string[],
   clan: boolean,
@@ -13,7 +15,9 @@ export function computeSupportTransportWeights(
     carryingSpace = 0;
   const unresolved: string[] = [];
   for (const raw of transporters) {
-    const [type, amount, , , platoon, , flags] = raw.toLowerCase().split(':');
+    const parts = raw.toLowerCase().split(':');
+    const type = itemAt(parts, 0);
+    const [, amount, , , platoon, , flags] = parts;
     if (type === 'battlearmorhandles - troopers') continue; // BLKFile ignores it, including sentinel -1
     const capacity = Number(amount);
     if (!Number.isFinite(capacity) || capacity < 0)
@@ -67,7 +71,9 @@ export function computeSupportTransportWeights(
         case 'infantrybay':
           weight =
             capacity *
-            ({ foot: 5, jump: 6, motorized: 7, mechanized: 8 }[platoon] ?? 5);
+            ({ foot: 5, jump: 6, motorized: 7, mechanized: 8 }[
+              String(platoon)
+            ] ?? 5);
           break; // InfantryBay.java:74; PlatoonType.java:43-46
         default:
           unresolved.push(raw);

@@ -25,6 +25,7 @@ import {
   legacyCombatStateFlagKey,
 } from '@/types/campaign/LegacyCombatStateMigration';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 const SESSION_UNIT_ID = /^(player|opponent)-\d+-.+$/;
 
@@ -59,7 +60,10 @@ export function migrateSessionKeyedCombatStates({
   if (sessionKeys.length === 0) return null;
 
   const outcomes = campaign.recentlyAppliedOutcomes ?? [];
-  const playerKeys = sessionKeys.filter((key) => key.startsWith('player-'));
+  const playerStates = Object.entries(states).filter(
+    ([key]) => isSessionKeyedUnitId(key) && key.startsWith('player-'),
+  );
+  const playerKeys = playerStates.map(([key]) => key);
   const prunedOpponentKeys = sessionKeys.filter((key) =>
     key.startsWith('opponent-'),
   );
@@ -97,16 +101,16 @@ export function migrateSessionKeyedCombatStates({
     ...flags,
   ];
 
-  const quarantine: ILegacyCombatStateRecord[] = playerKeys.map(
-    (key, index) => ({
+  const quarantine: ILegacyCombatStateRecord[] = playerStates.map(
+    ([key, original], index) => ({
       source: 'combat-state',
       campaignId: campaign.id,
       sessionUnitId: key,
-      original: states[key],
+      original,
       resolution: {
         kind: 'not-attributed',
         note: LEGACY_NOT_ATTRIBUTED_NOTE,
-        flag: flags[index],
+        flag: itemAt(flags, index),
       },
       migratedAt,
     }),

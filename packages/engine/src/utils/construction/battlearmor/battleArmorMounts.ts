@@ -8,6 +8,7 @@ import {
   type IBattleArmor,
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   BAWeaponBVMount,
@@ -140,8 +141,12 @@ const BA_CAP_AMMO_TYPES = new Set([
   'SRM',
   'SRM_ADVANCED',
 ]);
-export const nativeParts = (mount: IBattleArmorMountedEquipment): string[] =>
-  mount.equipmentId.split(':');
+export const nativeParts = (
+  mount: IBattleArmorMountedEquipment,
+): [string, ...string[]] => {
+  const parts = mount.equipmentId.split(':');
+  return [itemAt(parts, 0), ...parts.slice(1)];
+};
 /** Native `Trooper N` mounts belong to that trooper alone. */
 export const trooperOfMount = (
   mount: IBattleArmorMountedEquipment,
@@ -414,14 +419,11 @@ export function projectBAMounts(
   // BVCalculator.java:1057-1079: ammo without a launcher is dropped and
   // excess ammo is capped at the launchers' BV.
   // One entry per pool, each capped by the shared owner's rule.
-  for (const pool of Object.keys(ammoPools)) {
+  for (const [pool, pooled] of Object.entries(ammoPools)) {
     if (!Object.hasOwn(weaponPools, pool)) continue;
     ammo.push({
       id: pool,
-      bvOverride: sumCappedAmmoBV(
-        { [pool]: ammoPools[pool] },
-        (p) => weaponPools[p],
-      ),
+      bvOverride: sumCappedAmmoBV({ [pool]: pooled }, (p) => weaponPools[p]),
     });
   }
   return {
@@ -438,7 +440,7 @@ export function projectBAMounts(
     ammoAvailableBVByPool: { ...ammoPools },
     ammoCapBVByPool: Object.fromEntries(
       Object.entries(weaponPools).filter(([pool]) =>
-        BA_CAP_AMMO_TYPES.has(pool.split(':')[0]),
+        BA_CAP_AMMO_TYPES.has(itemAt(pool.split(':'), 0)),
       ),
     ),
   };

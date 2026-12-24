@@ -5,7 +5,7 @@
  * Extracted from components to support domain logic in utils layer.
  */
 
-import { MechLocation } from '@/types/construction';
+import type { MechLocation } from '@/types/construction';
 
 /**
  * Armor allocation data for a single location

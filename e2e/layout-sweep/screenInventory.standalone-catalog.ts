@@ -270,11 +270,6 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
         role: 'button',
         name: /Refresh timeline/i,
       }),
-      affordance({
-        label: 'timeline search',
-        role: 'textbox',
-        name: /Search events/i,
-      }),
     ],
     quarantine: [],
   },

@@ -8,6 +8,8 @@
  * - `BLKSpaceStationFile.java:249` (no `<docking_collar>` reader)
  */
 
+import { itemAt } from '@/utils/indexed';
+
 export type InfantryPlatoonKind = 'foot' | 'jump' | 'motorized' | 'mechanized';
 
 export type SupportDelegatedTransporterKind =
@@ -150,6 +152,14 @@ function decodePlatoonType(token: string): InfantryPlatoonKind | undefined {
     : undefined;
 }
 
+/** The six canonical fields of a bay payload. */
+type BayFields = readonly [string, string, string, string, string, string];
+
+/** Whether a split payload already has all six fields. */
+function isBayFields(parts: readonly string[]): parts is BayFields {
+  return parts.length === TRANSPORTER_FIELDS;
+}
+
 /**
  * Port of `BLKFile.ParsedBayInfo.normalizeTransporterNumbers` (`BLKFile.java:1847-1922`).
  * Converts legacy 2/3/4-field bay payloads into MegaMek's canonical 6-field format:
@@ -158,26 +168,34 @@ function decodePlatoonType(token: string): InfantryPlatoonKind | undefined {
 function normalizeBayFields(
   numbers: string,
   clanTechBase: boolean,
-): readonly string[] | undefined {
+): BayFields | undefined {
   const parts = numbers.split(':');
-  if (parts.length === TRANSPORTER_FIELDS) return parts;
+  if (isBayFields(parts)) return parts;
   if (parts.length < 2 || parts.length > TRANSPORTER_FIELDS) return undefined;
 
-  const temp = [parts[0], parts[1], UNSET_BAY, '', LOC_NONE, '0'];
+  const temp: [string, string, string, string, string, string] = [
+    itemAt(parts, 0),
+    itemAt(parts, 1),
+    UNSET_BAY,
+    '',
+    LOC_NONE,
+    '0',
+  ];
   // BLKFile.java:1872-1874: 2-field format keeps default bitmap "0" even for Clan units.
   if (parts.length === 2) return temp;
 
-  if (parseStrictInt(parts[2]) !== undefined) {
-    temp[2] = String(parseStrictInt(parts[2]));
+  const third = itemAt(parts, 2);
+  if (parseStrictInt(third) !== undefined) {
+    temp[2] = String(parseStrictInt(third));
   }
 
   let bitmap = clanTechBase ? TECH_CLAN_BASE : 0;
   let indicator = '';
   if (parts.length === 3) {
-    indicator = parts[2];
+    indicator = third;
   } else if (parts.length === 4) {
-    indicator = parts[3];
-    temp[2] = parts[2];
+    indicator = itemAt(parts, 3);
+    temp[2] = third;
   }
 
   if (indicator) {

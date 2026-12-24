@@ -6,7 +6,7 @@ import {
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { type Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   COMMITTED_DECLARATION_REASON,
   GameplayActionRefused,
@@ -255,11 +255,12 @@ export function drainNewEvents(
       fresh.push(evt);
     }
   }
-  if (fresh.length === 0) {
+  const lastFresh = fresh[fresh.length - 1];
+  if (!lastFresh) {
     return { events: fresh, lastBroadcastSeq };
   }
   return {
     events: fresh,
-    lastBroadcastSeq: fresh[fresh.length - 1].sequence,
+    lastBroadcastSeq: lastFresh.sequence,
   };
 }

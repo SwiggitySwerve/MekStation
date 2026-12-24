@@ -12,6 +12,7 @@ import {
   type IHexTerrain,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { itemAt } from '@/utils/indexed';
 
 import type { IFeatureDirective } from './terrainGeneratorTypes';
 import type { SeededRandom } from './terrainGeneratorTypes';
@@ -80,7 +81,7 @@ function growCluster(
   while (cluster.size < target && frontier.length > 0) {
     // Seeded pick of a frontier hex to expand from.
     const pickAt = rng.nextInt(frontier.length);
-    const current = frontier[pickAt];
+    const current = itemAt(frontier, pickAt);
     const cq = current % width;
     const cr = Math.floor(current / width);
 
@@ -99,7 +100,7 @@ function growCluster(
       continue;
     }
 
-    const chosen = candidates[rng.nextInt(candidates.length)];
+    const chosen = itemAt(candidates, rng.nextInt(candidates.length));
     cluster.add(chosen);
     frontier.push(chosen);
   }
@@ -193,7 +194,7 @@ function placeBuildingFootprints(
   while (placed.size < targetHexes && stamps < maxStamps) {
     stamps++;
     // Seeded footprint shape and anchor (top-left corner).
-    const [fw, fh] = FOOTPRINTS[rng.nextInt(FOOTPRINTS.length)];
+    const [fw, fh] = itemAt(FOOTPRINTS, rng.nextInt(FOOTPRINTS.length));
     const aq = rng.nextInt(width);
     const ar = rng.nextInt(height);
     for (let dr = 0; dr < fh; dr++) {
@@ -255,7 +256,9 @@ function assignBuildingComponentIds(
     const buildingId = `building-${anchorQ}-${anchorR}`;
 
     for (const idx of component) {
-      out[idx] = stampHex(out[idx], TerrainType.Building, { buildingId });
+      out[idx] = stampHex(itemAt(out, idx), TerrainType.Building, {
+        buildingId,
+      });
     }
   }
 }
@@ -340,7 +343,7 @@ export function applyPresetFeatures(
   for (const directive of naturalDirectives) {
     const placed = placeClusteredFeature(directive, width, height, rng);
     placed.forEach((idx) => {
-      out[idx] = stampHex(out[idx], directive.type);
+      out[idx] = stampHex(itemAt(out, idx), directive.type);
     });
   }
 
@@ -350,7 +353,7 @@ export function applyPresetFeatures(
   for (const directive of buildingDirectives) {
     const placed = placeBuildingFootprints(directive, width, height, rng);
     placed.forEach((idx) => {
-      out[idx] = stampHex(out[idx], TerrainType.Building);
+      out[idx] = stampHex(itemAt(out, idx), TerrainType.Building);
       buildingHexes.add(idx);
     });
   }
@@ -362,7 +365,7 @@ export function applyPresetFeatures(
     const path = traceRoad(width, height, rng);
     // Tiny grids yield an empty path; the directive is skipped (D4).
     for (const idx of path) {
-      out[idx] = stampHex(out[idx], TerrainType.Road);
+      out[idx] = stampHex(itemAt(out, idx), TerrainType.Road);
       // A hex that becomes road is no longer a building.
       buildingHexes.delete(idx);
     }
@@ -382,7 +385,7 @@ export function applyPresetFeatures(
         const nr = br + dr;
         if (nq < 0 || nq >= width || nr < 0 || nr >= height) continue;
         const nIdx = hexIndex(nq, nr, width);
-        const t = out[nIdx].features[0]?.type;
+        const t = itemAt(out, nIdx).features[0]?.type;
         // Only natural hexes are paved — never overwrite a structure.
         if (
           t !== TerrainType.Building &&
@@ -394,7 +397,7 @@ export function applyPresetFeatures(
       }
     });
     pavementHexes.forEach((pIdx) => {
-      out[pIdx] = stampHex(out[pIdx], TerrainType.Pavement);
+      out[pIdx] = stampHex(itemAt(out, pIdx), TerrainType.Pavement);
     });
   }
 

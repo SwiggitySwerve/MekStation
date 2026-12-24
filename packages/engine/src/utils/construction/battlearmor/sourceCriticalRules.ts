@@ -4,6 +4,8 @@
  * pin `48fcb2f64`).
  */
 
+import { itemAt } from '@/utils/indexed';
+
 import type { ResolvedBACriticalMount } from './sourceCriticalCatalog';
 
 import {
@@ -76,9 +78,10 @@ export function getBattleArmorMountSlotCapacities(input: {
   if (input.isQuad) {
     const turretDeduction =
       tu !== undefined && tu > 0 ? (input.modularTurret ? 2 : 1) : 0;
-    const baseBody = [0, 5, 7, 9, 11][
-      Math.min(4, Math.max(0, input.weightClass))
-    ];
+    const baseBody = itemAt(
+      [0, 5, 7, 9, 11],
+      Math.min(4, Math.max(0, input.weightClass)),
+    );
     bodyCrits = input.weightClass === 0 ? 0 : baseBody - turretDeduction;
   } else {
     bodyCrits = input.weightClass === 0 ? 2 : input.weightClass <= 2 ? 4 : 6;
@@ -153,9 +156,12 @@ export function evaluateBattleArmorCriticalsCore(
     LA: 0,
     TU: 0,
   });
-  const critsUsed = Array.from({ length: input.squadSize + 1 }, makeLocMap);
-  const numAMWeapons = Array.from({ length: input.squadSize + 1 }, makeLocMap);
-  const numAPWeapons = Array.from({ length: input.squadSize + 1 }, makeLocMap);
+  // Per trooper, 0 being the whole squad: used slots and weapon counts.
+  const troopers = Array.from({ length: input.squadSize + 1 }, () => ({
+    critsUsed: makeLocMap(),
+    numAMWeapons: makeLocMap(),
+    numAPWeapons: makeLocMap(),
+  }));
   let numSswms = 0;
   let numGloveMountedApWeapons = 0;
   let squadSupportWeapon: ResolvedBACriticalMount | null = null;
@@ -240,16 +246,17 @@ export function evaluateBattleArmorCriticalsCore(
 
     const loc = m.parsed.entityLocation;
     if (loc > 0 && loc <= input.squadSize) {
-      critsUsed[loc][activeLoc] += critSize;
-      if (m.kind === 'weapon') numAMWeapons[loc][activeLoc]++;
-      if (m.isApMount) numAPWeapons[loc][activeLoc]++;
+      const trooper = itemAt(troopers, loc);
+      trooper.critsUsed[activeLoc] += critSize;
+      if (m.kind === 'weapon') trooper.numAMWeapons[activeLoc]++;
+      if (m.isApMount) trooper.numAPWeapons[activeLoc]++;
     } else if (loc === 0) {
-      for (let t = 0; t <= input.squadSize; t++) {
-        critsUsed[t][activeLoc] += critSize;
+      for (const trooper of troopers) {
+        trooper.critsUsed[activeLoc] += critSize;
         if (m.kind === 'weapon' && !m.isInfantryWeapon) {
-          numAMWeapons[t][activeLoc]++;
+          trooper.numAMWeapons[activeLoc]++;
         }
-        if (m.isApMount) numAPWeapons[t][activeLoc]++;
+        if (m.isApMount) trooper.numAPWeapons[activeLoc]++;
       }
     }
     if (m.isArmoredGlove && linked.get(m)?.isInfantryWeapon) {
@@ -293,27 +300,28 @@ export function evaluateBattleArmorCriticalsCore(
     }
   }
 
-  for (let t = 0; t <= input.squadSize; t++) {
-    numAMWeapons[t].BODY += numAMWeapons[t].TU;
-    numAPWeapons[t].BODY += numAPWeapons[t].TU;
+  for (const [t, trooper] of troopers.entries()) {
+    const { critsUsed, numAMWeapons, numAPWeapons } = trooper;
+    numAMWeapons.BODY += numAMWeapons.TU;
+    numAPWeapons.BODY += numAPWeapons.TU;
     const unitLabel =
       t === 0 ? (input.isClanChassis ? 'Point' : 'Squad') : `Trooper ${t}`;
     for (const loc of ACTIVE_MOUNT_LOCS) {
       const cap = capacities[loc];
-      if (cap !== undefined && critsUsed[t][loc] > cap) {
+      if (cap !== undefined && critsUsed[loc] > cap) {
         issues.push({
           code: 'slot-overflow',
-          message: `${MOUNT_LOC_LABELS[loc]} of ${unitLabel} has ${critsUsed[t][loc]} used criticalSlots, but only has ${cap} available critical slots!`,
+          message: `${MOUNT_LOC_LABELS[loc]} of ${unitLabel} has ${critsUsed[loc]} used criticalSlots, but only has ${cap} available critical slots!`,
           entityLocation: t,
           mountLoc: loc,
         });
       }
       if (loc === 'TU') continue;
       const maxAm = allowedAntiMekWeapons(loc, input.isQuad);
-      if (numAMWeapons[t][loc] > maxAm) {
+      if (numAMWeapons[loc] > maxAm) {
         issues.push({
           code: 'am-weapon-limit',
-          message: `${MOUNT_LOC_LABELS[loc]} of ${unitLabel} has ${numAMWeapons[t][loc]} anti-mek weapons, but only ${maxAm} are allowed!`,
+          message: `${MOUNT_LOC_LABELS[loc]} of ${unitLabel} has ${numAMWeapons[loc]} anti-mek weapons, but only ${maxAm} are allowed!`,
           entityLocation: t,
           mountLoc: loc,
         });
@@ -324,10 +332,10 @@ export function evaluateBattleArmorCriticalsCore(
         input.isQuad,
         input.mounts,
       );
-      if (numAPWeapons[t][loc] > maxAp) {
+      if (numAPWeapons[loc] > maxAp) {
         issues.push({
           code: 'ap-weapon-limit',
-          message: `${MOUNT_LOC_LABELS[loc]} of ${unitLabel} has ${numAPWeapons[t][loc]} anti-personnel weapons, but only ${maxAp} are allowed!`,
+          message: `${MOUNT_LOC_LABELS[loc]} of ${unitLabel} has ${numAPWeapons[loc]} anti-personnel weapons, but only ${maxAp} are allowed!`,
           entityLocation: t,
           mountLoc: loc,
         });

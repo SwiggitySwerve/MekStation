@@ -7,16 +7,16 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   LOCATION_SLOT_COUNTS,
-  MechLocation,
+  type MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { isValidLocationForConfig } from '@/types/construction/mechConfigHelpers';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import {
   createMountedEquipment,
-  IMountedEquipmentInstance,
+  type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import {
@@ -48,6 +48,7 @@ import {
   TARGETING_COMPUTER_IDS,
 } from '@/utils/equipment/equipmentConstants';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   CriticalEntryKind,
@@ -735,7 +736,7 @@ export function recoverCriticalSlotEntries(
         entry.equipmentId,
         count,
       );
-      if (matching.length !== count || matching[0].index !== entry.slot)
+      if (matching.length !== count || itemAt(matching, 0).index !== entry.slot)
         return [];
       const slots = matching.map((cell) => cell.index);
       return [
@@ -790,9 +791,9 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   const restoredMapped = recalculateTargetingComputers(
     mapped.map((item, index) =>
       restoreSerializedHeatSink(
-        serialized[index],
+        itemAt(serialized, index),
         restoreSerializedCategory(
-          serialized[index],
+          itemAt(serialized, index),
           item,
           resolvedByLocation,
           entries,
@@ -844,7 +845,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   });
 
   const placed = normalizedMapped.map((item, index) => {
-    const source = serialized[index];
+    const source = itemAt(serialized, index);
     if (
       source.slots !== undefined ||
       !item.location ||
@@ -1007,29 +1008,30 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
             mount,
             item.equipmentId,
             item.location ?? '',
-            serialized[i].slots,
+            itemAt(serialized, i).slots,
           ) ||
             sourceWeaponSummaryMatches(
               mount,
-              serialized[i].id,
+              itemAt(serialized, i).id,
               item.location ?? '',
-              serialized[i].slots,
+              itemAt(serialized, i).slots,
             )),
       );
       if (index >= 0) {
         consumed.add(index);
         if (
           isSourcePhysicalWeapon(mount.equipmentId) ||
-          (serialized[index].slots !== undefined && mount.splitSlots)
+          (itemAt(serialized, index).slots !== undefined && mount.splitSlots)
         ) {
           placed[index] = {
-            ...placed[index],
+            ...itemAt(placed, index),
             ...placement,
-            equipmentId: placed[index].equipmentId,
+            equipmentId: itemAt(placed, index).equipmentId,
             isRearMounted:
-              serialized[index].isRearMounted ?? mount.isRearMounted,
+              itemAt(serialized, index).isRearMounted ?? mount.isRearMounted,
             isOmniPodMounted:
-              serialized[index].isOmniPodMounted ?? mount.isOmniPodMounted,
+              itemAt(serialized, index).isOmniPodMounted ??
+              mount.isOmniPodMounted,
           };
         }
         continue;

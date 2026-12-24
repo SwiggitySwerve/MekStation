@@ -4,6 +4,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { makeTempFolder } from '../../packages/engine/src/test-utils/tempFolders';
+
 const skip = require('../../config/jest/jest-dom-skip.js') as {
   JEST_DOM_MATCHERS: string[];
   jestDomStubs: (testPath: string) => Record<string, () => never>;
@@ -136,7 +138,7 @@ describe('skipsJestDom / setUpJestDom', () => {
 
 describe('classify (which test files need jest-dom)', () => {
   const make = (files: Record<string, string>) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-dom-usage-'));
+    const root = makeTempFolder('jest-dom-usage-');
     for (const [rel, text] of Object.entries(files)) {
       const abs = path.join(root, ...rel.split('/'));
       fs.mkdirSync(path.dirname(abs), { recursive: true });

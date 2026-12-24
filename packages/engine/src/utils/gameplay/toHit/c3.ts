@@ -1,21 +1,22 @@
-import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
-import {
+import type {
   IAttackerState,
   ITargetState,
   IToHitCalculation,
   IToHitModifierDetail,
 } from '@/types/gameplay';
 
+import { type IHexCoordinate, RangeBracket } from '@/types/gameplay';
+
+import type { IWeaponRangeProfile } from '../range';
 import type { ISemiGuidedTagToHitContext } from './semiGuidedTagModifiers';
 
 import {
   getC3TargetingBenefit,
   type IC3TargetingOptions,
-  IC3NetworkState,
-  IC3TargetingResult,
+  type IC3NetworkState,
+  type IC3TargetingResult,
   isBetterBracket,
 } from '../c3Network';
-import { IWeaponRangeProfile } from '../range';
 import { calculateToHit, type ICalculateToHitInput } from './calculate';
 
 interface IC3ToHitInput {

@@ -6,8 +6,9 @@
  * Also validates statistical properties (win rates, reproducibility) over 100 games.
  */
 
+import type { ISimulationConfig } from '../core/types';
+
 import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import { STANDARD_LANCE } from '../generator/presets';
 import {
   ScenarioGenerator,

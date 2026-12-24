@@ -5,6 +5,7 @@ import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipm
 import { EngineType } from '@/types/construction/EngineType';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { itemAt } from '@/utils/indexed';
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import type { IHeatLoadMount } from '../vehicle/vehicleHeatLoad';
@@ -215,7 +216,9 @@ function resolveProtoMount(
   }
   const group = entry ? getNativeAmmoBVGroup(syntax.lookupName) : undefined;
   if (group) {
-    const [family, rack] = group.split(':');
+    const parts = group.split(':');
+    const family = itemAt(parts, 0);
+    const rack = parts[1];
     const multiplier = LAUNCHER_TONS_PER_TUBE[family];
     if (multiplier !== undefined) {
       return {

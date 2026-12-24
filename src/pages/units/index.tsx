@@ -213,7 +213,11 @@ export default function CustomUnitsListPage(): React.ReactElement {
       headerContent={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setImportOpen(true)}>Import Unit</Button>
-          <Link href="/customizer" className={buttonClasses('primary')}>
+          <Link
+            prefetch={false}
+            href="/customizer"
+            className={buttonClasses('primary')}
+          >
             Create Unit
           </Link>
         </div>

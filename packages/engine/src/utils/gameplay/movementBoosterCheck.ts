@@ -19,6 +19,7 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
@@ -146,7 +147,7 @@ export function appendMovementBoosterChecks<Log extends ICombatLog>(
       ),
     session,
   );
-  const failure = resolutions[resolutions.length - 1].failure;
+  const { failure } = itemAt(resolutions, resolutions.length - 1);
   return {
     session: failure
       ? appendFailureDamage(rolled, unit.id, failure, roller)
@@ -248,7 +249,7 @@ function appendVehicleFailureDamage<Log extends ICombatLog>(
     'equipment_destroyed',
   );
   for (let hit = 0; hit < hits; hit++) {
-    const { combatState } = current.currentState.units[unitId];
+    const { combatState } = entryAt(current.currentState.units, unitId);
     if (combatState?.kind !== 'vehicle') return current;
     const { motive } = combatState.state;
     const done = motive.steeringDamage ?? [];
@@ -293,7 +294,8 @@ function appendFailureDamage<Log extends ICombatLog>(
   d6Roller: D6Roller,
 ): Log {
   let current = session;
-  if (session.currentState.units[unitId].combatState?.kind === 'vehicle') {
+  const unit = entryAt(session.currentState.units, unitId);
+  if (unit.combatState?.kind === 'vehicle') {
     return appendVehicleFailureDamage(session, unitId, failure.engineHits);
   }
   if (failure.destroyEnhancement) {
@@ -304,7 +306,6 @@ function appendFailureDamage<Log extends ICombatLog>(
   }
   if (!failure.hitsEveryLeg) return current;
 
-  const unit = session.currentState.units[unitId];
   for (const leg of legsOf(unit)) {
     if (unit.destroyedLocations.includes(leg)) continue;
     current = hitSlot(current, unitId, d6Roller, (manifest) => ({
@@ -349,7 +350,7 @@ function hitSlot<Log extends ICombatLog>(
   d6Roller: D6Roller,
   choose: SlotChoice,
 ): Log {
-  const unit = session.currentState.units[unitId];
+  const unit = entryAt(session.currentState.units, unitId);
   if (unit.destroyed) return session;
   const choice = choose(
     unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest(),

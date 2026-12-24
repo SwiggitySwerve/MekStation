@@ -9,7 +9,8 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { runMovementPhase } from '../phases/movement';
+import type { runMovementPhase } from '../phases/movement';
+
 import { applyMovementMinefieldEffects } from '../phases/movementMines';
 import {
   createMinimalGrid,

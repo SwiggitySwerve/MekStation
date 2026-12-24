@@ -5,15 +5,16 @@
  * category rules, and unit-type-specific rules with inheritance support.
  */
 
+import type { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';
+
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
-import { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';
 import {
   UnitCategory,
-  IUnitValidationRule,
-  IUnitValidationRuleDefinition,
-  IUnitValidationRegistry,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
+  type IUnitValidationRule,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationRegistry,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
 } from '../../types/validation/UnitValidationInterfaces';
 import { getCategoryForUnitType } from '../../utils/validation/UnitCategoryMapper';
 import {

@@ -6,13 +6,13 @@
  */
 
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
-
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import {
+import type {
   IArmorByLocation,
   IArmorLocationEntry,
 } from '@/types/validation/UnitValidationInterfaces';
+
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { ARMOR_RATIOS } from '@/utils/armor/armorRatios';
 import {
   getMaxArmorForLocation,

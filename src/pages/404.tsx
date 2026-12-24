@@ -18,13 +18,17 @@ export default function NotFoundPage(): React.ReactElement {
           className="flex flex-wrap gap-2"
           data-testid="global-not-found-recovery"
         >
-          <Link href="/replay-library" className={buttonClasses()}>
+          <Link
+            prefetch={false}
+            href="/replay-library"
+            className={buttonClasses()}
+          >
             Open Replay Library
           </Link>
-          <Link href="/gameplay" className={buttonClasses()}>
+          <Link prefetch={false} href="/gameplay" className={buttonClasses()}>
             Open Gameplay
           </Link>
-          <Link href="/" className={buttonClasses('primary')}>
+          <Link prefetch={false} href="/" className={buttonClasses('primary')}>
             Go to Dashboard
           </Link>
         </div>

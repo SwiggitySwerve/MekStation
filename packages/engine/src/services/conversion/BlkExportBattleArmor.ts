@@ -169,12 +169,12 @@ export function partitionBattleArmorBlocks(
   squadSize: number,
   errors: string[],
 ): {
-  readonly blockOrder: readonly string[];
+  readonly blockOrder: readonly [string, ...string[]];
   readonly blocks: Record<string, string[]>;
   readonly slotless: string[];
 } {
   const squadBlock = isClanChassis ? 'Point' : 'Squad';
-  const blockOrder: string[] = [
+  const blockOrder: [string, ...string[]] = [
     squadBlock,
     ...Array.from({ length: squadSize }, (_, idx) => `Trooper ${idx + 1}`),
   ];
@@ -212,8 +212,7 @@ export function partitionBattleArmorBlocks(
 
     const line = formatBattleArmorEquipmentLine(eq);
     validateBlkLine(line, 'Battle Armor equipment', errors);
-    if (!blocks[targetBlock]) blocks[targetBlock] = [];
-    blocks[targetBlock].push(line);
+    (blocks[targetBlock] ??= []).push(line);
   }
 
   return { blockOrder, blocks, slotless };

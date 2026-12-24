@@ -7,6 +7,7 @@ import {
   canonicalizeJsonV1,
 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { CURRENT_EVENT_CANONICALIZER_VERSION } from '@/lib/events/journal/EventJournalContract';
+import { itemAt } from '@/utils/indexed';
 
 import { canonicalizeCommandIdentityV1 } from './EventJournalCommandIdentity';
 import * as Schemas from './EventJournalSchemas';
@@ -78,7 +79,7 @@ function parseSnapshot<TPayload>(
 function commandFromBatch<TPayload>(
   batch: Journal.ICommittedEventBatch<TPayload>,
 ): Journal.IAppendEventBatch<TPayload> {
-  const first = batch.events[0];
+  const first = itemAt(batch.events, 0);
   return {
     streamType: first.streamType,
     streamId: first.streamId,
@@ -139,10 +140,10 @@ function validateSnapshot<TPayload>(snapshot: JournalSnapshot<TPayload>): void {
   const commandIds = new Set<string>();
   for (const receipt of snapshot.receipts) {
     const events = eventsByCommand.get(receipt.commandId);
-    if (!events || events.length === 0) failSnapshot('receipt lacks events');
+    const first = events?.[0];
+    const final = events?.[events.length - 1];
+    if (!events || !first || !final) failSnapshot('receipt lacks events');
     const batch = { kind: 'committed' as const, receipt, events };
-    const first = batch.events[0];
-    const final = batch.events[batch.events.length - 1];
     if (commandIds.has(first.commandId))
       failSnapshot('duplicate command receipt');
     commandIds.add(first.commandId);

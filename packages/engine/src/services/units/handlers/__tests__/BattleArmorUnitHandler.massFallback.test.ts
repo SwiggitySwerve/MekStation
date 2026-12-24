@@ -15,10 +15,11 @@
  * - `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { WeightClass } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   BattleArmorWeightClass,
@@ -28,7 +29,7 @@ import {
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
 
 import {
-  BattleArmorUnitHandler,
+  type BattleArmorUnitHandler,
   createBattleArmorHandler,
 } from '../BattleArmorUnitHandler';
 import {

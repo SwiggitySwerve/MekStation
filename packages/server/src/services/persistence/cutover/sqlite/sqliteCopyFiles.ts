@@ -22,6 +22,7 @@ import {
   SqliteCopyError,
   SqliteCopyErrorCode,
 } from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
+import { itemAt } from '@/utils/indexed';
 
 import { checkCopyFileWithSidecars } from './sqliteCopyPaths';
 
@@ -130,9 +131,9 @@ export async function sourceFiles(mainPath: string): Promise<ISourceFile[]> {
   if (mainStat) {
     found.push({ role: SqliteOriginalRole.Main, path: mainPath });
   }
-  for (let i = 0; i < NON_MAIN_SIDECARS.length; i += 1) {
-    if (sidecars[i].stat) {
-      found.push({ role: NON_MAIN_SIDECARS[i][0], path: sidecars[i].path });
+  for (const [i, sidecar] of sidecars.entries()) {
+    if (sidecar.stat) {
+      found.push({ role: itemAt(NON_MAIN_SIDECARS, i)[0], path: sidecar.path });
     }
   }
   return found;

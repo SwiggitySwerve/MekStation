@@ -17,7 +17,7 @@ import {
   translateIntentToEvents,
 } from '@/lib/p2p/intentTranslation';
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   GameSide,

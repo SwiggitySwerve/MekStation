@@ -15,6 +15,7 @@ import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfa
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 export const BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME =
   'BAMechanicalJumpBooster';
@@ -60,8 +61,8 @@ const BA_MOTIVE_MOUNT_TO_INTERNAL_NAME: Readonly<
 function resolveBattleArmorMotiveMountInternalName(
   mount: Pick<IBattleArmorMountedEquipment, 'equipmentId' | 'name'>,
 ): 'BAJumpJet' | 'BAVTOL' | 'BAUMU' | undefined {
-  const baseId = mount.equipmentId.split(':')[0].trim().toLowerCase();
-  const baseName = mount.name.split(':')[0].trim().toLowerCase();
+  const baseId = itemAt(mount.equipmentId.split(':'), 0).trim().toLowerCase();
+  const baseName = itemAt(mount.name.split(':'), 0).trim().toLowerCase();
   return (
     BA_MOTIVE_MOUNT_TO_INTERNAL_NAME[baseId] ??
     BA_MOTIVE_MOUNT_TO_INTERNAL_NAME[baseName]
@@ -77,8 +78,8 @@ export function isBattleArmorMotiveMount(
 export function isMechanicalJumpBoosterMount(
   mount: Pick<IBattleArmorMountedEquipment, 'equipmentId' | 'name'>,
 ): boolean {
-  const baseId = mount.equipmentId.split(':')[0].trim().toLowerCase();
-  const baseName = mount.name.split(':')[0].trim().toLowerCase();
+  const baseId = itemAt(mount.equipmentId.split(':'), 0).trim().toLowerCase();
+  const baseName = itemAt(mount.name.split(':'), 0).trim().toLowerCase();
   return (
     MECHANICAL_JUMP_BOOSTER_NAMES.has(baseId) ||
     MECHANICAL_JUMP_BOOSTER_NAMES.has(baseName)

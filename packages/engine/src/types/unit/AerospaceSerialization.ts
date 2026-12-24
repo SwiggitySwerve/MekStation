@@ -8,6 +8,8 @@ import {
 } from '@/types/construction/SupportArmorCodes';
 import { WeightClass } from '@/types/enums/WeightClass';
 
+import type { UnitType } from './BattleMechInterfaces';
+
 import {
   AerospaceEngineType,
   AerospaceSubType,
@@ -15,7 +17,6 @@ import {
   isConventionalFighter,
   isSmallCraft,
 } from './AerospaceInterfaces';
-import { UnitType } from './BattleMechInterfaces';
 import { BayType } from './CapitalShipInterfaces';
 
 /** The editable aerospace family; capital ships have separate read-only stores. */

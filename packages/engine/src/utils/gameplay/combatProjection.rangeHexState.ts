@@ -14,7 +14,7 @@ import { indirectTrajectoryBlockedReason } from './attackLegality';
 import {
   formatMinimumRangeReason,
   minimumRangePenaltyForWeapon,
-  targetIdsAtHex,
+  type targetIdsAtHex,
 } from './combatProjection.targeting';
 import { weaponImpactForStatus } from './combatProjection.weaponOptions';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';

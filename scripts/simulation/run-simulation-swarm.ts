@@ -1,32 +1,32 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { ISimulationConfig } from '../../packages/engine/src/simulation/core/types';
 import type { UnitHydrationMap } from '../../packages/engine/src/simulation/runner/SimulationRunnerState';
 import type { IAssignment } from '../../packages/engine/src/types/force';
 import type { IUnitIndexEntry } from '../../packages/engine/src/types/unit/UnitIndex';
+import type { SwarmConfig } from '../../packages/play/src/services/encounter/swarmConfigSchema';
 
 import {
   getBehaviorVariant,
-  AIVariantName,
+  type AIVariantName,
 } from '../../packages/engine/src/simulation/ai/behaviorVariants';
 import { BotPlayer } from '../../packages/engine/src/simulation/ai/BotPlayer';
 import { SideKeyedAIPlayer } from '../../packages/engine/src/simulation/ai/SideKeyedAIPlayer';
 import { SeededRandom } from '../../packages/engine/src/simulation/core/SeededRandom';
-import { ISimulationConfig } from '../../packages/engine/src/simulation/core/types';
 import { defaultTurnLimit } from '../../packages/engine/src/simulation/generator/ScenarioGenerator';
 import { createDefaultInvariantRunner } from '../../packages/engine/src/simulation/invariants/createDefaultInvariantRunner';
 import { SimulationRunner } from '../../packages/engine/src/simulation/runner/SimulationRunner';
 import { buildSwarmManifestEntry } from '../../packages/engine/src/simulation/runner/swarmManifestEntry';
 import { deriveSwarmUnitCounts } from '../../packages/engine/src/simulation/runner/swarmUnitCounts';
 import {
-  IParticipant,
-  ISimulationRunResult,
+  type IParticipant,
+  type ISimulationRunResult,
 } from '../../packages/engine/src/simulation/runner/types';
 import { type IHydratedUnitData } from '../../packages/engine/src/simulation/runner/UnitHydration';
 import { GameSide } from '../../packages/engine/src/types/gameplay';
 import { generateRandomForce } from '../../packages/play/src/services/encounter/randomForceGenerator';
 import { generateRandomPilots } from '../../packages/play/src/services/encounter/randomPilotGenerator';
-import { SwarmConfig } from '../../packages/play/src/services/encounter/swarmConfigSchema';
 import { appendManifestEntry } from '../../packages/server/src/lib/replay-library';
 import { writeSwarmEventLog } from '../../packages/server/src/lib/simulation-files/eventLogPersistence';
 import { prewarmCatalogBV } from '../../packages/server/src/services/encounter/bvCatalogPrewarmer';

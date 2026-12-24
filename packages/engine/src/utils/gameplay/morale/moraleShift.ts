@@ -23,6 +23,7 @@ import {
   type IUnitGameState,
   type MoraleLevel,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Per design D2 (Open Questions — proposed starting magnitudes; tunable
@@ -76,7 +77,7 @@ export function shiftMoraleLevel(
 ): MoraleLevel {
   const ordinal = MORALE_LEVELS.indexOf(level);
   const next = clampOrdinal(ordinal + delta);
-  return MORALE_LEVELS[next];
+  return itemAt(MORALE_LEVELS, next);
 }
 
 /**

@@ -10,9 +10,9 @@
  * @module lib/campaign/dayReportTypes
  */
 
-import { ICampaign } from '@/types/campaign/Campaign';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import type { Money } from '@/types/campaign/Money';
 
 // =============================================================================
 // Constants

@@ -479,45 +479,59 @@ describe('QuickGameResults', () => {
   });
 
   describe('Timeline Tab Content', () => {
-    it('shows events in timeline', async () => {
+    const openTimeline = async () => {
       const user = userEvent.setup();
       render(<QuickGameResults />);
-
       await user.click(screen.getByRole('tab', { name: 'Timeline' }));
+      return screen.getByRole('tabpanel', { name: 'Timeline' });
+    };
 
-      expect(screen.getByText('Game Started')).toBeInTheDocument();
-      expect(screen.getByText('Unit Destroyed')).toBeInTheDocument();
-      expect(screen.getByText('Game Ended')).toBeInTheDocument();
+    it('tells the battle by turns, as the battle log does', async () => {
+      const panel = await openTimeline();
+
+      expect(panel).toHaveTextContent(/Atlas AS7-D destroyed/);
+      expect(panel).toHaveTextContent(/Game ended · Player wins/);
+      expect(screen.getByRole('heading', { name: 'Turn 3' })).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Turn 5' })).toBeVisible();
     });
 
-    it('shows turn numbers for events', async () => {
-      const user = userEvent.setup();
-      render(<QuickGameResults />);
-
-      await user.click(screen.getByRole('tab', { name: 'Timeline' }));
-
-      expect(screen.getByText('Turn 1')).toBeInTheDocument();
-      expect(screen.getByText('Turn 3')).toBeInTheDocument();
-      expect(screen.getByText('Turn 5')).toBeInTheDocument();
-    });
-
-    it('names the acting unit instead of showing its id', async () => {
+    it('shows no event name of the code and no unit id', async () => {
       const game = createMockGame();
       useQuickGameStore.setState({
         game: {
           ...game,
-          events: game.events.map((event) => ({ ...event, actorId: 'unit-1' })),
+          events: [
+            ...game.events,
+            {
+              ...game.events[0],
+              id: 'event-4',
+              sequence: 4,
+              type: GameEventType.InitiativeRolled,
+              payload: {
+                playerRoll: 9,
+                opponentRoll: 4,
+                winner: GameSide.Player,
+                movesFirst: GameSide.Opponent,
+              },
+            },
+            {
+              ...game.events[0],
+              id: 'event-5',
+              sequence: 5,
+              type: GameEventType.InitiativeOrderSet,
+              payload: {
+                winner: GameSide.Player,
+                firstMover: GameSide.Opponent,
+                secondMover: GameSide.Player,
+              },
+            },
+          ] as IGameEvent[],
         },
       });
-      const user = userEvent.setup();
-      render(<QuickGameResults />);
+      const panel = await openTimeline();
 
-      await user.click(screen.getByRole('tab', { name: 'Timeline' }));
-
-      expect(screen.getAllByText('Atlas AS7-D')).toHaveLength(
-        game.events.length,
-      );
-      expect(screen.queryByText(/unit-1/)).not.toBeInTheDocument();
+      expect(panel).toHaveTextContent(/Initiative 9 vs 4\s*Opponent first/);
+      expect(panel).not.toHaveTextContent(/[a-z]+_[a-z]+|unit-1/);
     });
   });
 

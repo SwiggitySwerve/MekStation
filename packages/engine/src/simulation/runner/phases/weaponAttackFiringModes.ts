@@ -10,6 +10,7 @@ import {
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -120,7 +121,7 @@ export function markWeaponFiredForHeat(
   weaponId: string,
   shots = 1,
 ): IGameState {
-  const unit = currentState.units[unitId];
+  const unit = entryAt(currentState.units, unitId);
   const fired = Array.from({ length: shots }, () => weaponId);
   return {
     ...currentState,

@@ -8,10 +8,9 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
  * Handles ID normalization, alias resolution, and tech-base variant selection.
  */
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import {
   isAmmunitionEquipmentId,
   loadAmmunitionCatalog,
@@ -106,19 +105,6 @@ interface IEquipmentVariantCandidates {
   isDef: IEquipmentItem | undefined;
   clanDef: IEquipmentItem | undefined;
 }
-
-export const CRITICAL_SLOTS_LOCATION_KEYS: Partial<
-  Readonly<Record<MechLocation, string>>
-> = {
-  [MechLocation.HEAD]: 'HEAD',
-  [MechLocation.CENTER_TORSO]: 'CENTER_TORSO',
-  [MechLocation.LEFT_TORSO]: 'LEFT_TORSO',
-  [MechLocation.RIGHT_TORSO]: 'RIGHT_TORSO',
-  [MechLocation.LEFT_ARM]: 'LEFT_ARM',
-  [MechLocation.RIGHT_ARM]: 'RIGHT_ARM',
-  [MechLocation.LEFT_LEG]: 'LEFT_LEG',
-  [MechLocation.RIGHT_LEG]: 'RIGHT_LEG',
-};
 
 function normalizeMatchKey(value: string): string {
   return value

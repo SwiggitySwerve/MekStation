@@ -1,7 +1,7 @@
 import type { CriticalHitEvent } from '@/utils/gameplay/criticalHitResolution/types';
 import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
-import { GamePhase, IGameEvent, IGameState } from '@/types/gameplay';
+import { GamePhase, type IGameEvent, type IGameState } from '@/types/gameplay';
 import { heavyGaussRecoilPsr } from '@/utils/gameplay/heavyGaussRecoil';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';

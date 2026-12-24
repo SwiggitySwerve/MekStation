@@ -232,8 +232,7 @@ export class NodeCatalogBVEnricher {
 
     const generation = this.cacheGeneration;
     const enriched: IUnitIndexEntry[] = new Array(raw.length);
-    for (let i = 0; i < raw.length; i++) {
-      const entry = raw[i];
+    for (const [i, entry] of raw.entries()) {
       const { bv } = this.resolveEntryLiveBV(
         family,
         entry,
@@ -272,8 +271,7 @@ export class NodeCatalogBVEnricher {
         let computedInChunk = 0;
         let deadline = performance.now() + ASYNC_BV_SLICE_MS;
 
-        for (let i = 0; i < raw.length; i++) {
-          const entry = raw[i];
+        for (const [i, entry] of raw.entries()) {
           const { bv, computed } = this.resolveEntryLiveBV(
             family,
             entry,

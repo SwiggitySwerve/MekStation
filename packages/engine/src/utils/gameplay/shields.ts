@@ -7,6 +7,7 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 import type { ShieldMode } from '@/types/gameplay/GameSessionStatusEvents';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { entryAt } from '@/utils/indexed';
 
 import { isCriticalSlotRearMarked } from './criticalSlotMarkers';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
@@ -65,12 +66,13 @@ export function armShields(unit: ShieldedUnit): readonly IArmShield[] {
     const slots = (unit.criticalSlotManifest?.[arm] ?? []).filter(
       (slot) => SIZE_BY_SLOT_NAME[slotKey(slot.componentName)],
     );
-    if (slots.length === 0) return [];
+    const [first] = slots;
+    if (!first) return [];
     const damaged = slots.filter((slot) => slot.destroyed || slot.breached);
     return [
       {
         arm,
-        size: SIZE_BY_SLOT_NAME[slotKey(slots[0].componentName)],
+        size: entryAt(SIZE_BY_SLOT_NAME, slotKey(first.componentName)),
         damagedSlots: damaged.length,
         standingSlots: (unit.destroyedLocations ?? []).includes(arm)
           ? 0

@@ -10,7 +10,12 @@ import {
   type IFogProjection,
   type IUnitStateToTokenFlags,
 } from '@/lib/battle-session/unitStateToToken';
-import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  type Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+} from '@/types/gameplay';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import {
   deriveTokenVisibility,
@@ -103,7 +108,7 @@ function recordVisibleFogContact(
  */
 function deployObservationsFor(
   session: IGameSession,
-): ReadonlyMap<string, IFogContactObservation> {
+): ReadonlyMap<string, IFogContactObservation | undefined> {
   const created = session.events.find(
     (event) => event.type === GameEventType.GameCreated,
   );
@@ -120,7 +125,7 @@ function buildFogProjection(
   params: IBuildGameplayTokensParams,
   unitId: string,
   visibility: ITokenVisibility,
-  deployObservations: ReadonlyMap<string, IFogContactObservation>,
+  deployObservations: ReadonlyMap<string, IFogContactObservation | undefined>,
 ): IFogProjection | null {
   if (params.config.fogOfWar !== true) return {};
   // Under fog every token is marked; the map withholds an unmarked one.

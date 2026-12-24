@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
+
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
@@ -11,7 +13,6 @@ import { Era, RulesLevel } from '@/types/enums';
 import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 
 import { getEquipmentLookupService } from '../EquipmentLookupService';
 import { probeIntroduction } from './EquipmentAvailability.test-helpers';

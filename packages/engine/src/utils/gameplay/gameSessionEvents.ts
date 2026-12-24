@@ -3,6 +3,7 @@ import type { IGameEvent, IGameSession, IGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { toCanonicalJson } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import { applyEvent, deriveFoldedState } from './gameState';
@@ -222,23 +223,25 @@ export class LocalEventBatchLog {
         slot < this.stampedAt.length;
         slot++
       ) {
-        const index = this.stampedAt[slot];
+        const index = itemAt(this.stampedAt, slot);
         if (index >= prefix) break;
-        const event = next.events[index];
-        if (event === held[index]) continue;
-        if (this.stamped.get(event) === held[index]) {
+        const event = itemAt(next.events, index);
+        const kept = itemAt(held, index);
+        if (event === kept) continue;
+        if (this.stamped.get(event) === kept) {
           copy ??= next.events.slice();
-          copy[index] = held[index];
+          copy[index] = kept;
         } else {
           prefixAligned = false;
         }
       }
     } else {
       for (let index = 0; index < prefix; index++) {
-        const event = next.events[index];
-        if (event !== held[index] && this.stamped.get(event) === held[index]) {
+        const event = itemAt(next.events, index);
+        const kept = itemAt(held, index);
+        if (event !== kept && this.stamped.get(event) === kept) {
           copy ??= next.events.slice();
-          copy[index] = held[index];
+          copy[index] = kept;
         }
       }
     }
@@ -262,8 +265,8 @@ export class LocalEventBatchLog {
     // in their stamped copies so the held fold is the fold of these events.
     const phaseEvents = next.currentState.turnEvents;
     let turnEvents: IGameEvent[] | undefined;
-    for (let index = 0; index < phaseEvents.length; index++) {
-      const stampedEvent = this.stamped.get(phaseEvents[index]);
+    for (const [index, phaseEvent] of phaseEvents.entries()) {
+      const stampedEvent = this.stamped.get(phaseEvent);
       if (stampedEvent !== undefined) {
         turnEvents ??= phaseEvents.slice();
         turnEvents[index] = stampedEvent;

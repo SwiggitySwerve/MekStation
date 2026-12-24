@@ -3,6 +3,7 @@ import {
   hasSPA,
   unitAbilityIds,
 } from '@/utils/gameplay/spaModifiers/canonicalize';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   C3EquipmentNetworkFormationDenialReason,
@@ -250,7 +251,7 @@ function evaluateStandardFamily(
   entries: readonly RoleEntry[],
 ): SideEvaluation {
   const members = entries.map(({ unitId, unit, roles }) =>
-    buildC3Member(unitId, unit, roles[0]),
+    buildC3Member(unitId, unit, itemAt(roles, 0)),
   );
   const masterMembers = members.filter((member) => member.role === 'master');
   const slaveMembers = members.filter((member) => member.role === 'slave');
@@ -318,18 +319,18 @@ function evaluateSelectedFamily(
     { entries: families.standard, evaluate: evaluateStandardFamily },
   ].filter(({ entries }) => entries.length > 0);
 
-  if (populatedFamilies.length === 0) {
+  const [family, ...otherFamilies] = populatedFamilies;
+  if (!family) {
     return EMPTY_EVALUATION;
   }
 
-  if (populatedFamilies.length > 1) {
+  if (otherFamilies.length > 0) {
     return {
       networks: [],
       denials: [createMixedFamilyDenial(side, roleEntries)],
     };
   }
 
-  const [family] = populatedFamilies;
   return family.evaluate(side, family.entries);
 }
 

@@ -251,6 +251,7 @@ export function UnitImportDialog({
               ))}
             </ul>
             <Link
+              prefetch={false}
               href={`/units/${encodeURIComponent(state.id)}`}
               className="text-accent inline-block underline"
             >

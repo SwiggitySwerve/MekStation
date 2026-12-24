@@ -25,6 +25,7 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import { overlayUnitStates } from './tactical-map.combat-scenarios.core';
 import {
@@ -118,7 +119,7 @@ function tacticalMapTargetTerrainCombatSession(): IGameSession {
     },
     tacticalMapTargetTerrainGameUnits(),
   );
-  session = startGame(session, tacticalMapTokens[0].side);
+  session = startGame(session, itemAt(tacticalMapTokens, 0).side);
   session = rollInitiative(session);
   session = advancePhase(session);
   session = advancePhase(session);
@@ -174,7 +175,7 @@ function tacticalMapTargetTerrainSelectedWeapons(
   weaponIds: readonly string[],
 ): readonly IWeaponStatus[] {
   return weaponIds.map((weaponId) => {
-    const weapon = tacticalMapUnitWeapons.attacker.find(
+    const weapon = entryAt(tacticalMapUnitWeapons, 'attacker').find(
       (candidate) => candidate.id === weaponId,
     );
     if (!weapon) throw new Error(`Missing tactical-map weapon ${weaponId}`);

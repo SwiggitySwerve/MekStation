@@ -14,6 +14,8 @@ import type {
   TechRating,
 } from '@/types/starmap/StarSystem';
 
+import { itemAt } from '@/utils/indexed';
+
 import type {
   IStarMapFile,
   StarMapTimeline,
@@ -72,7 +74,7 @@ export function starMap(): IStarMap {
 
 function valueOn(timeline: StarMapTimeline, day: number): number | undefined {
   let value: number | undefined;
-  for (let i = 0; i < timeline.length && timeline[i] <= day; i += 2) {
+  for (let i = 0; i < timeline.length && itemAt(timeline, i) <= day; i += 2) {
     value = timeline[i + 1];
   }
   return value;
@@ -89,7 +91,7 @@ function readable(color: string): string {
   const luminance = (): number =>
     rgb.reduce(
       (sum, part, index) =>
-        sum + (part / 255) ** 2.2 * [0.2126, 0.7152, 0.0722][index],
+        sum + (part / 255) ** 2.2 * itemAt([0.2126, 0.7152, 0.0722], index),
       0,
     );
   while (luminance() < MIN_LUMINANCE) {
@@ -114,7 +116,9 @@ function createStarMap(file: IStarMapFile): IStarMap {
     kind === 'nobody' ? ABANDONED_COLOR : readable(color),
   );
   const isUndiscovered = (owner: number): boolean =>
-    file.owners[owner].every((index) => file.factions[index][0] === 'UND');
+    itemAt(file.owners, owner).every(
+      (index) => itemAt(file.factions, index)[0] === 'UND',
+    );
 
   /** The owners' names and marks, worked out once for each owner and year. */
   type Owner = Pick<
@@ -131,7 +135,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
     let owners = ownersByYear.get(year);
     if (!owners) {
       owners = file.owners.map((indexes) => {
-        const factions = indexes.map((index) => file.factions[index]);
+        const factions = indexes.map((index) => itemAt(file.factions, index));
         return {
           faction: factions
             .map(
@@ -140,8 +144,8 @@ function createStarMap(file: IStarMapFile): IStarMap {
             )
             .join(' / '),
           factionCodes: factions.map(([code]) => code),
-          color: colors[indexes[0]],
-          ownerColors: indexes.map((index) => colors[index]),
+          color: itemAt(colors, itemAt(indexes, 0)),
+          ownerColors: indexes.map((index) => itemAt(colors, index)),
           isClan: factions.some(([, , , kind]) => kind === 'clan'),
           isAbandoned: factions.every(([, , , kind]) => kind === 'nobody'),
           capitals: factions.map(
@@ -162,7 +166,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
           isAbandoned: true,
           capitals: [],
         }
-      : owners[owner];
+      : itemAt(owners, owner);
   };
   const systemOf = (row: StarMapWorldRow, day: number): IStarSystem => {
     const [id, name, , x, y, , owners, , population] = row;
@@ -214,7 +218,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
         ...(letters
           ? {
               ratings: {
-                tech: techRating(letters[0]),
+                tech: techRating(letters.charAt(0)),
                 industry: letters[1] as PlanetaryRating,
                 output: letters[2] as PlanetaryRating,
               },

@@ -8,7 +8,6 @@ import type { IDayProcessor, IDayProcessorResult } from '../dayPipeline';
 
 import { withPrunedBattleUnitManifests } from '../battleUnitManifest';
 import { publishContractFulfilled } from '../contractFulfillmentBus';
-import { getDayPipeline } from '../dayPipeline';
 import { DayPhase, type IDayEvent } from '../dayPipeline';
 import { grantAutoAwards, persistPilotAwards } from './autoAwardsProcessor';
 import {
@@ -196,7 +195,4 @@ export function createPostBattleProcessor(
       return { events, campaign: working };
     },
   };
-}
-export function registerPostBattleProcessor(stores: ICampaignDayStores): void {
-  getDayPipeline().register(createPostBattleProcessor(stores));
 }

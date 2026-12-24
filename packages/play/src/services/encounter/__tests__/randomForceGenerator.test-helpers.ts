@@ -15,17 +15,18 @@
  *     TechBase.CLAN; "Mixed" / omitted passes all units.
  */
 
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
+
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import {
   BudgetUnsatisfiableError,
   generateRandomForce,
-  IRandomForceOptions,
+  type IRandomForceOptions,
 } from '../randomForceGenerator';
 
 // =============================================================================

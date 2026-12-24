@@ -477,8 +477,8 @@ async function main() {
     // destination. Absolute checkout links cannot ship in a portable image.
     fs.unlinkSync(target);
     if (canForwardNativeEntry) {
-      // A CommonJS native entry must use the canonical package: Electron
-      // rebuilds that one binding, and both imports must load the same ABI.
+      // A CommonJS native entry must use the canonical package, so that both
+      // imports load one binding.
       assertSafeDestinationPath(standaloneDir, target, 'native external entry');
       fs.mkdirSync(target, { recursive: true });
       fs.writeFileSync(

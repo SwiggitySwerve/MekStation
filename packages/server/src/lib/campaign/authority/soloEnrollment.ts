@@ -46,6 +46,7 @@ import {
   soloEnrollmentSchema,
 } from '@/types/campaign/SoloEnrollment';
 import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
+import { entryAt } from '@/utils/indexed';
 
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import { soloDatabase } from './soloAuthority';
@@ -214,7 +215,7 @@ export function buildSoloEnrollment(
   const localAssignments = resolveAssignments(enrollment);
   // Resolve every design before any vault write.
   const designs = enrollment.selectedUnits.map((unit) =>
-    enrollDesign(unit, localAssignments[unit.id]),
+    enrollDesign(unit, entryAt(localAssignments, unit.id)),
   );
   const vaultIds = registerPilots(enrollment);
   const assignments: Record<string, string> = {};

@@ -37,6 +37,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { itemAt } from '@/utils/indexed';
 
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 import type { ICampaignGmHostProbe } from './campaignGmHostProbe';
@@ -197,5 +198,5 @@ function pickSuccessor(
   }
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => a.connectedAt - b.connectedAt);
-  return candidates[0].playerId;
+  return itemAt(candidates, 0).playerId;
 }

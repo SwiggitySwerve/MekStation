@@ -28,6 +28,7 @@ export function AuditSettings(): React.ReactElement {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {LINKS.map(({ href, icon, title, text }) => (
         <Link
+          prefetch={false}
           key={href}
           href={href}
           className="bg-surface-raised/50 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme group flex items-center gap-3 rounded-lg border p-4 transition-all"

@@ -6,6 +6,7 @@ import {
   logInvalidCommandAction,
   logMalformedCommandPayload,
 } from '@/lib/command-screen/commandDiagnostics';
+import { itemAt } from '@/utils/indexed';
 
 import type { IStarmapTravelPreview } from './starmapTravelTypes';
 
@@ -172,7 +173,7 @@ function travelReasonCodes(
   }
 
   return preview.reasons.map((reason) => {
-    const [code] = reason.split(':');
+    const code = itemAt(reason.split(':'), 0);
     return code.trim() || 'travel-blocked';
   });
 }

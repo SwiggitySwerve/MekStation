@@ -5,7 +5,11 @@
 
 import React, { useRef, useEffect } from 'react';
 
+import { formatAuditDay } from '@/components/audit/auditEventFormatters';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogHeading } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
+import { campaignDateOf } from '@/hooks/audit/useEventTimeline';
 import { IBaseEvent } from '@/types/events';
 
 import { EventTimelineItem } from './EventTimelineItem';
@@ -32,6 +36,10 @@ export interface EventTimelineProps {
   /** Maximum height of the timeline container */
   maxHeight?: string;
 }
+
+/** The campaign day of an event, or the day it was written. */
+const dayOf = (event: IBaseEvent): string =>
+  formatAuditDay(campaignDateOf(event) ?? event.timestamp);
 
 // =============================================================================
 // Component
@@ -78,44 +86,35 @@ export function EventTimeline({
     };
   }, [onLoadMore, hasMore, isLoading]);
 
-  // Empty state
-  if (events.length === 0 && !isLoading) {
-    return (
-      <div
-        className={`bg-surface-base/30 border-border-theme-subtle rounded-xl border ${className}`}
-      >
-        <div className="flex flex-col items-center px-6 py-10 text-center">
-          <AppIcon
-            name="clock"
-            size="feature"
-            className="text-text-theme-muted mb-2"
-          />
-          <h3 className="text-text-theme-primary font-medium">
-            No events found
-          </h3>
-          <p className="text-text-theme-muted max-w-xs text-sm">
-            Try adjusting your filters or check back later for new events.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div
       ref={containerRef}
-      className={`bg-surface-base/30 border-border-theme-subtle scrollbar-thumb-border-theme relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto rounded-xl border ${className} `}
+      className={`border-border-theme-subtle scrollbar-thumb-border-theme relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto rounded-lg border ${className}`}
       style={{ maxHeight }}
     >
-      <div className="p-1">
-        {events.map((event) => (
-          <EventTimelineItem
-            key={event.id}
-            event={event}
-            onClick={onEventClick ? () => onEventClick(event) : undefined}
-            isSelected={selectedEventId === event.id}
-          />
-        ))}
+      <div className="p-1" role="list" aria-label="Events">
+        {events.map((event, index) => {
+          const day = dayOf(event);
+          const isNewDay = !index || day !== dayOf(events[index - 1]);
+          return (
+            <div key={event.id} role="listitem">
+              {isNewDay && (
+                <LogHeading>
+                  <KindSign kind="date" /> {day}
+                </LogHeading>
+              )}
+              <EventTimelineItem
+                event={event}
+                cause={
+                  event.causedBy &&
+                  events.find(({ id }) => id === event.causedBy?.eventId)
+                }
+                onClick={onEventClick ? () => onEventClick(event) : undefined}
+                isSelected={selectedEventId === event.id}
+              />
+            </div>
+          );
+        })}
 
         {isLoading && (
           <div className="text-text-theme-secondary flex items-center justify-center gap-2 py-3 text-sm">
@@ -127,13 +126,6 @@ export function EventTimeline({
         {/* Sentinel element for intersection observer */}
         {hasMore && !isLoading && (
           <div ref={sentinelRef} className="h-1" aria-hidden="true" />
-        )}
-
-        {/* End of list indicator */}
-        {!hasMore && events.length > 0 && !isLoading && (
-          <p className="text-text-theme-muted py-2 text-center text-xs">
-            End of timeline
-          </p>
         )}
       </div>
     </div>

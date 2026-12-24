@@ -10,17 +10,18 @@
  * - Deterministic random behavior
  */
 
+import type { IForce } from '@/types/campaign/Force';
+import type { IContract } from '@/types/campaign/Mission';
+
 import { DayPhase } from '@/lib/campaign/dayPipeline';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { IForce } from '@/types/campaign/Force';
-import { IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import {
   CombatRole,

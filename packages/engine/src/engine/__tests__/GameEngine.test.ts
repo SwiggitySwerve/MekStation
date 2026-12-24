@@ -56,7 +56,7 @@ import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
 
-import { GameEngine, InteractiveSession } from '../GameEngine';
+import { GameEngine, type InteractiveSession } from '../GameEngine';
 import {
   createGridFromHexTerrain,
   createGridFromTerrainPreset,

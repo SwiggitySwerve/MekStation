@@ -19,7 +19,10 @@
 import type { IInfantryBVBreakdown } from '@/types/unit/BVBreakdownTypes';
 
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
-import { IInfantry, InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import {
+  type IInfantry,
+  InfantryArmorKit,
+} from '@/types/unit/PersonnelInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
 
 import {

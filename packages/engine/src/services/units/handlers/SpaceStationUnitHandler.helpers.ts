@@ -4,11 +4,12 @@
  * Extracted helper methods for parsing and data transformation.
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import {
-  ICapitalCrewConfiguration,
-  ICrewQuarters,
-  ITransportBay,
+  type ICapitalCrewConfiguration,
+  type ICrewQuarters,
+  type ITransportBay,
   QuartersType,
 } from '@/types/unit/CapitalShipInterfaces';
 
@@ -125,7 +126,7 @@ export function parseNumericRaw(
 ): number {
   const value = rawTags[key];
   if (Array.isArray(value)) {
-    return parseFloat(value[0]) || 0;
+    return parseFloat(String(value[0])) || 0;
   }
   return parseFloat(String(value)) || 0;
 }

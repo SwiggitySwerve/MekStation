@@ -1,14 +1,15 @@
-import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
-import {
+import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import { IEquipmentItem } from '@/types/equipment';
+import type { IEquipmentItem } from '@/types/equipment';
+
+import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   TurretType,
-  ITurretConfiguration,
+  type ITurretConfiguration,
 } from '@/types/unit/VehicleInterfaces';
 import {
   clampLocationArmor,
@@ -19,7 +20,7 @@ import {
   convertVehicleHullArmor,
   getVehicleArmorProfile,
   hasSixSideVehicleArmor,
-  IVehicleArmorConfiguration,
+  type IVehicleArmorConfiguration,
 } from '@/utils/construction/vehicle/armorLimits';
 import { autoAllocateVehicleArmor } from '@/utils/construction/vehicle/editorArmor';
 import {
@@ -36,8 +37,8 @@ import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { calculateFlankMP } from './vehicleSelectors';
 import {
-  VehicleStore,
-  VehicleState,
+  type VehicleStore,
+  type VehicleState,
   createEmptyVehicleArmorAllocation,
   createEmptyVTOLArmorAllocation,
 } from './vehicleState';

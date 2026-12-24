@@ -1,7 +1,7 @@
 import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
 import {
   createEmptyArmorAllocation,
-  IArmorAllocation,
+  type IArmorAllocation,
 } from '@/types/construction/ArmorAllocation';
 import {
   ArmorTypeEnum,

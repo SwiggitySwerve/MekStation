@@ -66,7 +66,11 @@ export default function ForceRosterPage(): React.ReactElement {
       headerContent={
         isReady && (
           <div className="flex flex-wrap gap-2">
-            <Link href="/gameplay/pilots" className={buttonClasses()}>
+            <Link
+              prefetch={false}
+              href="/gameplay/pilots"
+              className={buttonClasses()}
+            >
               <AppIcon name="pilot" size="inline" />
               Manage Pilots
             </Link>
@@ -122,6 +126,7 @@ export default function ForceRosterPage(): React.ReactElement {
             <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
               {rootForces.map((force) => (
                 <Link
+                  prefetch={false}
                   key={force.id}
                   href={`/gameplay/forces/${force.id}`}
                   onClick={() => selectForce(force.id)}

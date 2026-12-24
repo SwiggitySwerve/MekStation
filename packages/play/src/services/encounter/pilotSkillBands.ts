@@ -7,6 +7,7 @@
  */
 
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 // =============================================================================
 // IPilotSkillTemplate Interface
@@ -97,7 +98,7 @@ export function resolveBand(
 ): IPilotSkillTemplate {
   if (template === PilotSkillTemplate.Mixed) {
     const idx = Math.floor(randomNext() * ALL_BANDS.length);
-    return ALL_BANDS[idx];
+    return itemAt(ALL_BANDS, idx);
   }
   return SKILL_BAND_MAP[template];
 }

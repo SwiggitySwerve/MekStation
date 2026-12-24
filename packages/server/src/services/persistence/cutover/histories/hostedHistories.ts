@@ -32,6 +32,7 @@ import {
   invalidBattleEventIndex,
 } from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { itemAt } from '@/utils/indexed';
 
 import type { ISqliteRecordRef } from '../links/sqliteLinkTypes';
 
@@ -153,7 +154,7 @@ function invalidHostedEventIndex(
   events: readonly IGameEvent[],
   conflicts: ReadonlySet<string>,
 ): number {
-  const first = events[0];
+  const first = itemAt(events, 0);
   if (first.gameId === matchId)
     return invalidBattleEventIndex(matchId, events, false);
   if (

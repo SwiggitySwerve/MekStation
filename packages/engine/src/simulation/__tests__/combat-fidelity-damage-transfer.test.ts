@@ -25,12 +25,12 @@
  */
 
 import type { CombatLocationValues } from '@/types/gameplay';
-
-import { applyDamageWithTransfer } from '@/utils/gameplay/damage';
-import {
+import type {
   IUnitDamageState,
   RearArmorLocation,
 } from '@/utils/gameplay/damage/types';
+
+import { applyDamageWithTransfer } from '@/utils/gameplay/damage';
 
 // ---------------------------------------------------------------------------
 // Fixture builder

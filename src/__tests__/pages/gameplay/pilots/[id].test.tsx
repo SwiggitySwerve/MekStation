@@ -7,7 +7,9 @@
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import React from 'react';
 
+import { getEventStore } from '@/lib/events/EventStoreService';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { EventCategory } from '@/types/events';
 import {
   IPilot,
   IPilotBattleRecord,
@@ -199,7 +201,21 @@ function renderPage() {
 // Tests
 // =============================================================================
 
+/** Puts one event of this pilot in the session's event store. */
+function recordPilotEvent(pilotId: string): void {
+  getEventStore().append({
+    id: 'pilot-event',
+    sequence: 1,
+    timestamp: '2026-12-23T18:00:00Z',
+    category: EventCategory.Pilot,
+    type: 'xp_gained',
+    payload: { amount: 3 },
+    context: { pilotId },
+  });
+}
+
 beforeEach(() => {
+  getEventStore().clear();
   mockQuery = { id: 'pilot-001' };
   mockPush.mockClear();
   mockReplace.mockClear();
@@ -572,22 +588,8 @@ describe('Pilot Detail Page', () => {
         fireEvent.click(screen.getByText('Career History'));
       });
 
-      // Nothing has happened yet, so there is nothing to filter.
+      // Career tab content should appear
       expect(screen.getByText('No Events Yet')).toBeInTheDocument();
-      expect(screen.queryByTestId('timeline-filters')).not.toBeInTheDocument();
-    });
-
-    it('offers the filters once the pilot has events', async () => {
-      mockUsePilotTimeline.allEvents = [{ id: 'event-1' }];
-      await act(async () => {
-        renderPage();
-      });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Career History'));
-      });
-
-      expect(screen.getByTestId('timeline-filters')).toBeInTheDocument();
     });
 
     it('updates URL when switching tabs', async () => {
@@ -641,10 +643,11 @@ describe('Pilot Detail Page', () => {
       });
 
       expect(screen.getByText('No Events Yet')).toBeInTheDocument();
-      expect(screen.getByText(/no recorded events/)).toBeInTheDocument();
+      expect(screen.queryByTestId('timeline-filters')).not.toBeInTheDocument();
     });
 
-    it('shows event count', async () => {
+    it('shows the filters and the event count once the pilot has events', async () => {
+      recordPilotEvent('pilot-001');
       mockUsePilotTimeline.pagination = { total: 5, hasMore: false };
 
       await act(async () => {
@@ -655,8 +658,8 @@ describe('Pilot Detail Page', () => {
         fireEvent.click(screen.getByText('Career History'));
       });
 
-      expect(screen.getByText('5')).toBeInTheDocument();
-      expect(screen.getByText('events')).toBeInTheDocument();
+      expect(screen.getByTestId('timeline-filters')).toBeInTheDocument();
+      expect(screen.getByText('5 events')).toBeInTheDocument();
     });
   });
 

@@ -4,11 +4,11 @@
  */
 
 import {
-  IBaseEvent,
-  ICreateEventParams,
+  type IBaseEvent,
+  type ICreateEventParams,
   EventCategory,
-  IEventContext,
-  ICausedBy,
+  type IEventContext,
+  type ICausedBy,
 } from '@/types/events';
 import { generateUUID } from '@/utils/uuid';
 

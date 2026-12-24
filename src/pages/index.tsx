@@ -118,6 +118,7 @@ export default function HomePage(): React.ReactElement {
         {cards.map((card) => (
           <li key={card.href}>
             <Link
+              prefetch={false}
               href={card.href}
               className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent flex h-full items-start gap-4 rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >

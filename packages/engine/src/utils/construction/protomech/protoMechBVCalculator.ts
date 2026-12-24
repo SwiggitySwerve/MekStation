@@ -9,8 +9,11 @@
  */
 import type { IProtoMechBVBreakdown } from '@/types/unit/BVBreakdownTypes';
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
+import type {
+  IProtoMechUnit,
+  ProtoChassis,
+} from '@/types/unit/ProtoMechInterfaces';
 
-import { IProtoMechUnit, ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
 
 import { calculateBaseBV } from '../battleValueTotals';

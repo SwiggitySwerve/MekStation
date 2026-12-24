@@ -18,7 +18,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
-import { crippleThreshold } from '@/utils/gameplay/objectives/crippleVictory';
+import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 
 import { projectUnitPerformances } from './combatStatistics';

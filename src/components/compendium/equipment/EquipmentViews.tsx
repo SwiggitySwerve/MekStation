@@ -44,6 +44,7 @@ export function EquipmentGridView({
 
         return (
           <Link
+            prefetch={false}
             key={eq.id}
             href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
           >
@@ -134,6 +135,7 @@ export function EquipmentListView({
 
         return (
           <Link
+            prefetch={false}
             key={eq.id}
             href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
           >
@@ -218,6 +220,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     header: 'Name',
     cell: (eq) => (
       <Link
+        prefetch={false}
         href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
         aria-label={`Open ${eq.name} equipment details`}
         data-testid={`equipment-table-link-${eq.id}`}

@@ -10,11 +10,13 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { getEventStore } from '@/lib/events/EventStoreService';
 import AuditTimelinePage from '@/pages/audit/timeline';
 import {
   resetCampaignStore,
@@ -22,6 +24,7 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
+import { EventCategory } from '@/types/events';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -98,17 +101,20 @@ it('searches and filters the entries, offering only filters that apply', async (
   await advanceDay();
   render(<AuditTimelinePage />);
 
-  const filters = screen.getByTestId('timeline-filters');
-  expect(filters).toHaveTextContent('Campaign');
-  expect(filters).not.toHaveTextContent('Game');
-  expect(screen.queryByText('Root events only')).not.toBeInTheDocument();
+  const category = screen.getByLabelText('Category');
+  expect(category).toHaveTextContent('Acquisitions');
+  expect(category).not.toHaveTextContent('Battle');
+  expect(screen.queryByText('Hide Follow-Up Events')).not.toBeInTheDocument();
 
-  fireEvent.change(screen.getByPlaceholderText('Search events...'), {
-    target: { value: 'medium laser' },
-  });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  });
+  const search = screen.getByLabelText('Search events');
+  fireEvent.change(search, { target: { value: 'no such thing' } });
+  expect(deliveries()).toHaveLength(0);
+  expect(screen.getByRole('status')).toHaveTextContent('0 events');
+  fireEvent.change(search, { target: { value: 'medium laser' } });
+  expect(deliveries()).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }));
+  fireEvent.change(category, { target: { value: 'campaign.acquisitions' } });
   expect(deliveries()).toHaveLength(1);
 });
 
@@ -157,13 +163,16 @@ it('filters by campaign dates and exports every match, not only the loaded rows'
   expect(await exported()).toHaveLength(120);
 
   // The campaign is at 25 January 3025.
-  fireEvent.click(screen.getByRole('button', { name: 'Last 30 Days' }));
-  expect(screen.getByRole('button', { name: /Export \(60\)/ })).toBeEnabled();
+  const dates = screen.getByLabelText('Dates');
+  fireEvent.change(dates, { target: { value: '30' } });
+  expect(dates).toHaveDisplayValue('Last 30 Days');
+  expect(screen.getByText(/^60 events/)).toBeInTheDocument();
   const recent = await exported();
   expect(recent).toHaveLength(60);
   expect(recent[0].id).toBe('note-119');
 
-  fireEvent.click(screen.getByRole('button', { name: 'All Dates' }));
+  fireEvent.change(dates, { target: { value: '' } });
+  fireEvent.change(dates, { target: { value: 'custom' } });
   fireEvent.change(screen.getByLabelText('To'), {
     target: { value: '3024-12-31' },
   });
@@ -174,14 +183,44 @@ it('dates a day by the campaign, not by the clock on the wall', async () => {
   openCompany();
   await advanceDay();
   render(<AuditTimelinePage />);
-  expect(deliveries()[0]).toHaveTextContent('3025-01-25: ');
+  expect(deliveries()).toHaveLength(1);
+  expect(
+    screen.getByRole('heading', { name: 'Day Jan 25, 3025' }),
+  ).toBeInTheDocument();
+  // The heading says the day, so the line does not say it again.
+  expect(screen.queryByText(/3025-01-25/)).not.toBeInTheDocument();
 });
 
 it('says when no campaign is open and links to the campaigns list', () => {
   render(<AuditTimelinePage />);
-  expect(screen.getByText(/No campaign is open/)).toBeInTheDocument();
+  expect(screen.getByText('No Campaign Is Open')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open Campaigns' })).toHaveAttribute(
     'href',
     '/gameplay/campaigns',
   );
+});
+
+it('names an event in words and keeps its ids in the raw data', async () => {
+  const store = getEventStore();
+  store.clear();
+  store.append({
+    id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    sequence: 1,
+    timestamp: '2026-12-23T12:00:00.000Z',
+    category: EventCategory.Campaign,
+    type: 'PendingOutcomeAdded',
+    payload: { matchId: 'match-77', queueLength: 1 },
+    context: { gameId: 'match-77' },
+  });
+  render(<AuditTimelinePage />);
+  const line = screen.getByRole('button', { name: /Battle Result Waiting/ });
+  expect(line).not.toHaveTextContent(/match-77|matchId|PendingOutcome/);
+
+  fireEvent.click(line);
+  const details = screen.getByTestId('event-details');
+  expect(details).toHaveTextContent('Recorded Dec 23, 2026');
+  expect(
+    within(details).getByText(/"matchId": "match-77"/),
+  ).toBeInTheDocument();
+  store.clear();
 });

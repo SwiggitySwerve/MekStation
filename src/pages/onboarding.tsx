@@ -63,6 +63,7 @@ export default function OnboardingPage(): React.ReactElement {
         {nextSteps.map((step) => (
           <li key={step.href}>
             <Link
+              prefetch={false}
               href={step.href}
               className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent block h-full rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >

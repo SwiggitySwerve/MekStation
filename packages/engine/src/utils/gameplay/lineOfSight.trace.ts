@@ -76,8 +76,9 @@ export function calculateLOSForInterveningHexes(
   }
 
   const totalDistance = interveningHexes.length + 1;
-  for (let i = 0; i < interveningHexes.length; i++) {
-    const hex = interveningHexes[i];
+  let currentDistance = 0;
+  for (const hex of interveningHexes) {
+    currentDistance++;
     const hexData = grid.hexes.get(coordToKey(hex));
     if (!hexData) continue;
 
@@ -85,7 +86,7 @@ export function calculateLOSForInterveningHexes(
       context: traceContext({
         hex,
         hexData,
-        currentDistance: i + 1,
+        currentDistance,
         totalDistance,
         shooterHeight,
         targetHeight,

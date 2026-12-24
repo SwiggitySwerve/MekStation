@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 type Row = Record<string, unknown>;
 type Mount = { readonly sourceRow?: number | null };
 
@@ -17,7 +19,7 @@ export function smallUnitEquipmentRows(
 ): Row[] {
   const claimed = new Set<number>();
   return current.mounts.map((mount, i) => {
-    const projected = current.rows[i];
+    const projected = itemAt(current.rows, i);
     const k = mount.sourceRow;
     // Null means added in the editor. Absence in an older sourced draft
     // cannot distinguish a new mount from an untouched source installation.
@@ -32,7 +34,7 @@ export function smallUnitEquipmentRows(
     if (claimed.has(k))
       throw new TypeError(`Two mounts claim source equipment row ${k}`);
     claimed.add(k);
-    const original = loaded.rows[k];
+    const original = itemAt(loaded.rows, k);
     if (projected.id !== original.id) return projected;
     const edited = Object.entries(projected).filter(
       ([key, value]) => JSON.stringify(value) !== JSON.stringify(original[key]),

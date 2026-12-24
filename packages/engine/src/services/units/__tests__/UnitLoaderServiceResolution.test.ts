@@ -1,7 +1,7 @@
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
-  EquipmentRegistry,
+  type EquipmentRegistry,
 } from '@/services/equipment/EquipmentRegistry';
 import {
   normalizeEquipmentId,
@@ -12,7 +12,7 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { EquipmentType } from '@/types/enums/EquipmentType';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { IEquipmentItem, EquipmentCategory } from '@/types/equipment';
+import { type IEquipmentItem, EquipmentCategory } from '@/types/equipment';
 import {
   type IWeapon,
   WeaponCategory,

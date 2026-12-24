@@ -3,7 +3,7 @@
  * Represents military units organized in a tree structure (lances, companies, battalions, etc.)
  */
 
-import { ForceRole, FormationLevel } from './enums';
+import type { ForceRole, FormationLevel } from './enums';
 
 /**
  * Force interface for hierarchical military organization

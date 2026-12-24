@@ -24,7 +24,7 @@ import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import {
   buildMovementModeSeedPlan,
   buildMovementPlan,
-  getPlannedMovementForSelectedUnit,
+  type getPlannedMovementForSelectedUnit,
   mergeJumpMovementRangeHexes,
   mergeRunMovementRangeHexes,
   movementPathFromRangeHex,

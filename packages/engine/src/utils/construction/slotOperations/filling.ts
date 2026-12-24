@@ -1,17 +1,19 @@
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
 import {
   getLocationsForConfig,
   getLocationSlotCount,
   MechConfiguration,
 } from '@/types/construction/MechConfigurationSystem';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import { itemAt } from '@/utils/indexed';
 
 import type { ArmActuatorConfig } from './topology';
+import type { SlotAssignment, SlotOperationResult } from './types';
 
 import { getAvailableSlotIndices, isUnhittableEquipment } from './queries';
-import { SlotAssignment, SlotOperationResult } from './types';
 
 const FILL_LOCATION_PAIRS: readonly (readonly [MechLocation, MechLocation])[] =
   [
@@ -116,7 +118,7 @@ function fillPairedLocations(
       if (location === undefined) break;
 
       const assigned = assignToLocation(
-        unhittables[unhittableIndex],
+        itemAt(unhittables, unhittableIndex),
         location,
         availableByLocation,
         assignments,
@@ -143,7 +145,7 @@ function fillSingleLocations(
     while (
       unhittableIndex < unhittables.length &&
       assignToLocation(
-        unhittables[unhittableIndex],
+        itemAt(unhittables, unhittableIndex),
         loc,
         availableByLocation,
         assignments,
