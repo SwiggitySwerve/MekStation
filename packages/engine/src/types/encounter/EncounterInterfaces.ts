@@ -3,6 +3,7 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 // =============================================================================
 // Enums
@@ -126,6 +127,11 @@ export interface IMapConfiguration {
   readonly opponentDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Light, weather, wind and gravity. Absent: a clear day at 1 G. */
   readonly conditions?: IEnvironmentalConditions;
+  /**
+   * Hidden minefields laid at the start. Absent: none. `null` only appears in
+   * an update, to take a stored setting away.
+   */
+  readonly minefields?: IMinefieldSetting | null;
 }
 
 /**

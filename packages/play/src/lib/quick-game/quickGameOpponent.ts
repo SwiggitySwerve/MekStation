@@ -35,11 +35,7 @@ import {
 } from '@/types/scenario';
 import { getEraDefinition } from '@/types/temporal/Era';
 import { plural } from '@/utils/formatting/plural';
-import {
-  OPPONENT_DEPLOY_ROW,
-  PLAYER_DEPLOY_ROW,
-} from '@/utils/gameplay/deployPlacement';
-import { randomMinefields } from '@/utils/gameplay/minefields/randomMinefields';
+import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { resolveQuickGameEnemy } from './quickGameEnemyFaction';
 
@@ -118,20 +114,7 @@ export function quickGameMinefields(
   const laid = (scenario?.modifiers ?? [])
     .map(({ id }) => getModifierById(id)?.implementation.minefields)
     .find(Boolean);
-  if (!laid) return undefined;
-  const nearDeployment = Array.from(
-    grid.hexes.values(),
-    ({ coord }) => coord,
-  ).filter(
-    ({ r }) => r >= PLAYER_DEPLOY_ROW - 1 || r <= OPPONENT_DEPLOY_ROW + 1,
-  );
-  return randomMinefields(
-    grid,
-    seed,
-    laid.density,
-    { count: laid.count },
-    nearDeployment,
-  );
+  return layMinefields(grid, seed, laid);
 }
 
 /** The generated enemy force as Quick Game units, valued with their pilots. */

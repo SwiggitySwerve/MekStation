@@ -40,6 +40,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
+import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
@@ -119,7 +120,7 @@ export class GameEngine {
   private readonly random: SeededRandom;
   private readonly grid: IHexGrid;
   private readonly optionalRules: readonly string[];
-  private readonly opening: Pick<
+  private opening: Pick<
     IGameEngineConfig,
     'houseRules' | 'minefields' | 'sequencedTurns'
   >;
@@ -132,11 +133,16 @@ export class GameEngine {
     this.opening = {
       sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
-      minefields: config.minefields,
     };
     this.seed = resolveBattleSeed(config.seed);
     this.random = new SeededRandom(this.seed);
     this.grid = config.grid ?? createMinimalGrid(this.mapRadius);
+    this.opening = {
+      ...this.opening,
+      minefields:
+        config.minefields ??
+        layMinefields(this.grid, this.seed, config.minefieldSetting),
+    };
     this.optionalRules = [...(config.optionalRules ?? [])];
     if (config.environmentalConditions !== undefined) {
       this.environmentalConditions = { ...config.environmentalConditions };

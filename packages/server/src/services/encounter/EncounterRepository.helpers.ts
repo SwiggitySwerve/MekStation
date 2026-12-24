@@ -12,6 +12,7 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
+import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
@@ -138,7 +139,21 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    params.push(JSON.stringify({ ...existing.mapConfig, ...input.mapConfig }));
+    const { minefields, ...mapConfig } = {
+      ...existing.mapConfig,
+      ...input.mapConfig,
+    };
+    // None is stored as no key at all, like every encounter before mines.
+    params.push(
+      JSON.stringify(
+        minefields
+          ? {
+              ...mapConfig,
+              minefields: minefieldSettingSchema.parse(minefields),
+            }
+          : mapConfig,
+      ),
+    );
   }
   if (input.victoryConditions !== undefined) {
     updates.push('victory_conditions_json = ?');
