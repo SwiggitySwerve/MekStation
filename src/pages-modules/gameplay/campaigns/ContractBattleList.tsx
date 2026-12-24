@@ -11,6 +11,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import {
   openBattles,
   refusalCounts,
+  waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
 import { declineContractBattle } from '@/stores/campaign/contractBattleActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -29,6 +30,10 @@ export function ContractBattleList({
   readonly next?: boolean;
 }): React.ReactElement | null {
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
+  const outcomes = useStore(
+    useCampaignStore(),
+    (state) => state.pendingBattleOutcomes,
+  );
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
@@ -50,6 +55,9 @@ export function ContractBattleList({
             battle,
             campaign?.forces ?? new Map(),
           );
+          // A fought battle offers only its result, which the settle button
+          // links to.
+          const fought = waitingResult(battle, outcomes) !== undefined;
           return (
             <li
               key={battle.id}
@@ -61,7 +69,7 @@ export function ContractBattleList({
               </p>
               <CampaignFactList className="mt-1 sm:grid-cols-2" facts={facts} />
               <div className="mt-2 flex flex-wrap justify-end gap-2">
-                {!guest && (
+                {!guest && !fought && (
                   <Button
                     onClick={() => setDeclining(battle.id)}
                     data-testid={`contract-battle-decline-${battle.id}`}
@@ -70,21 +78,23 @@ export function ContractBattleList({
                   </Button>
                 )}
                 <SettleBattleButton contract={contract} battle={battle} />
-                <Link
-                  prefetch={false}
-                  className={buttonClasses(
-                    next && index === 0 ? 'primary' : 'secondary',
-                  )}
-                  href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
-                  data-testid={
-                    index === 0
-                      ? `mission-launch-${contract.id}`
-                      : `contract-battle-fight-${battle.id}`
-                  }
-                >
-                  <AppIcon name="swords" size="inline" />
-                  Fight
-                </Link>
+                {!fought && (
+                  <Link
+                    prefetch={false}
+                    className={buttonClasses(
+                      next && index === 0 ? 'primary' : 'secondary',
+                    )}
+                    href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
+                    data-testid={
+                      index === 0
+                        ? `mission-launch-${contract.id}`
+                        : `contract-battle-fight-${battle.id}`
+                    }
+                  >
+                    <AppIcon name="swords" size="inline" />
+                    Fight
+                  </Link>
+                )}
               </div>
             </li>
           );

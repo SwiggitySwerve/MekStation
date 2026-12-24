@@ -775,7 +775,7 @@
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 2,
       "ranges": {
@@ -787,10 +787,10 @@
       },
       "weight": 0.04,
       "criticalSlots": 2,
-      "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
+      "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 5000,
       "battleValue": 4,
-      "introductionYear": 2868,
+      "introductionYear": 2860,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -826,7 +826,7 @@
       "category": "Missile",
       "subType": "SRM",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "2/missile",
       "heat": 0,
       "ranges": {
@@ -838,9 +838,10 @@
       },
       "weight": 0.06,
       "criticalSlots": 2,
+      "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 7500,
       "battleValue": 6,
-      "introductionYear": 2868,
+      "introductionYear": 2860,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },

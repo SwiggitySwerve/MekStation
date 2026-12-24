@@ -2,6 +2,7 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { thrustAfterEngineHits } from '@/utils/gameplay/aerospace/state';
+import { impMPLoss } from '@/utils/gameplay/damage/improvedMagneticPulse';
 
 import { withWalkMP } from './movementCapability';
 
@@ -47,5 +48,27 @@ export function withMotiveDamage(
     runMP: computeFlankMP(walkMP),
     jumpMP: engineHits > 0 ? 0 : capability.jumpMP,
     motiveDamageWalkMP: capability.walkMP - walkMP,
+  };
+}
+
+/**
+ * Improved Magnetic Pulse warheads take walking and jumping MP, and the run
+ * that follows from the walk (MagneticPulseState.java:150-162). Records what it
+ * took off, so doing it again changes nothing.
+ */
+export function withImpPulse(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  const lost = impMPLoss(unit);
+  if (!lost || capability.impPulseMP !== undefined) return capability;
+  const walkMP = Math.max(0, capability.walkMP - lost);
+  const runLost = computeFlankMP(capability.walkMP) - computeFlankMP(walkMP);
+  return {
+    ...capability,
+    walkMP,
+    runMP: Math.max(0, capability.runMP - runLost),
+    jumpMP: Math.max(0, capability.jumpMP - lost),
+    impPulseMP: lost,
   };
 }

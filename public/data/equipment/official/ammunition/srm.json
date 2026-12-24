@@ -196,7 +196,7 @@
         "clsrm3os-registry",
         "basrm3",
         "isbasrm3-registry",
-        "clbasrm3-os-registry",
+        "basrm3-os",
         "isbasrm3os-registry"
       ],
       "shotsPerTon": 100,

@@ -830,6 +830,17 @@ describe('pending-write schedules over the real persistence store', () => {
         schedule: ['debounce', 'pagehide-lands', 'put-ack'],
         expected: 'saved',
       },
+      // The write landed, its answer was lost and its retry never answered:
+      // the landed one is not the last write of its kind.
+      { schedule: ['debounce', 'put-late', 'debounce'], expected: 'saved' },
+      {
+        schedule: ['pagehide-lands', 'edit', 'pagehide-lands'],
+        expected: 'saved',
+      },
+      {
+        schedule: ['pagehide-lands', 'edit', 'pagehide-lost'],
+        expected: 'saved',
+      },
     ])(
       'faults: $schedule ends $expected with no violation',
       async ({ schedule, expected }) => {
@@ -840,6 +851,28 @@ describe('pending-write schedules over the real persistence store', () => {
       },
     );
   });
+
+  // No reload: the refusal itself has to recognise our own row.
+  it.each([false, true])(
+    'saves on when a write is refused by our own unanswered one (edit between %s)',
+    async (edited) => {
+      const world = await startRun(FAULTS, new Map());
+      world.edit();
+      await world.debounce();
+      await world.deliverWrite('late');
+      if (edited) world.edit();
+      await world.debounce();
+      await world.deliverWrite('ack');
+      world.check();
+      expect(persistence().saveState).not.toBe('conflict');
+      await world.settleSaves();
+
+      expect(world.violations).toEqual([]);
+      expect(world.outcome()).toBe('saved');
+      // Without an edit the row already holds it all: nothing to write again.
+      expect(world.serverVersion).toBe(BASE_VERSION + (edited ? 2 : 1));
+    },
+  );
 
   it(
     'every fault-free schedule of up to 4 steps ends saved, never conflicted, with no edit unclaimed',
@@ -874,7 +907,7 @@ describe('pending-write schedules over the real persistence store', () => {
       expect(result.failures).toEqual([]);
       // 11 steps, every length 0..3: 1 + 11 + 121 + 1331.
       expect(result.runs).toBe(1464);
-      expect(result.outcomes).toEqual({ saved: 1461, held: 3, stuck: 0 });
+      expect(result.outcomes).toEqual({ saved: 1464, held: 0, stuck: 0 });
       expect(
         unseen(result.witness, [
           'answer-behind-later-edit',

@@ -8,6 +8,11 @@ import type { IAIUnitState } from '@/simulation/ai/IAIPlayer';
 import type { IDamageAppliedPayload, IGameEvent } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { INERT_RESOURCE_PARAMETERS } from '@/simulation/ai/AITierRegistry';
+import { AttackAI } from '@/simulation/ai/AttackAI';
+import { planVolley } from '@/simulation/ai/BotPlayerVolley';
+import { DEFAULT_BEHAVIOR } from '@/simulation/ai/types';
 import {
   buildScenario,
   makeBlockedGrid,
@@ -23,6 +28,7 @@ import {
   weaponFireModes,
 } from '@/utils/gameplay/weaponAttackBuilder';
 
+import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
 
 const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
@@ -97,6 +103,44 @@ describe('iATM 3 indirect fire', () => {
 
   it('cannot fire over the woods without being told to', () => {
     expect(fire(ONE_MISSILE, { woods: true }).refused).toBe(true);
+  });
+
+  // Half the estimate of a lock on: the rack of 3 averages 2 missiles of 2.
+  it.each([
+    [true, 4],
+    [false, 6],
+  ])('is counted by the computer (over woods: %s)', (woods, expected) => {
+    const battle = catalogBattle(KOSHI, 8, undefined, [], {
+      friend: 'battlemechs/2-star-league/standard/Atlas AS7-D',
+      woods: woods
+        ? [
+            { q: -2, r: 1 },
+            { q: -2, r: 2 },
+          ]
+        : [],
+    });
+    battle.nextWeaponPhase();
+    const { currentState, events, units } = battle.session.getSession();
+    const { units: now } = currentState;
+    const enemy = toAIUnitState(now.target, battle.target.weapons, 4);
+    const shooter = withAttackSight(
+      toAIUnitState(
+        now.attacker,
+        battle.attacker.weapons.filter((w) => /iatm/i.test(w.name)),
+        4,
+      ),
+      [enemy],
+      battle.session.getGrid(),
+      { currentState, events, rosterUnits: units },
+    );
+    const { weapons } = planVolley(shooter, enemy, {
+      attackAI: new AttackAI(),
+      behavior: DEFAULT_BEHAVIOR,
+      resource: INERT_RESOURCE_PARAMETERS,
+    });
+
+    // The Koshi carries two launchers.
+    expect(weapons.map(({ damage }) => damage)).toEqual([expected, expected]);
   });
 
   it('does the same in the simulator', () => {

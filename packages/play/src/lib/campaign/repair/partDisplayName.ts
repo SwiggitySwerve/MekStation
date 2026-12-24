@@ -28,17 +28,43 @@ function locationWords(location: string): string {
 
 /**
  * "AC/20 Ammo, Left Torso" for the bin `left_torso-0-ac-20-ammo`; a second bin
- * of one slot ends in `-2`. Any other id is "Ammo Rounds (id)" as it came.
+ * of one slot ends in `-2`. Undefined for an id that names no catalog
+ * ammunition.
  */
-function ammoBinName(binId: string): string {
-  if (binId === 'Any') return 'Ammo Rounds';
+export function ammoBinTitle(binId: string): string | undefined {
   const [, location, ammoId] = /^([a-z_]+)-\d+-(.+)$/i.exec(binId) ?? [];
-  if (!location || !ammoId) return `Ammo Rounds (${binId})`;
+  if (!location || !ammoId) return undefined;
   const ammo =
     getEquipmentEntry(ammoId) ?? getEquipmentEntry(ammoId.replace(/-\d$/, ''));
-  return ammo
-    ? `${ammo.name}, ${locationWords(location)}`
-    : `Ammo Rounds (${binId})`;
+  return ammo && `${ammo.name}, ${locationWords(location)}`;
+}
+
+/**
+ * The name of a bin of a battle. A bin whose id names no catalog ammunition
+ * goes by the weapon it feeds; a one-shot round sits in no location.
+ */
+export function ammoBinLabel({
+  binId,
+  weaponType,
+  location,
+}: {
+  readonly binId: string;
+  readonly weaponType: string;
+  readonly location: string;
+}): string {
+  const fed = getEquipmentEntry(weaponType)?.name ?? weaponType;
+  return (
+    ammoBinTitle(binId) ??
+    (location === 'none'
+      ? `${fed} Ammo`
+      : `${fed} Ammo, ${locationWords(location)}`)
+  );
+}
+
+/** "Ammo Rounds (id)" as it came for an id with no name. */
+function ammoBinName(binId: string): string {
+  if (binId === 'Any') return 'Ammo Rounds';
+  return ammoBinTitle(binId) ?? `Ammo Rounds (${binId})`;
 }
 
 const structureName = (location: string): string =>
@@ -46,12 +72,31 @@ const structureName = (location: string): string =>
     ? 'Internal Structure'
     : `Internal Structure, ${locationWords(location)}`;
 
+/** `text` with every unit called by its name instead of its id. */
+export function withUnitNames(
+  text: string,
+  units: readonly { readonly unitId: string; readonly unitName: string }[],
+): string {
+  return units.reduce(
+    (said, { unitId, unitName }) =>
+      said.includes(unitId)
+        ? said
+            .split(/([\w-]+(?:[:.]+[\w-]+)*)/)
+            .map((word) => (word === unitId ? unitName : word))
+            .join('')
+        : said,
+    text,
+  );
+}
+
 /**
  * `text` (a part name, a bare part id, or a sentence naming parts) with every
- * ammunition bin and structure location written in words.
+ * ammunition bin and structure location written in words. Older entries also
+ * count "1 units".
  */
 export function displayPartNames(text: string): string {
   return text
+    .replace(/(?<=^Daily maintenance for )1 units$/, '1 unit')
     .replace(/^replacement-trooper$/, 'Replacement Troopers')
     .replace(/^battle-armor(?:-pt)?$/, 'Battle Armor Points')
     .replace(/Ammo Rounds \(([^()]*)\)/g, (_, bin: string) => ammoBinName(bin))

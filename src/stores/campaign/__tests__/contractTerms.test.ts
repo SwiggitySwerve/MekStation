@@ -15,6 +15,7 @@ import {
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
 import {
+  askForException,
   contractFieldsFromTerms,
   describeTerm,
   haggle,
@@ -60,6 +61,7 @@ import {
 import { campaignDayStores } from '../campaignDayStores';
 import {
   agreeContractTerms,
+  askOfferException,
   haggleOverOffer,
 } from '../contractNegotiationActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
@@ -565,6 +567,44 @@ describe('non-negotiable terms', () => {
       ...OFFERED,
       command: result.offered.command,
     });
+  });
+
+  it.each([
+    [
+      'frees locked terms when the company wins',
+      [0.99, 0.99, 0, 0],
+      ['pay', 'salvage'],
+      [],
+    ],
+    [
+      'locks free terms when the employer wins',
+      [0, 0, 0.99, 0.99],
+      ['pay'],
+      undefined,
+    ],
+  ] as const)('an exception %s', (_what, rolls, locked, left) => {
+    market();
+    const [negotiator] = useCampaignRosterStore.getState().pilots;
+    const draws: number[] = [...rolls];
+    const terms: IContractTerms = { ...offer().terms!, locked };
+    const result = askForException(
+      terms,
+      'davion',
+      negotiator,
+      () => draws.shift() ?? 0,
+    );
+    expect(result.offered).toEqual(OFFERED);
+    expect(result.haggle!.kind).toBe('exception');
+    if (left) expect(result.locked).toEqual(left);
+    else expect(result.locked).toHaveLength(1 + result.haggle!.moved.length);
+  });
+
+  it('spends the one attempt on an exception, never on an open offer', () => {
+    market();
+    expect(askOfferException(CONTRACT).applied).toBe(false);
+    lockedOffer(['pay', 'support', 'transport', 'salvage', 'command']);
+    expect(askOfferException(CONTRACT)).toEqual({ applied: true });
+    expect(haggleOverOffer(CONTRACT).applied).toBe(false);
   });
 
   it('has nothing to haggle over when every term is locked', () => {

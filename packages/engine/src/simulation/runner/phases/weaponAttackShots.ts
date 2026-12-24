@@ -353,6 +353,7 @@ function resolveShotOnBoard(
           weaponName: baseWeapon.name,
           mode: selectedMode?.id as WeaponFireMode | undefined,
           attackRoll,
+          jam,
         },
         d6Roller,
       ),
