@@ -128,6 +128,7 @@
   "scripts/miniatures/__tests__/galleryBracedRack.test.ts": 1130,
   "scripts/miniatures/__tests__/galleryBuriedCollar.test.ts": 700,
   "scripts/miniatures/__tests__/galleryCatapultCarrier.test.ts": 910,
+  "scripts/miniatures/__tests__/galleryCatapultGuns.test.ts": 27900,
   "scripts/miniatures/__tests__/galleryCatapultH2.test.ts": 990,
   "scripts/miniatures/__tests__/galleryCatapultK2.test.ts": 1180,
   "scripts/miniatures/__tests__/galleryCatapultK3.test.ts": 1870,

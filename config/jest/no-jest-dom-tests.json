@@ -2852,6 +2852,7 @@
   "scripts/miniatures/__tests__/galleryCabLasers.test.ts",
   "scripts/miniatures/__tests__/galleryCarrierRacks.test.ts",
   "scripts/miniatures/__tests__/galleryCatapultCarrier.test.ts",
+  "scripts/miniatures/__tests__/galleryCatapultGuns.test.ts",
   "scripts/miniatures/__tests__/galleryCatapultH2.test.ts",
   "scripts/miniatures/__tests__/galleryCatapultK2.test.ts",
   "scripts/miniatures/__tests__/galleryCatapultK3.test.ts",
