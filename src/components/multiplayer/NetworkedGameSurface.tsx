@@ -731,7 +731,7 @@ export function NetworkedGameSurface({
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
                 {crewNotice}
-                {/* The board and Match details share a single description.
+                {/* The board and Match Details share a single description.
                     The live banner already announces stream interruptions. */}
                 {!gate.available && !spectator && (
                   <p
@@ -877,7 +877,7 @@ export function NetworkedGameSurface({
       </div>
       <aside
         data-testid="networked-surface-side"
-        aria-label="Match details"
+        aria-label="Match Details"
         className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
       >
         {review}

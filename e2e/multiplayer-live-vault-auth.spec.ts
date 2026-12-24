@@ -791,7 +791,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       await first.screenshot({ path: info.outputPath('hosted-movement.png') });
       const menu = battleMenu(first);
       const log = first.getByTestId('event-log-toggle');
-      await openBattleDetails(first, 'Match details');
+      await openBattleDetails(first, 'Match Details');
       await expect(first.getByTestId('lobby-match-header')).toBeVisible();
       await expect(
         first.getByTestId('networked-surface-side').getByTestId('eject-button'),
@@ -1015,7 +1015,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         path: info.outputPath('spectator-movement-320.png'),
       });
       const spectatorMenu = battleMenu(spectatorPage);
-      await openBattleDetails(spectatorPage, 'Match details');
+      await openBattleDetails(spectatorPage, 'Match Details');
       const exit = spectatorPage.getByRole('link', {
         name: 'Back to Multiplayer',
       });
@@ -1233,7 +1233,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         path: info.outputPath('spectator-results-320.png'),
       });
       await expectResultTitle(winner, 1);
-      await openBattleDetails(spectatorPage, 'Match details');
+      await openBattleDetails(spectatorPage, 'Match Details');
       await exit.click();
       await expect(spectatorPage).toHaveURL(/\/multiplayer$/);
       await expect(
@@ -1245,7 +1245,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       // A lethal volley ends the match immediately. Otherwise end it during
       // melee so both seats always exercise the final, read-only board.
       if (outcome === 'Melee') {
-        await openBattleDetails(guestPage, 'Match details');
+        await openBattleDetails(guestPage, 'Match Details');
         await guestPage.getByTestId('concede-button').click();
         await guestPage.getByTestId('concede-button-confirm').click();
       }
@@ -1260,7 +1260,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(battleAdvance(page)).toHaveCount(0);
         await expect(pass(page)).toHaveCount(0);
         await expect(page.getByTestId('compact-orders')).toHaveCount(0);
-        await openBattleDetails(page, 'Match details');
+        await openBattleDetails(page, 'Match Details');
         await expect(page.getByTestId('networked-surface-side')).toBeVisible();
         await expect(page.getByTestId('concede-button')).toHaveCount(0);
         await expect(page.getByTestId('eject-button')).toHaveCount(0);

@@ -276,7 +276,7 @@ function ProjectedBattle({
         watching,
         source,
         details,
-        detailsLabel: mode === 'hosted' ? 'Match details' : 'Campaign',
+        detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',
         notice,
         advance,
         missingProfile,

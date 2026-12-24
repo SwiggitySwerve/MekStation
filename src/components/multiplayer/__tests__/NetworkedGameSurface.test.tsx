@@ -629,7 +629,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
         ])
           expect(screen.queryByTestId(id)).toBeNull();
         fireEvent.click(screen.getByTestId('compact-menu'));
-        fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
         expect(screen.getByTestId('networked-surface-side')).toBeVisible();
         expect(screen.queryByTestId('concede-button')).toBeNull();
         expect(screen.queryByTestId('eject-button')).toBeNull();

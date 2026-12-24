@@ -126,7 +126,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     if (await goFirst.isVisible()) await goFirst.click();
     await expect(myMove).toBeVisible();
 
-    await openBattleDetails(guest, 'Match details');
+    await openBattleDetails(guest, 'Match Details');
     await expect(guest.getByTestId('concede-button')).toHaveCount(0);
     await host.getByTestId('concede-button').click();
     await host.getByTestId('concede-button-confirm').click();

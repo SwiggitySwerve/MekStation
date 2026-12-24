@@ -350,7 +350,7 @@ test.describe('tactical pre-serialization privacy', () => {
     );
     try {
       const reason = `Private correction ${crypto.randomUUID()}`;
-      await openBattleDetails(fixture.hostPage, 'Match details');
+      await openBattleDetails(fixture.hostPage, 'Match Details');
       await fixture.hostPage
         .getByTestId('networked-gm-private-reason')
         .fill(reason);
@@ -483,9 +483,9 @@ test.describe('tactical pre-serialization privacy', () => {
           { timeout: 15_000 },
         );
       }
-      // Open the guest's Match details so the absence below is a real
+      // Open the guest's Match Details so the absence below is a real
       // check of the panel the host's controls live in, not a closed menu.
-      await openBattleDetails(second.page, 'Match details');
+      await openBattleDetails(second.page, 'Match Details');
       await expect(
         second.page.getByTestId('networked-surface-side'),
       ).toBeVisible();
@@ -826,8 +826,8 @@ test.describe('tactical pre-serialization privacy', () => {
 // ---------------------------------------------------------------------------
 
 async function previewCorrection(fixture: IFixture) {
-  // Host GM controls live in the shared battle's Match details panel.
-  await openBattleDetails(fixture.hostPage, 'Match details');
+  // Host GM controls live in the shared battle's Match Details panel.
+  await openBattleDetails(fixture.hostPage, 'Match Details');
   const [response] = await Promise.all([
     fixture.hostPage.waitForResponse(
       (candidate) =>
