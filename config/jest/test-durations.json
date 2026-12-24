@@ -22,7 +22,6 @@
   "scripts/__tests__/jest-cached-tests.test.ts": 11120,
   "scripts/__tests__/jest-dom-skip.test.ts": 3600,
   "scripts/__tests__/jest-duration-sequencer.test.ts": 930,
-  "scripts/__tests__/lint-units.test.ts": 6650,
   "scripts/__tests__/machine-idle.test.ts": 7300,
   "scripts/__tests__/mm-data-browser-config.test.ts": 1430,
   "scripts/__tests__/mm-data-check-assets.test.ts": 1420,

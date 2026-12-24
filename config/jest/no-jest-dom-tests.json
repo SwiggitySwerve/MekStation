@@ -2701,7 +2701,6 @@
   "scripts/__tests__/jest-deferred-tests.test.ts",
   "scripts/__tests__/jest-duration-sequencer.test.ts",
   "scripts/__tests__/lazy-swc-transform.test.ts",
-  "scripts/__tests__/lint-units.test.ts",
   "scripts/__tests__/machine-idle.test.ts",
   "scripts/__tests__/megamek-bv-cache.test.ts",
   "scripts/__tests__/mm-data-browser-config.test.ts",

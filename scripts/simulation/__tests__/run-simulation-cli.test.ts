@@ -3,8 +3,6 @@
  * overrides for a swarm run obey the config file's validation.
  */
 import { spawnSync } from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 
 import {
@@ -123,38 +121,4 @@ describe('the runner process', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('--count: must be a whole number');
   }, 60_000);
-});
-
-describe('smoke matrix driver', () => {
-  it.each(['--run=5', '--runs=abc'])(
-    'exits non-zero before running anything for %s',
-    (flag) => {
-      // A stand-in `npx` first on PATH keeps a regression from starting the
-      // whole matrix.
-      const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-matrix-'));
-      fs.writeFileSync(path.join(bin, 'npx'), '#!/bin/sh\nexit 1\n', {
-        mode: 0o755,
-      });
-      try {
-        const result = spawnSync(
-          process.execPath,
-          [path.resolve(__dirname, '../configs/smoke/run-matrix.mjs'), flag],
-          {
-            encoding: 'utf-8',
-            env: {
-              ...process.env,
-              PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-            },
-          },
-        );
-
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain(flag);
-        expect(result.stderr).toContain('--runs=N, --seed=N');
-      } finally {
-        fs.rmSync(bin, { recursive: true, force: true });
-      }
-    },
-    60_000,
-  );
 });

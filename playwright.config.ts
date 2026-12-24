@@ -173,7 +173,7 @@ export default defineConfig({
        touch-interaction describes opt in explicitly (`mobile-navigation.spec.ts`
        "Touch Interactions", `tactical-map-visual-smoke.spec.ts`'s isometric
        touch describe); their own `test.use({...})` blocks are untouched, so
-       the tag is pure selection, not behavior. Anchors, deep-play/walkthrough,
+       the tag is pure selection, not behavior. Anchors, walkthrough,
        sweep, and pack parity specs must NEVER carry this tag (spec'd) — a
        tag-scoped project must not re-introduce double-scheduling of
        chromium-contract specs. Viewport width below desktop is now a
