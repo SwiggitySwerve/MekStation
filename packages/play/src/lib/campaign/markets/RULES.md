@@ -10,7 +10,8 @@ offer identity. The shared store create action initializes enabled local and
 host markets before publishing state or saving. The initializer and daily
 processor use the same campaign-seeded personnel stream. IDs derive from
 campaign identity, resolved seed, UTC date and ordinal without extra attribute
-rolls. Stored identities and explicit empty pools are never regenerated.
+rolls. VTOL pilots are rolled from a stream of their own, as often beside
+ground crews as MekHQ's tables have them, so the other offers do not move. Stored identities and explicit empty pools are never regenerated.
 Disabled markets retain their absence so enabling a local market later can
 still initialize it on first open.
 

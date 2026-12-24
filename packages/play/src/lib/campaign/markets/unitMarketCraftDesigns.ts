@@ -39,7 +39,7 @@ const fighter = (
 ): IUnitMarketDesign =>
   craft('fighter', id, chassis, model, year, baseCost, clan);
 
-/** Wheeled, tracked and hover only: the market hires no other crew for them. */
+/** Wheeled, tracked and hover civilian vehicles. */
 const civilian = (
   id: string,
   chassis: string,
