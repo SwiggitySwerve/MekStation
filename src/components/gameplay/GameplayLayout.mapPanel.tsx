@@ -379,6 +379,7 @@ export function GameplayMapPanel({
           friendlySide={playerSide}
           spectator={watching}
           highlightPath={highlightPath}
+          movementTraces={traces}
           hoverMpCost={hoverMpCost}
           hoverUnreachable={hoverUnreachable}
           mpLegend={composerMapLegendState(mpLegend, composerActive)}

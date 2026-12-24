@@ -17,6 +17,9 @@ import {
   type IMovementTrace,
   type MovementTraceGait,
   ARROW_OUTLINE_WIDTH,
+  BACKWARD_MARK_RADIUS,
+  backwardMarks,
+  distinctPoints,
   movementArrowScale,
   chevronOffsets,
   movementTraceGait,
@@ -46,20 +49,9 @@ const FLOW: Readonly<
   undecided: { dash: [6, 10], seconds: 1.6 },
 };
 
-function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
-  return points.filter(
-    (p, i) =>
-      !i || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) >= 0.01,
-  );
-}
-
 /** Sideways reach of the lock badge from the first leg's midpoint: past the
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
-
-/** Sideways reach of the backwards mark from its leg's midpoint, clear of the
- * bases on both hexes and of the prices at hex centres. */
-const BACKWARD_OFFSET = HEX_SIZE * 0.76;
 
 /** The dash of a leg walked backwards, in world units at 1:1. */
 const BACKWARD_DASH = [5, 4] as const;
@@ -274,37 +266,24 @@ function GroundArrow({
             ))}
           </g>
         ))}
-      {legs.map(({ a }, i) => {
-        // A draft walked backwards throughout says so in its price.
-        if (!backward.has(i + 1) || (pending && backward.size === legs.length))
-          return null;
-        // From hex to hex, as the last leg is drawn short of its marker, and
-        // on the side away from the padlock.
-        const to = points[i + 1];
-        const off = BACKWARD_OFFSET / Math.hypot(to.x - a.x, to.y - a.y);
-        const at = {
-          x: (a.x + to.x) / 2 - off * (to.y - a.y),
-          y: (a.y + to.y) / 2 + off * (to.x - a.x),
-        };
-        return (
-          <g
-            key={i}
-            data-backward-mark=""
-            transform={
-              'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
-            }
-          >
-            <circle r={12} fill={OUTLINE} />
-            <AppIcon
-              name="backwards"
-              size="inline"
-              x={-8}
-              y={-8}
-              style={{ color: colour }}
-            />
-          </g>
-        );
-      })}
+      {backwardMarks(trace, points).map((at, i) => (
+        <g
+          key={i}
+          data-backward-mark=""
+          transform={
+            'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
+          }
+        >
+          <circle r={BACKWARD_MARK_RADIUS} fill={OUTLINE} />
+          <AppIcon
+            name="backwards"
+            size="inline"
+            x={-8}
+            y={-8}
+            style={{ color: colour }}
+          />
+        </g>
+      ))}
       {flowing && (
         <polyline
           data-flow=""
