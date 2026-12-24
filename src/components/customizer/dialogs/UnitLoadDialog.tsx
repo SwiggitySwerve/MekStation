@@ -14,6 +14,7 @@ import React, {
   useRef,
 } from 'react';
 
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { IUnitIndexEntry } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -26,7 +27,6 @@ import { unitTechLabel, type UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import { customizerStyles as cs } from '../styles';
 import { DialogCloseButton } from './dialogPresentation';
-import { ModalOverlay } from './ModalOverlay';
 import {
   isSameLibraryUnit,
   UnitSearchFilters,

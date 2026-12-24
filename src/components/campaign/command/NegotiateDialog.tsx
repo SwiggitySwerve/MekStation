@@ -8,7 +8,7 @@ import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActi
 import type { IContract } from '@/types/campaign/Mission';
 
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import {
   contractFieldsFromTerms,
   describeTerm,
@@ -94,7 +94,7 @@ export function NegotiateDialog({
   };
 
   return (
-    <DialogTemplate
+    <Dialog
       isOpen
       onClose={onClose}
       title="Negotiate Terms"
@@ -200,6 +200,6 @@ export function NegotiateDialog({
               `${negotiator?.pilotName} gets one try. It can improve the offer or make it worse, and it is saved at once.`)}
         </p>
       </div>
-    </DialogTemplate>
+    </Dialog>
   );
 }

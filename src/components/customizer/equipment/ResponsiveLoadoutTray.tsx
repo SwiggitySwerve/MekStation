@@ -17,11 +17,11 @@
 
 import React, { useId } from 'react';
 
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { MechLocation } from '@/types/construction';
 
 import type { MobileLoadoutStats } from '../mobile';
 
-import { ModalOverlay } from '../dialogs/ModalOverlay';
 import { BottomSheetTray } from './BottomSheetTray';
 import {
   GlobalLoadoutTray,

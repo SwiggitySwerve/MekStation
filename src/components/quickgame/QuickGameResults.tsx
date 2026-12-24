@@ -5,10 +5,9 @@
  */
 
 import { useRouter } from 'next/router';
-import { useState, useRef, useCallback, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 
-import { Button, Card } from '@/components/ui';
-import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
+import { Button, Card, Tabs } from '@/components/ui';
 import { useKeyMoments } from '@/hooks/useKeyMoments';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -21,9 +20,8 @@ import {
   NoGameResultsCard,
   PersistStatusFooter,
   ResultsActions,
-  ResultsTabList,
 } from './QuickGameResultsLayout';
-import { ResultsTabPanels } from './QuickGameResultsPanels';
+import { RESULTS_TABS_ID, ResultsTabPanels } from './QuickGameResultsPanels';
 import { ResultBanner } from './QuickGameResultsSections';
 import { useQuickGameReplayPersist } from './useQuickGameReplayPersist';
 import { useQuickGameSession } from './useQuickGameSession';
@@ -39,18 +37,7 @@ export function QuickGameResults(): React.ReactElement {
     liveSession,
   );
   const [activeTab, setActiveTab] = useState<ResultsTab>('summary');
-  const tabListRef = useRef<HTMLDivElement>(null);
   const persistStatus = useQuickGameReplayPersist(game);
-
-  const handleTabChange = useCallback((tabId: string) => {
-    setActiveTab(tabId as ResultsTab);
-  }, []);
-
-  const handleKeyDown = useTabKeyboardNavigation(
-    RESULTS_TABS,
-    activeTab,
-    handleTabChange,
-  );
 
   const viewModel = useMemo(
     () => deriveQuickGameResults(session, game),
@@ -92,11 +79,12 @@ export function QuickGameResults(): React.ReactElement {
       </div>
 
       <Card className="mb-6">
-        <ResultsTabList
-          activeTab={activeTab}
-          tabListRef={tabListRef}
-          onKeyDown={handleKeyDown}
-          onTabChange={setActiveTab}
+        <Tabs
+          idBase={RESULTS_TABS_ID}
+          label="Battle results tabs"
+          tabs={RESULTS_TABS}
+          active={activeTab}
+          onChange={setActiveTab}
         />
         <ResultsTabPanels
           activeTab={activeTab}

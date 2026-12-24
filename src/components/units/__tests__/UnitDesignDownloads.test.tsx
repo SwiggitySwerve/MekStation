@@ -74,7 +74,7 @@ it('downloads a file that read back unchanged, without calling it lossless', asy
   );
   const checks = screen.getByText('Read-back checks');
   expect(checks.tagName).toBe('SUMMARY');
-  expect(checks).toHaveClass('min-h-[44px]');
+  expect(checks).toHaveClass('pointer-coarse:min-h-11');
   const details = checks.closest('details')!;
   expect(details).toHaveTextContent(checked[0]);
   expect(details).toHaveTextContent(

@@ -20,7 +20,7 @@ import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillU
 
 import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, TabPanel, Tabs } from '@/components/ui';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
@@ -33,6 +33,16 @@ import { ServicePanel } from './ServicePanel';
 // =============================================================================
 
 type Tab = 'progression' | 'abilities' | 'assignment' | 'service';
+
+const TABS: readonly { id: Tab; label: string }[] = [
+  { id: 'progression', label: 'Progression' },
+  { id: 'abilities', label: 'Abilities' },
+  { id: 'assignment', label: 'Assignment' },
+  { id: 'service', label: 'Service' },
+];
+
+/** Joins the tabs to the panel below them. */
+const TABS_ID = 'personnel-side-panel';
 
 interface PersonnelSidePanelProps {
   /** Vault pilot id (from ICampaignRosterEntry.pilotId) */
@@ -126,74 +136,27 @@ export function PersonnelSidePanel({
         </Button>
       </div>
 
-      {/* Tab strip */}
-      <div
-        className="border-border-theme-subtle flex flex-wrap gap-1 border-b"
-        role="tablist"
-      >
-        <TabButton
-          label="Progression"
-          isActive={activeTab === 'progression'}
-          onClick={() => setActiveTab('progression')}
-        />
-        <TabButton
-          label="Abilities"
-          isActive={activeTab === 'abilities'}
-          onClick={() => setActiveTab('abilities')}
-        />
-        <TabButton
-          label="Assignment"
-          isActive={activeTab === 'assignment'}
-          onClick={() => setActiveTab('assignment')}
-        />
-        <TabButton
-          label="Service"
-          isActive={activeTab === 'service'}
-          onClick={() => setActiveTab('service')}
-        />
-      </div>
+      <Tabs
+        idBase={TABS_ID}
+        label="Pilot details"
+        tabs={TABS}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* Tab body */}
-      <div data-testid={`personnel-side-panel-tab-${activeTab}`}>
+      <TabPanel
+        idBase={TABS_ID}
+        active={activeTab}
+        data-testid={`personnel-side-panel-tab-${activeTab}`}
+      >
         {activeTab === 'progression' && renderProgression()}
         {activeTab === 'abilities' && renderAbilities()}
         {activeTab === 'assignment' && (
           <CrewAssignmentPanel pilotId={pilotId} />
         )}
         {activeTab === 'service' && <ServicePanel pilotId={pilotId} />}
-      </div>
+      </TabPanel>
     </Card>
-  );
-}
-
-// =============================================================================
-// Tab button helper
-// =============================================================================
-
-interface TabButtonProps {
-  label: string;
-  isActive: boolean;
-  onClick: () => void;
-}
-
-function TabButton({
-  label,
-  isActive,
-  onClick,
-}: TabButtonProps): React.ReactElement {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      onClick={onClick}
-      className={`rounded-t-md px-4 py-2 text-sm font-medium transition-colors ${
-        isActive
-          ? 'bg-surface-raised text-text-theme-primary border-accent border-b-2'
-          : 'text-text-theme-secondary hover:text-text-theme-primary'
-      }`}
-    >
-      {label}
-    </button>
   );
 }

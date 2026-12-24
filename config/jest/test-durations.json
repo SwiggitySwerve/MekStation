@@ -417,7 +417,7 @@
   "src/components/customizer/critical-slots/__tests__/LocationGrid.test.tsx": 1800,
   "packages/engine/src/utils/construction/slotOperations/__tests__/LocationRestrictions.test.ts": 890,
   "src/components/customizer/critical-slots/__tests__/SlotRow.test.tsx": 560,
-  "src/components/customizer/dialogs/__tests__/ModalOverlay.test.tsx": 1050,
+  "src/components/ui/__tests__/ModalOverlay.test.tsx": 1050,
   "src/components/customizer/dialogs/__tests__/ResetConfirmationDialog.test.tsx": 1080,
   "src/components/customizer/dialogs/__tests__/SaveUnitDialog.deferredSave.test.tsx": 2910,
   "src/components/customizer/dialogs/__tests__/SaveUnitDialog.test.tsx": 2380,

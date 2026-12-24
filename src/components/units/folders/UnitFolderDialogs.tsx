@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
 import { Button, Input, Select } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 
 /**
  * The frame the folder dialogs share: it submits, keeps the dialog open while
@@ -39,7 +39,7 @@ function FolderDialog({
   }
 
   return (
-    <DialogTemplate
+    <Dialog
       isOpen
       onClose={onClose}
       title={title}
@@ -68,7 +68,7 @@ function FolderDialog({
           </p>
         )}
       </form>
-    </DialogTemplate>
+    </Dialog>
   );
 }
 

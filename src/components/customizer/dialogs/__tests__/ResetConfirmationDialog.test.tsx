@@ -5,7 +5,7 @@ import React from 'react';
 import { ResetConfirmationDialog } from '@/components/customizer/dialogs/ResetConfirmationDialog';
 
 // Mock ModalOverlay
-jest.mock('@/components/customizer/dialogs/ModalOverlay', () => ({
+jest.mock('@/components/ui/ModalOverlay', () => ({
   ModalOverlay: ({
     children,
     isOpen,

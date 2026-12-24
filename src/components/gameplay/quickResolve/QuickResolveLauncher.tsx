@@ -17,7 +17,7 @@ import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
 import { buildEncounterQuickSimHref } from '@/lib/encounters/encounterRouteIdentity';
 
@@ -82,7 +82,7 @@ export function QuickResolveLauncher({
     totalRuns > 0 ? Math.round((runsCompleted / totalRuns) * 100) : 0;
 
   return (
-    <DialogTemplate
+    <Dialog
       isOpen
       onClose={onClose}
       title="Quick Resolve"
@@ -191,6 +191,6 @@ export function QuickResolveLauncher({
           </div>
         )}
       </div>
-    </DialogTemplate>
+    </Dialog>
   );
 }

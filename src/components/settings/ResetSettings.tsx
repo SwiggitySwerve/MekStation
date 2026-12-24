@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
@@ -75,24 +74,16 @@ export function ResetSettings({
           Reset
         </button>
       </div>
-      <DialogTemplate
+      <ConfirmDialog
         topLayer
         isOpen={isConfirming && isExpanded}
-        onClose={dismiss}
-        title="Reset all settings?"
-        footer={
-          <>
-            <Button variant="secondary" onClick={dismiss}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleReset}>
-              Reset settings
-            </Button>
-          </>
-        }
+        title="Reset All Settings?"
+        confirmLabel="Reset Settings"
+        onCancel={dismiss}
+        onConfirm={handleReset}
       >
         Restore all settings to their default values? This cannot be undone.
-      </DialogTemplate>
+      </ConfirmDialog>
     </SettingsSection>
   );
 }

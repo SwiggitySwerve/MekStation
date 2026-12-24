@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 describe('ModalOverlay native ownership', () => {
   const originalShow = Object.getOwnPropertyDescriptor(

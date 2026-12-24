@@ -19,11 +19,9 @@ import React from 'react';
 import type { ISalvageBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, EmptyState } from '@/components/ui';
 import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySelectors';
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
-
-import { BayEmpty } from './BayStates';
 
 // =============================================================================
 // Formatting
@@ -138,9 +136,10 @@ export function SalvageAcceptancePanel({
 }: SalvageAcceptancePanelProps): React.ReactElement {
   if (salvageBay.length === 0) {
     return (
-      <BayEmpty
+      <EmptyState
         title="No salvage to review"
         message="Salvage candidates appear here after a contract battle is resolved."
+        data-testid="bay-empty"
       />
     );
   }

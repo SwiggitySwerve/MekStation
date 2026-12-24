@@ -8,9 +8,9 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import { customizerStyles as cs } from '../styles';
-import { ModalOverlay } from './ModalOverlay';
 
 interface UnsavedChangesDialogProps {
   /** Whether dialog is open */

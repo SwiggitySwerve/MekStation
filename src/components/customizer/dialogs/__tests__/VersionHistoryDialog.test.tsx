@@ -12,7 +12,7 @@ import { useVersionHistoryDialog } from '@/components/customizer/dialogs/useVers
 import { VersionHistoryDialog } from '@/components/customizer/dialogs/VersionHistoryDialog';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 
-jest.mock('@/components/customizer/dialogs/ModalOverlay', () => ({
+jest.mock('@/components/ui/ModalOverlay', () => ({
   ModalOverlay: ({
     children,
     isOpen,

@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { ForceBuilder, PilotSelector, UnitSelector } from '@/components/force';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout, PageError } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { unitSearchService } from '@/services/units/UnitSearchService';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -22,7 +23,7 @@ import {
   refreshForceDetail,
   saveForceDetails,
 } from './ForceDetailPage.helpers';
-import { DeleteConfirmModal, EditNameModal } from './ForceDetailPage.modals';
+import { EditNameModal } from './ForceDetailPage.modals';
 import {
   ForceErrorBanner,
   ForceHeaderActions,
@@ -356,13 +357,18 @@ export default function ForceDetailPage(): React.ReactElement {
 
       <ForcePilotsLinkBar activePilotCount={getActivePilotCount(pilots)} />
 
-      <DeleteConfirmModal
-        forceName={force.name}
+      <ConfirmDialog
         isOpen={isDeleteModalOpen}
-        isDeleting={isDeleting}
+        title="Delete Force?"
+        confirmLabel="Delete Force"
+        busy={isDeleting}
         onConfirm={handleDelete}
         onCancel={() => setIsDeleteModalOpen(false)}
-      />
+      >
+        Are you sure you want to permanently delete{' '}
+        <span className="text-accent font-semibold">{force.name}</span>? This
+        action cannot be undone.
+      </ConfirmDialog>
 
       <EditNameModal
         currentName={force.name}

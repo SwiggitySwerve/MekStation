@@ -8,6 +8,7 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogRow, LogSign } from '@/components/ui/Log';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 
@@ -19,7 +20,6 @@ import {
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { DialogCloseButton } from './dialogPresentation';
-import { ModalOverlay } from './ModalOverlay';
 import { useVersionHistoryDialog } from './useVersionHistoryDialog';
 
 export interface VersionHistoryDialogProps {

@@ -8,7 +8,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
 import { Button } from '@/components/ui';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import { Dialog } from '@/components/ui/Dialog';
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
 import { MAJOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from '@/lib/campaign/events/prisoner/minorEventDefinitions';
@@ -119,7 +119,7 @@ export function PrisonerMatter({
           </li>
         ))}
       </ul>
-      <DialogTemplate
+      <Dialog
         isOpen={executing !== null}
         onClose={() => setExecuting(null)}
         title="Execute Prisoners"
@@ -141,7 +141,7 @@ export function PrisonerMatter({
         <p className="text-text-theme-secondary text-sm">
           {executing?.terms} This cannot be undone.
         </p>
-      </DialogTemplate>
+      </Dialog>
     </div>
   );
 }

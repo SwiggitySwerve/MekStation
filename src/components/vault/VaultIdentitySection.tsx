@@ -7,7 +7,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 
-import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
+import { Notice } from '@/components/ui';
 import {
   useIdentitySelector,
   selectFriendCode,
@@ -85,7 +85,7 @@ function CreateIdentityForm({
         </p>
       </div>
 
-      <InlineErrorMessage message={displayError} variant="identity" />
+      <Notice>{displayError}</Notice>
 
       <div>
         <label className="text-text-theme-primary mb-1 block text-sm font-medium">
@@ -195,7 +195,7 @@ function UnlockIdentityForm({
         </p>
       </div>
 
-      <InlineErrorMessage message={error} variant="identity" />
+      <Notice>{error}</Notice>
 
       <div>
         <label className="text-text-theme-primary mb-1 block text-sm font-medium">

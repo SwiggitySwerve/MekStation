@@ -13,9 +13,9 @@ import {
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { DeleteCampaignDialog } from '@/components/campaign/DeleteCampaignDialog';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, PageLayout } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
@@ -540,12 +540,16 @@ export default function CampaignDashboardPage(): React.ReactElement {
           Delete Campaign
         </Button>
       </div>
-      <DeleteCampaignDialog
-        open={showDeleteConfirm}
-        campaignName={campaign.name}
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        title="Delete Campaign?"
+        confirmLabel="Delete Campaign"
         onCancel={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteCampaign}
-      />
+      >
+        This will permanently delete &quot;{campaign.name}&quot; and all its
+        progress. This action cannot be undone.
+      </ConfirmDialog>
       <CampaignAvailabilityFooter
         campaignId={campaign.id}
         coopSession={campaign.coopSession}

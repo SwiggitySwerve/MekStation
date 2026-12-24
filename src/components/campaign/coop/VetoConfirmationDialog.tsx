@@ -5,8 +5,8 @@
  * rejects another player's proposal, and unlike Preview / Manual / GM Fix
  * it is genuinely wired to a transport. So it asks first.
  *
- * WHY NOT `DialogTemplate`. The shipped modal stack (ModalOverlay ->
- * DialogTemplate) supplies the overlay, the Escape handler and a focus
+ * WHY NOT `Dialog`. The shipped modal stack (ModalOverlay ->
+ * Dialog) supplies the overlay, the Escape handler and a focus
  * trap, and it would have been the obvious base. Two things stopped it.
  * It puts `aria-labelledby` on the CONTENT div rather than on the element
  * carrying `role="dialog"`, so the dialog has no accessible name - a

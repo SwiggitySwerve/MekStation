@@ -11,7 +11,6 @@ import {
   StatList,
   StatCard,
   StatGrid,
-  SimpleStatCard,
 } from '@/components/ui/StatDisplay';
 
 describe('StatDisplay Components', () => {
@@ -123,96 +122,13 @@ describe('StatDisplay Components', () => {
   });
 
   describe('StatCard', () => {
-    it('should render title', () => {
+    it('shows the number with its name and icon', () => {
       render(
-        <StatCard title="Combat Stats">
-          <div>Content</div>
-        </StatCard>,
+        <StatCard label="Units" value={12} icon={<i data-testid="i" />} />,
       );
-      expect(screen.getByText('Combat Stats')).toBeInTheDocument();
-    });
-
-    it('should render children', () => {
-      render(
-        <StatCard title="Stats">
-          <div data-testid="content">Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByTestId('content')).toBeInTheDocument();
-    });
-
-    it('should render icon', () => {
-      render(
-        <StatCard title="Stats" icon={<span data-testid="icon">🎯</span>}>
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByTestId('icon')).toBeInTheDocument();
-    });
-
-    it('should apply amber variant by default', () => {
-      render(
-        <StatCard title="Amber">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByText('Amber')).toHaveClass('text-amber-400');
-    });
-
-    it('should apply cyan variant', () => {
-      render(
-        <StatCard title="Cyan" variant="cyan">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByText('Cyan')).toHaveClass('text-cyan-400');
-    });
-
-    it('should apply emerald variant', () => {
-      render(
-        <StatCard title="Emerald" variant="emerald">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByText('Emerald')).toHaveClass('text-emerald-400');
-    });
-
-    it('should apply violet variant', () => {
-      render(
-        <StatCard title="Violet" variant="violet">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByText('Violet')).toHaveClass('text-violet-400');
-    });
-
-    it('should apply rose variant', () => {
-      render(
-        <StatCard title="Rose" variant="rose">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(screen.getByText('Rose')).toHaveClass('text-rose-400');
-    });
-
-    it('should apply custom className', () => {
-      const { container } = render(
-        <StatCard title="Card" className="custom-card">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(container.firstChild).toHaveClass('custom-card');
-    });
-
-    it('should have card styling', () => {
-      const { container } = render(
-        <StatCard title="Card">
-          <div>Content</div>
-        </StatCard>,
-      );
-      expect(container.firstChild).toHaveClass('bg-surface-base/30');
-      expect(container.firstChild).toHaveClass('border');
-      expect(container.firstChild).toHaveClass('rounded-xl');
+      expect(screen.getByText('Units')).toBeInTheDocument();
+      expect(screen.getByText('12')).toBeInTheDocument();
+      expect(screen.getByTestId('i')).toBeInTheDocument();
     });
   });
 
@@ -272,70 +188,6 @@ describe('StatDisplay Components', () => {
         </StatGrid>,
       );
       expect(container.firstChild).toHaveClass('custom-grid');
-    });
-  });
-
-  describe('SimpleStatCard', () => {
-    it('should render value and label', () => {
-      render(<SimpleStatCard value="150" label="Units" />);
-      expect(screen.getByText('150')).toBeInTheDocument();
-      expect(screen.getByText('Units')).toBeInTheDocument();
-    });
-
-    it('should apply amber color by default', () => {
-      render(<SimpleStatCard value="150" label="Units" />);
-      expect(screen.getByText('150')).toHaveClass('text-accent');
-    });
-
-    it('should apply cyan color', () => {
-      render(<SimpleStatCard value="150" label="Units" valueColor="cyan" />);
-      expect(screen.getByText('150')).toHaveClass('text-cyan-400');
-    });
-
-    it('should apply emerald color', () => {
-      render(<SimpleStatCard value="150" label="Units" valueColor="emerald" />);
-      expect(screen.getByText('150')).toHaveClass('text-emerald-400');
-    });
-
-    it('should apply violet color', () => {
-      render(<SimpleStatCard value="150" label="Units" valueColor="violet" />);
-      expect(screen.getByText('150')).toHaveClass('text-violet-400');
-    });
-
-    it('should show loading skeleton when loading', () => {
-      const { container } = render(
-        <SimpleStatCard value="150" label="Units" loading />,
-      );
-      expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
-    });
-
-    it('should not show value when loading', () => {
-      render(<SimpleStatCard value="150" label="Units" loading />);
-      expect(screen.queryByText('150')).not.toBeInTheDocument();
-    });
-
-    it('should show label when loading', () => {
-      render(<SimpleStatCard value="150" label="Units" loading />);
-      expect(screen.getByText('Units')).toBeInTheDocument();
-    });
-
-    it('should render React node as value', () => {
-      render(
-        <SimpleStatCard
-          value={<span data-testid="custom-value">Custom</span>}
-          label="Label"
-        />,
-      );
-      expect(screen.getByTestId('custom-value')).toBeInTheDocument();
-    });
-
-    it('should have card styling', () => {
-      const { container } = render(
-        <SimpleStatCard value="150" label="Units" />,
-      );
-      expect(container.firstChild).toHaveClass('bg-surface-base/50');
-      expect(container.firstChild).toHaveClass('rounded-xl');
-      expect(container.firstChild).toHaveClass('text-center');
     });
   });
 });

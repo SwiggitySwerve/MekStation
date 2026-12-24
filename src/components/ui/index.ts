@@ -1,38 +1,29 @@
-/**
- * UI Components Index
- * Centralized exports for all reusable UI components.
- */
-
-// Badge
+/** The shared parts of the UI. UI.RULES.md says which one does which job. */
+export { AppIcon } from './AppIcon';
 export { Badge, TechBaseBadge, WeightClassBadge } from './Badge';
-export type {} from './Badge';
-
-// Breadcrumb
 export { Breadcrumb } from './Breadcrumb';
 export type { BreadcrumbItem, BreadcrumbProps } from './Breadcrumb';
-
-// Button
 export { Button, PaginationButtons } from './Button';
-
-// Card
 export { Card, CardSection } from './Card';
 export type { CardAccentColor } from './Card';
-
-// Input
-export { Input, Select, SearchInput, Textarea } from './Input';
-
-// PageLayout
-export { PageLayout, PageLoading, PageError, EmptyState } from './PageLayout';
-
-// StatDisplay
-export {
-  StatRow,
-  StatList,
-  StatCard,
-  StatGrid,
-  SimpleStatCard,
-} from './StatDisplay';
-
-// ViewModeToggle
+export { Checkbox } from './Checkbox';
+export { ConfirmDialog } from './ConfirmDialog';
+export { DataTable } from './DataTable';
+export type { DataColumn, TableSort } from './DataTable';
+export { Dialog } from './Dialog';
+export { Disclosure } from './Disclosure';
+export { EmptyState } from './EmptyState';
+export { IconButton } from './IconButton';
+export { Input, Select, Textarea } from './Input';
+export { LoadingCards, LoadingState } from './LoadingState';
+export { Notice } from './Notice';
+export type { NoticeTone } from './Notice';
+export { PageError, PageLayout } from './PageLayout';
+export { SearchField } from './SearchField';
+export { StatCard, StatGrid, StatList, StatRow } from './StatDisplay';
+export { StepIndicator } from './StepIndicator';
+export { Switch } from './Switch';
+export { TabPanel, Tabs } from './Tabs';
+export type { TabItem } from './Tabs';
 export { ViewModeToggle } from './ViewModeToggle';
 export type { ViewMode } from './ViewModeToggle';

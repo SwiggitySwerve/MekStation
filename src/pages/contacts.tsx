@@ -10,7 +10,7 @@ import {
   type EditingContact,
 } from '@/components/contacts/ContactFormModal';
 import { ContactList } from '@/components/contacts/ContactList';
-import { PageLayout, PageLoading, PageError, Button } from '@/components/ui';
+import { PageLayout, LoadingState, PageError, Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   createContact,
@@ -127,7 +127,7 @@ export default function ContactsPage(): React.ReactElement {
     }
   };
 
-  if (loading) return <PageLoading message="Loading contacts..." />;
+  if (loading) return <LoadingState fullPage message="Loading contacts..." />;
   if (error) {
     return (
       <PageError

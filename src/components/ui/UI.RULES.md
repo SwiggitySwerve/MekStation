@@ -1,0 +1,42 @@
+# Shared parts of the UI
+
+One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`.
+
+| Job                                              | Part                                         | Example                                                                                 |
+| ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Icon                                             | `AppIcon` ([rules](AppIcon.RULES.md))        | `<AppIcon name="trash" />`                                                              |
+| Button with words                                | `Button`                                     | `<Button variant="primary" isLoading={saving}>Save</Button>`                            |
+| Button that is only an icon                      | `IconButton`                                 | `<IconButton icon="edit" label="Edit Name" onClick={edit} />`                           |
+| Dialog                                           | `Dialog`                                     | `<Dialog isOpen={open} onClose={close} title="Save Unit" footer={buttons}>`             |
+| Question before a loss                           | `ConfirmDialog`                              | `<ConfirmDialog isOpen={asking} title="Delete Pilot?" confirmLabel="Delete Pilot" ...>` |
+| Text, number                                     | `Input`, `Textarea`                          | `<Input label="Name" error={problem} />`                                                |
+| One of a list                                    | `Select`                                     | `<Select label="Era" options={eras} />`                                                 |
+| Search box                                       | `SearchField`                                | `<SearchField label="Search units" value={text} onChange={setText} />`                  |
+| Yes or no in a form or list                      | `Checkbox`                                   | `<Checkbox label="Fog of War" checked={fog} onChange={setFog} />`                       |
+| Setting that works at once                       | `Switch`                                     | `<Switch label="Compact Mode" checked={on} onChange={setOn} />`                         |
+| Views of one thing                               | `Tabs`, `TabPanel`                           | `<Tabs idBase="pilot" label="Pilot" tabs={tabs} active={tab} onChange={setTab} />`      |
+| List, table or grid                              | `ViewModeToggle`                             | `<ViewModeToggle mode={mode} onChange={setMode} />`                                     |
+| Rows and columns                                 | `DataTable`                                  | `<DataTable label="Units" columns={columns} rows={units} rowKey={(u) => u.id} />`       |
+| Nothing here yet                                 | `EmptyState`                                 | `<EmptyState title="No Pilots" action={<Button>Add Pilot</Button>} />`                  |
+| Still loading                                    | `LoadingState`, `LoadingCards`               | `<LoadingState message="Loading units..." />`                                           |
+| Error, warning, information, success in the page | `Notice`                                     | `<Notice tone="warning" title="Over Weight">Remove 2 tons.</Notice>`                    |
+| Page that cannot be shown                        | `PageError`                                  | `<PageError message="Unit not found" backLink="/units" />`                              |
+| State, category or tech base of a thing          | `Badge`, `TechBaseBadge`, `WeightClassBadge` | `<Badge variant="red" size="sm">Destroyed</Badge>`                                      |
+| One number with its name                         | `StatCard`                                   | `<StatCard label="Units" value={12} />`                                                 |
+| Several named values                             | `StatList`, `StatRow`                        | `<StatRow label="Walk" value={4} />`                                                    |
+| Titled box                                       | `CardSection` in a `Card`                    | `<CardSection asCard title="Movement">`                                                 |
+| Steps of a wizard                                | `StepIndicator`                              | `<StepIndicator steps={['Type', 'Review']} current={0} />`                              |
+| Line that opens                                  | `Disclosure`                                 | `<Disclosure title="Raw Data">`                                                         |
+
+`ModalOverlay` is the frame under `Dialog`: focus trap, Escape, focus return. Use it directly only for a dialog with its own layout, such as a full-screen editor.
+
+## Rules
+
+- Same meaning, same icon, same word, same colour everywhere. A state that several screens show has one component that maps it to a `Badge` (`PilotStatusBadge`).
+- An error is a `Notice`, never an `EmptyState`: "nothing found" and "could not load" are different. A field's own error goes into its `error`.
+- `ConfirmDialog` only for what cannot be undone. The button says what it does, never "OK".
+- Compact: 13 px rows of about 28 px with a mouse, at least 36 px for touch (`pointer-coarse:`).
+- Labels in Title Case, sentences in sentence case. Strong colours stay; colour is never the only sign.
+- Every control has a name and a visible focus ring, and works with the keyboard.
+- A part that needs more than two or three options to serve everyone is two parts.
+- The global `button` rule in `globals.css` stands outside the CSS layers, so it beats Tailwind's padding, radius and text size on a `<button>`. A part that needs others writes them with `!`.

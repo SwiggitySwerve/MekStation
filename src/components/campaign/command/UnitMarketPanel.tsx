@@ -9,7 +9,7 @@ import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Button } from '@/components/ui';
+import { Button, EmptyState } from '@/components/ui';
 import { unitOfferPrice } from '@/lib/campaign/markets/unitMarket';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
@@ -17,8 +17,6 @@ import {
   getQualityDisplayName,
   type PartQuality,
 } from '@/types/campaign/quality/PartQuality';
-
-import { CommandEmpty } from './CommandStates';
 
 const SELLER: Readonly<Record<UnitMarketType, string>> = {
   [UnitMarketType.OPEN]: 'Open Market',
@@ -85,13 +83,14 @@ export function UnitMarketPanel({
           For Sale
         </h2>
         {offers.length === 0 ? (
-          <CommandEmpty
+          <EmptyState
             title="Nothing For Sale"
             message={
               marketOpen
                 ? 'New offers arrive on the first day of each month.'
                 : 'The unit market is off. Turn it on on the Options page.'
             }
+            data-testid="command-empty"
           />
         ) : (
           offers.map((offer) => {
@@ -136,9 +135,10 @@ export function UnitMarketPanel({
           Your Units
         </h2>
         {units.length === 0 ? (
-          <CommandEmpty
+          <EmptyState
             title="No Units"
             message="A unit you buy appears here and in the Mech Bay."
+            data-testid="command-empty"
           />
         ) : (
           units.map((unit) => {

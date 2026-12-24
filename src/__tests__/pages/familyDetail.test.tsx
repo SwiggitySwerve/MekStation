@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  prettyDOM,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,6 +32,34 @@ function expectStat(label: string, value: string, scope = document.body) {
   expect(
     within(within(scope).getByText(label).parentElement!).getByText(value),
   ).toBeVisible();
+}
+
+/**
+ * What a reader gets from the page, in page order: each run of text, and the
+ * labels, titles and link targets that carry data without being text. Tags,
+ * classes and drawings are left out, so a change of style is not a change here.
+ */
+function readerContent(container: HTMLElement): string {
+  const page = container.cloneNode(true) as HTMLElement;
+  page.normalize();
+  const lines: string[] = [];
+  const walker = document.createTreeWalker(
+    page,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+  );
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node instanceof Element) {
+      for (const name of ['aria-label', 'title', 'alt', 'href']) {
+        const value = node.getAttribute(name);
+        if (value) lines.push(`${name}=${value}`);
+      }
+    } else {
+      const text = node.textContent?.replace(/\s+/g, ' ').trim();
+      if (text) lines.push(text);
+    }
+  }
+  return lines.join('\n');
 }
 
 const cases = [
@@ -126,33 +148,33 @@ it.each([
   // Ruling item 3; pinned Tomahawk C.mtf:38 specifies Clan Double sinks.
   [
     'tomahawk-c',
-    'f19b48433194adb56b9b594577829c7862e2a4c72f96905571b38b9a1db7b85d',
+    '2ca164d926ab98de5764c84ebc5a1761c487d89af0429774d8c1af6049c762ed',
   ],
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
   [
     'battle-tripod-r-h3l-2x',
-    'd6a6eda7478524a6e63866aa54ab4bb33ebd83e4274d5455cd1d45c7aac684c1',
+    'ab7600fab12818db1943862a64aa7808c9e7f098492c3cc964aa3f5b302a2d9f',
   ],
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
     'archer-arc-6w',
-    '764d6f6b8c794fd01e7a434cffb529e43406c3072c87868bb491b9b54908ddbe',
+    '042245c192772bcb3408e8456a0b5032ee9daddb8436815b5d26fe34b8804174',
   ],
   [
     'dervish-dv-1s',
-    '57dbec307027dbd440b4b774b73e7cbffe7b661a4ae8290d86228411104aefa9',
+    '736df66e0f2c9304eb3da116b3858b0f4ab2b0597c502339a4a3c8637171cefd',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
   [
     'kintaro-kto-21',
-    'c789aee32ab47d4b44afc17c27ae89fc6a18f10c8e670bf4264e209cbc166b79',
+    'ee496d2dd3453bfe1a5e31d17a77a89588f943397ab8bf00ab87c42334ec5be7',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
   [
     'zeus-x-zeu-x4',
-    '95366a707da145fa2e29d8fbcbe94946c13f543d591e56aa3f6d44ff9ec7aa6d',
+    '93ae02904f6b3d61355664f7b6fbcc9c7feb426e4c3bfdb4786771e15f2af1bc',
   ],
-])('preserves the complete shipped %s mech rendering', async (id, hash) => {
+])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(
     fs.readFileSync('public/data/units/battlemechs/index.json', 'utf8'),
   ).units as { id: string; path: string }[];
@@ -161,15 +183,11 @@ it.each([
     'battlemechs',
     path.join('public/data/units/battlemechs', mech.path),
   );
-  // Compare the complete DOM; the pinned-source changes above were isolated
-  // against the old inputs under this same renderer before updating hashes.
-  const dom = String(
-    prettyDOM(view.container, Infinity, {
-      highlight: false,
-      filterNode: () => true,
-    }),
-  );
-  expect(createHash('sha256').update(dom).digest('hex')).toBe(hash);
+  // A hash of everything the reader sees; the ids above cite the source files
+  // that settle the values.
+  expect(
+    createHash('sha256').update(readerContent(view.container)).digest('hex'),
+  ).toBe(hash);
 });
 
 it('shows capital structural integrity', async () => {

@@ -7,9 +7,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import { customizerStyles as cs } from '../styles';
-import { ModalOverlay } from './ModalOverlay';
 
 /**
  * Reset option configuration
