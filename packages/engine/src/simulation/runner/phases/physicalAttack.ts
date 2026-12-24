@@ -10,6 +10,7 @@ import {
   type IMovementCapability,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { followSwarmHosts } from '@/utils/gameplay/battlearmor/swarmState';
 import {
   BASE_ALLOWED_PHYSICAL_ATTACKS,
   getAllowedPhysicalAttackCount,
@@ -136,7 +137,12 @@ export function runPhysicalAttackPhase(options: {
         physicalAttackEnemyUnits(currentState, unit).length > 0,
   );
   for (const unitId of runnerTurnOrder(currentState, actors)) {
-    const first = declare(unitId);
+    // A swarmed 'Mech brushes the squad off before anything else.
+    const brushOff =
+      entryAt(currentState.units, unitId).swarmedByUnitId === undefined
+        ? undefined
+        : declare(unitId, ['brush-off']);
+    const first = brushOff ?? declare(unitId);
     // A Melee Master's second blow is the other of a kick and a punch, as in
     // `runInteractiveSessionPhysicalAI`.
     if (
@@ -156,7 +162,7 @@ export function runPhysicalAttackPhase(options: {
       turnOptions(declaration.unitId),
       declaration,
     );
-    currentState = resolved.state;
+    currentState = followSwarmHosts(resolved.state);
     physicalGrid = resolved.grid;
   }
   if (!options.early) {

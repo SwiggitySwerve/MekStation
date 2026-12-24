@@ -4,7 +4,7 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
-import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage, swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
@@ -39,8 +39,6 @@ interface ILegAttackChoice {
   readonly piloting: number | undefined;
   readonly tonnageByUnit?: ReadonlyMap<string, number>;
   readonly grid?: IHexGrid;
-  /** The attacks the caller can order; leg and swarm when left out. */
-  readonly attacks?: readonly AntiMekAttack[];
 }
 
 type AntiMekChoice = Pick<
@@ -54,6 +52,19 @@ export interface IAntiMekOrder {
 }
 
 type AntiMekAttack = 'leg-attack' | 'swarm';
+
+/**
+ * Whom a swarming squad of the computer's lets go: its host when it is leaving
+ * the battle or does no damage (Princess.java:1844-1850; 1884 and 2019-2034).
+ * Null while it holds on.
+ */
+export function letGoOrder(unit: IUnitGameState): IAntiMekOrder | null {
+  const hostId = swarmHostId(unit);
+  return hostId !== undefined &&
+    (unit.isWithdrawing || unit.isRetreating || swarmDamage(unit) === 0)
+    ? { targetId: hostId, attackType: 'stop-swarm' }
+    : null;
+}
 
 /** Average worth of one attack on `enemy`; 0 when the rules refuse it. */
 function antiMekWorth(
@@ -99,8 +110,7 @@ export function chooseAntiMekOrder(
   if (unit.isRetreating || unit.isWithdrawing) return null;
   let best = 0;
   let order: IAntiMekOrder | null = null;
-  for (const attackType of choice.attacks ??
-    (['leg-attack', 'swarm'] as const)) {
+  for (const attackType of ['leg-attack', 'swarm'] as const) {
     for (const enemy of enemies) {
       const worth = antiMekWorth(choice, enemy, attackType);
       if (worth <= best) continue;

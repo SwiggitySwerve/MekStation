@@ -1,7 +1,9 @@
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
+import { appendSwarmOrderEvents } from '@/utils/gameplay/battlearmor/swarmSession';
 import { settleFallsOnUnits } from '@/utils/gameplay/fallOnUnit';
 import { rollChainWhipGrapple } from '@/utils/gameplay/physicalAttacks/chainWhip';
+import { isAntiMekOrder } from '@/utils/gameplay/physicalTiming';
 import { entryAt } from '@/utils/indexed';
 
 import type {
@@ -26,6 +28,7 @@ import {
   physicalDfaMissFallApplies,
 } from './physicalAttackFalls';
 import { queuePhysicalAttackPSRs } from './physicalAttackPsrEffects';
+import { applyRunnerCombatLog } from './runnerUnitFall';
 
 export function applyPhysicalAttackResolution(
   options: PhysicalAttackResolutionOptions,
@@ -122,6 +125,25 @@ export function applyPhysicalAttackResolution(
       currentState,
       grapple,
     );
+
+  // The roll that attached a squad or let it go.
+  if (options.result.hit && isAntiMekOrder(options.attackType)) {
+    currentState = applyRunnerCombatLog(
+      currentState,
+      { ...options, grid: nextGrid },
+      options.unitId,
+      (log) =>
+        appendSwarmOrderEvents(
+          log,
+          {
+            attackerId: options.unitId,
+            targetId: options.target.id,
+            attackType: options.attackType,
+          },
+          options.result,
+        ).events.slice(log.events.length),
+    );
+  }
 
   return { state: currentState, grid: nextGrid };
 }

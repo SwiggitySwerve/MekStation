@@ -3,11 +3,7 @@
  * 48fcb2f64, SwarmShakeOffHandler.java; TWGameManager.java:25036-25110).
  */
 
-import type {
-  IGameSession,
-  IGameUnit,
-  ISwarmDismountedPayload,
-} from '@/types/gameplay';
+import type { IGameUnit, ISwarmDismountedPayload } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType } from '@/types/gameplay';
@@ -269,11 +265,11 @@ export function swarmerFlies(unit: IGameUnit | undefined): boolean {
  * destruction has already cut the swarm link: `before` names the riders, and
  * `after` is that battle with more of it resolved.
  */
-export function dislodgeFromDownedFlyers(
-  before: IGameSession,
-  after: IGameSession,
+export function dislodgeFromDownedFlyers<Log extends ICombatLog>(
+  before: Pick<ICombatLog, 'currentState' | 'events'>,
+  after: Log,
   d6Roller: D6Roller,
-): IGameSession {
+): Log {
   let current = after;
   for (const [hostId, host] of Object.entries(before.currentState.units)) {
     const squadId = host.swarmedByUnitId;
@@ -300,7 +296,7 @@ export function dislodgeFromDownedFlyers(
       hostId,
       trooperDamage: height,
       intoWater: false,
-      unharmed: swarmerFlies(current.units.find(({ id }) => id === squadId)),
+      unharmed: swarmerFlies(current.units?.find(({ id }) => id === squadId)),
       d6Roller,
     });
   }

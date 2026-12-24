@@ -922,6 +922,7 @@
   "packages/engine/src/simulation/runner/__tests__/simulationRunnerTerminalParity.behavior.test.ts",
   "packages/engine/src/simulation/runner/__tests__/streetFighter.behavior.test.ts",
   "packages/engine/src/simulation/runner/__tests__/stuckLifecycle.c6b.test.ts",
+  "packages/engine/src/simulation/runner/__tests__/swarm.runner.test.ts",
   "packages/engine/src/simulation/runner/__tests__/swarmManifestEntry.test.ts",
   "packages/engine/src/simulation/runner/__tests__/torsoTwistState.behavior.test.ts",
   "packages/engine/src/simulation/runner/__tests__/vehicleCrewStun.test.ts",
