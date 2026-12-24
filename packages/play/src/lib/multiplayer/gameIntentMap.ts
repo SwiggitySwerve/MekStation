@@ -36,6 +36,7 @@ import {
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
   C3NetworkIntentSchema,
+  DeclareResultIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -161,6 +162,11 @@ export interface IRequestSpotPayload {
 export interface IConcedePayload {
   readonly side: GameSide;
 }
+
+export type IDeclareResultPayload = Extract<
+  IIntentPayload,
+  { kind: 'DeclareResult' }
+>;
 
 export interface IEjectPayload {
   readonly unitId: string;
@@ -324,6 +330,13 @@ export function withdrawIntent(
   return { type: 'withdraw', payload, authorPeerId };
 }
 
+export function declareResultIntent(
+  authorPeerId: string,
+  payload: Omit<IDeclareResultPayload, 'kind'>,
+): IGameIntent {
+  return { type: 'declareResult', payload, authorPeerId };
+}
+
 export function concedeIntent(
   authorPeerId: string,
   payload: IConcedePayload,
@@ -398,6 +411,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   eject: (payload) => toUnitIntent(payload, 'Eject'),
   withdraw: toWithdrawIntent,
   concede: toConcedeIntent,
+  declareResult: (payload) =>
+    parsedAs('DeclareResult', DeclareResultIntentSchema)(payload),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

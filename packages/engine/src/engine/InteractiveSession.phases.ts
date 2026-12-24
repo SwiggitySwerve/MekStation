@@ -45,6 +45,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { breachesHulls, resolveSuffocation } from '@/utils/gameplay/hullBreach';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
@@ -164,6 +165,14 @@ export function advanceInteractiveSessionPhase(
     return;
   }
 
+  // In thin air the damage is committed first, so that its breaches belong to
+  // this phase and the passes after it see them.
+  const settle = (next: IGameSession): IGameSession => {
+    if (!breachesHulls(next)) return next;
+    context.setSession(next);
+    return context.getSession();
+  };
+
   // Check before spending any dice or applying any pending effects.
   if (sequencedTurns && !canAdvancePhase(session))
     throw new Error('Unit activations pending');
@@ -176,6 +185,7 @@ export function advanceInteractiveSessionPhase(
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
       grid: context.grid?.(),
     });
+    session = settle(session);
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = checkCoolingAtPhaseEnd(context, session);
@@ -201,6 +211,7 @@ export function advanceInteractiveSessionPhase(
       context.d6RollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
     );
+    session = settle(session);
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.
@@ -227,6 +238,7 @@ export function advanceInteractiveSessionPhase(
       context.diceRollerForResolvers(),
       context.grid?.(),
     );
+    session = settle(session);
     // Per `wire-piloting-skill-rolls` § 5: physical-attack damage can
     // also breach the 20+ threshold. Queue any new damage PSRs before
     // the phase flips so they resolve in the End phase.
@@ -262,9 +274,11 @@ export function advanceInteractiveSessionPhase(
         ? createLocationIndexRollerFromD6(heatD6Roller)
         : undefined,
     });
+    session = settle(session);
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
+    session = context.getSession();
     // The coordinator finalizes a capped round as soon as End is entered.
     // Drain the same end-of-round effects before that check can close it.
     if (
@@ -285,11 +299,16 @@ export function advanceInteractiveSessionPhase(
       context.diceRollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
     );
+    session = settle(session);
     session = rollSessionControlRolls(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
     session = rollSessionPilotWakeUps(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
+    session = resolveSuffocation(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
@@ -306,6 +325,7 @@ export function advanceInteractiveSessionPhase(
     // committed before the guard runs — matching the pre-extraction
     // behaviour where `this.session` was reassigned in place.
     context.setSession(session);
+    session = context.getSession();
     if (!context.isGameOver()) {
       session = advancePhase(session);
     }

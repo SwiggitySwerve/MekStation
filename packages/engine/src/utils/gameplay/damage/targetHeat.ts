@@ -145,6 +145,29 @@ export function heatArmorFor(
 }
 
 /**
+ * Whether a 'Mech's heat-dissipating armor keeps half the heat of hot air and
+ * burning ground off it: each location still has armor of that kind
+ * (Mek.java:7220-7228, HeatResolver.java:1376-1381).
+ */
+export function hasIntactHeatDissipatingArmor(
+  unit: Pick<IUnitGameState, 'armor' | 'armorTypeByLocation' | 'combatState'>,
+): boolean {
+  const front = Object.entries(unit.armor ?? {}).filter(
+    ([location]) => !location.endsWith('_rear'),
+  );
+  return (
+    !unit.combatState &&
+    front.length > 0 &&
+    front.every(
+      ([location, points]) =>
+        points > 0 &&
+        heatArmorFor(unit.armorTypeByLocation?.[location]) ===
+          'heatdissipating',
+    )
+  );
+}
+
+/**
  * Total Warfare: heat-dissipating and reflective armor halve the heat, the
  * latter to no less than a point (TWRulesArmor.java:112-120). Reflective armor
  * does nothing against infernos (TWGameManager.java:7575-7583).

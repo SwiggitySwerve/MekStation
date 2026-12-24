@@ -57,6 +57,16 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
   });
 
+  it('lets the host choose battle conditions', () => {
+    const { onChange } = renderForm();
+    fireEvent.change(screen.getByLabelText('Temperature'), {
+      target: { value: 'extreme_cold' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      conditions: { temperature: 'extreme_cold' },
+    });
+  });
+
   it('has the same fields for every team size', () => {
     const fields = (layout: IMatchDraft['layout']) => {
       const { container, unmount } = renderForm({ layout });

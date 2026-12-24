@@ -129,15 +129,37 @@ export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
   },
 ];
 
-/** Thinner air than this needs hull breaches, which battles do not have yet. */
+/**
+ * MegaMek 48fcb2f64 PlanetaryConditions.java:588-640 and hullBreach.ts. Very
+ * high pressure differs only in ejection and a light partial wing, so it is not
+ * offered.
+ */
 export const ATMOSPHERE_OPTIONS: readonly IConditionOption<AtmosphereCondition>[] =
   [
     { value: 'standard', label: 'Standard', effect: 'No effect.' },
+    {
+      value: 'high',
+      label: 'High Pressure',
+      effect:
+        "Hovercraft, VTOLs and WiGEs gain 1 MP, and a heavy 'Mech's partial wing jumps 1 further.",
+    },
     {
       value: 'thin',
       label: 'Thin',
       effect:
         'Hovercraft, VTOLs and WiGEs lose 2 MP, and a partial wing lifts and cools less.',
+    },
+    {
+      value: 'trace',
+      label: 'Trace Atmosphere',
+      effect:
+        "A hit can breach a 'Mech or vehicle on 12+, unsealed and air-breathing units cannot fight, battle armor takes double damage and a hit life support wounds. No weather or fog.",
+    },
+    {
+      value: 'vacuum',
+      label: 'Vacuum',
+      effect:
+        "A hit can breach a 'Mech or vehicle on 10+, unsealed and air-breathing units cannot fight, battle armor takes double damage and a hit life support wounds. No weather, fog or wind.",
     },
   ];
 
@@ -148,13 +170,13 @@ export const TEMPERATURE_OPTIONS: readonly IConditionOption<TemperatureCondition
       value: 'extreme_heat',
       label: 'Extreme Heat',
       effect:
-        'Heat sinks remove 2 less heat a turn, vehicles and ProtoMechs lose 2 MP and infantry platoons cannot fight.',
+        'Heat sinks remove 2 less heat a turn, vehicles and ProtoMechs lose 2 MP and unprotected infantry platoons cannot fight.',
     },
     {
       value: 'extreme_cold',
       label: 'Extreme Cold',
       effect:
-        'Heat sinks remove 2 more heat a turn, vehicles and ProtoMechs lose 2 MP and infantry platoons cannot fight.',
+        'Heat sinks remove 2 more heat a turn, vehicles and ProtoMechs lose 2 MP and unprotected infantry platoons cannot fight.',
     },
   ];
 
@@ -178,7 +200,19 @@ export function chosenWeather(fields: Partial<WeatherFields>): BattleWeather {
 export function battleConditions(
   chosen: Partial<IEnvironmentalConditions>,
 ): IEnvironmentalConditions {
-  const conditions = createEnvironmentalConditions(chosen);
+  const air = createEnvironmentalConditions(chosen);
+  // No weather to speak of (PlanetaryConditionsDialog.java:444-464).
+  const conditions =
+    air.atmosphere === 'vacuum' || air.atmosphere === 'trace'
+      ? {
+          ...air,
+          precipitation: 'none' as const,
+          fog: 'none' as const,
+          ...(air.atmosphere === 'vacuum'
+            ? { wind: 'none' as const, blowingSand: false }
+            : {}),
+        }
+      : air;
   return conditions.blowingSand && conditions.wind === 'none'
     ? { ...conditions, wind: 'moderate' }
     : conditions;
@@ -199,7 +233,13 @@ export function describeBattleConditions(
     label(WEATHER_OPTIONS, chosenWeather(weather)),
     ...(wind === 'none' ? [] : [label(WIND_OPTIONS, wind)]),
     ...(gravity === 1 ? [] : [`${gravity} G`]),
-    ...(atmosphere === 'thin' ? ['Thin Air'] : []),
+    ...(atmosphere === 'standard'
+      ? []
+      : [
+          atmosphere === 'thin'
+            ? 'Thin Air'
+            : label(ATMOSPHERE_OPTIONS, atmosphere),
+        ]),
     ...(temperature === 'normal'
       ? []
       : [label(TEMPERATURE_OPTIONS, temperature)]),

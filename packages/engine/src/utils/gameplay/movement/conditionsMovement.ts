@@ -4,8 +4,8 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
  * The capability with the battle's gravity, the MP its air and temperature
  * take, and the air a partial wing lifts in; the same object when it already
  * has them. MegaMek 48fcb2f64 PlanetaryConditions.java:592-612: thin air costs
- * hovercraft, VTOLs and WiGEs 2; 70 or -50 degrees cost vehicles, ProtoMechs
- * and platoons 2.
+ * hovercraft, VTOLs and WiGEs 2 and high pressure gives them 1; 70 or -50
+ * degrees cost vehicles, ProtoMechs and platoons 2.
  */
 export function withBattleMovement(
   unit: IUnitGameState,
@@ -26,8 +26,13 @@ export function withBattleMovement(
     ...(air
       ? {
           conditionsMPLost:
-            (air.atmosphere === 'thin' && onAir ? 2 : 0) +
-            (air.temperature !== 'normal' && exposed ? 2 : 0),
+            (!onAir
+              ? 0
+              : air.atmosphere === 'thin'
+                ? 2
+                : air.atmosphere === 'high'
+                  ? -1
+                  : 0) + (air.temperature !== 'normal' && exposed ? 2 : 0),
         }
       : {}),
     ...(air && air.atmosphere !== 'standard'

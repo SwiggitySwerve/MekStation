@@ -5,7 +5,12 @@ import { z } from 'zod';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
-import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
+import {
+  GamePhase,
+  type GameSide,
+  GameStatus,
+  type IGameSession,
+} from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   ActivateMovementEnhancementIntentSchema,
@@ -15,6 +20,7 @@ import {
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
+  DeclareResultIntentSchema,
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
@@ -31,6 +37,7 @@ import {
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import { customResultRefusal } from '@/utils/gameplay/objectives/customVictory';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   mayOrderStealthArmorSwitch,
@@ -53,6 +60,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
+  DeclareResultIntentSchema.strict(),
   PassIntentSchema.strict(),
   ClearTurretJamIntentSchema.strict(),
   ClearWeaponJamIntentSchema.strict(),
@@ -92,6 +100,15 @@ export function parseCampaignAction(
   const action = parsed.data;
   const active = campaignActivation(session);
   if (action.kind === 'Concede') return action;
+  if (action.kind === 'DeclareResult') {
+    const refusal = customResultRefusal(
+      session.currentState,
+      action.side as GameSide | undefined,
+      action.winner as GameSide | 'draw' | null,
+    );
+    if (refusal) throw new CampaignActionRefused(refusal);
+    return action;
+  }
   // Not part of an activation: any of the side's units may be chosen.
   if (action.kind === 'ChooseC3Network') {
     if (chooseC3Network(session, action.unitId, action.peerId) === session)

@@ -33,6 +33,7 @@ import {
   type ILegAttackPayload,
   type ILegAttackResolvedPayload,
   type ILocationDestroyedPayload,
+  type ILocationBreachedPayload,
   type IMinefieldChangedPayload,
   type IMotiveDamagedPayload,
   type IMotivePenaltyAppliedPayload,
@@ -41,6 +42,7 @@ import {
   type IObjectiveLostPayload,
   type IObjectiveProgressPayload,
   type IVictoryPointsScoredPayload,
+  type IVictoryProposalChangedPayload,
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
@@ -369,6 +371,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       `${humanLocation(p.location)} destroyed${p.cascadedTo ? `, taking ${humanLocation(p.cascadedTo)} with it` : ''}`,
   ),
+  [GameEventType.LocationBreached]: condition<ILocationBreachedPayload>(
+    'Hull breach',
+    (p) =>
+      `${humanLocation(p.location)} breached${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
+  ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',
     (p) =>
@@ -539,6 +546,14 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       `${objectiveSide(p.side)} scored ${plural(p.points, 'victory point')}`,
   ),
+  [GameEventType.VictoryProposalChanged]:
+    condition<IVictoryProposalChangedPayload>('Result proposal', (p) =>
+      p.winner === null
+        ? `${objectiveSide(p.by)} closed the proposed result`
+        : p.winner === 'draw'
+          ? `${objectiveSide(p.by)} proposed a draw`
+          : `${objectiveSide(p.by)} proposed a ${objectiveSide(p.winner)} win`,
+    ),
 };
 
 /** False for a sentence with a hole where a missing field belongs. */

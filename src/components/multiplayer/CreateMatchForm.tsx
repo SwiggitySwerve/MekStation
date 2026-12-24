@@ -8,6 +8,7 @@
 import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import {
@@ -136,6 +137,12 @@ export function CreateMatchForm({
         onChange={(e) => onChange({ minefields: e.target.value })}
         options={[...MINEFIELD_OPTIONS]}
       />
+      <Disclosure title="Battle Conditions">
+        <BattleConditionsControls
+          conditions={draft.conditions}
+          onChange={(conditions) => onChange({ conditions })}
+        />
+      </Disclosure>
       <Disclosure
         title={ruleGroupTitle(
           'Battle Rules',

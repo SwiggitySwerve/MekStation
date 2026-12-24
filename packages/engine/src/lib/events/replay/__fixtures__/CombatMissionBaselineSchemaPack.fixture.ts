@@ -109,6 +109,10 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     points: 1,
     turn: 4,
   },
+  victory_proposal_changed: {
+    by: 'player',
+    winner: 'player',
+  },
   morale_shifted: {
     side: 'opponent',
     from: 'STEADY',

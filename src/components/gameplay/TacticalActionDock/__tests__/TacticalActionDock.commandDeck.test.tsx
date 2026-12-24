@@ -378,7 +378,7 @@ describe('TacticalActionDock command deck', () => {
 function makeSession(): never {
   return {
     isGameOver: () => false,
-    getSession: () => ({ id: 's-1', events: [] }),
+    getSession: () => ({ id: 's-1', events: [], currentState: {} }),
     declareWithdrawal: jest.fn(),
     concede: jest.fn(),
   } as unknown as IGameplaySessionPort as never;

@@ -39,6 +39,10 @@ import {
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import {
+  resolveSuffocation,
+  withHullBreaches,
+} from '@/utils/gameplay/hullBreach';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import {
@@ -204,6 +208,7 @@ export class GameEngine {
         playerUnits,
         opponentUnits,
         gameConfig.environmentalConditions?.temperature,
+        gameConfig.environmentalConditions?.atmosphere,
       ),
       {
         encounterMeta: linkage.encounterMeta,
@@ -225,22 +230,27 @@ export class GameEngine {
     // aggregate outcomes across runs.
     const d6Roller: D6Roller = () => this.random.nextInt(6) + 1;
     const diceRoller = diceRollerFromD6(d6Roller);
+    // Locations the last step holed, in air too thin to breathe.
+    const breached = (next: IGameSession): IGameSession =>
+      withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
       session = rollSessionStuckRecovery(session, grid, d6Roller);
 
-      session = runMovementPhase(
-        session,
-        grid,
-        botPlayer,
-        weaponsByUnit,
-        movementByUnit,
-        gunneryByUnit,
-        d6Roller,
+      session = breached(
+        runMovementPhase(
+          session,
+          grid,
+          botPlayer,
+          weaponsByUnit,
+          movementByUnit,
+          gunneryByUnit,
+          d6Roller,
+        ),
       );
-      session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = breached(resolveJumpShakeOff(session, { d6Roller, grid }));
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -252,27 +262,26 @@ export class GameEngine {
         grid,
         this.optionalRules,
       );
-      session = resolveWeaponPhaseAttacks(
-        session,
-        diceRoller,
-        weaponsByUnit,
-        grid,
+      session = breached(
+        resolveWeaponPhaseAttacks(session, diceRoller, weaponsByUnit, grid),
       );
-      session = resolveSwarmDamage(session, d6Roller, grid);
+      session = breached(resolveSwarmDamage(session, d6Roller, grid));
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
-      session = runPhysicalAttackPhase({
-        session,
-        botPlayer,
-        weaponsByUnit,
-        gunneryByUnit,
-        pilotingByUnit,
-        tonnageByUnit,
-        d6Roller,
-        grid,
-        movementByUnit,
-      });
+      session = breached(
+        runPhysicalAttackPhase({
+          session,
+          botPlayer,
+          weaponsByUnit,
+          gunneryByUnit,
+          pilotingByUnit,
+          tonnageByUnit,
+          d6Roller,
+          grid,
+          movementByUnit,
+        }),
+      );
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -289,13 +298,15 @@ export class GameEngine {
         maxTechCriticalLocationRoller:
           createLocationIndexRollerFromD6(d6Roller),
       });
+      session = breached(session);
       session = advancePhase(session);
       // End phase: drain the PSR queue with the seeded dice, as the
       // interactive session does, before the game-over check and before the
       // next turn boundary would clear any PSR left unresolved.
-      session = resolvePendingPSRs(session, diceRoller, grid);
+      session = breached(resolvePendingPSRs(session, diceRoller, grid));
       session = rollSessionControlRolls(session, d6Roller);
       session = rollSessionPilotWakeUps(session, d6Roller);
+      session = resolveSuffocation(session, d6Roller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
 
       if (isGameEnded(session.currentState, gameConfig)) {

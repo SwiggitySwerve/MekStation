@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   getSQLiteService,
@@ -265,7 +266,10 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
   const roster = nameMatchUnits(
     buildMatchRoster('2v2', { 'alpha-2': { unitRef: 'locust-lct-1v' } }, 8),
   );
-  await openLobby('2v2', 'alpha-1', roster, { optionalRules: ['quirks_off'] });
+  await openLobby('2v2', 'alpha-1', roster, {
+    optionalRules: ['quirks_off'],
+    environmentalConditions: battleConditions({ light: 'night' }),
+  });
   const frames: IServerMessage[] = [];
   await host!.admitSocket(
     {
@@ -282,7 +286,7 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
   expect(setup).toEqual({
     mapRadius: 8,
     goal: 'Destroy All · 5\u00a0Turns',
-    rules: ['Use Design Quirks: Off'],
+    rules: ['Use Design Quirks: Off', 'Full Moon, Clear'],
     units: {
       'alpha-1': ['Atlas AS7-D'],
       'alpha-2': ['Locust LCT-1V'],

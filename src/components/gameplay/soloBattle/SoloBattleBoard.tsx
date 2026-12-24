@@ -24,6 +24,7 @@ import { scrollArrivalToTop } from '@/utils/scrollParent';
 
 import { BattleEventAnnouncer } from '../BattleEventAnnouncer';
 import { BattleMiniatures } from '../battleMiniatures/BattleMiniatures';
+import { DeclareResultControl } from '../DeclareResultControl';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
@@ -178,6 +179,15 @@ function LiveCampaignBattle({
               busy={busy}
               onConcede={() => onAction(CONCEDE_ACTION)}
               onSimulate={onSimulate}
+            />
+            <DeclareResultControl
+              session={session}
+              side={GameSide.Player}
+              authority="alone"
+              enabled={!busy}
+              onDeclare={(winner) =>
+                onAction({ kind: 'DeclareResult', winner })
+              }
             />
             {campaignControls}
           </>
@@ -530,6 +540,8 @@ function LegacySoloBoard({
             highlightPath={destination?.path}
             targetUnitId={plan.targetId}
             friendlySide={GameSide.Player}
+            objectives={session.currentState.objectives}
+            mission={session.currentState.mission}
             optionalRules={session.config.optionalRules}
             onHexClick={handleHexClick}
             onTokenClick={handleTokenClick}
@@ -588,6 +600,13 @@ function LegacySoloBoard({
           busy={busy}
           onConcede={() => onAction(CONCEDE_ACTION)}
           onSimulate={onSimulate}
+        />
+        <DeclareResultControl
+          session={session}
+          side={GameSide.Player}
+          authority="alone"
+          enabled={!busy}
+          onDeclare={(winner) => onAction({ kind: 'DeclareResult', winner })}
         />
       </div>
     </section>

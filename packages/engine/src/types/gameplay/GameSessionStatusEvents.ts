@@ -78,6 +78,7 @@ import type {
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
   IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
@@ -296,6 +297,14 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+}
+
+/** A hull breach. The roll is absent when bare armor or a lost arm settled it. */
+export interface ILocationBreachedPayload {
+  readonly unitId: string;
+  readonly location: string;
+  readonly roll?: number;
+  readonly target?: number;
 }
 
 /**
@@ -835,6 +844,7 @@ export type GameEventPayload =
   | IHexAttackResolvedPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
+  | ILocationBreachedPayload
   | ITransferDamagePayload
   | IComponentDestroyedPayload
   | ICriticalHitPayload
@@ -862,6 +872,7 @@ export type GameEventPayload =
   | IObjectiveLostPayload
   | IObjectiveProgressPayload
   | IVictoryPointsScoredPayload
+  | IVictoryProposalChangedPayload
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload

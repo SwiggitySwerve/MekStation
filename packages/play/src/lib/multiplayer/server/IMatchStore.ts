@@ -81,6 +81,8 @@ export interface IMatchConfig {
   readonly crippleThreshold?: number;
   /** The Force Enemy Retreat victory condition. */
   readonly forceRetreat?: true;
+  /** The Custom Objective victory condition's description. */
+  readonly customObjective?: string;
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;

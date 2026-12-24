@@ -57,6 +57,7 @@ import {
   minefieldSettingSchema,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
+import { customVictoryToken } from '@/utils/gameplay/objectives/customVictory';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { logger } from '@/utils/logger';
 
@@ -316,6 +317,9 @@ export async function buildMatchHostBootstrapFromMeta(
     }),
     ...(meta.config.forceRetreat && {
       victoryConditions: [RETREAT_VICTORY_TOKEN],
+    }),
+    ...(meta.config.customObjective !== undefined && {
+      victoryConditions: [customVictoryToken(meta.config.customObjective)],
     }),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }

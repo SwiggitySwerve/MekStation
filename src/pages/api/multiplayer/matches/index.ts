@@ -356,7 +356,11 @@ async function handler(
   let units: IMatchMeta['unitBootstrap'];
   try {
     units = body.unitBootstrap
-      ? await admitMatchUnits(body.unitBootstrap)
+      ? await admitMatchUnits(
+          body.unitBootstrap,
+          body.config.environmentalConditions?.temperature,
+          body.config.environmentalConditions?.atmosphere,
+        )
       : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;

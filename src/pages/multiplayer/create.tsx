@@ -20,6 +20,10 @@ import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
 import { useMechCatalog } from '@/components/multiplayer/useMechCatalog';
 import { Button, LoadingState, Notice } from '@/components/ui';
+import {
+  battleConditions,
+  describeBattleConditions,
+} from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   updateMatchDraft,
@@ -75,6 +79,11 @@ export default function ChooseMechsPage(): React.ReactElement {
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
+  // Nothing is sent when the host chose nothing.
+  const conditions =
+    Object.keys(draft.conditions ?? {}).length > 0
+      ? battleConditions(draft.conditions ?? {})
+      : undefined;
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
@@ -150,6 +159,7 @@ export default function ChooseMechsPage(): React.ReactElement {
         fogOfWar: false,
         ...(optionalRules.length > 0 ? { optionalRules } : {}),
         ...(minefields ? { minefields } : {}),
+        ...(conditions ? { environmentalConditions: conditions } : {}),
       };
       const res = await fetch('/api/multiplayer/matches', {
         method: 'POST',
@@ -205,6 +215,7 @@ export default function ChooseMechsPage(): React.ReactElement {
             `${turnLimit} Turns`,
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
+            ...(conditions ? [describeBattleConditions(conditions)] : []),
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">

@@ -84,6 +84,7 @@ export function standingHeat(unit: IUnitGameState): number {
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */
 const PARTIAL_WING_HEAT_CAPACITY = {
   standard: 3,
+  high: 3,
   thin: 2,
   trace: 1,
   vacuum: 0,

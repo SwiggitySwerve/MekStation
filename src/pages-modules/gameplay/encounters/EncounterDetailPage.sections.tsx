@@ -20,7 +20,7 @@ import {
 } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
-import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
+import { victoryDecidedByNote, VictoryConditionType } from '@/types/encounter';
 import { plural } from '@/utils/formatting/plural';
 
 function getVictoryConditionLabel(type: VictoryConditionType): string {
@@ -322,9 +322,10 @@ export function EncounterBattleSettingsCard({
                   ` (${victoryCondition.turnLimit} turns)`}
                 {victoryCondition.threshold &&
                   ` (${victoryCondition.threshold}%)`}
-                {unjudgedVictoryNote(victoryCondition.type) && (
+                {victoryDecidedByNote(victoryCondition.type) && (
                   <span className="text-text-theme-muted text-xs">
-                    {unjudgedVictoryNote(victoryCondition.type)}
+                    {victoryCondition.description}{' '}
+                    {victoryDecidedByNote(victoryCondition.type)}
                   </span>
                 )}
               </li>

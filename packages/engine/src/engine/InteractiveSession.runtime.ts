@@ -30,6 +30,8 @@ export interface IInteractiveSessionRuntimeContext {
   readonly linkage: IBattleLaunchLinkage;
   readonly getSession: () => IGameSession;
   readonly setSession: (session: IGameSession) => void;
+  /** Commits events that are already settled, rolling nothing for them. */
+  readonly adoptSession?: (session: IGameSession) => void;
   readonly outcomeJournal: CombatOutcomeJournal;
   readonly getOutcomePublicationStorage: () =>
     | IOutcomePublicationStorage

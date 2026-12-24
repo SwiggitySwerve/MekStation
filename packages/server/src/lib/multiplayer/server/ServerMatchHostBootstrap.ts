@@ -80,6 +80,8 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
     bootstrap.gameUnits,
     bootstrap.playerUnits,
     bootstrap.opponentUnits,
+    undefined,
+    environmentalConditions?.atmosphere,
   );
   const sourceRoller: IServerDiceRoller =
     bootstrap.diceSeed != null

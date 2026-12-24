@@ -13,6 +13,8 @@ import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type {
+  HeatDissipationBreakdown,
+  HeatSourceTotals,
   HeatPhaseUnit,
   HeatPhaseUnitContext,
   HeatPhaseUnitState,
@@ -20,7 +22,10 @@ import type {
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { tracksHeat } from './damage/plasmaCannon';
-import { externalHeatTaken } from './damage/targetHeat';
+import {
+  externalHeatTaken,
+  hasIntactHeatDissipatingArmor,
+} from './damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import { flawedCoolingHeat } from './flawedCooling';
 import {
@@ -53,24 +58,6 @@ import {
   radicalHeatSinkCooling,
   radicalHeatSinkDamageHeat,
 } from './radicalHeatSinks';
-
-interface HeatSourceTotals {
-  readonly heatFromMovement: number;
-  readonly heatFromWeapons: number;
-  readonly heatFromEngine: number;
-  readonly heatFromStealthArmor: number;
-  readonly heatFromFlawedCooling: number;
-  readonly heatFromEnvironment: number;
-  readonly heatFromOutside: number;
-}
-
-interface HeatDissipationBreakdown {
-  readonly baseDissipation: number;
-  readonly waterBonus: number;
-  readonly environmentalModifier: number;
-  readonly heatGenerationReduction: number;
-  readonly totalDissipation: number;
-}
 
 function applyWeaponCoolingQuirks(
   baseHeat: number,
@@ -228,11 +215,15 @@ function collectHeatSourceTotals(
   context: HeatPhaseUnitContext,
 ): HeatSourceTotals {
   const unitPosition = context.unitState.position;
-  const heatFromEnvironment = Math.max(
+  const groundHeat = Math.max(
     0,
     context.options?.getEnvironmentHeatEffect?.(context.unitId, unitPosition) ??
       0,
   );
+  // HeatResolver.java:416-427.
+  const heatFromEnvironment = hasIntactHeatDissipatingArmor(context.unitState)
+    ? Math.floor(groundHeat / 2)
+    : groundHeat;
 
   return {
     heatFromMovement:
@@ -363,6 +354,7 @@ function calculateHeatDissipation(
   );
   const environmentalModifier = calculateEnvironmentalHeatModifier(
     context.options?.environmentalConditions ?? battleConditions,
+    hasIntactHeatDissipatingArmor(context.unitState),
   );
   const heatGenerationReduction = combatComputerCooling(
     context.unitState,

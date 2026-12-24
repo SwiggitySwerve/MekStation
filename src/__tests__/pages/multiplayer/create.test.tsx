@@ -198,6 +198,7 @@ describe("Choose 'Mechs", () => {
       ],
     });
     expect(body.config.optionalRules).toBeUndefined();
+    expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
   });
 
@@ -208,6 +209,16 @@ describe("Choose 'Mechs", () => {
     );
     const body = await create();
     expect(body.config.minefields).toEqual({ count: 8, density: 10 });
+  });
+
+  it('sends the chosen battle conditions with the match, and says so', async () => {
+    await open({ conditions: { temperature: 'extreme_heat' } });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent('Extreme Heat');
+    const body = await create();
+    expect(body.config.environmentalConditions).toMatchObject({
+      temperature: 'extreme_heat',
+      light: 'daylight',
+    });
   });
 
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {

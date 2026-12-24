@@ -13,6 +13,10 @@ import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome'
 import { CombatNotCompleteError } from '@/types/combat/CombatOutcome';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { endGame } from '@/utils/gameplay/gameSession';
+import {
+  declareCustomResult,
+  type VictoryWinner,
+} from '@/utils/gameplay/objectives/customVictory';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -194,6 +198,15 @@ export function concedeInteractiveSession(
   }
   const winner = side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
   context.setSession(endGame(session, winner, 'concede'));
+  tryFinalizeAndPublishInteractiveSession(context);
+}
+
+export function declareInteractiveResult(
+  context: IInteractiveSessionRuntimeContext,
+  by: GameSide | undefined,
+  winner: VictoryWinner | null,
+): void {
+  context.setSession(declareCustomResult(context.getSession(), by, winner));
   tryFinalizeAndPublishInteractiveSession(context);
 }
 

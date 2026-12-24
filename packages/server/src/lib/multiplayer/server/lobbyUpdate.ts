@@ -2,6 +2,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -25,6 +26,8 @@ function matchSetup(
     rules: [
       ...changedRuleLabels(config.optionalRules),
       minefieldSummary(config.minefields),
+      config.environmentalConditions &&
+        describeBattleConditions(config.environmentalConditions),
     ].filter((label) => label !== undefined),
     units: config.fogOfWar
       ? {}

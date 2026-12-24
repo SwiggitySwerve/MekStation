@@ -145,6 +145,7 @@ function generateVictoryDescription(
   byDamage: boolean,
   byRetreat: boolean,
   mission: IGameState['mission'],
+  byDeclaration: boolean,
 ): string {
   switch (reason) {
     case 'elimination':
@@ -186,6 +187,12 @@ function generateVictoryDescription(
         return winner === 'player'
           ? 'Victory! The enemy force was made to withdraw.'
           : 'Defeat. Your force was made to withdraw.';
+      }
+      if (byDeclaration) {
+        if (winner === 'draw') return 'Draw. The battle was declared a draw.';
+        return winner === 'player'
+          ? 'Victory! The custom objective was met.'
+          : 'Defeat. The custom objective was not met.';
       }
       if (winner === 'player') {
         return 'Victory! Objective completed.';
@@ -348,6 +355,7 @@ export function calculateGameOutcome(
     state.pointsAtOpening !== undefined,
     judged === 'retreat',
     state.mission,
+    state.customVictory !== undefined,
   );
 
   return {

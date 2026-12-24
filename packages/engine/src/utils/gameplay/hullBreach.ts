@@ -1,0 +1,281 @@
+/**
+ * Air too thin to breathe (trace atmosphere and vacuum), as MegaMek 48fcb2f64
+ * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
+ * location, a hit life support wounds the pilot and battle armor takes double
+ * damage. Player, hosted and computer battles all resolve it here. ProtoMeks
+ * only get a report (TWGameManager.java:23923) and battle armor is infantry, so
+ * neither is breached.
+ */
+import {
+  GameEventType,
+  GamePhase,
+  type IDamageAppliedPayload,
+  type IGameSession,
+  type ICriticalHitResolvedPayload,
+  type ILocationBreachedPayload,
+  type IUnitGameState,
+} from '@/types/gameplay';
+
+import type {
+  CriticalHitEvent,
+  ICriticalSlotEntry,
+} from './criticalHitResolution/types';
+import type { D6Roller } from './diceTypes';
+
+import { buildDefaultComponentDamageState } from './componentDamage';
+import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
+import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
+import {
+  isHarJelEquipment,
+  isHarJelSecondaryCriticalEquipment,
+} from './criticalHitResolution/slotEffectPredicates';
+import {
+  PILOT_DEATH_WOUND_THRESHOLD,
+  resolvePilotConsciousnessCheck,
+} from './damage';
+import { hitKindArmorFor } from './damage/specialArmor';
+import { roll2d6 } from './diceTypes';
+import { createPilotHitEvent } from './gameEvents';
+import { createEventBase } from './gameEvents/base';
+import {
+  appendUnitDestroyedEvent,
+  emitCriticalEvents,
+} from './gameSessionAttackResolutionHelpers';
+import { appendEvent } from './gameSessionCore';
+
+/** Atmosphere.java:47-49: lighter than thin air. */
+function airTooThin(unit: Pick<IUnitGameState, 'airConditions'>): boolean {
+  const atmosphere = unit.airConditions?.atmosphere;
+  return atmosphere === 'trace' || atmosphere === 'vacuum';
+}
+
+/** Whether this battle's hits can breach at all. */
+export function breachesHulls(session: IGameSession): boolean {
+  return airTooThin({ airConditions: session.config.environmentalConditions });
+}
+
+/** TWDamageManager.java:2206-2214: what a battle armor trooper takes. */
+export function thinAirDamage(
+  unit: Pick<IUnitGameState, 'airConditions'>,
+  damage: number,
+): number {
+  return airTooThin(unit) ? damage * 2 : damage;
+}
+
+/**
+ * The breach checks owed for the events from `fromEvent` on: every location
+ * that took damage, and a HarJel system hit by a critical (no roll,
+ * TWGameManager.java:20916). Draws no dice unless the air is too thin.
+ */
+export function withHullBreaches(
+  session: IGameSession,
+  fromEvent: number,
+  d6Roller: D6Roller,
+): IGameSession {
+  let next = session;
+  for (const event of session.events.slice(fromEvent)) {
+    if (event.type === GameEventType.DamageApplied) {
+      next = afterDamage(
+        next,
+        event.payload as IDamageAppliedPayload,
+        d6Roller,
+      );
+    } else if (event.type === GameEventType.CriticalHitResolved) {
+      const hit = event.payload as ICriticalHitResolvedPayload;
+      const unit = next.currentState.units[hit.unitId];
+      if (
+        hit.breached &&
+        unit &&
+        airTooThin(unit) &&
+        !unit.combatState &&
+        isHarJelEquipment(hit as unknown as ICriticalSlotEntry)
+      )
+        next = breach(next, hit.unitId, baseLocation(hit.location));
+    }
+  }
+  return next;
+}
+
+const baseLocation = (location: string) => location.replace(/_rear$/, '');
+
+/** `breachCheck`, TWGameManager.java:23664-23790. */
+function afterDamage(
+  session: IGameSession,
+  hit: IDamageAppliedPayload,
+  d6Roller: D6Roller,
+): IGameSession {
+  const unit = session.currentState.units[hit.unitId];
+  const vehicle = unit?.combatState?.kind === 'vehicle';
+  if (
+    !unit ||
+    unit.destroyed ||
+    hit.damage <= 0 ||
+    hit.locationDestroyed ||
+    !airTooThin(unit) ||
+    (unit.combatState && !vehicle)
+  )
+    return session;
+  const base = baseLocation(hit.location);
+  if (isGone(session, unit, base)) return session;
+
+  const torso = base.endsWith('torso');
+  const otherFace = hit.location === base ? `${base}_rear` : base;
+  const bare =
+    hit.armorRemaining <= 0 || (torso && (unit.armor[otherFace] ?? 1) <= 0);
+  if (bare) return breach(session, hit.unitId, base);
+
+  const slots = (unit.criticalSlotManifest?.[base] ?? []).filter(
+    (slot) => !slot.destroyed && !slot.missing && !slot.breached,
+  );
+  // Working HarJel holds an armored location without a roll.
+  if (slots.some(isHarJelEquipment)) return session;
+
+  const target =
+    (unit.airConditions?.atmosphere === 'trace' ? 12 : 10) -
+    (slots.some((slot) => isHarJelSecondaryCriticalEquipment(slot, {}))
+      ? 2
+      : 0) -
+    (hitKindArmorFor(unit.armorTypeByLocation?.[hit.location]) ===
+    'impactresistant'
+      ? 1
+      : 0);
+  const roll = roll2d6(d6Roller).total;
+  const dumping =
+    (vehicle || torso) &&
+    Object.values(unit.ammoState ?? {}).some((bin) => bin.dump === 'dumping');
+  return roll >= target || dumping
+    ? breach(session, hit.unitId, base, { roll, target })
+    : session;
+}
+
+/** A location that is already off, or already breached. */
+function isGone(
+  session: IGameSession,
+  unit: IUnitGameState,
+  location: string,
+): boolean {
+  return (
+    unit.destroyedLocations.includes(location) ||
+    session.events.some(
+      ({ type, payload }) =>
+        type === GameEventType.LocationBreached &&
+        (payload as ILocationBreachedPayload).unitId === unit.id &&
+        (payload as ILocationBreachedPayload).location === location,
+    )
+  );
+}
+
+/** `breachLocation`, TWGameManager.java:23800-23925. */
+function breach(
+  session: IGameSession,
+  unitId: string,
+  location: string,
+  rolled: { readonly roll?: number; readonly target?: number } = {},
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  if (!unit || unit.destroyed || isGone(session, unit, location))
+    return session;
+  const { turn, phase } = session.currentState;
+
+  // Breached leg actuators call for the piloting rolls a critical would.
+  const psrs: CriticalHitEvent[] = [];
+  if (!unit.combatState && !unit.prone) {
+    for (const slot of unit.criticalSlotManifest?.[location] ?? []) {
+      if (slot.actuatorType && !slot.destroyed && !slot.breached)
+        applyActuatorHit(
+          slot,
+          unitId,
+          location,
+          unit.componentDamage ?? buildDefaultComponentDamageState(),
+          psrs,
+        );
+    }
+  }
+
+  let next = appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.LocationBreached,
+      turn,
+      phase,
+      unitId,
+    ),
+    payload: { unitId, location, ...rolled },
+  });
+  const destroy = (cause: 'damage' | 'pilot_death' | 'engine_destroyed') =>
+    appendUnitDestroyedEvent(next, { turn, phase, unitId, cause });
+
+  // A vehicle is lost with any breach.
+  if (unit.combatState || location === 'center_torso') return destroy('damage');
+  if (location === 'head') return destroy('pilot_death');
+  next = emitCriticalEvents(next, psrs, turn, unitId, { phase });
+  if (location === 'left_torso') next = breach(next, unitId, 'left_arm');
+  if (location === 'right_torso') next = breach(next, unitId, 'right_arm');
+  const engineHits =
+    next.currentState.units[unitId]?.componentDamage?.engineHits ?? 0;
+  return engineHits >= ENGINE_DESTRUCTION_THRESHOLD
+    ? destroy('engine_destroyed')
+    : next;
+}
+
+/**
+ * The End Phase in thin air: a 'Mech with its head life support hit wounds its
+ * pilot (`checkForSuffocation`, TWGameManager.java:18174-18192).
+ */
+export function resolveSuffocation(
+  session: IGameSession,
+  d6Roller: D6Roller,
+): IGameSession {
+  let next = session;
+  for (const unit of Object.values(session.currentState.units)) {
+    if (
+      unit.destroyed ||
+      unit.combatState ||
+      !airTooThin(unit) ||
+      !(unit.componentDamage?.lifeSupport ?? 0) ||
+      // A torso cockpit keeps its life support out of the head.
+      /torso/i.test(unit.cockpitType ?? '') ||
+      unit.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
+    )
+      continue;
+    const total = unit.pilotWounds + 1;
+    const check = resolvePilotConsciousnessCheck(
+      total,
+      1,
+      unit.abilities ?? [],
+      d6Roller,
+      unit.pilotToughness,
+      {
+        edgePointsRemaining: unit.edgePointsRemaining,
+        turn: session.currentState.turn,
+        unitId: unit.id,
+        pilotConscious: unit.pilotConscious,
+      },
+    );
+    next = appendEvent(
+      next,
+      createPilotHitEvent(
+        next.id,
+        next.events.length,
+        next.currentState.turn,
+        GamePhase.End,
+        unit.id,
+        1,
+        total,
+        'suffocation',
+        check.consciousnessCheckRequired,
+        unit.pilotConscious &&
+          (check.conscious ?? true) &&
+          total < PILOT_DEATH_WOUND_THRESHOLD,
+        {
+          edgePointsRemaining: check.edgePointsRemaining,
+          edgeTrigger: check.edgeTrigger,
+          edgeSuperseded: check.edgeSuperseded,
+          edgeReroll: check.edgeReroll,
+        },
+      ),
+    );
+  }
+  return next;
+}

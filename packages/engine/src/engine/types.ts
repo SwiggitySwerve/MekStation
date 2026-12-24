@@ -90,6 +90,8 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
+  /** Why this unit would die in vacuum or trace air; absent when it lives. */
+  readonly vacuumDoom?: string;
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */

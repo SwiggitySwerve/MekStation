@@ -195,6 +195,12 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     const side = intent.side === 'player' ? GameSide.Player : GameSide.Opponent;
     session.concede(side);
   },
+  DeclareResult: (session, intent) => {
+    session.declareResult(
+      intent.side as GameSide | undefined,
+      intent.winner as GameSide | 'draw' | null,
+    );
+  },
 };
 
 function assertDeclarationOpen(

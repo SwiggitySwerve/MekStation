@@ -18,6 +18,7 @@ import { createEventBase } from '../gameEvents/base';
 import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionEvents';
 import { rollTrooper } from '../gameSessionSmallUnitResolution';
+import { thinAirDamage } from '../hullBreach';
 import { platoonCasualties } from '../infantry/platoonDamage';
 import {
   PLATOON_LOCATION,
@@ -39,10 +40,11 @@ function hitTrooper<Log extends ICombatLog>(
   session: Log,
   squadId: string,
   location: string,
-  damage: number,
+  hit: number,
 ): Log {
   const squad = session.currentState.units[squadId];
-  if (!squad || damage <= 0) return session;
+  if (!squad || hit <= 0) return session;
+  const damage = thinAirDamage(squad, hit);
   const { phase, turn } = session.currentState;
   const plate = squad.armor[location] ?? 0;
   const killed = damage > plate;

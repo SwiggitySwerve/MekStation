@@ -121,7 +121,7 @@ export const environmentalConditionsSchema = z
     blowingSand: z.boolean(),
     wind: z.enum(['none', 'moderate', 'strong']),
     gravity: finiteNumber,
-    atmosphere: z.enum(['standard', 'thin', 'trace', 'vacuum']),
+    atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();
@@ -543,6 +543,7 @@ const infantryInitSchema = z
     // IInfantry
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
+    temperatureProtection: z.enum(['heat', 'cold', 'both']).optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
     isMountainTroops: z.boolean().optional(),

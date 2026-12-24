@@ -60,6 +60,14 @@ export interface IObjectiveProgressPayload {
   readonly turn: number;
 }
 
+/** `VictoryProposalChanged` payload: a custom objective's open claim. */
+export interface IVictoryProposalChangedPayload {
+  /** The side that claimed, refused or took back. */
+  readonly by: GameSide;
+  /** The winner it claims; null when no claim is open any more. */
+  readonly winner: GameSide | 'draw' | null;
+}
+
 /** `VictoryPointsScored` payload: what one side's points paid this turn. */
 export interface IVictoryPointsScoredPayload {
   readonly side: GameSide;

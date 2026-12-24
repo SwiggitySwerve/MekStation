@@ -103,6 +103,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
           return;
       } else if (
         order.kind === 'Concede' ||
+        order.kind === 'DeclareResult' ||
         !actor ||
         ('attackerId' in order ? order.attackerId : order.unitId) !== actor
       )

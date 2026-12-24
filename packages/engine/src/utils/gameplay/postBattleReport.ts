@@ -21,6 +21,7 @@ import type { BattleResult } from '@/types/gameplay/BattleResult';
 import { GameEventType } from '@/types/gameplay';
 import { missionResult } from '@/utils/gameplay/objectives/battleMissionText';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
+import { recordedCustomVictory } from '@/utils/gameplay/objectives/customVictory';
 import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 
 import { projectUnitPerformances } from './combatStatistics';
@@ -173,7 +174,7 @@ export function derivePostBattleReport(
 
 type EndedReport = Pick<IPostBattleReport, 'reason' | 'winner' | 'log'>;
 
-/** How Cripple or Force Enemy Retreat ended the battle; null when neither did. */
+/** How the battle's own objective ended it; null when the plain reason says it. */
 export function crippleEndLabel(
   report: EndedReport,
   result: BattleResult = 'victory',
@@ -198,6 +199,12 @@ export function crippleEndLabel(
   if (isRetreatVictory(opening?.config?.victoryConditions)) {
     if (report.winner === 'draw') return 'Both Forces Withdrew';
     return result === 'defeat' ? 'Your Force Withdrew' : 'Enemy Force Withdrew';
+  }
+  if (recordedCustomVictory(opening?.config?.victoryConditions)) {
+    if (report.winner === 'draw') return 'Declared a Draw';
+    return result === 'defeat'
+      ? 'Custom Objective Not Met'
+      : 'Custom Objective Met';
   }
   if (crippleThreshold(opening?.config?.victoryConditions) === undefined)
     return null;

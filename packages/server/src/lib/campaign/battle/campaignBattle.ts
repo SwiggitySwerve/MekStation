@@ -183,6 +183,8 @@ export function createCampaignBattle(
     gameUnits,
     deployment.playerAdapted,
     deployment.opponentAdapted,
+    undefined,
+    input.config.environmentalConditions?.atmosphere,
   );
   const initial = createGameSession(input.config, units, {
     id: input.matchId,
@@ -224,9 +226,12 @@ export function resolveCampaignAction(
     throw new CampaignActionRefused(
       'Only the initiative winner can choose the order',
     );
-  if (actor !== undefined && action.kind !== 'AdvancePhase') {
+  // One person against the computer decides a custom objective alone, so their
+  // ruling names no side.
+  const ruling = action.kind === 'DeclareResult' && action.side === undefined;
+  if (actor !== undefined && action.kind !== 'AdvancePhase' && !ruling) {
     const side =
-      action.kind === 'Concede'
+      action.kind === 'Concede' || action.kind === 'DeclareResult'
         ? action.side
         : entryAt(
             session.currentState.units,

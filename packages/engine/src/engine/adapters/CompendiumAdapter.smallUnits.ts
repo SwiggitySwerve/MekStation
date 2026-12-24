@@ -29,6 +29,7 @@ import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { specializationBitFor } from '@/utils/construction/infantry/libraryMappingHelpers';
+import { infantryTemperatureProtection } from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
@@ -89,6 +90,16 @@ const BURST_WEAPON_IDS: ReadonlySet<string> = new Set([
   'smg-boudicca-7',
   'smg-jinse-yanjingshe-ap-rounds',
   'support-pulse-laser-registry',
+]);
+
+/** The motion types MegaMek calls mechanized (Infantry.java:683-685). */
+const MECHANIZED_MOTION: ReadonlySet<string> = new Set([
+  'MECHANIZED',
+  'TRACKED',
+  'WHEELED',
+  'HOVER',
+  'VTOL',
+  'SUBMARINE',
 ]);
 
 /** Whether the unit is a conventional infantry platoon. */
@@ -328,6 +339,12 @@ export function adaptInfantryConstruction(
       });
   }
 
+  const temperatureProtection = infantryTemperatureProtection(
+    effective.armorKit,
+    effective.effectiveArmorFlags.includes('spacesuit'),
+    !mount && MECHANIZED_MOTION.has(source.motionType.toUpperCase()),
+  );
+
   const infantryInit: IInfantry = {
     id: definition.id,
     name: state.name,
@@ -366,6 +383,7 @@ export function adaptInfantryConstruction(
     ...(effective.effectiveArmorFlags.includes('spacesuit') && {
       sealedSuits: true,
     }),
+    ...(temperatureProtection && { temperatureProtection }),
     numberOfSquads: state.numberOfSquads,
     platoonStrength: troopers,
     primaryWeapon: state.primaryWeapon,

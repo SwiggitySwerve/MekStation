@@ -169,6 +169,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['slotIndex'],
   }),
   [GameEventType.LocationDestroyed]: NONE,
+  // Its roll is absent when bare armor settled the breach, so not required.
+  [GameEventType.LocationBreached]: NONE,
   [GameEventType.TransferDamage]: NONE,
   [GameEventType.ComponentDestroyed]: NONE,
 
@@ -239,6 +241,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.ObjectiveLost]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveProgress]: provenance({ time: ['turn'] }),
   [GameEventType.VictoryPointsScored]: provenance({ time: ['turn'] }),
+  // A claim is a choice, not a roll, rule or clock.
+  [GameEventType.VictoryProposalChanged]: NONE,
   [GameEventType.MoraleShifted]: provenance({ time: ['turn'] }),
   [GameEventType.WithdrawalDeclared]: provenance({ time: ['turn'] }),
   [GameEventType.ForcedWithdrawalTriggered]: provenance({ time: ['turn'] }),

@@ -8,6 +8,7 @@ import {
   chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
+  declareResultIntent,
   declareHexAttackIntent,
   declareMovementIntent,
   declarePhysicalIntent,
@@ -33,6 +34,10 @@ export function hostedBattleIntent(
       return concedeIntent(peer, {
         side: order.side === 'player' ? GameSide.Player : GameSide.Opponent,
       });
+    case 'DeclareResult': {
+      const { kind: _, ...payload } = order;
+      return declareResultIntent(peer, payload);
+    }
     case 'RequestSpot': {
       const { unitId, targetId } = order;
       return requestSpotIntent(peer, { unitId, targetId });

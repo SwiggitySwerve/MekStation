@@ -23,6 +23,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
+import { customVictoryToken } from '@/utils/gameplay/objectives/customVictory';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
@@ -31,11 +32,9 @@ const DEFAULT_GUNNERY = 4;
 const DEFAULT_PILOTING = 5;
 
 /**
- * How a battle opening records a condition. The engine reads the Cripple
- * and Retreat entries (`crippleVictory.ts`, `retreatVictory.ts`); the turn
- * limit is its own config field. Custom is recorded but decides nothing: older
- * encounters may still carry it, and elimination or the turn limit ends those
- * battles.
+ * How a battle opening records a condition. The engine reads the Cripple,
+ * Retreat and Custom entries (`crippleVictory.ts`, `retreatVictory.ts`,
+ * `customVictory.ts`); the turn limit is its own config field.
  */
 function victoryConditionToString(condition: IVictoryCondition): string {
   switch (condition.type) {
@@ -48,11 +47,8 @@ function victoryConditionToString(condition: IVictoryCondition): string {
     case VictoryConditionType.Cripple:
       return crippleVictoryToken(condition.threshold);
     case VictoryConditionType.Custom:
-      return condition.description
-        ? `custom:${condition.description}`
-        : 'custom';
     default:
-      return 'custom';
+      return customVictoryToken(condition.description);
   }
 }
 

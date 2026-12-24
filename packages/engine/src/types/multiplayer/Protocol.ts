@@ -309,6 +309,15 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(['player', 'opponent']),
 });
 
+/** A custom objective's result (`objectives/customVictory.ts`). */
+export const DeclareResultIntentSchema = z.object({
+  kind: z.literal('DeclareResult'),
+  /** The side answering. Absent: a game master's ruling, or one person alone. */
+  side: z.enum(['player', 'opponent']).optional(),
+  /** Null refuses the other side's claim or takes back one's own. */
+  winner: z.enum(['player', 'opponent', 'draw']).nullable(),
+});
+
 const EjectIntentSchema = z.object({
   kind: z.literal('Eject'),
   unitId: z.string().min(1),
@@ -440,6 +449,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   AdvancePhaseIntentSchema,
   PassIntentSchema,
   ConcedeIntentSchema,
+  DeclareResultIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
   OccupySeatIntentSchema,

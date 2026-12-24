@@ -7,6 +7,7 @@ import {
   type IAttackResolvedPayload,
   type IAttacksRevealedPayload,
   type ICriticalHitResolvedPayload,
+  type ILocationBreachedPayload,
   type IDamageAppliedPayload,
   type IDesignatorMarkerAppliedPayload,
   type IEmpMinefieldEffectAppliedPayload,
@@ -33,6 +34,7 @@ import {
   type IObjectiveLostPayload,
   type IObjectiveProgressPayload,
   type IVictoryPointsScoredPayload,
+  type IVictoryProposalChangedPayload,
   type IPhaseChangedPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
@@ -120,12 +122,14 @@ import {
   applyGameEnded,
   applyGameStarted,
 } from './lifecycle';
+import { applyLocationBreached } from './locationBreached';
 import { applyMovementInterrupted } from './movementInterrupted';
 import {
   applyObjectiveCaptured,
   applyObjectiveLost,
   applyObjectiveProgress,
   applyVictoryPointsScored,
+  applyVictoryProposalChanged,
 } from './objectiveReducer';
 import {
   applyInitiativeOrderSet,
@@ -365,9 +369,14 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.ObjectiveProgress]: withPayload<IObjectiveProgressPayload>(
     applyObjectiveProgress,
   ),
+  [GameEventType.LocationBreached]: withPayload<ILocationBreachedPayload>(
+    applyLocationBreached,
+  ),
   [GameEventType.VictoryPointsScored]: withPayload<IVictoryPointsScoredPayload>(
     applyVictoryPointsScored,
   ),
+  [GameEventType.VictoryProposalChanged]:
+    withPayload<IVictoryProposalChangedPayload>(applyVictoryProposalChanged),
   [GameEventType.TerrainChanged]:
     withPayload<ITerrainChangedPayload>(applyTerrainChanged),
   [GameEventType.MinefieldChanged]: withPayload<IMinefieldChangedPayload>(

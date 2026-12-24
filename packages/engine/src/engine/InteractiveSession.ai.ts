@@ -121,8 +121,9 @@ function runInteractiveSessionMovementAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {
@@ -256,8 +257,9 @@ function runInteractiveSessionWeaponAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {
@@ -324,8 +326,9 @@ function runInteractiveSessionPhysicalAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {

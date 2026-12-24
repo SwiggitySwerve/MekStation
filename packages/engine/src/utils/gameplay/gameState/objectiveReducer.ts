@@ -13,6 +13,7 @@ import type {
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
   IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
@@ -112,4 +113,13 @@ export function applyVictoryPointsScored(
     ...state,
     victoryPoints: { ...tally, [side]: tally[side] + points },
   };
+}
+
+/** Opens a side's custom objective claim, or clears the open one. */
+export function applyVictoryProposalChanged(
+  state: IGameState,
+  { by, winner }: IVictoryProposalChangedPayload,
+): IGameState {
+  const { victoryProposal: _closed, ...rest } = state;
+  return winner === null ? rest : { ...rest, victoryProposal: { by, winner } };
 }

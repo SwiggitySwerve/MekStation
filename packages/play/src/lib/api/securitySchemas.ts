@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
@@ -124,6 +125,7 @@ const MatchConfigSchema = z
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
+    customObjective: z.string().max(CUSTOM_OBJECTIVE_MAX_LENGTH).optional(),
     fogOfWar: z.boolean().optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),

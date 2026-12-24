@@ -16,6 +16,7 @@ import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
 import { seedBattleMission } from '../objectives/battleMission';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
+import { seedCustomVictory } from '../objectives/customVictory';
 import { seedRetreatVictory } from '../objectives/retreatVictory';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
@@ -69,6 +70,7 @@ export function applyGameCreated(
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
     ...seedRetreatVictory(payload.config?.victoryConditions),
+    ...seedCustomVictory(payload.config?.victoryConditions),
     ...seedBattleMission(payload.mission, units),
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),

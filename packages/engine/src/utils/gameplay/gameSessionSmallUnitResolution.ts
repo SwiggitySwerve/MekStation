@@ -21,6 +21,7 @@ import {
   createDamageAppliedEvent,
 } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
+import { thinAirDamage } from './hullBreach';
 import { isPlatoonInOpen, platoonCasualties } from './infantry/platoonDamage';
 import {
   PLATOON_LOCATION,
@@ -173,7 +174,7 @@ export function emitSquadAttackHit(
   }
   const location = rollTrooper(alive, input.d6Roller);
 
-  const { damage } = input.weaponData;
+  const damage = thinAirDamage(input.targetState, input.weaponData.damage);
   const plate = armor[location] ?? 0;
   const killed = damage > plate;
   reportHit(input, output, location, damage);

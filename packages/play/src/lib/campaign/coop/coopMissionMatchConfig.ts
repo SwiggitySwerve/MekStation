@@ -1,7 +1,11 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
-import { VictoryConditionType, type IEncounter } from '@/types/encounter';
+import {
+  CUSTOM_OBJECTIVE_MAX_LENGTH,
+  VictoryConditionType,
+  type IEncounter,
+} from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
 
 /** Most units one co-op mission match holds, the enemy included. */
@@ -18,6 +22,8 @@ export interface ICoopMissionMatchConfig {
   readonly crippleThreshold?: number;
   /** Set when the encounter uses the Force Enemy Retreat condition. */
   readonly forceRetreat?: true;
+  /** The Custom Objective condition's description; absent: none. */
+  readonly customObjective?: string;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly minefields?: IMinefieldSetting;
 }
@@ -36,6 +42,9 @@ export function coopMissionMatchConfig(
   const cripple = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Cripple,
   );
+  const custom = encounter.victoryConditions.find(
+    ({ type }) => type === VictoryConditionType.Custom,
+  );
   return {
     mapRadius: encounter.mapConfig.radius,
     turnLimit:
@@ -49,6 +58,13 @@ export function coopMissionMatchConfig(
     ...(encounter.victoryConditions.some(
       ({ type }) => type === VictoryConditionType.Retreat,
     ) && { forceRetreat: true }),
+    // A description saved longer than the editor takes is cut, not refused.
+    ...(custom && {
+      customObjective: (custom.description ?? '').slice(
+        0,
+        CUSTOM_OBJECTIVE_MAX_LENGTH,
+      ),
+    }),
     ...(encounter.mapConfig.conditions && {
       environmentalConditions: encounter.mapConfig.conditions,
     }),

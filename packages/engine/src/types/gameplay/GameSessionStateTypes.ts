@@ -1011,6 +1011,16 @@ export interface IGameState {
    */
   readonly retreatVictory?: true;
   /**
+   * Set when the opening records the custom objective. Owner:
+   * `objectives/customVictory.ts`.
+   */
+  readonly customVictory?: { readonly description?: string };
+  /** The custom objective result one side claims, until the other answers. */
+  readonly victoryProposal?: {
+    readonly by: GameSide;
+    readonly winner: GameSide | 'draw';
+  };
+  /**
    * What the battle is fought over, from the opening. Absent: the enemy force.
    * Owner: `objectives/battleMission.ts`.
    */

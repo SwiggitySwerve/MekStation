@@ -365,7 +365,7 @@ export interface IMovementCapability {
   /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
   readonly conditionsMPLost?: number;
   /** The battle's air, where not standard: a partial wing lifts less. */
-  readonly atmosphere?: 'thin' | 'trace' | 'vacuum';
+  readonly atmosphere?: 'high' | 'thin' | 'trace' | 'vacuum';
   /** Walking MP */
   readonly walkMP: number;
   /**

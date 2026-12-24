@@ -108,15 +108,17 @@ export const DEFAULT_VICTORY_CONDITIONS: readonly IVictoryCondition[] = [
   { type: VictoryConditionType.DestroyAll },
 ];
 
-/**
- * No battle can judge a custom objective, so new encounters do not offer it.
- * An encounter saved with one still opens and shows this.
- */
-export function unjudgedVictoryNote(type: VictoryConditionType): string | null {
+/** Who decides a custom objective; null for a condition the rules judge. */
+export function victoryDecidedByNote(
+  type: VictoryConditionType,
+): string | null {
   return type === VictoryConditionType.Custom
-    ? 'Battles do not judge this. The last side standing wins, and a turn limit ends the battle in a draw.'
+    ? 'People decide when it is met: the game master or both sides in a hosted match, you alone against the computer. The last side standing and a turn limit still end the battle.'
     : null;
 }
+
+/** The longest custom objective description the editor takes. */
+export const CUSTOM_OBJECTIVE_MAX_LENGTH = 100;
 
 /**
  * Map configuration for an encounter.
@@ -421,6 +423,9 @@ export function validateEncounter(
 
   // Validate victory conditions
   for (const vc of encounter.victoryConditions) {
+    if (vc.type === VictoryConditionType.Custom && !vc.description?.trim()) {
+      errors.push('Describe the custom objective');
+    }
     if (
       vc.type === VictoryConditionType.TurnLimit &&
       (!vc.turnLimit || vc.turnLimit <= 0)

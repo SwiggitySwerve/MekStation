@@ -69,6 +69,7 @@ import {
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import { withHullBreaches } from '@/utils/gameplay/hullBreach';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
@@ -118,6 +119,7 @@ import {
   abortInteractiveSession,
   advanceInteractiveSession,
   concedeInteractiveSession,
+  declareInteractiveResult,
   getInteractiveSessionOutcome,
   getInteractiveSessionResult,
   hasInteractiveSessionPublishedOutcome,
@@ -317,6 +319,7 @@ export class InteractiveSession
       playerUnits,
       opponentUnits,
       config.environmentalConditions?.temperature,
+      config.environmentalConditions?.atmosphere,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
@@ -334,6 +337,21 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const adoptSession = (session: IGameSession): void => {
+      const previousSession = this.session;
+      this.session = this.localRandom
+        ? this.localRandom.adopt(
+            previousSession,
+            session,
+            !this.deferCommandEffects,
+          )
+        : session;
+      if (!this.suppressOutcomePublication && !this.deferCommandEffects)
+        persistNewInteractiveSessionEvents(
+          this.runtimeContext,
+          previousSession,
+        );
+    };
     return {
       gameConfig: this.gameConfig,
       weaponsByUnit: this.weaponsByUnit,
@@ -347,21 +365,17 @@ export class InteractiveSession
       startedAt: this.startedAt,
       linkage: this.linkage,
       getSession: () => this.session,
-      setSession: (session) => {
-        const previousSession = this.session;
-        this.session = this.localRandom
-          ? this.localRandom.adopt(
-              previousSession,
-              session,
-              !this.deferCommandEffects,
-            )
-          : session;
-        if (!this.suppressOutcomePublication && !this.deferCommandEffects)
-          persistNewInteractiveSessionEvents(
-            this.runtimeContext,
-            previousSession,
-          );
-      },
+      // Whatever a command or phase just did may have holed a location in thin
+      // air; those rolls join the same commit.
+      setSession: (session) =>
+        adoptSession(
+          withHullBreaches(
+            session,
+            this.session.events.length,
+            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          ),
+        ),
+      adoptSession: (session) => adoptSession(session),
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,
       getSuppressOutcomePublication: () => this.suppressOutcomePublication,
@@ -1024,6 +1038,14 @@ export class InteractiveSession
    */
   concede = (side: GameSide): void => {
     concedeInteractiveSession(this.runtimeContext, side);
+  };
+
+  /** Claims, agrees, refuses or rules a custom objective's result. */
+  declareResult = (
+    by: GameSide | undefined,
+    winner: GameSide | 'draw' | null,
+  ): void => {
+    declareInteractiveResult(this.runtimeContext, by, winner);
   };
 
   /**

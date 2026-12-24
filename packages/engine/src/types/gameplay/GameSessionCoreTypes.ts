@@ -175,6 +175,8 @@ export enum GameEventType {
    * → arm cascade).
    */
   LocationDestroyed = 'location_destroyed',
+  /** A location was holed in air too thin to breathe; what it mounts is dead. */
+  LocationBreached = 'location_breached',
   /**
    * Per `integrate-damage-pipeline`: fired when damage transfers from one
    * destroyed location to its canonical transfer target (arms → side
@@ -346,6 +348,8 @@ export enum GameEventType {
   ObjectiveProgress = 'objective_progress',
   /** A side was paid for the control points it held in an End Phase. */
   VictoryPointsScored = 'victory_points_scored',
+  /** A side claimed a custom objective's result, or the claim was withdrawn. */
+  VictoryProposalChanged = 'victory_proposal_changed',
 
   // Combat morale and withdrawal events
   /**
@@ -453,6 +457,7 @@ export const GAME_INTENT_TYPES = [
   'eject',
   'withdraw',
   'concede',
+  'declareResult',
 ] as const;
 
 export type GameIntentType = (typeof GAME_INTENT_TYPES)[number];
