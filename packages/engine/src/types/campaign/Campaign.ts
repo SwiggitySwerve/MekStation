@@ -31,6 +31,7 @@ import type {
   ICapturedPerson,
   ICapturedRansomOffer,
   IPrisoner,
+  IPrisonerCustody,
   IPrisonerRansomOffer,
 } from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
@@ -335,6 +336,9 @@ export interface ICampaign {
 
   /** The ransom offer open on some of them. Absent when none. */
   readonly prisonerRansomOffer?: IPrisonerRansomOffer;
+
+  /** Temporary holding capacity and the matter awaiting an answer. */
+  readonly prisonerCustody?: IPrisonerCustody;
 
   /** The company's own people in enemy hands. Absent when none. */
   readonly capturedPeople?: readonly ICapturedPerson[];

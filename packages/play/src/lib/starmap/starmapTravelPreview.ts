@@ -60,6 +60,26 @@ const estimateProcessors = (
     createFinancialProcessor(stores),
   ].sort((a, b) => a.phase - b.phase);
 
+const tripDays = (jumpCount: number, rules: IStarmapTravelRules): number =>
+  jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
+
+/**
+ * Days one travel order takes between two systems; undefined when there is no
+ * way or no trip. Needs the star map (loadStarMap).
+ */
+export function travelDaysBetween(
+  fromSystemId: string,
+  toSystemId: string,
+  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
+): number | undefined {
+  const jumpCount = starMap().jumpsBetween(
+    fromSystemId,
+    toSystemId,
+    rules.maxJumpDistanceLy,
+  );
+  return jumpCount ? tripDays(jumpCount, rules) : undefined;
+}
+
 /** Needs the star map (loadStarMap). */
 export function buildStarmapTravelPreview(
   campaign: ICampaign,
@@ -130,8 +150,7 @@ export function buildStarmapTravelPreview(
   const routeLegs = buildStarmapRouteLegs(route);
   const jumpCount = routeLegs.length;
   const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
-  const elapsedDays =
-    jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
+  const elapsedDays = tripDays(jumpCount, rules);
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,

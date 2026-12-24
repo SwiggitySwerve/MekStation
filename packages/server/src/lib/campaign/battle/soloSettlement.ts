@@ -5,6 +5,7 @@
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
+import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
@@ -25,7 +26,10 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { campaignOutcome } from './campaignBattle';
 import { creditBattlePilots } from './creditBattlePilots';
 import { readSoloBattleForSettlement } from './soloEncounter';
-import { soloSettlementDesignDigest } from './soloSettlementDesign';
+import {
+  soloSettlementDesignDigest,
+  soloSettlementNewPrice,
+} from './soloSettlementDesign';
 
 export function applySoloBattle(
   access: ISoloCampaignAccess,
@@ -52,6 +56,7 @@ export function applySoloBattle(
       if (original) return original;
       const repository = getPilotRepository();
       const designs = new Map<string, string>();
+      const newPrices = new Map<string, IUnitNewPrice>();
       const pilots = outcome.roster.map((delta) => {
         designs.set(
           delta.rosterUnitId,
@@ -62,6 +67,13 @@ export function applySoloBattle(
             delta.rosterUnitId,
           ),
         );
+        const newPrice = soloSettlementNewPrice(
+          db,
+          access.campaignId,
+          body,
+          delta.rosterUnitId,
+        );
+        if (newPrice) newPrices.set(delta.rosterUnitId, newPrice);
         const pilot = delta.pilotRef && repository.getById(delta.pilotRef);
         if (
           !pilot ||
@@ -77,6 +89,7 @@ export function applySoloBattle(
         pilots,
         designs,
         new Date().toISOString(),
+        newPrices,
       );
       if (pilots.some((pilot) => !settled.plan.battleRecords.has(pilot.id)))
         throw new Error('Missing pilot result');

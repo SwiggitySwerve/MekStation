@@ -66,18 +66,13 @@ function getShorthandedModifier(
  *
  * @param patientEntry - The injured person's roster entry
  * @param injury - The injury being treated
- * @param options - Campaign options
- * @returns Medical check result (always no_change, waits for next period)
+ * @returns Medical check result (always no_change)
  */
 export function naturalHealing(
   patientEntry: ICampaignRosterEntry,
   injury: IInjury,
-  options: ICampaignOptions,
 ): IMedicalCheckResult {
-  const modifiers = [
-    { name: 'Natural Healing', value: 0 },
-    { name: 'Waiting Period', value: options.healingWaitingPeriod },
-  ];
+  const modifiers = [{ name: 'Natural Healing', value: 0 }];
 
   return {
     patientId: patientEntry.pilotId,
@@ -128,7 +123,7 @@ export function standardMedicalCheck(
 ): IMedicalCheckResult {
   // No doctor: use natural healing
   if (!doctorEntry) {
-    return naturalHealing(patientEntry, injury, options);
+    return naturalHealing(patientEntry, injury);
   }
 
   // Get medicine skill

@@ -51,6 +51,7 @@ import type {
   ICapturedPerson,
   ICapturedRansomOffer,
   IPrisoner,
+  IPrisonerCustody,
   IPrisonerRansomOffer,
 } from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
@@ -271,6 +272,7 @@ export interface SerializedCampaignBody {
   /** Prisoners of war and the ransom offer open on them (`ICampaign`). */
   readonly prisoners?: readonly IPrisoner[];
   readonly prisonerRansomOffer?: IPrisonerRansomOffer;
+  readonly prisonerCustody?: IPrisonerCustody;
   /** Our own people in enemy hands and the enemy's price (`ICampaign`). */
   readonly capturedPeople?: readonly ICapturedPerson[];
   readonly capturedRansomOffer?: ICapturedRansomOffer;

@@ -25,7 +25,9 @@
  *          bearer only expired). A verified principal that is not the host
  *          is refused `409` with reason `live-coop-session` and the live
  *          `matchId`, in the conflict shape with the stored record (the
- *          blocked shape when no record is readable). Every refusal writes
+ *          blocked shape when no record is readable). A host save that
+ *          takes a unit fighting in this session's battle off the roster is
+ *          refused `403` with code `UNIT_IN_BATTLE`. Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
  *          co-op host holds the campaign, everyone is refused: no usable
@@ -47,6 +49,7 @@ import {
   refuseCampaignLifecycle,
   varyByLifecycleRules,
 } from '@/api-routes/campaignLifecycleGate';
+import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -165,6 +168,9 @@ function isValidPutBody(value: unknown): value is PutBody {
 const HOST_SESSION_REQUIRED = 'HOST_SESSION_REQUIRED';
 const HOST_SESSION_EXPIRED = 'HOST_SESSION_EXPIRED';
 
+/** Why a host save that drops a unit from a battle being fought is refused. */
+const UNIT_IN_BATTLE = 'UNIT_IN_BATTLE';
+
 /** The typed body of a `401`/`403` live-write refusal. */
 type LiveWriteRefusal = {
   error: string;
@@ -172,6 +178,7 @@ type LiveWriteRefusal = {
   code:
     | typeof HOST_SESSION_REQUIRED
     | typeof HOST_SESSION_EXPIRED
+    | typeof UNIT_IN_BATTLE
     | 'LIVE_SESSION_ACTIVE';
   /** Why the bearer failed (the verifier's reason), or `not-live-host`. */
   reason: string;
@@ -402,6 +409,24 @@ export default async function handler(
       }
       if (live !== null && verdict?.kind === 'member') {
         refuseForLiveSession(res, id, live.matchId);
+        return;
+      }
+      if (
+        live !== null &&
+        stored.kind === 'ok' &&
+        (await removesUnitInBattle(
+          live.matchId,
+          stored.record.body,
+          body.envelope.body,
+        ))
+      ) {
+        res.status(403).json({
+          error: 'A unit in a battle being fought cannot be sold.',
+          kind: 'refused',
+          code: UNIT_IN_BATTLE,
+          reason: 'unit-in-battle',
+          matchId: live.matchId,
+        });
         return;
       }
 

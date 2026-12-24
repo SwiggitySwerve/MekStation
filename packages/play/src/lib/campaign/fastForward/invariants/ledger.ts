@@ -76,6 +76,7 @@ export const TRANSACTION_TYPE_SIGN: Readonly<Record<TransactionType, 1 | -1>> =
     [TransactionType.Salvage]: 1,
     [TransactionType.LoanDisbursement]: 1,
     [TransactionType.ContractPayment]: 1,
+    [TransactionType.BattleLossCompensation]: 1,
     [TransactionType.Expense]: -1,
     [TransactionType.Repair]: -1,
     [TransactionType.Maintenance]: -1,

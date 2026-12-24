@@ -70,8 +70,11 @@ version, journal revision, or replay fence.
   afterward:** `restoreDirtyAfterRollback` dispatches nothing. Unlike an ordinary
   reducer field no-op, this preserves state identity and notifies no subscribers.
 - **Take-server without conflictServerRecord:** returns false without fetching
-  or dispatching, including launch-only conflicts. There is no launch resync
-  through this path; the UI checks the return value.
+  or dispatching, including launch-only conflicts. A launch resync goes through
+  `resyncToServer`: it takes a held record the same way, otherwise saves unsaved
+  edits and then runs `loadCampaign`. It returns false, loading nothing, while
+  edits stay unsaved. It does not clear the launch conflict or read the launch
+  head; the card clears the banner when it returns true.
 - **Pending-write marker:** `useCampaignStore.pendingWrite` is not reducer
   state. A subscriber on the persistence store derives it in the same task as
   the dispatch that changes `dirty`, `baseVersion`, `editSeq`, `campaignId` or

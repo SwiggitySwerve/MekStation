@@ -7,7 +7,10 @@ import {
   surgeryRefusal,
   workingDoctors,
 } from '@/lib/campaign/medical/doctorCapacity';
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import {
+  isRosterPilotDeployable,
+  isRosterPilotSalaryEligible,
+} from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
@@ -92,6 +95,35 @@ export function orderSurgery(
       }
     );
   });
+}
+
+/**
+ * Name the commander, who must be on active duty. There is one at most, so
+ * the title leaves whoever had it.
+ */
+export function nameCommander(pilotId: string): ICommandActionResult {
+  const result = changePerson(pilotId, (entry) =>
+    isRosterPilotDeployable(entry)
+      ? { isCommander: true }
+      : 'Only someone on active duty can be the commander.',
+  );
+  if (!result.applied) return result;
+  const roster = useCampaignRosterStore.getState();
+  roster.applyPilotPatches(
+    new Map(
+      roster.pilots
+        .filter((one) => one.isCommander && one.pilotId !== pilotId)
+        .map((one) => [one.pilotId, { isCommander: false }]),
+    ),
+  );
+  return result;
+}
+
+/** Leave the campaign without a commander. */
+export function removeCommander(pilotId: string): ICommandActionResult {
+  return changePerson(pilotId, (entry) =>
+    entry.isCommander ? { isCommander: false } : 'They are not the commander.',
+  );
 }
 
 /** Give someone a second job, or none. */

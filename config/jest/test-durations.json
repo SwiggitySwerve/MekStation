@@ -450,6 +450,7 @@
   "src/__tests__/integration/coopDayComputeRealHost.test.ts": 2020,
   "src/__tests__/integration/coopMissionLaunchCheckpoint.test.ts": 3210,
   "src/__tests__/integration/coopMutationPersistence.test.ts": 1170,
+  "src/__tests__/integration/coopUnitTrade.test.tsx": 3300,
   "packages/server/src/services/units/__tests__/customCombatDefinition.integration.test.ts": 1500,
   "src/stores/__tests__/EquipmentBrowserReachability.test.ts": 1850,
   "packages/engine/src/services/equipment/__tests__/EquipmentLoading.test.ts": 2370,

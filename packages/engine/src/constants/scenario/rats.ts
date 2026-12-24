@@ -7,5 +7,6 @@ export {
   resolveEnemyChoice,
   FACTION_OPTIONS,
   getRAT,
+  selectUnitFromRAT,
   selectUnitsFromRAT,
 } from './rats/ratRegistry';

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -13,6 +13,8 @@ import type {
   IGmTimeCascadePublicEffect,
 } from '@/types/interventions';
 
+import { useStarMap } from '@/components/campaign/useStarMap';
+import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { ActionLedger } from '@/lib/interventions/ActionLedger';
 import { registerGmCampaignInterventionImplementers } from '@/lib/interventions/GmCampaignInterventionImplementer';
 import {
@@ -20,11 +22,14 @@ import {
   prepareGmCascadeApproval,
   recordGmCascadeApproval,
 } from '@/lib/interventions/GmCascadePreviewPipeline';
-import { buildRosterRecoveryPatchesFromExternalEffects } from '@/lib/interventions/GmRosterRecoveryProjection';
 import { registerGmTimeCascadeInterventionImplementer } from '@/lib/interventions/GmTimeCascadeInterventionImplementer';
+import { projectTimeCascadeEffectsForRecord } from '@/lib/interventions/GmTimeCascadeProjection';
 import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
+import { travelDaysBetween } from '@/lib/starmap/starmapTravelPreview';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { withBattleQueueAttached } from '@/stores/campaign/useCampaignStore.persistence';
 
 import {
   buildRepairCompletionCommand,
@@ -136,11 +141,28 @@ export function GmCampaignInterventionControlPlane({
     () => mergeLedgerRows(persistedRows.gmRows, sessionGmRows),
     [persistedRows, sessionGmRows],
   );
-  const rosterEntries = useCampaignRosterStore((state) => state.pilots);
   const rosterUnits = useCampaignRosterStore((state) => state.units);
-  const applyPilotPatches = useCampaignRosterStore(
-    (state) => state.applyPilotPatches,
+  const { map: starMap } = useStarMap();
+  const hasMap = typeof starMap === 'object';
+  const here = campaign.currentSystemId ?? 'terra';
+  const systems = useMemo(
+    () =>
+      typeof starMap === 'object'
+        ? starMap
+            .systemsOn(campaign.currentDate)
+            .filter(({ id }) => id !== here)
+        : [],
+    [starMap, campaign.currentDate, here],
   );
+  // A queued battle is applied on the next day and needs the pilot records;
+  // load them now so the preview applies it as the jump will.
+  useEffect(() => {
+    void loadPilotVaultFor(
+      campaign,
+      getCampaignStore().getState().pendingBattleOutcomes,
+      campaignDayStores,
+    );
+  }, [campaign]);
 
   // Balance and date the current preview was computed from; the panel shows
   // them as "before", also after the campaign has moved on.
@@ -213,10 +235,10 @@ export function GmCampaignInterventionControlPlane({
             command: buildTimeCascadeCommand({
               ...base,
               days: request.days,
+              destinationSystemId: request.destinationSystemId,
               now,
-              rosterEntries,
             }),
-            state: campaign as IGmTimeCascadeInterventionState,
+            state: withBattleQueue(campaign),
             authority,
             interventionId: TIME_CASCADE_ID,
             now,
@@ -254,13 +276,16 @@ export function GmCampaignInterventionControlPlane({
    * Runs one prepared approval under the preview's token. A blocked
    * preparation is reported; otherwise `approve-started` must be accepted
    * (a duplicate or stale approve is refused here, before anything is
-   * applied), the update goes to `onApplyCampaignUpdate`, and only once it
+   * applied), `apply` makes the change, and only once it
    * applied does `record` run. A refusal, or a throw anywhere after the
    * start, is answered under the same token, so nothing escapes the click.
    */
   const runApproval = async <TState extends GmCampaignUpdate>(
     token: number,
     prepared: GmCascadeApprovalPreparation<TState>,
+    apply: (
+      approved: IGmCascadePreparedApproval<TState>,
+    ) => void | string | null | Promise<string | null | void>,
     record: (applied: IGmCascadePreparedApproval<TState>) => void,
   ): Promise<void> => {
     if (prepared.status === 'blocked') {
@@ -269,7 +294,7 @@ export function GmCampaignInterventionControlPlane({
     }
     if (!dispatch({ type: 'approve-started', token })) return;
     try {
-      const refusal = await onApplyCampaignUpdate(prepared.state);
+      const refusal = await apply(prepared);
       if (typeof refusal === 'string') {
         dispatch({ type: 'approve-refused', token, reason: refusal });
         return;
@@ -289,8 +314,8 @@ export function GmCampaignInterventionControlPlane({
    * Approves the current preview under a fresh intervention id (the preview's
    * id, the time in base 36 and six random base-36 characters), so each
    * approval is its own ledger record and row. The approval is prepared
-   * without touching any ledger and run through `runApproval`; a time
-   * cascade's roster patches are made only once its update applied.
+   * without touching any ledger and run through `runApproval`; a time jump
+   * is played by the campaign store, everything else is an update.
    */
   const handleApprove = async (): Promise<void> => {
     if (control.kind !== 'previewed' && control.kind !== 'refused') return;
@@ -316,19 +341,15 @@ export function GmCampaignInterventionControlPlane({
           approvedAt,
           createdAt: approvedAt,
         }),
-        (prepared) => {
-          const timePayload = prepared.record.domainPayload as
-            | IGmTimeCascadeInterventionDomainPayload
-            | undefined;
-          applyPilotPatches(
-            buildRosterRecoveryPatchesFromExternalEffects(
-              timePayload?.projectedEffects.flatMap(
-                (effect) => effect.externalEffects,
-              ) ?? [],
-            ),
+        ({ record }) => {
+          const [effect] = projectTimeCascadeEffectsForRecord(
+            record as Parameters<typeof projectTimeCascadeEffectsForRecord>[0],
           );
-          recordApplied(timeLedger, approval, prepared);
+          return effect
+            ? getCampaignStore().getState().jumpTime(effect)
+            : 'The jump has no days to play.';
         },
+        (prepared) => recordApplied(timeLedger, approval, prepared),
       );
       return;
     }
@@ -348,6 +369,7 @@ export function GmCampaignInterventionControlPlane({
         approvedAt,
         createdAt: approvedAt,
       }),
+      ({ state }) => onApplyCampaignUpdate(state),
       (prepared) => recordApplied(campaignLedger, approval, prepared),
     );
   };
@@ -408,6 +430,8 @@ export function GmCampaignInterventionControlPlane({
       />
 
       <GmCampaignInterventionActions
+        systems={systems}
+        tripDaysTo={(id) => (hasMap ? travelDaysBetween(here, id) : undefined)}
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}
@@ -442,6 +466,18 @@ export function GmCampaignInterventionControlPlane({
       </div>
     </section>
   );
+}
+
+/** `campaign` as the next day would start from it: with the store's queue. */
+function withBattleQueue(campaign: ICampaign): IGmTimeCascadeInterventionState {
+  const live = getCampaignStore().getState();
+  return live.campaign?.id === campaign.id
+    ? withBattleQueueAttached(
+        campaign,
+        live.pendingBattleOutcomes,
+        live.processedBattleIds,
+      )
+    : campaign;
 }
 
 function buildManualPublicEffect(

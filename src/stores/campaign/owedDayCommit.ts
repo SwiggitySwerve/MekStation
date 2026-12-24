@@ -15,19 +15,23 @@ import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
 
-import type { MaybePromise } from './useCampaignStore.types';
+import type {
+  CampaignGet,
+  CampaignSet,
+  MaybePromise,
+} from './useCampaignStore.types';
 
 import {
   commitDay,
-  computeDays,
   installDays,
   isPromiseLike,
-  ONE_DAY,
-  type CampaignGet,
-  type CampaignSet,
   type DayNotSavedReporter,
-  type ICampaignAdvance,
 } from './campaignDayCommit';
+import {
+  computeDays,
+  ONE_DAY,
+  type ICampaignAdvance,
+} from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';

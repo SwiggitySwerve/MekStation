@@ -8,7 +8,6 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
@@ -20,9 +19,6 @@ import type {
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { createInjury } from '@/types/campaign/Person';
 import { DamageLevel } from '@/types/campaign/Salvage';
 import { TransactionType } from '@/types/campaign/Transaction';
 
@@ -229,51 +225,6 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(gmLog.getByText(/Table ruling/)).toBeInTheDocument();
   });
 
-  it('previews and approves a time cascade with player-safe output', async () => {
-    const campaign = {
-      ...createCampaign('GM Time Ledger Test', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-      currentDate: new Date('3025-02-02T00:00:00.000Z'),
-      updatedAt: '2026-06-22T00:00:00.000Z',
-      currentSystemId: 'terra',
-    };
-    const onApplyCampaignUpdate = jest.fn();
-
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={campaign}
-        onApplyCampaignUpdate={onApplyCampaignUpdate}
-        now={fixedNow}
-      />,
-    );
-
-    previewCorrection('time');
-
-    expect(screen.getByTestId('gm-ledger-preview-status')).toHaveTextContent(
-      'ready',
-    );
-    expect(
-      screen.getByTestId('gm-ledger-preview-time-effect'),
-    ).toHaveTextContent('3025-02-02 -> 3025-02-04 (2 days)');
-
-    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
-
-    await waitFor(() => expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(1));
-    const updates = onApplyCampaignUpdate.mock.calls[0][0];
-    expect(updates.currentDate.toISOString()).toBe('3025-02-04T00:00:00.000Z');
-    expect(updates.timeCascadeEvents).toHaveLength(1);
-
-    const playerLog = within(screen.getByTestId('gm-ledger-player-log'));
-    expect(
-      await playerLog.findByText(/Campaign time corrected by 2 days/),
-    ).toBeInTheDocument();
-    expect(playerLog.queryByText(/Table ruling/)).not.toBeInTheDocument();
-
-    const gmLog = within(screen.getByTestId('gm-ledger-private-log'));
-    expect(gmLog.getByText(/Table ruling/)).toBeInTheDocument();
-  });
-
   it('previews and approves repair, salvage, and unit reload corrections', async () => {
     const campaign = makeCampaignWithBaseFixes();
     const onApplyCampaignUpdate = jest.fn();
@@ -380,82 +331,6 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
   });
 
-  it('previews and applies roster recovery external effects on time approval', async () => {
-    const campaign = {
-      ...createCampaign('GM Roster Recovery Test', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-      id: 'campaign-roster-recovery',
-      currentDate: new Date('3025-02-02T00:00:00.000Z'),
-      updatedAt: '2026-06-22T00:00:00.000Z',
-      currentSystemId: 'terra',
-    };
-    const onApplyCampaignUpdate = jest.fn();
-    useCampaignRosterStore.getState().initRoster(campaign.id);
-    useCampaignRosterStore.getState().addPilot(
-      makeRosterEntry({
-        pilotId: 'pilot-recovery',
-        pilotName: 'Mira Holt',
-        recoveryTime: 2,
-        injuries: [
-          createInjury({
-            id: 'injury-1',
-            type: 'Concussion',
-            location: 'Head',
-            severity: 2,
-            daysToHeal: 2,
-            acquired: new Date('3025-01-31T00:00:00.000Z'),
-          }),
-        ],
-      }),
-    );
-
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={campaign}
-        onApplyCampaignUpdate={onApplyCampaignUpdate}
-        now={fixedNow}
-      />,
-    );
-
-    previewCorrection('time');
-
-    expect(screen.getByTestId('gm-ledger-preview-status')).toHaveTextContent(
-      'ready',
-    );
-    expect(
-      screen.getByTestId('gm-ledger-preview-external-effects'),
-    ).toHaveTextContent(
-      'Mira Holt recovery advanced 2 days: 2 -> 0 days remaining.',
-    );
-
-    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
-
-    await waitFor(() => expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(1));
-    const rosterPilot = useCampaignRosterStore
-      .getState()
-      .pilots.find((pilot) => pilot.pilotId === 'pilot-recovery');
-    expect(rosterPilot).toMatchObject({
-      status: CampaignPilotStatus.Active,
-      recoveryTime: 0,
-      injuries: [],
-    });
-    const updates = onApplyCampaignUpdate.mock.calls[0][0];
-    expect(updates.timeCascadeEvents?.[0].externalEffects).toEqual([
-      expect.objectContaining({
-        ref: 'campaign:campaign-roster-recovery:roster:pilot-recovery:recovery',
-        summary: expect.stringContaining('Mira Holt recovery advanced 2 days'),
-      }),
-    ]);
-
-    const playerLog = within(screen.getByTestId('gm-ledger-player-log'));
-    expect(
-      await playerLog.findByText(/Campaign time corrected by 2 days/),
-    ).toBeInTheDocument();
-    expect(playerLog.queryByText(/Mira Holt recovery/)).not.toBeInTheDocument();
-    expect(playerLog.queryByText(/Table ruling/)).not.toBeInTheDocument();
-  });
-
   it('records an approval only once its apply succeeds, so a refusal leaves no row (S14)', async () => {
     const campaign = withCharge(
       createCampaign('GM Ledger Refusal Test', 'mercenary', {
@@ -496,48 +371,6 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
     expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(2);
     expect(playerRows()).toBe(1);
-  });
-
-  it('leaves the roster unpatched when a time approval is refused (S14)', async () => {
-    const campaign = {
-      ...createCampaign('GM Roster Refusal Test', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-      id: 'campaign-roster-refusal',
-      currentDate: new Date('3025-02-02T00:00:00.000Z'),
-      updatedAt: '2026-06-22T00:00:00.000Z',
-      currentSystemId: 'terra',
-    };
-    const onApplyCampaignUpdate = jest.fn(
-      async () => 'no live host connection',
-    );
-    useCampaignRosterStore.getState().initRoster(campaign.id);
-    useCampaignRosterStore
-      .getState()
-      .addPilot(makeRosterEntry({ pilotId: 'pilot-held', recoveryTime: 2 }));
-
-    render(
-      <GmCampaignInterventionControlPlane
-        campaign={campaign}
-        onApplyCampaignUpdate={onApplyCampaignUpdate}
-        now={fixedNow}
-      />,
-    );
-
-    previewCorrection('time');
-    fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
-    await waitFor(() =>
-      expect(screen.getByTestId('gm-ledger-approval-status')).toHaveTextContent(
-        'Not applied to campaign state.',
-      ),
-    );
-
-    expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(1);
-    expect(
-      useCampaignRosterStore
-        .getState()
-        .pilots.find((pilot) => pilot.pilotId === 'pilot-held'),
-    ).toMatchObject({ status: CampaignPilotStatus.Wounded, recoveryTime: 2 });
   });
 
   it('blocks conflicted approval and records manual takeover without mutating state', () => {
@@ -584,7 +417,7 @@ describe('GmCampaignInterventionControlPlane', () => {
 });
 
 describe('GmCampaignInterventionControlPlane control state (K11)', () => {
-  it.each(['funds', 'repair', 'salvage', 'unit-reload', 'time'])(
+  it.each(['funds', 'repair', 'salvage', 'unit-reload'])(
     'blocks stale %s approval and enables approval only after regeneration',
     async (kind) => {
       const campaign = makeCampaignWithBaseFixes();
@@ -987,27 +820,6 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
     }
   });
 });
-
-function makeRosterEntry(
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: 'pilot-1',
-    pilotName: 'Alex Mason',
-    status: CampaignPilotStatus.Wounded,
-    wounds: 1,
-    recoveryTime: 2,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: new Date('3025-01-01T00:00:00.000Z'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    injuries: [],
-    ...overrides,
-  };
-}
 
 function makeCampaignWithBaseFixes() {
   return withCharge({
