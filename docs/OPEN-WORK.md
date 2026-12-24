@@ -113,7 +113,8 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Missile choices.** The player cannot choose LRMs or SRMs for an MML's direct shot, and iATMs have no indirect fire or special rounds.
 - **Guns that explode only at times.** A gun lost to a critical on a fighter never explodes, nor does an unfired B-Pod or M-Pod. In the simulator a Hyper-Velocity autocannon does not blow up on an attack roll of 2. _Where:_ `packages/engine/src/utils/gameplay/weaponExplosion.ts`, `attackRollExplosion.ts` beside it.
 - **TAG and Narc leftovers.** No catalog unit carries semi-guided LRMs, and no screen lets a player load them or pick which iNarc pods to fire. Copperhead, homing Arrow IV and laser-guided bombs do not use TAG. An ordinary indirect shot at a tagged target still pays for a spotter that attacks (`ComputeToHit.java:1694-1699`), and a unit that both tags and spots still takes +1 for spotting (`ComputeAttackerToHitMods.java:216`). In the simulator a Nemesis pod takes the whole shot, with no second roll at the first target, and the computer player's estimates leave out semi-guided relief, haywire pods and explosive pods. _Where:_ `packages/engine/src/utils/gameplay/designatorMarkers.ts`, `packages/engine/src/utils/gameplay/toHit/semiGuidedTagModifiers.ts`.
-- **Shared equipment is listed as Inner Sphere.** MegaMek gives about 270 items, for example the machine gun, to both technologies; the catalog and its loader call them Inner Sphere, so a Clan 'Mech's equipment list hides them behind "hide unavailable". _Where:_ `packages/engine/src/services/units/EnumParserRegistry.ts`. Cruise missiles keep damage 0 until artillery is built.
+- **Cruise missiles do no damage.** They keep damage 0 until artillery is built.
+- **Introduction years differ from MegaMek.** 137 of the 275 items that both technologies may use state another first year than MegaMek on at least one side, for example AC/2 ammunition 2300 (MegaMek 2290), the Long Tom cannon's ammunition 3079 (3012) and the flamer 2100 (1950). The light battle armor machine gun says 3060, where MegaMek has 3068. The year decides what a design of a given year may carry. _Where:_ `public/data/equipment/official/`, `scripts/equipment-catalog/shared-tech-base.mjs`.
 - **Melee and movement in the simulator resolve one unit at a time.** Only its weapon phase resolves together, as MegaMek does.
 - **Two tactical settings are missing.** `autoCycleActiveUnit` is saved but never read and has no control. The map also never centres on the unit that becomes active. Build or remove them. _Where:_ `src/stores/useTacticalSettingsStore.ts`.
 - **Damage feedback for every unit type.** Floating damage numbers, the critical-hit burst and the pilot-wound flash appear only on BattleMechs. Nothing announces critical hits, explosions or destruction to a screen reader. _Where:_ `src/components/gameplay/UnitToken/`, `src/utils/accessibility.ts`.
@@ -143,23 +144,19 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 - **Share a design with a link.** A link cannot reach another computer, because the server answers only its own, so none is offered; the Share page points to the design's file. Build it with shared games between devices.
 - **Capital ship record sheets.** Auxiliary rule sheets and exact PDF appearance are also unchecked. _Where:_ `packages/engine/src/services/printing/recordsheet/RULES.md`.
 - **Folders inside folders, and folders for pilots and forces.** The server keeps both; the Custom Units page makes one level of folders, for designs only. _Where:_ `src/components/units/folders/`, `src/pages/api/vault/folders/`.
-- **Show how an infantry platoon's Battle Value is made up.** Other unit types have a breakdown. _Where:_ `src/components/customizer/infantry/InfantryCustomizer.tsx`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
-- **Import every published unit correctly.** Most units match MegaMek. Known gaps, last measured on 10 November 2026, so measure each again first:
-  - An imported capital ship lists construction issues that are partly wrong: the WarShip reader looks for a `gravdecks` block, so every WarShip file is told it has no gravity decks (123 of 123). Of 394 published capital files, 313 list at least one issue and 44 are marked invalid. _Where:_ `WarShipUnitHandler.helpers.ts` and the capital handlers' validation in `packages/engine/src/services/units/handlers/`.
-  - Quirks are never printed on a record sheet.
-  - 607 units with mixed technology are listed as Inner Sphere, and five DropShips lose the Mixed label.
-  - Seven torpedo launchers and the Orion ON1-H's primitive AC/10 use the ordinary launcher and gun records.
-  - Some designs cannot be exported to MTF because the exporter does not know their armor (prototype ferro-fibrous, ballistic-reinforced, anti-penetrative ablation). Weapon quirks and some armor locations are lost on export. A ProtoMech's exported file loses its armor type and its electric discharge armor.
-  - Fixed and pod equipment on OmniMechs is recorded for each unit, not for each mount, so 281 designs show pods as locked.
-  - Weight rules still missing: the support hydrofoil 100-ton limit, support vehicles under 1 ton, five heat rows on fixed-wing support craft, and support armor slots. Vehicle armor rounding and trailer engines are not compared with MegaMekLab.
+- **Import every published unit correctly.** Measured on 23 December 2026 against the 10,988 published files. All 9,677 that could be paired with their catalog copy have its Battle Value, except one Ibex RV, whose light machine gun is priced differently; 132 'Mechs could not be paired, because their name or year differs. Known gaps:
+  - Not imported: 1,035 gun emplacements, 106 buildings, 32 handheld weapons and six 'Mechs whose layout has no reader.
+  - 4,124 committed 'Mech files state a rules level one step too high (2,648 Standard designs say Advanced, 357 Introductory ones say Standard). The converter and the import are right; the files are older. Regenerating them changes `rulesLevel` and, because the folders are named after it, their paths. _Where:_ `scripts/unit-conversion/MTF_RULES.md`.
+  - A vehicle's stated fuel (405 files) is lost in the editor, and 21 Unofficial vehicles and platoons are exported as Standard. One fighter, the Sangihe Shrike-Thrush Nanook, cannot be exported because its patchwork armor mixes technologies. Three Taranis battle armor files lose their weapon quirks.
+  - Of 394 capital ships, 215 list a construction issue and 44 are marked invalid. Most say that escape pods or officers are too few (181 and 34); neither is compared with MegaMekLab.
+  - The Lucifer III LCR-3 and the Seydlitz SYD-45X have a bomb bay when imported and none in the catalog.
+  - The Orion ON1-H's primitive AC/10 uses the ordinary gun's record.
+  - Weight rules still missing: support vehicles under 1 ton and five heat rows on fixed-wing support craft. Vehicle armor rounding and trailer engines are not compared with MegaMekLab.
   - A crew of several people can be printed but not edited or saved.
   - Whether a design may mix technologies is not checked against MegaMek.
-  - Comparing all 4,263 'Mechs' critical slots after a save and reload is not done. Eleven tripods had no centre-leg slots.
-  - An unknown, non-empty equipment block in a vehicle file is ignored without a message.
-  - An install from before 3 November 2026 can lack three record-sheet templates and says nothing. _Where:_ `scripts/mm-data/check-assets.mjs`.
 
-  _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`, `src/services/printing/`.
+  _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`.
 
 - **More custom designs in combat.** Saved two-legged BattleMechs, vehicles and aircraft can fight in Quick Game and in an encounter. Still missing:
   - Vehicles with six armor sides, battle armor, infantry, ProtoMechs and four-legged, three-legged or LAM 'Mechs cannot fight.
