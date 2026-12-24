@@ -29,6 +29,7 @@ import {
   getActiveCampaignSyncTransport,
   registerCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   _resetCoopRuntimeSessions,
   openCoopRuntimeSession,
@@ -376,6 +377,8 @@ describe('campaign refusal lifecycle over the wire', () => {
   }
 
   beforeEach(async () => {
+    // This browser hosts the session, as one that started it does.
+    rememberHostedCoopMatch(MATCH_ID, 'host-player');
     frameHandlers = [];
     _resetCoopRuntimeSessions();
     _resetCampaignSyncTransportsForTest();

@@ -15,7 +15,10 @@ import {
   _resetCampaignSyncTransportsForTest,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   resetCampaignStore,
@@ -160,6 +163,7 @@ beforeEach(() => {
   useCampaignMirrorStore.getState().reset();
   resetCampaignStore();
   window.sessionStorage.clear();
+  rememberHostedCoopMatch(MATCH_ID, 'member-player');
   storeCoopCampaignToken({
     matchId: MATCH_ID,
     playerId: 'member-player',

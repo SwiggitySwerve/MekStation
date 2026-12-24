@@ -26,6 +26,8 @@ import type { CampaignAuthority } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
+import { guestName } from '@/components/campaign/coop/useCoopParticipants';
 import { Badge, Button, Notice } from '@/components/ui';
 
 export interface CampaignSharePanelProps {
@@ -52,6 +54,7 @@ export interface CampaignSharePanelProps {
 /** Renders one grant row: who holds it, at what scope, and its state. */
 function grantRow(
   grant: ICampaignGrant,
+  playerName: (participantId: string) => string,
   onRevoke: (grantId: string) => void,
 ): React.ReactElement {
   const revoked = grant.revokedAt != null;
@@ -60,7 +63,7 @@ function grantRow(
       key={grant.grantId}
       data-testid={`share-grant-${grant.grantId}`}
       level={4}
-      title={`Player ${grant.participantId.slice(0, 8)}`}
+      title={playerName(grant.participantId)}
       actions={
         revoked ? (
           <Badge
@@ -83,9 +86,11 @@ function grantRow(
     >
       <p
         data-testid={`share-grant-scopes-${grant.grantId}`}
-        className="text-text-theme-secondary truncate font-mono text-xs"
+        className="text-text-theme-secondary truncate text-xs"
       >
-        {grant.scopes.join(', ')}
+        {grant.scopes
+          .map((scope) => campaignScopeLabel(scope, playerName))
+          .join(', ')}
       </p>
     </CampaignRow>
   );
@@ -138,6 +143,13 @@ export function CampaignSharePanel(
     );
   }
 
+  // Grants arrive newest first; a player's number follows the oldest.
+  const guestIds = Array.from(
+    new Set([...grants].reverse().map((grant) => grant.participantId)),
+  );
+  const playerName = (participantId: string): string =>
+    guestName(participantId, guestIds);
+
   return (
     <CampaignPanel
       title="Shared Access"
@@ -154,7 +166,7 @@ export function CampaignSharePanel(
         </p>
       ) : (
         <ul className="space-y-2">
-          {grants.map((grant) => grantRow(grant, onRevoke))}
+          {grants.map((grant) => grantRow(grant, playerName, onRevoke))}
         </ul>
       )}
       {children}

@@ -427,7 +427,11 @@ describe('Reconnection Flow (Wave 4)', () => {
   it('ForfeitMatch (host-only) concedes and produces a GameEnded event', async () => {
     const { host, matchId, store } = await makeActiveHost();
     const hostSock = makeSocket();
+    const oppSock = makeSocket();
     host.attachSocket(hostSock, 'pid_host');
+    host.attachSocket(oppSock, 'pid_opp');
+    host.detachSocket(oppSock);
+    await flushDrop();
 
     const forfeit: IIntent = {
       kind: 'Intent',

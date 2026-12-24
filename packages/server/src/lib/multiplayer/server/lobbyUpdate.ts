@@ -10,6 +10,8 @@ import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
+import { disconnectedSlots } from './lobby/lobbyPresence';
+
 /**
  * What the host set up, for the lobby. The goal and the units come from the
  * battle the server has already built, so they are the ones that start. With
@@ -34,12 +36,17 @@ function matchSetup(
   };
 }
 
-/** The lobby as every member sees it; the setup only until the launch. */
+/**
+ * The lobby as every member sees it now: the setup until the launch, and the
+ * seats whose player lost the connection.
+ */
 export function lobbyUpdate(
   meta: IMatchMeta,
   session: IGameSession,
+  isConnected: (playerId: string) => boolean,
   intentId?: string,
 ): ILobbyUpdated {
+  const lost = disconnectedSlots(meta, isConnected);
   return {
     kind: 'LobbyUpdated',
     ...(intentId !== undefined && { intentId }),
@@ -49,5 +56,6 @@ export function lobbyUpdate(
     status: meta.status,
     hostPlayerId: meta.hostPlayerId,
     ...(meta.status === 'lobby' && { match: matchSetup(meta, session) }),
+    ...(lost.length > 0 && { disconnectedSlots: lost }),
   };
 }

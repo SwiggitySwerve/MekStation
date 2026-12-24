@@ -25,7 +25,10 @@ import {
   connectCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
@@ -1065,6 +1068,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     mockGetCampaign.mockReset();
     _resetCoopRuntimeSessions();
     window.sessionStorage.clear();
+    rememberHostedCoopMatch(MATCH, 'pid-gm-1');
     // The seat's playerId comes from this stored token, never the page's
     // 'host'/'guest' labels.
     storeCoopCampaignToken({

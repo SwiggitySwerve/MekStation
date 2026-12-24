@@ -522,6 +522,7 @@ async function joinStream(
     },
     maybeResume: () => false,
     pauseSnapshot: () => null,
+    isConnected: () => true,
     viewerResolver: new AuthorizedViewerResolver(
       new MatchSeatMembershipSource(shape.store),
     ),

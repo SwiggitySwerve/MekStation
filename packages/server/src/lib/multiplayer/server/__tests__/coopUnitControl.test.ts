@@ -719,6 +719,7 @@ describe('versus matches', () => {
 
   it('keep the host forfeit that ends the game for a missing rival', async () => {
     await open({ versus: true });
+    await battle.drop('guest');
     expect(accepted(await battle.order('host', { kind: 'ForfeitMatch' }))).toBe(
       true,
     );

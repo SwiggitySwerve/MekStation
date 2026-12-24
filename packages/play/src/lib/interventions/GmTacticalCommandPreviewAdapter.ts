@@ -42,18 +42,17 @@ export const GM_TACTICAL_COMMAND_IDS = [
 export type GmTacticalCommandId = (typeof GM_TACTICAL_COMMAND_IDS)[number];
 
 export const GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON =
-  'Corrections are temporarily unavailable: the next game action would discard them until correction events are implemented.';
+  'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.';
 
 /**
- * Live tactical support boundary until D-8 R10 supplies correction events.
+ * Live tactical support boundary: these commands have no correction event.
+ * Heat and position/facing record `GmCorrectionApplied`.
  */
 export function getGmTacticalCorrectionBlockReason(
   commandId: string,
 ): string | undefined {
   switch (commandId) {
-    case 'gm.set-position-facing':
     case 'gm.set-damage':
-    case 'gm.set-heat-ammo':
     case 'gm.set-initiative':
     case 'gm.set-lifecycle':
     case 'gm.set-objective':
@@ -172,11 +171,11 @@ const DEFAULT_PUBLIC_SUMMARY_BY_COMMAND: Record<
   'gm.advance-phase': () =>
     'GM preview requested for a combat phase correction.',
   'gm.set-position-facing': (correction) =>
-    `GM preview requested for a position/facing correction on ${unitIdForSummary(correction)}.`,
+    `GM correction of position and facing for ${unitIdForSummary(correction)}.`,
   'gm.set-damage': (correction) =>
     `GM preview requested for a damage correction on ${unitIdForSummary(correction)}.`,
   'gm.set-heat-ammo': (correction) =>
-    `GM preview requested for a heat/ammo correction on ${unitIdForSummary(correction)}.`,
+    `GM correction of heat for ${unitIdForSummary(correction)}.`,
   'gm.set-initiative': () =>
     'GM preview requested for an initiative or turn-order correction.',
   'gm.set-lifecycle': (correction) =>

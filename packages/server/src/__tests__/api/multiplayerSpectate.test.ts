@@ -11,6 +11,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { loseRival } from '@/lib/multiplayer/server/__tests__/missingRival.test-helpers';
 import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
@@ -148,6 +149,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
     });
     await Promise.resolve();
     await Promise.resolve();
+    await loseRival(store, host, 'finished-game', HOST.playerId);
     await host.handleIntent({
       kind: 'Intent',
       matchId: 'finished-game',

@@ -12,6 +12,7 @@
 
 import type Database from 'better-sqlite3';
 
+import type { CampaignLaunchPrecedence } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type {
   CampaignManifestVerdict,
   ICampaignProgressionReaders,
@@ -20,10 +21,6 @@ import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/histor
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
-import {
-  CampaignLaunchView,
-  type CampaignLaunchPrecedence,
-} from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import {
   EventHistoryBranchError,
@@ -31,7 +28,6 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { evaluateCampaignProgressionClauses } from '@/lib/multiplayer/server/CampaignProgressionGate';
-import { listActiveCampaignSessionParticipants } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { DurableMatchStore } from './DurableMatchStore';
@@ -83,21 +79,6 @@ export function createDurableCampaignProgressionReaders(): ICampaignProgressionR
       );
     },
   };
-}
-
-/**
- * P2CB's launch view, composed in THIS module graph on its own campaign
- * handle and membership reader. A view retained by a host keeps that
- * graph's handle; another graph's handle is refused, never adopted.
- */
-export function createDurableCampaignLaunchView(): CampaignLaunchView | null {
-  const db = journalDbOrNull();
-  if (db === null) return null;
-  return new CampaignLaunchView(db, {
-    currentDb: journalDbOrNull,
-    listRoster: listActiveCampaignSessionParticipants,
-    readPrecedence: readStrictCampaignLaunchPrecedence,
-  });
 }
 
 /**

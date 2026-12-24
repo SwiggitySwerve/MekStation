@@ -8,10 +8,12 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
 import {
   capturePreviewFreshness,
   validateGmCascadePreviewFreshness,
 } from '@/lib/interventions/GmCascadePreviewFreshness';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 
 import * as H from './TacticalActionDock.test-helpers';
 
@@ -66,9 +68,7 @@ function makePlayerLogRecord(
 
 describe('TacticalActionDock GM intervention surface', () => {
   it.each([
-    'gm.set-position-facing',
     'gm.set-damage',
-    'gm.set-heat-ammo',
     'gm.set-initiative',
     'gm.set-lifecycle',
     'gm.set-objective',
@@ -88,7 +88,7 @@ describe('TacticalActionDock GM intervention surface', () => {
       );
       const button = screen.getByTestId(`command-btn-${commandId}`);
       const reason =
-        'Corrections are temporarily unavailable: the next game action would discard them until correction events are implemented.';
+        'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.';
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(reason);
       expect(screen.getByText(reason, { selector: 'p' })).toBeVisible();
@@ -101,6 +101,49 @@ describe('TacticalActionDock GM intervention surface', () => {
       expect(screen.getByTestId('command-btn-gm.advance-phase')).toBeEnabled();
     },
   );
+
+  it('asks for a new preview with each value the GM enters', async () => {
+    const user = userEvent.setup();
+    const previewFor = jest.fn(() => makePreview());
+    useGameplayStore.setState({
+      session: {
+        ...createDemoSession(),
+        currentState: {
+          ...createDemoSession().currentState,
+          units: {
+            'unit-player-1': {
+              ...createDemoSession().currentState.units['unit-player-1'],
+              id: 'unit-player-1',
+              heat: 3,
+            },
+          },
+        },
+      },
+    });
+    render(
+      <TacticalActionDock
+        ctx={{ ...makeCtx(), selectedUnitId: 'unit-player-1' }}
+        shellMode="gm"
+        onAction={jest.fn()}
+        gmIntervention={{ preview: previewFor }}
+      />,
+    );
+    await user.click(screen.getByTestId('command-btn-gm.set-heat-ammo'));
+    const heat = screen.getByTestId('gm-value-heat');
+    expect(heat).toHaveValue(3);
+    fireEvent.change(heat, { target: { value: '11' } });
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: {
+          family: 'heat-ammo',
+          unitId: 'unit-player-1',
+          heat: 11,
+        },
+      }),
+    );
+    expect(screen.getByTestId('gm-value-heat')).toHaveValue(11);
+    useGameplayStore.setState({ session: null });
+  });
 
   it('cancels each pending preview before requesting its replacement in one batch', () => {
     const first = makePreview({ interventionId: 'first' });
