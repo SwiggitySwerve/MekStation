@@ -293,7 +293,25 @@ function CampaignStarmap({
         {systems.length} systems in {campaign.currentDate.getUTCFullYear()}. The
         dashed circle is one jump,{' '}
         {DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy} light-years. Map data:
-        MegaMek Data by The MegaMek Team, CC BY-NC-SA 4.0, adapted.
+        adapted from{' '}
+        <a
+          className="underline"
+          href="https://github.com/MegaMek/mm-data"
+          target="_blank"
+          rel="noreferrer"
+        >
+          MegaMek Data
+        </a>{' '}
+        by The MegaMek Team,{' '}
+        <a
+          className="underline"
+          href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+          target="_blank"
+          rel="license noreferrer"
+        >
+          CC BY-NC-SA 4.0
+        </a>
+        .
       </div>
       <div
         className="text-text-theme-secondary mt-2 text-xs"

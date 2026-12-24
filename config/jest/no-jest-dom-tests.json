@@ -3202,6 +3202,7 @@
   "scripts/miniatures/__tests__/weaponSizeCheck.test.ts",
   "scripts/simulation/__tests__/format-event-log.test.ts",
   "scripts/simulation/__tests__/run-simulation-reproduce.test.ts",
+  "scripts/star-map/__tests__/build-star-map.test.ts",
   "scripts/unit-conversion/__tests__/aerospace-paid-armor.test.ts",
   "scripts/unit-conversion/__tests__/aerospace-qualifiers.test.ts",
   "scripts/unit-conversion/__tests__/aerospace.test.ts",

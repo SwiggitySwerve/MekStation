@@ -14,6 +14,7 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
@@ -167,6 +168,8 @@ function approveCommand(input: {
     record: result.record as TimeCascadeRecord,
   };
 }
+
+beforeAll(loadStarMap);
 
 describe('GM time cascade intervention implementer', () => {
   it('previews and applies one day without mutating the source campaign', () => {
