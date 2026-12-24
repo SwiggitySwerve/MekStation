@@ -11,6 +11,7 @@ import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IWeapon } from './types';
 
 import { computeAmmoRunway } from './AIAmmoRunway';
+import { maximumWeaponRange } from './AILoadedWeapon';
 import {
   estimateAIAttackToHit,
   hasEngageablePlannedWeapons,
@@ -33,7 +34,6 @@ import {
   selectPlannableWeapons,
   orderWeaponsByEfficiency,
   bracketRankFor,
-  maximumWeaponRange,
 } from './AttackAIWeaponSelection';
 
 export class AttackAI {
@@ -46,7 +46,9 @@ export class AttackAI {
     }
 
     const maxWeaponRange = Math.max(
-      ...attacker.weapons.filter((w) => !w.destroyed).map(maximumWeaponRange),
+      ...attacker.weapons
+        .filter((w) => !w.destroyed)
+        .map((weapon) => maximumWeaponRange(attacker, weapon)),
     );
 
     if (maxWeaponRange === 0 || maxWeaponRange === -Infinity) {

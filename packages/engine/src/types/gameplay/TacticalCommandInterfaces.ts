@@ -158,6 +158,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitCannotEject?: boolean;
   /** Why the active unit may not spot its target now. */
   readonly activeUnitSpotRefusal?: string;
+  /** The unit could spot; it is the chosen enemy it may not spot. */
+  readonly activeUnitSpotTargetRefused?: boolean;
   /** The orders for its own systems that the active unit may give. */
   readonly activeUnitOrders?: readonly UnitOrder[];
   /** Map cursor selection — used only by preview, never by availability. */

@@ -19,16 +19,19 @@
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
-import type { IRefitOrder } from '@/types/campaign/Refit';
+import type { IRefitOrder, RefitClass } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
-import { partOrderRefusal } from '../acquisition/orderableParts';
+import {
+  partOrderRefusal,
+  systemPartRefusal,
+  type ISystemPart,
+} from '../acquisition/orderableParts';
 import { partIdFor } from '../partIdentity';
 import { countParts } from '../partsInventory';
-import { estimateRefit } from './refitEstimator';
 
 // =============================================================================
 // Daily Tech-Hour Budget
@@ -110,7 +113,7 @@ function mountedParts({
  * Why a refit cannot be ordered: it mounts more of a part than the unit has
  * now, stores do not hold the difference, and the campaign may not order that
  * part. Follows MekHQ e7adc2c6f RefitPurchaseCheck.java:102-113. Only parts in
- * critical slots are seen: not armor, the engine or the heat sinks inside it.
+ * critical slots are seen; `refitSystemsRefusal` asks about the rest.
  */
 export function refitPartsRefusal(
   campaign: Parameters<typeof partOrderRefusal>[0] & {
@@ -126,8 +129,20 @@ export function refitPartsRefusal(
       ? (partOrderRefusal(campaign, partId) ?? [])
       : [],
   );
-  if (refusals.length === 0) return undefined;
-  return `This refit needs parts the campaign cannot buy. ${refusals.join(' ')}`;
+  return cannotBuy(refusals);
+}
+
+/** The same for a new engine, gyro, cockpit, armor or structure. */
+export const refitSystemsRefusal = (
+  campaign: Parameters<typeof systemPartRefusal>[0],
+  systems: readonly ISystemPart[],
+): string | undefined =>
+  cannotBuy(systems.flatMap((part) => systemPartRefusal(campaign, part) ?? []));
+
+function cannotBuy(refusals: readonly string[]): string | undefined {
+  return refusals.length > 0
+    ? `This refit needs parts the campaign cannot buy. ${refusals.join(' ')}`
+    : undefined;
 }
 
 // =============================================================================
@@ -142,45 +157,26 @@ export interface ICreateRefitOrderParams {
   readonly id: string;
   /** The owned campaign unit being refit. */
   readonly unitId: string;
-  /** The unit's current configuration. */
-  readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
-  /** The design also differs in something the configurations do not hold. */
-  readonly loadoutChanged?: boolean;
+  readonly refitClass: RefitClass;
+  /** C-bills for the parts it fits, and whole hours of work (`refitWork.ts`). */
+  readonly estimatedCost: number;
+  readonly estimatedHours: number;
   /** Creation timestamp (ISO 8601). */
   readonly createdAt: string;
 }
 
 /**
- * Create a `proposed` refit order with a fixed estimate.
- *
- * The refit class, cost, and hours are computed from the diff between the
- * current and target configurations and fixed on the order — they do not
- * change after creation (design D3). The order starts at `proposed`; it
+ * Create a `proposed` refit order. Its class, cost and hours are fixed here and
+ * do not change afterwards. The order starts at `proposed`; it
  * must pass `advanceRefitOrder` to begin consuming tech-hours.
  *
  * @param params - the order parameters
  * @returns a freshly created `proposed` refit order
  */
 export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
-  const estimate = estimateRefit(
-    params.currentConfiguration,
-    params.targetConfiguration,
-    params.loadoutChanged,
-  );
-
-  return {
-    id: params.id,
-    unitId: params.unitId,
-    targetConfiguration: params.targetConfiguration,
-    refitClass: estimate.refitClass,
-    estimatedCost: estimate.estimatedCost,
-    estimatedHours: estimate.estimatedHours,
-    hoursCompleted: 0,
-    status: 'proposed',
-    createdAt: params.createdAt,
-  };
+  return { ...params, hoursCompleted: 0, status: 'proposed' };
 }
 
 // =============================================================================

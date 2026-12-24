@@ -632,6 +632,23 @@
       "notes": "C4 pending-write adoption and the S1b lifecycle Vary check run on PRs that change these save/service-worker boundaries. The unload sweep is the nightly-tier campaign-persistence-sweep flow on the same paths. Old-tab/unvisited-route checks from #3315 are unit tests in src/hooks/__tests__, not E2E specs."
     },
     {
+      "id": "campaign-windows",
+      "owner": "C4",
+      "paths": [
+        "src/stores/campaign/campaignPersistenceWiring.ts",
+        "src/stores/campaign/coopSessionActions.ts",
+        "src/stores/campaign/useCampaignPersistenceStore.ts",
+        "src/components/campaign/coop/CoopSessionControls.tsx",
+        "src/stores/campaign/campaignSaveAnnouncements.ts",
+        "src/stores/campaign/campaignWindowCopies.ts",
+        "src/stores/campaign/campaignWindowSync.ts",
+        "src/lib/campaign/coop/hostSessionHandover.ts"
+      ],
+      "specs": ["e2e/campaign-two-windows.spec.ts"],
+      "tier": "pr",
+      "notes": "One campaign open in two windows of one browser, and the co-op host's sign-in in each of them."
+    },
+    {
       "id": "campaign-persistence-sweep",
       "owner": "C4",
       "paths": [

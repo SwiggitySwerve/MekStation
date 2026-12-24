@@ -33,6 +33,8 @@ import { customCombatVersionReader } from '@/services/units/customCombatVersionR
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
@@ -121,10 +123,20 @@ export function unitMaxStateFromAdapted(
   if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
   const quirks = maintenanceQuirksOf(adapted.unitQuirks ?? []);
   const mountedParts = mountedPartsOf(adapted);
+  const { vehicleInit, aerospaceInit, unitType } = adapted;
+  const cruiseMP =
+    vehicleInit?.motionType === GroundMotionType.VTOL
+      ? vehicleInit.originalCruiseMP
+      : undefined;
+  // A small craft loses 1 thrust per engine hit, not 2, so none is kept.
+  const safeThrust =
+    unitType === UnitType.SMALL_CRAFT ? undefined : aerospaceInit?.safeThrust;
   return {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
+    ...(cruiseMP !== undefined ? { cruiseMP } : {}),
+    ...(safeThrust !== undefined ? { safeThrust } : {}),
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
     maxAmmoPerBin,
@@ -349,6 +361,9 @@ async function nextAssignedLimits(
         (matchesAssignedMaxima(unit, limits) &&
           limits.assignedCopy.digest === answer.digest)) &&
       sameMaxima(next, limits) &&
+      // Limits saved without the design's movement take it on this load.
+      next.cruiseMP === limits.cruiseMP &&
+      next.safeThrust === limits.safeThrust &&
       // Limits saved with fewer mounted items, or none, take them on this load.
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&

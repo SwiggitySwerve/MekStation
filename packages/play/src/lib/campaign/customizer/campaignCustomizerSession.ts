@@ -5,6 +5,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -16,13 +17,24 @@ import {
   calculateArmorWeight,
   calculateOptimalArmorAllocation,
 } from '@/utils/construction/armorCalculations';
-import { calculateWalkMP } from '@/utils/construction/engineCalculations';
+import {
+  calculateIntegralHeatSinks,
+  calculateWalkMP,
+} from '@/utils/construction/engineCalculations';
 import { filterOutArmorSlots } from '@/utils/equipment/armorSlotUtils';
 import { filterOutEnhancementEquipment } from '@/utils/equipment/enhancementEquipmentUtils';
-import { filterOutHeatSinks } from '@/utils/equipment/heatSinkEquipmentUtils';
+import {
+  filterOutHeatSinks,
+  resizeHeatSinkEquipment,
+} from '@/utils/equipment/heatSinkEquipmentUtils';
 import { filterOutInternalStructure } from '@/utils/equipment/internalStructureSlotUtils';
-import { filterOutJumpJets } from '@/utils/equipment/jumpJetUtils';
+import {
+  filterOutJumpJets,
+  resizeJumpJetEquipment,
+} from '@/utils/equipment/jumpJetUtils';
 import { projectMechBuildConfig } from '@/utils/validation/mechValidationProjection';
+
+import { refitWork, type IRefitWork } from '../refit/refitWork';
 
 export interface BuildCampaignEditorUnitStateParams {
   readonly editorUnitId: string;
@@ -124,17 +136,16 @@ export function countRefitConfigurationChanges(
 /** The parts of a design that the build configuration does not hold. */
 export type RefitLoadout = Pick<
   UnitState,
-  'equipment' | 'armorAllocation' | 'enhancement'
+  'equipment' | 'armorAllocation' | 'enhancement' | 'armActuators' | 'quirks'
 >;
 
 export interface IRefitChanges {
   /**
    * Build fields that differ, plus items added, removed or moved, plus one
-   * when armor moved between locations.
+   * each when armor moved between locations, an arm lost or got an actuator,
+   * and quirks changed.
    */
   readonly count: number;
-  /** Something the build configuration does not hold differs. */
-  readonly loadoutChanged: boolean;
   /** Items the edit left without a place, named once for each item. */
   readonly unplaced: readonly string[];
 }
@@ -192,8 +203,8 @@ function withoutPartner<T>(
 }
 
 /**
- * What a refit changed: the one answer for the shown count, the Save button,
- * the check on save and the price.
+ * What a refit changed: the one answer for the shown count, the Save button
+ * and the check on save. `refitWork.ts` says what work the changes take.
  *
  * While a build field differs, the items that field installs are left out:
  * the store reinstalls them, and the field already counts that work. Armor
@@ -208,7 +219,7 @@ export function describeRefitChanges(
   edited: RefitLoadout,
 ): IRefitChanges {
   const fields = countRefitConfigurationChanges(current, target);
-  if (!opened) return { count: fields, loadoutChanged: false, unplaced: [] };
+  if (!opened) return { count: fields, unplaced: [] };
 
   const compared = ({ equipment }: RefitLoadout) =>
     fields === 0 ? equipment : equipment.filter((item) => !isBuildItem(item));
@@ -236,24 +247,68 @@ export function describeRefitChanges(
         (opened.armorAllocation[place] ?? 0) !==
         (edited.armorAllocation[place] ?? 0),
     );
+  const arms = [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM] as const;
+  const arm = ({ armActuators }: RefitLoadout, place: (typeof arms)[number]) =>
+    armActuators?.[place] ?? { lowerArm: true, hand: true };
+  const armsChanged = arms.some(
+    (place) => !campaignJsonEquals(arm(opened, place), arm(edited, place)),
+  );
+  const quirks = ({ quirks: ids = [], equipment }: RefitLoadout) =>
+    [
+      ...ids,
+      ...equipment.flatMap(
+        ({ weaponQuirks }) =>
+          weaponQuirks?.ids.map((id) => `${weaponQuirks.weapon}:${id}`) ?? [],
+      ),
+    ]
+      .sort()
+      .join();
+  const quirksChanged = quirks(opened) !== quirks(edited);
   const loadout =
     (fields === 0 ? Math.max(items, enhancement) : items + enhancement) +
-    (armorMoved ? 1 : 0);
+    [armorMoved, armsChanged, quirksChanged].filter(Boolean).length;
 
   // MegaMek TestMek.java:537-543: a unit with equipment left unplaced is illegal.
-  const unplacedIn = (equipment: typeof after) =>
+  const unplacedIn = (equipment: RefitLoadout['equipment']) =>
     equipment.filter((item) => !item.location);
   const unplaced = withoutPartner(
-    unplacedIn(after),
-    unplacedIn(before),
+    unplacedIn(edited.equipment),
+    unplacedIn(opened.equipment),
     (item) => item.equipmentId,
   ).map((item) => item.name);
 
-  return {
-    count: fields + loadout,
-    loadoutChanged: loadout > 0,
-    unplaced,
-  };
+  return { count: fields + loadout, unplaced };
+}
+
+/**
+ * The work of a refit in the editor. A unit with no design of its own is
+ * compared with the plain unit the editor built for it, whose heat sinks and
+ * jump jets have no place in either.
+ */
+export function campaignRefitWork(
+  opened: UnitState | null,
+  plain: BuildCampaignEditorUnitStateParams,
+  edited: UnitState,
+): IRefitWork {
+  if (opened) return refitWork(opened, edited);
+  const fitted = (state: UnitState): UnitState => ({
+    ...state,
+    equipment: resizeJumpJetEquipment(
+      resizeHeatSinkEquipment(
+        state.equipment,
+        state.heatSinkType,
+        Math.max(
+          0,
+          state.heatSinkCount -
+            calculateIntegralHeatSinks(state.engineRating, state.engineType),
+        ),
+      ),
+      state.tonnage,
+      state.jumpMP,
+      state.jumpJetType,
+    ),
+  });
+  return refitWork(fitted(buildCampaignEditorUnitState(plain)), fitted(edited));
 }
 
 export function campaignEditorSessionKey(

@@ -38,6 +38,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { refitClassLabel } from '../refit/refitClass';
 import { refittedCombatState, refitDesignName } from '../refit/refitDesign';
 import {
   DEFAULT_DAILY_REFIT_HOURS,
@@ -107,7 +108,7 @@ export const refitProcessor: IDayProcessor = {
         nextConfigs[order.unitId] = order.targetConfiguration;
         events.push({
           type: 'refit-completed',
-          description: `Refit to ${refitDesignName(targetDesign)} completed (${order.refitClass})`,
+          description: `Refit to ${refitDesignName(targetDesign)} completed (${refitClassLabel(order.refitClass)})`,
           severity: 'info',
           data: {
             refitOrderId: order.id,

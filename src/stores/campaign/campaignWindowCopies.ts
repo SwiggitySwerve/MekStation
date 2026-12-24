@@ -1,0 +1,224 @@
+/**
+ * Two windows, one browser storage.
+ *
+ * Every window of a browser writes the campaign it has open whole under one
+ * key (`campaign-store`), and its roster under another. A window that writes
+ * after another one had unsaved edits there would erase them. So each write
+ * names its writer, and a window about to replace a copy it did not write or
+ * read, and that still owes the server edits, first puts that copy aside
+ * under its campaign's own key. Opening that campaign brings it back, and the
+ * unsaved-edit marker in it then decides as after any reload.
+ *
+ * The same holds inside one window that opens another campaign while edits of
+ * the last one are unsaved.
+ */
+import {
+  createJSONStorage,
+  type PersistStorage,
+  type StateStorage,
+} from 'zustand/middleware';
+
+import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
+import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
+import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
+import { logger } from '@/utils/logger';
+
+const WRITER_KEY = 'open-campaign-writer';
+const UNSAVED_COPY_PREFIX = 'unsaved-campaign-';
+
+/** Who wrote the two shared keys last. */
+interface IWriter {
+  readonly window: string;
+  /** New with every campaign write, so a reader can tell its copy is current. */
+  readonly stamp: string;
+  readonly campaignId: string | null;
+  /** The copy holds edits the server has not taken. */
+  readonly unsaved: boolean;
+  /** The window that wrote the roster key last. */
+  readonly rosterWindow: string;
+}
+
+interface IUnsavedCopy {
+  readonly window: string;
+  readonly campaign: string;
+  readonly roster: string | null;
+}
+
+/** The parts of the persisted campaign state this module reads. */
+interface IPersistedCampaign {
+  readonly campaign?: { readonly id: string } | null;
+  readonly pendingWrite?: { readonly campaignId: string } | null;
+}
+
+const newId = (): string => Math.random().toString(36).slice(2);
+
+/** This document. A reload is a new one, which takes over the copy it reads. */
+const thisWindow = newId();
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = clientSafeStorage.getItem(key) as string | null;
+    return raw === null ? null : (JSON.parse(raw) as T);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: object): void {
+  clientSafeStorage.setItem(key, JSON.stringify(value));
+}
+
+/** The writer of the copy this document started from. */
+const inherited = read<IWriter>(WRITER_KEY);
+
+/** Whether this document wrote the stored copy, or started from exactly it. */
+function isOwn(writer: IWriter): boolean {
+  return writer.window === thisWindow || writer.stamp === inherited?.stamp;
+}
+
+const unsavedKey = (campaignId: string): string =>
+  `${UNSAVED_COPY_PREFIX}${campaignId}`;
+
+/**
+ * Puts the stored copy aside when a write for `nextCampaignId` would erase
+ * unsaved edits that this window does not hold for that campaign.
+ */
+function keepUnsavedCopy(nextCampaignId: string | null): void {
+  const writer = read<IWriter>(WRITER_KEY);
+  if (!writer?.unsaved || writer.campaignId === null) return;
+  if (isOwn(writer) && writer.campaignId === nextCampaignId) return;
+  const campaign = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  if (campaign === null) return;
+  const copy: IUnsavedCopy = {
+    window: writer.window,
+    campaign,
+    roster: clientSafeStorage.getItem(CAMPAIGN_ROSTER_STORE_NAME) as
+      | string
+      | null,
+  };
+  try {
+    write(unsavedKey(writer.campaignId), copy);
+    write(WRITER_KEY, { ...writer, unsaved: false });
+  } catch (error) {
+    // Storage is full: the write that follows matters more than the old copy.
+    logger.warn('An unsaved campaign copy could not be kept', error);
+  }
+}
+
+/** Notes this window as the writer of the campaign it just stored. */
+function noteCampaignWrite(state: IPersistedCampaign): void {
+  const last = read<IWriter>(WRITER_KEY);
+  const campaignId = state.campaign?.id ?? null;
+  const unsaved =
+    campaignId !== null && state.pendingWrite?.campaignId === campaignId;
+  write(WRITER_KEY, {
+    window: thisWindow,
+    stamp: newId(),
+    campaignId,
+    unsaved,
+    rosterWindow:
+      last === null || (isOwn(last) && last.rosterWindow === last.window)
+        ? thisWindow
+        : last.rosterWindow,
+  } satisfies IWriter);
+  if (campaignId !== null && !unsaved) dropOwnUnsavedCopy(campaignId);
+}
+
+/** Deletes the copy put aside for a campaign if this window's edits are in it. */
+function dropOwnUnsavedCopy(campaignId: string): void {
+  const window = read<IUnsavedCopy>(unsavedKey(campaignId))?.window;
+  if (window === thisWindow || (window && window === inherited?.window)) {
+    forgetUnsavedCopy(campaignId);
+  }
+}
+
+/** The campaign store's storage: `lifecycleAwareStorage`, with writers noted. */
+export function campaignWindowStorage<S extends IPersistedCampaign>():
+  | PersistStorage<S>
+  | undefined {
+  const storage = createJSONStorage<S>(() => lifecycleAwareStorage);
+  return (
+    storage && {
+      ...storage,
+      setItem: (name, value) => {
+        if (typeof window === 'undefined') return;
+        keepUnsavedCopy(value.state.campaign?.id ?? null);
+        void storage.setItem(name, value);
+        noteCampaignWrite(value.state);
+      },
+    }
+  );
+}
+
+/** The roster store's storage. */
+export const rosterWindowStorage: StateStorage = {
+  ...clientSafeStorage,
+  setItem: (name, value) => {
+    if (typeof window === 'undefined') return;
+    const campaignId = (
+      JSON.parse(value) as { state?: { campaignId?: string | null } }
+    ).state?.campaignId;
+    keepUnsavedCopy(campaignId ?? null);
+    clientSafeStorage.setItem(name, value);
+    const writer = read<IWriter>(WRITER_KEY);
+    if (writer && writer.rosterWindow !== thisWindow) {
+      write(WRITER_KEY, { ...writer, rosterWindow: thisWindow });
+    }
+  },
+};
+
+/**
+ * Whether the roster this document started from was written by another window
+ * than its campaign, so that the two may not belong together.
+ */
+export function startedWithForeignRoster(): boolean {
+  return inherited !== null && inherited.rosterWindow !== inherited.window;
+}
+
+/**
+ * Makes the copy put aside for `campaignId` the stored one again and runs
+ * `rehydrate`, which reads both stores back. False when there is none.
+ */
+export function restoreUnsavedCopy(
+  campaignId: string,
+  rehydrate: () => void,
+): boolean {
+  const copy = read<IUnsavedCopy>(unsavedKey(campaignId));
+  if (copy === null) return false;
+  // Another campaign's unsaved edits may be stored now; they go aside in turn.
+  keepUnsavedCopy(null);
+  lifecycleAwareStorage.setItem(CAMPAIGN_STORE_PERSIST_NAME, copy.campaign);
+  if (copy.roster !== null) {
+    clientSafeStorage.setItem(CAMPAIGN_ROSTER_STORE_NAME, copy.roster);
+  }
+  write(WRITER_KEY, {
+    window: thisWindow,
+    stamp: newId(),
+    campaignId,
+    unsaved: true,
+    rosterWindow: thisWindow,
+  } satisfies IWriter);
+  forgetUnsavedCopy(campaignId);
+  rehydrate();
+  return true;
+}
+
+/** Deletes the copy put aside for a campaign. */
+export function forgetUnsavedCopy(campaignId: string): void {
+  clientSafeStorage.removeItem(unsavedKey(campaignId));
+}
+
+/**
+ * The server refused this window's edits and the window says so. They can no
+ * longer be saved, so no other window needs to keep them.
+ */
+export function noteEditsRefused(campaignId: string): void {
+  const writer = read<IWriter>(WRITER_KEY);
+  if (writer?.unsaved && isOwn(writer) && writer.campaignId === campaignId) {
+    write(WRITER_KEY, { ...writer, unsaved: false });
+  }
+  dropOwnUnsavedCopy(campaignId);
+}

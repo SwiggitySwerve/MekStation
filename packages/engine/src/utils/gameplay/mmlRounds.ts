@@ -7,6 +7,7 @@
  * the handler of any shot).
  */
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
+import type { IWeaponFiringModes } from '@/types/gameplay/CombatWeaponTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
@@ -100,6 +101,35 @@ function longRangeRack(
   return ammunition?.endsWith('lrm')
     ? rackOf(weapon.id, weapon.name)
     : undefined;
+}
+
+/**
+ * The two loads the computer chooses between; undefined for another weapon and
+ * for a launcher already loaded with long-range missiles. The short-range load
+ * is no fire mode, so naming it is the launcher's default.
+ */
+export function mmlFiringModes(weapon: {
+  readonly id: string;
+  readonly name: string;
+  readonly damage: number;
+  readonly heat: number;
+  readonly longRange: number;
+}): IWeaponFiringModes | undefined {
+  const rack = rackOf(weapon.id, weapon.name);
+  if (rack === undefined || weapon.longRange === LONG_RANGE_MISSILES.longRange)
+    return undefined;
+  const load = (id: string, damage: number, kind: 'srm' | 'lrm') => ({
+    id,
+    damage,
+    heat: weapon.heat,
+    shotsPerTurn: 1,
+    ammoWeaponType: `mml-${rack}-${kind}`,
+  });
+  return {
+    kind: 'ammo-mode',
+    defaultModeId: 'srm',
+    modes: [load('srm', weapon.damage, 'srm'), load('LRM', rack, 'lrm')],
+  };
 }
 
 /** The weapon as this shot fires it, with the missiles it is loaded with. */

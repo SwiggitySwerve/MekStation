@@ -697,6 +697,25 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
       '2 changes to this unit',
     );
+    // The engine holds six sinks, so this one waits for a place first.
+    await expect(page.getByTestId('campaign-refit-unplaced')).toContainText(
+      'Heat Sink',
+    );
+    await expect(page.getByTestId('campaign-refit-save')).toBeDisabled();
+    await page.getByRole('tab', { name: /^Critical Slots/ }).click();
+    await page
+      .getByRole('region', { name: 'Equipment to place' })
+      .getByRole('button', { name: 'Select Heat Sink' })
+      .click();
+    await page
+      .getByRole('group', { name: 'Left Torso critical slots', exact: true })
+      .getByRole('gridcell', { name: /empty/i })
+      .first()
+      .click();
+    await expect(page.getByTestId('campaign-refit-unplaced')).toHaveCount(0);
+    await expect(page.getByTestId('campaign-refit-class')).toContainText(
+      'Refit',
+    );
     await page.getByTestId('campaign-refit-save').click();
     await expect(page).toHaveURL(/\/mech-bay\?.*customizerResult=saved/);
     await waitForCampaignStores(page);

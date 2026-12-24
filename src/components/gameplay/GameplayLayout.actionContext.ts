@@ -2,6 +2,7 @@ import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrde
 import type {
   IGameSession,
   IHex,
+  IHexGrid,
   IMovementCapability,
   IMovementRangeHex,
   ITacticalCommandContext,
@@ -24,6 +25,7 @@ import { smallUnitKind } from './SmallUnitStatus';
 
 interface BuildTacticalActionContextParams {
   readonly session: IGameSession;
+  readonly grid: IHexGrid | null;
   readonly selectedUnitId: string | null;
   readonly activeTargetId: string | null;
   readonly focusedTargetId: string | null;
@@ -45,6 +47,7 @@ interface BuildTacticalActionContextParams {
 
 export function buildTacticalActionContext({
   session,
+  grid,
   selectedUnitId,
   activeTargetId,
   focusedTargetId,
@@ -62,8 +65,9 @@ export function buildTacticalActionContext({
   selectedMovementCapability,
 }: BuildTacticalActionContextParams): ICommandRegistryContext {
   const smallKind = smallUnitKind(selectedUnit ?? undefined);
+  const spotTargetId = activeTargetId ?? focusedTargetId;
   const cannotSpot = selectedUnitId
-    ? spotRefusal(session, selectedUnitId, activeTargetId ?? focusedTargetId)
+    ? spotRefusal(session, selectedUnitId, spotTargetId, grid)
     : null;
   return {
     // Keep inspection selection, but offer unit commands only to live actors.
@@ -110,6 +114,11 @@ export function buildTacticalActionContext({
     activeUnitTerrain: selectedUnitMapHex?.terrain,
     activeUnitElevation: selectedUnitMapHex?.elevation,
     ...(cannotSpot ? { activeUnitSpotRefusal: cannotSpot } : {}),
+    ...(selectedUnitId &&
+    cannotSpot &&
+    !spotRefusal(session, selectedUnitId, null)
+      ? { activeUnitSpotTargetRefused: true }
+      : {}),
     ...(smallKind ? { activeUnitSmallKind: smallKind } : {}),
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,

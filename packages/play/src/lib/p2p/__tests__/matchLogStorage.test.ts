@@ -392,16 +392,12 @@ describe('MatchLogStorage', () => {
     storage.close();
   });
 
-  it('batches a burst of appends into one animation-frame transaction', async () => {
+  it('batches the appends of one task into one transaction', async () => {
     const dbName = nextDbName();
-    const scheduler: { callback?: () => void } = {};
     const flushes: number[] = [];
     const storage = new MatchLogStorage({
       dbName,
       now: () => BASE_TIME,
-      scheduleFrame: (callback) => {
-        scheduler.callback = callback;
-      },
       onFlushTransaction: ({ recordCount }) => {
         flushes.push(recordCount);
       },
@@ -412,15 +408,53 @@ describe('MatchLogStorage', () => {
     );
 
     expect(flushes).toEqual([]);
-    if (!scheduler.callback) {
-      throw new Error('Expected match log flush to be scheduled');
-    }
-    scheduler.callback();
     await Promise.all(writes);
 
     expect(flushes).toEqual([20]);
     expect(await storage.getLastSequence('burst-match')).toBe(19);
     expect(await storage.getEventsForMatch('burst-match')).toHaveLength(20);
+    storage.close();
+  });
+
+  it('writes an appended event when no further frame is ever drawn', async () => {
+    // A hidden tab and a closing page never call the frame callback.
+    const originalFrame = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => 0;
+    const dbName = nextDbName();
+    const writer = new MatchLogStorage({ dbName, now: () => BASE_TIME });
+    const reader = new MatchLogStorage({ dbName });
+    try {
+      await writer.initialize();
+      const event = makeEvent('hidden-tab', 1);
+      void writer.appendEvent('hidden-tab', event);
+
+      expect(await reader.getEventsForMatch('hidden-tab')).toEqual([event]);
+    } finally {
+      globalThis.requestAnimationFrame = originalFrame;
+      writer.close();
+      reader.close();
+    }
+  });
+
+  it('holds appends made during a running flush for one following transaction', async () => {
+    const flushes: number[] = [];
+    const storage = new MatchLogStorage({
+      dbName: nextDbName(),
+      onFlushTransaction: ({ recordCount }) => {
+        flushes.push(recordCount);
+      },
+    });
+    await storage.initialize();
+
+    const writes = [storage.appendEvent('slow', makeEvent('slow', 1))];
+    for (let sequence = 2; sequence <= 6; sequence += 1) {
+      // Each append is a few microtasks after the last, before the first commits.
+      for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
+      writes.push(storage.appendEvent('slow', makeEvent('slow', sequence)));
+    }
+    await Promise.all(writes);
+
+    expect(flushes).toEqual([1, 5]);
     storage.close();
   });
 

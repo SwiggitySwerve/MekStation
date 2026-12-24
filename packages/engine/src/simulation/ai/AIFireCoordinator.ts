@@ -30,7 +30,7 @@ import {
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
 import { damageAgainst } from './AIWeaponDamage';
-import { isAIWeaponReachableWithAmmo } from './AttackAIWeaponSelection';
+import { weaponsInReach } from './AttackAIWeaponSelection';
 
 /**
  * The output of a focus-fire pass — which friendly unit fires on which
@@ -65,10 +65,9 @@ export function expectedDamage(
   const distance = weaponAttackDistance(attacker, target);
   let totalExpected = 0;
 
-  for (const weapon of attacker.weapons) {
+  for (const weapon of weaponsInReach(attacker, distance)) {
     const damage = damageAgainst(weapon, target);
     if (damage <= 0) continue;
-    if (!isAIWeaponReachableWithAmmo(attacker, weapon, distance)) continue;
 
     const { linearKillProbability } = estimateAIAttackToHit(attacker, target, {
       ...options,

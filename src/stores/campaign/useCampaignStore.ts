@@ -8,7 +8,7 @@
  */
 
 import { create, StoreApi } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 
@@ -18,7 +18,6 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
-import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import {
   isActivityLogEntry,
   type IActivityLogEntry,
@@ -28,6 +27,7 @@ import type { CampaignStore } from './useCampaignStore.types';
 
 import { hydrateCampaignBattleState } from './campaignBattleOutcomeState';
 import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
+import { campaignWindowStorage } from './campaignWindowCopies';
 import { createCampaignStoreActions } from './useCampaignStore.actions';
 import {
   dequeueCampaignOutcome,
@@ -109,7 +109,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
       }),
       {
         name: CAMPAIGN_STORE_PERSIST_NAME,
-        storage: createJSONStorage(() => lifecycleAwareStorage),
+        storage: campaignWindowStorage(),
         partialize: (state) => {
           if (!state.campaign) {
             return { campaign: null, activityLog: state.activityLog };

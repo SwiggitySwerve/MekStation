@@ -72,10 +72,20 @@ export interface IGameEngineConfig {
  * Extended unit game state with engine-specific data.
  * Carries weapon and movement capability info alongside the base state.
  */
+/**
+ * An anti-personnel pod of a vehicle: a weapon to a critical hit, which may
+ * jam, destroy and explode it, but no gun, as no order here fires one.
+ */
+export type IVehiclePod = Pick<
+  IWeapon,
+  'id' | 'name' | 'heat' | 'destroyed' | 'vehicleMountLocation'
+> & { readonly name: 'B-Pod' | 'M-Pod' };
+
 export interface IAdaptedUnit extends IUnitGameState {
   /** Seats of a multi-crew cockpit (`mekCrewSlots`); absent means one. */
   readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
+  readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;

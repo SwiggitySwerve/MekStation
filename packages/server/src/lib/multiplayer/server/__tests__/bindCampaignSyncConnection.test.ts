@@ -3262,7 +3262,7 @@ function readCampaignEventType(message: IServerMessage): string | null {
   return typeof event.type === 'string' ? event.type : null;
 }
 
-describe('bindCampaignSyncConnection — application receipt staging (P2CE3)', () => {
+describe('bindCampaignSyncConnection — ACKs naming an applied view', () => {
   const appliedView = {
     viewId: 'view-guessed',
     receiptId: 'receipt-guessed',
@@ -3316,7 +3316,7 @@ describe('bindCampaignSyncConnection — application receipt staging (P2CE3)', (
     };
   }
 
-  it('refuses a receipt ACK on a connection that was offered nothing, with no numeric fallback', async () => {
+  it('refuses an ACK naming an applied view, with no numeric fallback', async () => {
     const { socket, acknowledged } = await joinedLegacyGuest();
     const before = socket.sent.length;
 
@@ -3326,8 +3326,8 @@ describe('bindCampaignSyncConnection — application receipt staging (P2CE3)', (
     expect(socket.sent.slice(before)).toEqual([
       expect.objectContaining({
         kind: 'Error',
-        code: 'INVALID_INTENT',
-        reason: 'campaign-application-not-offered',
+        code: 'BAD_ENVELOPE',
+        reason: 'malformed-envelope',
       }),
     ]);
     expect(acknowledged).not.toHaveBeenCalled();

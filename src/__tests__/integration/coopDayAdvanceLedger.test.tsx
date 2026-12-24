@@ -256,7 +256,6 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         current: {
           state: entry.host.getState(),
           lastSequence: baseline.sequence,
-          launchFacts: [],
         },
       };
       const mirror = useCampaignMirrorStore.getState();

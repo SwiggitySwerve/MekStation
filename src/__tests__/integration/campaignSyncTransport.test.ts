@@ -763,6 +763,8 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
     jest.useFakeTimers();
     const { waitForSeatCampaignSnapshot } = seatModule();
     connect();
+    // The transport's own timers, which the waiters must add nothing to.
+    const idle = jest.getTimerCount();
     const controller = new AbortController();
     const aborted = waitForSeatCampaignSnapshot(
       seat,
@@ -778,7 +780,7 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
     );
     jest.advanceTimersByTime(10_000);
     await expect(timed).rejects.toThrow('Timed out');
-    expect(jest.getTimerCount()).toBe(0);
+    expect(jest.getTimerCount()).toBe(idle);
   });
 
   it('keeps bound and unbound join and numeric ACK bytes identical before any offer', () => {

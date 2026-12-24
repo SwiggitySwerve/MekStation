@@ -57,6 +57,7 @@ describe('selectUnitReadiness consolidation', () => {
     expect(result.reasons.map((reason) => reason.code)).toEqual([
       'pilot_unavailable',
     ]);
+    expect(result.reasons[0].message).toContain('has retired and cannot');
     expect(result.repairTicketCount).toBe(0);
   });
 });

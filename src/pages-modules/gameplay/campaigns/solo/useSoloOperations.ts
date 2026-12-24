@@ -8,6 +8,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 
 import {
+  announceCampaignSave,
+  onCampaignSavedElsewhere,
+} from '@/stores/campaign/campaignSaveAnnouncements';
+
+import {
   getSoloScreen,
   sendSoloCommand,
   SoloRequestError,
@@ -81,6 +86,25 @@ export function useSoloOperations({
     return () => controller.abort();
   }, [campaignId, matchId, revision]);
 
+  // Another window changed this campaign: show its state without clearing the
+  // screen. A failed read leaves the old screen, whose next command the server
+  // refuses. While a command runs here, its own answer is awaited instead.
+  useEffect(
+    () =>
+      onCampaignSavedElsewhere((saved) => {
+        const signal = active.current?.signal;
+        if (saved.campaignId !== campaignId || pending.current || !signal)
+          return;
+        void getSoloScreen(campaignId, matchId, signal).then(
+          (view) => {
+            if (!signal.aborted && !pending.current) setScreen(view);
+          },
+          () => undefined,
+        );
+      }),
+    [campaignId, matchId],
+  );
+
   const submit = async (command: SoloChange): Promise<boolean> => {
     const signal = active.current?.signal;
     if (!screen || busy || pending.current || !signal || signal.aborted)
@@ -90,6 +114,7 @@ export function useSoloOperations({
     setError('');
     try {
       const next = await sendSoloCommand(campaignId, command);
+      announceCampaignSave({ campaignId });
       if (signal.aborted) return false;
       if ('receipt' in next) {
         if (

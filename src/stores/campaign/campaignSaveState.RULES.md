@@ -92,6 +92,15 @@ version, journal revision, or replay fence.
   an empty one for its ID. A roster belonging to another campaign must
   never appear on the loaded campaign, even on a cache hit.
   A later local edit stays dirty until the ordinary save is acknowledged.
+- **Several windows of one browser.** They share the stored copy, and each
+  writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
+  window about to replace a copy with unsaved edits it does not hold puts that
+  copy aside under its campaign, and `runLoad` brings it back before it decides
+  the marker. Edits already refused in their own window are not kept. On a clean
+  load whose stored roster another window wrote, the server's roster is taken.
+- **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
+  A window without unsaved edits reads the row again; an edit made meanwhile
+  stops that read. One with unsaved edits is told, and its own save is refused.
 - **Roster copies.** The [roster snapshot](campaignRosterStore.helpers.ts)
   belongs to the requested campaign. Saves and fast-forward packs use the
   same projection. The [pilot serializer](../../../packages/play/src/lib/campaign/persistence/rosterEntry.ts)

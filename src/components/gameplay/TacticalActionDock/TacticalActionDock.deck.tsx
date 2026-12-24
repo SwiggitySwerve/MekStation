@@ -58,21 +58,30 @@ function entryGroups(entries: readonly IDockCommandEntry[]) {
   ];
 }
 
+const REQUEST_SPOT = 'utility.request-spot';
+
 /** On the live board these stay in view beside the unit, in every phase. */
 const UNIT_SYSTEM_ORDERS: ReadonlySet<string> = new Set([
   'facing.clear-turret-jam',
   'facing.stealth-armor',
-  'utility.request-spot',
+  REQUEST_SPOT,
 ]);
 
 export function CommandDeck({
   plan,
+  spotTargetRefused = false,
   onDispatch,
 }: {
   readonly plan: IDockCommandPlan;
+  /** Keep Request Spot at the unit with its reason, not among the locked. */
+  readonly spotTargetRefused?: boolean;
   readonly onDispatch: Dispatch;
 }): React.ReactElement {
   const onBoard = useBattleSurface() !== null;
+  const refusedSpot =
+    onBoard && spotTargetRefused
+      ? plan.locked.filter(({ command }) => command.id === REQUEST_SPOT)
+      : [];
   const systems = plan.orders.filter(
     ({ command }) =>
       onBoard &&
@@ -95,13 +104,14 @@ export function CommandDeck({
   return (
     <>
       <MapMenuOrders items={commandMenuItems(unitOrders, onDispatch)} />
-      {systems.length > 0 && (
+      {systems.length + refusedSpot.length > 0 && (
         <BattleOutlet into="systems">
-          {systems.map((entry) => (
+          {[...systems, ...refusedSpot].map((entry) => (
             <CommandButton
               key={entry.command.id}
               command={entry.command}
               availability={entry.availability}
+              showReason={refusedSpot.includes(entry)}
               onActivate={(trigger) => onDispatch(entry.command, trigger)}
             />
           ))}
@@ -140,7 +150,9 @@ export function CommandDeck({
           ))}
         </div>
       )}
-      <LockedOrdersDisclosure entries={plan.locked} />
+      <LockedOrdersDisclosure
+        entries={plan.locked.filter((entry) => !refusedSpot.includes(entry))}
+      />
       {plan.risky.length > 0 && (
         <BattleOutlet into="menu">
           <div

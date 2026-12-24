@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
@@ -11,9 +12,15 @@ import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
+  campaignRefitWork,
   describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
+import {
+  refitClassLabel,
+  refitClassMeaning,
+} from '@/lib/campaign/refit/refitClass';
+import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
@@ -26,7 +33,10 @@ import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
-import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import {
+  useCampaignCustomizerSession,
+  type CampaignCustomizerSession,
+} from './CampaignCustomizerSessionContext';
 import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
@@ -66,13 +76,7 @@ export function CampaignRefitCommandBar({
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const loadout = useUnitStore(
-    useShallow(({ equipment, armorAllocation, enhancement }) => ({
-      equipment,
-      armorAllocation,
-      enhancement,
-    })),
-  );
+  const edited = useUnitStore((state) => state);
   const changes = useMemo(
     () =>
       session
@@ -80,25 +84,26 @@ export function CampaignRefitCommandBar({
             session.currentConfiguration,
             targetConfiguration,
             session.openedDesign,
-            loadout,
+            edited,
           )
         : null,
-    [session, targetConfiguration, loadout],
+    [session, targetConfiguration, edited],
   );
   const changeCount = changes?.count ?? 0;
   const unplaced = changes?.unplaced ?? [];
   // The build configuration holds no weapons, so its validation misses theirs.
   const weight = useWeightValidation();
   const isLegal = validation.isValid && weight.isValid && unplaced.length === 0;
-  const canOrder = isLegal && changeCount > 0;
+  const work = useMemo(
+    () =>
+      session && isLegal && changeCount > 0
+        ? refitWorkOf(session, edited)
+        : null,
+    [session, isLegal, changeCount, edited],
+  );
+  const canOrder = Boolean(work?.refitClass);
   const quote =
-    session && canOrder && pendingOrderId === null
-      ? quoteRefit(
-          session.currentConfiguration,
-          targetConfiguration,
-          changes?.loadoutChanged,
-        )
-      : null;
+    work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
   const canSaveRefit =
     (pendingOrderId !== null || canOrder) && !quote?.refusal && !isSaving;
 
@@ -157,9 +162,8 @@ export function CampaignRefitCommandBar({
         const result = await commitRefitOrder({
           campaignId: session.route.campaignId,
           unitId: session.route.unitId,
-          currentConfiguration: session.currentConfiguration,
           targetConfiguration: latestTarget,
-          loadoutChanged: latest.loadoutChanged,
+          work: refitWorkOf(session, store.getState()),
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -238,6 +242,15 @@ export function CampaignRefitCommandBar({
               (quote.price === 0
                 ? 'This refit is free.'
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
+          </p>
+        ) : null}
+        {work?.refitClass ? <RefitClassReasons work={work} /> : null}
+        {work && !work.refitClass ? (
+          <p
+            className="mt-0.5 text-xs text-rose-200"
+            data-testid="campaign-refit-no-work"
+          >
+            {NO_REFIT_WORK}
           </p>
         ) : null}
         <p
@@ -324,6 +337,52 @@ export function CampaignRefitCommandBar({
         </Button>
       </div>
     </section>
+  );
+}
+
+function refitWorkOf(
+  session: CampaignCustomizerSession,
+  edited: UnitState,
+): IRefitWork {
+  return campaignRefitWork(
+    session.openedDesign,
+    {
+      editorUnitId: session.route.editorUnitId ?? edited.id,
+      unit: session.unit,
+      currentConfiguration: session.currentConfiguration,
+      rulesLevel: session.route.rulesLevel,
+    },
+    edited,
+  );
+}
+
+const SHOWN_REASONS = 3;
+
+/** The refit's class in words, its time and the changes that set the class. */
+function RefitClassReasons({
+  work: { refitClass, reasons, hours },
+}: {
+  readonly work: IRefitWork;
+}): React.ReactElement | null {
+  if (!refitClass) return null;
+  const why = reasons.filter((reason) => reason.refitClass === refitClass);
+  const hidden = why.length - SHOWN_REASONS;
+  return (
+    <div
+      className="text-text-theme-primary mt-0.5 text-xs"
+      data-testid="campaign-refit-class"
+    >
+      <p>
+        {refitClassLabel(refitClass)}: {refitClassMeaning(refitClass)}. It takes{' '}
+        {hours} {hours === 1 ? 'hour' : 'hours'}.
+      </p>
+      <ul className="text-text-theme-secondary list-disc pl-4">
+        {why.slice(0, SHOWN_REASONS).map(({ text }) => (
+          <li key={text}>{text}</li>
+        ))}
+        {hidden > 0 ? <li>And {hidden} more</li> : null}
+      </ul>
+    </div>
   );
 }
 

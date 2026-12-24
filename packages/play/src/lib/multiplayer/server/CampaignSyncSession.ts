@@ -201,13 +201,6 @@ export class CampaignSyncSession {
    * that nothing could ever drain.
    */
   private readonly liveByParticipant = new Map<string, Set<() => void>>();
-  /**
-   * The receipt arm's live application views, keyed by participant: each
-   * probe answers whether that view still owes its participant an
-   * acknowledgement of work it holds. The receipt arm never joins through
-   * `joinMember`, so `retained` has no row for it to read.
-   */
-  private readonly applicationViews = new Map<string, Set<() => boolean>>();
   private readonly progressionAckWait = new ProgressionAckWait();
   private readonly progressionReaders: ICampaignProgressionReaders | undefined;
 
@@ -805,35 +798,6 @@ export class CampaignSyncSession {
   };
 
   /**
-   * Register a receipt-arm application view for `participantId`. `owes`
-   * answers whether the view holds work its participant has yet to
-   * acknowledge; the returned function deregisters it. Either way a
-   * waiting progression re-judges.
-   */
-  trackApplicationView = (
-    participantId: string,
-    owes: () => boolean,
-  ): (() => void) => {
-    const views = this.applicationViews.get(participantId) ?? new Set();
-    views.add(owes);
-    this.applicationViews.set(participantId, views);
-    return () => {
-      views.delete(owes);
-      if (views.size === 0) this.applicationViews.delete(participantId);
-      this.progressionAckWait.notify();
-    };
-  };
-
-  /**
-   * A receipt-arm acknowledgement reached its end - committed, or refused,
-   * found stale or abandoned - so its view no longer owes it; a waiter
-   * re-judges now.
-   */
-  noteApplicationSettled = (): void => {
-    this.progressionAckWait.notify();
-  };
-
-  /**
    * The ONE progression evaluation step both doors share - the legacy
    * gate (`evaluateScenarioLaunch`) and the guarded durable launch view.
    * `evaluate` runs the caller's gate; `behindOf` names the participants
@@ -857,16 +821,10 @@ export class CampaignSyncSession {
           inFlight: this.acknowledgementInFlight,
         });
 
-  /**
-   * Legacy arm: live, handed the head, and short of it. Receipt arm: a
-   * live application view still owes it an acknowledgement.
-   */
+  /** Live, handed the head, and short of it. */
   private acknowledgementInFlight = async (
     participantId: string,
   ): Promise<boolean> => {
-    for (const owes of this.applicationViews.get(participantId) ?? []) {
-      if (owes()) return true;
-    }
     const entry = this.retained.get(participantId);
     if (entry === undefined || !this.liveByParticipant.has(participantId)) {
       return false;
@@ -898,8 +856,7 @@ export class CampaignSyncSession {
    */
   /** Whether this participant has a live view of the session right now. */
   isParticipantAttached = (participantId: string): boolean =>
-    this.liveByParticipant.has(participantId) ||
-    this.applicationViews.has(participantId);
+    this.liveByParticipant.has(participantId);
 
   applyCommittedParticipantRemoval = (
     event: ICampaignEvent<'ParticipantRemoved'>,

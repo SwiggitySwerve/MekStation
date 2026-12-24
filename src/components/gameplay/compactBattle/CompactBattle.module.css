@@ -42,19 +42,23 @@
 }
 /* The target list and the map key start above the unit's own system orders. */
 .battle:has(.systems:not([hidden]) button) {
-  --systems-space: 48px;
+  --systems-space: calc(48px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(2)) {
-  --systems-space: 96px;
+  --systems-space: calc(96px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(3)) {
-  --systems-space: 144px;
+  --systems-space: calc(144px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(4)) {
-  --systems-space: 192px;
+  --systems-space: calc(192px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(5)) {
-  --systems-space: 240px;
+  --systems-space: calc(240px + var(--refusal-space, 0px));
+}
+/* An order that is refused has its reason on a line of its own. */
+.battle:has(.systems:not([hidden]) [data-refusal]) {
+  --refusal-space: 24px;
 }
 /* So does the key above the chips of what the unit's movement did. */
 @container battle (orientation: landscape) {

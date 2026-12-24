@@ -1,0 +1,376 @@
+/** A refit's class, time and parts, worked out by hand from MekHQ's rules. */
+import type { UnitState } from '@/unit-editor/unitState';
+
+import { CampaignType } from '@/types/campaign/CampaignType';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { RefitClass } from '@/types/campaign/Refit';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { CockpitType } from '@/types/construction/CockpitType';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { EngineType } from '@/types/construction/EngineType';
+import { GyroType } from '@/types/construction/GyroType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
+import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
+
+import { refitPartsCost } from '../refitParts';
+import { refitSystemsRefusal } from '../refitPipeline';
+import { refitWork } from '../refitWork';
+
+type Item = UnitState['equipment'][number];
+
+const mount = (
+  id: string,
+  name: string,
+  location: MechLocation,
+  slot: number,
+  more: Partial<Item> = {},
+): Item => ({
+  ...createMountedEquipment(
+    {
+      id,
+      name,
+      category: EquipmentCategory.ENERGY_WEAPON,
+      weight: 1,
+      criticalSlots: 1,
+      heat: 3,
+      techBase: TechBase.INNER_SPHERE,
+    } as IEquipmentItem,
+    `${id}-${location}-${slot}`,
+  ),
+  location,
+  slots: [slot],
+  ...more,
+});
+
+const { LEFT_ARM, RIGHT_ARM, RIGHT_TORSO } = MechLocation;
+const left = mount('medium-laser', 'Medium Laser', LEFT_ARM, 4);
+const right = mount('medium-laser', 'Medium Laser', RIGHT_ARM, 4);
+const ppc = (location: MechLocation) => mount('ppc', 'PPC', location, 5);
+
+/** 50 tons, a 250 standard fusion engine with ten single heat sinks in it. */
+const base: UnitState = {
+  ...createDefaultUnitState({
+    id: 'unit',
+    name: 'Test',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+    walkMP: 5,
+  }),
+  heatSinkCount: 10,
+  heatSinkType: HeatSinkType.SINGLE,
+  equipment: [left, right],
+};
+const armor = (changes: Partial<Record<MechLocation, number>>) => ({
+  armorAllocation: {
+    ...base.armorAllocation,
+    ...Object.fromEntries(
+      Object.entries(changes).map(([place, points]) => [
+        place,
+        base.armorAllocation[place] + points,
+      ]),
+    ),
+  },
+});
+
+const cost = (work: ReturnType<typeof refitWork>) =>
+  refitPartsCost(createDefaultCampaignOptions(), work);
+
+it.each<
+  [string, Partial<UnitState>, RefitClass, number, number, string | RegExp]
+>([
+  [
+    'takes a weapon off',
+    { equipment: [right] },
+    RefitClass.A,
+    4,
+    0,
+    'Removing components',
+  ],
+  [
+    'swaps a weapon in the same arm',
+    { equipment: [ppc(LEFT_ARM), right] },
+    RefitClass.B,
+    12,
+    200_000,
+    'Adding PPC to the Left Arm, where something was removed',
+  ],
+  [
+    'adds a weapon where nothing came out',
+    { equipment: [left, right, ppc(RIGHT_TORSO)] },
+    RefitClass.C,
+    10,
+    200_000,
+    'Adding PPC to the Right Torso, where nothing was removed',
+  ],
+  [
+    'moves a weapon',
+    {
+      equipment: [{ ...left, location: RIGHT_TORSO, slots: [0] }, right],
+    },
+    RefitClass.C,
+    10,
+    0,
+    'Moving Medium Laser from the Left Arm to the Right Torso',
+  ],
+  [
+    'turns a weapon',
+    { equipment: [{ ...left, isRearMounted: true }, right] },
+    RefitClass.B,
+    6,
+    0,
+    'Changing the facing of Medium Laser in the Left Arm',
+  ],
+  [
+    'fits an item across two locations',
+    {
+      equipment: [
+        left,
+        right,
+        {
+          ...ppc(RIGHT_TORSO),
+          splitSlots: { location: RIGHT_ARM, slots: [6] },
+        },
+      ],
+    },
+    RefitClass.D,
+    16,
+    200_000,
+    'Adding PPC, which takes slots in more than one location',
+  ],
+  [
+    'adds two points of standard armor',
+    armor({ [LEFT_ARM]: 2 }),
+    RefitClass.A,
+    1,
+    1_250,
+    'Changing armor',
+  ],
+  [
+    'moves armor between arms',
+    armor({ [LEFT_ARM]: 2, [RIGHT_ARM]: -2 }),
+    RefitClass.A,
+    1,
+    0,
+    'Changing armor',
+  ],
+  [
+    'adds a heat sink outside the engine',
+    {
+      heatSinkCount: 11,
+      equipment: [
+        left,
+        right,
+        ...createHeatSinkEquipmentList(HeatSinkType.SINGLE, 1).map((sink) => ({
+          ...sink,
+          location: RIGHT_TORSO,
+          slots: [0],
+        })),
+      ],
+    },
+    RefitClass.C,
+    8,
+    2_000,
+    /^Adding .*Heat Sink.* to the Right Torso, where nothing was removed$/,
+  ],
+  [
+    'changes the heat sinks in the engine',
+    { heatSinkType: HeatSinkType.DOUBLE_IS },
+    RefitClass.B,
+    90,
+    60_000,
+    'Changing the heat sinks built into the engine',
+  ],
+  [
+    'removes a hand',
+    { armActuators: { [LEFT_ARM]: { lowerArm: true, hand: false } } },
+    RefitClass.A,
+    3,
+    0,
+    'Removing components',
+  ],
+  [
+    'fits CASE',
+    { equipment: [left, right, mount('case', 'CASE', RIGHT_TORSO, 0)] },
+    RefitClass.D,
+    8,
+    0,
+    'Adding CASE to the Right Torso, which had none',
+  ],
+  [
+    'changes the gyro',
+    { gyroType: GyroType.COMPACT },
+    RefitClass.D,
+    54,
+    // Half as heavy again as the standard gyro's three tons, 400,000 a ton.
+    1_800_000,
+    'Changing the gyro',
+  ],
+  [
+    'changes the engine',
+    { engineRating: 300 },
+    RefitClass.E,
+    108,
+    1_000_000,
+    'Changing the engine type or rating',
+  ],
+  [
+    'changes the cockpit',
+    { cockpitType: CockpitType.SMALL },
+    RefitClass.E,
+    90,
+    175_000,
+    'Changing the cockpit',
+  ],
+  [
+    'changes the frame, and with the head its sensors and life support',
+    { internalStructureType: InternalStructureType.ENDO_STEEL_IS },
+    RefitClass.F,
+    440,
+    294_000,
+    'Changing the internal structure',
+  ],
+])('%s', (_name, patch, refitClass, hours, price, reason) => {
+  const work = refitWork(base, { ...base, ...patch });
+  expect({
+    refitClass: work.refitClass,
+    hours: work.hours,
+    cost: cost(work),
+  }).toEqual({ refitClass, hours, cost: price });
+  expect(work.reasons[0]?.text).toEqual(
+    typeof reason === 'string' ? reason : expect.stringMatching(reason),
+  );
+});
+
+it('fits a hand to an arm that lacked one', () => {
+  const work = refitWork(
+    {
+      ...base,
+      armActuators: { [LEFT_ARM]: { lowerArm: true, hand: false } },
+    },
+    base,
+  );
+  expect(work).toMatchObject({ refitClass: RefitClass.C, hours: 8 });
+  expect(cost(work)).toBe(4_000);
+  expect(work.reasons.map(({ text }) => text)).toEqual([
+    'Adding Hand Actuator to the Left Arm, where nothing was removed',
+  ]);
+});
+
+it('takes the class of the biggest change and the time of all of them', () => {
+  const work = refitWork(base, {
+    ...base,
+    ...armor({ [LEFT_ARM]: 2 }),
+    equipment: [right, ppc(RIGHT_TORSO)],
+  });
+  expect(work.refitClass).toBe(RefitClass.C);
+  // (120 off + 120 on + 10 for armor) x 5, in whole hours.
+  expect(work.hours).toBe(21);
+  expect(work.reasons.map((step) => step.refitClass)).toEqual([
+    RefitClass.C,
+    RefitClass.A,
+    RefitClass.A,
+  ]);
+});
+
+it.each<[string, Partial<UnitState>]>([
+  ['nothing', {}],
+  ['quirks', { quirks: ['easy_maintain'] }],
+  ['slots inside a location', { equipment: [{ ...left, slots: [7] }, right] }],
+])('finds no work in a change of %s', (_name, patch) => {
+  expect(refitWork(base, { ...base, ...patch })).toMatchObject({
+    refitClass: undefined,
+    reasons: [],
+    hours: 0,
+    parts: [],
+  });
+});
+
+describe('an Omni unit', () => {
+  const pod = { isOmniPodMounted: true };
+  const omni = {
+    ...base,
+    isOmni: true,
+    equipment: [{ ...left, ...pod }, right],
+  };
+
+  it('swaps pods in half an hour for each location', () => {
+    const work = refitWork(omni, {
+      ...omni,
+      equipment: [{ ...ppc(LEFT_ARM), ...pod }, right],
+    });
+    expect(work).toMatchObject({
+      refitClass: RefitClass.Omni,
+      hours: 1,
+      reasons: [{ text: 'In the Left Arm: Medium Laser becomes PPC' }],
+    });
+    expect(cost(work)).toBe(250_000);
+  });
+
+  it('needs a factory once a fixed part changes', () => {
+    const work = refitWork(omni, { ...omni, ...armor({ [LEFT_ARM]: -1 }) });
+    expect(work.refitClass).toBe(RefitClass.F);
+    expect(work.reasons[0].text).toBe(
+      'Altering the fixed components of an Omni unit',
+    );
+  });
+});
+
+describe('the part limits on new systems', () => {
+  const refusal = (
+    after: Partial<UnitState>,
+    options: Partial<ReturnType<typeof createDefaultCampaignOptions>> = {},
+    year = 3025,
+  ) =>
+    refitSystemsRefusal(
+      {
+        campaignType: CampaignType.MERCENARY,
+        currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
+        options: {
+          ...createDefaultCampaignOptions(),
+          useAcquisitionSystem: true,
+          ...options,
+        },
+      },
+      refitWork(base, { ...base, ...after }).systems,
+    );
+
+  it.each([
+    ['cockpit', { cockpitType: CockpitType.SMALL }, 3060],
+    ['gyro', { gyroType: GyroType.XL }, 3080],
+    ['engine', { engineType: EngineType.LIGHT }, 3070],
+    [
+      'structure',
+      { internalStructureType: InternalStructureType.COMPOSITE },
+      3070,
+    ],
+    [
+      'armor',
+      {
+        armorType: ArmorTypeEnum.LIGHT_FERRO,
+        ...armor({ [MechLocation.CENTER_TORSO]: 20 }),
+      },
+      3075,
+    ],
+  ])('refuses a %s nobody makes yet', (_, after, later) => {
+    expect(refusal(after)).toMatch(/is not made before 30\d\d/);
+    expect(refusal(after, {}, later)).toBeUndefined();
+    expect(refusal(after, { limitByYear: false })).toBeUndefined();
+    expect(refusal(after, { useAcquisitionSystem: false })).toBeUndefined();
+  });
+
+  it('refuses a Clan engine where Clan equipment is closed', () => {
+    const after = { engineType: EngineType.XL_CLAN };
+    expect(refusal(after, { allowClanEquipment: false })).toMatch(/Clan part/);
+    expect(refusal(after)).toBeUndefined();
+  });
+
+  it('asks nothing about systems that stay', () => {
+    const strict = { techLevel: 0, allowClanEquipment: false };
+    expect(refusal({ equipment: [] }, strict, 2500)).toBeUndefined();
+  });
+});

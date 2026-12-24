@@ -16,6 +16,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import {
   ammunitionBattle,
+  blindTankBattle,
   boosterBattle,
   enemyStealthBattle,
   jammedGunBattle,
@@ -43,6 +44,8 @@ const boost = {
   unitId: playerId,
   enhancement: 'Supercharger',
 } as const;
+
+const NO_SIGHT = 'No line of sight to that target.';
 
 const onAction = jest.fn();
 const Campaign = ({
@@ -157,6 +160,22 @@ describe('a campaign battle', () => {
     expect(campaignActivation(spotted.session)).toBe(playerId);
     view.rerender(<Campaign battle={spotted} />);
     expect(corner().queryByRole('button', spot)).toBeNull();
+  });
+
+  it('says at the unit why the chosen enemy cannot be spotted', async () => {
+    const battle = blindTankBattle();
+    const spot = { name: 'Request Spot' };
+    render(<Campaign battle={battle} />);
+    expect(corner().queryByRole('button', spot)).toBeNull();
+    await userEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
+    expect(corner().getByRole('button', spot)).toBeDisabled();
+    expect(corner().getByText(NO_SIGHT)).not.toHaveClass('sr-only');
+    const order = {
+      kind: 'RequestSpot',
+      unitId: playerId,
+      targetId: opponentId,
+    };
+    expect(() => resolveCampaignAction(battle, order)).toThrow(NO_SIGHT);
   });
 
   it('keeps the ammunition of an Atlas off the board, and asks there', async () => {
