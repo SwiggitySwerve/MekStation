@@ -18,6 +18,7 @@ import {
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
+  RequestSpotIntentSchema,
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
@@ -25,6 +26,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { mayOrderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
+import { spotRefusal } from '@/utils/gameplay/gameSession';
 import {
   getActivePhaseUnitId,
   GameplayActionRefused as CampaignActionRefused,
@@ -48,6 +50,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   AttackIntentSchema.strict(),
   HexAttackIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
+  RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
   PassIntentSchema.strict(),
@@ -118,6 +121,10 @@ export function parseCampaignAction(
     (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
   )
     throw new CampaignActionRefused('Action is not available in this phase');
+  if (action.kind === 'RequestSpot') {
+    const refusal = spotRefusal(session, unitId, action.targetId);
+    if (refusal) throw new CampaignActionRefused(refusal);
+  }
   if (
     action.kind === 'ClearTurretJam' &&
     !mayOrderTurretJamCleared(session, unitId)

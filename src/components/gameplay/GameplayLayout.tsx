@@ -486,10 +486,12 @@ export function GameplayLayout({
   const actionContext = useMemo(
     () =>
       buildTacticalActionContext({
+        session,
         selectedUnitId: currentState.sequencedTurns
           ? actingUnitId
           : selectedUnitId,
         activeTargetId,
+        focusedTargetId: attackIntent.focusedTargetId,
         commandPreviewInputs,
         movementProjectionByHex,
         physicalAttackTargetId: physicalTargetId,
@@ -504,7 +506,9 @@ export function GameplayLayout({
         selectedMovementCapability,
       }),
     [
+      session,
       activeTargetId,
+      attackIntent.focusedTargetId,
       actingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,

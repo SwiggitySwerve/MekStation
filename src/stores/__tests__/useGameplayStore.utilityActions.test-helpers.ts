@@ -745,7 +745,6 @@ describe('useGameplayStore utility actions', () => {
         ...DEFAULT_UI_STATE,
         selectedUnitId: 'player-a',
         targetUnitId: 'opponent-a',
-        queuedWeaponIds: ['medium-laser'],
       },
     });
 
@@ -768,11 +767,9 @@ describe('useGameplayStore utility actions', () => {
       'opponent-a',
     );
     expect(updated.currentState.units['player-a'].lockState).toBe(
-      LockState.Locked,
+      LockState.Pending,
     );
-    expect(useGameplayStore.getState().ui.selectedUnitId).toBeNull();
-    expect(useGameplayStore.getState().ui.targetUnitId).toBeNull();
-    expect(useGameplayStore.getState().ui.queuedWeaponIds).toEqual([]);
+    expect(useGameplayStore.getState().ui.selectedUnitId).toBe('player-a');
   });
 
   it('delegates request-spot to InteractiveSession when one is active', () => {
@@ -791,7 +788,6 @@ describe('useGameplayStore utility actions', () => {
                 ...snapshot.currentState.units[unitId],
                 isSpotting: true,
                 spotTargetId: targetId,
-                lockState: LockState.Locked,
               },
             },
           },
@@ -820,9 +816,11 @@ describe('useGameplayStore utility actions', () => {
       useGameplayStore.getState().session!.currentState.units['player-a']
         .isSpotting,
     ).toBe(true);
-    expect(useGameplayStore.getState().ui.selectedUnitId).toBeNull();
-    expect(useGameplayStore.getState().ui.targetUnitId).toBeNull();
-    expect(useGameplayStore.getState().ui.queuedWeaponIds).toEqual([]);
+    expect(useGameplayStore.getState().ui.selectedUnitId).toBe('player-a');
+    expect(useGameplayStore.getState().ui.targetUnitId).toBe('opponent-a');
+    expect(useGameplayStore.getState().ui.queuedWeaponIds).toEqual([
+      'medium-laser',
+    ]);
   });
 
   it('stages a physical-attack dock command into the forecast commit flow', () => {

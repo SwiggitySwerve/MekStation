@@ -309,6 +309,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       targetId: z.string(),
       turn: finiteNumber,
+      mayFire: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.IndirectFireSpotterSelected]: z
