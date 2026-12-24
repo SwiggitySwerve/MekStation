@@ -1,6 +1,8 @@
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
+  computeVehicleBVFromState,
   toVehicleBVInput,
   type VehicleBVStateSubset,
 } from '../vehicleBVAdapter';
@@ -42,5 +44,30 @@ describe('toVehicleBVInput', () => {
     );
 
     expect(input.totalArmorPoints).toBe(20);
+  });
+
+  // ISLRT20.java:56,71 and CLLRT20.java:55,69 share the name "LRT 20".
+  it.each([
+    ['lrt-20-registry', 'LRT 20', 181],
+    ['lrt-20-registry', 'lrt-20', 181],
+    ['lrtorpedo20', 'LRT 20', 220],
+    ['lrtorpedo20', 'lrt-20', 220],
+  ])('prices the %s launcher a file calls %s', (resolvedId, sourceId, bv) => {
+    const state = baseState({
+      motionType: GroundMotionType.SUBMARINE,
+      equipment: [
+        {
+          id: 'mount-0',
+          equipmentId: resolvedId,
+          name: 'LRT 20',
+          location: VehicleLocation.FRONT,
+          isRearMounted: false,
+          isTurretMounted: false,
+          isSponsonMounted: false,
+          sourceIdentity: { sourceId, resolvedId },
+        },
+      ],
+    });
+    expect(computeVehicleBVFromState(state).weaponBV).toBe(bv);
   });
 });
