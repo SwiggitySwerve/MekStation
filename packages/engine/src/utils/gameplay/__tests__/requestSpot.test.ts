@@ -8,6 +8,7 @@ import {
   MovementType,
   type IGameSession,
   type IGameUnit,
+  type ISpottingDeclaredPayload,
 } from '@/types/gameplay';
 
 import {
@@ -17,6 +18,7 @@ import {
   rollInitiative,
   startGame,
 } from '../gameSession';
+import { applyEvent } from '../gameState';
 
 function units(): readonly IGameUnit[] {
   return [
@@ -104,7 +106,7 @@ function weaponAttackSession(
 }
 
 describe('requestSpot', () => {
-  it('declares target spotting, latches state, and locks the spotter', () => {
+  it('declares target spotting and leaves the spotter free to fire', () => {
     const session = weaponAttackSession();
 
     const updated = requestSpot(session, 'player-a', 'opponent-a');
@@ -122,6 +124,20 @@ describe('requestSpot', () => {
     expect(updated.currentState.units['player-a']).toMatchObject({
       isSpotting: true,
       spotTargetId: 'opponent-a',
+      lockState: LockState.Pending,
+    });
+  });
+
+  it("still ends the spotter's fire where an older record is read again", () => {
+    const session = weaponAttackSession();
+    const event = requestSpot(session, 'player-a', 'opponent-a').events.at(-1)!;
+    const { mayFire: _, ...payload } =
+      event.payload as ISpottingDeclaredPayload;
+
+    const state = applyEvent(session.currentState, { ...event, payload });
+
+    expect(state.units['player-a']).toMatchObject({
+      isSpotting: true,
       lockState: LockState.Locked,
     });
   });
@@ -151,7 +167,7 @@ describe('requestSpot', () => {
   ] as const)('rejects a %s unit as a spotter', (_label, overrides) => {
     expect(() =>
       requestSpot(weaponAttackSession(overrides), 'player-a', 'opponent-a'),
-    ).toThrow(/cannot spot|not active/);
+    ).toThrow(/cannot spot/);
   });
 
   it('rejects friendly and terminal targets', () => {
@@ -176,6 +192,6 @@ describe('requestSpot', () => {
 
     expect(() =>
       requestSpot(destroyedTarget, 'player-a', 'opponent-a'),
-    ).toThrow('not targetable');
+    ).toThrow('That target is out of the battle.');
   });
 });

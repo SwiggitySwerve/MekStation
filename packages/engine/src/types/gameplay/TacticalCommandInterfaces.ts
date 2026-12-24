@@ -156,12 +156,16 @@ export interface ITacticalCommandContext {
   readonly activeUnitEquipmentOrders?: readonly IEquipmentOrder[];
   /** The active unit's pilot has no way to eject. */
   readonly activeUnitCannotEject?: boolean;
+  /** Why the active unit may not spot its target now. */
+  readonly activeUnitSpotRefusal?: string;
   /** The orders for its own systems that the active unit may give. */
   readonly activeUnitOrders?: readonly UnitOrder[];
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */
   readonly targetUnitId: string | null;
+  /** The enemy under consideration while the volley is still being composed. */
+  readonly focusedTargetUnitId?: string | null;
   /**
    * Shared combat projection for targetUnitId, when the map has already
    * derived one. Weapon commands use this to reject blocked volleys before

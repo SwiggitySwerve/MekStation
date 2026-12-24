@@ -279,7 +279,7 @@ export const PhysicalIntentSchema = z.object({
   twoHandedZweihander: z.literal(true).optional(),
 });
 
-const RequestSpotIntentSchema = z.object({
+export const RequestSpotIntentSchema = z.object({
   kind: z.literal('RequestSpot'),
   unitId: z.string().min(1),
   targetId: z.string().min(1),

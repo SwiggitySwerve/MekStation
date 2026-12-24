@@ -303,6 +303,16 @@ function ProjectedBattle({
             payload?.firstMover === GameSide.Opponent)
         )
           send({ kind: 'AdvancePhase', firstMover: payload.firstMover });
+        if (
+          id === 'request-spot' &&
+          actor &&
+          typeof payload?.targetUnitId === 'string'
+        )
+          send({
+            kind: 'RequestSpot',
+            unitId: actor,
+            targetId: payload.targetUnitId,
+          });
         if (id === 'clear-turret-jam' && actor)
           send({ kind: 'ClearTurretJam', unitId: actor });
         if (

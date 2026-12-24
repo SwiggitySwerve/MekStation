@@ -1,5 +1,5 @@
 /**
- * The jam orders, Stealth Armor, MASC and Supercharger beside the unit in a
+ * The jam orders, Stealth Armor, MASC, Supercharger and spotting beside the unit in a
  * server battle, whose dock leaves out the other commands. Dumping ammunition
  * stands among the unit actions. Each shows only
  * while the unit may do it.
@@ -25,6 +25,7 @@ import {
   isAmmoDumpCommand,
 } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
+import { UtilityRequestSpotCommand } from '../TacticalActionDock/commands/utilityCommands';
 import {
   CommandButton,
   resolveAvailability,
@@ -66,6 +67,9 @@ export function ServerSystemOrders({
       activeUnitOrders: availableUnitOrders(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
+    ...(UtilityRequestSpotCommand.availability(ctx).available
+      ? [UtilityRequestSpotCommand]
+      : []),
   ];
   const button = (command: ITacticalCommand) => (
     <CommandButton

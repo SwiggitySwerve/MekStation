@@ -486,45 +486,38 @@ export function passPhaseActivation(
   }
 }
 
-function assertCanRequestSpot(
+/**
+ * Why the unit may not spot the target now, in the player's words, or null.
+ * With no target yet, only the unit itself is judged. Spotting leaves the
+ * unit free to fire (MegaMek 48fcb2f64a1b, TWGameManager.java:10434-10437);
+ * its own attacks then pay +1 (ComputeAttackerToHitMods.java:213-218).
+ */
+export function spotRefusal(
   session: IGameSession,
   unitId: string,
-  targetId: string,
-): void {
-  if (session.currentState.status !== GameStatus.Active) {
-    throw new Error('Game is not active');
+  targetId: string | null,
+): string | null {
+  const { status, phase, units } = session.currentState;
+  if (status !== GameStatus.Active) return 'The battle is not running.';
+  if (phase !== GamePhase.WeaponAttack) {
+    return 'Units spot in the weapon attack phase.';
   }
-  if (session.currentState.phase !== GamePhase.WeaponAttack) {
-    throw new Error('Not in weapon attack phase');
+  const unit = units[unitId];
+  if (!unit || unit.destroyed || unit.hasRetreated || unit.hasEjected) {
+    return 'This unit is out of the battle.';
   }
-
-  const unit = session.currentState.units[unitId];
-  if (!unit) {
-    throw new Error(`Unit ${unitId} not found`);
-  }
-  if (unit.destroyed || unit.hasRetreated || unit.hasEjected) {
-    throw new Error(`Unit ${unitId} is not active`);
-  }
-  if (unit.shutdown || !unit.pilotConscious) {
-    throw new Error(`Unit ${unitId} cannot spot`);
-  }
+  if (unit.shutdown || !unit.pilotConscious) return 'This unit cannot spot.';
   if (unit.sprintedThisTurn || unit.isEvading) {
-    throw new Error(`Unit ${unitId} cannot spot after sprinting or evading`);
+    return 'This unit cannot spot after sprinting or evading.';
   }
-  if (unit.isSpotting) {
-    throw new Error(`Unit ${unitId} is already spotting`);
-  }
+  if (unit.isSpotting) return 'This unit is already spotting.';
+  if (targetId === null) return null;
 
-  const target = session.currentState.units[targetId];
-  if (!target) {
-    throw new Error(`Target unit ${targetId} not found`);
+  const target = units[targetId];
+  if (!target || target.destroyed || target.hasRetreated || target.hasEjected) {
+    return 'That target is out of the battle.';
   }
-  if (target.destroyed || target.hasRetreated || target.hasEjected) {
-    throw new Error(`Target unit ${targetId} is not targetable`);
-  }
-  if (target.side === unit.side) {
-    throw new Error('Cannot spot a friendly target');
-  }
+  return target.side === unit.side ? 'Cannot spot a friendly target.' : null;
 }
 
 export function requestSpot(
@@ -532,7 +525,8 @@ export function requestSpot(
   unitId: string,
   targetId: string,
 ): IGameSession {
-  assertCanRequestSpot(session, unitId, targetId);
+  const refusal = spotRefusal(session, unitId, targetId);
+  if (refusal) throw new Error(refusal);
   assertActiveUnit(session, unitId);
 
   const sequence = session.events.length;

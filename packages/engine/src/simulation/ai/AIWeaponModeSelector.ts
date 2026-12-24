@@ -249,14 +249,23 @@ function selectPulseMode(
     : direct;
 }
 
+/**
+ * What an MML fires: short-range missiles to 5 hexes and long-range ones past
+ * that, or the kind it still has (MegaMek 48fcb2f64a1b Princess
+ * FireControl.java:3812-3852).
+ */
+const MML_SRM_REACH = 5;
+
 function selectAmmoMode(
-  weapon: IWeapon,
   modes: readonly IWeaponFiringMode[],
   ctx: IWeaponModeContext,
 ): IWeaponFiringMode {
   const srm = modes.find((m) => m.id === MML_SRM_MODE_ID) ?? itemAt(modes, 0);
   const lrm = modes.find((m) => m.id === MML_LRM_MODE_ID) ?? srm;
-  return ctx.distance <= weapon.shortRange ? srm : lrm;
+  const [wanted, other] =
+    ctx.distance <= MML_SRM_REACH ? [srm, lrm] : [lrm, srm];
+  const hasRounds = ctx.hasRounds ?? (() => true);
+  return !hasRounds(wanted) && hasRounds(other) ? other : wanted;
 }
 
 /**
@@ -309,11 +318,7 @@ export function selectWeaponMode(
   }
 
   if (modes.kind === 'ammo-mode') {
-    return modeToSelection(
-      weapon,
-      selectAmmoMode(weapon, modes.modes, ctx),
-      ctx,
-    );
+    return modeToSelection(weapon, selectAmmoMode(modes.modes, ctx), ctx);
   }
 
   if (modes.kind === 'pulse') {
