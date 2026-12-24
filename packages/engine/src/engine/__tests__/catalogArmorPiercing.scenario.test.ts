@@ -2,16 +2,19 @@
  * Armor-piercing autocannon rounds: +1 to hit, and a hit that stays in the
  * armor still rolls for a critical, worse the larger the gun (MegaMek
  * 48fcb2f64a1b TWRulesAmmo.java:50-88, ACAPHandler.java:176,
- * TWDamageManager.java:714-721,3163-3186).
+ * TWDamageManager.java:714-721,3163-3186). Hardened and Ferro-Lamellor armor
+ * do not reduce their damage (TWDamageManager.java:3485-3490,3615-3619).
  */
 import {
   GameEventType,
   GameSide,
   type ICriticalHitResolvedPayload,
+  type IDamageAppliedPayload,
   type IAttackDeclaredPayload,
   type ILocationDamage,
 } from '@/types/gameplay';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
+import { absorbWithArmor } from '@/utils/gameplay/damage/specialArmor';
 
 import {
   adapted,
@@ -95,6 +98,57 @@ describe('armor-piercing rounds against a vehicle', () => {
     const piercing = fire(ARMOR_PIERCING, target);
     // The extra roll is the only difference between the two shots' dice.
     expect(piercing.diceDrawn).toBeGreaterThan(standard.diceDrawn);
+  });
+});
+
+describe('an armor-piercing round against armor that reduces damage', () => {
+  it.each([
+    ['hardened', 'Hardened', { armorDamage: 5, remainingDamage: 0 }],
+    [
+      'Ferro-Lamellor',
+      'Ferro-Lamellor',
+      { armorDamage: 5, remainingDamage: 0 },
+    ],
+  ])('takes its full damage from %s armor', (_, type, expected) => {
+    expect(absorbWithArmor(20, 5, type, 'armor-piercing')).toMatchObject(
+      expected,
+    );
+  });
+
+  it('breaks hardened armor point for point, a half point counting whole', () => {
+    expect(absorbWithArmor(3, 5, 'Hardened', 'armor-piercing')).toMatchObject({
+      armorDamage: 3,
+      remainingDamage: 2,
+    });
+    expect(absorbWithArmor(2.5, 5, 'Hardened', 'armor-piercing')).toMatchObject(
+      {
+        armorDamage: 2.5,
+        remainingDamage: 2,
+      },
+    );
+  });
+
+  /** Armor the first hit of the AC/5 takes off the target's struck location. */
+  const lost = (unit: CatalogUnitFile, target: string) => {
+    const battle = catalogBattle(unit, 8, target);
+    const gun = battle.attacker.weapons.find(({ name }) => name === 'AC/5')!;
+    const [first] = battle
+      .fire([gun.id], [6, 6, 3, 4])
+      .events.filter(({ type }) => type === GameEventType.DamageApplied)
+      .map(({ payload }) => payload as IDamageAppliedPayload);
+    return battle.target.armor[first.location] - first.armorRemaining;
+  };
+
+  it.each([
+    [
+      'BattleMech',
+      "battlemechs/3-succession-wars/standard/Titan TI-1Ak 'Highshooter'",
+      2.5,
+    ],
+    ['vehicle', 'vehicles/Ballista Artillery Trailer', 2.5],
+  ])('takes 5 points off a hardened %s', (_, target, standard) => {
+    expect(lost(readCatalogUnit(EMPEROR), target)).toBe(standard);
+    expect(lost(ARMOR_PIERCING, target)).toBe(5);
   });
 });
 

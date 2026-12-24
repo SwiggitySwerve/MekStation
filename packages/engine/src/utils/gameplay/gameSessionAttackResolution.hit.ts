@@ -506,6 +506,10 @@ function applyHitGroup(
     turn: input.turn,
   };
   const d6Roller = () => itemAt(input.diceRoller().dice, 0);
+  const roundBin =
+    currentSession.currentState.units[input.attackerId]?.ammoState?.[
+      input.ammoBinIdForResolved ?? ''
+    ];
   const damageResult = resolveDamagePipeline(
     damageState,
     location as CombatLocation,
@@ -513,7 +517,7 @@ function applyHitGroup(
     d6Roller,
     {
       rollCriticalHits: false,
-      hitKind: weaponHitKind(input.weaponId, input.weaponName),
+      hitKind: weaponHitKind(input.weaponId, input.weaponName, roundBin),
       shields: true,
     },
   );
@@ -535,10 +539,7 @@ function applyHitGroup(
     hitLocationRollTotal: hitLocationResult.roll.total,
     d6Roller,
     buildTargetCriticalEdgeOptions,
-    roundBin:
-      currentSession.currentState.units[input.attackerId]?.ammoState?.[
-        input.ammoBinIdForResolved ?? ''
-      ],
+    roundBin,
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,
