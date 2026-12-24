@@ -107,6 +107,7 @@ export function buildWeaponAttackAttackerToHitState(
       calledShotOptions.firingFacts?.turretPivotedThisTurn,
     ),
     movementType: unit.movementThisTurn,
+    ...(unit.skiddedThisTurn ? { skiddedThisTurn: true } : {}),
     isAirborne: unit.combatState
       ? deriveTargetIsAirborne(unit, calledShotOptions.terrainFeatures)
       : unit.isAirborne,

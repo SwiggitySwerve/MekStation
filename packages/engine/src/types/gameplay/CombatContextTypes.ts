@@ -147,6 +147,8 @@ interface IRangedUnitIdentity {
 export interface IAttackerState extends IRangedUnitIdentity {
   readonly gunnery: number;
   readonly movementType: MovementType;
+  /** A failed skid roll this turn; it replaces the movement modifier. */
+  readonly skiddedThisTurn?: boolean;
   readonly isAirborne?: boolean;
   readonly outOfControl?: boolean;
   readonly heat: number;

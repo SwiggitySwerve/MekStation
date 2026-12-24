@@ -422,6 +422,7 @@ export function commitValidatedMovement(
     steps: decomposition.steps,
     capability: legContext.capability,
     ...(convertingNow ? { convertingNow: true } : {}),
+    startsAfterStanding: legContext.startsAfterStanding,
     environmentalConditions,
     optionalRules,
     d6Roller,

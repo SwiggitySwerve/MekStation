@@ -27,7 +27,7 @@ import {
 import type { UnitMovementType } from './types';
 
 import { hasSPA } from '../spaModifiers';
-import { vehicleDamageDrivingModifier } from '../vehicleAirborneCrash';
+import { vehicleDrivingModifier } from '../vehicleDrivingModifier';
 import { oppositeFacing } from './backwardMove';
 import { movementModeForPath } from './mode';
 import { calculateMovementBeforeSkidModifier } from './skidPsr';
@@ -293,16 +293,16 @@ function ownTerrainModifier(grid: IHexGrid, at: IHexCoordinate): number {
 }
 
 /**
- * Add what a vehicle's driving roll takes to the roll's own modifier: motive
- * and crew hits (Tank.java:1484-1502), thin snow under wheels and Power
- * Reverse (Entity.java:8966). The roll adds quirks, abilities and weather.
+ * Add what a vehicle's driving roll takes to the roll's own modifier: hits and
+ * VDNI (`vehicleDrivingModifier`), thin snow under wheels and Power Reverse
+ * (Entity.java:8966). The roll adds quirks, other abilities and weather.
  */
 function vehiclePsr(
   { input, vehicle }: IStepContext,
   at: IHexCoordinate,
   psr: IPendingPSR,
 ): IPendingPSR {
-  const crewAndMotive = vehicleDamageDrivingModifier({
+  const crewAndMotive = vehicleDrivingModifier({
     unit: input.unit,
     vehicle: vehicle.state,
   });

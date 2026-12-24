@@ -237,12 +237,10 @@ export function planInteractiveMovement(
       optionalRules: session.config.optionalRules,
       ...(declaredConvertingNow ? { convertingNow: true } : {}),
       ...(session.currentState.sequencedTurns === true
-        ? {
-            sequencedTurnSkids: true,
-            ...(standingAccounting.startsAfterStanding
-              ? { startsAfterStanding: true }
-              : {}),
-          }
+        ? { sequencedTurnSkids: true }
+        : {}),
+      ...(standingAccounting.startsAfterStanding
+        ? { startsAfterStanding: true }
         : {}),
       steps,
     }),

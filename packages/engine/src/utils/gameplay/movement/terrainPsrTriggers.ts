@@ -102,13 +102,12 @@ export interface IMovementTerrainPlanOptions {
   readonly convertingNow?: boolean;
   /**
    * Producer 4 (sequenced-turn battles) skid rules, documented on
-   * `planSkiddingPSRs`: one check per hex turned in, no check for rotations
-   * made right after standing up, and a paved road or bridge counts as
-   * pavement. Producers 1-3 and the standalone runner leave it off and keep
-   * their recorded behavior.
+   * `planSkiddingPSRs`: one check per hex turned in, and a paved road or
+   * bridge counts as pavement. Producers 1-3 and the standalone runner leave
+   * it off and check each turn step on pavement or ice.
    */
   readonly sequencedTurnSkids?: boolean;
-  /** The move began by standing up; read only with `sequencedTurnSkids`. */
+  /** The move began by standing up, so its first turns never skid. */
   readonly startsAfterStanding?: boolean;
   readonly steps: readonly TerrainBearingMovementStep[];
   readonly optionalRules?: readonly string[];

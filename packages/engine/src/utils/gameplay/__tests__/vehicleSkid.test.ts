@@ -105,6 +105,8 @@ interface IScene {
   readonly large?: boolean;
   /** Put a third vehicle in the second hex straight on past the turn. */
   readonly third?: boolean;
+  /** The board ends at the turn hex, going straight on. */
+  readonly boardEdge?: boolean;
 }
 
 /** Run four hexes down a paved road, turn one hexside, run one more. */
@@ -118,6 +120,7 @@ function drive({
   pushedThere = false,
   large = false,
   third = false,
+  boardEdge = false,
 }: IScene) {
   let session = createGameSession(
     {
@@ -164,6 +167,10 @@ function drive({
         elevation: key === coordToKey(far) ? rise : 0,
       });
     }
+  }
+  if (boardEdge) {
+    hexes.delete(coordToKey(past));
+    hexes.delete(coordToKey(far));
   }
   const grid: IHexGrid = { config: { radius: 14 }, hexes };
   if (other) {
@@ -301,6 +308,19 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
     expect(of(session, GameEventType.MotiveDamaged)).toHaveLength(0);
     expect(unit.skiddedThisTurn).toBeFalsy();
     expectReplay(session, ['v1']);
+  });
+
+  it('takes a vehicle that skids off the board out of the battle', () => {
+    const { session, turnHex } = drive({ dice: [1, 1], boardEdge: true });
+    const unit = session.currentState.units.v1!;
+
+    expect(unit.position).toEqual(turnHex);
+    expect(unit.hasRetreated).toBe(true);
+    expect(unit.destroyed).toBe(false);
+    expect(of(session, GameEventType.UnitRetreated)).toHaveLength(1);
+    expect(deriveState(session.id, session.events).units.v1!.hasRetreated).toBe(
+      true,
+    );
   });
 
   it('skids a tracked vehicle into higher ground and damages it', () => {
