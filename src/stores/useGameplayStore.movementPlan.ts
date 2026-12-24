@@ -72,6 +72,8 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
     plannedMovement.facing,
     plannedMovement.movementType,
     plannedMovement.path,
+    undefined,
+    { backward: plannedMovement.backward },
   );
   const nextSession = interactiveSession.getSession();
   if (!hasNewMovementDeclaredEvent(nextSession, unitId, beforeEventCount)) {

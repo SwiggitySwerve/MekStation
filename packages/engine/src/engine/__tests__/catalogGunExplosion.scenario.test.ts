@@ -6,9 +6,12 @@
 import {
   GameEventType,
   GameSide,
+  type CombatLocation,
+  type IAttackResolvedPayload,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
 } from '@/types/gameplay';
+import { appendPhysicalCriticalChecks } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
@@ -66,6 +69,97 @@ describe("a 'Mech's Gauss rifle hit by a critical", () => {
     const ofGun = crits.filter(({ weaponId }) => weaponId === gauss);
     expect(ofGun).toHaveLength(2);
     expect(ofGun.filter((crit) => crit.explosionDamage)).toHaveLength(1);
+  });
+});
+
+const ARGUS = 'battlemechs/4-clan-invasion/advanced/Argus AGS-4D';
+/** A Clan Rotary, whose explosion does no damage (RACWeapon.java:72). */
+const ULLER = 'battlemechs/6-dark-age/advanced/Uller R';
+/** A Hyper-Velocity AC/10 in each arm, on top of its own ammunition. */
+const MAULER = "battlemechs/5-civil-war/standard/Mauler MAL-4X 'Todesbote'";
+
+const gunOf = ({ attacker }: ReturnType<typeof catalogBattle>, name: RegExp) =>
+  attacker.weapons.find((weapon) => name.test(weapon.name))!;
+
+/** What the gun does to its unit when a critical finds it now. */
+function blast(battle: ReturnType<typeof catalogBattle>, name: RegExp) {
+  const { id } = gunOf(battle, name);
+  const session = battle.session.getSession();
+  const unit = session.currentState.units.attacker;
+  const [location, slot] = Object.entries(unit.criticalSlotManifest!)
+    .flatMap(([place, slots]) => slots.map((entry) => [place, entry] as const))
+    .find(([, entry]) => entry.weaponId === id)!;
+  // 4 + 4 is one critical; the last two dice pick the gun's first slot.
+  const { slotIndex } = slot;
+  const dice = [4, 4, slotIndex < 6 ? 1 : 4, (slotIndex % 6) + 1];
+  const { events } = appendPhysicalCriticalChecks(session, {
+    unitId: 'attacker',
+    sourceUnitId: 'attacker',
+    locations: [location as CombatLocation],
+    d6Roller: () => dice.shift() ?? 1,
+  });
+  const [critical] = events
+    .slice(session.events.length)
+    .filter(({ type }) => type === GameEventType.CriticalHitResolved)
+    .map(({ payload }) => payload as ICriticalHitResolvedPayload);
+  expect(critical.weaponId).toBe(id);
+  return critical.explosionDamage;
+}
+
+describe('a gun that explodes only at times (EquipmentType.java:470-501)', () => {
+  it('is a Rotary while it is jammed, unless a Clan one', () => {
+    const jammed = (file: string) => {
+      const battle = catalogBattle(file, 4);
+      const { id } = gunOf(battle, /rotary/i);
+      expect(blast(battle, /rotary/i)).toBeUndefined();
+      battle.fire([id], [1, 1], { [id]: 'Burst6' });
+      return blast(battle, /rotary/i);
+    };
+    expect(jammed(ARGUS)).toBe(5);
+    expect(jammed(ULLER)).toBeUndefined();
+  });
+
+  it('is a Hyper-Velocity autocannon while a round is left', () => {
+    const battle = catalogBattle(MAULER, 9);
+    const guns = battle.attacker.weapons
+      .filter(({ name }) => /hvac/i.test(name))
+      .map(({ id }) => id);
+    expect(blast(battle, /hvac/i)).toBe(10);
+    const rounds = () =>
+      Object.values(
+        battle.session.getSession().currentState.units.attacker.ammoState!,
+      )
+        .filter(({ weaponType }) => /hyper|hvac/i.test(weaponType))
+        .reduce((sum, bin) => sum + bin.remainingRounds, 0);
+    // Misses, but never a 2, which would blow the gun up.
+    for (let shots = 0; rounds() > 0 && shots < 40; shots++) {
+      battle.fire(guns, [1, 2, 1, 2]);
+      battle.nextWeaponPhase();
+    }
+    expect(rounds()).toBe(0);
+    expect(blast(battle, /hvac/i)).toBeUndefined();
+  });
+
+  it('is a Hyper-Velocity autocannon that rolls a 2 to hit', () => {
+    const battle = catalogBattle(MAULER, 4);
+    const { id } = gunOf(battle, /hvac/i);
+    const { events } = battle.fire([id], [1, 1]);
+    const of = <T>(type: GameEventType) =>
+      events
+        .filter((event) => event.type === type)
+        .map(({ payload }) => payload as T);
+    expect(
+      of<IAttackResolvedPayload>(GameEventType.AttackResolved),
+    ).toMatchObject([{ weaponId: id, hit: false }]);
+    expect(
+      of<ICriticalHitResolvedPayload>(GameEventType.CriticalHitResolved),
+    ).toMatchObject([
+      { unitId: 'attacker', weaponId: id, explosionDamage: 10 },
+    ]);
+    expect(
+      battle.session.getSession().currentState.units.attacker.componentDamage
+        ?.weaponsDestroyed,
+    ).toContain(id);
   });
 });
 

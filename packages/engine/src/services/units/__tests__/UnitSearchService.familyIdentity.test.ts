@@ -238,26 +238,21 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
     );
     expect(service.getUnitById('capital:custom-cap-1')?.family).toBe('capital');
 
-    // Live MiniSearch results respect family boundaries for duplicate tomahawk-c
-    const allTomahawks = service.search('Tomahawk', { family: 'all' });
-    expect(allTomahawks).toHaveLength(3);
+    // Each family lists only its own tomahawk-c.
+    const tomahawks = (family?: UnitFamily | 'all') =>
+      service.getAllUnits(family).filter((u) => u.chassis === 'Tomahawk');
     expect(
-      allTomahawks.map((u) => `${u.family ?? 'battlemechs'}:${u.id}`).sort(),
+      tomahawks('all')
+        .map((u) => `${u.family ?? 'battlemechs'}:${u.id}`)
+        .sort(),
     ).toEqual([
       'aerospace:tomahawk-c',
       'battlemechs:tomahawk-c',
       'vehicles:tomahawk-c',
     ]);
-
-    expect(service.search('Tomahawk')).toEqual([battleMech]);
-    expect(service.search('Tomahawk', { family: 'aerospace' })).toEqual([
-      aerospace,
-    ]);
-    expect(service.search('Tomahawk', { family: 'vehicles' })).toEqual([
-      customVehicle,
-    ]);
-    expect(service.search('Shilone')).toEqual([]);
-    expect(service.search('Shilone', { family: 'aerospace' })).toHaveLength(1);
+    expect(tomahawks()).toEqual([battleMech]);
+    expect(tomahawks('aerospace')).toEqual([aerospace]);
+    expect(tomahawks('vehicles')).toEqual([customVehicle]);
 
     // getAllUnits default stays battlemechs; 'all' returns every family
     expect(
@@ -302,7 +297,7 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
     expect(service.getUnitById('aerospace:tomahawk-c')).toBeUndefined();
     expect(service.getUnitById('tomahawk-c')?.tonnage).toBe(100);
     expect(service.getUnitById('vehicles:tomahawk-c')?.tonnage).toBe(65);
-    expect(service.search('Tomahawk', { family: 'all' })).toHaveLength(2);
+    expect(service.getAllUnits('all')).toHaveLength(2);
   });
 
   it('enforces explicit error and absence semantics on invalid or conflicting references and families', async () => {
@@ -329,9 +324,6 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
     expect(() => service.getAllUnits('starships' as UnitFamily)).toThrow(
       /invalid unit family/i,
     );
-    expect(() =>
-      service.search('Tomahawk', { family: 'starships' as UnitFamily }),
-    ).toThrow(/invalid unit family/i);
     expect(() =>
       service.getUnitById('tomahawk-c', 'starships' as UnitFamily),
     ).toThrow(/invalid unit family/i);
@@ -367,7 +359,6 @@ describe('UnitSearchService family identity and duplicate-ID isolation', () => {
 
     // No partial canonical state leaked after failed init
     expect(service.getAllUnits('all')).toEqual([]);
-    expect(service.search('Tomahawk', { family: 'all' })).toEqual([]);
     expect(service.getUnitById('tomahawk-c')).toBeUndefined();
 
     // Subsequent clean initialize succeeds

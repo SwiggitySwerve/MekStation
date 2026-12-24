@@ -1,14 +1,14 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-23T23:16:07.901Z",
-  "baseCommit": "0665c3149e5a60518bc1d3ab06212d102bdb26e7",
+  "mintedAt": "2026-12-24T01:13:53.803Z",
+  "baseCommit": "7123b38f2f3b5ade83c932342b255bdc0749d657",
   "invariantSummary": {
     "battles": [
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "draw",
-        "endReason": "turn_limit",
+        "winner": "player",
+        "endReason": "destruction",
         "unitDeltas": [
           {
             "unitId": "opponent-1-marauder-mad-3r",
@@ -17,11 +17,10 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 1,
-              "left_torso": 21,
-              "right_torso": 18,
-              "right_torso_rear": 2,
-              "center_torso_rear": 5
+              "center_torso": 26,
+              "left_torso": 18,
+              "right_torso": 23,
+              "left_torso_rear": 2
             },
             "internalsRemaining": {
               "head": 3,
@@ -40,25 +39,23 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 12,
-              "left_torso": 7,
-              "right_torso": 0,
-              "right_torso_rear": 0
+              "center_torso": 32,
+              "left_torso": 32,
+              "right_torso": 17
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
-              "right_torso": 17,
+              "right_torso": 21,
               "center_torso_rear": 31,
-              "right_torso_rear": 17,
-              "left_torso_rear": 21
+              "right_torso_rear": 21
             }
           }
         ]
       }
     ],
-    "balanceDeltaCents": 44960000,
+    "balanceDeltaCents": 69960000,
     "transactions": [
       {
         "type": "expense",
@@ -70,7 +67,7 @@
       },
       {
         "type": "income",
-        "amountCents": 45000000
+        "amountCents": 70000000
       }
     ],
     "xpCounters": [
@@ -106,7 +103,7 @@
     "contractStatuses": [
       {
         "contractId": "fast-forward-fixture-contract",
-        "status": "Partial Success"
+        "status": "Success"
       }
     ],
     "repairTickets": []

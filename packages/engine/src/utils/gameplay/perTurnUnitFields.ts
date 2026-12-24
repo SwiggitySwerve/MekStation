@@ -76,6 +76,7 @@ export function resetPerTurnUnitFields(
         }
       : {}),
     ...nextTurnSwitchedGear(unit),
+    ...(unit.clearingJams ? { clearingJams: undefined } : {}),
     ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined
       ? { isLoadingOrUnloadingCargo: false }
       : {}),

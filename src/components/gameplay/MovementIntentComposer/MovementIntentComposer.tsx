@@ -33,6 +33,10 @@ import {
   useBattleDraftStore,
 } from '@/stores/useGameplayStore';
 import { MovementType } from '@/types/gameplay';
+import {
+  backwardCapability,
+  canWalkBackwards,
+} from '@/utils/gameplay/movement/backwardMove';
 
 import type { IMovementComposerContext } from './composer.types';
 
@@ -107,6 +111,7 @@ export function MovementIntentComposer({
   const removeIntentItem = useGameplaySelector(
     (state) => state.removeIntentItem,
   );
+  const setBackward = useGameplaySelector((state) => state.setBackward);
   const lockIn = useGameplaySelector((state) => state.lockIn);
   const commitComposedMovement = useGameplaySelector(
     (state) => state.commitComposedMovement,
@@ -134,7 +139,9 @@ export function MovementIntentComposer({
     if (context.budgetOptions) return context.budgetOptions;
     if (!capability || !unit) return [];
     return selectBudgetOptions(movementIntent, {
-      capability,
+      capability: movementIntent.backward
+        ? backwardCapability(capability)
+        : capability,
       currentHeat: unit.heat,
       movementHeatProfile,
       environmentalConditions,
@@ -234,6 +241,16 @@ export function MovementIntentComposer({
       addPostureAction(action, mpCost);
     },
     [addPostureAction],
+  );
+
+  // The picked mode may be one a backward walk does not have.
+  const handleBackward = useCallback(
+    (backward: boolean) => {
+      setDeclinedLockIn(null);
+      setPendingMode(null);
+      setBackward(backward);
+    },
+    [setBackward, setPendingMode],
   );
 
   const handleLockIn = useCallback(
@@ -348,6 +365,12 @@ export function MovementIntentComposer({
           <PosturePalette
             entries={postureEntries}
             onAddPosture={handleAddPosture}
+            backward={movementIntent.backward === true}
+            onBackward={
+              capability && canWalkBackwards(capability)
+                ? handleBackward
+                : undefined
+            }
           />
         </div>
       </BattleOutlet>

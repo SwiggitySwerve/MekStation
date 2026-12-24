@@ -242,6 +242,7 @@ function LegacySoloBoard({
             playerUnitId,
             plan.movementType,
             grid,
+            plan.backward,
           )
         : [],
     [
@@ -251,6 +252,7 @@ function LegacySoloBoard({
       session,
       movementByUnit,
       plan.movementType,
+      plan.backward,
       grid,
     ],
   );
@@ -369,6 +371,7 @@ function LegacySoloBoard({
           finalFacing,
           plan.movementType,
           grid,
+          plan.backward,
         )
       : null;
   const tokens = buildSoloTokens(session, {
@@ -399,12 +402,14 @@ function LegacySoloBoard({
           movement={movement}
           unit={attacker}
           movementType={plan.movementType}
+          backward={plan.backward}
+          onBackward={(backward) => updatePlan({ backward, destination: null })}
           destinations={destinations}
           chosen={destination}
           facing={finalFacing ?? attacker.facing}
           busy={busy}
           onMovementType={(movementType) =>
-            updatePlan({ movementType, destination: null })
+            updatePlan({ movementType, backward: false, destination: null })
           }
           onDestination={(key) => updatePlan({ destination: key })}
           onFacing={(facing) => updatePlan({ facing })}

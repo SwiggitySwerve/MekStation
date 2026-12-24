@@ -1,6 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAmmoSlotState } from '@/types/gameplay';
-import type { GuidedMunition } from '@/types/gameplay/AmmoTypes';
+import type { AmmoMunition } from '@/types/gameplay/AmmoTypes';
 
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import {
@@ -11,6 +11,7 @@ import {
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
@@ -46,12 +47,16 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
   );
 }
 
-/** The guidance a missile bin's name says its rounds take. */
-function guidedMunition(name: string): GuidedMunition | undefined {
+/**
+ * What the bin's rounds are made to do: armor-piercing by their catalog record,
+ * the guidance of missiles by the bin's name.
+ */
+function binMunition(name: string, ammoId: string): AmmoMunition | undefined {
+  if (/^ac-\d+-ap-ammo$/.test(ammoId)) return 'armor-piercing';
   if (/semi-?guided/i.test(name)) return 'semi-guided';
   const match = /(artemis[ -]v|artemis|narc)-capable/i.exec(name);
   return match
-    ? (`${match[1].toLowerCase().replace(' ', '-')}-capable` as GuidedMunition)
+    ? (`${match[1].toLowerCase().replace(' ', '-')}-capable` as AmmoMunition)
     : undefined;
 }
 
@@ -111,13 +116,20 @@ function mmlAmmoWeaponType(ammoId: string): string | undefined {
   return mml ? `mml-${mml[1]}-${mml[2]}` : undefined;
 }
 
+/** LB-X cluster rounds, which a slug is never fired from. */
+function lbxClusterAmmoWeaponType(ammoId: string): string | undefined {
+  const lbx = /lb-(\d+)-x-cluster(?!.*thb)/.exec(ammoId);
+  return lbx ? lbxRoundType(Number(lbx[1]), 'cluster') : undefined;
+}
+
 function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   // This explicit full-bin catalog row feeds both machine guns (IS and Clan),
   // so no single compatible id names its family. Its packaging suffix is not
   // part of the weapon family consumed in combat.
   if (ammo.id === 'ammo-mg-full') return 'machine-gun';
-  const mml = mmlAmmoWeaponType(ammo.id);
-  if (mml) return mml;
+  const chosen =
+    mmlAmmoWeaponType(ammo.id) ?? lbxClusterAmmoWeaponType(ammo.id);
+  if (chosen) return chosen;
   if (ammo.compatibleWeaponIds.length === 1) {
     return ammo.compatibleWeaponIds[0];
   }
@@ -148,14 +160,14 @@ export function ammoBinsForCriticalSlot(
 ): readonly {
   readonly binId: string;
   readonly ammo: ICatalogAmmoStats;
-  readonly munition?: GuidedMunition;
+  readonly munition?: AmmoMunition;
 }[] {
   return parsePipeSeparatedCritEntry(slotText).flatMap((name, bin) => {
     const ammo = ammoStatsForCriticalSlot(name, ammoLookup);
     const binId =
       ammo && ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id, bin);
     return ammo && binId
-      ? [{ binId, ammo, munition: guidedMunition(name) }]
+      ? [{ binId, ammo, munition: binMunition(name, ammo.id) }]
       : [];
   });
 }
@@ -290,6 +302,7 @@ function hydrateNativeAmmo(
     const fallback = extractWeaponTypeFromAmmoId(ammo.id);
     const weaponType =
       mmlAmmoWeaponType(ammo.id) ??
+      lbxClusterAmmoWeaponType(ammo.id) ??
       (compatible.length === 1
         ? compatible[0]
         : (compatible.find((id) => id.startsWith('clan-') === clan) ??
@@ -302,7 +315,7 @@ function hydrateNativeAmmo(
         : mount.id;
     const location = mount.location.toLowerCase();
     const binId = `${location}-${index}-${bin.ammoId}`;
-    const munition = guidedMunition(`${mount.id} ${mount.name ?? ''}`);
+    const munition = binMunition(`${mount.id} ${mount.name ?? ''}`, ammo.id);
     state[binId] = {
       binId,
       weaponType: ownType,

@@ -2,7 +2,6 @@
 'use strict';
 
 const net = require('node:net');
-const path = require('node:path');
 
 const {
   assertPortNotReserved,
@@ -52,16 +51,4 @@ function assertDevPortAvailable(port, { findOwner }) {
   });
 }
 
-function devServerArguments(nextOnly, port, repoRoot) {
-  return nextOnly
-    ? [
-        path.join(repoRoot, 'node_modules', 'next', 'dist', 'bin', 'next'),
-        'dev',
-        '--webpack',
-        '--port',
-        String(port),
-      ]
-    : [path.join(repoRoot, 'server.js')];
-}
-
-module.exports = { resolveDevPort, assertDevPortAvailable, devServerArguments };
+module.exports = { resolveDevPort, assertDevPortAvailable };

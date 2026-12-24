@@ -1,7 +1,8 @@
 /**
  * The orders and weapons a unit's own gear gives it, on a phone and a desktop:
  * hand weapons, the supercharger, TAG, the anti-missile system, PPC capacitors,
- * the Blue Shield, ECM, shutting down, dodging and turning a turret.
+ * the Blue Shield, ECM, shutting down, dodging and turning a turret. Also the
+ * walk backwards, which stands among the posture orders.
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
@@ -121,6 +122,16 @@ async function giveOrder(page: Page, info: TestInfo, label: string) {
     .click();
 }
 
+/** Open one of the tools behind "More movement options". */
+async function openMovementTool(page: Page, name: 'Posture' | 'Unit actions') {
+  const panel = await openOrders(page);
+  const more = panel.getByRole('button', { name: 'More movement options' });
+  if (await more.isVisible()) await more.click();
+  const tool = panel.getByRole('button', { name, exact: true });
+  if ((await tool.getAttribute('aria-expanded')) !== 'true') await tool.click();
+  return panel;
+}
+
 const playerUnit = (page: Page) =>
   page.evaluate(() => {
     const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
@@ -212,6 +223,16 @@ test('a Raven can fire its TAG @game', async ({ page }, info) => {
 test('a Colossus charges a PPC capacitor @game', async ({ page }, info) => {
   await startMovement(page, 'colossus-cls-5s', 'Colossus CLS-5S');
   await giveOrder(page, info, 'Charge PPC Capacitor (Left Arm)');
+});
+
+test('a Black Knight raises its shield @game', async ({ page }, info) => {
+  await startMovement(page, 'black-knight-blk-nt-2y', 'Black Knight BLK-NT-2Y');
+  await giveOrder(page, info, 'Raise Shield (Right Arm)');
+  await expect(
+    gearOrders(page).and(
+      page.getByRole('button', { name: 'Lower Shield (Right Arm)' }),
+    ),
+  ).toBeInViewport({ ratio: 1 });
 });
 
 test('a Quasimodo switches its Blue Shield on @game', async ({
@@ -389,4 +410,76 @@ test('a Kiso is offered the tools in its torsos @game', async ({
     await tools.last().scrollIntoViewIfNeeded();
     await expect(tools.last()).toBeInViewport({ ratio: 1 });
   });
+});
+
+test('an Atlas walks backwards and keeps facing the enemy @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
+  const before = await playerUnit(page);
+  const toggle = page.getByTestId('walk-backwards');
+  await onBothScreens(page, info, 'walk-backwards', async () => {
+    await openMovementTool(page, 'Posture');
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+  });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  // A hex a backward walk reaches without a turn costs its distance in MP.
+  await page.setViewportSize(DESKTOP);
+  const point = await page.waitForFunction(() => {
+    const cells = document.querySelectorAll(
+      '[data-reachable="true"][data-mp-cost="2"]',
+    );
+    for (const cell of cells) {
+      const { left, top, width, height } = cell.getBoundingClientRect();
+      const at = { x: left + width / 2, y: top + height / 2 };
+      if (cell.contains(document.elementFromPoint(at.x, at.y))) return at;
+    }
+    return null;
+  });
+  const { x, y } = (await point.jsonValue())!;
+  await page.mouse.click(x, y);
+  await page.getByRole('button', { name: 'Back to movement' }).click();
+  await onBothScreens(page, info, 'backward-route', async () => {
+    await expect(page.getByTestId('budget-option-walk')).toBeInViewport();
+    await expect(page.getByTestId('budget-option-run')).toHaveCount(0);
+  });
+  await page.getByTestId('budget-option-walk').click();
+  await page.getByTestId('movement-lock-in-btn').click();
+  await expect
+    .poll(async () => (await playerUnit(page)).movedBackwardThisTurn)
+    .toBe(true);
+  expect((await playerUnit(page)).position).not.toEqual(before.position);
+});
+
+test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
+  // Five bins: their orders stand in the panel, not on the board.
+  await expect(gearOrders(page).filter({ hasText: 'Dump' })).toHaveCount(0);
+  const label = 'Dump Ammunition (SRM 6, Left Torso, 15 rounds)';
+  const dump = page.getByRole('button', { name: label, exact: true });
+  const question = page.getByRole('group', { name: `${label}?` });
+  const confirm = question.getByRole('button', { name: `Confirm ${label}` });
+  await onBothScreens(page, info, 'dump', async () => {
+    await openMovementTool(page, 'Unit actions');
+    await dump.scrollIntoViewIfNeeded();
+    await expect(dump).toBeInViewport({ ratio: 1 });
+  });
+  await onBothScreens(page, info, 'dump-confirm', async () => {
+    if (await question.isVisible())
+      await question.getByRole('button', { name: 'Cancel' }).click();
+    await dump.click();
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+  });
+  await confirm.click();
+  await expect
+    .poll(async () =>
+      Object.values((await playerUnit(page)).ammoState ?? {}).map(
+        ({ dump }) => dump,
+      ),
+    )
+    .toContain('ordered');
 });

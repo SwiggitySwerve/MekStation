@@ -1,6 +1,7 @@
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { ToastProvider } from '@/components/shared/Toast';
 import LibraryPage from '@/pages/units';
 import fixtures from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
@@ -11,6 +12,8 @@ import {
   clearAllVehicleStores,
   hydrateOrCreateVehicle,
 } from '@/stores/vehicleStoreRegistry';
+
+useNativeDialogStub();
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 

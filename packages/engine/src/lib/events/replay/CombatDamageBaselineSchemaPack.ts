@@ -114,6 +114,16 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
       cowlDamage: finiteNumber.optional(),
+      shieldAbsorbed: z
+        .array(
+          z
+            .object({
+              arm: z.enum(['left_arm', 'right_arm']),
+              absorbed: finiteNumber,
+            })
+            .strict(),
+        )
+        .optional(),
       armorRemaining: finiteNumber,
       structureRemaining: finiteNumber,
       locationDestroyed: z.boolean(),
@@ -189,7 +199,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       roundsDestroyed: finiteNumber.optional(),
       damage: finiteNumber,
       caseProtection: z.enum(['none', 'case', 'case_ii']).optional(),
-      source: z.enum(['HeatInduced', 'CritInduced']),
+      source: z.enum(['HeatInduced', 'CritInduced', 'DumpingHit']),
     })
     .strict(),
   [GameEventType.CriticalHit]: z

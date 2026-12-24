@@ -160,9 +160,6 @@ describe('mm-data browser manifest synchronization', () => {
       dev: {
         afterSync: [],
       },
-      'dev:e2e': {
-        afterSync: [],
-      },
       build: {
         afterSync: [
           'node scripts/next/set-aside-previous-build.mjs',
@@ -170,16 +167,14 @@ describe('mm-data browser manifest synchronization', () => {
           'node scripts/next/hydrate-next-standalone-multiplayer-server.mjs',
         ],
       },
-      'build:analyze': { afterSync: ['ANALYZE=true next build --webpack'] },
+      'build:analyze': { afterSync: ['next analyze'] },
     };
 
     for (const [name, contract] of Object.entries(entrypoints)) {
       const command = packageJson.scripts[name];
       expect(command).toBeDefined();
-      if (name === 'dev' || name === 'dev:e2e') {
-        expect(command).toBe(
-          `node scripts/next/run-dev.mjs${name === 'dev:e2e' ? ' --next' : ''}`,
-        );
+      if (name === 'dev') {
+        expect(command).toBe('node scripts/next/run-dev.mjs');
         continue;
       }
       const syncIndex = command.indexOf(syncCommand);
@@ -212,38 +207,24 @@ describe('safe development startup entrypoints', () => {
     return JSON.parse(result.stdout);
   }
 
-  it.each([false, true])(
-    'refuses an actual listener without stopping it (Next=%s)',
-    (next) => {
-      const result = runStartup({ busy: true, next });
-      expect(result.code).toBe(1);
-      expect(result.stderr).toContain(`PID ${result.pid}`);
-      expect(result.stderr).toContain(`Port ${result.port}`);
-      expect(result.alive).toBe(true);
-    },
-  );
+  it('refuses an actual listener without stopping it', () => {
+    const result = runStartup({ busy: true });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`PID ${result.pid}`);
+    expect(result.stderr).toContain(`Port ${result.port}`);
+    expect(result.alive).toBe(true);
+  });
 
-  it.each([false, true])(
-    'checks PORT then synchronizes before starting (Next=%s)',
-    (next) => {
-      const result = runStartup({ next });
-      expect(result.code).toBe(0);
-      expect(result.calls).toHaveLength(2);
-      expect(result.calls[0].args[0]).toMatch(/sync-browser-config\.mjs$/);
-      expect(result.calls[1].args).toEqual(
-        next
-          ? [
-              expect.stringMatching(/[/\\]next[/\\]dist[/\\]bin[/\\]next$/),
-              'dev',
-              '--webpack',
-              '--port',
-              String(result.port),
-            ]
-          : [expect.stringMatching(/[/\\]server\.js$/)],
-      );
-      expect(result.calls[1].port).toBe(String(result.port));
-    },
-  );
+  it('checks PORT then synchronizes before starting', () => {
+    const result = runStartup({});
+    expect(result.code).toBe(0);
+    expect(result.calls).toHaveLength(2);
+    expect(result.calls[0].args[0]).toMatch(/sync-browser-config\.mjs$/);
+    expect(result.calls[1].args).toEqual([
+      expect.stringMatching(/[/\\]server\.js$/),
+    ]);
+    expect(result.calls[1].port).toBe(String(result.port));
+  });
 
   it('does not start a server after synchronization fails', () => {
     const result = runStartup({ syncCode: 7 });

@@ -26,6 +26,11 @@ import {
   forecastAcceptedMove,
   type IAcceptedMoveForecast,
 } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import {
+  backwardCapability,
+  backwardMover,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
@@ -136,6 +141,7 @@ export function reachableDestinations(
   unitId: string,
   movementType: SoloMovementType,
   grid: IHexGrid,
+  backward = false,
 ): readonly IMovementRangeHex[] {
   const unit = session.currentState.units[unitId];
   const movement = capabilities.get(unitId);
@@ -148,10 +154,10 @@ export function reachableDestinations(
     session.currentState,
   );
   return deriveReachableHexes(
-    unit,
+    backward ? backwardMover(unit) : unit,
     movementType,
     occupied,
-    movement,
+    backward ? backwardCapability(movement) : movement,
     'normal',
     {
       environmentalConditions: session.config.environmentalConditions,
@@ -182,13 +188,17 @@ export function previewMoveOrder(
   capabilities: ReadonlyMap<string, IMovementCapability>,
   unitId: string,
   to: IHexCoordinate,
-  facing: Facing,
+  finalFacing: Facing,
   movementType: SoloMovementType,
   grid: IHexGrid,
+  backward = false,
 ): MoveOrderPreview {
-  const unit = session.currentState.units[unitId];
+  const mover = session.currentState.units[unitId];
   const raw = capabilities.get(unitId);
-  if (!unit || !raw) return { kind: 'refused' };
+  if (!mover || !raw) return { kind: 'refused' };
+  // A walk backwards is planned from the opposite facing.
+  const unit = backward ? backwardMover(mover) : mover;
+  const facing = backward ? oppositeFacing(finalFacing) : finalFacing;
   const occupied = gridWithUnitOccupants(
     grid,
     session.currentState.units,
@@ -196,7 +206,8 @@ export function previewMoveOrder(
     capabilities,
     session.currentState,
   );
-  const capability = resolveRuntimeMovementCapability(unit, raw) ?? raw;
+  const resolved = resolveRuntimeMovementCapability(unit, raw) ?? raw;
+  const capability = backward ? backwardCapability(resolved) : resolved;
   const result = validateCommittedMovement({
     grid: occupied,
     unit,
@@ -312,6 +323,7 @@ export function moveAction(
   to: IHexCoordinate,
   facing: number,
   movementType: SoloMovementType,
+  backward = false,
 ): CampaignAction {
   return {
     kind: 'Move',
@@ -319,6 +331,7 @@ export function moveAction(
     to: { q: to.q, r: to.r },
     facing,
     movementType,
+    ...(backward ? { backward } : {}),
   };
 }
 

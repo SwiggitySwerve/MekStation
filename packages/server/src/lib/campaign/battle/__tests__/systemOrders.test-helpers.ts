@@ -110,6 +110,10 @@ export const tankBattle = (): ICampaignBattle =>
 export const boosterBattle = (): ICampaignBattle =>
   holdUntil(battleOf(HANSE, ATLAS), GamePhase.Movement, playerId);
 
+/** A 'Mech with five ammunition bins, about to move. */
+export const ammunitionBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(ATLAS, ARCHER), GamePhase.Movement, playerId);
+
 const jammed = ({ session }: ICampaignBattle): boolean =>
   mayOrderTurretJamCleared(session, playerId);
 

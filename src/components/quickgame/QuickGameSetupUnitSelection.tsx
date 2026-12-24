@@ -263,10 +263,12 @@ export function UnitSelectionStep(): React.ReactElement {
 
       <Card className="mb-6 p-4">
         <p className="text-text-theme-muted mb-3 text-sm">
-          Saved combat-ready biped BattleMechs from your library.
+          Saved two-legged BattleMechs, vehicles and aircraft from your library
+          that can fight.
         </p>
         <SavedDesignPicker
           loadSavedDesignIndex={listQuickGameSavedDesigns}
+          battleMechsOnly={false}
           onAdd={(_name, _tonnage, id) => void handleAddDesign(id, 'saved')}
         />
         {pending === 'saved' && (

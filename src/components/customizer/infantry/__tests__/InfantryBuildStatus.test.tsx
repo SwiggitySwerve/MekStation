@@ -2,13 +2,6 @@
  * Infantry Build Status: field-level guidance in the live editor.
  */
 
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage: jest.fn(),
-    save: jest.fn(),
-  })),
-}));
-
 import {
   act,
   fireEvent,

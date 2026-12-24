@@ -13,7 +13,6 @@ import {
 } from '@/types/gameplay';
 import {
   resolveCriticalHits,
-  buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
   type ICriticalResolutionResult,
 } from '@/utils/gameplay/criticalHitResolution';
@@ -33,6 +32,12 @@ import {
   rollMeleeHitLocation,
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { spikedBlow } from '@/utils/gameplay/physicalAttacks/spikes';
+import {
+  type PhysicalAttackLimb,
+  type PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks/types';
+import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import { applyNativeRunnerEvents } from '../SimulationRunner.nativeUnits';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
@@ -61,6 +66,8 @@ export function applyPhysicalDamageClusters(options: {
   grid?: IHexGrid;
   /** A lance blow, which may pierce the armor it leaves. */
   lance?: boolean;
+  /** Set when spikes on the struck unit answer the unit on the other side. */
+  spikes?: ISpikedCluster;
 }): IGameState {
   let currentState = options.state;
   for (let i = 0; i < options.clusters.length; i++) {
@@ -95,14 +102,19 @@ export function applyPhysicalDamageClusters(options: {
         },
       };
     }
+    const spiked = applySpikeRetaliation(
+      { ...options, state: currentState },
+      location,
+      options.clusters[i],
+    );
     currentState = applyPhysicalDamage({
       edge,
-      state: currentState,
+      state: spiked.state,
       events: options.events,
       gameId: options.gameId,
       unitId: options.unitId,
       hitLocation: location,
-      damage: options.clusters[i],
+      damage: spiked.damage,
       d6Roller: options.d6Roller,
       optionalRules: options.optionalRules,
       manifestsByUnit: options.manifestsByUnit,
@@ -112,6 +124,63 @@ export function applyPhysicalDamageClusters(options: {
     });
   }
   return currentState;
+}
+
+export interface ISpikedCluster {
+  readonly attackType: PhysicalAttackType;
+  /** The unit that struck, or that a charger ran into. */
+  readonly otherId: string;
+  readonly limb?: PhysicalAttackLimb;
+}
+
+/**
+ * What the spikes of the struck unit do before a cluster reaches it: damage to
+ * the other unit, and the damage left over.
+ */
+export function applySpikeRetaliation(
+  options: {
+    state: IGameState;
+    events: IGameEvent[];
+    gameId: string;
+    unitId: string;
+    spikes?: ISpikedCluster;
+    d6Roller: () => number;
+    optionalRules?: readonly string[];
+    manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  },
+  location: CombatLocation,
+  damage: number,
+): { readonly state: IGameState; readonly damage: number } {
+  const { spikes, manifestsByUnit, unitId } = options;
+  let { state } = options;
+  if (!spikes) return { state, damage };
+  const manifest = (id: string): CriticalSlotManifest | undefined =>
+    manifestsByUnit?.get(id) ?? state.units[id]?.criticalSlotManifest;
+  const blow = spikedBlow({
+    attackType: spikes.attackType,
+    wearer: manifest(unitId),
+    location,
+    damage,
+    striker: manifest(spikes.otherId),
+    limb: spikes.limb,
+  });
+  for (const hurt of blow.retaliation) {
+    state = applyPhysicalDamage({
+      state,
+      events: options.events,
+      gameId: options.gameId,
+      unitId: spikes.otherId,
+      sourceUnitId: unitId,
+      hitLocation: hurt.location,
+      damage: hurt.damage,
+      // No impact to the armor: a HitData without a kind (:16415-16445).
+      hitKind: null,
+      d6Roller: options.d6Roller,
+      optionalRules: options.optionalRules,
+      manifestsByUnit,
+    });
+  }
+  return { state, damage: blow.damage };
 }
 
 /** Damage to a unit that is not a 'Mech, or undefined for one that is. */
@@ -167,15 +236,14 @@ export function applyPhysicalCriticalHits(options: {
     const unitBefore = currentState.units[options.unitId];
     if (!unitBefore || unitBefore.destroyed) continue;
 
-    const manifest = options.rollNumber
-      ? (options.manifestsByUnit?.get(options.unitId) ??
-        unitBefore.criticalSlotManifest ??
-        buildDefaultCriticalSlotManifest())
+    const kept = options.rollNumber
+      ? options.manifestsByUnit?.get(options.unitId)
       : getOrSeedPhysicalCriticalManifest(
           options.manifestsByUnit,
           options.unitId,
         );
-    if (!manifest) continue;
+    if (!kept && !options.rollNumber) continue;
+    const manifest = criticalSlotsNow(unitBefore, kept);
 
     const criticalResult = resolveCriticalHits(
       options.unitId,

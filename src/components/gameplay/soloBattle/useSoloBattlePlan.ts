@@ -10,6 +10,8 @@ import type { SoloMovementType } from './soloBattleBoard.model';
 export interface ISoloBattlePlan {
   readonly key: string;
   readonly movementType: SoloMovementType;
+  /** The unit walks backwards. */
+  readonly backward: boolean;
   readonly destination: string | null;
   readonly facing: Facing | null;
   readonly targetId: string | null;
@@ -21,6 +23,7 @@ function emptyPlan(key: string): ISoloBattlePlan {
   return {
     key,
     movementType: MovementType.Walk,
+    backward: false,
     destination: null,
     facing: null,
     targetId: null,

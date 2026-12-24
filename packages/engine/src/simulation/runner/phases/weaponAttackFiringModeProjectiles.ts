@@ -9,7 +9,7 @@ import {
   missileRackSize,
   weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
-import { clusterRoundPellets } from '@/utils/gameplay/clusterWeapons/autocannonFire';
+import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -62,27 +62,27 @@ export function resolveClusterModeHit(options: {
   selectedMode: IWeaponFiringMode | undefined;
   d6Roller: () => number;
   clusterContext?: IMissileClusterModifierContext;
+  targetIsPlatoon?: boolean;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, d6Roller, selectedMode, shotWeapon } =
     options;
   if (!isClusterSlugMode(baseWeapon, selectedMode))
     return { weapon: shotWeapon };
 
-  const projectileCount = clusterRoundPellets({
-    weapon: baseWeapon,
+  const damageGroups = autocannonDamageGroups({
+    weapon: { ...baseWeapon, damage: shotWeapon.damage },
+    shotsFired: 1,
+    clusterRound: true,
+    targetIsPlatoon: options.targetIsPlatoon === true,
     d6Roller,
-    clusterContext,
+    clusterContext: clusterContext ?? {},
   });
+  const damage = damageGroups.reduce((sum, group) => sum + group, 0);
 
   return {
-    weapon: {
-      ...shotWeapon,
-      damage: projectileCount,
-    },
-    projectileCount,
-    // One pellet per location (WeaponHandler.calculateNumCluster,
-    // which LBXHandler.java keeps).
-    damageGroups: Array.from({ length: projectileCount }, () => 1),
+    weapon: { ...shotWeapon, damage },
+    projectileCount: damage,
+    damageGroups,
   };
 }
 
@@ -107,7 +107,11 @@ function resolveMissileClusterHit(options: {
   clusterContext?: IMissileClusterModifierContext;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, d6Roller, shotWeapon } = options;
-  const rackSize = clusterRackSize(baseWeapon.id, baseWeapon.name);
+  const rackSize = clusterRackSize(
+    baseWeapon.id,
+    baseWeapon.name,
+    clusterContext?.attackRange,
+  );
   if (rackSize === undefined) return { weapon: shotWeapon };
 
   const clusterDice: number[] = [];
@@ -189,6 +193,7 @@ export function resolveSpecialProjectileHit(options: {
   selectedMode: IWeaponFiringMode | undefined;
   d6Roller: () => number;
   clusterContext?: IMissileClusterModifierContext;
+  targetIsPlatoon?: boolean;
 }): IResolvedShotWeapon {
   const clusterResult = resolveClusterModeHit(options);
   if (clusterResult.projectileCount !== undefined) {

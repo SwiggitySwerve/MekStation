@@ -22,7 +22,7 @@ const meta: Meta<typeof GlobalLoadoutTray> = {
     docs: {
       description: {
         component:
-          'Global loadout tray showing unallocated and allocated equipment with category filters, drag-and-drop, quick assign, and remove confirmation. Uses react-dnd HTML5 backend (provided globally by the Storybook DndDecorator).',
+          'Global loadout tray showing unallocated and allocated equipment with category filters, drag-and-drop, quick assign, and remove confirmation.',
       },
     },
   },

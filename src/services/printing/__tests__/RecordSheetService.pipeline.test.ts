@@ -1,7 +1,7 @@
 /**
  * Unified record-sheet service pipeline: preview, PDF, and print all share
  * getSVGString + bounded canvas rasterization. Also covers printRecordSheet
- * popup reservation, cleanup, and lossless PNG embedding.
+ * popup reservation, cleanup, and lossless PDF pages.
  */
 
 import type { IAerospaceRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
@@ -11,6 +11,7 @@ import type { IProtoMechRecordSheetUnitInput } from '@/services/printing/records
 import type { IVehicleRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
 import type { IRecordSheetData } from '@/types/printing';
 
+import { writeImagePdf, type IPixelPage } from '@/services/printing/imagePdf';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import {
   createMockCanvas,
@@ -18,16 +19,12 @@ import {
   restoreSvgImageMock,
 } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
+import { downloadBlob } from '@/utils/downloadTextFile';
 
-const addImage = jest.fn();
-const save = jest.fn();
-
-jest.mock('jspdf', () => ({
-  jsPDF: jest.fn().mockImplementation(() => ({
-    addImage,
-    save,
-  })),
+jest.mock('@/services/printing/imagePdf', () => ({
+  writeImagePdf: jest.fn(),
 }));
+jest.mock('@/utils/downloadTextFile', () => ({ downloadBlob: jest.fn() }));
 
 const LETTER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 792" width="612" height="792"></svg>';
@@ -282,7 +279,7 @@ describe('RecordSheetService unified pipeline', () => {
     expect(canvas.height).toBe(letter.height * 4);
   });
 
-  it('embeds a lossless PNG in the PDF using the shared getSVGString pipeline', async () => {
+  it('hands the PDF writer the unencoded 4x pixels of the shared SVG', async () => {
     const canvas = createMockCanvas();
     document.createElement = jest.fn((tag: string) => {
       if (tag === 'canvas') {
@@ -295,26 +292,32 @@ describe('RecordSheetService unified pipeline', () => {
     const getSVG = jest
       .spyOn(service, 'getSVGString')
       .mockResolvedValue(LETTER_SVG);
+    const written: IPixelPage[] = [];
+    const pdf = new Blob([], { type: 'application/pdf' });
+    jest.mocked(writeImagePdf).mockImplementation(async (pages) => {
+      for await (const page of pages) written.push(page);
+      return pdf;
+    });
 
     await service.exportPDF(data, {
       paperSize: PaperSize.LETTER,
       includePilotData: false,
     });
 
+    const letter = PAPER_DIMENSIONS[PaperSize.LETTER];
     expect(getSVG).toHaveBeenCalledWith(data, PaperSize.LETTER);
-    expect(canvas.toDataURL).toHaveBeenCalledWith('image/png');
-    expect(addImage).toHaveBeenCalledWith(
-      'data:image/png;base64,png-payload',
-      'PNG',
-      0,
-      0,
-      PAPER_DIMENSIONS[PaperSize.LETTER].width,
-      PAPER_DIMENSIONS[PaperSize.LETTER].height,
-      undefined,
-      'FAST',
-    );
-    expect(addImage.mock.calls[0][1]).not.toBe('JPEG');
-    expect(addImage.mock.calls[0][7]).toBe('FAST');
+    expect(canvas.ctx.getImageData.mock.calls).toEqual([
+      [0, 0, letter.width * 4, letter.height * 4],
+    ]);
+    // The very pixels read from the canvas, with no PNG or JPEG step between.
+    expect(written).toHaveLength(1);
+    expect(written[0]).toBe(canvas.ctx.getImageData.mock.results[0].value);
+    expect(canvas.toDataURL).not.toHaveBeenCalled();
+    expect(writeImagePdf).toHaveBeenCalledWith(expect.anything(), {
+      width: letter.width,
+      height: letter.height,
+    });
+    expect(downloadBlob).toHaveBeenCalledWith(pdf, 'Atlas-AS7-D.pdf');
   });
 
   it('opens the print popup synchronously before awaiting SVG construction', async () => {

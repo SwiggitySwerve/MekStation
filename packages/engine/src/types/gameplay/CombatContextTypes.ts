@@ -9,7 +9,7 @@ import type {
   IToHitModifierDetail,
   IWeaponAttack,
 } from './CombatAttackTypes';
-import type { CombatLocation } from './CombatLocationTypes';
+import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type { ITerrainFeature } from './TerrainTypes';
@@ -155,6 +155,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly hasIndustrialStructure?: boolean;
   /** Arm damage by weapon id, for the weapons in a damaged arm. */
   readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
+  /** What a shield on the arm adds, by weapon id. */
+  readonly shieldToHitByWeapon?: Readonly<Record<string, number>>;
   readonly targetingComputer?: boolean;
   readonly prone?: boolean;
   readonly isSpotting?: boolean;
@@ -174,10 +176,14 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly weaponType?: string;
   /** An LB-X autocannon firing its cluster round instead of a slug. */
   readonly firesClusterRound?: boolean;
+  /** The bin the shot draws from holds armor-piercing rounds. */
+  readonly firesArmorPiercingRound?: boolean;
   /** A working Apollo system aims the weapon. */
   readonly apolloGuided?: boolean;
   /** A laser fired in the Pulse mode of its RISC laser pulse module. */
   readonly riscPulseShot?: boolean;
+  /** The location of the target this shot is aimed at. */
+  readonly aimedLocation?: AimedLocation;
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;

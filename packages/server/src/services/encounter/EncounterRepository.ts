@@ -1,5 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
-
 import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
 import type {
   ICreateEncounterInput,
@@ -24,6 +22,7 @@ import {
 } from '@/services/encounter/EncounterRepository.types';
 import { setEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
 import { EncounterStatus } from '@/types/encounter';
+import { generateUUID } from '@/utils/uuid';
 
 import { hasSoloBattle } from '../campaignPersistence/SoloBattleStore';
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -104,7 +103,7 @@ export class EncounterRepository implements IEncounterRepository {
     input: ICreateEncounterInput,
   ): IEncounterOperationResult => {
     this.initialize();
-    const id = `encounter-${uuidv4()}`;
+    const id = `encounter-${generateUUID()}`;
     const now = new Date().toISOString();
 
     try {

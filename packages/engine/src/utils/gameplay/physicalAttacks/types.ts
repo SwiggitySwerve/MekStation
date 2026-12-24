@@ -180,6 +180,7 @@ export type PhysicalAttackInvalidReason =
   | 'SameLimbUsedThisTurn'
   | 'InvalidArmSelection'
   | 'AttackerEvading'
+  | 'ShieldRaised'
   | 'AttackerCargoInteraction'
   | 'AttackerStuck'
   | 'NoJumpThisTurn'

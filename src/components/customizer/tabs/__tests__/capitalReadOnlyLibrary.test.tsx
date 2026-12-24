@@ -99,7 +99,6 @@ let mockDetailId = '';
 jest.mock('next/router', () => ({
   useRouter: () => ({ query: { id: mockDetailId }, push: mockPush }),
 }));
-jest.mock('jspdf', () => ({ jsPDF: jest.fn() }));
 jest.mock('@/stores/UnitStoreProvider', () => ({
   UnitStoreProvider: () => <div data-testid="mech-editor" />,
 }));

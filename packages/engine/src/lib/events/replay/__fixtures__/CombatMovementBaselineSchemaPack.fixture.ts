@@ -144,6 +144,13 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     roll: 2,
     burnedOut: true,
   },
+  radical_heat_sinks_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    uses: 2,
+    targetNumber: 5,
+    roll: 4,
+    failed: true,
+  },
 });
 
 /**

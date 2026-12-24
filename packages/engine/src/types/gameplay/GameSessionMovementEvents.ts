@@ -38,6 +38,8 @@ export interface IMovementDeclaredPayload {
    * the origin and destination. Optional for legacy replay backfill.
    */
   readonly path?: readonly IHexCoordinate[];
+  /** The unit walked backwards. Absent on every other move. */
+  readonly backward?: true;
   /** MP spent */
   readonly mpUsed: number;
   /** Heat generated */
@@ -244,11 +246,12 @@ export const UNIT_ORDERS = [
   'dodge',
   'target-long',
   'target-short',
+  'clear-jam',
 ] as const;
 
 /**
- * An ECM suite's mode, the reactor's manual switch, a dodge, or what Variable
- * Range Targeting is set to.
+ * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
+ * Targeting is set to, or clearing jammed Rotary autocannons.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 

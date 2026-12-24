@@ -1,7 +1,5 @@
 // Fails when a shipped standalone image lacks the prebuilt server runtime that
-// server.js loads (W1.2-serverruntimeci). Without it the server warns and
-// compiles about 1,100 TypeScript modules through tsx at start, which no other
-// CI step notices.
+// server.js loads. Without it the server refuses to start.
 //   node scripts/ci/check-server-runtime.mjs --pack <electron-builder output dir> --expect <hydrated standalone dir>
 //   node scripts/ci/check-server-runtime.mjs --image <standalone image dir> [--expect <hydrated standalone dir>]
 // --pack checks every packed app under the output dir (<platform>-unpacked and
@@ -107,7 +105,7 @@ export function main(argv) {
   const problems = checkServerRuntime(images, expectDir);
   if (problems.length > 0) {
     console.error(
-      `server-runtime check failed: server.js loads these prebuilt bundles and, without them, compiles its TypeScript through tsx at start (slow first start).\n${problems
+      `server-runtime check failed: server.js loads these prebuilt bundles and does not start without them.\n${problems
         .map((problem) => `  - ${problem}`)
         .join('\n')}`,
     );

@@ -1,6 +1,7 @@
 import {
   GameEventType,
   GamePhase,
+  IFallOnUnit,
   IGameEvent,
   IGameSession,
   IHexGrid,
@@ -11,6 +12,7 @@ import {
 import type { DiceRoller } from './diceTypes';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { settleFallsOnUnits } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
   createUnitDestroyedEvent,
@@ -154,7 +156,16 @@ export function resolvePhysicalAttackDeclaration(options: {
       ? currentSession.currentState.units
       : undefined,
   });
-  const displacements = displacementOutcome.displacements;
+  const { displacements, fallsOnUnits } = settleFallsOnUnits(
+    displacementOutcome.displacements,
+    {
+      grid,
+      units: currentSession.currentState.units,
+      roster: currentSession.units,
+      attackerId: payload.attackerId,
+      d6Roller,
+    },
+  );
   const impossibleDisplacementDestroyedUnitId =
     displacementOutcome.impossibleDisplacementDestroyedUnitId;
   const chargeHitDisplacementBlocked =
@@ -174,6 +185,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     payload,
     result,
     displacements,
+    fallsOnUnits,
     context,
     targetState,
   });
@@ -210,6 +222,7 @@ export function resolvePhysicalAttackDeclaration(options: {
   currentSession = appendShovedUnitFalls(currentSession, {
     attackerId: payload.attackerId,
     displacements,
+    fallsOnUnits,
     d6Roller,
     grid,
   });
@@ -264,12 +277,14 @@ function appendResolvedEvent(options: {
   readonly payload: IPhysicalAttackDeclaredPayload;
   readonly result: ReturnType<typeof resolvePhysicalAttack>;
   readonly displacements: readonly IPhysicalDisplacement[];
+  readonly fallsOnUnits: readonly IFallOnUnit[];
   readonly context: IPhysicalAttackContext;
   readonly targetState: UnitState;
 }): IGameSession {
   const {
     context,
     displacements,
+    fallsOnUnits,
     payload,
     result,
     session,
@@ -295,6 +310,7 @@ function appendResolvedEvent(options: {
       result.automaticHit,
       result.automaticHitReason,
       selectedINarcPodForBrushOff(payload.attackType, context, targetState),
+      fallsOnUnits.length > 0 ? fallsOnUnits : undefined,
     ),
   );
 }

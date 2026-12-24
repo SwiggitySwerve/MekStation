@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui';
 import {
-  validateSavedBattleMechIndex,
+  validateSavedDesignIndex,
   type SavedDesignOption,
 } from '@/services/units/savedDesignIndex';
 
 export function SavedDesignPicker({
   loadSavedDesignIndex,
+  battleMechsOnly = true,
   onAdd,
 }: {
   loadSavedDesignIndex: () => Promise<readonly unknown[]>;
+  battleMechsOnly?: boolean;
   onAdd: (
     name: string,
     tonnage: number,
@@ -30,7 +32,7 @@ export function SavedDesignPicker({
     void loadSavedDesignIndex()
       .then((rows) => {
         if (!live) return;
-        const mapped = validateSavedBattleMechIndex(rows);
+        const mapped = validateSavedDesignIndex(rows, battleMechsOnly);
         setState({
           status: 'ready',
           options: mapped.options,
@@ -43,7 +45,7 @@ export function SavedDesignPicker({
     return () => {
       live = false;
     };
-  }, [tick, loadSavedDesignIndex]);
+  }, [tick, loadSavedDesignIndex, battleMechsOnly]);
   const { status, options, rejected } = state;
   const statusMessage =
     status === 'loading'

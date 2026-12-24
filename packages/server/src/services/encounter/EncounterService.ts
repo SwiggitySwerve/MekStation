@@ -1,5 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
-
 import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
 import type { IGameEvent } from '@/types/gameplay';
 /**
@@ -43,6 +41,7 @@ import {
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { generateUUID } from '@/utils/uuid';
 
 import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
@@ -402,7 +401,7 @@ export class EncounterService {
       };
     }
 
-    const matchId = uuidv4();
+    const matchId = generateUUID();
     const session = createGameSession(
       source
         ? {

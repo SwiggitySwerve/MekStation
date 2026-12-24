@@ -49,6 +49,8 @@ export interface IPhysicalAttackInput {
   readonly attackerCriticalSlots?: CriticalSlotManifest;
   /** The arc of the attacker's torso facing that the target lies in. */
   readonly targetArcFromTorso?: FiringArc;
+  /** A quad whose target is behind its legs: its kick is a mule kick. */
+  readonly muleKick?: boolean;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
@@ -332,6 +334,8 @@ export interface IPhysicalAttackInput {
    * weapons that modify punch damage/to-hit for the matching arm, not as a
    * standalone selectable physical attack type.
    */
+  /** Arms holding a raised shield. */
+  readonly raisedShieldArms?: readonly ('left_arm' | 'right_arm')[];
   readonly leftArmHasClaw?: boolean;
   readonly rightArmHasClaw?: boolean;
   /**

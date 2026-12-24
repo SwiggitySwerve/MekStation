@@ -13,14 +13,19 @@ import type {
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { GameEventType } from '@/types/gameplay';
+import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
+import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import {
+  isAdjacentEnemy,
   isEarlyPhysical,
   movementAttack,
 } from '@/utils/gameplay/physicalTiming';
+import { mayGiveUnitOrder, giveUnitOrder } from '@/utils/gameplay/unitOrders';
 
 import { toAIUnitState } from './GameEngine.helpers';
+import { canUnitAct } from './GameEngine.phaseGuards';
 import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 
 interface IAIPhysicalAttackTurn {
@@ -57,6 +62,20 @@ function declare(
   });
 }
 
+/** The number the attack needs, or null when the rules refuse it. */
+function toHitOf(
+  input: IAIPhysicalAttackTurn,
+  targetId: string,
+  order: IPhysicalAttackOrder,
+): number | null {
+  const declared = declare(input, targetId, order)
+    .events.slice(input.session.events.length)
+    .find(({ type }) => type === GameEventType.PhysicalAttackDeclared);
+  return declared
+    ? (declared.payload as IPhysicalAttackDeclaredPayload).toHitNumber
+    : null;
+}
+
 /**
  * The computer's physical attack, or null when the rules accept none. A
  * trial declaration asks the rules, so the two can never disagree.
@@ -80,25 +99,54 @@ export function chooseAIPhysicalAttack(
       weapons: carriedPhysicalWeapons(unit.criticalSlotManifest).map(
         ({ attackType }) => attackType,
       ),
+      criticalSlots: unit.criticalSlotManifest,
       attackerTonnage: input.tonnageByUnit?.get(unit.id),
       pilotingSkill: input.pilotingByUnit.get(unit.id),
-      toHitFor: (targetId, order) => {
-        const declared = declare(input, targetId, order)
-          .events.slice(session.events.length)
-          .find(({ type }) => type === GameEventType.PhysicalAttackDeclared);
-        return declared
-          ? (declared.payload as IPhysicalAttackDeclaredPayload).toHitNumber
-          : null;
-      },
+      toHitFor: (targetId, order) => toHitOf(input, targetId, order),
     },
   );
 }
 
-/** Declare the computer's physical attack; the same session when it has none. */
+/** An attack that needs this much or more is worth less than a dodge. */
+const POOR_ATTACK = 10;
+
+/**
+ * Whether the computer dodges instead of making `attack`: an enemy beside it
+ * struck at it or still may, and its own attack is poor or missing. It keeps
+ * its melee when a charge is all that may come, since a dodge gives it up.
+ */
+export function shouldAIDodge(
+  input: IAIPhysicalAttackTurn,
+  attack: IPhysicalAttackEvent | null,
+): boolean {
+  const { session, unit } = input;
+  const { currentState: state, events } = session;
+  if (isEarlyPhysical(state) || !mayGiveUnitOrder(session, unit.id, 'dodge')) {
+    return false;
+  }
+  const threatened = Object.values(state.units).some(
+    (enemy) =>
+      isAdjacentEnemy(unit, enemy) &&
+      (isActivationComplete(enemy)
+        ? physicalAttackDeclarationsForTurn(events, state.turn, enemy.id).some(
+            ({ targetId }) => targetId === unit.id,
+          )
+        : canUnitAct(enemy) && !enemy.isWithdrawing),
+  );
+  if (!threatened) return false;
+  const toHit =
+    attack && toHitOf(input, attack.payload.targetId, attack.payload);
+  return toHit === null || toHit >= POOR_ATTACK;
+}
+
+/** Declare the computer's attack or dodge; the same session for neither. */
 export function declareAIPhysicalAttack(
   input: IAIPhysicalAttackTurn,
 ): IGameSession {
   const choice = chooseAIPhysicalAttack(input);
+  if (shouldAIDodge(input, choice)) {
+    return giveUnitOrder(input.session, input.unit.id, 'dodge');
+  }
   return choice
     ? declare(input, choice.payload.targetId, choice.payload)
     : input.session;

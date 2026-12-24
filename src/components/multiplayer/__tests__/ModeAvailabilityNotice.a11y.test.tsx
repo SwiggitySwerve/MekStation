@@ -1,8 +1,8 @@
 import { render } from '@testing-library/react';
-import { axe } from 'jest-axe';
 
 import type { MultiplayerMode } from '@/lib/multiplayer/modeAvailability';
 
+import { axe } from '@/__tests__/helpers/axe';
 import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
 
 import { ModeAvailabilityNotice } from '../ModeAvailabilityNotice';
