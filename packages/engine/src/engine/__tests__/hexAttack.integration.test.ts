@@ -1,9 +1,11 @@
-import type { IHexTerrain } from '@/types/gameplay';
+import type { HexTargetKind, IHexTerrain } from '@/types/gameplay';
 
+import { COMBAT_MISSION_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMissionBaselineSchemaPack';
 import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatRangedBaselineSchemaPack';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import {
   createGridFromHexTerrain,
   createRecoveredGridFromSession,
@@ -27,7 +29,12 @@ const woods: IHexTerrain = {
 };
 
 /** A battle in the weapon phase; `dice` follow the initiative roll. */
-function battle(tile: IHexTerrain, dice: number[], weaponCount = 1) {
+function battle(
+  tile: IHexTerrain,
+  dice: number[],
+  weaponCount = 1,
+  rules: readonly string[] = [],
+) {
   const grid = createGridFromHexTerrain(7, [tile]);
   const [attacker, defender] = units(weaponCount);
   const queue = [6, 6, 1, 1, ...dice];
@@ -46,13 +53,14 @@ function battle(tile: IHexTerrain, dice: number[], weaponCount = 1) {
     roster,
     {},
     roller,
+    rules,
   );
   live.advancePhase();
   live.advancePhase();
   return { live, grid, roller };
 }
 
-const order = (targetKind: 'woods' | 'building', weaponIds = ['ml-0']) => ({
+const order = (targetKind: HexTargetKind, weaponIds = ['ml-0']) => ({
   attackerId: 'attacker',
   hex: adjacent,
   targetKind,
@@ -63,6 +71,54 @@ const types = (live: InteractiveSession) =>
   live.getSession().events.map((event) => event.type);
 
 describe('shooting at a hex in a battle', () => {
+  it('sets the woods on fire, which smoke from the end of that turn', () => {
+    // Hit on 12, then 7 lights them with a laser; the wind blows north.
+    const { live, grid } = battle(woods, [6, 6, 4, 3, 1], 1, [START_FIRES]);
+    live.applyHexAttack(order('ignite'));
+    live.advancePhase();
+    expect(features(grid, woods).map(({ type }) => type)).toEqual([
+      TerrainType.LightWoods,
+      TerrainType.Fire,
+    ]);
+    expect(live.getSession().events).toContainEqual(
+      expect.objectContaining({
+        type: GameEventType.HexAttackResolved,
+        payload: expect.objectContaining({
+          damage: 0,
+          ignitionRoll: 7,
+          ignitionNumber: 7,
+        }),
+      }),
+    );
+    live.advancePhase();
+    live.advancePhase();
+    live.advancePhase();
+    const { id, events, currentState } = live.getSession();
+    expect(currentState.turn).toBe(2);
+    expect(currentState.windDirection).toBe(0);
+    expect(deriveState(id, events)).toEqual(currentState);
+    expect(changes(live.getSession()).map(({ reason }) => reason)).toContain(
+      'smoke',
+    );
+    expect(createRecoveredGridFromSession(live.getSession()).hexes).toEqual(
+      grid.hexes,
+    );
+    for (const event of events) {
+      if (event.type !== GameEventType.TerrainChanged) continue;
+      const registered = COMBAT_MISSION_BASELINE_SCHEMA_PACK.find(
+        (entry) => entry.eventType === event.type,
+      );
+      expect(() => registered?.schemas[0]?.parse(event.payload)).not.toThrow();
+    }
+  });
+
+  it('does not offer to light a hex without the rule', () => {
+    const { live } = battle(woods, []);
+    expect(() => live.applyHexAttack(order('ignite'))).toThrow(
+      'That hex cannot be set on fire',
+    );
+  });
+
   it('damages the woods, makes heat and replays from the events', () => {
     const { live, grid, roller } = battle(woods, [6, 6]);
     live.applyHexAttack(order('woods'));

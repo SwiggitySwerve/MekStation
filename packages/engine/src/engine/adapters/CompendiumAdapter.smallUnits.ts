@@ -582,6 +582,8 @@ export function adaptBattleArmorConstruction(
     }),
     ...(load.bodyLauncher && { hasBodyLauncher: true }),
     ...(!load.climbsLegs && { cannotClimbLegs: true }),
+    ...(mapBattleArmorContractArmor(source.armor.type).baArmorType ===
+      BAArmorType.FIRE_RESISTANT && { fireResistant: true }),
     ...(load.jumpBooster && load.ownJumpMP === 0 && { jumpsOnBooster: true }),
     ...((load.motion === 'vtol' || load.motion === 'umu') && {
       motion: load.motion,

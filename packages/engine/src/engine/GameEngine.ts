@@ -39,6 +39,7 @@ import {
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import {
@@ -46,9 +47,13 @@ import {
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
-import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  applyChangedSessionTerrain,
+  copySessionGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
@@ -240,6 +245,7 @@ export class GameEngine {
         d6Roller,
       );
       session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = burnUnitsInFire(session, d6Roller, grid);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -296,6 +302,9 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller);
       session = rollSessionPilotWakeUps(session, d6Roller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
+      const burned = endTurnFires(session, d6Roller, grid);
+      applyChangedSessionTerrain(grid, session, burned);
+      session = burned;
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);

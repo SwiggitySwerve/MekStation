@@ -616,6 +616,7 @@ const battleArmorInitSchema = z
       .strict()
       .optional(),
     jumpsOnBooster: z.literal(true).optional(),
+    fireResistant: z.literal(true).optional(),
     motion: z.enum(['vtol', 'umu']).optional(),
   })
   .strict();

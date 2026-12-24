@@ -238,6 +238,7 @@ function buildBattleArmorCombatState(
     hasMagneticClaws: init.hasMagneticClaws,
     swarmDamage: init.swarmDamage,
     jumpsOnBooster: init.jumpsOnBooster,
+    fireResistant: init.fireResistant,
     motion: init.motion,
   });
   if (!condition) return { kind: 'squad', state: whole };

@@ -139,6 +139,7 @@ export interface IWeaponAttackData {
 }
 
 export type {
+  HexTargetKind,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
