@@ -102,10 +102,10 @@ export async function connectLobby(
   page: Page,
   password: string,
 ): Promise<IMatchToken> {
-  await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
-    { timeout: 20_000 },
-  );
-  await page.getByPlaceholder('Vault password').fill(password);
+  await expect(
+    page.getByRole('button', { name: 'Connect to Lobby' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Vault Password').fill(password);
   const { token } = await captureAuthToken(page, () =>
     page.getByRole('button', { name: 'Connect to lobby' }).click(),
   );
@@ -171,7 +171,7 @@ export async function launchOneVersusOne(input: {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });
-    await hostPage.getByPlaceholder('Vault password').fill(input.hostPassword);
+    await hostPage.getByLabel('Vault Password').fill(input.hostPassword);
     await hostPage.getByLabel('Display name').fill(input.hostName);
     await hostPage.getByLabel('Map radius').fill(String(input.mapRadius ?? 4));
     await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
@@ -193,9 +193,7 @@ export async function launchOneVersusOne(input: {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });
-    await guestPage
-      .getByPlaceholder('Vault password')
-      .fill(input.guestPassword);
+    await guestPage.getByLabel('Vault Password').fill(input.guestPassword);
     await guestPage.getByLabel('Room code').fill(match.roomCode);
     await Promise.all([
       guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {

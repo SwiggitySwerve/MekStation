@@ -64,7 +64,7 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
     const host = await seedIdentity(request, 'Fault Host', HOST_PASSWORD);
     identities.push(host.id);
     await hostPage.goto('/multiplayer');
-    await hostPage.getByPlaceholder('Vault password').fill(HOST_PASSWORD);
+    await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
     await hostPage.getByLabel('Display name').fill('Fault Host');
     await hostPage.getByLabel('Map radius').fill('4');
     await hostPage.getByLabel('Turn limit').fill('5');
@@ -81,7 +81,7 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
     const guest = await seedIdentity(request, 'Fault Guest', GUEST_PASSWORD);
     identities.push(guest.id);
     await guestPage.goto('/multiplayer');
-    await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
+    await guestPage.getByLabel('Vault Password').fill(GUEST_PASSWORD);
     await guestPage.getByLabel('Room code').fill(match.roomCode);
     await Promise.all([
       guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {

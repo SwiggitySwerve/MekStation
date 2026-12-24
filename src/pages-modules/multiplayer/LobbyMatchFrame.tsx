@@ -14,19 +14,37 @@ import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Badge, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 
-export function BackToMultiplayerLink(): React.ReactElement {
+/** The head of every page around a hosted match, before the battle opens. */
+export function MatchPageHeader({
+  title,
+  children,
+}: {
+  readonly title: string;
+  /** At the right edge, below the title on a narrow screen. */
+  readonly children?: React.ReactNode;
+}): React.ReactElement {
   return (
-    <div>
+    <header className="mb-6">
       <Link
         href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
+        className="text-text-theme-secondary hover:text-accent mb-4 inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
       >
+        <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
         Back to multiplayer hub
       </Link>
-      <ModeAvailabilityNotice mode="hosted" />
-    </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <h1 className="text-text-theme-primary text-3xl font-bold">
+            {title}
+          </h1>
+          <ModeAvailabilityNotice mode="hosted" />
+        </div>
+        {children}
+      </div>
+    </header>
   );
 }
 

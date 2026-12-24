@@ -255,7 +255,7 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
       }),
       affordance({
         label: 'password input',
-        selector: 'input[placeholder="Vault password"]',
+        selector: 'input[type="password"]',
       }),
     ],
     quarantine: quarantineAllViewports(

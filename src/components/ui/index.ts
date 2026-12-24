@@ -1,5 +1,6 @@
 /** The shared parts of the UI. UI.RULES.md says which one does which job. */
 export { AppIcon } from './AppIcon';
+export { ActionMenu, type ActionMenuItem } from './ActionMenu';
 export { Badge, TechBaseBadge, WeightClassBadge } from './Badge';
 export { Breadcrumb } from './Breadcrumb';
 export type { BreadcrumbItem, BreadcrumbProps } from './Breadcrumb';

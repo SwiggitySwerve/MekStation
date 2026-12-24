@@ -173,10 +173,10 @@ describe('the spectate page after the server drops the spectator seat', () => {
       </BattleViewportContext.Provider>,
     );
     expect(acquire).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByPlaceholderText('Vault password'), {
+    fireEvent.change(screen.getByLabelText('Vault Password'), {
       target: { value: 'vault-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Watch match' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Watch Match' }));
     await waitFor(() => expect(mockSockets).toHaveLength(1));
     act(() => mockSockets[0].onopen?.({}));
     act(() => replayDrained(mockSockets[0]));
@@ -306,7 +306,7 @@ describe('the spectate page after the server drops the spectator seat', () => {
     expect(
       await screen.findByText('Match is not spectatable (status: completed)'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Cannot spectate')).toBeInTheDocument();
+    expect(screen.getByText('Cannot Watch This Match')).toBeInTheDocument();
     expect(registrations(fetchMock)).toBe(2);
     expect(mockSockets).toHaveLength(1);
   });

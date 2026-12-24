@@ -1,25 +1,14 @@
-import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 /**
- * LobbyPanel — full lobby view: seats grouped by side + host controls.
- *
- * Wave 5 of Phase 4 (capstone integration). Pure presentational component:
- * receives the lobby snapshot + caller identity + an `onIntent` dispatcher
- * and renders. No network / store coupling. Pages own composition with
- * the multiplayer client hook.
- *
- * Responsibilities:
- *   - Group seats by side so 2v2 / 3v3 / FFA-N all render with a clean
- *     visual split
- *   - Wire each `SeatRow`'s actions to the right `IIntentPayload`
- *   - Show host-only controls (LaunchMatch, ForfeitMatch) at the bottom
- *   - Disable Launch when `canLaunch` is false (every seat must be
- *     ai-ready or human+occupant+ready)
+ * The hosted lobby: who sits where, what is still missing, one next step.
+ * Pure: the page owns the connection, the header and what leaving does.
  */
+import { useState } from 'react';
+
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
 
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Badge, Button } from '@/components/ui';
+import { Button, ConfirmDialog } from '@/components/ui';
 import {
   canLaunch,
   reassignSeat,
@@ -27,20 +16,15 @@ import {
 
 import { SeatRow } from './SeatRow';
 
-// =============================================================================
-// Props
-// =============================================================================
-
 export interface ILobbyPanelProps {
-  readonly compactAvailability?: boolean;
   readonly lobbyState: ILobbyUpdated;
   readonly myPlayerId: string;
   readonly onIntent: (intent: IIntentPayload) => void;
+  /** A guest leaves: gives up the seat and goes back. */
+  readonly onLeave: () => void;
+  /** The host ends the lobby for everybody. Rejects with the reason. */
+  readonly onCloseLobby: () => Promise<void>;
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /**
  * Group seats by side (`Alpha`, `Bravo`, ...). Stable order — relies on
@@ -71,21 +55,6 @@ function groupSeatsBySide(
 }
 
 /**
- * Does the caller currently sit somewhere in this lobby? Returns the
- * seat if yes, undefined if not. Used to gate the "Sit here" buttons
- * (no double-occupancy per Wave 3b spec) and to expose Leave/Ready on
- * the right row.
- */
-function findOwnSeat(
-  seats: readonly IMatchSeat[],
-  myPlayerId: string,
-): IMatchSeat | undefined {
-  return seats.find(
-    (s) => s.occupant != null && s.occupant.playerId === myPlayerId,
-  );
-}
-
-/**
  * The other seats the lobby state machine would move this seat's player
  * into; none when the seat holds no player.
  */
@@ -104,57 +73,106 @@ function moveTargetsFor(
   });
 }
 
-// =============================================================================
-// Component
-// =============================================================================
+/** One sentence for each thing that still keeps the match from starting. */
+function missingFor(
+  sides: ReadonlyMap<string, readonly IMatchSeat[]>,
+  myPlayerId: string,
+): string[] {
+  const missing: string[] = [];
+  let players = 0;
+  sides.forEach((seats, side) => {
+    for (const seat of seats) {
+      if (seat.kind !== 'human') continue;
+      players += 1;
+      if (!seat.occupant)
+        missing.push(
+          seats.length > 1
+            ? `${side} seat ${seat.seatNumber} is empty`
+            : `${side} is empty`,
+        );
+      else if (!seat.ready)
+        missing.push(
+          seat.occupant.playerId === myPlayerId
+            ? 'You are not ready'
+            : `${seat.occupant.displayName} is not ready`,
+        );
+    }
+  });
+  if (players === 0) missing.push('At least one player must take a seat');
+  return missing;
+}
+
+/** Asks the host before the lobby closes for everybody. */
+function CloseLobby({
+  onCloseLobby,
+}: Pick<ILobbyPanelProps, 'onCloseLobby'>): React.ReactElement {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const close = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onCloseLobby();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not close the lobby');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Button variant="danger" onClick={() => setAsking(true)}>
+        Close Lobby
+      </Button>
+      <ConfirmDialog
+        isOpen={asking}
+        title="Close Lobby?"
+        confirmLabel="Close Lobby"
+        onConfirm={() => void close()}
+        onCancel={() => setAsking(false)}
+        busy={busy}
+        error={error}
+      >
+        Everybody leaves and the room code stops working. No battle is recorded.
+      </ConfirmDialog>
+    </>
+  );
+}
 
 export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const { lobbyState, myPlayerId, onIntent } = props;
-  const seats = lobbyState.seats;
-  const isHost = lobbyState.hostPlayerId === myPlayerId;
-  const ownSeat = findOwnSeat(seats, myPlayerId);
+  const { seats, hostPlayerId } = lobbyState;
+  const isHost = hostPlayerId === myPlayerId;
+  const hasSeat = seats.some((s) => s.occupant?.playerId === myPlayerId);
   const launchReady = canLaunch(seats);
   const grouped = groupSeatsBySide(seats);
+  const missing = missingFor(grouped, myPlayerId);
 
   return (
-    <div className="space-y-6">
-      {/* Match info banner */}
-      <div className="border-border-theme bg-surface-deep flex items-center justify-between rounded-lg border p-4">
-        <div>
-          <ModeAvailabilityNotice
-            mode="hosted"
-            compact={props.compactAvailability}
-          />
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            Lobby — {lobbyState.matchId.slice(0, 8)}
-          </h2>
-          <p className="text-text-theme-secondary text-xs">
-            Status: {lobbyState.status} · Host:{' '}
-            {isHost ? 'you' : lobbyState.hostPlayerId.slice(0, 12)}
-          </p>
-        </div>
-        {isHost && <Badge variant="violet">Host controls</Badge>}
-      </div>
-
-      {/* Seat grid by side */}
+    <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => (
-          <div key={side} className="space-y-2">
-            <h3 className="text-text-theme-secondary text-sm font-semibold tracking-wide uppercase">
+          <section
+            key={side}
+            aria-label={side}
+            className="border-border-theme bg-surface-base rounded-lg border"
+          >
+            <h2 className="border-border-theme-subtle text-text-theme-primary border-b px-4 py-2 text-sm font-semibold">
               {side}
-            </h3>
-            {sideSeats.map((seat) => {
-              const isOwn = ownSeat && ownSeat.slotId === seat.slotId;
-              return (
+            </h2>
+            <div className="divide-border-theme-subtle divide-y">
+              {sideSeats.map((seat) => (
                 <SeatRow
                   key={seat.slotId}
                   seat={seat}
-                  // Only allow Sit when the caller has no current seat
-                  // and the slot is empty + human (the row checks the
-                  // empty/ai constraints itself).
-                  canOccupy={!ownSeat}
-                  canLeave={Boolean(isOwn)}
-                  canToggleReady={Boolean(isOwn)}
+                  seatLabel={
+                    sideSeats.length > 1 ? `Seat ${seat.seatNumber}` : undefined
+                  }
+                  isOwn={seat.occupant?.playerId === myPlayerId}
+                  isHostSeat={seat.occupant?.playerId === hostPlayerId}
+                  canOccupy={!hasSeat}
                   canHostManage={isHost}
                   moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
                   onMove={(target) =>
@@ -172,11 +190,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                     onIntent({ kind: 'LeaveSeat', slotId: seat.slotId })
                   }
                   onToggleReady={(ready) =>
-                    onIntent({
-                      kind: 'SetReady',
-                      slotId: seat.slotId,
-                      ready,
-                    })
+                    onIntent({ kind: 'SetReady', slotId: seat.slotId, ready })
                   }
                   onSetAi={() =>
                     onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
@@ -185,39 +199,44 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                     onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
                   }
                 />
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
 
-      {/* Host-only controls */}
-      {isHost && (
-        <div className="border-border-theme bg-surface-deep flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-          <div className="text-text-theme-secondary text-xs">
-            {launchReady
-              ? 'All seats ready — you can launch the match.'
-              : 'Waiting for every seat to be filled and ready, with at least one player.'}
-          </div>
-          <div className="flex gap-2">
+      <div className="flex flex-col-reverse items-start justify-between gap-3 sm:flex-row sm:items-center">
+        {isHost ? (
+          <CloseLobby onCloseLobby={props.onCloseLobby} />
+        ) : (
+          <Button variant="ghost" onClick={props.onLeave}>
+            Leave
+          </Button>
+        )}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
+          <p
+            id="lobby-missing"
+            role="status"
+            className="text-text-theme-secondary text-sm"
+          >
+            {missing.length > 0
+              ? missing.join(' · ')
+              : isHost
+                ? 'Everybody is ready'
+                : 'Waiting for the host to launch'}
+          </p>
+          {isHost && (
             <Button
-              size="sm"
               variant="primary"
               disabled={!launchReady}
+              aria-describedby="lobby-missing"
               onClick={() => onIntent({ kind: 'LaunchMatch' })}
             >
-              Launch match
+              Launch Match
             </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => onIntent({ kind: 'ForfeitMatch' })}
-            >
-              Forfeit
-            </Button>
-          </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -8,6 +8,7 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Button with words                                | `Button`                                     | `<Button variant="primary" isLoading={saving}>Save</Button>`                            |
 | Link that stands among buttons                   | `buttonClasses`                              | `<Link href="/units" className={buttonClasses('primary')}>`                             |
 | Button that is only an icon                      | `IconButton`                                 | `<IconButton icon="edit" label="Edit Name" onClick={edit} />`                           |
+| Rare actions of a row or card                    | `ActionMenu`                                 | `<ActionMenu label="More Actions for Atlas" items={actions} />`                         |
 | Dialog                                           | `Dialog`                                     | `<Dialog isOpen={open} onClose={close} title="Save Unit" footer={buttons}>`             |
 | Question before a loss                           | `ConfirmDialog`                              | `<ConfirmDialog isOpen={asking} title="Delete Pilot?" confirmLabel="Delete Pilot" ...>` |
 | Text, number                                     | `Input`, `Textarea`                          | `<Input label="Name" error={problem} />`                                                |

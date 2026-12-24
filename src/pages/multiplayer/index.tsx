@@ -247,7 +247,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Vault password"
+            label="Vault Password"
             className="mt-3"
           />
           <Button

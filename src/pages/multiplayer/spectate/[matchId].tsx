@@ -10,9 +10,9 @@ import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import {
-  BackToMultiplayerLink,
   LobbyMatchFrame,
   LobbyMatchHeader,
+  MatchPageHeader,
   sessionErrorNotice,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 
@@ -29,27 +29,22 @@ function SpectatorAuthPrompt({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Unlock vault to spectate</h1>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Watching a match requires a signed identity. Enter your vault password
-        to mint a token.
-      </p>
+      <MatchPageHeader title="Watch Match" />
       <Input
         type="password"
+        label="Vault Password"
+        description="Shows the players that it is you."
         value={password}
         onChange={(e) => onPasswordChange(e.target.value)}
-        className="mt-3"
-        placeholder="Vault password"
       />
       <Button
         variant="primary"
         fullWidth
         onClick={onSubmit}
         disabled={password.length === 0}
-        className="mt-2"
+        className="mt-4"
       >
-        Watch match
+        Watch Match
       </Button>
       <Notice className="mt-2">{authError}</Notice>
     </div>
@@ -63,9 +58,8 @@ function SpectatorRegisterError({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Cannot spectate</h1>
-      <Notice className="mt-2">{error}</Notice>
+      <MatchPageHeader title="Cannot Watch This Match" />
+      <Notice>{error}</Notice>
     </div>
   );
 }

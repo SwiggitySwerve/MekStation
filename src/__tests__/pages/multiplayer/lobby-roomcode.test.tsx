@@ -267,17 +267,17 @@ function mockFetch(headStatus = 200): void {
 
 /**
  * Drive the page past the vault-unlock gate: type a password, click
- * "Connect to lobby", wait for the token mint to resolve.
+ * "Connect to Lobby", wait for the token mint to resolve.
  */
 async function unlockVault(): Promise<void> {
   await waitFor(() =>
-    expect(screen.getByText('Unlock vault')).toBeInTheDocument(),
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument(),
   );
-  fireEvent.change(screen.getByPlaceholderText('Vault password'), {
+  fireEvent.change(screen.getByLabelText('Vault Password'), {
     target: { value: 'hunter2' },
   });
   await act(async () => {
-    fireEvent.click(screen.getByText('Connect to lobby'));
+    fireEvent.click(screen.getByText('Connect to Lobby'));
   });
 }
 
@@ -445,7 +445,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     expect(
       await screen.findByTestId('multiplayer-unavailable-panel'),
-    ).toHaveTextContent('Multiplayer unavailable');
+    ).toHaveTextContent('Multiplayer Unavailable');
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
     expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
   });
@@ -478,7 +478,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     render(<LobbyPage />);
 
     await waitFor(() =>
-      expect(screen.getByText('Unlock vault')).toBeInTheDocument(),
+      expect(screen.getByLabelText('Vault Password')).toBeInTheDocument(),
     );
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
@@ -549,7 +549,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
     await act(async () => {});
-    expect(screen.getByText('Unlock vault')).toBeInTheDocument();
+    expect(screen.getByLabelText('Vault Password')).toBeInTheDocument();
     expect(
       screen.queryByText('Invite code not found or expired'),
     ).not.toBeInTheDocument();

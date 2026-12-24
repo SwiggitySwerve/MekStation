@@ -330,7 +330,7 @@ const routeProofs: readonly RouteProof[] = [
       },
       {
         label: 'password input',
-        selector: 'input[placeholder="Vault password"]',
+        selector: 'input[type="password"]',
       },
       { label: 'create match heading', role: 'heading', name: /Create match/i },
       { label: 'join match heading', role: 'heading', name: /Join match/i },
