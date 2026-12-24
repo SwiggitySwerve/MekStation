@@ -8,6 +8,9 @@ export interface IUnitPublication {
   readonly era?: string;
   readonly rulesLevel?: RulesLevel;
   readonly rulesTag?: string;
+  /** Combat role and source book; no vehicle or aircraft field edits them. */
+  readonly role?: string;
+  readonly source?: string;
 }
 
 export interface IUnitPublicationSource {

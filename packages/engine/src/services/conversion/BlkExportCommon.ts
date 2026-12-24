@@ -10,6 +10,7 @@
 
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import type { IUnitMetadata } from '@/types/unit/BattleMechInterfaces';
+import type { IUnitPublication } from '@/types/unit/UnitPublication';
 
 import { isSupportBarRating } from '@/types/construction/SupportArmorCodes';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -44,6 +45,8 @@ type IdentityCandidate = Partial<IUnitTechBaseIdentity> & {
   readonly metadata?: IUnitMetadata;
   /** The definition an infantry, battle armor or ProtoMech editor was opened from. */
   readonly librarySource?: { readonly role?: string; readonly source?: string };
+  /** The same facts in a vehicle or aircraft editor. */
+  readonly sourcePublication?: IUnitPublication;
 };
 
 /**
@@ -58,6 +61,7 @@ export function extractBlkIdentity(
   const model = unit.model ?? unit.metadata?.model ?? '';
   const year = unit.year ?? unit.metadata?.year ?? 3025;
   const rawMulId = unit.mulId;
+  const loaded = unit.librarySource ?? unit.sourcePublication;
   const mulId =
     rawMulId === undefined || String(rawMulId) === '-1'
       ? undefined
@@ -70,8 +74,8 @@ export function extractBlkIdentity(
     year,
     techBase: unit.techBase,
     rulesLevel: unit.rulesLevel,
-    role: unit.role ?? unit.metadata?.role ?? unit.librarySource?.role,
-    source: unit.metadata?.source ?? unit.librarySource?.source,
+    role: unit.role ?? unit.metadata?.role ?? loaded?.role,
+    source: unit.metadata?.source ?? loaded?.source,
     techBaseMode: unit.techBaseMode,
     chassisTechBase: unit.chassisTechBase,
   };

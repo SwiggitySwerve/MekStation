@@ -140,7 +140,7 @@ describe('BLK editor export read back', () => {
     });
   });
 
-  it('writes the quirks and weapon quirks a vehicle carries', async () => {
+  it('writes the role, source book and quirks a vehicle carries', async () => {
     const { first, second, content } = await reimport(
       blocks({
         UnitType: 'Tank',
@@ -154,12 +154,15 @@ describe('BLK editor export read back', () => {
         engine_type: '0',
         armor_type: '0',
         armor: '20\n15\n15\n10',
+        role: 'Missile Boat',
+        source: 'TR:3075',
         quirks: 'easy_maintain\nobsolete:2580',
         weaponQuirks: 'accurate:FR:0:ISMediumLaser',
         'Front Equipment': 'Medium Laser',
       }),
     );
 
+    expect(second).toMatchObject({ role: 'Missile Boat', source: 'TR:3075' });
     expect(content.match(/<quirks>/g)).toHaveLength(1);
     expect(second.quirks).toEqual(['easy_maintain', 'obsolete:2580']);
     expect(second.weaponQuirks).toEqual(first.weaponQuirks);
