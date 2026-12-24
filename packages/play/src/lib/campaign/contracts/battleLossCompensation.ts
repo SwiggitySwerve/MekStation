@@ -22,6 +22,7 @@ import { campaignWithoutUnit } from '../markets/unitDeparture';
 import { isBeyondRepair, recoverWreck } from '../repair/beyondRepair';
 import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
 import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
+import { scaledShare } from './contractPayOptions';
 import { battleLossShare } from './contractTerms';
 
 const paymentId = (matchId: string, unitId: string): string =>
@@ -67,7 +68,11 @@ export function offerBattleLosses<T extends ICampaign>({
     isContract(contract) && !isContractInert(contract)
       ? contract.terms
       : undefined;
-  const share = terms ? battleLossShare(terms.agreed.support) : 0;
+  const share = scaledShare(
+    terms,
+    'battleLoss',
+    terms ? battleLossShare(terms.agreed.support) : 0,
+  );
   if (!share || !contractId) return { campaign: after, events };
 
   for (const { delta, rosterUnitId: unitId } of plan.writes) {

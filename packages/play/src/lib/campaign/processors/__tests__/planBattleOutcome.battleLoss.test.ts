@@ -173,6 +173,28 @@ it('takes the campaign price settings', () => {
   ]);
 });
 
+it('takes the multiplier saved on the offer, not the option of today', () => {
+  const input = setup();
+  const contract = input.campaign.missions.get('contract-1') as IContract;
+  const { campaign } = planBattleOutcome({
+    ...input,
+    campaign: {
+      ...input.campaign,
+      options: { ...input.campaign.options, contractBattleLossMultiplier: 10 },
+      missions: new Map([
+        [
+          contract.id,
+          {
+            ...contract,
+            terms: { ...contract.terms!, multipliers: { battleLoss: 0.5 } },
+          },
+        ],
+      ]),
+    },
+  });
+  expect(offers(campaign).map(({ amount }) => amount)).toEqual([PRICE * 0.2]);
+});
+
 it('offers once, however the battle is applied again', () => {
   const input = setup();
   const first = planBattleOutcome(input).campaign;
