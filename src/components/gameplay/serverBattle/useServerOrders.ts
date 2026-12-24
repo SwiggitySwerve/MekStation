@@ -4,7 +4,6 @@
 import { useLayoutEffect, useState } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession } from '@/types/gameplay';
 
 import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
@@ -12,13 +11,15 @@ import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movem
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 
+type BattleDraft = ReturnType<typeof createBattleDraft>;
+
 export function useServerOrders(
   session: IGameSession,
   actor: string | null,
   orderKey: string,
   send: (action: CampaignAction) => void,
-  weaponsOf: (unitId: string) => readonly IWeapon[],
-): ReturnType<typeof createBattleDraft> {
+  weaponsOf: ReturnType<BattleDraft['getState']>['hexAttackWeapons'],
+): BattleDraft {
   // A fresh store drops the previous unit's draft before a render, without
   // remounting the map or resetting the camera on every order.
   const [held, setHeld] = useState(() => ({
