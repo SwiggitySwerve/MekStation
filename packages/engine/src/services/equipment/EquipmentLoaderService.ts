@@ -15,6 +15,8 @@ import type { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
 import type { IWeapon } from '@/types/equipment/weapons/interfaces';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { retiredEquipment } from '@/utils/construction/equipmentBV/sourceLookupAliases';
+
 import type {
   IEquipmentFilter,
   IEquipmentLoadResult,
@@ -109,14 +111,16 @@ export class EquipmentLoaderService {
    * Get weapon by ID
    */
   getWeaponById = (id: string): IWeapon | null => {
-    return this.weapons.get(id) || null;
+    const retired = retiredEquipment(id);
+    return this.weapons.get(retired?.isAmmo ? id : (retired?.id ?? id)) || null;
   };
 
   /**
    * Get ammunition by ID
    */
   getAmmunitionById = (id: string): IAmmunition | null => {
-    return this.ammunition.get(id) || null;
+    const retired = retiredEquipment(id);
+    return this.ammunition.get(retired?.isAmmo ? retired.id : id) || null;
   };
 
   /**
@@ -140,8 +144,8 @@ export class EquipmentLoaderService {
     id: string,
   ): IWeapon | IAmmunition | IElectronics | IMiscEquipment | null => {
     return (
-      this.weapons.get(id) ||
-      this.ammunition.get(id) ||
+      this.getWeaponById(id) ||
+      this.getAmmunitionById(id) ||
       this.electronics.get(id) ||
       this.miscEquipment.get(id) ||
       null

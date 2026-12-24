@@ -1,6 +1,6 @@
 /**
- * A unit that stops in mid-move never shares a hex. Whoever stands where it
- * falls is pushed on, a fall of two levels rolls to hit them, and mines past
+ * A unit that stops in mid-move keeps to the stacking limits. A 'Mech standing
+ * where it falls is pushed on, a fall of two levels rolls to hit them, and mines past
  * the stop stay untouched (MegaMek 48fcb2f64 TWGameManager.java:9554-9690).
  */
 import { describe, expect, it } from '@jest/globals';

@@ -1,5 +1,7 @@
 import { resolvePinnedLegacySizedEquipment } from '@/utils/equipment/equipmentSize';
 
+import registryRouting from '../../../../../../public/data/equipment/registry-routing.json';
+
 /** Native lookup names and converter spellings with exact BV catalog identities. */
 export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   // MegaMek 48fcb2f64. PrototypeRL20.java:55-67 has its own BV.
@@ -131,12 +133,55 @@ const NATIVE_IDENTITY_CORRECTIONS: Readonly<Record<string, string>> = {
   'is streak srm 2 ammo': 'streak-srm-ammo',
 };
 
+export interface IRetiredEquipment {
+  /** The id of the record that remains. */
+  readonly id: string;
+  readonly isAmmo: boolean;
+}
+
+const RETIRED_EQUIPMENT = new Map<string, IRetiredEquipment>(
+  Object.entries(registryRouting.retiredIds).flatMap(([kind, ids]) =>
+    Object.entries(ids).map(
+      ([old, id]) => [old, { id, isAmmo: kind === 'ammunition' }] as const,
+    ),
+  ),
+);
+
+/**
+ * The catalog held some items twice. The id of the removed record is another
+ * name for the one that remains, so saved designs, campaigns and battles that
+ * hold it still load. A bin can share the remaining id with its launcher
+ * (`clan-streak-srm-2`): read `isAmmo` before choosing the record.
+ */
+export const retiredEquipment = (id: string): IRetiredEquipment | undefined =>
+  RETIRED_EQUIPMENT.get(id.toLowerCase().trim());
+
+/** The id an item has today, for tables keyed by equipment id. */
+export const currentEquipmentId = (id: string): string =>
+  retiredEquipment(id)?.id ?? id;
+
+const saysAmmo = (id: string) => id.includes('ammo');
+const AMMO_MOUNT_IDS = new Map(
+  [...RETIRED_EQUIPMENT].flatMap(([old, { id, isAmmo }]) =>
+    isAmmo && !saysAmmo(id) ? [[id, old] as const] : [],
+  ),
+);
+
+/**
+ * The id for a mount that keeps no category beside it. Ten bins, such as
+ * `apgaussrifle`, do not say that they are ammunition; their retired ids do.
+ */
+export const bareMountId = (id: string, isAmmo: boolean): string =>
+  (isAmmo ? AMMO_MOUNT_IDS.get(id) : undefined) ?? id;
+
 /** Native identity precedes fuzzy aliases and unit-tech preferences. */
 export function nativeIdentityId(name: string): string | undefined {
   const key = name.toLowerCase().trim();
   if (Object.prototype.hasOwnProperty.call(NATIVE_IDENTITY_CORRECTIONS, key)) {
     return NATIVE_IDENTITY_CORRECTIONS[key];
   }
+  const retired = retiredEquipment(key);
+  if (retired) return retired.id;
   const sized = resolvePinnedLegacySizedEquipment(key);
   // MiscType.java:8603-8629 registers each cargo size by name. Keep its
   // existing registry identity while the size owner measures the mount.

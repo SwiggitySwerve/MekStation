@@ -45,6 +45,12 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Secrets and the game master's device** (24 December 2026). After a battle everything is shown. If the game master's device disappears, the battle waits until they are back, hand over the lead or open the game on another device.
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
+- **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
+- **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
+- **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
+- **One record for each piece of equipment** (24 December 2026). Of a doubled pair one record goes and its id stays as another name.
+- **A company may be hired against its own faction for now** (24 December 2026), until there is data on wars and alliances.
 
 ## Gun emplacements are for look-up only
 

@@ -48,6 +48,8 @@ export interface IRepairBayItem {
   readonly location: string | null;
   /** The damaged part, on component work. */
   readonly componentName?: string;
+  /** Troopers to replace, on the lost strength of a platoon or squad. */
+  readonly replacements?: number;
   /** Set when the work takes no spare part, such as motive system damage. */
   readonly needsNoParts?: true;
   /** Estimated tech-hours to complete the work. */

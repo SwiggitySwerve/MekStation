@@ -1,7 +1,7 @@
 import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { TechBaseBadge } from '@/components/ui/Badge';
+import { Badge, TechBaseBadge } from '@/components/ui/Badge';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
@@ -30,6 +30,8 @@ interface EquipmentCatalogCardProps {
   equipment: IEquipmentItem;
   /** Another technology has an item of this name, so the row says which it is. */
   techTwin?: boolean;
+  /** Another unit type has an item of this name, so the row says whose it is. */
+  troop?: string;
   expanded: boolean;
   readOnly: boolean;
   /** The at-limit notice's id, set only while the unit is at its limit. */
@@ -44,6 +46,7 @@ interface EquipmentCatalogCardProps {
 export function EquipmentCatalogCard({
   equipment,
   techTwin = false,
+  troop,
   expanded,
   readOnly,
   limitNoteId,
@@ -120,6 +123,7 @@ export function EquipmentCatalogCard({
   const rowName = equipmentRowName(
     equipment.name,
     techTwin ? equipment : undefined,
+    troop,
   );
   return (
     <li
@@ -150,7 +154,7 @@ export function EquipmentCatalogCard({
           <span className="min-w-0 flex-1">
             {/* The badge drops below a name that would otherwise be cut. */}
             <span
-              className={`${techTwin ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
+              className={`${techTwin || troop ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
             >
               <span
                 className="min-w-0 truncate text-base font-semibold text-inherit lg:text-sm"
@@ -164,6 +168,13 @@ export function EquipmentCatalogCard({
                     techBase={equipment.techBase}
                     sharedTechBase={equipment.sharedTechBase}
                   />
+                </span>
+              )}
+              {troop && (
+                <span className="shrink-0">
+                  <Badge variant="slate" size="sm">
+                    {troop}
+                  </Badge>
                 </span>
               )}
               {/* Phones show no subtitle, so the count stays by the name. */}

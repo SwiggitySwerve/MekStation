@@ -90,7 +90,7 @@ Both sides roll initiative every turn. History shows the dice, any modifiers, wh
 
 ## Movement
 
-Click or tap hexes to plot a route. Routes stay on the map until movement locks. You can normally pass through a friendly unit’s hex. In a new battle that uses the turn order above, every move must finish on a clear hex. Older saved battles keep the older rules, which let some units share a hex. A grounded DropShip occupies its own hex and the six around it.
+Click or tap hexes to plot a route. Routes stay on the map until movement locks. You can normally pass through a friendly unit’s hex. A move may finish in another unit’s hex: up to two units of one side and four in all, but never two ’Mechs. A unit that enters an enemy’s hex has to stop there, unless it is a ’Mech crossing infantry. The map then shows the units side by side with their number. Click or tap the one you mean, or open the orders menu (right click, long press or Shift+F10) and choose it there. With the keyboard, Enter steps through the units of the hex. A grounded DropShip occupies its own hex and the six around it.
 
 The two shaded areas show where you can walk or run. The dark lines show where moving farther from your starting hex increases your defense. A winding route can cross more hexes than the straight-line distance suggests. Check **Defense** for the actual route, including any jump bonus.
 
@@ -130,7 +130,7 @@ Adjacent units that survived shooting can fight if they did not attack in early 
 
 ## Multiplayer
 
-**Multiplayer** at `/multiplayer` creates or joins a match with a room code. Hosted matches and co-op campaigns are previews and may stop or lose results. Peer-to-peer lobbies cannot connect at present. See [GM Two-Player Campaign](./gm-two-player-campaign.md) for details.
+**Multiplayer** at `/multiplayer` creates or joins a match with a room code. Hosted matches and co-op campaigns are previews and may stop or lose results. Peer-to-peer lobbies cannot connect at present. A friend on another computer at home can join one battle: in the lobby the host chooses **Let a Friend Join** and reads out the address and the code. **Turn Off** ends it. See [GM Two-Player Campaign](./gm-two-player-campaign.md) for details.
 
 ### A Hosted Match
 

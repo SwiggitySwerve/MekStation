@@ -421,65 +421,10 @@
     "rackSize": 1,
     "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Alamo"
   },
-  "ammo-barracuda-registry": {
-    "ammoType": "BARRACUDA",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda"
-  },
-  "ammo-barracuda-t-registry": {
-    "ammoType": "BARRACUDA_T",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Barracuda-T"
-  },
-  "ammo-heavy-n-gauss-registry": {
-    "ammoType": "HEAVY_NGAUSS",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Heavy N-Gauss"
-  },
   "ammo-kraken-registry": {
     "ammoType": "KRAKENM",
     "rackSize": 0,
     "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Kraken"
-  },
-  "ammo-light-n-gauss-registry": {
-    "ammoType": "LIGHT_NGAUSS",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Light N-Gauss"
-  },
-  "ammo-medium-n-gauss-registry": {
-    "ammoType": "MED_NGAUSS",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo Medium N-Gauss"
-  },
-  "ammo-nac-10-registry": {
-    "ammoType": "NAC",
-    "rackSize": 10,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/10"
-  },
-  "ammo-nac-20-registry": {
-    "ammoType": "NAC",
-    "rackSize": 20,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/20"
-  },
-  "ammo-nac-25-registry": {
-    "ammoType": "NAC",
-    "rackSize": 25,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/25"
-  },
-  "ammo-nac-30-registry": {
-    "ammoType": "NAC",
-    "rackSize": 30,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/30"
-  },
-  "ammo-nac-35-registry": {
-    "ammoType": "NAC",
-    "rackSize": 35,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/35"
-  },
-  "ammo-nac-40-registry": {
-    "ammoType": "NAC",
-    "rackSize": 40,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Ammo NAC/40"
   },
   "ammo-peacemaker-registry": {
     "ammoType": "KILLER_WHALE",
@@ -504,33 +449,6 @@
     "ammoType": "KRAKENM",
     "rackSize": 0,
     "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/CapMissKrakenWeapon.java: Capital Missile Launcher (Kraken)"
-  },
-  "naval-gauss-heavy-registry": {
-    "isCapital": true,
-    "isSubCapital": false,
-    "isScreen": false,
-    "damageByRange": [30, 30, 30, 30],
-    "ammoType": "HEAVY_NGAUSS",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/naval/NGaussWeaponHeavy.java: Naval Gauss (Heavy)"
-  },
-  "naval-gauss-light-registry": {
-    "isCapital": true,
-    "isSubCapital": false,
-    "isScreen": false,
-    "damageByRange": [15, 15, 15, 15],
-    "ammoType": "LIGHT_NGAUSS",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/naval/NGaussWeaponLight.java: Naval Gauss (Light)"
-  },
-  "naval-gauss-medium-registry": {
-    "isCapital": true,
-    "isSubCapital": false,
-    "isScreen": false,
-    "damageByRange": [25, 25, 25, 25],
-    "ammoType": "MED_NGAUSS",
-    "rackSize": 0,
-    "source": "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/capitalWeapons/naval/NGaussWeaponMedium.java: Naval Gauss (Medium)"
   },
   "tele-operated-missile-barracuda-t-registry": {
     "isCapital": true,

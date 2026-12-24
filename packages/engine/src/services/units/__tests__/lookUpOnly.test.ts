@@ -73,10 +73,9 @@ it.each(LOOK_UP)('refuses %s at every battle entrance', (family) => {
   expect(() => assertSkirmishUnitReference(`${family}:x`)).toThrow(
     LOOK_UP_ONLY_REFUSAL,
   );
-  for (const battle of ['campaign', 'hosted'] as const)
-    expect(familyBattleRefusal('Calliope', battle, family)).toBe(
-      `Calliope: ${LOOK_UP_ONLY_REFUSAL}`,
-    );
+  expect(familyBattleRefusal('Calliope', family)).toBe(
+    `Calliope: ${LOOK_UP_ONLY_REFUSAL}`,
+  );
 });
 
 it.each(['Gun Emplacement', 'Building', 'Handheld Weapon'])(

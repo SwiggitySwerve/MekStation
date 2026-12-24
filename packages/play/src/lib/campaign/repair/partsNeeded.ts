@@ -4,6 +4,8 @@ import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
+import { isSuitArmor } from '@/lib/unit-cost/smallUnitParts';
+import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 import { partIdFor } from '../partIdentity';
 import {
@@ -26,11 +28,13 @@ export interface IPartNeed {
 function partName(ticket: IRepairTicket, fallback: string): string {
   switch (ticket.kind) {
     case 'armor':
-      return 'Armor Points';
+      return isSuitArmor(fallback)
+        ? displayPartNames(fallback)
+        : 'Armor Points';
     case 'structure':
-      return displayPartNames(
-        `Internal Structure (${ticket.location ?? 'Any'})`,
-      );
+      return isTrooperLocation(ticket.location ?? '')
+        ? displayPartNames(fallback)
+        : displayPartNames(`Internal Structure (${ticket.location ?? 'Any'})`);
     case 'ammo':
       return displayPartNames(`Ammo Rounds (${ticket.ammoBinId ?? 'Any'})`);
     case 'component':

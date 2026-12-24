@@ -7,16 +7,17 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
-import {
-  isTokenVisibleToViewer,
-  viewerKnownTokenPosition,
-} from '@/components/gameplay/fogVisibility';
-import { hexEquals, keyToCoord } from '@/utils/gameplay/hexMath';
+import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
+import { keyToCoord } from '@/utils/gameplay/hexMath';
+
+import { unitsKnownAt } from './hexStack';
 
 export interface IMapMenuRequest {
   readonly hex: IHexCoordinate;
   /** The unit the viewer knows at the hex, a last-known contact included. */
   readonly unitId: string | null;
+  /** Every unit the viewer knows there, when there is more than one. */
+  readonly unitIds?: readonly string[];
   readonly x: number;
   readonly y: number;
 }
@@ -30,13 +31,22 @@ export function knownUnitAt(
   tokens: readonly IUnitToken[],
   hex: IHexCoordinate,
 ): IUnitToken | null {
-  const rank = (token: IUnitToken): number =>
-    !isTokenVisibleToViewer(token) ? 2 : token.isDestroyed ? 1 : 0;
-  const here = tokens.filter((token) => {
-    const known = viewerKnownTokenPosition(token);
-    return known !== null && hexEquals(known, hex);
-  });
-  return here.sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  return unitsKnownAt(tokens, hex)[0] ?? null;
+}
+
+/** The unit whose token or name is under the pointer. */
+function unitIdOf(target: EventTarget | null): string | undefined {
+  if (!(target instanceof Element)) return undefined;
+  const named = target
+    .closest('[data-testid="tabletop-label"]')
+    ?.getAttribute('data-unit-id');
+  return (
+    named ??
+    target
+      .closest('[data-token-map-position]')
+      ?.getAttribute('data-testid')
+      ?.replace(/^unit-token-/, '')
+  );
 }
 
 /** The hex under a map element: its cell, its unit or that unit's name. */
@@ -92,13 +102,25 @@ export function useMapMenuTrigger({
       window.clearTimeout(press.current?.timer);
       press.current = null;
     };
-    const open = (hex: IHexCoordinate, x: number, y: number): void =>
+    const open = (
+      hex: IHexCoordinate,
+      x: number,
+      y: number,
+      target: EventTarget | null = null,
+    ): void => {
+      const here = unitsKnownAt(latest.current.tokens, hex);
+      const pointed = unitIdOf(target);
+      const unit = here.find(({ unitId }) => unitId === pointed) ?? here[0];
       latest.current.onMapMenu?.({
         hex,
-        unitId: knownUnitAt(latest.current.tokens, hex)?.unitId ?? null,
+        unitId: unit?.unitId ?? null,
+        ...(here.length > 1
+          ? { unitIds: here.map(({ unitId }) => unitId) }
+          : {}),
         x,
         y,
       });
+    };
     return {
       onContextMenu: (event) => {
         const hex = hexOf(event.target, latest.current.tokens);
@@ -110,7 +132,7 @@ export function useMapMenuTrigger({
           cancelPress();
           pressed = true;
         }
-        open(hex, event.clientX, event.clientY);
+        open(hex, event.clientX, event.clientY, event.target);
       },
       onKeyDownCapture: (event) => {
         const asked =
@@ -136,11 +158,11 @@ export function useMapMenuTrigger({
         if (event.pointerType !== 'touch' || event.isPrimary === false) return;
         const hex = hexOf(event.target, latest.current.tokens);
         if (!hex) return;
-        const { clientX: x, clientY: y } = event;
+        const { clientX: x, clientY: y, target } = event;
         const timer = window.setTimeout(() => {
           press.current = null;
           pressed = true;
-          open(hex, x, y);
+          open(hex, x, y, target);
         }, LONG_PRESS_MS);
         press.current = { timer, x, y };
       },

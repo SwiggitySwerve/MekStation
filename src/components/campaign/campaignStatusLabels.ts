@@ -12,6 +12,10 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { getLocationDisplayName } from '@/utils/gameplay/hitLocation';
+import {
+  isTrooperLocation,
+  trooperLocationName,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 
 export const PILOT_STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> =
   {
@@ -86,9 +90,29 @@ const AIRCRAFT_LOCATION_LABEL: Readonly<Record<string, string>> = {
   si: 'Structural Integrity',
 };
 
+/**
+ * What one ticket's work is called: its kind, but a platoon's or squad's lost
+ * structure is troopers to replace. `word` is the view's own word for a kind.
+ */
+export function repairWorkLabel(
+  {
+    kind,
+    location,
+  }: {
+    readonly kind: RepairTicketKind;
+    readonly location?: string | null;
+  },
+  word: (kind: RepairTicketKind) => string = repairKindDisplayLabel,
+): string {
+  return kind === 'structure' && isTrooperLocation(location ?? '')
+    ? 'Replacements'
+    : word(kind);
+}
+
 /** Saved keys are combat locations; vehicles save the name itself. */
 export function unitLocationDisplayLabel(location: string): string {
   return (
+    trooperLocationName(location) ??
     getLocationDisplayName(location as CombatLocation) ??
     AIRCRAFT_LOCATION_LABEL[location] ??
     location

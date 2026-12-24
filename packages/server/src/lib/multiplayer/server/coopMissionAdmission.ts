@@ -29,7 +29,10 @@ import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { selectBattleOpponents } from '@/lib/campaign/encounter/battleOpponents';
-import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import {
+  opponentCount,
+  selectOpponentUnits,
+} from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
@@ -394,7 +397,7 @@ export function admitCoopMission(
           seed: mission.campaignId,
         })
       : selectOpponentUnits({
-          count: owners.size,
+          count: opponentCount(playerUnits),
           seed: [
             mission.campaignId,
             mission.missionId,

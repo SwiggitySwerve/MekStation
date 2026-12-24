@@ -27,6 +27,7 @@ import {
   GameStatus,
   MovementType,
 } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -337,6 +338,33 @@ describe('SoloBattleBoard', () => {
       facing: 2,
       movementType: MovementType.Run,
     });
+  });
+
+  it('plans the move when the unit standing in a reachable hex is clicked', () => {
+    const { session } = playerMovement;
+    const { units } = session.currentState;
+    const from = units[playerId].position;
+    const hex = { q: from.q, r: from.r - 1 };
+    renderBoard(playerMovement, {
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: {
+            ...units,
+            [playerId]: { ...units[playerId], facing: 0 },
+            [opponentId]: {
+              ...units[opponentId],
+              unitType: UnitType.VEHICLE,
+              position: hex,
+            },
+          },
+        },
+      },
+    });
+    const destination = screen.getByRole('combobox', { name: 'Destination' });
+    fireEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
+    expect(destination).toHaveValue(`${hex.q},${hex.r}`);
   });
 
   it('prices the chosen final facing as the server charges it before Move Unit', () => {

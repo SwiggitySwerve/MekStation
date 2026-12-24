@@ -63,7 +63,7 @@ async function refusal(unitRef: string): Promise<string | undefined> {
   const { family } = parseUnitReference(unitRef);
   const name = catalogName(unitRef) ?? 'This unit';
   try {
-    assertFamilyCanBattle(name, 'hosted', family);
+    assertFamilyCanBattle(name, family);
     assertCombatFamily(family);
     if (isCustomCombatReference(unitRef)) {
       await adaptUnit(unitRef, {}, readServerCustomCombatDefinition);

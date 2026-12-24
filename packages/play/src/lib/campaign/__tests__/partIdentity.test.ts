@@ -30,3 +30,16 @@ it('keeps different parts apart', () => {
   ];
   expect(new Set(names.map(partIdFor)).size).toBe(names.length);
 });
+
+// Ids of retired catalog records (retiredEquipment.test.ts).
+it.each([
+  ['clsrm2-ios-registry', 'srm2-ios'],
+  ['ammo-lt-1-ammo-nac-10-registry', 'ammo-lt-1-ammo-nac-10'],
+  [
+    'ammo-left_torso-7-clan-streak-srm-4-ammo-registry',
+    'ammo-left-torso-7-clan-streak-srm-4',
+  ],
+])('counts stored %s as %s', (stored, id) => {
+  expect(partIdFor(stored)).toBe(id);
+  expect(partIdFor(id)).toBe(id);
+});

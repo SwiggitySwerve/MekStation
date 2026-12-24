@@ -30,7 +30,7 @@ export function RosterStep({
   return (
     <CampaignPanel
       title="Configure Roster"
-      note="Select BattleMechs, vehicles and aircraft and assign pilots for your campaign."
+      note="Select BattleMechs, vehicles, aircraft, infantry and battle armor and assign pilots for your campaign."
       className="mx-auto max-w-3xl"
     >
       <div className="mb-6 space-y-3">
@@ -52,9 +52,11 @@ export function RosterStep({
                 data-source-version={unit.sourceVersion ?? ''}
               >
                 <div className="flex items-center gap-3">
-                  <Badge variant="emerald" size="sm">
-                    {unit.tonnage}t
-                  </Badge>
+                  {unit.tonnage > 0 && (
+                    <Badge variant="emerald" size="sm">
+                      {unit.tonnage}t
+                    </Badge>
+                  )}
                   <span className="text-text-theme-primary text-sm font-medium">
                     {unit.name}
                   </span>

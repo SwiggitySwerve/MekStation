@@ -44,54 +44,45 @@ bacl-ammo-lrm-3-registry bacl-ammo-lrm-4-registry bacl-ammo-lrm-5-registry
 bicyclechassismod bombrlp-registry camo-system-registry cargo
 cargo-container-10-tons cargo-registry clan-ammo-protomech-lrm-1
 clan-ammo-protomech-lrm-11 clan-ammo-protomech-lrm-12
-clan-ammo-protomech-lrm-12-registry clan-ammo-protomech-lrm-13
-clan-ammo-protomech-lrm-14 clan-ammo-protomech-lrm-16
-clan-ammo-protomech-lrm-17 clan-ammo-protomech-lrm-18
-clan-ammo-protomech-lrm-19 clan-ammo-protomech-lrm-2
-clan-ammo-protomech-lrm-2-registry clan-ammo-protomech-lrm-3
-clan-ammo-protomech-lrm-3-registry clan-ammo-protomech-lrm-4
-clan-ammo-protomech-lrm-4-registry clan-ammo-protomech-lrm-6
-clan-ammo-protomech-lrm-6-registry clan-ammo-protomech-lrm-7
-clan-ammo-protomech-lrm-8 clan-ammo-protomech-lrm-9
-clan-ammo-protomech-lrtorpedo-1 clan-ammo-protomech-lrtorpedo-11
-clan-ammo-protomech-lrtorpedo-12 clan-ammo-protomech-lrtorpedo-13
-clan-ammo-protomech-lrtorpedo-14 clan-ammo-protomech-lrtorpedo-16
-clan-ammo-protomech-lrtorpedo-17 clan-ammo-protomech-lrtorpedo-18
-clan-ammo-protomech-lrtorpedo-19 clan-ammo-protomech-lrtorpedo-2
-clan-ammo-protomech-lrtorpedo-3 clan-ammo-protomech-lrtorpedo-4
-clan-ammo-protomech-lrtorpedo-6 clan-ammo-protomech-lrtorpedo-7
-clan-ammo-protomech-lrtorpedo-8 clan-ammo-protomech-lrtorpedo-9
-clan-ammo-srm-1 clan-ammo-srm-1-registry clan-ammo-srm-3
-clan-ammo-srm-3-registry clan-ammo-srm-5 clan-ammo-srm-5-registry
-clan-ammo-srtorpedo-1 clan-ammo-srtorpedo-3 clan-ammo-srtorpedo-5
-clan-heavy-machine-gun-ammo-proto clan-light-machine-gun-ammo-proto
-clan-light-machine-gun-ammo-proto-registry clan-machine-gun-ammo-proto
-clan-machine-gun-ammo-proto-registry clan-streak-srm-1
-clan-streak-srm-1-ammo-registry clan-streak-srm-3
-clan-streak-srm-3-ammo-registry clan-streak-srm-5
-clan-streak-srm-5-ammo-registry cllrm2os-registry cllrm3os-registry
-cllrm4os-registry clsrm1os-registry clsrm3os-registry clsrm5os-registry
-compact-narc-ammo convertiblechassismod cvdunebuggychassis demolition-charge
-extended-jump-jet-system externalpowerpickupchassismod
+clan-ammo-protomech-lrm-13 clan-ammo-protomech-lrm-14
+clan-ammo-protomech-lrm-16 clan-ammo-protomech-lrm-17
+clan-ammo-protomech-lrm-18 clan-ammo-protomech-lrm-19
+clan-ammo-protomech-lrm-2 clan-ammo-protomech-lrm-3 clan-ammo-protomech-lrm-4
+clan-ammo-protomech-lrm-6 clan-ammo-protomech-lrm-7 clan-ammo-protomech-lrm-8
+clan-ammo-protomech-lrm-9 clan-ammo-protomech-lrtorpedo-1
+clan-ammo-protomech-lrtorpedo-11 clan-ammo-protomech-lrtorpedo-12
+clan-ammo-protomech-lrtorpedo-13 clan-ammo-protomech-lrtorpedo-14
+clan-ammo-protomech-lrtorpedo-16 clan-ammo-protomech-lrtorpedo-17
+clan-ammo-protomech-lrtorpedo-18 clan-ammo-protomech-lrtorpedo-19
+clan-ammo-protomech-lrtorpedo-2 clan-ammo-protomech-lrtorpedo-3
+clan-ammo-protomech-lrtorpedo-4 clan-ammo-protomech-lrtorpedo-6
+clan-ammo-protomech-lrtorpedo-7 clan-ammo-protomech-lrtorpedo-8
+clan-ammo-protomech-lrtorpedo-9 clan-ammo-srm-1 clan-ammo-srm-3
+clan-ammo-srm-5 clan-ammo-srtorpedo-1 clan-ammo-srtorpedo-3
+clan-ammo-srtorpedo-5 clan-heavy-machine-gun-ammo-proto
+clan-light-machine-gun-ammo-proto clan-machine-gun-ammo-proto
+clan-streak-srm-1 clan-streak-srm-3 clan-streak-srm-5 cllrm2os-registry
+cllrm3os-registry cllrm4os-registry clsrm1os-registry clsrm3os-registry
+clsrm5os-registry compact-narc-ammo convertiblechassismod cvdunebuggychassis
+demolition-charge extended-jump-jet-system externalpowerpickupchassismod
 fire-extinguisher-registry girder-club hydrofoilchassismod improved-jump-jet
 improved-jump-jet-heavy improved-jump-jet-light improved-jump-jet-medium
-industrial-triple-strength-myomer industrial-tsm infantry-bridge-kit
-jump-jet jump-jet-ba jump-jet-heavy jump-jet-light jump-jet-medium
-light-minesweeper limb-club liquid-storage lithiumfusion lrtorpedo1
-lrtorpedo11 lrtorpedo12 lrtorpedo13 lrtorpedo14 lrtorpedo16 lrtorpedo17
-lrtorpedo18 lrtorpedo19 lrtorpedo2 lrtorpedo3 lrtorpedo4 lrtorpedo6
-lrtorpedo7 lrtorpedo8 lrtorpedo9 machine-gun-bearhunter-ac
-machine-gun-bearhunter-aci mech-mechanical-jump-boosters mine
-mission-equipment-storage monocyclechassismod mrm-1 mrm-1-os-registry
-mrm-1-registry mrm-2 mrm-2-os-registry mrm-2-registry mrm-3
-mrm-3-os-registry mrm-3-registry mrm-4 mrm-4-os-registry mrm-4-registry
-mrm-5 mrm-5-os-registry mrm-5-registry omnichassismod
-primitive-prototype-jump-jet propchassismod protomechjumpjet-registry
-prototype-improved-jump-jet prototype-triple-strength-myomer
-risc-super-cooled-myomer risclaserpulsemodule snowmobilechassis srmt1os
-stolchassismod submersiblechassismod sv-chassis-mod-tractor
-sv-chassis-mod-trailer svdunebuggychassis trailer-hitch tree-club tsm
-ultralightchassismod umu umu-ba veedropchutereuse vehiclejumpjet
+industrial-triple-strength-myomer industrial-tsm infantry-bridge-kit jump-jet
+jump-jet-ba jump-jet-heavy jump-jet-light jump-jet-medium light-minesweeper
+limb-club liquid-storage lithiumfusion lrtorpedo1 lrtorpedo11 lrtorpedo12
+lrtorpedo13 lrtorpedo14 lrtorpedo16 lrtorpedo17 lrtorpedo18 lrtorpedo19
+lrtorpedo2 lrtorpedo3 lrtorpedo4 lrtorpedo6 lrtorpedo7 lrtorpedo8 lrtorpedo9
+machine-gun-bearhunter-ac machine-gun-bearhunter-aci
+mech-mechanical-jump-boosters mine mission-equipment-storage
+monocyclechassismod mrm-1 mrm-1-os-registry mrm-1-registry mrm-2
+mrm-2-os-registry mrm-2-registry mrm-3 mrm-3-os-registry mrm-3-registry mrm-4
+mrm-4-os-registry mrm-4-registry mrm-5 mrm-5-os-registry mrm-5-registry
+omnichassismod primitive-prototype-jump-jet propchassismod
+protomechjumpjet-registry prototype-improved-jump-jet
+prototype-triple-strength-myomer risc-super-cooled-myomer risclaserpulsemodule
+snowmobilechassis srmt1os stolchassismod submersiblechassismod
+sv-chassis-mod-tractor sv-chassis-mod-trailer svdunebuggychassis trailer-hitch
+tree-club tsm ultralightchassismod umu umu-ba veedropchutereuse vehiclejumpjet
 vibro-shovel vstolchassismod vtol-ba
     `),
   },

@@ -38,9 +38,7 @@ export function checkPath(
     if (i === 0 || (mode === MovementType.Jump && !last)) return;
     const here = others.filter((o) => hexEquals(o.position, hex));
     if (here.length === 0) return;
-    const access = movementStackingDecision(mover, here.map(stackingOccupant), {
-      sequencedTurns: true,
-    });
+    const access = movementStackingDecision(mover, here.map(stackingOccupant));
     if (last) {
       if (
         !(mode === MovementType.Jump ? access.canEndJump : access.canEndGround)

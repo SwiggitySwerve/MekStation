@@ -10,8 +10,11 @@ import * as path from 'path';
 
 import { APP_FILE, carryOverSecrets } from './dataExport';
 import { MAIN_DB, MATCHES_DB, OLDER_MATCHES, STAGED_FILES } from './dataImport';
+import { takeOwnership } from './soloOwnership';
 
 export const STAGING_DIR = 'import-staging';
+/** In the staging folder: sign-ins for the solo campaigns this import took. */
+export const SOLO_SIGN_INS = 'solo-sign-ins.json';
 const JOURNAL = 'import-journal.json';
 
 /**
@@ -113,8 +116,15 @@ export async function swapIn(
       ? aside
       : path.join(userDataPath, database);
     const imported = path.join(staged, database);
-    if ((await exists(replaced)) && (await exists(imported))) {
-      carryOverSecrets(replaced, imported);
+    if (!(await exists(imported))) continue;
+    const before = (await exists(replaced)) ? replaced : null;
+    if (before) carryOverSecrets(before, imported);
+    if (database === MAIN_DB) {
+      await takeOwnership(
+        imported,
+        before,
+        path.join(userDataPath, STAGING_DIR, SOLO_SIGN_INS),
+      );
     }
   }
   for (const { name, hasNew } of journal.items) {

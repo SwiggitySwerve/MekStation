@@ -4,18 +4,19 @@
  */
 import React, { useState } from 'react';
 
-import type { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '@/components/gameplay/fogVisibility';
 import { Facing } from '@/types/gameplay';
-import { coordToKey, hexEquals, hexNeighbors } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+import { unitsKnownAt } from './hexStack';
 import { hexPath } from './renderHelpers';
 
 const ORIGIN = { q: 0, r: 0 };
@@ -31,9 +32,9 @@ function cursorHelp({
 }: CursorActions): string {
   const actions =
     onTokenClick && onHexClick
-      ? 'Enter selects a unit or hex. Shift plus Enter selects the ground.'
+      ? 'Enter selects a unit or hex, and the next unit in a shared hex. Shift plus Enter selects the ground.'
       : onTokenClick
-        ? 'Enter selects a unit.'
+        ? 'Enter selects a unit, and the next one in a shared hex.'
         : onHexClick
           ? 'Enter selects a hex.'
           : '';
@@ -88,19 +89,26 @@ export function useTabletopCursor(
   actions: CursorActions,
 ): ITabletopCursor {
   const [hex, setHex] = useState<IHexCoordinate | null>(null);
+  /** The unit Enter chose last, so the next Enter takes its neighbour. */
+  const [picked, setPicked] = useState<string | null>(null);
   const projection = interaction.tabletop;
   const active = projection && hex && projection.contains(hex) ? hex : null;
-  const unit =
-    active &&
-    tokens.find((t) => {
-      const position = viewerKnownTokenPosition(t);
-      return position !== null && hexEquals(position, active);
-    });
-  const unitLabel =
-    unit && (isTokenVisibleToViewer(unit) ? unit.name : 'Unknown contact');
+  const units = active ? unitsKnownAt(tokens, active) : [];
+  const nameOf = (unit: IUnitToken) =>
+    isTokenVisibleToViewer(unit) ? unit.name : 'Unknown contact';
+  const chosen = units.findIndex(({ unitId }) => unitId === picked);
+  const unit = units[(chosen + 1) % units.length];
+  const unitLabel = [
+    units.length > 1 ? `${units.length} units: ` : '',
+    units.map(nameOf).join(', '),
+    units.length > 1 && chosen >= 0
+      ? `. ${nameOf(units[chosen]!)} selected`
+      : '',
+  ].join('');
   const reset = () => {
     if (hex) {
       setHex(null);
+      setPicked(null);
       handleHexHover(null);
     }
   };
@@ -126,6 +134,7 @@ export function useTabletopCursor(
         hexNeighbors(from)[(direction - projection.rotationStep + 6) % 6];
       const dest = projection.contains(next) ? next : from;
       setHex(dest);
+      setPicked(null);
       handleHexHover(dest);
       // Only scroll when the cursor leaves the visible padded frame.
       const { pan, zoom, viewportSize, viewBox } = interaction;
@@ -148,8 +157,10 @@ export function useTabletopCursor(
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat) return;
-      if (unit && selectUnit) handleTokenClick(unit.unitId);
-      else handleHexClick(active);
+      if (unit && selectUnit) {
+        setPicked(unit.unitId);
+        handleTokenClick(unit.unitId);
+      } else handleHexClick(active);
     } else if (active && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

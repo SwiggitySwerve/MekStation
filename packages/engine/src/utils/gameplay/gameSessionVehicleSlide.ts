@@ -30,7 +30,11 @@ import {
   obstaclesFor,
 } from './gameSessionSlideUnits';
 import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
-import { gridWithUnitOccupants } from './movement/occupancy';
+import {
+  gridForForcedMovement,
+  unitsAfterDisplacements,
+  unitsThatMustLeave,
+} from './movement/occupancy';
 import {
   type ISlideInput,
   type ISlidePlan,
@@ -219,6 +223,9 @@ export function slideUnit(
   const { walked, distance, start } = input;
   const { unitId, grid, d6Roller } = battle;
   const unit = session.currentState.units[unitId]!;
+  const forced = gridForForcedMovement(grid, session.currentState.units);
+  const mustLeave = (hex: IHexCoordinate) =>
+    unitsThatMustLeave(forced, unitId, hex);
   const planned = planSlide({
     grid,
     mode: input.mode,
@@ -230,11 +237,15 @@ export function slideUnit(
     direction: input.direction,
     distance,
     obstacles: obstaclesFor(session, unitId),
+    mustLeave,
     avoidTarget: (id) => avoidTarget(session, id),
     chargeTarget: (id) => chargeTarget(session, battle, id, start),
     d6Roller,
   });
-  const { plan, shoves } = withShoves(session, battle, planned, start);
+  const { plan, shoves } = withShoves(session, battle, planned, {
+    start,
+    mustLeave,
+  });
   const path = [...walked.path, ...plan.entered];
   const ended: IMovementInterruptedPayload = {
     unitId,
@@ -274,28 +285,31 @@ export function slideUnit(
 }
 
 /**
- * Where each unit left in the final hex is pushed. When one of them has
- * nowhere to go, the slide stops in the last free hex before it, with none of
+ * Where each unit without room in the final hex is pushed. When one of them has
+ * nowhere to go, the slide stops in the last hex with room, with none of
  * what the last hex would have done.
  */
 function withShoves(
   session: IGameSession,
   { unitId, grid }: ISlideBattle,
   plan: ISlidePlan,
-  start: IHexCoordinate,
+  options: {
+    readonly start: IHexCoordinate;
+    readonly mustLeave: ISlideInput['mustLeave'];
+  },
 ): {
   readonly plan: ISlidePlan;
   readonly shoves: ReadonlyMap<string, readonly IPhysicalDisplacement[]>;
 } {
   const shoves = new Map<string, readonly IPhysicalDisplacement[]>();
-  let units = {
+  let units: IGameSession['currentState']['units'] = {
     ...session.currentState.units,
     [unitId]: { ...session.currentState.units[unitId]!, position: plan.end },
   };
   for (const consequence of plan.consequences) {
     if (consequence.type !== 'displace') continue;
     const { unitId: other, hex, direction } = consequence;
-    const occupied = gridWithUnitOccupants(grid, units);
+    const occupied = gridForForcedMovement(grid, units);
     const to = computeValidDisplacement(occupied, other, hex, direction);
     const chain =
       to &&
@@ -307,22 +321,18 @@ function withShoves(
         reason: 'charge',
       });
     if (!chain) {
-      const taken = obstaclesFor(session, unitId).filter(
-        ({ altitude, kind }) => kind !== 'infantry' && !altitude,
-      );
       const entered = plan.entered.slice(0, -1);
-      while (
-        taken.some(({ position }) => {
-          const last = entered[entered.length - 1];
-          return last && last.q === position.q && last.r === position.r;
-        })
+      for (
+        let last = entered[entered.length - 1];
+        last && options.mustLeave(last).length > 0;
+        last = entered[entered.length - 1]
       ) {
         entered.pop();
       }
       return {
         plan: {
           entered,
-          end: entered[entered.length - 1] ?? start,
+          end: entered[entered.length - 1] ?? options.start,
           consequences: plan.consequences.filter(
             (entry) => entry.type === 'avoided',
           ),
@@ -331,12 +341,7 @@ function withShoves(
       };
     }
     shoves.set(other, chain);
-    for (const moved of chain) {
-      units = {
-        ...units,
-        [moved.unitId]: { ...units[moved.unitId]!, position: moved.to },
-      };
-    }
+    units = unitsAfterDisplacements(units, chain);
   }
   return { plan, shoves };
 }

@@ -13,7 +13,7 @@ import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
-import { isVehicleReference } from '@/types/unit/UnitIndex';
+import { isBattleMechReference } from '@/types/unit/UnitIndex';
 
 export function readinessStatusVariant(
   status: IMissionReadinessUnitProjection['status'],
@@ -190,7 +190,8 @@ export function MissionReadinessPanel({
                       unitId={unit.unitId}
                       reasons={unitProjection.reasons}
                     />
-                    {buildCustomizeHref && !isVehicleReference(unit.unitRef) ? (
+                    {buildCustomizeHref &&
+                    isBattleMechReference(unit.unitRef) ? (
                       <a
                         href={buildCustomizeHref(unit.unitId)}
                         className={`${buttonClasses('secondary')} mt-2`}

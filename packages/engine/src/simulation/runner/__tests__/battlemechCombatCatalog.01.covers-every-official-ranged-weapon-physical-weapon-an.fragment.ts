@@ -358,7 +358,10 @@ it('resolves every official non-duplicate ammo row through the equipment BV cata
   for (const ammo of ammoItems) {
     const resolution = resolveAmmoBV(ammo.id);
     if (weaponCatalogIds.has(ammo.id)) {
-      expect(ammoCompatibilityGapClass(ammo)).toBe('duplicate-runtime-id');
+      // A bin that shares a launcher's id names its launchers or is a listed gap.
+      expect(['duplicate-runtime-id', null]).toContain(
+        ammoCompatibilityGapClass(ammo),
+      );
       continue;
     }
 

@@ -102,21 +102,20 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
   expect(
     countBy(nonstandardEmptyCompatibleAmmo.map((ammo) => ammo.rulesLevel)),
   ).toEqual({
-    EXPERIMENTAL: 39 + addedAmmoIds('experimental-empty-compatible-row').length,
-    UNOFFICIAL: 90 + addedAmmoIds('unofficial-empty-compatible-row').length, // was 101: the three half-ton MG records now declare compatible weapons (owner ruling 2026-11-02 q1); was 98: ammo-mg-full feeds both machine guns (AmmoType.java:17147-17155)
+    EXPERIMENTAL: 38 + addedAmmoIds('experimental-empty-compatible-row').length,
+    UNOFFICIAL: 79 + addedAmmoIds('unofficial-empty-compatible-row').length, // was 90: 11 bins took their Java twins' launchers; was 101: the three half-ton MG records now declare compatible weapons (owner ruling 2026-11-02 q1); was 98: ammo-mg-full feeds both machine guns (AmmoType.java:17147-17155)
   });
   expect(countBy(gapClasses)).toEqual(
     withAddedAmmoCounts({
       'battlemech-ammo-missing-compatible-weapon-refs': 7,
-      'duplicate-runtime-id': 12,
-      'experimental-empty-compatible-row': 39,
-      'non-battlemech-aerospace-capital-ammo': 8,
+      'duplicate-runtime-id': 8,
+      'experimental-empty-compatible-row': 38,
       'non-battlemech-battle-armor': 17,
-      'non-battlemech-protomech': 38,
+      'non-battlemech-protomech': 30,
       'unsupported-aquatic-torpedo-ammo': 11,
       'unsupported-artillery-ammo': 9,
       'unsupported-rotary-ac-10-20-ammo': 2,
-      'unofficial-empty-compatible-row': 90,
+      'unofficial-empty-compatible-row': 79,
     }),
   );
   const officialRotaryACWeaponIds = ids(familyItems(/\bRotary AC\b/i));

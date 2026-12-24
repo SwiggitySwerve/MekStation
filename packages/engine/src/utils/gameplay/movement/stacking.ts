@@ -12,7 +12,6 @@
  */
 
 import type {
-  IGameState,
   IMovementCapability,
   IMovementStackingDecision,
   IUnitGameState,
@@ -316,11 +315,15 @@ function resolveUnit(
   };
 }
 
-function hasStackingViolation(
+/**
+ * The unit that makes the hex one too many for `mover`, as
+ * `Compute.stackingViolation` returns it. Of two friends already there it
+ * names the last, where MegaMek rolls a die for one of them.
+ */
+function violatorAmong(
   mover: IResolvedUnit,
   others: readonly IResolvedUnit[],
-  rules?: Pick<IGameState, 'sequencedTurns'>,
-): boolean {
+): string | undefined {
   let totalUnits = 1;
   let friendlyOthers = 0;
 
@@ -335,13 +338,6 @@ function hasStackingViolation(
     ) {
       continue;
     }
-    // Sequenced matches deliberately disallow the mixed-unit stops permitted
-    // by Compute.java:686-727 (48fcb2f64). Overflight and transit are separate.
-    // Infantry may still stop with an enemy, or no squad could reach the legs
-    // it attacks (Compute.java:6126-6218); the limits below then apply.
-    const infantryMeetsEnemy =
-      mover.isInfantry && other.unit.side !== mover.unit.side;
-    if (rules?.sequencedTurns && !infantryMeetsEnemy) return true;
     if (mover.isStackingMek && other.isStackingMek) {
       const grappledExempt =
         mover.isMek &&
@@ -350,35 +346,26 @@ function hasStackingViolation(
         !other.isLamFighter &&
         other.unit.grappledUnitId === mover.unit.id &&
         !isChainWhipGrappled(other.unit);
-      if (!grappledExempt) return true;
+      if (!grappledExempt) return other.unit.id;
     }
-    if (mover.isLargeSupport && !other.isInfantry) return true;
-    if (other.isLargeSupport && !mover.isInfantry) return true;
+    if (mover.isLargeSupport && !other.isInfantry) return other.unit.id;
+    if (other.isLargeSupport && !mover.isInfantry) return other.unit.id;
     totalUnits += 1;
-    if (totalUnits > MAX_TOTAL_UNITS_PER_HEX) return true;
+    if (totalUnits > MAX_TOTAL_UNITS_PER_HEX) return other.unit.id;
     if (other.unit.side === mover.unit.side) {
       friendlyOthers += 1;
-      if (friendlyOthers >= MAX_FRIENDLY_UNITS_PER_HEX) return true;
+      if (friendlyOthers >= MAX_FRIENDLY_UNITS_PER_HEX) return other.unit.id;
     }
   }
-  return false;
+  return undefined;
 }
 
-/**
- * Evaluate normal ground-board movement and jump-landing stacking/pass-through
- * legality for `mover` against all `occupants` on one candidate hex (including
- * `mover` when present). `waterDepth` is the depth of water a unit on the
- * bottom of that hex stands in (0 on dry ground, ice and bridges).
- */
-export function movementStackingDecision(
+/** The occupants that count for `mover`, itself and its rider apart. */
+function countedOthers(
   mover: IMovementStackingUnit,
   occupants: readonly IMovementStackingUnit[],
-  rules?: Pick<IGameState, 'sequencedTurns'>,
-  waterDepth = 0,
-): IMovementStackingDecision {
-  if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
-
-  const moverResolved = resolveUnit(mover, waterDepth);
+  waterDepth: number,
+): readonly IResolvedUnit[] {
   // A swarming squad travels with its host, so it blocks no hex for it.
   const seenIds = new Set<string>([mover.unit.id]);
   const rider = mover.unit.swarmedByUnitId;
@@ -392,9 +379,44 @@ export function movementStackingDecision(
     if (!isSameBoard(mover.unit, candidate.unit)) continue;
     others.push(resolveUnit(candidate, waterDepth));
   }
+  return others;
+}
+
+/**
+ * The unit that must leave when `mover` ends in a hex with `occupants`, or
+ * undefined when they may all stand there. Whoever pushes, falls or slides
+ * into a hex asks this (TWGameManager.java:4674, 9513, 9785, 17061).
+ */
+export function stackingViolator(
+  mover: IMovementStackingUnit,
+  occupants: readonly IMovementStackingUnit[],
+  waterDepth = 0,
+): string | undefined {
+  if (isAirborneAeroOrSpace(mover.unit)) return undefined;
+  return violatorAmong(
+    resolveUnit(mover, waterDepth),
+    countedOthers(mover, occupants, waterDepth),
+  );
+}
+
+/**
+ * Evaluate normal ground-board movement and jump-landing stacking/pass-through
+ * legality for `mover` against all `occupants` on one candidate hex (including
+ * `mover` when present). `waterDepth` is the depth of water a unit on the
+ * bottom of that hex stands in (0 on dry ground, ice and bridges).
+ */
+export function movementStackingDecision(
+  mover: IMovementStackingUnit,
+  occupants: readonly IMovementStackingUnit[],
+  waterDepth = 0,
+): IMovementStackingDecision {
+  if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
+
+  const moverResolved = resolveUnit(mover, waterDepth);
+  const others = countedOthers(mover, occupants, waterDepth);
   if (others.length === 0) return ALL_ALLOWED;
 
-  const stackingViolation = hasStackingViolation(moverResolved, others, rules);
+  const stackingViolation = violatorAmong(moverResolved, others) !== undefined;
   let blockedByEnemyMekEntry = false;
   let blockedByEnemyExit = false;
   let blockedByLargeSupportExit = false;

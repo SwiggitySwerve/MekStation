@@ -25,6 +25,7 @@ import {
   MAIN_DB,
   MATCHES_DB,
   STAGED_BROWSER_DATA,
+  STAGED_FILES,
   STAGED_SETTINGS,
   stageImport,
 } from '../services/local/dataImport';
@@ -33,11 +34,17 @@ import {
   IImportJournal,
   planSwap,
   readJournal,
+  SOLO_SIGN_INS,
   STAGING_DIR,
   swapBack,
   swapIn,
   writeJournal,
 } from '../services/local/dataSwap';
+import {
+  countOwnableCampaigns,
+  ISoloCookie,
+  soloCookies,
+} from '../services/local/soloOwnership';
 import { DEFAULT_DESKTOP_SETTINGS } from '../types/BaseTypes';
 
 const BACKUPS_DIR = 'import-backups';
@@ -55,11 +62,14 @@ export interface IDataImportContext {
   readonly appVersion: string;
   /** Null while the server that owns the databases is not running. */
   readonly databases: () => Promise<IExportDatabases | null>;
+  /** Where the app's pages come from; its cookies belong there. */
+  readonly appOrigin: string;
   readonly getMainWindow: () => BrowserWindow | null;
   readonly getSettings: () => IDesktopSettings | null;
   readonly applySettings: (
     settings: Partial<IDesktopSettings>,
   ) => Promise<void>;
+  readonly setCookies: (cookies: readonly ISoloCookie[]) => Promise<void>;
   /** Why the server cannot open databases of these versions, or null. */
   readonly versionRefusal: (
     versions: IDatabaseVersions,
@@ -102,7 +112,7 @@ export class DataImport {
       this.inspected = false;
       const { userDataPath } = this.context;
       const window = this.context.getMainWindow();
-      await this.replaceableDatabases();
+      const { main } = await this.replaceableDatabases();
       if (!window) throw new Error(STARTING);
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
         title: 'Import Data',
@@ -122,6 +132,7 @@ export class DataImport {
         browserData: staged.browserData,
         incoming: staged.counts,
         current: await countStored(userDataPath),
+        soloCampaigns: await this.ownableCampaigns(main),
       } as const;
     });
   }
@@ -182,8 +193,9 @@ export class DataImport {
     const journal = await readJournal(userDataPath);
     const failure = typeof error === 'string' ? error : null;
     if (journal?.state === 'page-data') {
-      if (failure !== null) {
-        await undoImport(userDataPath, failure);
+      const problem = failure ?? (await this.signInToSoloCampaigns());
+      if (problem !== null) {
+        await undoImport(userDataPath, problem);
         this.restart();
         return;
       }
@@ -210,6 +222,39 @@ export class DataImport {
 
   private get staging(): string {
     return path.join(this.context.userDataPath, STAGING_DIR);
+  }
+
+  /** Solo campaigns in the checked file that this computer will own. */
+  private async ownableCampaigns(current: string): Promise<number> {
+    const staged = path.join(this.staging, STAGED_FILES, MAIN_DB);
+    const exists = (file: string) =>
+      fs.access(file).then(
+        () => true,
+        () => false,
+      );
+    if (!(await exists(staged))) return 0;
+    return countOwnableCampaigns(
+      staged,
+      (await exists(current)) ? current : null,
+    );
+  }
+
+  /**
+   * Hands this app the sign-ins of the solo campaigns the import took, or
+   * says why it could not. They stay in the staging folder until it is
+   * cleared, so a crash before that repeats this step.
+   */
+  private async signInToSoloCampaigns(): Promise<string | null> {
+    try {
+      const cookies = await soloCookies(
+        path.join(this.staging, SOLO_SIGN_INS),
+        this.context.appOrigin,
+      );
+      if (cookies.length > 0) await this.context.setCookies(cookies);
+      return null;
+    } catch (error) {
+      return `This computer could not sign in to the solo campaigns: ${String(error)}`;
+    }
   }
 
   private async applyStagedSettings(): Promise<void> {

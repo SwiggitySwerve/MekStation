@@ -412,7 +412,7 @@
     },
     "srm-2-i-os": {
       "INNER_SPHERE": "issrm2ios-registry",
-      "CLAN": "clsrm2-ios-registry"
+      "CLAN": "srm2-ios"
     },
     "srm-2-os": {
       "INNER_SPHERE": "issrm2os-registry",
@@ -424,19 +424,19 @@
     },
     "streak-srm-2-i-os": {
       "INNER_SPHERE": "isstreaksrm2ios-registry",
-      "CLAN": "clstreaksrm2-ios-registry"
+      "CLAN": "streaksrm2-ios"
     },
     "streak-srm-2-os": {
       "INNER_SPHERE": "isstreaksrm2os-registry",
-      "CLAN": "clstreaksrm2-os-registry"
+      "CLAN": "streaksrm2-os"
     },
     "Streak SRM 2 (OS)": {
       "INNER_SPHERE": "isstreaksrm2os-registry",
-      "CLAN": "clstreaksrm2-os-registry"
+      "CLAN": "streaksrm2-os"
     },
     "srm-4-i-os": {
       "INNER_SPHERE": "issrm4ios-registry",
-      "CLAN": "clsrm4-ios-registry"
+      "CLAN": "srm4-ios"
     },
     "srm-4-os": {
       "INNER_SPHERE": "issrm4os-registry",
@@ -448,19 +448,19 @@
     },
     "streak-srm-4-i-os": {
       "INNER_SPHERE": "isstreaksrm4ios-registry",
-      "CLAN": "clstreaksrm4-ios-registry"
+      "CLAN": "streaksrm4-ios"
     },
     "streak-srm-4-os": {
       "INNER_SPHERE": "isstreaksrm4os-registry",
-      "CLAN": "clstreaksrm4-os-registry"
+      "CLAN": "streaksrm4-os"
     },
     "Streak SRM 4 (OS)": {
       "INNER_SPHERE": "isstreaksrm4os-registry",
-      "CLAN": "clstreaksrm4-os-registry"
+      "CLAN": "streaksrm4-os"
     },
     "srm-6-i-os": {
       "INNER_SPHERE": "issrm6ios-registry",
-      "CLAN": "clsrm6-ios-registry"
+      "CLAN": "srm6-ios"
     },
     "srm-6-os": {
       "INNER_SPHERE": "issrm6os-registry",
@@ -472,23 +472,23 @@
     },
     "streak-srm-6-i-os": {
       "INNER_SPHERE": "isstreaksrm6ios-registry",
-      "CLAN": "clstreaksrm6-ios-registry"
+      "CLAN": "streaksrm6-ios"
     },
     "streak-srm-6-os": {
       "INNER_SPHERE": "isstreaksrm6os-registry",
-      "CLAN": "clstreaksrm6-os-registry"
+      "CLAN": "streaksrm6-os"
     },
     "Streak SRM 6 (OS)": {
       "INNER_SPHERE": "isstreaksrm6os-registry",
-      "CLAN": "clstreaksrm6-os-registry"
+      "CLAN": "streaksrm6-os"
     },
     "narc-i-os": {
       "INNER_SPHERE": "isnarcbeacon-i-os-registry",
-      "CLAN": "clnarcbeacon-i-os-registry"
+      "CLAN": "narcbeacon-i-os"
     },
     "narc-os": {
       "INNER_SPHERE": "isnarcbeacon-os-registry",
-      "CLAN": "clnarcbeacon-os-registry"
+      "CLAN": "narcbeacon-os"
     },
     "issrm4-os": {
       "INNER_SPHERE": "issrm4os-registry",
@@ -673,6 +673,79 @@
     "islongtom": {
       "INNER_SPHERE": "islongtom-registry",
       "CLAN": "islongtom-registry"
+    }
+  },
+  "retiredIds": {
+    "weapons": {
+      "islongtomcannon-registry": "long-tom",
+      "nail-rivet-gun-registry": "nail-rivet-gun",
+      "clnarcbeacon-i-os-registry": "narcbeacon-i-os",
+      "clnarcbeacon-os-registry": "narcbeacon-os",
+      "naval-gauss-heavy-registry": "naval-gauss-heavy",
+      "naval-gauss-light-registry": "naval-gauss-light",
+      "naval-gauss-medium-registry": "naval-gauss-medium",
+      "primitive-prototype-lrm-10-registry": "primitive-prototype-lrm-10",
+      "primitive-prototype-lrm-15-registry": "primitive-prototype-lrm-15",
+      "primitive-prototype-lrm-20-registry": "primitive-prototype-lrm-20",
+      "primitive-prototype-lrm-5-registry": "primitive-prototype-lrm-5",
+      "primitive-prototype-srm-2-registry": "primitive-prototype-srm-2",
+      "primitive-prototype-srm-4-registry": "primitive-prototype-srm-4",
+      "primitive-prototype-srm-6-registry": "primitive-prototype-srm-6",
+      "isgaussrifleprototype-registry": "gaussrifleprototype",
+      "isnarcbeaconprototype-registry": "narcbeaconprototype",
+      "clstreaksrm4prototype-registry": "streaksrm4prototype",
+      "clstreaksrm6prototype-registry": "streaksrm6prototype",
+      "isbarl1-registry": "rl1",
+      "isbarl2-registry": "rl2",
+      "isbarl4-registry": "rl4",
+      "isbarl5-registry": "rl-5",
+      "clsrm2-ios-registry": "srm2-ios",
+      "clsrm4-ios-registry": "srm4-ios",
+      "clsrm6-ios-registry": "srm6-ios",
+      "clstreaksrm2-ios-registry": "streaksrm2-ios",
+      "clstreaksrm2-os-registry": "streaksrm2-os",
+      "clstreaksrm4-ios-registry": "streaksrm4-ios",
+      "clstreaksrm4-os-registry": "streaksrm4-os",
+      "clstreaksrm6-ios-registry": "streaksrm6-ios",
+      "clstreaksrm6-os-registry": "streaksrm6-os",
+      "clbalrm5-os-registry": "balrm5-os",
+      "clbasrm2-os-registry": "basrm2-os",
+      "clbasrm3-os-registry": "basrm3-os"
+    },
+    "ammunition": {
+      "clapgaussrifle-ammo-registry": "apgaussrifle",
+      "ammo-barracuda-t-registry": "ammo-barracuda-t",
+      "ammo-barracuda-registry": "ammo-barracuda",
+      "ammo-heavy-n-gauss-registry": "ammo-heavy-n-gauss",
+      "clan-lb-2-x-ac-ammo-registry": "clan-lb-2-x-ac",
+      "clan-ammo-protomech-lrm-12-registry": "clan-ammo-protomech-lrm-12",
+      "clan-ammo-protomech-lrm-2-registry": "clan-ammo-protomech-lrm-2",
+      "clan-ammo-protomech-lrm-3-registry": "clan-ammo-protomech-lrm-3",
+      "clan-ammo-protomech-lrm-4-registry": "clan-ammo-protomech-lrm-4",
+      "clan-ammo-protomech-lrm-6-registry": "clan-ammo-protomech-lrm-6",
+      "clan-light-machine-gun-ammo-proto-registry": "clan-light-machine-gun-ammo-proto",
+      "ammo-light-n-gauss-registry": "ammo-light-n-gauss",
+      "clan-machine-gun-ammo-proto-registry": "clan-machine-gun-ammo-proto",
+      "ammo-medium-n-gauss-registry": "ammo-medium-n-gauss",
+      "ammo-nac-10-registry": "ammo-nac-10",
+      "ammo-nac-20-registry": "ammo-nac-20",
+      "ammo-nac-25-registry": "ammo-nac-25",
+      "ammo-nac-30-registry": "ammo-nac-30",
+      "ammo-nac-35-registry": "ammo-nac-35",
+      "ammo-nac-40-registry": "ammo-nac-40",
+      "clplasmacannonammo-registry": "clan-plasma-cannon-ammo",
+      "clan-protomech-ac-2-ammo-registry": "clan-protomech-ac-2",
+      "clan-ammo-srm-1-registry": "clan-ammo-srm-1",
+      "clan-ammo-srm-3-registry": "clan-ammo-srm-3",
+      "clan-ammo-srm-5-registry": "clan-ammo-srm-5",
+      "clan-ammo-iatm-3-registry": "clan-ammo-iatm-3",
+      "clan-streak-lrm-5-ammo-registry": "clan-streak-lrm-5",
+      "clan-streak-srm-1-ammo-registry": "clan-streak-srm-1",
+      "clan-streak-srm-2-ammo-registry": "clan-streak-srm-2",
+      "clan-streak-srm-3-ammo-registry": "clan-streak-srm-3",
+      "clan-streak-srm-4-ammo-registry": "clan-streak-srm-4",
+      "clan-streak-srm-5-ammo-registry": "clan-streak-srm-5",
+      "clan-streak-srm-6-ammo-registry": "clan-streak-srm-6"
     }
   }
 }

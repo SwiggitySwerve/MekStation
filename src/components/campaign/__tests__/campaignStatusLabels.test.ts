@@ -8,6 +8,8 @@ import {
   repairKindDisplayLabel,
   repairKindShortLabel,
   repairStatusDisplayLabel,
+  repairWorkLabel,
+  unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -55,6 +57,22 @@ describe('campaignStatusLabels', () => {
     const unknown = 'coolant' as RepairTicketKind;
     expect(repairKindDisplayLabel(unknown)).toBe('coolant');
     expect(repairKindShortLabel(unknown)).toBe('Coolant');
+  });
+
+  it('calls lost troopers replacements, and names the troopers', () => {
+    expect(repairWorkLabel({ kind: 'structure', location: 'platoon' })).toBe(
+      'Replacements',
+    );
+    expect(repairWorkLabel({ kind: 'armor', location: 'trooper_2' })).toBe(
+      'Armor',
+    );
+    expect(repairWorkLabel({ kind: 'structure', location: 'LA' })).toBe(
+      'Structure',
+    );
+    expect(['platoon', 'trooper_2'].map(unitLocationDisplayLabel)).toEqual([
+      'Troopers',
+      'Trooper 2',
+    ]);
   });
 
   it('labels every repair ticket status and falls back to the raw value', () => {
