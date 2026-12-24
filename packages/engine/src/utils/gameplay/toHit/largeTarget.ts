@@ -1,23 +1,9 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
-
-// The heaviest tonnage below the large support class, by how the vehicle moves
-// (EntityWeightClass.java:87-108).
-const LARGE_SUPPORT_ABOVE: Readonly<Record<GroundMotionType, number>> = {
-  [GroundMotionType.TRACKED]: 100,
-  [GroundMotionType.WHEELED]: 80,
-  [GroundMotionType.HOVER]: 50,
-  [GroundMotionType.VTOL]: 30,
-  [GroundMotionType.WIGE]: 80,
-  [GroundMotionType.NAVAL]: 300,
-  [GroundMotionType.HYDROFOIL]: 300,
-  [GroundMotionType.SUBMARINE]: 300,
-  [GroundMotionType.RAIL]: 300,
-  [GroundMotionType.MAGLEV]: 300,
-};
 
 /**
  * Whether the unit's weight class is superheavy or large support: a 'Mech or
@@ -32,11 +18,14 @@ export function isLargeTarget(
   const { combatState, tonnage, unitType } = unit;
   if (tonnage === undefined) return false;
   if (combatState?.kind === 'vehicle') {
+    const weightClass = getVehicleWeightClass(
+      tonnage,
+      unitType ?? UnitType.VEHICLE,
+      combatState.state.motionType,
+    );
     return (
-      tonnage >
-      (unitType === UnitType.SUPPORT_VEHICLE
-        ? LARGE_SUPPORT_ABOVE[combatState.state.motionType]
-        : 100)
+      weightClass === WeightClass.SUPERHEAVY ||
+      weightClass === WeightClass.LARGE_SUPPORT
     );
   }
   if (combatState?.kind === 'proto') return tonnage > 9;
