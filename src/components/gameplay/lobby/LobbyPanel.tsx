@@ -10,6 +10,7 @@ import type {
 import type { IPilot } from '@/types/pilot';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Button, Input, Notice, Select } from '@/components/ui';
 import { isModeLaunchDisabled } from '@/lib/multiplayer/modeAvailability';
 import {
   canLaunchLobby,
@@ -111,23 +112,11 @@ export function GameplayLobbyPanel({
         </button>
       </header>
 
-      {closed && (
-        <div
-          role="status"
-          className="mb-4 rounded-md border border-amber-800 bg-amber-950 px-4 py-3 text-sm text-amber-100"
-        >
-          This lobby is closed
-        </div>
-      )}
+      <Notice tone="warning" className="mb-4">
+        {closed && 'This lobby is closed'}
+      </Notice>
 
-      {error && (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-rose-800 bg-rose-950 px-4 py-3 text-sm text-rose-100"
-        >
-          {error}
-        </div>
-      )}
+      <Notice className="mb-4">{error}</Notice>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px_1fr]">
         <LoadoutCard
@@ -145,65 +134,61 @@ export function GameplayLobbyPanel({
         <section className="border-border-theme-subtle bg-surface-deep rounded-lg border p-4">
           <h2 className="text-text-theme-primary text-lg font-semibold">Map</h2>
           <div className="mt-4 space-y-3">
-            <label className="block text-sm">
-              <span className="text-text-theme-secondary">Radius</span>
-              <input
-                aria-label="Map radius"
-                type="number"
-                min={4}
-                max={30}
-                value={lobbyState.mapConfig.radius}
-                disabled={mapLocked}
-                onChange={(event) =>
-                  onMapConfigChange({
-                    ...lobbyState.mapConfig,
-                    radius: Number(event.target.value),
-                  })
-                }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="text-text-theme-secondary">Terrain</span>
-              <select
-                aria-label="Terrain preset"
-                value={lobbyState.mapConfig.terrainPreset}
-                disabled={mapLocked}
-                onChange={(event) =>
-                  onMapConfigChange({
-                    ...lobbyState.mapConfig,
-                    terrainPreset: event.target.value,
-                  })
-                }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-              >
-                <option value="clear">Clear</option>
-                <option value="rolling">Rolling Hills</option>
-                <option value="woods">Light Woods</option>
-                <option value="urban">Urban</option>
-              </select>
-            </label>
-            <label className="block text-sm">
-              <span className="text-text-theme-secondary">Turn limit</span>
-              <input
-                aria-label="Turn limit"
-                type="number"
-                min={0}
-                max={200}
-                value={lobbyState.mapConfig.turnLimit}
-                disabled={mapLocked}
-                onChange={(event) =>
-                  onMapConfigChange({
-                    ...lobbyState.mapConfig,
-                    turnLimit: Number(event.target.value),
-                  })
-                }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="text-text-theme-secondary">Host plays as</span>
-              <select
+            <Input
+              variant="compact"
+              label="Radius"
+              aria-label="Map radius"
+              type="number"
+              min={4}
+              max={30}
+              value={lobbyState.mapConfig.radius}
+              disabled={mapLocked}
+              onChange={(event) =>
+                onMapConfigChange({
+                  ...lobbyState.mapConfig,
+                  radius: Number(event.target.value),
+                })
+              }
+            />
+            <Select
+              variant="compact"
+              label="Terrain"
+              aria-label="Terrain preset"
+              value={lobbyState.mapConfig.terrainPreset}
+              disabled={mapLocked}
+              onChange={(event) =>
+                onMapConfigChange({
+                  ...lobbyState.mapConfig,
+                  terrainPreset: event.target.value,
+                })
+              }
+              options={[
+                { value: 'clear', label: 'Clear' },
+                { value: 'rolling', label: 'Rolling Hills' },
+                { value: 'woods', label: 'Light Woods' },
+                { value: 'urban', label: 'Urban' },
+              ]}
+            />
+            <Input
+              variant="compact"
+              label="Turn limit"
+              aria-label="Turn limit"
+              type="number"
+              min={0}
+              max={200}
+              value={lobbyState.mapConfig.turnLimit}
+              disabled={mapLocked}
+              onChange={(event) =>
+                onMapConfigChange({
+                  ...lobbyState.mapConfig,
+                  turnLimit: Number(event.target.value),
+                })
+              }
+            />
+            <div>
+              <Select
+                variant="compact"
+                label="Host plays as"
                 aria-label="Host side"
                 value={hostSide}
                 disabled={mapLocked || !onHostSideChange}
@@ -212,16 +197,16 @@ export function GameplayLobbyPanel({
                     event.target.value === 'opponent' ? 'opponent' : 'player',
                   )
                 }
-                className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-              >
-                <option value="player">Player (blue)</option>
-                <option value="opponent">Opponent (red)</option>
-              </select>
+                options={[
+                  { value: 'player', label: 'Player (blue)' },
+                  { value: 'opponent', label: 'Opponent (red)' },
+                ]}
+              />
               <p className="text-text-theme-muted mt-1 text-xs">
                 Guest will play as{' '}
                 {hostSide === 'player' ? 'Opponent (red)' : 'Player (blue)'}.
               </p>
-            </label>
+            </div>
           </div>
 
           <div className="border-border-theme-subtle bg-surface-deep mt-5 rounded-md border p-3">
@@ -242,28 +227,30 @@ export function GameplayLobbyPanel({
           <ModeAvailabilityNotice mode="p2p" sentenceId={reasonId} />
 
           {localSide && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              fullWidth
+              className="mt-4"
               disabled={readyBlockReason !== null || closed}
               onClick={() => onReadyChange(!localReady)}
-              className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised mt-4 w-full rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed"
             >
               {localReady ? 'Not Ready' : 'Ready'}
-            </button>
+            </Button>
           )}
 
           {isHost && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              fullWidth
+              className="mt-2"
               disabled={!launchReady || launchDisabled}
               aria-describedby={launchDisabled ? reasonId : undefined}
               onClick={() => {
                 if (!isModeLaunchDisabled('p2p')) onLaunch();
               }}
-              className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary mt-2 w-full rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed"
             >
               Launch Match
-            </button>
+            </Button>
           )}
 
           {!isHost && launchReady && !launchDisabled && (

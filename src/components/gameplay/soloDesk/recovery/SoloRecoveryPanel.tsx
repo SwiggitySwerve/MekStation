@@ -15,7 +15,7 @@ import {
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
-import { Button } from '@/components/ui';
+import { Button, Notice, Select } from '@/components/ui';
 import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import { panelClass } from '../deployment/SoloDeploymentSections';
@@ -38,9 +38,6 @@ type Outcome =
   | { readonly kind: 'done'; readonly title: string }
   | { readonly kind: 'unconfirmed' };
 
-const selectClass =
-  'bg-surface-raised/50 hover:border-border-theme-strong text-text-theme-primary focus:border-accent min-h-[44px] w-full rounded-lg border border-[var(--field-border,var(--border-default))] px-4 py-2 transition-colors focus:outline-none disabled:opacity-60';
-
 export function SoloRecoveryPanel({
   desk,
   busy,
@@ -48,7 +45,6 @@ export function SoloRecoveryPanel({
 }: ISoloRecoveryPanelProps): ReactElement | null {
   const headingId = useId();
   const hintId = useId();
-  const selectId = useId();
   const blockedId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -71,11 +67,7 @@ export function SoloRecoveryPanel({
 
   if (desk.operation !== null) return null;
   if (desk.recoveryUnavailable)
-    return (
-      <p className={panelClass} role="status">
-        {desk.recoveryUnavailable}
-      </p>
-    );
+    return <Notice tone="warning">{desk.recoveryUnavailable}</Notice>;
   if (!hasOrders && outcome?.kind !== 'done') return null;
 
   const submit = (event: FormEvent) => {
@@ -126,16 +118,10 @@ export function SoloRecoveryPanel({
       {hasOrders && (
         <form className="space-y-3" onSubmit={submit}>
           <div className="sm:max-w-md">
-            <label
-              htmlFor={selectId}
-              className="text-text-theme-secondary mb-1 block text-sm"
-            >
-              Recovery order
-            </label>
-            <select
+            <Select
               ref={selectRef}
-              id={selectId}
-              className={selectClass}
+              label="Recovery order"
+              placeholder="Choose an order…"
               value={selected?.id ?? ''}
               disabled={busy || sending}
               onChange={(event) => {
@@ -144,7 +130,6 @@ export function SoloRecoveryPanel({
               }}
               data-testid="recovery-choice"
             >
-              <option value="">Choose an order…</option>
               {groupRecoveryQuotes(quotes).map((group) => (
                 <optgroup key={group.label} label={group.label}>
                   {group.quotes.map((quote) => (
@@ -154,7 +139,7 @@ export function SoloRecoveryPanel({
                   ))}
                 </optgroup>
               ))}
-            </select>
+            </Select>
           </div>
           {selected && (
             <>

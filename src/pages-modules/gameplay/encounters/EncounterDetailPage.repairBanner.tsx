@@ -20,7 +20,7 @@
 
 import { useCallback, useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 
 export interface EncounterRepairBannerProps {
@@ -78,21 +78,19 @@ export function EncounterRepairBanner({
   }
 
   return (
-    <div
-      className="mb-6 rounded-lg border border-yellow-600/40 bg-yellow-900/20 p-4"
+    <Notice
+      tone="warning"
+      title="Broken force reference"
+      className="mb-6"
       data-testid="encounter-repair-banner"
-      role="alert"
     >
-      <h3 className="mb-2 text-sm font-semibold text-yellow-300">
-        Broken force reference
-      </h3>
       <div className="flex flex-col gap-3">
         {missingPlayerForceId && (
           <div
             className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
             data-testid="repair-banner-player"
           >
-            <p className="text-sm text-yellow-200">
+            <p className="text-sm">
               This encounter has a broken force reference. The force{' '}
               <code className="rounded bg-yellow-900/40 px-1 py-0.5 text-xs">
                 {missingPlayerForceId}
@@ -116,7 +114,7 @@ export function EncounterRepairBanner({
             className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
             data-testid="repair-banner-opponent"
           >
-            <p className="text-sm text-yellow-200">
+            <p className="text-sm">
               This encounter has a broken force reference. The force{' '}
               <code className="rounded bg-yellow-900/40 px-1 py-0.5 text-xs">
                 {missingOpponentForceId}
@@ -137,6 +135,6 @@ export function EncounterRepairBanner({
           </div>
         )}
       </div>
-    </div>
+    </Notice>
   );
 }

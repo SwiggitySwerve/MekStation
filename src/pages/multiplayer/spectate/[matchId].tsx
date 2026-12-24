@@ -5,6 +5,7 @@ import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
+import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
@@ -34,26 +35,23 @@ function SpectatorAuthPrompt({
         Watching a match requires a signed identity. Enter your vault password
         to mint a token.
       </p>
-      <input
+      <Input
         type="password"
         value={password}
         onChange={(e) => onPasswordChange(e.target.value)}
-        className="border-border-theme bg-surface-deep text-text-theme-primary mt-3 w-full rounded border px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+        className="mt-3"
         placeholder="Vault password"
       />
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        fullWidth
         onClick={onSubmit}
         disabled={password.length === 0}
-        className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised mt-2 w-full rounded px-3 py-2 text-sm font-medium disabled:cursor-not-allowed"
+        className="mt-2"
       >
         Watch match
-      </button>
-      {authError && (
-        <p className="mt-2 text-xs text-rose-400" role="alert">
-          {authError}
-        </p>
-      )}
+      </Button>
+      <Notice className="mt-2">{authError}</Notice>
     </div>
   );
 }
@@ -67,9 +65,7 @@ function SpectatorRegisterError({
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
       <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Cannot spectate</h1>
-      <p className="mt-2 text-sm text-rose-400" role="alert">
-        {error}
-      </p>
+      <Notice className="mt-2">{error}</Notice>
     </div>
   );
 }
@@ -115,11 +111,7 @@ export default function SpectatePage(): React.ReactElement {
   }, [session.status, markBound]);
 
   if (!matchId) {
-    return (
-      <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-        <p>Loading...</p>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (!tokenState) {
