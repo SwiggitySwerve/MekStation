@@ -78,6 +78,10 @@ function writeServerRuntimeEntries(root: string): void {
     path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
     "export const bootstrapMultiplayerServer = (): string => 'fixture';",
   );
+  writeFile(
+    path.join(root, 'packages/server/src/services/units/storeBattleValues.ts'),
+    "require('fs').writeFileSync(process.argv[2] + '/battle-values.json', '{}');",
+  );
 }
 
 function prepareStandaloneFixture(root: string): void {
@@ -445,6 +449,13 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     // runHydrator's skipped native check prints one line before the summary.
     const summary = result.stdout.slice(result.stdout.indexOf('{'));
     expect(JSON.parse(summary).serverRuntime).toEqual(bundles);
+    expect(
+      fs.readFileSync(
+        path.join(root, '.next/standalone/battle-values.json'),
+        'utf8',
+      ),
+    ).toBe('{}');
+    expect(fs.existsSync(path.join(root, '.next/battle-values'))).toBe(false);
     const probe = spawnSync(
       NODE,
       [
