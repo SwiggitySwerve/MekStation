@@ -91,7 +91,7 @@ export interface INetworkedActionBarProps {
   /** What a teammate's units mean for this player's orders. */
   readonly crew?: Pick<
     ICrewCommand,
-    'waitingFor' | 'concedeRefusal' | 'hidesConcede'
+    'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
   >;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
@@ -186,6 +186,7 @@ export function NetworkedActionBar({
   });
 
   const concedeRefusal = crew?.concedeRefusal;
+  const offline = crew?.offline ?? controlContext.refused;
   const concedeReasonId = useId();
   // A teammate's active unit is theirs to eject, not this player's.
   const ownActorId = crew?.waitingFor
@@ -194,15 +195,17 @@ export function NetworkedActionBar({
   const concede = crew?.hidesConcede ? null : (
     <>
       <ConcedeControl
-        enabled={!paused && !controlContext.refused && !concedeRefusal}
+        enabled={!paused && !offline && !concedeRefusal}
         describedBy={
-          concedeRefusal ? concedeReasonId : controlContext.describedBy
+          concedeRefusal
+            ? concedeReasonId
+            : paused || offline
+              ? controlContext.describedBy
+              : undefined
         }
         authorityKey={session.id + ':' + localSide}
         onConcede={() =>
-          controlContext.onSendIntent(
-            concedeIntent(authorPeerId, { side: localSide }),
-          )
+          onSendIntent(concedeIntent(authorPeerId, { side: localSide }))
         }
       />
       {concedeRefusal && (
