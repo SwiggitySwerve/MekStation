@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import type { SetHouseRules } from '@/types/campaign/SoloCampaign';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { Notice } from '@/components/ui';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
@@ -36,14 +37,11 @@ export function SoloRulesPanel({
   const rules = desk.rules ?? (pending ? PROPOSED_RULES : null);
   if (!rules)
     return (
-      <p
-        role="alert"
-        className="border-border-theme bg-surface-raised rounded-lg border p-4"
-      >
+      <Notice>
         This version cannot read the saved rules for future battles. Existing
         battles and replays still use their original rules. Open the campaign in
         a compatible version to deploy again.
-      </p>
+      </Notice>
     );
   const frozen =
     desk.operation?.kind === 'playing' || desk.operation?.kind === 'ended';

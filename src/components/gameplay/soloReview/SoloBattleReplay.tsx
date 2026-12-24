@@ -9,10 +9,11 @@ import { useId, useMemo, type ReactElement } from 'react';
 
 import type { IGameSession, IGameState } from '@/types/gameplay';
 
-import { Button } from '@/components/ui/Button';
+import { Button, Notice, Select } from '@/components/ui';
 import { useSharedReplayPlayer } from '@/hooks/replay';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 
+import { BattleLogWords } from '../BattleLogWords';
 import { formatEvent } from '../EventLogDisplay.formatters';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { cellClass, panelClass, unitNames } from '../soloUnitDisplay';
@@ -60,10 +61,10 @@ export function SoloBattleReplay({
           }
         />
       ) : (
-        <p role="alert" className="mt-3 text-sm text-red-400">
+        <Notice className="mt-3">
           This replay cannot be rebuilt from the recorded events. Nothing was
           assumed in their place.
-        </p>
+        </Notice>
       )}
     </section>
   );
@@ -134,18 +135,19 @@ function ReplayCursor({
         >
           Jump to turn
         </label>
-        <select
-          id={turnId}
-          value={event?.turn ?? turns[0]}
-          onChange={(change) => replay.jumpToTurn(Number(change.target.value))}
-          className="border-border-theme bg-surface-raised text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] min-w-[8.5rem] rounded-lg border pr-10 pl-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {turns.map((turn) => (
-            <option key={turn} value={turn}>
-              {`Turn ${turn}`}
-            </option>
-          ))}
-        </select>
+        <div className="w-36">
+          <Select
+            id={turnId}
+            value={event?.turn ?? turns[0]}
+            onChange={(change) =>
+              replay.jumpToTurn(Number(change.target.value))
+            }
+            options={turns.map((turn) => ({
+              value: String(turn),
+              label: `Turn ${turn}`,
+            }))}
+          />
+        </div>
       </div>
       <label
         htmlFor={sliderId}
@@ -174,7 +176,9 @@ function ReplayCursor({
           {position}
         </p>
         <p className="text-text-theme-muted text-xs">{context}</p>
-        <p className="text-text-theme-primary mt-1 text-sm">{description}</p>
+        <p className="text-text-theme-primary mt-1 text-sm">
+          <BattleLogWords text={description} />
+        </p>
       </div>
       <ReviewTableViewport label="Recorded unit state table">
         <table
