@@ -42,14 +42,14 @@ export function swarmStatusLines(
   unit: Pick<IUnitGameState, 'combatState' | 'swarmedByUnitId'>,
   roster: readonly { readonly id: string; readonly name: string }[],
 ): readonly string[] {
-  const nameOf = (id: string): string =>
-    roster.find((entry) => entry.id === id)?.name ?? id;
-  const hostId = swarmHostId(unit);
+  // `roster` holds the units the viewer may be told of; others stay unsaid.
+  const line = (words: string, id: string | undefined): readonly string[] => {
+    const name = roster.find((entry) => entry.id === id)?.name;
+    return name === undefined ? [] : [`${words} ${name}`];
+  };
   return [
-    ...(hostId === undefined ? [] : [`Swarming ${nameOf(hostId)}`]),
-    ...(unit.swarmedByUnitId === undefined
-      ? []
-      : [`Swarmed by ${nameOf(unit.swarmedByUnitId)}`]),
+    ...line('Swarming', swarmHostId(unit)),
+    ...line('Swarmed by', unit.swarmedByUnitId),
   ];
 }
 

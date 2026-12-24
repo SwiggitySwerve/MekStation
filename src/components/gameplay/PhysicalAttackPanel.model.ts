@@ -442,10 +442,10 @@ export function physicalAttackAnnouncement(
   eligibleCount: number,
 ): string {
   if (meleeTargetCount === 0) {
-    return 'Physical Attack phase — no eligible targets in adjacent hexes';
+    return 'Physical Attack phase — no eligible targets in reach';
   }
   if (!hasTarget) {
-    return `Physical Attack phase — ${meleeTargetCount} adjacent target${meleeTargetCount === 1 ? '' : 's'}`;
+    return `Physical Attack phase — ${meleeTargetCount} target${meleeTargetCount === 1 ? '' : 's'} in reach`;
   }
   return `Physical Attack phase — ${eligibleCount} eligible option${eligibleCount === 1 ? '' : 's'}`;
 }

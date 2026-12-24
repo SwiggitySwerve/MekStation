@@ -9,7 +9,12 @@ import {
   iNarcPodTargetKey,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
-import { attackTypeLabel, REASON_COPY } from './PhysicalAttackPanel.helpers';
+import {
+  attackTypeLabel,
+  dealsNoDamage,
+  needsNoRoll,
+  REASON_COPY,
+} from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
 export interface MeleeTarget {
@@ -85,7 +90,7 @@ export function PhysicalAttackTargetList({
         className="text-text-theme-muted text-sm"
         data-testid="physical-attack-empty"
       >
-        No valid melee targets in adjacent hexes
+        No valid melee targets in reach
       </p>
     );
   }
@@ -203,18 +208,29 @@ function optionTargetNumberLabel(option: IPhysicalAttackOption): string {
   return Number.isFinite(tn) ? `TN ${tn}+` : 'TN blocked';
 }
 
+/** The option's roll as a screen reader hears it, with its damage if any. */
+function optionSpokenFigures(option: IPhysicalAttackOption): string {
+  if (needsNoRoll(option.attackType)) return '';
+  const damage = dealsNoDamage(option.attackType)
+    ? ''
+    : `, ${option.damage.targetDamage} damage`;
+  return ` — ${optionTargetNumberLabel(option)}${damage}`;
+}
+
 function optionAriaLabel(
   option: IPhysicalAttackOption,
   isEligible: boolean,
   reasonTooltip: string,
 ): string {
   const label = attackTypeLabel(option.attackType, option.limb);
-  return `${label} — ${optionTargetNumberLabel(option)}, ${option.damage.targetDamage} damage${
+  return `${label}${optionSpokenFigures(option)}${
     isEligible ? '' : ` (disabled: ${reasonTooltip})`
   }`;
 }
 
 function optionDamageSummary(option: IPhysicalAttackOption): string {
+  if (needsNoRoll(option.attackType)) return '';
+  if (dealsNoDamage(option.attackType)) return optionTargetNumberLabel(option);
   const selfDamage =
     option.selfRisk.damageToAttacker > 0
       ? ` · self ${option.selfRisk.damageToAttacker}`
@@ -264,9 +280,11 @@ function PhysicalAttackOptionRow({
       >
         {attackLabel}
       </span>
-      <span className="text-text-theme-muted">
-        <RollText text={optionDamageSummary(option)} />
-      </span>
+      {!needsNoRoll(option.attackType) && (
+        <span className="text-text-theme-muted">
+          <RollText text={optionDamageSummary(option)} />
+        </span>
+      )}
       {!isEligible && reasonTooltip && (
         <span className="text-xs text-red-400">{reasonTooltip}</span>
       )}
