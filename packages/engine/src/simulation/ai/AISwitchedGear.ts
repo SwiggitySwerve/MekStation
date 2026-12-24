@@ -329,5 +329,6 @@ export function chooseGearOrders(
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
     ...shieldOrders(situation),
+    ...armOrders(situation),
   ];
 }

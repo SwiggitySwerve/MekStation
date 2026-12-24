@@ -3,9 +3,11 @@
  * MekWithArms.java:66-85, Mek.java:2664-2665, Entity.java:8123,
  * FiringDisplay.java updateFlipArms/torsoTwist, PunchAttackAction.java:166.
  */
-import type { IAttackDeclaredPayload } from '@/types/gameplay';
+import type { IAttackDeclaredPayload, IGameEvent } from '@/types/gameplay';
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
+import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
+import { giveRunnerGearOrders } from '@/simulation/runner/phases/weaponAttackGear';
 import {
   Facing,
   GameEventType,
@@ -213,5 +215,34 @@ describe('flipping the arms to the rear', () => {
     ];
     expect(shot.weapons.length).toBeGreaterThan(0);
     expect(arms).toEqual(expect.arrayContaining([...shot.weapons]));
+  });
+
+  it('is ordered in the simulator for shots planned with it', () => {
+    const { session, attacker, target } = turnedAway(unit(RIFLEMAN));
+    const { currentState } = session.getSession();
+    const events: IGameEvent[] = [];
+    const after = giveRunnerGearOrders({
+      currentState,
+      events,
+      gameId: 'simulated',
+      shooter: projectAIUnit(
+        currentState.units[attacker.id]!,
+        attacker.weapons,
+        4,
+        {},
+      ),
+      enemies: [],
+      attack: {
+        type: GameEventType.AttackDeclared,
+        payload: {
+          attackerId: attacker.id,
+          targetId: target.id,
+          weapons: [],
+          flipArms: true,
+        },
+      },
+    });
+    expect(after.units[attacker.id]!.armsFlipped).toBe(true);
+    expect(events).toHaveLength(1);
   });
 });
