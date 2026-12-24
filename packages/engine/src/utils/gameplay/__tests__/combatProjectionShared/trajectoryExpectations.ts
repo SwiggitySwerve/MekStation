@@ -4,6 +4,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatProjectionInput } from '@/utils/gameplay/combatProjection.types';
 
+import { isRepresentedAerospaceAirborne } from '../../combatAirborne';
 import { referenceDeriveCombatRangeHexes } from './rangeHex.reference';
 
 const { deriveCombatRangeHexes } = jest.requireActual<
@@ -46,19 +47,22 @@ function withHorizontalCoverHex(expected: ICombatRangeHex): ICombatRangeHex {
  * expected records from the frozen results before consulting either current
  * implementation. Every other hex is compared verbatim.
  *
- * The frozen implementation measures every arc from the hull, so a turned
- * turret is compared with the current uncached projection instead.
+ * The frozen implementation measures every arc from the hull and knows no
+ * flight, so a turned turret and an aircraft in the air are compared with the
+ * current uncached projection instead.
  */
 export function referenceWithTrajectoryRules(
   input: ICombatProjectionInput,
 ): readonly ICombatRangeHex[] {
   const { attacker } = input;
-  if (
+  const turned =
     attacker &&
     'turretFacing' in attacker &&
-    attacker.turretFacing !== undefined
-  )
-    return deriveCombatRangeHexes(input);
+    attacker.turretFacing !== undefined;
+  const flying = Object.values(input.combatState?.units ?? {}).some((unit) =>
+    isRepresentedAerospaceAirborne(unit),
+  );
+  if (turned || flying) return deriveCombatRangeHexes(input);
   return referenceDeriveCombatRangeHexes(input).map((frozen) => {
     const expected = withHorizontalCoverHex(
       trajectoryExpectation(input, frozen),
