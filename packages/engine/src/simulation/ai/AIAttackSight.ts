@@ -14,12 +14,12 @@ import type {
   RangeBracket,
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
 
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
 import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
-import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { volleyWeaponChoice } from '@/utils/gameplay/volleyFire';
@@ -29,6 +29,7 @@ import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
 
 import type { IAIUnitState, IWeapon } from './types';
 
+import { plannedLineOfSight } from './AILineOfSight';
 import { weaponAsFiredAt } from './AILoadedWeapon';
 
 interface IAIIndirectSight {
@@ -225,7 +226,7 @@ export function canWeaponsEngageWithGridLOS(
 ): boolean {
   const direct =
     attacker.sightByTarget?.get(target.unitId)?.direct ??
-    calculateLOS(attacker.position, target.position, grid);
+    plannedLineOfSight(attacker, target, grid);
   return (
     direct.hasLOS ||
     weapons.some((weapon) =>

@@ -767,6 +767,7 @@
   "packages/engine/src/services/validation/rules/universal/__tests__/FailedEquipmentValidation.test.ts",
   "packages/engine/src/services/validation/rules/universal/__tests__/UniversalValidationRules.test.ts",
   "packages/engine/src/services/validation/rules/universal/__tests__/WeightOverflowValidation.precision.test.ts",
+  "packages/engine/src/simulation/__tests__/AILineOfSight.test.ts",
   "packages/engine/src/simulation/__tests__/QuickResolveService.test.ts",
   "packages/engine/src/simulation/__tests__/addBotRetreatBehavior.compliance.test.ts",
   "packages/engine/src/simulation/__tests__/addBotRetreatBehavior.smoke.test.ts",

@@ -11,7 +11,6 @@ import { normalizeFacing } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainTagOffersCover } from '@/utils/gameplay/terrainCover';
 import { weaponUsesSecondaryFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
@@ -28,6 +27,7 @@ import type { IVisionContext } from './AIVisionAdvisor';
 import type { IAIUnitState, IMove } from './types';
 
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
+import { plannedLineOfSight } from './AILineOfSight';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
 import {
   attackerArcContextFromAIUnit,
@@ -180,7 +180,8 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
     (u) => !u.destroyed && u.unitId !== attacker.unitId,
   );
   const anyEnemyHasLOS = livingEnemies.some(
-    (enemy) => calculateLOS(enemy.position, move.destination, grid).hasLOS,
+    (enemy) =>
+      plannedLineOfSight(enemy, attacker, grid, move.destination).hasLOS,
   );
   if (anyEnemyHasLOS) score += 1000;
 
@@ -296,7 +297,7 @@ function cohesionScore(move: IMove, ctx: IScoreMoveContext): number {
   );
   const destInEnemyLOS = livingEnemies.some((enemy) => {
     if (lancemates.some((m) => m.unitId === enemy.unitId)) return false;
-    return calculateLOS(enemy.position, move.destination, grid).hasLOS;
+    return plannedLineOfSight(enemy, attacker, grid, move.destination).hasLOS;
   });
   if (destInEnemyLOS) {
     const hasNearbyLancemate = lancemates.some(
@@ -329,10 +330,11 @@ function terrainAwareScore(move: IMove, ctx: IScoreMoveContext): number {
     highestThreatTarget &&
     !highestThreatTarget.destroyed
   ) {
-    const threatLOS = calculateLOS(
-      highestThreatTarget.position,
-      move.destination,
+    const threatLOS = plannedLineOfSight(
+      highestThreatTarget,
+      ctx.attacker,
       grid,
+      move.destination,
     );
     if (!threatLOS.hasLOS) delta += tierMovement.losDenialWeight;
   }
