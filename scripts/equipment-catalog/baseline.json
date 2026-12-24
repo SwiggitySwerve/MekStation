@@ -26272,7 +26272,7 @@
     "file": "ammunition/srm.json",
     "index": 8,
     "id": "clan-ammo-srm-1",
-    "sha256": "6f48408d72674c4c67ec75567cbb0e1cf0b71bafedd92dacb8ac1285c2ffda92",
+    "sha256": "0d5506f029d91bee83a9b795ff4e3902107d76cad6e93c6682ea7405ad7d0557",
     "item": {
       "id": "clan-ammo-srm-1",
       "name": "SRM 1 Ammo",
@@ -26281,6 +26281,7 @@
       "techBase": "CLAN",
       "rulesLevel": "STANDARD",
       "compatibleWeaponIds": [
+        "clan-srm-1",
         "clsrm1os-registry",
         "basrm1",
         "isbasrm1-registry",
@@ -26298,8 +26299,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-1",
         "Java ammoType:rackSize SRM:1",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLSRM1"
+        "Java munitions: M_STANDARD"
       ]
     }
   },
@@ -26307,7 +26307,7 @@
     "file": "ammunition/srm.json",
     "index": 9,
     "id": "clan-ammo-srm-3",
-    "sha256": "4e0f097ec22043e6fb7067d73e36167cdaafd5d16b295017593d592262960dba",
+    "sha256": "d4dadc93f7068a5f6c6edaa4c418c392756b2398c295e54e0e34e64c097f2860",
     "item": {
       "id": "clan-ammo-srm-3",
       "name": "SRM 3 Ammo",
@@ -26316,6 +26316,7 @@
       "techBase": "CLAN",
       "rulesLevel": "STANDARD",
       "compatibleWeaponIds": [
+        "clan-srm-3",
         "clsrm3os-registry",
         "basrm3",
         "isbasrm3-registry",
@@ -26333,8 +26334,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-3",
         "Java ammoType:rackSize SRM:3",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLSRM3"
+        "Java munitions: M_STANDARD"
       ]
     }
   },
@@ -26342,7 +26342,7 @@
     "file": "ammunition/srm.json",
     "index": 10,
     "id": "clan-ammo-srm-5",
-    "sha256": "d27efbe02f3f1e2cec6d35f435f0a6e0c84dc0de480c217f9571c9a02530b73c",
+    "sha256": "f1f2efebc6e1b97c82045033badba4f146ffff0273ce0077f767440f1f12bfac",
     "item": {
       "id": "clan-ammo-srm-5",
       "name": "SRM 5 Ammo",
@@ -26351,6 +26351,7 @@
       "techBase": "CLAN",
       "rulesLevel": "STANDARD",
       "compatibleWeaponIds": [
+        "clan-srm-5",
         "clsrm5os-registry",
         "basrm5",
         "isbasrm5-registry",
@@ -26368,8 +26369,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-5",
         "Java ammoType:rackSize SRM:5",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: CLSRM5"
+        "Java munitions: M_STANDARD"
       ]
     }
   },
