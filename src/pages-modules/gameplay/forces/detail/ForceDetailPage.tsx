@@ -16,11 +16,13 @@ import {
   buildPilotMap,
   buildUnitMap,
   deleteForceAndNavigate,
+  fetchBattleValues,
   getAssignedPilotIds,
   getAssignedUnitIds,
   handleAssignmentResult,
   refreshForceDetail,
   saveForceDetails,
+  withBattleValues,
 } from './ForceDetailPage.helpers';
 import { EditNameModal } from './ForceDetailPage.modals';
 import {
@@ -83,6 +85,14 @@ export default function ForceDetailPage(): React.ReactElement {
         setAllUnits([...index]);
       } finally {
         setIsInitialized(true);
+      }
+      // The static index has no Battle Values, and the server takes seconds to
+      // work them out after a start, so the page does not wait for them.
+      try {
+        const values = await fetchBattleValues();
+        setAllUnits((units) => withBattleValues(units, values));
+      } catch {
+        // The rows then say that the Battle Value is unavailable.
       }
     };
     initialize();

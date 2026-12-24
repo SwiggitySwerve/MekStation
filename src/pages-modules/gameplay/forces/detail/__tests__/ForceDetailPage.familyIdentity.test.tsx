@@ -17,6 +17,7 @@ import {
   buildAvailableUnits,
   buildUnitMap,
   getAssignedUnitIds,
+  withBattleValues,
 } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -195,6 +196,32 @@ describe('ForceDetailPage helpers — family identity and explicit BV absence', 
     expect(available[3].bv).toBe(0);
   });
 
+  it('adds the Battle Values by family, and keeps the value a unit has', () => {
+    const units = withBattleValues(
+      [mechTomahawk, aeroTomahawk, zeroBVInfantry],
+      {
+        'tomahawk-c': 2951,
+        'aerospace:tomahawk-c': 1234,
+        'infantry:custom-inf-zero': 7,
+      },
+    );
+    expect(units.map(({ bv }) => bv)).toEqual([2951, 1234, 0]);
+    expect(withBattleValues([mechTomahawk], {})).toEqual([mechTomahawk]);
+  });
+
+  it('says that a design is Mixed, Clan or Inner Sphere', () => {
+    const available = buildAvailableUnits([
+      { ...mechTomahawk, techBase: TechBase.INNER_SPHERE, isMixedTech: true },
+      mechTomahawk,
+      { ...mechTomahawk, techBase: TechBase.INNER_SPHERE },
+    ]);
+    expect(available.map(({ techBase }) => techBase)).toEqual([
+      'Mixed',
+      'Clan',
+      'IS',
+    ]);
+  });
+
   it('normalizes legacy and qualified assignment references in getAssignedUnitIds', () => {
     const force = {
       id: 'force-1',
@@ -260,14 +287,23 @@ describe('ForceDetailPage helpers — family identity and explicit BV absence', 
 describe('ForceDetailPage — live production search + detail integration', () => {
   let originalFetch: typeof globalThis.fetch;
   let listSpy: jest.SpyInstance;
+  let battleValues: Record<string, number>;
 
   beforeEach(async () => {
     jest.clearAllMocks();
     originalFetch = globalThis.fetch;
+    battleValues = {};
     resetCanonicalUnitService();
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://localhost').pathname;
+      if (String(input) === '/api/catalog?family=all&bvOnly=true') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true, data: battleValues }),
+        } as Response;
+      }
       if (url === '/data/units/battlemechs/index.json') {
         return {
           ok: true,
@@ -386,6 +422,16 @@ describe('ForceDetailPage — live production search + detail integration', () =
     globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
     resetCanonicalUnitService();
+  });
+
+  it('shows the Battle Values of the unit database in the slots and the picker', async () => {
+    battleValues = { 'atlas-as7-d': 1897, 'aerospace:tomahawk-c': 1234 };
+    render(<ForceDetailPage />);
+
+    expect(await screen.findByText('1,234 BV')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Unit' }));
+    const atlas = await screen.findByRole('button', { name: /Atlas AS7-D/ });
+    expect(atlas).toHaveTextContent('1,897');
   });
 
   it('renders both tomahawk-c families and custom non-Mech slots distinctly, and selects qualified non-Mech references in UnitSelector without fabricating 0 BV', async () => {

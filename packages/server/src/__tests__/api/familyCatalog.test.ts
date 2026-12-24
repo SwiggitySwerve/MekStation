@@ -16,7 +16,7 @@ jest.mock('@/services/units/CanonicalUnitService', () => {
   return { getCanonicalUnitService: () => service };
 });
 jest.mock('@/services/units/NodeCanonicalUnitService', () => {
-  const service = { getIndexWithBV: jest.fn() };
+  const service = { getIndex: jest.fn(), getIndexWithBV: jest.fn() };
   return { getNodeCanonicalUnitService: () => service };
 });
 
@@ -78,6 +78,36 @@ it.each([undefined, 'aerospace'] as const)(
     ).toBe(family ? UnitType.AEROSPACE : UnitType.BATTLEMECH);
   },
 );
+
+it('counts every family, and gives their Battle Values alone by unit reference', async () => {
+  const service = getNodeCanonicalUnitService();
+  (service.getIndex as jest.Mock).mockResolvedValue([mech, fighter]);
+  (service.getIndexWithBV as jest.Mock).mockResolvedValue([
+    { ...mech, bv: 2951 },
+    { ...fighter, bv: 1234 },
+    { ...fighter, id: 'unknown', bv: undefined },
+  ]);
+  const read = async (query: Record<string, string>) => {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'GET',
+      query: { family: 'all', ...query },
+    });
+    await catalogHandler(req, res);
+    return res._getJSONData() as unknown;
+  };
+
+  expect(await read({ countOnly: 'true' })).toEqual({
+    success: true,
+    count: 2,
+  });
+  expect(service.getIndex).toHaveBeenCalledWith({ family: 'all' });
+  expect(await read({ bvOnly: 'true' })).toEqual({
+    success: true,
+    count: 3,
+    data: { 'tomahawk-c': 2951, 'aerospace:tomahawk-c': 1234 },
+  });
+  expect(service.getIndexWithBV).toHaveBeenCalledWith({ family: 'all' });
+});
 
 it.each(['catalog', 'units'])('rejects invalid family on %s', async (api) => {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({

@@ -211,7 +211,9 @@ export function AssignmentSlot({
                     <span className="font-mono">{knownTonnage}t</span>
                   )}
                   {knownBV !== null && (
-                    <span className="text-accent font-mono">{knownBV} BV</span>
+                    <span className="text-accent font-mono">
+                      {knownBV.toLocaleString('en-US')} BV
+                    </span>
                   )}
                 </div>
               )}

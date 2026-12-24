@@ -32,7 +32,7 @@ function useCatalogCounts(): ICatalogCounts | null {
   const [counts, setCounts] = useState<ICatalogCounts | null>(null);
   useEffect(() => {
     Promise.all([
-      fetchCount('/api/catalog?countOnly=true'),
+      fetchCount('/api/catalog?family=all&countOnly=true'),
       fetchCount('/api/equipment/catalog?countOnly=true'),
     ]).then(
       ([units, equipment]) => {

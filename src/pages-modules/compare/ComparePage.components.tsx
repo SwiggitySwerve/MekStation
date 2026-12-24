@@ -6,6 +6,7 @@ import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
 import { enumWords } from '@/pages-modules/units/unitWords';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
+import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 interface ICompareSearchResultsProps {
   catalogStatus: 'loading' | 'ready' | 'error';
@@ -61,7 +62,7 @@ export function CompareSearchResults({
                       {unit.name}
                     </div>
                     <div className="text-text-theme-secondary text-sm">
-                      {unit.tonnage}t - {enumWords(unit.techBase)}
+                      {unit.tonnage}t - {unitTechLabel(unit)}
                     </div>
                   </div>
                   {isLoading ? (
