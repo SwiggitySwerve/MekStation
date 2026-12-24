@@ -149,6 +149,7 @@ export function buildCommittedMovementContext(input: {
     pendingAltitudeControl,
     reservedCost,
     reservedCostLabel: movementReservedCostLabel(
+      mpSpentBeforeFall(input.unit),
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
@@ -226,11 +227,13 @@ export function committedMovementDeclaredReserveOptions(
 }
 
 function movementReservedCostLabel(
+  spentBeforeFall: number,
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
 ): string {
   const parts: string[] = [];
+  if (spentBeforeFall > 0) parts.push('the move before the fall');
   if (standingCost > 0) parts.push('stand-up');
   if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
     parts.push('conversion');
