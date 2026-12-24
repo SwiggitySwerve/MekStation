@@ -1,0 +1,18 @@
+{
+  "clint-clnt-1-2r": {
+    "notes": [
+      "board:source-outlet:Right Torso:unmatched",
+      "studio:source-outlet:Right Torso:unmatched",
+      "strip-paired:2/3"
+    ],
+    "why": "The print has a torso laser port on the right where the unit file has the laser on the left, and the stripped body keeps it as a closed blank box, with the arm muzzle and the center port closed flat."
+  },
+  "marauder-mad-3r": {
+    "notes": ["strip-unlabeled:marauder-neutral"],
+    "why": "The print names no version, and all five of its guns come off leaving closed arm sockets and an empty cannon cradle."
+  },
+  "ostscout-ott-7j": {
+    "notes": ["strip-unlabeled:ostscout-mid-jump"],
+    "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
+  }
+}

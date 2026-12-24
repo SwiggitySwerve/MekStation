@@ -84,6 +84,11 @@ The [pack command](packGallery.ts) measures each body again and writes two bare 
 
 A body is left out, and the command returns a nonzero status, when a stock gun has no good place, when a check of the custom builds, the removals or the registration failed, or when a version needs a fitting which only a gallery script draws. Such a gun or tool needs its own connection point first. The command then builds every stock loadout from the finished files as the game does and names each gun that is left off. Failed section cuts do not keep a body out.
 
+Two reviewed lists let a good body through. Neither covers a failed custom or registration check.
+
+- [reviewedPrints.json](gallery/reviewedPrints.json) is for a removal check which fails although the stripped body is good, as when the artist's print names no version or does not match a unit file gun for gun. An entry, by reference ID, holds the exact review notes of the measurement and one sentence why the body is good. The check passes only while the measurement gives exactly those notes. A new, missing or changed note leaves the body out and is named. Before you add or change an entry, look at the stripped body from all sides at both levels: no stub of a printed gun and no open hole where one was removed. The `review` list of a preparation report holds the notes.
+- A hand weapon without a model does not keep a body out when [missingStockGuns.json](mounts/missingStockGuns.json) lists it as `withheld:` for that version. The command packs the body and prints a line such as `left off: Mace (MAD-3H, Left Arm)`. A gun listed as `missing:`, a weapon the list does not name and any other fault of the version still leave the body out.
+
 The output holds only the new files and a `manifest.json` of version 2: the installed manifest with the new bodies added. To make a pack, put the files beside the installed ones. The command never writes under `public` and never changes the pin. Look at the bodies before you publish them.
 
 ### Check a separate stock print

@@ -37,11 +37,14 @@ import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitS
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import { StockGapKind } from '../gallery/fittingIssues';
 import { verifyGalleryResult } from '../gallery/results';
 import { readGalleryRoster } from '../gallery/rosters';
+import { stockMounts } from '../mounts/checks';
 import {
   encodeGalleryBody,
   galleryBodyProblems,
+  listedHandWeapons,
   packGallery,
   packGalleryBody,
   undrawnGuns,
@@ -99,7 +102,10 @@ const row = (stockId: string, more: object = {}) =>
 
 describe('which bodies may go in', () => {
   const problems = (variants: ReturnType<typeof row>[], checks = good) =>
-    galleryBodyProblems({ checks, variants }, new Set(['own-print']));
+    galleryBodyProblems(
+      { checks, variants, review: [] },
+      new Set(['own-print']),
+    );
 
   it('takes a body on which every version is clear', () => {
     expect(problems([row('a'), row('b')])).toEqual([]);
@@ -130,6 +136,106 @@ describe('which bodies may go in', () => {
     expect(problems([row('a')], { ...good, custom: false })).toEqual([
       'failed check: custom',
     ]);
+  });
+});
+
+describe('a print which a person looked at', () => {
+  const notes = [
+    'strip-paired:2/3',
+    'board:source-outlet:Right Torso:unmatched',
+  ];
+  const problems = (review: string[], checks = { removals: false }) =>
+    galleryBodyProblems(
+      { checks: { ...good, ...checks }, review, variants: [row('a')] },
+      new Set(),
+      { notes },
+    );
+
+  it('takes the failed removal check with exactly the reviewed notes', () => {
+    expect(problems([...notes].reverse())).toEqual([]);
+  });
+  it('refuses a note nobody has reviewed, and names it', () => {
+    expect(problems([...notes, 'strip-incompatible:1'])).toEqual([
+      'failed check: removals',
+      'note not reviewed: strip-incompatible:1',
+    ]);
+  });
+  it('refuses a reviewed note which is gone, and names it', () => {
+    expect(problems(notes.slice(1))).toEqual([
+      'failed check: removals',
+      'reviewed note gone: strip-paired:2/3',
+    ]);
+  });
+  it('never passes the custom or registration check', () => {
+    expect(
+      problems(notes, {
+        removals: false,
+        custom: false,
+        registration: false,
+      } as never),
+    ).toEqual(['failed check: custom', 'failed check: registration']);
+  });
+});
+
+/** A hand weapon has no model, so the list of gaps withholds it. */
+describe('a hand weapon without a model', () => {
+  const mace = {
+    instanceId: 'mace-1',
+    equipmentId: 'mace',
+    name: 'Mace',
+    location: MechLocation.LEFT_ARM,
+  };
+  const gap = (kind: StockGapKind) => ({
+    body: 'made-up',
+    variant: 'a',
+    gun: 'Mace',
+    location: MechLocation.LEFT_ARM as string,
+    kind,
+  });
+  const lacking = row('a', {
+    clear: false,
+    warnings: ['missing-style:mace-1', 'jet:Left Leg x1'],
+  });
+  function outcome(
+    version: ReturnType<typeof row>,
+    kind: StockGapKind | undefined,
+  ) {
+    const items = listedHandWeapons(version, [mace], kind ? [gap(kind)] : []);
+    const problems = galleryBodyProblems(
+      { checks: good, review: [], variants: [version] },
+      new Set(),
+      { leftOff: new Map([['a', items]]) },
+    );
+    return { items: items.map((m) => m.name), problems };
+  }
+
+  it('is left off when the list withholds it', () => {
+    expect(outcome(lacking, StockGapKind.Withheld)).toEqual({
+      items: ['Mace'],
+      problems: [],
+    });
+  });
+  it('keeps the body out when the list does not name it', () => {
+    expect(outcome(lacking, undefined).problems).toEqual([
+      'a: missing-style:mace-1, jet:Left Leg x1',
+    ]);
+  });
+  it('keeps the body out when the list calls it missing', () => {
+    expect(outcome(lacking, StockGapKind.Missing).problems).toHaveLength(1);
+  });
+  it('keeps the body out for any other fault of the version', () => {
+    for (const fault of [
+      { board: ['missing:other'] },
+      { unresolved: ['ppc-1'] },
+      { warnings: ['missing-style:mace-1', 'category-style:ppc-1'] },
+      { warnings: ['missing-style:mace-1', 'missing-style:sword-1'] },
+    ])
+      expect(
+        outcome(
+          row('a', { clear: false, warnings: lacking.warnings, ...fault }),
+          StockGapKind.Withheld,
+        ).problems,
+      ).toHaveLength(1);
   });
 });
 
@@ -228,6 +334,7 @@ describe('the files of a body', () => {
       record: {
         modelId: 'made-up',
         checks: good,
+        review: [],
         variants: [row('a')],
         levels: {
           board: level(MountLevel.Board, table),
@@ -255,6 +362,117 @@ describe('the files of a body', () => {
       }).points;
     expect(points(MountLevel.Board)).toEqual(table);
     expect(points(MountLevel.Studio)).toEqual(finer);
+  });
+  describe('with the Mace of the MAD-3H, which the list withholds', () => {
+    const points = { ...table, chassisId: 'marauder-neutral' };
+    async function pack(
+      stockId: string,
+      more: readonly { instanceId: string; location: MechLocation }[] = [],
+    ) {
+      const mace = (await stockMounts('marauder-mad-3h')).find(
+        (m) => m.name === 'Mace',
+      )!;
+      const level = (name: MountLevel) => ({
+        table: points,
+        surfaceHash: surfaceDigest(input.surfaces[name]),
+      });
+      const job = {
+        body: {
+          referenceId: 'marauder-mad-3r',
+          tonnage: 75,
+          models: [{ id: 'marauder-neutral' }],
+        },
+      } as unknown as Parameters<typeof packGalleryBody>[0];
+      const result = {
+        record: {
+          modelId: 'marauder-neutral',
+          checks: good,
+          review: [],
+          variants: [
+            row(stockId, {
+              clear: false,
+              warnings: ['missing-style:' + mace.instanceId],
+            }),
+          ],
+          levels: {
+            board: level(MountLevel.Board),
+            studio: level(MountLevel.Studio),
+          },
+        },
+        surfaces: input.surfaces,
+      } as unknown as Parameters<typeof packGalleryBody>[1];
+      jest.mocked(verifyGalleryResult).mockImplementationOnce(() => undefined);
+      jest.mocked(readVerifiedAsset).mockReturnValueOnce(Buffer.alloc(0));
+      jest.mocked(readGlbCopyright).mockReturnValueOnce(input.credit);
+      const loadout = [
+        mace,
+        ...more.map((gun) => ({
+          ...gun,
+          equipmentId: 'medium-laser',
+          name: 'Medium Laser',
+          isRearMounted: false,
+        })),
+      ];
+      jest
+        .mocked(readGalleryRoster)
+        .mockResolvedValue({ loadout, warnings: [], unresolved: [] });
+      try {
+        return await packGalleryBody(job, result, tmp, () => undefined);
+      } finally {
+        restoreReaders();
+      }
+    }
+    /** A refusal returns early and would leave one-call stubs behind. */
+    function restoreReaders() {
+      const results =
+        jest.requireActual<typeof import('../gallery/results')>(
+          '../gallery/results',
+        );
+      const rosters =
+        jest.requireActual<typeof import('../gallery/rosters')>(
+          '../gallery/rosters',
+        );
+      const assets =
+        jest.requireActual<typeof import('../readAsset')>('../readAsset');
+      jest
+        .mocked(verifyGalleryResult)
+        .mockReset()
+        .mockImplementation(results.verifyGalleryResult);
+      jest
+        .mocked(readGalleryRoster)
+        .mockReset()
+        .mockImplementation(rosters.readGalleryRoster);
+      jest
+        .mocked(readVerifiedAsset)
+        .mockReset()
+        .mockImplementation(assets.readVerifiedAsset);
+      jest
+        .mocked(readGlbCopyright)
+        .mockReset()
+        .mockImplementation(assets.readGlbCopyright);
+    }
+
+    it('packs the body and names what it leaves off', async () => {
+      expect(await pack('marauder-mad-3h')).toMatchObject({
+        body: { id: 'marauder-neutral-bare' },
+        leftOff: ['left off: Mace (MAD-3H, Left Arm)'],
+      });
+    });
+    it('still refuses a gun the finished files would leave off', async () => {
+      expect(
+        await pack('marauder-mad-3h', [
+          { instanceId: 'two', location: MechLocation.RIGHT_TORSO },
+        ]),
+      ).toEqual({
+        problems: [
+          'marauder-mad-3h lacks board:two',
+          'marauder-mad-3h lacks studio:two',
+        ],
+      });
+    });
+    it('refuses the same item of a version the list does not name', async () => {
+      expect(await pack('marauder-mad-3r')).toHaveProperty('problems');
+    });
   });
   it('refuses the points of another print', () => {
     expect(() => encodeGalleryBody({ ...input, baseId: 'other' })).toThrow(

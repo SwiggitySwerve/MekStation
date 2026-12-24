@@ -7,7 +7,9 @@
  *   packGallery.ts --out <dir> --bodies <referenceId,...>
  *
  * Writes only the new files and a manifest which adds them to the installed
- * one. A body with a gun the game cannot show is left out and named.
+ * one. A body with a gun the game cannot show is left out and named. Two
+ * reviewed lists let a sound body through: the notes a person has looked at,
+ * and the hand weapons which have no model yet.
  */
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
@@ -36,81 +38,38 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { logger } from '@/utils/logger';
 
-import type { prepareBody } from './gallery/prepare';
-
 import { digest } from './digest';
 import { encodeMiniature } from './encode';
 import { MANIFEST_NAME, MOUNTS_FOLDER } from './fetch/manifests';
 import { measureGallery } from './gallery/batch';
 import { publicDir, readGalleryJobs } from './gallery/inputs';
 import { galleryOptions } from './gallery/options';
+import {
+  galleryBodyProblems,
+  listedHandWeapons,
+  type Result,
+} from './gallery/packRules';
 import { verifyGalleryResult } from './gallery/results';
+import reviewedPrints from './gallery/reviewedPrints.json';
 import { readGalleryRoster } from './gallery/rosters';
+import { stockMounts } from './mounts/checks';
+import { checkedGalleryUnit } from './mounts/hardpoints';
+import missingStockGuns from './mounts/missingStockGuns.json';
 import { writePack, type Save } from './output';
 import { readGlbCopyright, readVerifiedAsset } from './readAsset';
+import { readMissingList } from './weaponSizeCheck';
 
-type Result = Awaited<ReturnType<typeof prepareBody>>;
-type Row = Result['record']['variants'][number];
+export { galleryBodyProblems, listedHandWeapons };
 
-/** What every stock version's row has. A row with more has a tool or gun
- * which a gallery script fitted by itself. The game has only the points. */
-const PLAIN: Readonly<Record<string, true>> = {
-  stockId: true,
-  weapons: true,
-  warnings: true,
-  unresolved: true,
-  studio: true,
-  board: true,
-  hanging: true,
-  clear: true,
-};
 const NOTICE =
   ' Local MekStation adaptation: the printed weapons are removed for ones the game fits.';
 
-/** Why the game would not show this body as the gallery does. `printed` are
- * the versions with a print of their own, which stays. */
-export function galleryBodyProblems(
-  {
-    checks,
-    variants,
-  }: {
-    readonly checks: Pick<
-      Result['record']['checks'],
-      'removals' | 'custom' | 'registration'
-    >;
-    readonly variants: readonly Row[];
-  },
-  printed: ReadonlySet<string>,
-): string[] {
-  const problems: string[] = [];
-  for (const key of ['removals', 'custom', 'registration'] as const)
-    if (!checks[key]) problems.push('failed check: ' + key);
-  for (const row of variants) {
-    // A roster alone can keep a version from being clear, with every gun
-    // of its level lists placed.
-    if (!row.clear)
-      problems.push(
-        row.stockId +
-          ': ' +
-          [
-            ...row.studio,
-            ...row.board,
-            ...row.unresolved.map((gun) => 'unresolved:' + gun),
-            ...row.warnings,
-          ].join(', '),
-      );
-    const fitted = Object.entries(row).filter(
-      ([key, value]) => !PLAIN[key] && value !== undefined,
-    );
-    if (fitted.length && !printed.has(row.stockId))
-      problems.push(
-        row.stockId +
-          ' has a fitting only the gallery draws: ' +
-          fitted.map(([key]) => key).join(', '),
-      );
-  }
-  return problems;
-}
+/** The review notes of a print which a person looked at, and why its body is
+ * good all the same. By reference id. */
+const REVIEWED: Readonly<
+  Record<string, { readonly notes: readonly string[]; readonly why: string }>
+> = reviewedPrints;
+const GAPS = readMissingList(missingStockGuns);
 
 export interface IGalleryBodyInput {
   readonly baseId: string;
@@ -199,18 +158,37 @@ export function withGalleryBodies(
   };
 }
 
+/** The line which tells the person packing that an item is not drawn. */
+function leftOffLine(stockId: string, mount: IMiniatureMount): string {
+  const { model } = checkedGalleryUnit(stockId);
+  return `left off: ${mount.name} (${model}, ${mount.location})`;
+}
+
 /** One measured body, saved, or the reasons why it cannot go in a pack. */
 export async function packGalleryBody(
   job: Parameters<typeof verifyGalleryResult>[0],
   result: Result,
   directory: string,
   save: Save,
-): Promise<{ body: IMountBodyFiles } | { problems: readonly string[] }> {
+): Promise<
+  | { body: IMountBodyFiles; leftOff: readonly string[] }
+  | { problems: readonly string[] }
+> {
   verifyGalleryResult(job, result, false);
   const { record, surfaces } = result;
   const { models, tonnage } = job.body;
   const printed = new Set(models.flatMap((m) => m.designId ?? []));
-  const problems = galleryBodyProblems(record, printed);
+  const gaps = GAPS.filter((gap) => gap.body === record.modelId);
+  const leftOff = new Map<string, readonly IMiniatureMount[]>();
+  for (const row of record.variants) {
+    if (row.clear) continue;
+    const items = listedHandWeapons(row, await stockMounts(row.stockId), gaps);
+    if (items.length) leftOff.set(row.stockId, items);
+  }
+  const problems = galleryBodyProblems(record, printed, {
+    notes: REVIEWED[job.body.referenceId]?.notes,
+    leftOff,
+  });
   if (problems.length) return { problems };
   const asset = models.find((m) => m.id === record.modelId)!;
   for (const level of LEVELS)
@@ -227,13 +205,21 @@ export async function packGalleryBody(
   });
   for (const { stockId } of record.variants) {
     const { loadout } = await readGalleryRoster(stockId, record.configuration);
+    // The same items, and no other, may be missing from what the game draws.
+    const excused = new Set(leftOff.get(stockId)?.map((m) => m.instanceId));
     for (const gun of undrawnGuns(packed, loadout, tonnage))
-      problems.push(stockId + ' lacks ' + gun);
+      if (!excused.has(gun.slice(gun.indexOf(':') + 1)))
+        problems.push(stockId + ' lacks ' + gun);
   }
   if (problems.length) return { problems };
   for (const level of LEVELS)
     save(mountPartFile(packed.body.id, level), packed.files[level]);
-  return { body: packed.body };
+  return {
+    body: packed.body,
+    leftOff: Array.from(leftOff).flatMap(([stockId, items]) =>
+      items.map((mount) => leftOffLine(stockId, mount)),
+    ),
+  };
 }
 
 export async function packGallery(
@@ -267,6 +253,7 @@ export async function packGallery(
       if ('body' in row) {
         bodies.push(row.body);
         logger.info('Packed ' + row.body.id);
+        for (const line of row.leftOff) logger.info(line);
       } else {
         refused.push(referenceId);
         logger.error('Left out ' + referenceId, row.problems);
