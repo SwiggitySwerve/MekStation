@@ -424,7 +424,7 @@ function formatHeatDissipated(event: IGameEvent): IEventFormatParts {
 
 function formatCriticalHit(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as { unitId: string };
-  return { unitId: payload.unitId, text: '⚠ Critical hit!' };
+  return { unitId: payload.unitId, text: 'Critical hit!' };
 }
 
 function formatCriticalHitResolved(

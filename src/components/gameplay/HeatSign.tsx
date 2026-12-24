@@ -2,7 +2,7 @@ import React from 'react';
 
 import { LogSign } from '@/components/ui/Log';
 
-import { openingSign } from './BattleLogWords';
+import { openingSign } from './battleLog/BattleLogWords';
 
 const heat = openingSign('Heat');
 

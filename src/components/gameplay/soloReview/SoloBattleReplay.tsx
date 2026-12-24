@@ -13,7 +13,7 @@ import { Button, Notice, Select } from '@/components/ui';
 import { useSharedReplayPlayer } from '@/hooks/replay';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 
-import { BattleLogWords } from '../BattleLogWords';
+import { BattleLogWords } from '../battleLog/BattleLogWords';
 import { formatEvent } from '../EventLogDisplay.formatters';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { cellClass, panelClass, unitNames } from '../soloUnitDisplay';

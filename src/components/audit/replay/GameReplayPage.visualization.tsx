@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
@@ -11,7 +12,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 import type { ReplayProjection } from './GameReplayPage.types';
-import type { IReplayEventLine } from './replayEventLines';
 
 import { ReplayEventText } from './ReplayEventList';
 
