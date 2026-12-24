@@ -152,9 +152,10 @@ it.each([
     '9d4ddbd195f5a6d67204a974e2ae44bf83b4851c84d78471e9ed8da310df51dc',
   ],
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
+  // Exposed Actuators now states its -1 to-hit for leg and swarm attacks.
   [
     'battle-tripod-r-h3l-2x',
-    '8deff59c6146e9c2d02f9c5d666b023eda5cd97809b68f2e801123326c73721b',
+    'a2cb2a039adb7d667c42b6a078904eb2d7f2825f9a11ddeeb849153af1f1f3e4',
   ],
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
