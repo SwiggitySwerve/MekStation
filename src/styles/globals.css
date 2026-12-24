@@ -831,8 +831,9 @@ body {
   @apply p-4 space-y-4;
 }
 
+/* Stays in view while a tall dialog scrolls under it. */
 .dialog-footer {
-  @apply flex items-center justify-end gap-2 px-4 py-3 border-t border-border-theme bg-surface-base/50;
+  @apply sticky bottom-0 z-10 flex items-center justify-end gap-2 px-4 py-3 border-t border-border-theme bg-surface-base;
 }
 
 .dialog-footer-between {

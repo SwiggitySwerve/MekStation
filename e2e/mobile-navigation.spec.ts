@@ -729,6 +729,49 @@ test.describe('History Navigation', () => {
 // Responsive Layout Tests
 // =============================================================================
 
+// =============================================================================
+// Dialogs Above the Bottom Bar
+// =============================================================================
+
+test('a tall dialog keeps its buttons in view, above the bottom bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 480 });
+  await page.goto('/contacts');
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Add Contact' }).first().click();
+
+  const dialog = page.getByRole('dialog', { name: 'Add Contact' });
+  await expect(dialog).toBeVisible();
+  // Taller than the screen, or this proves nothing.
+  expect(
+    await dialog.evaluate((el) => el.scrollHeight - el.clientHeight),
+  ).toBeGreaterThan(0);
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  for (const scrollTop of [0, 10_000]) {
+    await dialog.evaluate((el, top) => el.scrollTo(0, top), scrollTop);
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    // The button itself is on top at its lower edge, not the bottom bar.
+    expect(
+      await cancel.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.bottom - 2,
+        );
+        return el.contains(top);
+      }),
+    ).toBe(true);
+  }
+  // A field the keyboard moves to is not hidden behind the buttons.
+  const notes = dialog.getByLabel('Notes (Optional)');
+  await dialog.evaluate((el) => el.scrollTo(0, 0));
+  await notes.focus();
+  const footerTop = (await cancel.boundingBox())?.y ?? 0;
+  const field = await notes.boundingBox();
+  expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(footerTop);
+});
+
 test.describe('Responsive Layout', () => {
   test('should switch between mobile and desktop layouts', async ({ page }) => {
     // Start with mobile

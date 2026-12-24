@@ -50,7 +50,8 @@ export function Dialog({
       isOpen={isOpen}
       onClose={onClose}
       preventClose={preventClose}
-      className={className}
+      // A focused field scrolls clear of the buttons held at the bottom.
+      className={footer ? `scroll-pb-20 ${className}` : className}
       ariaLabelledBy={titleId}
       ariaDescribedBy={ariaDescribedBy ?? subtitleId}
       data-testid={testId}
