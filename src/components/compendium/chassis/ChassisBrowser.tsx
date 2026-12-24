@@ -115,7 +115,6 @@ export function ChassisBrowser({
           className="flex flex-wrap items-center justify-center gap-3"
         >
           <Button
-            variant="pagination"
             disabled={page === 1}
             onClick={() => setPage((value) => value - 1)}
           >
@@ -125,7 +124,6 @@ export function ChassisBrowser({
             Page {page} of {totalPages}
           </span>
           <Button
-            variant="pagination"
             disabled={page === totalPages}
             onClick={() => setPage((value) => value + 1)}
           >

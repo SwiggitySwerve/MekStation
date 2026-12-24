@@ -210,7 +210,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
                             {showDeleteConfirm ? (
                               <>
                                 <Button
-                                  variant="danger"
+                                  variant="danger-confirm"
                                   size="sm"
                                   onClick={() => handleDelete(link)}
                                   disabled={isProcessing}

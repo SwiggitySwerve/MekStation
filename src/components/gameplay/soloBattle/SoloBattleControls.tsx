@@ -248,7 +248,7 @@ export function WeaponControls(
       )}
       <div className={actionRowClass}>
         <Button
-          variant="danger"
+          variant="primary"
           size="sm"
           disabled={busy || !targetId || legal.length === 0}
           onClick={() =>
@@ -337,7 +337,7 @@ export function PhysicalControls(
       )}
       <div className={actionRowClass}>
         <Button
-          variant="danger"
+          variant="primary"
           size="sm"
           disabled={busy || !targetId || !chosen}
           onClick={() =>
