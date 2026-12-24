@@ -307,6 +307,7 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
+      config.environmentalConditions?.temperature,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
@@ -796,7 +797,10 @@ export class InteractiveSession
   giveUnitOrder = (unitId: string, order: UnitOrder): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = giveUnitOrder(this.session, unitId, order);
+    this.session = giveUnitOrder(this.session, unitId, order, {
+      d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+      grid: this.grid,
+    });
   };
 
   /** Takes effect next turn; the unit's activation goes on. */

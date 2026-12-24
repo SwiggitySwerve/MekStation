@@ -94,3 +94,19 @@ export function assertVehicleCanBattle(
   const refusal = vehicleBattleRefusal(name, armor);
   if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
+
+/**
+ * Refuses an infantry platoon in a battle of extreme heat or cold: MegaMek
+ * dooms conventional infantry there without protective kits, which platoons
+ * here do not have (48fcb2f64 PlanetaryConditions.java:642,
+ * ConvInfantry.java:1209-1215).
+ */
+export function assertPlatoonCanFight(
+  name: string,
+  temperature?: string,
+): void {
+  if (temperature === undefined || temperature === 'normal') return;
+  throw new UnsupportedBattleUnitError(
+    `${name} is an infantry platoon, which cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
+  );
+}
