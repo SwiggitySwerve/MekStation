@@ -2170,6 +2170,7 @@
   "packages/play/src/lib/scenarioPacks/__tests__/matchLogSeeding.test.ts",
   "packages/play/src/lib/scenarioPacks/__tests__/packSchemas.test.ts",
   "packages/play/src/lib/scenarioPacks/__tests__/packStamping.test.ts",
+  "packages/play/src/lib/starmap/__tests__/factionData.test.ts",
   "packages/play/src/lib/starmap/__tests__/jumpRecharge.test.ts",
   "packages/play/src/lib/starmap/__tests__/starMap.test.ts",
   "packages/play/src/lib/starmap/__tests__/starmapTravelPreview.test.ts",

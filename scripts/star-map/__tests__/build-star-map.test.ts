@@ -2,6 +2,7 @@ import type { StarMapTimeline } from '../../../packages/play/src/lib/starmap/sta
 
 import {
   buildStarMap,
+  type ISourceDiplomacy,
   type ISourceFaction,
   type ISourceSystem,
   systemSlug,
@@ -53,6 +54,7 @@ const build = (...worlds: ISourceSystem[]) =>
     factions: FACTIONS,
     worlds,
     jumpPoints: [{ id: 'P 1', xcood: 1, ycood: 2, spectralType: 'M9V' }],
+    diplomacy: [],
   });
 
 /** An owner timeline with faction codes in place of numbers. */
@@ -202,4 +204,42 @@ it('refuses an unknown faction and two systems with one id', () => {
 
 it('makes an id from any name', () => {
   expect(systemSlug("Bob's Château (FS)")).toBe('bobs-chateau-fs');
+});
+
+it('writes diplomacy as dated rows and appends a guest without systems', () => {
+  const diplomacy: ISourceDiplomacy[] = [
+    {
+      wars: [
+        {
+          start: '3040-01-01',
+          end: new Date('3041-02-03T00:00:00Z'),
+          // XX has no faction file and is left out.
+          parties: [
+            { factions: ['FS', 'DC', 'XX'] },
+            { factions: ['FS', 'IND'], end: '3040-05-05' },
+          ],
+        },
+      ],
+      containedFactions: [
+        { host: 'FS', contained: 'CLAN', fraction: 0.5, opponents: ['DC'] },
+      ],
+    },
+  ];
+  const map = buildStarMap({
+    commit: 'abc',
+    notice: [],
+    factions: FACTIONS,
+    worlds: [system('A', [{ date: '2300-01-01', faction: 'FS' }])],
+    jumpPoints: [],
+    diplomacy,
+  });
+  expect(map.diplomacy).toEqual([
+    ['war', 30400101, 30410203, ['FS', 'DC']],
+    ['war', 30400101, 30400505, ['FS', 'IND']],
+    ['contained', 0, 0, ['FS', 'CLAN'], 0.5, ['DC']],
+  ]);
+  expect(map.factions.map(([code]) => code)).toEqual(['FS', 'IND', 'CLAN']);
+  expect(map.factionFacts.map(([code]) => code)).toEqual(
+    map.factions.map(([code]) => code),
+  );
 });

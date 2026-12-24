@@ -21,13 +21,13 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
+import { isClanFaction } from '../../starmap/factionNames';
 import { generateRandomName } from '../markets/personnelMarket';
 import { createKeyedRandom, type RandomFn } from '../utils/campaignRng';
 import {
   bondsmanDate,
   capturingForce,
   defectionChance,
-  isClanFaction,
   rollFate,
 } from './fate';
 
