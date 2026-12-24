@@ -151,15 +151,28 @@ export function iNarcFireModes(
   return aboard.length === 1 && aboard[0] === 'Direct' ? [] : aboard;
 }
 
-/** The entry of a player's weapon list, with the damage of its next round. */
-export function iNarcLoadedStatus(
-  weapon: IWeaponStatus,
+/**
+ * The weapon with the damage of its next round: an entry of a player's weapon
+ * list, or one the computer player plans with. Without a mode it fires the
+ * first pod on offer.
+ */
+export function iNarcLoadedStatus<
+  T extends IMarkingWeapon & {
+    readonly name: string;
+    readonly damage: number | string;
+    readonly mode?: WeaponFireMode;
+  },
+>(
+  weapon: T,
   ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
-): IWeaponStatus {
+): T {
   if (!ammoState || !isINarcBeaconWeapon(weapon)) return weapon;
   const bin = findAvailableAmmoBin(
     ammoState,
-    iNarcAmmunition(weapon, weapon.mode) ?? weapon.name,
+    iNarcAmmunition(
+      weapon,
+      weapon.mode ?? iNarcFireModes(weapon, ammoState)?.[0],
+    ) ?? weapon.name,
     weapon.id,
   );
   return isINarcExplosiveAmmoWeaponType(bin?.binId)

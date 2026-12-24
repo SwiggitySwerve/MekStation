@@ -35,7 +35,9 @@ import {
   narcPodModifier,
 } from '@/utils/gameplay/designatorMarkers';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
+import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
 import {
@@ -43,6 +45,8 @@ import {
   calculateToHit,
   getRangeBracket,
 } from '@/utils/gameplay/toHit';
+import { aggregateModifiers } from '@/utils/gameplay/toHit/aggregation';
+import { applySemiGuidedTag } from '@/utils/gameplay/toHit/semiGuidedTagModifiers';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -195,6 +199,7 @@ function evaluateShot(
     });
     if (mark) modifiers.push(mark);
   }
+  if (ctx.attacker.iNarcHaywire) modifiers.push(ctx.attacker.iNarcHaywire);
   if (indirect) {
     const terrain = calculateInterveningTerrainModifier(
       indirect.spotterLos?.interveningTerrainEffects ?? [],
@@ -218,7 +223,7 @@ function evaluateShot(
     weapon && !ctx.usesIndirectFire
       ? ctx.attacker.c3BracketsByTarget?.get(ctx.target.unitId)?.get(weapon.id)
       : undefined;
-  const calc = calculateToHit({
+  const unmarked = calculateToHit({
     rules: ctx.attacker.rangedRules,
     attacker: buildAttackerToHitState(
       ctx.attacker,
@@ -240,6 +245,19 @@ function evaluateShot(
     ),
     ...(weapon ? { weaponId: weapon.id } : {}),
   });
+  const calc = aggregateModifiers(
+    applySemiGuidedTag(
+      {
+        isSemiGuided:
+          weapon !== undefined &&
+          loadedSemiGuided(ctx.attacker.ammoState, weapon),
+        targetTagDesignated: ctx.target.tagDesignated,
+        isIndirectFire: ctx.usesIndirectFire,
+      },
+      unmarked.modifiers,
+    ),
+    hasGunneryAptitude(ctx.attacker.abilities ?? base?.abilities),
+  );
 
   return {
     hasLOS: ctx.hasDirectLOS,
