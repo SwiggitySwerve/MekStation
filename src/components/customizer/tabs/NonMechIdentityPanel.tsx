@@ -19,7 +19,6 @@ import React from 'react';
 import { Input, Select } from '@/components/ui/Input';
 import { ALL_RULES_LEVELS, RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { formatTonnage } from '@/utils/physical/tonnage';
 
 import {
   DerivedValue,
@@ -186,7 +185,8 @@ export function NonMechIdentityPanel({
               note={<SetOnTab tab="Structure" />}
               data-testid="non-mech-tonnage"
             >
-              {formatTonnage(tonnage)} t
+              {/* Unrounded: small support units are built to the kilogram. */}
+              {tonnage} t
             </DerivedValue>
           )}
         </FieldGrid>

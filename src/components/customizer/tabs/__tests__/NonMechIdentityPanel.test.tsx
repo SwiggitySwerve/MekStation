@@ -105,8 +105,8 @@ describe('NonMechIdentityPanel', () => {
     const { rerender } = render(<NonMechIdentityPanel {...makeProps()} />);
     expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
 
-    rerender(<NonMechIdentityPanel {...makeProps({ tonnage: 50 })} />);
-    expect(screen.getByTestId('non-mech-tonnage')).toHaveTextContent('50');
+    rerender(<NonMechIdentityPanel {...makeProps({ tonnage: 0.041 })} />);
+    expect(screen.getByTestId('non-mech-tonnage')).toHaveTextContent('0.041 t');
     expect(screen.getByText('Set on the Structure tab')).toBeInTheDocument();
     expect(screen.getByTestId('non-mech-tech-base')).toHaveTextContent(
       TechBase.INNER_SPHERE,
