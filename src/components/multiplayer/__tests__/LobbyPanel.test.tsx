@@ -129,45 +129,30 @@ describe('the one line beside the buttons', () => {
 describe('the match everybody is about to play', () => {
   const match = {
     mapRadius: 8,
-    turnLimit: 20,
+    goal: 'Destroy All · 20\u00a0Turns',
     quirks: false,
-    units: { 'alpha-1': ['Atlas AS7-D 1'], 'alpha-2': ['Locust LCT-1V 2'] },
+    units: { 'alpha-1': ['Atlas AS7-D'], 'alpha-2': ['Locust LCT-1V'] },
   };
-  const facts = (): (string | null)[] =>
-    within(screen.getByRole('list', { name: 'Match Setup' }))
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
+  const setup = () => screen.getByTestId('match-setup').textContent;
 
   it.each(['host', 'guest'])('is the same for the %s', (player) => {
     renderLobby(player, seats, match);
-    expect(facts()).toEqual([
-      '2 vs 2',
-      '3 of 4 Seats Filled',
-      'Map Radius 8',
-      '20\u00a0Turns',
-      'Quirks Off',
-    ]);
+    expect(setup()).toBe(
+      '2 vs 2 · 3 of 4 Seats Filled · Map Radius 8 Hexes · Destroy All · 20\u00a0Turns · Quirks Off',
+    );
     const open = document.querySelector('[data-slot-id="alpha-2"]');
-    expect(open).toHaveTextContent('Locust LCT-1V 2');
+    expect(open).toHaveTextContent('Locust LCT-1V');
     expect(open).not.toHaveTextContent('Atlas');
   });
 
   it('counts the seats of a match that tells no more', () => {
     renderLobby('host');
-    expect(facts()).toEqual(['2 vs 2', '3 of 4 Seats Filled']);
+    expect(setup()).toBe('2 vs 2 · 3 of 4 Seats Filled');
   });
 
   it('shows an old free-for-all as the battle it is', () => {
     renderLobby('host', defaultSeats('ffa-4'));
-    expect(facts()[0]).toBe('1 vs 3');
-  });
-
-  it('tells only the host that the computer can take an open seat', () => {
-    renderLobby('guest');
-    expect(
-      screen.getByText('A friend can join with the room code'),
-    ).toBeVisible();
-    expect(screen.queryByText(/set AI/)).toBeNull();
+    expect(setup()).toMatch(/^1 vs 3 · /);
   });
 });
 

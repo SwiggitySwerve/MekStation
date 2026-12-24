@@ -92,6 +92,10 @@ describe('MatchBrowser', () => {
     expect(rows).toHaveLength(2);
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent(/^Alice1 vs 11Join$/);
+    expect(
+      screen.getByRole('button', { name: "Join Alice's Lobby" }),
+    ).toBeVisible();
   });
 
   it('one-click join navigates to the lobby room code', async () => {
@@ -144,7 +148,7 @@ describe('MatchBrowser', () => {
       />,
     );
     const watch = await screen.findByRole('link', {
-      name: "Watch Carol's match",
+      name: "Watch Carol's Match",
     });
     expect(watch).toHaveAttribute('href', '/multiplayer/spectate/match%207');
     // The server lists running matches only when asked.

@@ -229,7 +229,20 @@ const SECTIONS: readonly {
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }],
+    options: [
+      {
+        key: 'playWithoutQuirks',
+        whenAbsent: true,
+        part: {
+          id: 'playWithoutQuirks',
+          label: OPTION_META.playWithoutQuirks.label,
+          description: OPTION_META.playWithoutQuirks.description,
+          read: ({ playWithoutQuirks }) =>
+            playWithoutQuirks === undefined ? undefined : !playWithoutQuirks,
+          write: (options, on) => ({ ...options, playWithoutQuirks: !on }),
+        },
+      },
+    ],
   },
   {
     title: 'Contracts',

@@ -282,11 +282,11 @@ it('tells a guest the setup and the unit each seat starts with', async () => {
   const setup = last?.kind === 'LobbyUpdated' ? last.match : undefined;
   expect(setup).toEqual({
     mapRadius: 8,
-    turnLimit: 5,
+    goal: 'Destroy All · 5\u00a0Turns',
     quirks: false,
     units: {
-      'alpha-1': ['Atlas AS7-D 1'],
-      'alpha-2': ['Locust LCT-1V 2'],
+      'alpha-1': ['Atlas AS7-D'],
+      'alpha-2': ['Locust LCT-1V'],
       'bravo-1': ['Marauder MAD-3R 1'],
       'bravo-2': ['Marauder MAD-3R 2'],
     },

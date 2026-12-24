@@ -8,8 +8,11 @@ const COPIED_MS = 1500;
 /** The code a host sends to the other players, with a button that copies it. */
 export function RoomCode({
   code,
+  note,
 }: {
   readonly code: string;
+  /** What the code is for, while it still matters. */
+  readonly note?: string;
 }): React.ReactElement {
   const text = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState<'idle' | 'copied' | 'selected'>('idle');
@@ -51,6 +54,11 @@ export function RoomCode({
           {state === 'copied' ? 'Copied' : 'Copy Code'}
         </Button>
       </div>
+      {note && (
+        <p className="text-text-theme-secondary mt-1 max-w-sm text-sm text-pretty">
+          {note}
+        </p>
+      )}
       <p role="status" className="text-text-theme-secondary text-xs">
         {state === 'selected' && 'The code is selected. Copy it by hand.'}
       </p>

@@ -1,45 +1,32 @@
-import Link from 'next/link';
 /**
- * Multiplayer Hub — `/multiplayer/index`.
+ * `/multiplayer`: join a match or create one; both open its lobby.
  *
- * Pages Router landing page for multiplayer. Two cards:
- *   - Create Match: form -> POST /api/multiplayer/matches -> navigate
- *     to /multiplayer/lobby/[roomCode] with the freshly minted code.
- *   - Join Match: room code input -> resolve via
- *     /api/multiplayer/invites/[roomCode] -> navigate to the lobby.
- *
- * Wave 5 of Phase 4 (capstone integration).
- *
- * Auth: the user must have an unlocked vault identity. We trigger the
- * password prompt inline if no token has been issued yet — minted via
- * `/api/multiplayer/auth/token`. The token is cached in component state
- * for the session.
+ * A player signs in with the vault password, which mints a short-lived token
+ * through `/api/multiplayer/auth/token`. It stays in this page's state only.
+ * With the password typed, Create and Join sign in by themselves.
  */
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type {
   IMatchConfig,
   IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
-import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { AppIcon, Button, Input, Notice } from '@/components/ui';
-import { decodeTokenFromWire } from '@/types/multiplayer/Player';
+import { AppIcon, Button, Card, Input } from '@/components/ui';
+import { mintToken } from '@/lib/multiplayer/client/playerToken';
 
 // =============================================================================
 // Types
 // =============================================================================
 
-interface ITokenState {
-  readonly wireToken: string;
-  readonly token: IPlayerToken;
-  readonly displayName: string;
-}
+type Step = 'auth' | 'create' | 'join';
 
 interface ICreateMatchResponse {
   readonly matchId: string;
@@ -54,75 +41,51 @@ interface IInviteResponse {
 }
 
 // =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Mint a token via the auth endpoint. Called inline when the user hits
- * Create or Join — we don't preflight on mount because most users land
- * on this page from the home dashboard before deciding to play.
- */
-async function mintToken(password: string): Promise<ITokenState> {
-  const res = await fetch('/api/multiplayer/auth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
-  });
-  if (!res.ok) {
-    const data = (await res.json()) as { error?: string };
-    throw new Error(data.error ?? `HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as {
-    token: string;
-    playerId: string;
-    displayName: string;
-  };
-  const decoded = decodeTokenFromWire(data.token);
-  if (!decoded) {
-    throw new Error('Server returned a malformed token');
-  }
-  return {
-    wireToken: data.token,
-    token: decoded,
-    displayName: data.displayName,
-  };
-}
-
-// =============================================================================
 // Page
 // =============================================================================
 
 export default function MultiplayerHubPage(): React.ReactElement {
   const router = useRouter();
-  const [tokenState, setTokenState] = useState<ITokenState | null>(null);
+  const [tokenState, setTokenState] = useState<MultiplayerTokenState | null>(
+    null,
+  );
   const [password, setPassword] = useState<string>('');
-  const [busy, setBusy] = useState<'create' | 'join' | 'auth' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<Step | null>(null);
+  const [failure, setFailure] = useState<{
+    readonly step: Step;
+    readonly reason: string;
+  } | null>(null);
+  const errorOf = (step: Step): string | null =>
+    failure?.step === step ? failure.reason : null;
 
   /**
-   * Wrap the supplied action with token issuance. If no cached token
-   * exists, the password prompt inline becomes the gate. Surfaces errors
-   * back into the local `error` state so the user sees what failed.
+   * Runs a step, signing in first when needed. A failure is shown at the step
+   * it belongs to; a failed sign-in takes the player to the password.
    */
   async function withAuth(
-    nextBusy: 'create' | 'join',
-    fn: (auth: ITokenState) => Promise<void>,
+    step: Step,
+    fn?: (auth: MultiplayerTokenState) => Promise<void>,
   ): Promise<void> {
-    setError(null);
-    setBusy(nextBusy);
+    setFailure(null);
+    setBusy(step);
+    let failing: Step = step;
     try {
       let auth = tokenState;
       if (!auth) {
-        if (!password) {
-          setError('Enter your vault password to continue');
-          return;
-        }
+        failing = 'auth';
+        if (!password) throw new Error('Enter your vault password first.');
         auth = await mintToken(password);
         setTokenState(auth);
+        failing = step;
       }
-      await fn(auth);
+      await fn?.(auth);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
+      setFailure({
+        step: failing,
+        reason: e instanceof Error ? e.message : 'Unknown error',
+      });
+      if (failing === 'auth') passwordField.current?.focus();
     } finally {
       setBusy(null);
     }
@@ -210,100 +173,94 @@ export default function MultiplayerHubPage(): React.ReactElement {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
-      <header className="mb-8">
+      <header className="mb-6">
         <Link
           href="/"
-          className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
+          className="text-text-theme-secondary hover:text-accent mb-4 inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
         >
-          <AppIcon name="arrow-left" size="inline" aria-hidden="true" /> Back to
-          dashboard
+          <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
+          Back to Dashboard
         </Link>
-        <h1 className="text-text-theme-primary mt-2 text-3xl font-bold">
+        <h1 className="text-text-theme-primary text-3xl font-bold">
           Multiplayer
         </h1>
         <ModeAvailabilityNotice mode="hosted" />
       </header>
 
       {!tokenState && (
-        <section className="mb-8 rounded-lg border border-amber-700 bg-amber-900/20 p-4">
-          <h2 className="text-sm font-semibold text-amber-200">
-            Vault password required
+        <Card as="section" className="mb-6">
+          <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
+            Sign In
           </h2>
-          <p className="mt-1 text-xs text-amber-300/80">
-            We mint a short-lived signing token from your vault identity so the
-            multiplayer server can verify who you are.
-          </p>
-          <p className="mt-2 text-xs text-amber-300/80">
-            Create or unlock a vault identity in Settings, then return here and
-            mint the short-lived token for this session.
-          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void withAuth('auth');
+            }}
+            className="flex flex-col gap-3 md:max-w-md"
+          >
+            <Input
+              ref={passwordField}
+              type="password"
+              autoComplete="current-password"
+              label="Vault Password"
+              description="It shows the other players that it is you."
+              variant="compact"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={errorOf('auth') ?? undefined}
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              fullWidth
+              disabled={busy === 'auth'}
+            >
+              {busy === 'auth' ? 'Signing In…' : 'Sign In'}
+            </Button>
+          </form>
           <Link
             href="/settings#vault"
-            className="mt-3 inline-flex rounded border border-amber-600 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-800/40"
+            className="text-text-theme-secondary hover:text-accent mt-2 inline-flex min-h-8 items-center text-sm underline pointer-coarse:min-h-11"
           >
-            Set up vault identity
+            First time here? Set up your identity in Settings.
           </Link>
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            label="Vault Password"
-            className="mt-3"
-          />
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={() => {
-              void withAuth('create', async () => {
-                /* token cached after withAuth returns */
-              });
-            }}
-            disabled={busy === 'auth' || password.length === 0}
-            className="mt-2"
-          >
-            Mint token
-          </Button>
-        </section>
+        </Card>
       )}
 
-      <Notice className="mb-4">{error}</Notice>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="border-border-theme bg-surface-deep rounded-lg border p-6">
-          <h2 className="mb-4 text-lg font-semibold text-emerald-300">
-            Create Match
-          </h2>
-          <CreateMatchForm
-            compactAvailability
-            onSubmit={handleCreate}
-            busy={busy === 'create'}
-          />
-        </section>
-        <section className="border-border-theme bg-surface-deep rounded-lg border p-6">
-          <h2 className="mb-4 text-lg font-semibold text-cyan-300">
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <Card as="section">
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
             Join Match
           </h2>
           <JoinMatchForm
-            compactAvailability
             onSubmit={handleJoin}
             busy={busy === 'join'}
+            error={errorOf('join')}
           />
-        </section>
-      </div>
-
-      {/* M3 — match browser: discover and one-click-join open lobbies.
-          The browser reuses the room-code join path (design D3): a Join
-          click navigates to /multiplayer/lobby/[roomCode]. */}
-      <div className="mt-6">
-        <MatchBrowser
-          compactAvailability
-          wireToken={tokenState?.wireToken ?? null}
-          onJoinLobby={(roomCode) => {
-            void router.push(
-              `/multiplayer/lobby/${encodeURIComponent(roomCode)}`,
-            );
-          }}
-        />
+          <div className="mt-6">
+            <MatchBrowser
+              wireToken={tokenState?.wireToken ?? null}
+              onJoinLobby={(roomCode) => {
+                void router.push(
+                  `/multiplayer/lobby/${encodeURIComponent(roomCode)}`,
+                );
+              }}
+            />
+          </div>
+        </Card>
+        <Card as="section">
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+            Create Match
+          </h2>
+          <CreateMatchForm
+            onSubmit={handleCreate}
+            busy={busy === 'create'}
+            error={errorOf('create')}
+            defaultName={tokenState?.displayName}
+            secondary={!tokenState}
+          />
+        </Card>
       </div>
     </div>
   );

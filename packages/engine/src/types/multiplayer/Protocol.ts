@@ -966,7 +966,8 @@ export const LobbyUpdatedSchema = z.object({
   match: z
     .object({
       mapRadius: z.number(),
-      turnLimit: z.number(),
+      /** What decides the battle, in the words the battle uses. */
+      goal: z.string(),
       quirks: z.boolean(),
       /** Names of the units each seat starts with, by slot id. */
       units: z.record(z.string(), z.array(z.string())),

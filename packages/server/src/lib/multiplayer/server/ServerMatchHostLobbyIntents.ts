@@ -289,7 +289,7 @@ export async function handleLobbyIntent(
 
   const update = lobbyUpdate(
     result.meta,
-    ctx.session.getSession().units,
+    ctx.session.getSession(),
     envelope.intentId,
   );
   ctx.broadcast(update);

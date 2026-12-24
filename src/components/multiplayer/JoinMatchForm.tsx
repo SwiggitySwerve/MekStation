@@ -1,34 +1,19 @@
 import { useState } from 'react';
-/**
- * JoinMatchForm — render the join-by-room-code form on the multiplayer hub.
- *
- * Wave 5 of Phase 4 (capstone integration). Pure controlled-form
- * component. Caller owns the resolve + navigate side-effect.
- *
- * Room codes are 6 ASCII chars (per Wave 3b's `generateRoomCode`); we
- * upper-case on submit so case-sensitive backends still match. The
- * input itself is case-tolerant for paste convenience.
- */
 
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Button, Input, Notice } from '@/components/ui';
-
-// =============================================================================
-// Props
-// =============================================================================
+import { Button, Input } from '@/components/ui';
 
 export interface IJoinMatchFormProps {
   readonly onSubmit: (roomCode: string) => void | Promise<void>;
   readonly busy?: boolean;
-  readonly compactAvailability?: boolean;
   readonly error?: string | null;
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
-export function JoinMatchForm(props: IJoinMatchFormProps): React.ReactElement {
+/** Joins by room code. Codes are upper case; the field takes any case. */
+export function JoinMatchForm({
+  onSubmit,
+  busy,
+  error,
+}: IJoinMatchFormProps): React.ReactElement {
   const [roomCode, setRoomCode] = useState<string>('');
 
   return (
@@ -37,30 +22,27 @@ export function JoinMatchForm(props: IJoinMatchFormProps): React.ReactElement {
         e.preventDefault();
         const trimmed = roomCode.trim().toUpperCase();
         if (!trimmed) return;
-        void props.onSubmit(trimmed);
+        void onSubmit(trimmed);
       }}
       className="space-y-4"
     >
-      <ModeAvailabilityNotice
-        mode="hosted"
-        compact={props.compactAvailability}
-      />
       <Input
         id="jm-roomCode"
-        label="Room code"
+        label="Room Code"
+        description="A friend who hosts sees it in their lobby."
         variant="compact"
         type="text"
         value={roomCode}
         onChange={(e) => setRoomCode(e.target.value)}
         maxLength={12}
         autoComplete="off"
-        placeholder="e.g. KR4P7M"
+        placeholder="KR4P7M"
         className="uppercase"
+        error={error ?? undefined}
         required
       />
-      <Notice>{props.error}</Notice>
-      <Button type="submit" variant="primary" fullWidth disabled={props.busy}>
-        {props.busy ? 'Joining…' : 'Join match'}
+      <Button type="submit" fullWidth disabled={busy}>
+        {busy ? 'Joining…' : 'Join Match'}
       </Button>
     </form>
   );

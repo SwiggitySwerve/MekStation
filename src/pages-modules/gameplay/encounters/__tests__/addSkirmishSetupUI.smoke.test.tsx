@@ -222,6 +222,12 @@ describe('authored scenario rules editor smoke test', () => {
       ).toBeInTheDocument();
     }
     expect(screen.getByTestId('optional-rule-tacops_los1')).toBeChecked();
+    const quirks = screen.getByTestId('optional-rule-quirks_off');
+    expect(quirks).toBeChecked();
+    fireEvent.click(quirks);
+    expect(onChange).toHaveBeenCalledWith({
+      optionalRules: ['tacops_los1', 'quirks_off'],
+    });
   });
 
   it('shows Forced Withdrawal on, and fixed, under Force Enemy Retreat', () => {

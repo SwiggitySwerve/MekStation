@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
+
+import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 
@@ -17,9 +19,14 @@ jest.mock('@/types/multiplayer/Player', () => ({
 }));
 
 import MultiplayerHubPage from '@/pages/multiplayer/index';
+import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 describe('MultiplayerHubPage vault gate', () => {
-  afterEach(() => jest.restoreAllMocks());
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    jest.restoreAllMocks();
+  });
   it.each(['preview', 'available'] as const)(
     'discloses hosted availability for %s',
     (status) => {
@@ -36,17 +43,55 @@ describe('MultiplayerHubPage vault gate', () => {
       }
     },
   );
-  it('offers vault identity setup and a path-forward affordance before token minting', () => {
+  it('asks for the password, says why and links to the first-time setup', () => {
     render(<MultiplayerHubPage />);
 
-    expect(screen.getByText(/vault password required/i)).toBeInTheDocument();
-
-    const setupLink = screen.getByRole('link', {
-      name: /set up vault identity/i,
-    });
-    expect(setupLink).toHaveAttribute('href', '/settings#vault');
+    expect(screen.getByLabelText('Vault Password')).toHaveAccessibleDescription(
+      'It shows the other players that it is you.',
+    );
     expect(
-      screen.getByText(/create or unlock a vault identity/i),
-    ).toBeInTheDocument();
+      screen.getByRole('link', { name: /set up your identity/i }),
+    ).toHaveAttribute('href', '/settings#vault');
+  });
+
+  const signIn = (status: number, body: object) => {
+    const fetchMock = jest.fn(async () => ({
+      ok: status < 400,
+      status,
+      json: async () => body,
+    }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    render(<MultiplayerHubPage />);
+    fireEvent.change(screen.getByLabelText('Vault Password'), {
+      target: { value: 'a password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    return fetchMock;
+  };
+
+  it('takes no space once the player is signed in', async () => {
+    jest
+      .mocked(decodeTokenFromWire)
+      .mockReturnValue({ playerId: 'p1' } as IPlayerToken);
+    const fetchMock = signIn(200, {
+      token: 'wire',
+      playerId: 'p1',
+      displayName: 'Hana',
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Vault Password')).toBeNull(),
+    );
+    expect(screen.queryByRole('heading', { name: 'Sign In' })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a wrong password at its field and returns there', async () => {
+    signIn(401, { error: 'Wrong password' });
+
+    const field = screen.getByLabelText('Vault Password');
+    await waitFor(() => expect(field).toBeInvalid());
+    expect(field).toHaveAccessibleDescription(/Wrong password/);
+    expect(field).toHaveFocus();
   });
 });

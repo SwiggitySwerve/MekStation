@@ -326,7 +326,7 @@ const routeProofs: readonly RouteProof[] = [
       {
         label: 'vault identity recovery link',
         role: 'link',
-        name: /Set up vault identity/i,
+        name: /Set up your identity/i,
       },
       {
         label: 'password input',

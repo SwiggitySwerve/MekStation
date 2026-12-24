@@ -311,6 +311,57 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockCapabilities = undefined;
   });
 
+  it.each([true, false])(
+    'says how seats fill only while one is open (open: %s)',
+    async (open) => {
+      const session = baseSession('lobby');
+      const lobby = lobbyState('lobby');
+      mockSession = {
+        ...session,
+        lobbyState: {
+          ...lobby,
+          seats: lobby.seats.map((seat) =>
+            open && seat.slotId === 'bravo-1'
+              ? { ...seat, occupant: null, ready: false }
+              : seat,
+          ),
+        },
+      };
+      render(<LobbyPage />);
+      await unlockVault();
+
+      await screen.findByTestId('match-setup');
+      expect(
+        screen.queryAllByText(
+          'Friends join with this code and get an open seat. The host can fill seats with AI.',
+        ),
+      ).toHaveLength(open ? 1 : 0);
+    },
+  );
+
+  it.each([
+    ['a newcomer', null, 'not an active member of this match'],
+    ['a player the host replaced', lobbyState('lobby'), 'membership revoked'],
+  ])('tells %s that the lobby is full', async (_who, known, reason) => {
+    mockReload.mockClear();
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'closed',
+      lobbyState: known,
+      closedInfo: {
+        code: 'AUTH_REJECTED',
+        reason,
+      },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    expect(await screen.findByTestId('multiplayer-lobby-full')).toBeVisible();
+    expect(screen.queryByText('Joining lobby...')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
   it("hands the planner the capabilities derived for this seat's side", async () => {
     mockCapabilities = new Map([['player-1', { walkMP: 4, runMP: 6 }]]);
     mockSession = baseSession('active');

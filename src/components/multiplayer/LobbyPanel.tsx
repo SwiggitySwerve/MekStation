@@ -2,6 +2,8 @@
  * The hosted lobby: who sits where, what is still missing, one next step.
  * Pure: the page owns the connection, the header and what leaving does.
  */
+import { Fragment } from 'react';
+
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
@@ -235,23 +237,28 @@ function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
     `${filled.length} of ${playing.length} Seats Filled`,
     ...(match
       ? [
-          `Map Radius ${match.mapRadius}`,
-          `${match.turnLimit}\u00a0Turns`,
+          `Map Radius ${match.mapRadius} Hexes`,
+          match.goal,
           `Quirks ${match.quirks ? 'On' : 'Off'}`,
         ]
       : []),
   ];
   return (
-    <ul
-      aria-label="Match Setup"
-      className="text-text-theme-primary flex flex-wrap gap-x-5 gap-y-1 text-sm"
+    // Balanced lines: a narrow screen must not leave one fact on its own.
+    <p
+      data-testid="match-setup"
+      className="text-text-theme-primary text-sm text-balance"
     >
-      {facts.map((fact) => (
-        <li key={fact} className="whitespace-nowrap">
-          {fact}
-        </li>
+      {facts.map((fact, index) => (
+        <Fragment key={fact}>
+          {index > 0 && ' '}
+          <span className="whitespace-nowrap">
+            {fact}
+            {index < facts.length - 1 && ' ·'}
+          </span>
+        </Fragment>
       ))}
-    </ul>
+    </p>
   );
 }
 

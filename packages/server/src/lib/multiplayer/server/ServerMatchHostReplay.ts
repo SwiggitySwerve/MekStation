@@ -482,7 +482,7 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update = lobbyUpdate(meta, ctx.session.getSession().units);
+  const update = lobbyUpdate(meta, ctx.session.getSession());
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     sendJoinGuardError(ctx, socket, guarded.error.message);

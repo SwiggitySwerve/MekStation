@@ -247,6 +247,54 @@ function LobbyClosedState(): React.ReactElement {
   );
 }
 
+/** Every seat is taken; one is free again when somebody leaves or the host opens it. */
+function LobbyFullState({
+  onRetry,
+}: {
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <div
+      data-testid="multiplayer-lobby-full"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+    >
+      <MatchPageHeader title="Lobby Full" />
+      <Notice
+        tone="info"
+        action={
+          <Button variant="primary" onClick={onRetry}>
+            Try Again
+          </Button>
+        }
+      >
+        Every seat is taken. Ask the host to open one, or join another match.
+      </Notice>
+    </div>
+  );
+}
+
+/** The server's words to a newcomer and to a player the host replaced. */
+const NO_SEAT_REASONS: readonly string[] = [
+  'not an active member of this match',
+  'membership revoked',
+];
+
+/**
+ * True when the server refused a player without a seat: a newcomer, or one the
+ * host replaced. While the match is a lobby it does so only when no seat is open.
+ */
+function isLobbyFull(
+  session: ReturnType<typeof useMultiplayerSession>,
+  resolution: IInviteResolution | null,
+): boolean {
+  return (
+    resolution?.status === 'lobby' &&
+    session.lobbyState?.status !== 'active' &&
+    session.closedInfo?.code === 'AUTH_REJECTED' &&
+    NO_SEAT_REASONS.includes(session.closedInfo.reason ?? '')
+  );
+}
+
 function lobbyFailure(
   session: ReturnType<typeof useMultiplayerSession>,
 ): 'binding' | 'retry-limit' | null {
@@ -409,6 +457,9 @@ export default function LobbyPage(): React.ReactElement {
     );
   }
 
+  if (isLobbyFull(session, resolution))
+    return <LobbyFullState onRetry={() => router.reload()} />;
+
   if (!resolution || !session.lobbyState) {
     return <LobbyJoiningState error={session.error} />;
   }
@@ -424,6 +475,9 @@ export default function LobbyPage(): React.ReactElement {
   const reconnecting = session.status !== 'ready';
   const lobbySeats = session.lobbyState.seats;
   const { playerId } = tokenState.token;
+  const hasOpenSeat = lobbySeats.some(
+    (seat) => seat.kind === 'human' && !seat.occupant,
+  );
 
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
@@ -488,7 +542,14 @@ export default function LobbyPage(): React.ReactElement {
             )
           }
         >
-          <RoomCode code={roomCode} />
+          <RoomCode
+            code={roomCode}
+            note={
+              hasOpenSeat
+                ? 'Friends join with this code and get an open seat. The host can fill seats with AI.'
+                : undefined
+            }
+          />
         </MatchPageHeader>
         {reconnecting && (
           <div id="connection-lost" className="mb-4">

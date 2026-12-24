@@ -1125,9 +1125,7 @@ export class ServerMatchHost {
       if (removal.kind === 'applied') {
         // Keep delivery cursors/acks by viewer identity: a later authenticated
         // re-registration resumes the same stream (including after restart).
-        this.broadcast(
-          lobbyUpdate(removal.meta, this.session.getSession().units),
-        );
+        this.broadcast(lobbyUpdate(removal.meta, this.session.getSession()));
       }
       return;
     }

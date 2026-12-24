@@ -14,9 +14,7 @@ export interface IMatchRosterPreset {
   readonly id: MatchRosterPresetId;
   readonly label: string;
   readonly playerUnitRef: string;
-  readonly playerUnitName: string;
   readonly opponentUnitRef: string;
-  readonly opponentUnitName: string;
 }
 
 type BootstrapSide = IMatchUnitBootstrapEntry['side'];
@@ -29,25 +27,19 @@ export const MATCH_ROSTER_PRESETS: readonly IMatchRosterPreset[] = [
     id: 'assault-vs-heavy',
     label: 'Atlas vs Marauder',
     playerUnitRef: 'atlas-as7-d',
-    playerUnitName: 'Atlas AS7-D',
     opponentUnitRef: 'marauder-mad-3r',
-    opponentUnitName: 'Marauder MAD-3R',
   },
   {
     id: 'atlas-mirror',
-    label: 'Atlas mirror',
+    label: 'Atlas Mirror',
     playerUnitRef: 'atlas-as7-d',
-    playerUnitName: 'Atlas AS7-D',
     opponentUnitRef: 'atlas-as7-d',
-    opponentUnitName: 'Atlas AS7-D',
   },
   {
     id: 'marauder-mirror',
-    label: 'Marauder mirror',
+    label: 'Marauder Mirror',
     playerUnitRef: 'marauder-mad-3r',
-    playerUnitName: 'Marauder MAD-3R',
     opponentUnitRef: 'marauder-mad-3r',
-    opponentUnitName: 'Marauder MAD-3R',
   },
 ];
 
@@ -105,15 +97,29 @@ function unitRefForSide(
   return side === 'player' ? preset.playerUnitRef : preset.opponentUnitRef;
 }
 
-function unitNameForSide(
-  preset: IMatchRosterPreset,
-  side: BootstrapSide,
-): string {
-  return side === 'player' ? preset.playerUnitName : preset.opponentUnitName;
-}
-
 function defaultUnitRefForSide(side: BootstrapSide): string {
   return side === 'player' ? 'atlas-as7-d' : 'marauder-mad-3r';
+}
+
+/** What the battle calls a unit the form offers, without a number. */
+export function rosterUnitName(unitRef: string): string {
+  return unitOptionByRef(unitRef).unitName;
+}
+
+/** Names every unit; a number follows only when its side has that design twice. */
+function named(
+  entries: readonly IMatchUnitBootstrapEntry[],
+): readonly IMatchUnitBootstrapEntry[] {
+  return entries.map((entry, index) => {
+    const alike = (other: IMatchUnitBootstrapEntry): boolean =>
+      other.side === entry.side && other.unitRef === entry.unitRef;
+    const name = rosterUnitName(entry.unitRef);
+    const number = entries.slice(0, index + 1).filter(alike).length;
+    return {
+      ...entry,
+      name: entries.filter(alike).length > 1 ? `${name} ${number}` : name,
+    };
+  });
 }
 
 function unitOptionByRef(unitRef: string): IMatchRosterUnitOption {
@@ -160,7 +166,6 @@ export function buildMatchUnitBootstrapForPreset(
         unitId: `${slug}-${sideSeatIndex}-${unitRef}`,
         unitRef,
         side,
-        name: `${unitNameForSide(preset, side)} ${sideSeatIndex}`,
         pilotRef: `${slug}-${sideSeatIndex}-pilot`,
         gunnery: 4,
         piloting: 5,
@@ -169,7 +174,7 @@ export function buildMatchUnitBootstrapForPreset(
     }
   });
 
-  return entries;
+  return named(entries);
 }
 
 export function buildCustomRosterSeatRows(
@@ -244,15 +249,15 @@ export function buildMatchUnitBootstrapForCustomRoster(
   inputs: Readonly<Record<string, Partial<IMatchCustomRosterSeatInput>>>,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  return buildCustomRosterSeatRows(layout, inputs).map((row) => ({
+  const entries = buildCustomRosterSeatRows(layout, inputs).map((row) => ({
     unitId: `${row.slotId}-${row.unitRef}`,
     unitRef: row.unitRef,
     side: row.side,
-    name: `${row.unitName} ${row.sideSeatIndex}`,
     pilotRef: seatPilotRef(row),
     gunnery: row.gunnery,
     piloting: row.piloting,
     ...savedPilotAbilities(row.savedPilot),
     startHex: startHexFor(row.side, row.sideSeatIndex, mapRadius),
   }));
+  return named(entries);
 }

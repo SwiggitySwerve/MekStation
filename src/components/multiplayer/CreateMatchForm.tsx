@@ -1,14 +1,10 @@
-import { useState } from 'react';
 /**
- * CreateMatchForm — render the create-match form on the multiplayer hub.
- *
- * Wave 5 of Phase 4 (capstone integration). Pure controlled-form
- * component. The page owns the submit side-effect (POST + navigate)
- * and threads it through `onSubmit`.
+ * The Create Match form. The page sends the match and opens its lobby.
  *
  * Sizes come from the layout table the server seats players by, and the
  * limits under a field from the values its control enforces.
  */
+import { useState } from 'react';
 
 import type { MatchRosterPresetId } from '@/lib/multiplayer/matchRosterPresets';
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
@@ -18,16 +14,21 @@ import {
   CustomRosterFields,
   useCustomRoster,
 } from '@/components/multiplayer/CustomRosterFields';
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Button, Checkbox, Input, Select } from '@/components/ui';
-import { PLAY_WITHOUT_QUIRKS } from '@/constants/scenario/battleSetupRules';
+import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
+import {
+  isSetupRuleOn,
+  USE_DESIGN_QUIRKS,
+  withSetupRule,
+} from '@/constants/scenario/battleSetupRules';
 import {
   buildMatchUnitBootstrapForCustomRoster,
   buildMatchUnitBootstrapForPreset,
   DEFAULT_MATCH_ROSTER_PRESET_ID,
   MATCH_ROSTER_PRESETS,
+  rosterUnitName,
 } from '@/lib/multiplayer/matchRosterPresets';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 
 import { teamSize } from './teamSize';
@@ -52,7 +53,11 @@ export interface ICreateMatchFormValue {
 export interface ICreateMatchFormProps {
   readonly onSubmit: (value: ICreateMatchFormValue) => void | Promise<void>;
   readonly busy?: boolean;
-  readonly compactAvailability?: boolean;
+  readonly error?: string | null;
+  /** Offered until the player types another one. */
+  readonly defaultName?: string;
+  /** Another step comes first, so this button is not the main one. */
+  readonly secondary?: boolean;
 }
 
 // =============================================================================
@@ -67,74 +72,102 @@ const PLAYERS = HOSTED_LAYOUTS.map((layout) => ({
 
 const LAYOUT_OPTIONS = PLAYERS.map(({ layout, seats }) => ({
   value: layout,
-  label: `${teamSize(seats)} (${seats.length} players)`,
+  label: `${teamSize(seats)} (${seats.length} Players)`,
 }));
 
-const PLAYER_LIMITS = `${PLAYERS[0].seats.length} to ${PLAYERS[PLAYERS.length - 1].seats.length} players, one 'Mech each. The computer can take open seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch.`;
+const PLAYER_LIMITS = `${PLAYERS[0].seats.length} to ${PLAYERS[PLAYERS.length - 1].seats.length} seats with one 'Mech each; at least one needs a person. Friends join with the room code, the computer can take open seats, and up to ${MAX_SPECTATORS_PER_MATCH} people can watch.`;
 
 const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
 
 type MatchRosterMode = 'preset' | 'custom';
 
+/** "Alpha: 4 × Atlas AS7-D · Bravo: 4 × Marauder MAD-3R", as the match starts. */
+function sidesText(
+  layout: TeamLayout,
+  units: readonly IMatchUnitBootstrapEntry[],
+): string {
+  const seats = defaultSeats(layout);
+  const owned = unitsOfSeats(seats, units);
+  const sides = new Map<string, Map<string, number>>();
+  for (const seat of seats) {
+    const designs = sides.get(seat.side) ?? new Map<string, number>();
+    sides.set(seat.side, designs);
+    for (const { unitRef } of owned.get(seat.slotId) ?? [])
+      designs.set(unitRef, (designs.get(unitRef) ?? 0) + 1);
+  }
+  return Array.from(sides, ([side, designs]) => {
+    const parts = Array.from(designs, ([unitRef, count]) =>
+      `${count > 1 ? `${count} × ` : ''}${rosterUnitName(unitRef)}`.replace(
+        / /g,
+        '\u00a0',
+      ),
+    );
+    return `${side}:\u00a0${parts.join(', ')}`;
+  }).join(' · ');
+}
+
+const ROSTER_OPTIONS = [
+  ...MATCH_ROSTER_PRESETS.map(({ id, label }) => ({ value: id, label })),
+  { value: 'custom', label: "Custom: Choose Each 'Mech" },
+];
+
 // =============================================================================
 // Component
 // =============================================================================
 
-export function CreateMatchForm(
-  props: ICreateMatchFormProps,
-): React.ReactElement {
+export function CreateMatchForm({
+  onSubmit,
+  busy,
+  error,
+  defaultName = 'MechWarrior',
+  secondary,
+}: ICreateMatchFormProps): React.ReactElement {
   const [layout, setLayout] = useState<TeamLayout>('1v1');
-  const [displayName, setDisplayName] = useState<string>('MechWarrior');
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [mapRadius, setMapRadius] = useState<number>(8);
   const [turnLimit, setTurnLimit] = useState<number>(20);
-  const [withoutQuirks, setWithoutQuirks] = useState<boolean>(false);
+  const [optionalRules, setOptionalRules] = useState<readonly string[]>([]);
   const [rosterMode, setRosterMode] = useState<MatchRosterMode>('preset');
   const [rosterPresetId, setRosterPresetId] = useState<MatchRosterPresetId>(
     DEFAULT_MATCH_ROSTER_PRESET_ID,
   );
   const customRoster = useCustomRoster(layout, rosterMode === 'custom');
+  const displayName = typedName ?? defaultName;
+  const unitBootstrap =
+    rosterMode === 'custom'
+      ? buildMatchUnitBootstrapForCustomRoster(
+          layout,
+          customRoster.seatInputs,
+          mapRadius,
+        )
+      : buildMatchUnitBootstrapForPreset(layout, rosterPresetId, mapRadius);
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void props.onSubmit({
+        void onSubmit({
           layout,
           displayName,
           mapRadius,
           turnLimit,
           fogOfWar: false,
-          ...(withoutQuirks ? { optionalRules: [PLAY_WITHOUT_QUIRKS.id] } : {}),
+          ...(optionalRules.length > 0 ? { optionalRules } : {}),
           rosterMode,
           rosterPresetId,
-          unitBootstrap:
-            rosterMode === 'custom'
-              ? buildMatchUnitBootstrapForCustomRoster(
-                  layout,
-                  customRoster.seatInputs,
-                  mapRadius,
-                )
-              : buildMatchUnitBootstrapForPreset(
-                  layout,
-                  rosterPresetId,
-                  mapRadius,
-                ),
+          unitBootstrap,
         });
       }}
       className="space-y-4"
     >
-      <ModeAvailabilityNotice
-        mode="hosted"
-        compact={props.compactAvailability}
-      />
       <Input
         id="cm-displayName"
-        label="Display name"
+        label="Display Name"
         variant="compact"
         type="text"
         value={displayName}
-        onChange={(e) => setDisplayName(e.target.value)}
+        onChange={(e) => setTypedName(e.target.value)}
         maxLength={64}
         required
       />
@@ -151,56 +184,39 @@ export function CreateMatchForm(
         }}
         options={LAYOUT_OPTIONS}
       />
-      <fieldset className="border-border-theme bg-surface-deep/70 space-y-3 rounded border p-3">
-        <legend className="text-text-theme-secondary px-1 text-xs font-medium tracking-wide uppercase">
-          Unit roster
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-center gap-2 rounded border px-3 py-2 text-sm">
-            <input
-              type="radio"
-              name="cm-rosterMode"
-              value="preset"
-              checked={rosterMode === 'preset'}
-              onChange={() => setRosterMode('preset')}
-              className="border-border-theme bg-surface-deep h-4 w-4 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span>Preset</span>
-          </label>
-          <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-center gap-2 rounded border px-3 py-2 text-sm">
-            <input
-              type="radio"
-              name="cm-rosterMode"
-              value="custom"
-              checked={rosterMode === 'custom'}
-              onChange={() => setRosterMode('custom')}
-              className="border-border-theme bg-surface-deep h-4 w-4 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span>Custom</span>
-          </label>
-        </div>
-        {rosterMode === 'preset' ? (
-          <Select
-            id="cm-rosterPreset"
-            label="Unit roster preset"
-            variant="compact"
-            value={rosterPresetId}
-            onChange={(e) =>
-              setRosterPresetId(e.target.value as MatchRosterPresetId)
+      <div>
+        <Select
+          id="cm-roster"
+          label="'Mechs"
+          variant="compact"
+          value={rosterMode === 'custom' ? 'custom' : rosterPresetId}
+          aria-describedby={
+            rosterMode === 'preset' ? 'cm-roster-sides' : undefined
+          }
+          onChange={(e) => {
+            if (e.target.value === 'custom') {
+              setRosterMode('custom');
+              return;
             }
-            options={MATCH_ROSTER_PRESETS.map((preset) => ({
-              value: preset.id,
-              label: preset.label,
-            }))}
-          />
-        ) : (
-          <CustomRosterFields roster={customRoster} />
+            setRosterMode('preset');
+            setRosterPresetId(e.target.value as MatchRosterPresetId);
+          }}
+          options={ROSTER_OPTIONS}
+        />
+        {rosterMode === 'preset' && (
+          <p
+            id="cm-roster-sides"
+            className="text-text-theme-secondary mt-2 text-xs"
+          >
+            {sidesText(layout, unitBootstrap)}
+          </p>
         )}
-      </fieldset>
+      </div>
+      {rosterMode === 'custom' && <CustomRosterFields roster={customRoster} />}
       <div className="grid grid-cols-2 gap-3">
         <Input
           id="cm-mapRadius"
-          label="Map radius"
+          label="Map Radius"
           description={`${MAP_RADIUS.min} to ${MAP_RADIUS.max} hexes`}
           variant="compact"
           type="number"
@@ -210,7 +226,7 @@ export function CreateMatchForm(
         />
         <Input
           id="cm-turnLimit"
-          label="Turn limit"
+          label="Turn Limit"
           description={`${TURN_LIMIT.min} to ${TURN_LIMIT.max} turns`}
           variant="compact"
           type="number"
@@ -220,20 +236,21 @@ export function CreateMatchForm(
         />
       </div>
       <Checkbox
-        label={PLAY_WITHOUT_QUIRKS.label}
-        description={PLAY_WITHOUT_QUIRKS.description}
-        checked={withoutQuirks}
-        onChange={setWithoutQuirks}
+        label={USE_DESIGN_QUIRKS.label}
+        description={USE_DESIGN_QUIRKS.description}
+        checked={isSetupRuleOn(USE_DESIGN_QUIRKS, optionalRules)}
+        onChange={(on) =>
+          setOptionalRules(withSetupRule(USE_DESIGN_QUIRKS, on, optionalRules))
+        }
       />
-      <Checkbox
-        label="Double-blind (fog of war)"
-        description="Fog of war is unavailable in multiplayer in this release."
-        checked={false}
-        disabled
-        onChange={() => undefined}
-      />
-      <Button type="submit" variant="primary" fullWidth disabled={props.busy}>
-        {props.busy ? 'Creating…' : 'Create match'}
+      <Notice>{error}</Notice>
+      <Button
+        type="submit"
+        variant={secondary ? 'secondary' : 'primary'}
+        fullWidth
+        disabled={busy}
+      >
+        {busy ? 'Creating…' : 'Create Match'}
       </Button>
     </form>
   );

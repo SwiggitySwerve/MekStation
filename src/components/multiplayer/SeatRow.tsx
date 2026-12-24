@@ -64,14 +64,6 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
     Boolean,
   );
 
-  // Someone who can take the seat has the button for it.
-  const hint =
-    isOpen &&
-    !props.canOccupy &&
-    (props.canHostManage
-      ? 'Share the room code or set AI'
-      : 'A friend can join with the room code');
-
   return (
     <li
       data-slot-id={seat.slotId}
@@ -83,7 +75,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
             {seat.seatNumber}
           </span>
         )}
-        <div className="text-text-theme-secondary flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+        <div className="min-w-0">
           <p
             className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
           >
@@ -104,11 +96,10 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
               </span>
             )}
           </p>
-          {hint && (
-            <p className="max-md:order-last max-md:basis-full">{hint}</p>
-          )}
           {props.units.length > 0 && (
-            <p className="basis-full">{props.units.join(', ')}</p>
+            <p className="text-text-theme-secondary text-sm">
+              {props.units.join(', ')}
+            </p>
           )}
         </div>
       </div>

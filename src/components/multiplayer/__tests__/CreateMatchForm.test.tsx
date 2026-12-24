@@ -2,8 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 
-import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
-
 import { CreateMatchForm } from '../CreateMatchForm';
 
 describe('CreateMatchForm', () => {
@@ -11,7 +9,7 @@ describe('CreateMatchForm', () => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create match' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Match' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledWith({
@@ -44,20 +42,35 @@ describe('CreateMatchForm', () => {
     expect(
       Array.from(players.children, (option) => option.textContent),
     ).toEqual([
-      '1 vs 1 (2 players)',
-      '2 vs 2 (4 players)',
-      '3 vs 3 (6 players)',
-      '4 vs 4 (8 players)',
+      '1 vs 1 (2 Players)',
+      '2 vs 2 (4 Players)',
+      '3 vs 3 (6 Players)',
+      '4 vs 4 (8 Players)',
     ]);
     expect(players).toHaveAccessibleDescription(
-      "2 to 8 players, one 'Mech each. The computer can take open seats. Up to 16 people can watch.",
+      "2 to 8 seats with one 'Mech each; at least one needs a person. Friends join with the room code, the computer can take open seats, and up to 16 people can watch.",
     );
-    expect(screen.getByLabelText('Map radius')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText('Map Radius')).toHaveAccessibleDescription(
       '4 to 20 hexes',
     );
-    expect(screen.getByLabelText('Turn limit')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText('Turn Limit')).toHaveAccessibleDescription(
       '5 to 50 turns',
     );
+  });
+
+  it('says what each side gets for the chosen size', () => {
+    render(<CreateMatchForm onSubmit={jest.fn()} />);
+    const mechs = screen.getByLabelText("'Mechs");
+    const sides = () =>
+      document
+        .getElementById(mechs.getAttribute('aria-describedby') ?? '')
+        ?.textContent?.replace(/\u00a0/g, ' ');
+
+    expect(sides()).toBe('Alpha: Atlas AS7-D · Bravo: Marauder MAD-3R');
+    fireEvent.change(screen.getByLabelText('Players'), {
+      target: { value: '4v4' },
+    });
+    expect(sides()).toBe('Alpha: 4 × Atlas AS7-D · Bravo: 4 × Marauder MAD-3R');
   });
 
   it('hosts a match without quirks when the player says so', async () => {
@@ -65,66 +78,22 @@ describe('CreateMatchForm', () => {
     render(<CreateMatchForm onSubmit={onSubmit} />);
 
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Play Without Quirks' }),
+      screen.getByRole('checkbox', { name: 'Use Design Quirks' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Create match' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Match' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0].optionalRules).toEqual(['quirks_off']);
-  });
-
-  it.each([false, true])('explains unavailable fog while busy=%s', (busy) => {
-    render(<CreateMatchForm onSubmit={jest.fn()} busy={busy} />);
-
-    const checkbox = screen.getByRole('checkbox', {
-      name: 'Double-blind (fog of war)',
-    });
-    expect(checkbox).toBeDisabled();
-    expect(checkbox).not.toBeChecked();
-    expect(checkbox).toHaveAccessibleDescription(
-      'Fog of war is unavailable in multiplayer in this release.',
-    );
-    expect(
-      screen.getByText(
-        'Fog of war is unavailable in multiplayer in this release.',
-      ),
-    ).toBeVisible();
-  });
-
-  it('keeps fog disabled after attempted selection and submits fog off', async () => {
-    const user = userEvent.setup();
-    const onSubmit = jest.fn();
-    render(<CreateMatchForm onSubmit={onSubmit} />);
-
-    const checkbox = screen.getByRole('checkbox', {
-      name: 'Double-blind (fog of war)',
-    });
-    await user.click(checkbox);
-    await user.click(screen.getByText('Double-blind (fog of war)'));
-    expect(checkbox).not.toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Create match' }));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith({
-      layout: '1v1',
-      displayName: 'MechWarrior',
-      mapRadius: 8,
-      turnLimit: 20,
-      fogOfWar: false,
-      rosterMode: 'preset',
-      rosterPresetId: 'assault-vs-heavy',
-      unitBootstrap: expect.any(Array),
-    });
   });
 
   it('submits the selected roster preset as explicit match bootstrap', async () => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('Unit roster preset'), {
+    fireEvent.change(screen.getByLabelText("'Mechs"), {
       target: { value: 'atlas-mirror' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create match' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Match' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledWith(
@@ -151,32 +120,34 @@ describe('CreateMatchForm', () => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);
 
-    fireEvent.click(screen.getByLabelText('Custom'));
-    fireEvent.change(screen.getByLabelText('Alpha #1 unit'), {
+    fireEvent.change(screen.getByLabelText("'Mechs"), {
+      target: { value: 'custom' },
+    });
+    fireEvent.change(screen.getByLabelText("Alpha 1 'Mech"), {
       target: { value: 'awesome-aws-8q' },
     });
-    fireEvent.change(screen.getByLabelText('Alpha #1 pilot'), {
+    fireEvent.change(screen.getByLabelText('Alpha 1 Pilot'), {
       target: { value: 'Morgan Kell' },
     });
-    fireEvent.change(screen.getByLabelText('Alpha #1 gunnery'), {
+    fireEvent.change(screen.getByLabelText('Alpha 1 Gunnery'), {
       target: { value: '3' },
     });
-    fireEvent.change(screen.getByLabelText('Alpha #1 piloting'), {
+    fireEvent.change(screen.getByLabelText('Alpha 1 Piloting'), {
       target: { value: '4' },
     });
-    fireEvent.change(screen.getByLabelText('Bravo #1 unit'), {
+    fireEvent.change(screen.getByLabelText("Bravo 1 'Mech"), {
       target: { value: 'locust-lct-1v' },
     });
-    fireEvent.change(screen.getByLabelText('Bravo #1 pilot'), {
+    fireEvent.change(screen.getByLabelText('Bravo 1 Pilot'), {
       target: { value: 'Natasha Kerensky' },
     });
-    fireEvent.change(screen.getByLabelText('Bravo #1 gunnery'), {
+    fireEvent.change(screen.getByLabelText('Bravo 1 Gunnery'), {
       target: { value: '2' },
     });
-    fireEvent.change(screen.getByLabelText('Bravo #1 piloting'), {
+    fireEvent.change(screen.getByLabelText('Bravo 1 Piloting'), {
       target: { value: '3' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create match' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Match' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit).toHaveBeenCalledWith(
@@ -205,26 +176,4 @@ describe('CreateMatchForm', () => {
       }),
     );
   });
-});
-
-describe('hosted create availability', () => {
-  afterEach(() => jest.restoreAllMocks());
-  it.each(['preview', 'available'] as const)(
-    'discloses %s without disabling creation',
-    (status) => {
-      jest.replaceProperty(modeAvailability.hosted, 'status', status);
-      render(<CreateMatchForm onSubmit={jest.fn()} />);
-      expect(
-        screen.getByRole('button', { name: 'Create match' }),
-      ).toBeEnabled();
-      if (status === 'available')
-        expect(
-          screen.queryByText(modeAvailability.hosted.sentence),
-        ).not.toBeInTheDocument();
-      else
-        expect(
-          screen.getByText(modeAvailability.hosted.sentence),
-        ).toBeVisible();
-    },
-  );
 });

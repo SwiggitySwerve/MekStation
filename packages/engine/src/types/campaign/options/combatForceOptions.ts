@@ -69,9 +69,10 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   playWithoutQuirks: {
     key: 'playWithoutQuirks',
     group: OptionGroupId.Combat,
-    label: 'Play Without Quirks',
+    // The Options page shows the opposite of the stored value.
+    label: 'Use Design Quirks',
     description:
-      "Turns off unit quirks in this campaign's battles, maintenance checks and sale prices.",
+      "Unit quirks count in this campaign's battles, maintenance checks and sale prices.",
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },

@@ -12,7 +12,9 @@ describe('CreateMatchForm accessibility', () => {
     async (mode) => {
       const { container } = render(<CreateMatchForm onSubmit={jest.fn()} />);
       if (mode === 'custom') {
-        fireEvent.click(screen.getByLabelText('Custom'));
+        fireEvent.change(screen.getByLabelText("'Mechs"), {
+          target: { value: 'custom' },
+        });
       }
 
       expect(await axe(container)).toHaveNoViolations();
@@ -35,8 +37,10 @@ describe('CreateMatchForm saved pilot accessibility', () => {
       loadPilots: jest.fn().mockResolvedValue(undefined),
     });
     const { container } = render(<CreateMatchForm onSubmit={jest.fn()} />);
-    fireEvent.click(screen.getByLabelText('Custom'));
-    fireEvent.change(screen.getByLabelText('Alpha #1 Saved Pilot'), {
+    fireEvent.change(screen.getByLabelText("'Mechs"), {
+      target: { value: 'custom' },
+    });
+    fireEvent.change(screen.getByLabelText('Alpha 1 Saved Pilot'), {
       target: { value: 'pilot-1' },
     });
 

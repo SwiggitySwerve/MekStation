@@ -5,9 +5,8 @@ import {
   type MultiplayerMode,
 } from '@/lib/multiplayer/modeAvailability';
 import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
+import MultiplayerHubPage from '@/pages/multiplayer/index';
 
-import { JoinMatchForm } from '../JoinMatchForm';
-import { MatchBrowser } from '../MatchBrowser';
 import { ModeAvailabilityNotice } from '../ModeAvailabilityNotice';
 
 describe('multiplayer availability notices', () => {
@@ -48,23 +47,18 @@ describe('multiplayer availability notices', () => {
 describe('availability on selection surfaces', () => {
   afterEach(() => jest.restoreAllMocks());
   it.each(['preview', 'available'] as const)(
-    'discloses the %s join form',
+    'discloses the %s Multiplayer page once, not in each of its parts',
     (status) => {
       jest.replaceProperty(modeAvailability.hosted, 'status', status);
-      render(<JoinMatchForm onSubmit={jest.fn()} />);
+      render(<MultiplayerHubPage />);
+      expect(screen.getByRole('button', { name: 'Join Match' })).toBeVisible();
       expect(
-        screen.queryByText(modeAvailability.hosted.sentence) !== null,
-      ).toBe(status !== 'available');
-    },
-  );
-  it.each(['preview', 'available'] as const)(
-    'discloses the %s match browser',
-    (status) => {
-      jest.replaceProperty(modeAvailability.hosted, 'status', status);
-      render(<MatchBrowser wireToken={null} onJoinLobby={jest.fn()} />);
+        screen.getByRole('button', { name: 'Create Match' }),
+      ).toBeEnabled();
+      expect(screen.getByTestId('match-browser')).toBeVisible();
       expect(
-        screen.queryByText(modeAvailability.hosted.sentence) !== null,
-      ).toBe(status !== 'available');
+        screen.queryAllByText(modeAvailability.hosted.sentence),
+      ).toHaveLength(status === 'available' ? 0 : 1);
     },
   );
   it.each(['disabled', 'available'] as const)(

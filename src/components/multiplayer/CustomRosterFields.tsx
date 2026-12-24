@@ -1,5 +1,5 @@
 /**
- * The custom half of the hosted match roster: one card per seat, each with a
+ * The custom half of the hosted match roster: one group per seat, each with a
  * typed pilot or one of the player's saved pilots.
  */
 
@@ -110,19 +110,109 @@ export function useCustomRoster(
   };
 }
 
-/** The seat cards of a custom roster, with a hint when no pilot can be chosen. */
+/** One seat: its 'Mech, its pilot's name and skills. */
+function SeatFields({
+  row,
+  roster,
+}: {
+  readonly row: IMatchCustomRosterSeatRow;
+  readonly roster: ICustomRoster;
+}): React.ReactElement {
+  const { rows, savedPilots, updateSeat, chooseSavedPilot } = roster;
+  const { slotId, savedPilot } = row;
+  const seat = `${row.sideLabel} ${row.seatNumber}`;
+  const field = (name: string) => ({
+    id: `cm-custom-${slotId}-${name}`,
+    label: name,
+    // The visible word plus the seat, which a screen reader cannot see.
+    'aria-label': `${seat} ${name}`,
+    variant: 'compact' as const,
+  });
+  const taken = new Set(
+    rows.flatMap((other) =>
+      other.slotId !== slotId && other.savedPilot ? [other.savedPilot.id] : [],
+    ),
+  );
+  return (
+    <div role="group" aria-label={seat} className="py-3">
+      <h4 className="text-text-theme-primary mb-1 text-sm font-medium">
+        {seat}
+      </h4>
+      <div className="grid grid-cols-4 gap-x-3 gap-y-2">
+        <div className="col-span-4">
+          <Select
+            {...field("'Mech")}
+            value={row.unitRef}
+            onChange={(e) => updateSeat(slotId, { unitRef: e.target.value })}
+            options={MATCH_ROSTER_UNIT_OPTIONS.map((option) => ({
+              value: option.unitRef,
+              label: option.unitName,
+            }))}
+          />
+        </div>
+        {savedPilots.length > 0 && (
+          <div className="col-span-4">
+            <Select
+              {...field('Saved Pilot')}
+              value={savedPilot?.id ?? ''}
+              onChange={(e) => chooseSavedPilot(slotId, e.target.value)}
+            >
+              <option value="">Typed Pilot</option>
+              {savedPilots.map((pilot) => (
+                <option
+                  key={pilot.id}
+                  value={pilot.id}
+                  disabled={taken.has(pilot.id)}
+                >
+                  {`${pilot.name} (${pilot.skills.gunnery}/${pilot.skills.piloting})${taken.has(pilot.id) ? ' (Seat Taken)' : ''}`}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+        <div className="col-span-2">
+          <Input
+            {...field('Pilot')}
+            type="text"
+            value={row.pilotName}
+            readOnly={savedPilot !== undefined}
+            onChange={(e) => updateSeat(slotId, { pilotName: e.target.value })}
+            maxLength={64}
+          />
+        </div>
+        <Select
+          {...field('Gunnery')}
+          value={row.gunnery}
+          disabled={savedPilot !== undefined}
+          onChange={(e) =>
+            updateSeat(slotId, { gunnery: Number(e.target.value) })
+          }
+          options={SKILL_OPTIONS}
+        />
+        <Select
+          {...field('Piloting')}
+          value={row.piloting}
+          disabled={savedPilot !== undefined}
+          onChange={(e) =>
+            updateSeat(slotId, { piloting: Number(e.target.value) })
+          }
+          options={SKILL_OPTIONS}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The seats of a custom roster, with a hint when no pilot can be chosen. */
 export function CustomRosterFields({
   roster,
 }: {
   readonly roster: ICustomRoster;
 }): React.ReactElement {
-  const { rows, savedPilots, updateSeat, chooseSavedPilot } = roster;
-  const takenPilotIds = new Set(rows.map((row) => row.savedPilot?.id));
-
   return (
-    <div className="space-y-3">
-      {savedPilots.length === 0 && (
-        <p className="text-text-theme-secondary text-xs">
+    <div className="divide-border-theme-subtle divide-y">
+      {roster.savedPilots.length === 0 && (
+        <p className="text-text-theme-secondary pb-3 text-xs">
           {roster.loading
             ? 'Loading saved pilots…'
             : roster.error
@@ -130,100 +220,8 @@ export function CustomRosterFields({
               : 'No saved pilots are available. Type each pilot below.'}
         </p>
       )}
-      {rows.map((row) => (
-        <div
-          key={row.slotId}
-          className="border-border-theme-subtle bg-surface-deep/70 rounded border p-3"
-        >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="text-text-theme-primary text-sm font-medium">
-              {row.sideLabel} #{row.seatNumber}
-            </div>
-            <div className="text-text-theme-secondary text-xs">
-              {row.side === 'player' ? 'Player side' : 'Opponent side'}
-            </div>
-          </div>
-          {savedPilots.length > 0 && (
-            <div className="mb-3">
-              <Select
-                id={`cm-custom-${row.slotId}-savedPilot`}
-                label={`${row.sideLabel} #${row.seatNumber} Saved Pilot`}
-                variant="compact"
-                value={row.savedPilot?.id ?? ''}
-                onChange={(e) => chooseSavedPilot(row.slotId, e.target.value)}
-              >
-                <option value="">Typed Pilot</option>
-                {savedPilots.map((pilot) => {
-                  const taken =
-                    takenPilotIds.has(pilot.id) &&
-                    pilot.id !== row.savedPilot?.id;
-                  return (
-                    <option key={pilot.id} value={pilot.id} disabled={taken}>
-                      {`${pilot.name} (${pilot.skills.gunnery}/${pilot.skills.piloting})${taken ? ' (Seat Taken)' : ''}`}
-                    </option>
-                  );
-                })}
-              </Select>
-            </div>
-          )}
-          <div className="grid gap-3 md:grid-cols-2">
-            <Select
-              id={`cm-custom-${row.slotId}-unit`}
-              label={`${row.sideLabel} #${row.seatNumber} unit`}
-              variant="compact"
-              value={row.unitRef}
-              onChange={(e) =>
-                updateSeat(row.slotId, {
-                  unitRef: e.target.value,
-                })
-              }
-              options={MATCH_ROSTER_UNIT_OPTIONS.map((option) => ({
-                value: option.unitRef,
-                label: option.unitName,
-              }))}
-            />
-            <Input
-              id={`cm-custom-${row.slotId}-pilot`}
-              label={`${row.sideLabel} #${row.seatNumber} pilot`}
-              variant="compact"
-              type="text"
-              value={row.pilotName}
-              readOnly={row.savedPilot !== undefined}
-              onChange={(e) =>
-                updateSeat(row.slotId, {
-                  pilotName: e.target.value,
-                })
-              }
-              maxLength={64}
-            />
-            <Select
-              id={`cm-custom-${row.slotId}-gunnery`}
-              label={`${row.sideLabel} #${row.seatNumber} gunnery`}
-              variant="compact"
-              value={row.gunnery}
-              disabled={row.savedPilot !== undefined}
-              onChange={(e) =>
-                updateSeat(row.slotId, {
-                  gunnery: Number(e.target.value),
-                })
-              }
-              options={SKILL_OPTIONS}
-            />
-            <Select
-              id={`cm-custom-${row.slotId}-piloting`}
-              label={`${row.sideLabel} #${row.seatNumber} piloting`}
-              variant="compact"
-              value={row.piloting}
-              disabled={row.savedPilot !== undefined}
-              onChange={(e) =>
-                updateSeat(row.slotId, {
-                  piloting: Number(e.target.value),
-                })
-              }
-              options={SKILL_OPTIONS}
-            />
-          </div>
-        </div>
+      {roster.rows.map((row) => (
+        <SeatFields key={row.slotId} row={row} roster={roster} />
       ))}
     </div>
   );

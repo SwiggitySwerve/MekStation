@@ -60,12 +60,14 @@ function renderCustom(
   });
   const onSubmit = jest.fn();
   render(<CreateMatchForm onSubmit={onSubmit} />);
-  fireEvent.click(screen.getByLabelText('Custom'));
+  fireEvent.change(screen.getByLabelText("'Mechs"), {
+    target: { value: 'custom' },
+  });
   return onSubmit;
 }
 
 async function submit(onSubmit: jest.Mock): Promise<ICreateMatchFormValue> {
-  fireEvent.click(screen.getByRole('button', { name: 'Create match' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create Match' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   return onSubmit.mock.calls.at(-1)?.[0] as ICreateMatchFormValue;
 }
@@ -88,7 +90,7 @@ describe('CreateMatchForm saved pilots', () => {
     renderCustom([ROOKIE, DEAD, ACE, GONE]);
 
     expect(loadPilots).toHaveBeenCalled();
-    expect(optionNames('Alpha #1')).toEqual([
+    expect(optionNames('Alpha 1')).toEqual([
       'Typed Pilot',
       'Ace Ann (2/3)',
       'Rookie Ray (5/6)',
@@ -97,12 +99,12 @@ describe('CreateMatchForm saved pilots', () => {
 
   it('sends the chosen pilot through the real request schema and seed', async () => {
     const onSubmit = renderCustom([ACE]);
-    choose('Alpha #1', ACE.id);
+    choose('Alpha 1', ACE.id);
 
-    expect(screen.getByLabelText('Alpha #1 pilot')).toHaveValue('Ace Ann');
-    expect(screen.getByLabelText('Alpha #1 pilot')).toHaveAttribute('readonly');
-    expect(screen.getByLabelText('Alpha #1 gunnery')).toBeDisabled();
-    expect(screen.getByLabelText('Alpha #1 piloting')).toBeDisabled();
+    expect(screen.getByLabelText('Alpha 1 Pilot')).toHaveValue('Ace Ann');
+    expect(screen.getByLabelText('Alpha 1 Pilot')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Alpha 1 Gunnery')).toBeDisabled();
+    expect(screen.getByLabelText('Alpha 1 Piloting')).toBeDisabled();
 
     const value = await submit(onSubmit);
     const body = CreateMultiplayerMatchBodySchema.parse({
@@ -133,16 +135,16 @@ describe('CreateMatchForm saved pilots', () => {
 
   it('restores the typed fields when Typed Pilot is chosen again', async () => {
     const onSubmit = renderCustom([ACE]);
-    fireEvent.change(screen.getByLabelText('Alpha #1 pilot'), {
+    fireEvent.change(screen.getByLabelText('Alpha 1 Pilot'), {
       target: { value: 'Morgan Kell' },
     });
-    choose('Alpha #1', ACE.id);
-    choose('Alpha #1', '');
+    choose('Alpha 1', ACE.id);
+    choose('Alpha 1', '');
 
-    expect(screen.getByLabelText('Alpha #1 pilot')).not.toHaveAttribute(
+    expect(screen.getByLabelText('Alpha 1 Pilot')).not.toHaveAttribute(
       'readonly',
     );
-    expect(screen.getByLabelText('Alpha #1 gunnery')).toBeEnabled();
+    expect(screen.getByLabelText('Alpha 1 Gunnery')).toBeEnabled();
     const [first] = (await submit(onSubmit)).unitBootstrap;
     expect(first).toMatchObject({
       pilotRef: 'Morgan Kell',
@@ -157,7 +159,7 @@ describe('CreateMatchForm saved pilots', () => {
     fireEvent.change(screen.getByLabelText('Players'), {
       target: { value: '2v2' },
     });
-    choose('Alpha #2', ACE.id);
+    choose('Alpha 2', ACE.id);
 
     const taken = screen.getAllByRole('option', {
       name: 'Ace Ann (2/3) (Seat Taken)',
@@ -168,17 +170,17 @@ describe('CreateMatchForm saved pilots', () => {
     fireEvent.change(screen.getByLabelText('Players'), {
       target: { value: '1v1' },
     });
-    expect(optionNames('Alpha #1')).toContain('Ace Ann (2/3)');
-    choose('Alpha #1', ACE.id);
+    expect(optionNames('Alpha 1')).toContain('Ace Ann (2/3)');
+    choose('Alpha 1', ACE.id);
     fireEvent.change(screen.getByLabelText('Players'), {
       target: { value: '2v2' },
     });
-    expect(screen.getByLabelText('Alpha #2 Saved Pilot')).toHaveValue('');
+    expect(screen.getByLabelText('Alpha 2 Saved Pilot')).toHaveValue('');
   });
 
   it('sends a name over the reference limit cut to fit', async () => {
     const onSubmit = renderCustom([pilot('pilot-long', 'x'.repeat(200), 3)]);
-    choose('Alpha #1', 'pilot-long');
+    choose('Alpha 1', 'pilot-long');
 
     const [first] = (await submit(onSubmit)).unitBootstrap;
     expect(first.pilotRef).toBe('x'.repeat(128));
@@ -193,7 +195,7 @@ describe('CreateMatchForm saved pilots', () => {
       const onSubmit = renderCustom([], error);
 
       expect(screen.getByText(hint)).toBeVisible();
-      expect(screen.queryByLabelText('Alpha #1 Saved Pilot')).toBeNull();
+      expect(screen.queryByLabelText('Alpha 1 Saved Pilot')).toBeNull();
       const [first] = (await submit(onSubmit)).unitBootstrap;
       expect(first).toMatchObject({ pilotRef: 'Alpha 1 Pilot', gunnery: 4 });
     },

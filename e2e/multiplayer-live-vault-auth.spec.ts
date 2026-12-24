@@ -644,18 +644,6 @@ test.describe('multiplayer live vault-auth flow', () => {
       await hostPage.getByLabel('Display name').fill('Host Commander');
       await hostPage.getByLabel('Map radius').fill('4');
       await hostPage.getByLabel('Turn limit').fill('5');
-      const fogCheckbox = hostPage.getByLabel('Double-blind (fog of war)');
-      await expect(fogCheckbox).toBeDisabled();
-      await expect(fogCheckbox).not.toBeChecked();
-      await expect(fogCheckbox).toHaveAccessibleDescription(
-        'Fog of war is unavailable in multiplayer in this release.',
-      );
-      await expect(
-        hostPage.getByText(
-          'Fog of war is unavailable in multiplayer in this release.',
-          { exact: true },
-        ),
-      ).toBeVisible();
 
       const hostTokenResponse = hostPage.waitForResponse(
         (response) =>
@@ -973,7 +961,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         timeout: 60_000,
       });
       await spectatorPage.getByLabel('Vault Password').fill(watchPassword);
-      await spectatorPage.getByRole('button', { name: 'Mint token' }).click();
+      await spectatorPage.getByRole('button', { name: 'Sign In' }).click();
       await spectatorPage
         .locator(`a[href="/multiplayer/spectate/${matchId}"]`)
         .click();
