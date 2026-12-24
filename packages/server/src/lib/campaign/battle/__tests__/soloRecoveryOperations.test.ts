@@ -239,7 +239,9 @@ it.each([
       (q) => q.kind === 'rest' && q.days === 3,
     )!;
     expect(rest.cost).toBe(0);
-    if (!byRole) expect(rest.upkeep).toBe(3 * (3 * 50 + 2 * 100) + 250);
+    // Three days: three pilots, two Locusts by kind and weight, and the loan.
+    if (!byRole)
+      expect(rest.upkeep).toBeCloseTo(3 * (3 * 50 + 2 * 2.68) + 250, 2);
     expect(rest.balanceAfter).toBe(before.desk.balance - rest.upkeep);
     const command = {
       kind: 'Recover',
@@ -264,9 +266,9 @@ it.each([
     expect(paid('maintenance')).toBe(3);
     expect(paid('loan-repayment')).toBe(3);
     expect(orderRows(added)).toHaveLength(1);
-    expect(added.reduce((sum, row) => sum + Math.abs(row.amount), 0)).toBe(
-      rest.upkeep,
-    );
+    expect(
+      added.reduce((sum, row) => sum + Math.abs(row.amount), 0),
+    ).toBeCloseTo(rest.upkeep, 2);
 
     // A campaign started before the days cost anything stays free.
     saveProgress(access, (body) => {
