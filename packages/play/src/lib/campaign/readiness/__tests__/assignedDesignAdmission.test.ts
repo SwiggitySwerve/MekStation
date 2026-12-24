@@ -18,6 +18,7 @@ import {
   pendingAssignedDesignAdmissions,
   resolveAssignedDesignAdmissions,
 } from '@/lib/campaign/readiness/assignedDesignAdmission';
+import { verifyAssignedCombatDesign } from '@/lib/campaign/readiness/assignedDesignVerdict';
 import {
   admitCampaignLaunch,
   admitRosterUnitSource,
@@ -29,6 +30,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import platoon from '../../../../../../../public/data/units/infantry/foot-platoon-rifle.json';
 
 const CAMPAIGN = 'campaign-1';
 const CUSTOM_REF = 'custom-deleted-atlas';
@@ -491,5 +493,21 @@ describe('assigned designs in readiness and launch gates', () => {
         selectedUnits: [customUnit],
       }),
     ).toMatchObject({ blocker: { code: 'roster_source_custom' } });
+  });
+});
+
+it('refuses a platoon in a campaign battle and says why', () => {
+  const unitRef = 'infantry:foot-platoon-rifle';
+  const verdict = verifyAssignedCombatDesign(unitRef, {
+    kind: 'bound',
+    unitSource: 'canonical',
+    digest: 'c'.repeat(64),
+    design: { ...platoon, variant: platoon.model, tonnage: 0 },
+  });
+  expect(verdict).toEqual({
+    kind: 'refused',
+    message: expect.stringContaining(
+      'campaign battles cannot use infantry or battle armor yet',
+    ) as string,
   });
 });

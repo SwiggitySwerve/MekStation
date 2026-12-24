@@ -280,10 +280,11 @@ export function calculateKickDamage(input: IPhysicalAttackInput): number {
   );
 }
 
+/** A punch that does its full damage to infantry too (BrushOffAttackAction.java). */
 export function calculateBrushOffAttackDamage(
   input: IPhysicalAttackInput,
 ): number {
-  return calculatePunchDamage(input);
+  return calculatePunchDamage({ ...input, targetUnitType: undefined });
 }
 
 /**
