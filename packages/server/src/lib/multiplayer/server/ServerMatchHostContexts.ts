@@ -76,6 +76,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly unattendedSlots: readonly string[];
+  readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
   readonly pauseSnapshot: () => IMatchPaused | null;
@@ -225,6 +226,7 @@ export function buildLobbyContext(
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
     unattendedSlots: host.unattendedSlots,
+    isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,
     drainNewEvents: host.drainNewEvents,
     stampRollsOnNewEvents: host.stampRollsOnNewEvents,

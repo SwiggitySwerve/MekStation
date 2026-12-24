@@ -16,6 +16,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { LAUNCH_WAITS_FOR_DISCONNECTED } from '../lobby/lobbyPresence';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
 const MATCH_ID = 'match-lobby-presence';
@@ -129,6 +130,39 @@ describe('lobby presence', () => {
     expect(gone(lobby.hostSocket.frames)).toEqual(['bravo-1']);
     const reloaded = await lobby.join('pid_host');
     expect(gone(reloaded.frames)).toEqual(['bravo-1']);
+    await lobby.host.closeMatch();
+  });
+
+  it('refuses to launch for a player who is gone, says why, and launches when they are back', async () => {
+    const lobby = await open();
+    const seats = (await lobby.store.getMatchMeta(MATCH_ID)).seats ?? [];
+    await lobby.store.updateMatchMeta(MATCH_ID, {
+      seats: seats.map((seat) => ({ ...seat, ready: true })),
+    });
+    const launch = () =>
+      lobby.host.handleIntent({
+        kind: 'Intent',
+        matchId: MATCH_ID,
+        ts: nowIso(),
+        playerId: 'pid_host',
+        intent: { kind: 'LaunchMatch' },
+      });
+    const status = async () =>
+      (await lobby.store.getMatchMeta(MATCH_ID)).status;
+
+    await lobby.drop(lobby.friendSocket);
+    expect(await launch()).toEqual([
+      expect.objectContaining({
+        kind: 'Error',
+        code: 'INVALID_INTENT',
+        reason: LAUNCH_WAITS_FOR_DISCONNECTED,
+      }),
+    ]);
+    expect(await status()).toBe('lobby');
+
+    await lobby.join('pid_friend');
+    await launch();
+    expect(await status()).toBe('active');
     await lobby.host.closeMatch();
   });
 

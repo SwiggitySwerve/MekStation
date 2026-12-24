@@ -41,6 +41,10 @@ import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStat
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import {
+  disconnectedSlots,
+  LAUNCH_WAITS_FOR_DISCONNECTED,
+} from './lobby/lobbyPresence';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
 import { markMatchCompleted } from './matchCompletion';
 
@@ -64,7 +68,12 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly noteSeatReplaced: (playerId: string) => Promise<void>;
   /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattendedSlots: readonly string[];
+  /** Whether the player has an open connection to this match. */
+  readonly isConnected: (playerId: string) => boolean;
 }
+
+/** A launch refused because a seated player has no connection. */
+class LaunchWaitsError extends LobbyStateError {}
 
 interface ILobbyIntentMutation {
   readonly seats: IMatchSeat[];
@@ -127,13 +136,23 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
       intent.ready,
     ),
   }),
-  LaunchMatch: (ctx, seats) => {
+  LaunchMatch: (ctx, seats, envelope) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
+    // A battle that starts without a player would only wait for them. Whoever
+    // sent this order is here.
+    if (
+      disconnectedSlots(
+        nextSeats,
+        (playerId) =>
+          playerId === envelope.playerId || ctx.isConnected(playerId),
+      ).length > 0
+    )
+      throw new LaunchWaitsError(LAUNCH_WAITS_FOR_DISCONNECTED);
     return { seats: nextSeats, status: 'active', clearRoomCode: true };
   },
   MarkSeatAi: (ctx, seats, _envelope, intent) => {
@@ -193,13 +212,13 @@ export async function handleLobbyIntent(
   const reject = (
     code: 'AUTH_REJECTED' | 'INVALID_INTENT' | 'STORE_FAILURE',
     reason: string,
+    /** Words the sender may read in place of the general ones. */
+    shown?: string,
   ): readonly IServerMessage[] => {
-    const err = intentRefusalMessage(
-      ctx.matchId,
-      code,
-      reason,
-      envelope.intentId,
-    );
+    const err = {
+      ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+      ...(shown === undefined ? {} : { reason: shown }),
+    };
     ctx.sendRefusal(err);
     return [err];
   };
@@ -207,6 +226,7 @@ export async function handleLobbyIntent(
     reject(
       'INVALID_INTENT',
       e instanceof Error ? e.message : 'Lobby state machine rejected',
+      e instanceof LaunchWaitsError ? e.message : undefined,
     );
 
   if (

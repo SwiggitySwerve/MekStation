@@ -347,6 +347,10 @@ describe('boot recovery resolves canonical units before the listener is up', () 
     expect(host).not.toBeNull();
     expect(same).toBe(host);
     expect(await store.getEvents(RECOVERY_MATCH_ID, 0)).toEqual(opening);
+    host!.attachSocket(
+      { readyState: 1, send: () => undefined, close: () => undefined },
+      'pid_guest',
+    );
     const launched = await host!.handleIntent(
       hostIntent('pid_host', { kind: 'LaunchMatch' }),
     );

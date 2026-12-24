@@ -1879,6 +1879,7 @@ export class ServerMatchHost {
         await this.unitControl.load();
       },
       unattendedSlots: this.unitControl.unattendedSlots(),
+      isConnected: this.lifecycle.hasPlayer,
       installFreshCapture: () => this.installFreshCapture(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
