@@ -69,6 +69,7 @@ describe('campaign wizard creation recovery', () => {
     return {
       campaignType: CampaignType.MERCENARY,
       description: '',
+      startDate: '3025-01-01',
       name: 'Recovery Co.',
       pilotAssignments: { 'unit-a': 'pilot-a', 'unit-b': 'pilot-b' },
       router: { push } as unknown as NextRouter,

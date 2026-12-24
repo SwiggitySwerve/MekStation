@@ -267,6 +267,7 @@ describe('solo campaign creation submit', () => {
       selectedPilots: [{ id: expect.any(String), name: 'MechWarrior 1' }],
       pilotAssignments: {},
       selection: { baseId: 'mekstation', baseVersion: 1, overrides: {} },
+      startDate: '3025-01-01',
     });
 
     await act(async () => finish());

@@ -40,6 +40,7 @@ import {
   ATB_BASE_PAY_PER_MONTH_BY_TYPE,
   ATB_MIN_CONTRACT_BASE_PAY,
   CBILLS_PER_BV,
+  employersOn,
   PLACEHOLDER_BV_PER_UNIT,
 } from './contracts/contractMarketConstants';
 import {
@@ -164,12 +165,13 @@ export function generateContracts(
   random: RandomFn = defaultRandom,
 ): IContract[] {
   const contracts: IContract[] = [];
+  const factions = employersOn(campaign.currentDate);
   const forceBV = calculateForceBV(campaign);
 
   for (let i = 0; i < count; i++) {
     const type = randomContractType(random);
-    const employer = randomEmployer(random);
-    const target = randomTarget(employer, random);
+    const employer = randomEmployer(random, factions);
+    const target = randomTarget(employer, random, factions);
     const system = randomSystem(random);
     const duration = generateRandomDuration(random);
     const salvagePercent = generateRandomSalvagePercent(random);
@@ -216,12 +218,13 @@ export function generateAtBContracts(
   idForOffer: (index: number) => string = generateContractId,
 ): IContract[] {
   const contracts: IContract[] = [];
+  const factions = employersOn(campaign.currentDate);
 
   for (let i = 0; i < count; i++) {
     const atbType = selectAtBContractType(random);
     const typeDef = CONTRACT_TYPE_DEFINITIONS[atbType];
-    const employer = randomEmployer(random);
-    const target = randomTarget(employer, random);
+    const employer = randomEmployer(random, factions);
+    const target = randomTarget(employer, random, factions);
     const system = randomSystem(random);
 
     // Variable contract length
@@ -367,7 +370,11 @@ export function generateFollowupContract(
 
   const employer = completedContract.employerId;
   const system = completedContract.systemId;
-  const target = randomTarget(employer, random);
+  const target = randomTarget(
+    employer,
+    random,
+    employersOn(campaign.currentDate),
+  );
   const _forceBV = calculateForceBV(campaign);
 
   // Determine contract type - different from the completed one

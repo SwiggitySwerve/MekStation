@@ -20,6 +20,10 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import {
+  campaignDateFrom,
+  campaignStartProblem,
+} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
@@ -69,6 +73,8 @@ interface SubmitCampaignInput {
   setIsSubmitting: (isSubmitting: boolean) => void;
   setLocalError: (error: string | null) => void;
   showToast: (toast: { message: string; variant: ToastVariant }) => void;
+  /** `YYYY-MM-DD`. */
+  startDate: string;
   store: StoreApi<CampaignStore>;
 }
 
@@ -208,6 +214,7 @@ export async function submitCampaignCreation({
   setIsSubmitting,
   setLocalError,
   showToast,
+  startDate,
   store,
 }: SubmitCampaignInput): Promise<void> {
   if (creationSubmitInFlight) return;
@@ -218,9 +225,11 @@ export async function submitCampaignCreation({
 
   try {
     // Refuse before any campaign, pilot or roster write.
-    const refusal = selectedUnits
-      .map((unit) => customEnrollmentRefusal(unit))
-      .find((reason) => reason !== null);
+    const refusal =
+      campaignStartProblem(startDate, campaignType) ??
+      selectedUnits
+        .map((unit) => customEnrollmentRefusal(unit))
+        .find((reason) => reason !== null);
     if (refusal) {
       setLocalError(refusal);
       showToast({ message: refusal, variant: 'error' });
@@ -238,7 +247,10 @@ export async function submitCampaignCreation({
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
         .getState()
-        .createCampaign(name.trim(), campaignType, presetOptions);
+        .createCampaign(name.trim(), campaignType, presetOptions, {
+          campaignType,
+          startDate: campaignDateFrom(startDate),
+        });
 
       if (!campaignId) {
         showToast({ message: 'Failed to create campaign', variant: 'error' });
@@ -271,7 +283,7 @@ export async function submitCampaignCreation({
       // whose design cannot be resolved simply gets no entry.
       await ensureCampaignUnitMaxStates();
 
-      const hireDate = store.getState().campaign?.currentDate ?? new Date();
+      const hireDate = campaignDateFrom(startDate);
       for (const pilot of registeredPilots) {
         addSelectedPilotToRoster({
           hireDate,
