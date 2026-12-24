@@ -9,6 +9,7 @@ import type { ModuleStyle } from './weapons';
 import { isLauncherStyle } from './weapons/layout';
 import {
   artistReach,
+  gunBox,
   isPortFace,
   isShallow,
   type IGunSizing,
@@ -118,10 +119,47 @@ function twins(
   return found;
 }
 
+/** One barrel stays on the round socket. The second seat carries the
+ * dimensions of one half of the yoke. Mirror it for the first barrel and
+ * open both just far enough for the wider of the two full-size receivers. */
+function chestCradle(guns: Guns, sizing: IGunSizing) {
+  const occupied = new Map(
+    Array.from(guns, ([seat, styles]) => [seat.id, { seat, style: styles[0] }]),
+  );
+  const first = occupied.get('ct-front'),
+    second = occupied.get('ct-01-right');
+  if (!first?.style || !second?.style || !second.seat.saddle) return;
+  const {
+    center: [, y, z],
+    size,
+  } = second.seat.saddle;
+  const x = Math.max(
+    second.seat.anchor.rest.origin[0],
+    gunBox(first.style, sizing).width / 2 + 0.03,
+    gunBox(second.style, sizing).width / 2 + 0.03,
+  );
+  const halves = new Map<string, IGunSizing['cradle']>();
+  for (const [side, { seat }] of [
+    [-1, first],
+    [1, second],
+  ] as const) {
+    halves.set(seat.id, {
+      x: side * x,
+      saddle: { center: [side * (size[0] / 2 - x + 0.012), y, z], size },
+    });
+  }
+  return halves;
+}
+
 /** The size of the gun on each seat, given every gun of the mech. */
 export function loadoutSizing(guns: Guns, sizing: IGunSizing): SeatSizing {
-  const found = twins(guns);
+  const occupied =
+    sizing.chassisId === 'spider-original' ? Array.from(guns) : undefined;
+  const found = twins(occupied ?? guns);
+  const cradle = occupied && chestCradle(occupied, sizing);
   return (seat) => {
+    const half = cradle?.get(seat.id);
+    if (half) return { ...sizing, cradle: half };
     const twin = found.get(seat.id);
     if (!twin) return sizing;
     return { ...sizing, twinReach: artistReach(twin.giver, twin.style) };

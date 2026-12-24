@@ -154,6 +154,20 @@ function arrangeSeat(
   sizing: IGunSizing,
   drawing: typeof drawGun,
 ): ISeatHardware {
+  if (sizing.cradle) {
+    const { x, saddle } = sizing.cradle;
+    const {
+      origin: [, y, z],
+      forward,
+      up,
+    } = seat.anchor.rest;
+    const rest: IFrame = { origin: [x, y, z], forward, up, scale: 1 };
+    const shifted = { ...seat, saddle, anchor: { ...seat.anchor, rest } };
+    return {
+      ...buildSeat(shifted, styles, level, sizing, drawing),
+      slotFrames: [rest],
+    };
+  }
   const layout = weaponLayout(seat.weaponLayouts, styles);
   // The artist's muzzle plane, in body coordinates, for a gun alone here. A
   // gun as long as its twin has none: it has that length where it stands.

@@ -78,6 +78,11 @@
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
   },
+  "spider-sdr-5v": {
+    "sourceHash": "3f9f6a0ac1b52d693d23712ad8a48cb5cb9069c7a559c903779b546b5320fac5",
+    "notes": ["strip-unlabeled:spider-original", "strip-paired:0/2"],
+    "why": "The Spider is built with a closed round socket on its chest. Both lasers fit at assembly time, so the bare print has no barrels to remove."
+  },
   "thunderbolt-tdr-5s": {
     "sourceHash": "8f23df82a1b925e2907b3df96ba9aa57908d90105df64b0bbffa3f58db6a5778",
     "notes": [

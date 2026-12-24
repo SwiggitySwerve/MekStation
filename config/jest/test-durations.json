@@ -251,6 +251,7 @@
   "scripts/miniatures/__tests__/gallerySlopedShoulder.test.ts": 1100,
   "scripts/miniatures/__tests__/gallerySocketContacts.test.ts": 920,
   "scripts/miniatures/__tests__/gallerySockets.test.ts": 2660,
+  "scripts/miniatures/__tests__/gallerySpiderGuns.test.ts": 17500,
   "scripts/miniatures/__tests__/gallerySplitArm.test.ts": 1220,
   "scripts/miniatures/__tests__/gallerySteppedPods.test.ts": 2140,
   "scripts/miniatures/__tests__/galleryStockReviewMoves.test.ts": 1350,

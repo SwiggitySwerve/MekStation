@@ -3233,6 +3233,7 @@
   "scripts/miniatures/__tests__/gallerySlopedShoulder.test.ts",
   "scripts/miniatures/__tests__/gallerySocketContacts.test.ts",
   "scripts/miniatures/__tests__/gallerySockets.test.ts",
+  "scripts/miniatures/__tests__/gallerySpiderGuns.test.ts",
   "scripts/miniatures/__tests__/gallerySplitArm.test.ts",
   "scripts/miniatures/__tests__/gallerySplitBattery.test.ts",
   "scripts/miniatures/__tests__/gallerySplitHips.test.ts",

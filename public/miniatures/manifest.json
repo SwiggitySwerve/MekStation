@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "spider-original": {
+      "title": "Spider (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -14011,6 +14018,53 @@
           "thumbnail": {
             "sha256": "591158048828d10b52c96f4d9c45d846e5a95e5d4ef81646492111aed1043bde",
             "bytes": 12582
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "spider-sdr-5v",
+      "chassis": "Spider",
+      "tonnage": 30,
+      "variantIds": [
+        "spider-sdr-10k",
+        "spider-sdr-5d",
+        "spider-sdr-5k",
+        "spider-sdr-5v",
+        "spider-sdr-7k",
+        "spider-sdr-7k2",
+        "spider-sdr-7kc",
+        "spider-sdr-7kr",
+        "spider-sdr-7m",
+        "spider-sdr-8k",
+        "spider-sdr-8m",
+        "spider-sdr-8r",
+        "spider-sdr-8x",
+        "spider-sdr-8xr",
+        "spider-sdr-9m",
+        "spider-sdr-c"
+      ],
+      "defaultModel": "spider-original",
+      "models": [
+        {
+          "id": "spider-original",
+          "name": "Original",
+          "source": "spider-original",
+          "original": "Spider-SDR-5V.stl",
+          "sourceHash": "3f9f6a0ac1b52d693d23712ad8a48cb5cb9069c7a559c903779b546b5320fac5",
+          "board": {
+            "sha256": "8fecb2816327903e75d9780ee7fd92a43bf109df71f3b0f7b3d6156a71122be0",
+            "bytes": 415596,
+            "triangles": 8896
+          },
+          "studio": {
+            "sha256": "cfe448b8f9fa5eae881a6c2acb4f9c9148fa3072f7f96b09b6abaedfe69bdf75",
+            "bytes": 1283420,
+            "triangles": 42220
+          },
+          "thumbnail": {
+            "sha256": "7e1e93a833c8e90076cf50fcdf0c0499190e804ccc518f94f142cb5bf1396f7f",
+            "bytes": 13346
           }
         }
       ]

@@ -593,7 +593,7 @@ export async function measureLevel(
   });
   const {
     table: finalized,
-    sectionIssues,
+    sectionIssues: originalSectionIssues,
     adjustedCuts,
   } = finalizeLimbCuts(
     seated,
@@ -633,9 +633,13 @@ export async function measureLevel(
   );
   // Added points and plates are hardware the checks above did not see, so the
   // stock variants are checked again. The probe and custom guns are not.
+  let sectionIssues = originalSectionIssues;
   if (plated !== finalized) {
     const merged = createGalleryVerifier(handed, plated, level, body.tonnage);
     loadouts.forEach((row, i) => (stockIssues[i] = merged.checkLoadout(row)));
+    // The Spider's measured web sockets move off the shoulders. Check support
+    // against the actual seats after the upper arms leave with their shells.
+    if (asset.id === 'spider-original') sectionIssues = merged.checkSections();
   }
   // The seats are final. A hanging stock gun gets a longer heel where armor
   // is close behind it; a heel changes no issue and moves nothing.

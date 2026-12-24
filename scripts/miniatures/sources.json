@@ -10492,5 +10492,50 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "spider-sdr-5v",
+    "source": {
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "title": "Spider (original design)",
+      "author": "MekStation",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
+    },
+    "treatment": {
+      "waist": 55.12,
+      "forward": "+y",
+      "pivot": [0.78, -0.928],
+      "arms": [16.8, 45],
+      "cockpit": [0, 15.7, 80.52, 3.2, -1.55],
+      "panels": [
+        ["eye", 0, 1, 15, 16.2, 80.7, 81.8],
+        ["frame", 0, 1, 15, 17, 79.5, 82.8],
+        ["frame", 0, 1, 16, 17, 78, 79],
+        ["frame", 0, 1, -1, 1, 55, 57],
+        ["frame", 3, 5, -14, -7, 61, 64],
+        ["frame", 8, 11, -11, -8, 71, 74],
+        ["frame", 3, 5, -14, -11, 81, 84],
+        ["frame", 7, 8.5, -1, 1, 48, 50.5],
+        ["frame", 13, 15, -3, 1, 26, 28],
+        ["frame", 13, 15, 8, 12, 30, 31.5],
+        ["frame", 17, 19, -15, -13, 5, 6.2],
+        ["frame", 17, 19, 6, 7, 5, 6.2],
+        ["frame", 19, 21, 2, 3, 67, 69],
+        ["frame", 21, 23.2, 2.7, 3.9, 71.8, 73],
+        ["frame", 18, 25, 16, 26, 58, 66],
+        ["frame", 18, 25, 3, 10, 49, 58]
+      ],
+      "paintShells": true
+    },
+    "models": [
+      {
+        "id": "spider-original",
+        "name": "Original",
+        "original": "Spider-SDR-5V.stl",
+        "sha256": "3f9f6a0ac1b52d693d23712ad8a48cb5cb9069c7a559c903779b546b5320fac5"
+      }
+    ],
+    "default": "spider-original"
   }
 ]

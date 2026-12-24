@@ -280,10 +280,22 @@ export function validateSeatGeometry(
       !isFiniteVec3(saddle.center) ||
       (saddle.center[0] === 0 && !backing) ||
       !isFiniteVec3(saddle.size) ||
-      !saddle.size.every(isPositiveFinite)
+      !saddle.size.every(isPositiveFinite) ||
+      (saddle.rake !== undefined &&
+        (!Array.isArray(saddle.rake) ||
+          saddle.rake.length !== 2 ||
+          !saddle.rake.every(Number.isFinite) ||
+          // The back must stay behind the front even where a side bracket
+          // extends beyond its stated width to meet the bore at x = 0.
+          Math.max(
+            (Math.abs(saddle.rake[0]) * saddle.size[0]) / 2,
+            -saddle.center[0] * saddle.rake[0],
+          ) +
+            (Math.abs(saddle.rake[1]) * saddle.size[2]) / 2 >=
+            saddle.size[1]))
     ) {
       errors.push(
-        `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size`,
+        `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size with a non-intersecting rear face`,
       );
     }
   }

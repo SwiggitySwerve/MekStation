@@ -13,6 +13,7 @@ import {
   HEEL_INSET,
   type IBarrelFit,
   type ISeatHardpoint,
+  type ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
 import { G } from '../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from './surfaces';
@@ -58,6 +59,8 @@ export interface IGunSizing {
    * from where it stands to its muzzle, for the one gun being drawn. It
    * takes the place of the table's length. See loadoutSizing.ts. */
   readonly twinReach?: number;
+  /** Offset and half of the moving chest cradle, in body units. */
+  readonly cradle?: { readonly x: number; readonly saddle: ISeatSaddle };
 }
 
 /** Factors on the module at scale 1, giving body units. */
