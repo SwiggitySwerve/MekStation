@@ -12,6 +12,10 @@ Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`):
   - **Same-hex (`Entity.java:13427-13430`):** When `attackerPosition` equals `targetPosition`, incoming side is `FRONT` for both aerodyne and spheroid DropShips.
   - **Grounded Spheroid (`Entity.java:13485-13490`):** Relative bearing `0 <= fa < 180` resolves to `SIDE_RIGHT`; `180 <= fa < 360` resolves to `SIDE_LEFT` (never `FRONT` or `REAR` before the 1d6 override; ignores divided-LOS tie-breaks).
   - **Grounded Aerodyne (`Entity.java:13491-13519`, upright `isRolled() === false`):** 60° Front (`0..30`, `330..359`), 120° Right (`31..150`), 60° Rear (`151..209`), 120° Left (`210..329`), with exact boundary tie-breaks at `fa ∈ {30, 150, 210, 330}` driven by optional `dividedLosPreference` (`'equal'` = MegaMek `leftBetter === 2` default; `'left'` = `1`; `'right'` = `0`).
+- **Called shots (`ComputeSideTable.java:131-137`, `CalledShot.java` isValid):**
+  Left and Right may be called on a grounded DropShip. The side is then computed
+  from the ship's facing turned one hexside that way
+  ([`calledFacing`](../calledShots.ts)); the dice and the chart do not change.
 - **Location draw order (`Dropship.java:658-738`, `SmallCraft.java:418-440`):**
   - For `HIT_NORMAL`, `Dropship.rollHitLocation` delegates to `SmallCraft.rollHitLocation`.
   - **Draw 1 & 2 (2d6 FIRST):** Hit-location `2d6` is always drawn first (`SmallCraft.java:425`).

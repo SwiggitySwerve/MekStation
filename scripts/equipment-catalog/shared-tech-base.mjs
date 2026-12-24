@@ -6,9 +6,10 @@
  * `getIntroductionDate(false)`: the prototype date, else the production date, else
  * the common date, five years earlier when it is approximate
  * (TechAdvancement.java:691-699,720-735). Where `getIntroductionDate(true)` differs,
- * the row also has the Clans' year; rocket launchers have no Clan date at all, and
- * their rows leave it out. The verifier compares a unit with the date of its own
- * side (TestEntity.java:1500-1503).
+ * the row also has the Clans' year, or `null` for the rocket launchers, which have no
+ * Clan date at all (RocketLauncher10.java:92) and so never fail a Clan design's
+ * check. The verifier compares a unit with the date of its own side
+ * (TestEntity.java:1500-1503).
  * The script writes `techBase` and the two years in the listed items, and their
  * copies and checksums in `baseline.json`, and nothing else. A second run changes
  * nothing.
@@ -45,11 +46,12 @@ function correct(
       `${file} ${id} has an unexpected tech base ${value}`,
     );
     const years =
-      /^ {6}"introductionYear": \d+(?:,\n {6}"clanIntroductionYear": \d+)?/m;
+      /^ {6}"introductionYear": \d+(?:,\n {6}"clanIntroductionYear": (?:\d+|null))?/m;
     assert(years.test(part), `${file} ${id} has no introduction year`);
-    const clan = clanIntroductionYear
-      ? `,\n      "clanIntroductionYear": ${clanIntroductionYear}`
-      : '';
+    const clan =
+      clanIntroductionYear !== undefined
+        ? `,\n      "clanIntroductionYear": ${clanIntroductionYear}`
+        : '';
     return part
       .replace(field, `      "techBase": "${to}"`)
       .replace(years, `      "introductionYear": ${introductionYear}${clan}`);

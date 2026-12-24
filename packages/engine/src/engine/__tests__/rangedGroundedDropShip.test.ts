@@ -7,6 +7,9 @@ import type { IGameUnit } from '@/types/gameplay';
 import { calculateCombatStats } from '@/lib/battle-session/GameOutcomeCalculator';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
+import { roll2d6 } from '@/utils/gameplay/diceTypes';
+import { resolveAttack } from '@/utils/gameplay/gameSession';
 import {
   SAMPLE_AERO_INIT,
   SAMPLE_GROUNDED_DROPSHIP,
@@ -34,6 +37,7 @@ import {
   inputFor,
   resolveBoth,
   payloads,
+  queue,
   expectRebuild,
 } from './rangedAttackAgreementFixtures';
 
@@ -130,6 +134,52 @@ describe('direct fire at a grounded DropShip', () => {
       expect(die).toHaveBeenCalledTimes(dice.length);
       expect(runner.d6Roller).toHaveBeenCalledTimes(dice.length);
       expectRebuild(live.events, live, 'e1');
+    },
+  );
+
+  // From ahead and to the left, a called Left judges the ship turned one
+  // hexside left (ComputeSideTable.java:131-137).
+  it.each([
+    [AerospaceMotionType.AERODYNE, [], 'Nose'],
+    [AerospaceMotionType.SPHEROID, [3], 'RightSide'],
+  ] as const)(
+    'takes a called Left on a %s from the turned side',
+    (motionType, extra, location) => {
+      const base = targetBattle({ motionType });
+      const session = {
+        ...base,
+        config: { ...base.config, optionalRules: [CALLED_SHOTS] },
+      };
+      const calledShots = { [laser.id]: 'left' } as const;
+      const declared = applyInteractiveSessionAttack({
+        ...inputFor(session),
+        calledShots,
+      });
+      const event = newEvents(session, declared).find(
+        (e) => e.type === GameEventType.AttackDeclared,
+      )!;
+      const dice = [4, 5, 3, 4, ...extra];
+      const die = queue(dice);
+      const live = resolveAttack(
+        declared,
+        event,
+        () => roll2d6(die),
+        die,
+        inputFor(session).weaponsByUnit,
+        makeGrid(8),
+      );
+      const proposal = plan(laser);
+      const runner = simulate(
+        session,
+        laser,
+        { ...proposal, payload: { ...proposal.payload, calledShots } },
+        queue(dice),
+      );
+      for (const log of [newEvents(declared, live), runner.events]) {
+        expect(payloads(log, GameEventType.DamageApplied)).toEqual([
+          expect.objectContaining({ unitId: 'e1', location }),
+        ]);
+      }
     },
   );
 

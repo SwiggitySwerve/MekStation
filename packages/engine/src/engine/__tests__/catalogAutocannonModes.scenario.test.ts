@@ -43,6 +43,14 @@ function gunOf(battle: ICatalogBattle, name: RegExp) {
 const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
   events.filter((event) => event.type === type).map((e) => e.payload as T);
 
+/** In a movement phase with the attacker to act, passing the others. */
+function activeIs({ session }: ICatalogBattle): boolean {
+  if (session.getSession().currentState.phase !== GamePhase.Movement)
+    return false;
+  if (session.getActiveUnitId() === 'target') session.passActivation('target');
+  return session.getActiveUnitId() === 'attacker';
+}
+
 const jams = (events: readonly IGameEvent[]) =>
   payloads<IWeaponJamChangedPayload>(events, GameEventType.WeaponJamChanged);
 
@@ -280,6 +288,41 @@ describe('clearing a jammed Rotary', () => {
   });
 });
 
+// MegaMek lets an immobile tank with a conscious crew unjam
+// (MoveStep.java:3705-3716); only one shut down by hand still gets a turn.
+it('a tank shut down by hand may still clear its Rotary', () => {
+  const { battle, gun } = shoot(
+    'vehicles/Vedette Medium Tank (RAC)',
+    /rotary|rac/i,
+    'Burst6',
+    [1, 1],
+  );
+  const inMovement = () => {
+    for (let steps = 0; steps < 12; steps++) {
+      battle.session.advancePhase();
+      if (activeIs(battle)) return;
+    }
+    throw new Error('The tank never acts in a movement phase');
+  };
+  inMovement();
+  battle.session.giveUnitOrder('attacker', 'shut-down');
+  inMovement();
+  battle.session.giveUnitOrder('attacker', 'clear-jam');
+  expect(stateOf(battle)).toMatchObject({
+    shutdown: true,
+    clearingJams: true,
+  });
+  battle.session.passActivation('attacker');
+  battle.load([4, 3]);
+  const from = battle.session.getSession().events.length;
+  battle.nextWeaponPhase();
+  battle.session.advancePhase();
+
+  expect(jams(battle.session.getSession().events.slice(from))).toEqual([
+    expect.objectContaining({ weaponId: gun.id, jammed: false, roll: 7 }),
+  ]);
+});
+
 /**
  * A Clan prototype Ultra is lost on an attack roll of 3 or less with two shots,
  * and that attack misses (PrototypeCLUltraWeaponHandler.java:77-84).
@@ -296,6 +339,25 @@ describe('the prototype Ultra of an Enfield END-6J-EC', () => {
     expect(stateOf(battle).componentDamage?.weaponsDestroyed).toEqual([gun.id]);
     expect(stateOf(battle).jammedWeapons).toEqual([gun.id]);
     expect(drawn(battle, events)).toEqual([[expect.any(String), 2]]);
+  });
+
+  it('works with one round left, whatever was chosen', () => {
+    const battle = catalogBattle(ENFIELD, 4);
+    const gun = gunOf(battle, /ultra/i);
+    const rounds = () =>
+      Object.values(stateOf(battle).ammoState!)
+        .filter(({ weaponType }) => /ac-?10|uac/i.test(weaponType))
+        .reduce((sum, bin) => sum + bin.remainingRounds, 0);
+    while (rounds() > 1) {
+      battle.fire([gun.id], [1, 2], { [gun.id]: 'Direct' });
+      battle.nextWeaponPhase();
+    }
+    // One round is one shot (UltraWeaponHandler.java:85-90).
+    battle.fire([gun.id], [1, 2], { [gun.id]: 'Burst2' });
+
+    expect(rounds()).toBe(0);
+    expect(stateOf(battle).componentDamage?.weaponsDestroyed).toEqual([]);
+    expect(stateOf(battle).jammedWeapons ?? []).toEqual([]);
   });
 
   it('works on a 4, and with one shot', () => {

@@ -27,7 +27,11 @@ it('applies represented EMP minefield shutdown without conventional mine damage'
   const source = { q: 0, r: 0 };
   const target = { q: 1, r: 0 };
   const grid = setTerrain(createMinimalGrid(3), target, TerrainType.Clear);
-  const unit = createMinimalUnitState('player-1', GameSide.Player, source);
+  // Heavier than the setting less 10 tons, so it sets the field off.
+  const unit = {
+    ...createMinimalUnitState('player-1', GameSide.Player, source),
+    tonnage: 60,
+  };
   const empMinefield: IRepresentedMinefieldState = {
     type: 'emp',
     damagePerLeg: 10,
@@ -66,7 +70,7 @@ it('applies represented EMP minefield shutdown without conventional mine damage'
         terrainEntered: TerrainType.Clear,
       },
     ],
-    d6Roller: scriptedD6Roller([6, 6, 5, 4, 4, 6, 6]),
+    d6Roller: scriptedD6Roller([5, 4, 4]),
   });
 
   expect(next.units['player-1']).toMatchObject({
@@ -93,15 +97,11 @@ it('applies represented EMP minefield shutdown without conventional mine damage'
   expect(
     events.find((event) => event.type === GameEventType.MinefieldChanged)
       ?.payload,
-  ).toMatchObject({
-    operation: 'set',
+  ).toEqual({
+    operation: 'remove',
     hex: target,
-    minefield: expect.objectContaining({
-      type: 'emp',
-      density: 15,
-      source: 'event',
-    }),
     reason: 'movement_detonation',
+    sourceUnitId: 'player-1',
   });
   const replayed = events.reduce(
     (replayedState, event) => applyEvent(replayedState, event),
@@ -112,11 +112,8 @@ it('applies represented EMP minefield shutdown without conventional mine damage'
     shutdown: true,
     empShutdownTurns: 4,
   });
-  expect(replayed.minefields?.[coordToKey(target)]).toMatchObject({
-    type: 'emp',
-    density: 15,
-    source: 'event',
-  });
+  // One EMP pulse uses the field up (TWGameManager.checkEMPMines :8532-8581).
+  expect(replayed.minefields?.[coordToKey(target)]).toBeUndefined();
 });
 
 it('triggers represented vibrabomb damage on same-hex BattleMech movement', () => {

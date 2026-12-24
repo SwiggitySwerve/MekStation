@@ -114,6 +114,7 @@ import {
   serializeEvent,
 } from '@/utils/gameplay/gameEvents/serialization';
 import { itemAt } from '@/utils/indexed';
+import { logger } from '@/utils/logger';
 
 import type { ICapabilityDatabaseHandle } from './durableCapabilityPorts';
 
@@ -1191,6 +1192,19 @@ export class DurableMatchStore
         reason = 'capability-db-unavailable';
       } else {
         const db = this.capabilityDatabase();
+        // A battle that was never journaled has no head. Its next order is
+        // not the first one of a history, so nothing is mirrored for it.
+        if (
+          mode === 'enabled' &&
+          !batch.journalAuthorityCommand &&
+          batch.expectedRevision > 0 &&
+          readEffectiveStreamHead(
+            db,
+            new SQLiteEventHistoryBranchStore(db),
+            matchStreamRef(matchId),
+          ).revision === 0
+        )
+          return;
         // An exact store retry must offer the original expectation so
         // the journal recognises its command identity if the first
         // mirror committed before a post-commit failure.
@@ -1382,6 +1396,27 @@ export class DurableMatchStore
     // preserves pre-U43 streams whose opening batch predates create receipts.
     if (head.revision === events.length) return { kind: 'unchanged' };
 
+    // A battle begun before battles were recorded here has no journal and was
+    // never admitted to it. If its receipts cannot rebuild one (none for the
+    // opening, or a state this version computes otherwise), it is played to
+    // the end from the match log, without a rewind.
+    const neverJournaled =
+      head.revision === 0 &&
+      servedBranchId == null &&
+      this.getJournalAuthorityBaseline(matchId) === null;
+    const cannotCatchUp = (evidence: string): JournalBatchRecovery => {
+      if (!neverJournaled)
+        return {
+          kind: 'blocked',
+          reason: 'partial-history',
+          evidence: [evidence],
+        };
+      logger.info(
+        `[DurableMatchStore] match ${matchId} stays without a journal: ${evidence}`,
+      );
+      return { kind: 'unchanged' };
+    };
+
     const receipts = readCommandReceipts(this.db, matchId, head.revision);
     const journal = new SQLiteEventJournalWriter(db);
     const batches: IMatchCommandBatch[] = [];
@@ -1417,47 +1452,31 @@ export class DurableMatchStore
         receipt.expectedPostStateDigest != null &&
         receipt.expectedPostStateDigest.length > 0;
       if (!valid) {
-        return {
-          kind: 'blocked',
-          reason: 'partial-history',
-          evidence: [
-            `stored receipt '${receipt.commandId || '<empty>'}' does not identify revisions ${nextRevision}..${receipt.lastRevision}`,
-          ],
-        };
+        return cannotCatchUp(
+          `stored receipt '${receipt.commandId || '<empty>'}' does not identify revisions ${nextRevision}..${receipt.lastRevision}`,
+        );
       }
       const postState = foldMatchSession(matchId, batchEvents, reconstructed);
       const postDigest = digestCommandPostState(postState);
       if (!verifyAppliedDigest(postDigest, receipt.expectedPostStateDigest)) {
-        return {
-          kind: 'blocked',
-          reason: 'partial-history',
-          evidence: [
-            `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
-          ],
-        };
+        return cannotCatchUp(
+          `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
+        );
       }
       reconstructed = postState;
       batches.push(batch);
       nextRevision = receipt.lastRevision + 1;
     }
     if (nextRevision !== events.length) {
-      return {
-        kind: 'blocked',
-        reason: 'partial-history',
-        evidence: [
-          `stored receipts cover missing revisions ${head.revision}..${nextRevision - 1}; match log holds ${events.length} events`,
-        ],
-      };
+      return cannotCatchUp(
+        `stored receipts cover missing revisions ${head.revision}..${nextRevision - 1}; match log holds ${events.length} events`,
+      );
     }
 
     if (batches[0]?.expectedRevision !== head.revision) {
-      return {
-        kind: 'blocked',
-        reason: 'partial-history',
-        evidence: [
-          `journal head revision ${head.revision} splits a stored command batch`,
-        ],
-      };
+      return cannotCatchUp(
+        `journal head revision ${head.revision} splits a stored command batch`,
+      );
     }
     try {
       for (const batch of batches) {

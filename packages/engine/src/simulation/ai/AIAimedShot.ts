@@ -40,7 +40,7 @@ interface IAimPoint {
   readonly structure: number;
 }
 
-const holdsBigGun = (
+export const holdsBigGun = (
   target: IAIUnitState,
   ...mounts: readonly string[]
 ): boolean =>
@@ -111,13 +111,19 @@ function worthAiming(
   );
 }
 
+/** The bot's choice to aim: `location` is absent when a shot misses its limit. */
+interface IAimChoice {
+  readonly location: AimedLocation | undefined;
+}
+
 /**
- * The location to aim this volley at, or none. Every weapon of the volley that
- * may aim shares the aim, so each has to meet the bot's limit
- * (Princess.java:2975-2993). The bot aims a moving target only with a targeting
- * computer and never through partial cover (Princess.java:1908-1931,2519).
+ * Where to aim this volley, or undefined when the bot picks no point worth
+ * aiming at. Every weapon of the volley that may aim shares the aim, so each
+ * has to meet the bot's limit (Princess.java:2975-2993). The bot aims a moving
+ * target only with a targeting computer and never through partial cover
+ * (Princess.java:1908-1931,2519).
  */
-export function chooseAimedLocation({
+export function chooseAim({
   attacker,
   target,
   volley,
@@ -129,7 +135,7 @@ export function chooseAimedLocation({
   readonly volley: readonly IWeapon[];
   readonly weaponModes?: Readonly<Record<string, string>>;
   readonly grid?: IHexGrid;
-}): AimedLocation | undefined {
+}): IAimChoice | undefined {
   const shooter = attacker.estimatedShotContext?.unit;
   const victim = target.estimatedShotContext?.unit;
   // Aerospace units do not aim (Princess.java:2378-2384).
@@ -171,5 +177,5 @@ export function chooseAimedLocation({
       (damage >= point.armor + point.structure ? 1 : 0);
     return targetNumber + (immobile ? 0 : AIMED_SHOT_MODIFIER) <= limit;
   });
-  return inLimit ? point.location : undefined;
+  return { location: inLimit ? point.location : undefined };
 }

@@ -7,9 +7,9 @@
  *   raw sink count.
  * - Locations: the sheet lists the unit's real combat locations. A quad's
  *   front legs occupy its arm locations (`hitLocation.ts`, MegaMek 48fcb2f64
- *   QuadMek.java:570-578), a tripod adds its center leg, and families whose
- *   armor lives in `combatState` get an explicit unavailable state instead of
- *   eight invented 0/0 BattleMech rows.
+ *   QuadMek.java:570-578), a tripod adds its center leg, and a vehicle lists
+ *   its own. Aircraft and ProtoMechs are in
+ *   `recordSheetLiveFacts.familyRows.test.tsx`.
  */
 import '@testing-library/jest-dom';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -204,18 +204,6 @@ describe('record sheet lists the unit family real locations', () => {
     expect(row).toHaveTextContent('Center Leg');
     expect(row).toHaveTextContent('21/30');
     expect(row).toHaveTextContent('11/21');
-  });
-
-  it('shows an explicit unavailable state for a family without rows', () => {
-    renderSheet(
-      sessionWith({}, { combatState: { kind: 'aero', state: {} } as never }),
-      { [OWN]: 20 },
-    );
-    const section = screen.getByTestId('armor-structure-section');
-    expect(
-      within(section).getByTestId('armor-structure-unavailable'),
-    ).toHaveAttribute('data-reason', 'family');
-    expect(within(section).queryAllByTestId(/^location-row-/)).toHaveLength(0);
   });
 
   it('shows an explicit unavailable state when maxima are absent', () => {
