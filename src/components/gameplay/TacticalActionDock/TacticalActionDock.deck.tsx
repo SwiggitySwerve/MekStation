@@ -17,6 +17,7 @@ import type {
 } from './TacticalActionDock.model';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import {
   CLEAR_WEAPON_JAM_COMMAND,
   isAmmoDumpCommand,
@@ -30,7 +31,10 @@ import {
 } from './TacticalActionDock.lockedOrders';
 import { isPhaseAdvanceCommand } from './TacticalActionDock.model';
 import { DIVIDER } from './TacticalActionDock.theme';
-import { groupCommandsByCategory } from './useCommandRegistry';
+import {
+  filterCommandsForFriendlyToken,
+  groupCommandsByCategory,
+} from './useCommandRegistry';
 
 type Dispatch = (
   command: ITacticalCommand,
@@ -80,8 +84,16 @@ export function CommandDeck({
   const groups = entryGroups(
     plan.orders.filter((entry) => !systems.includes(entry)),
   );
+  const unitOrders = filterCommandsForFriendlyToken(
+    plan.orders
+      .filter(({ availability }) => availability.available)
+      .map(({ command }) => command),
+  ).filter(
+    (command) => command.category !== 'gm' && !isPhaseAdvanceCommand(command),
+  );
   return (
     <>
+      <MapMenuOrders items={commandMenuItems(unitOrders, onDispatch)} />
       {systems.length > 0 && (
         <BattleOutlet into="systems">
           {systems.map((entry) => (

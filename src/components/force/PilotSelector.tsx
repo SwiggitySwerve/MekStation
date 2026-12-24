@@ -70,7 +70,7 @@ function getStatusLabel(status: PilotStatus): string {
   }
 }
 
-function isAvailableForAssignment(pilot: IPilot): boolean {
+export function isAvailableForAssignment(pilot: IPilot): boolean {
   return (
     pilot.status === PilotStatus.Active || pilot.status === PilotStatus.Injured
   );

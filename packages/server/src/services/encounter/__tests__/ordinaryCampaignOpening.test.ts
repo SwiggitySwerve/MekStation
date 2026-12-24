@@ -14,6 +14,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/soloFixture';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { replayCampaignLink } from '@/lib/replay-library/eventMetadata';
 import {
   readCampaign,
   saveCampaign,
@@ -249,6 +250,7 @@ it('reuses the accepted match after an edit and checks the opening before a repl
     true,
   );
   expect(service.canPublishEncounter(id, session.id, terminal)).toBe(true);
+  expect(replayCampaignLink(terminal[0])).toEqual({ campaignId });
   for (const patch of [
     { seed: 44 },
     { houseRules: create().config.houseRules },

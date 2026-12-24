@@ -15,6 +15,7 @@
  *   - Disabled-with-reason for canAct=false (visible state lock)
  *   - Slot identity preserved (Wave 7.0 gate)
  *   - Confirm-gated commands carry the irreversible-action class
+ *   - The orders menu of a hex or unit, by right click and by key
  *
  * @tags @smoke @game @wave-7-2
  */
@@ -223,6 +224,61 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
         await expect(trigger).toBeFocused();
       }
     }
+    expect((await readDemoTurn(page)).eventCount).toBe(before);
+  });
+
+  test('a right click or the menu key offers the orders on the map', async ({
+    page,
+  }) => {
+    await beginPlayerMovement(page);
+    const hex = await page.evaluate(() => {
+      const host =
+        window.__ZUSTAND_STORES__!.gameplay.getState().interactiveSession!;
+      const unitId = host.getActiveUnitId()!;
+      const { q, r } = host.getState().units[unitId].position;
+      return `${q},${r}`;
+    });
+    const menu = page.getByRole('menu', { name: /^Orders for / });
+    const items = menu.getByRole('menuitem');
+
+    // The acting unit's menu carries the dock's own movement orders.
+    await page
+      .locator(`[data-token-map-position="${hex}"]`)
+      .first()
+      .click({ button: 'right' });
+    await expect(menu).toHaveAttribute('data-side', 'own');
+    await expect(
+      menu.getByRole('menuitem', { name: 'Walk Backwards' }),
+    ).toBeVisible();
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+
+    // The menu key opens the same menu at the keyboard's hex.
+    await page.getByTestId('hex-grid').focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toBeVisible();
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    // An order from the menu is the composer's own: walking backwards shows
+    // there, and nothing is committed yet.
+    const before = (await readDemoTurn(page)).eventCount;
+    await page
+      .locator(`[data-token-map-position="${hex}"]`)
+      .first()
+      .click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Walk Backwards' }).click();
+    await expect(menu).toHaveCount(0);
+    await page
+      .locator(`[data-token-map-position="${hex}"]`)
+      .first()
+      .click({ button: 'right' });
+    await expect(
+      menu.getByRole('menuitem', { name: 'Walk Forwards' }),
+    ).toBeVisible();
     expect((await readDemoTurn(page)).eventCount).toBe(before);
   });
 

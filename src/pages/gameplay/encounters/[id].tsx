@@ -56,6 +56,7 @@ export default function EncounterDetailPage(): React.ReactElement {
   const deleteEncounter = useEncounterSelector(
     (state) => state.deleteEncounter,
   );
+  const cloneEncounter = useEncounterSelector((state) => state.cloneEncounter);
   const validateEncounter = useEncounterSelector(
     (state) => state.validateEncounter,
   );
@@ -125,6 +126,21 @@ export default function EncounterDetailPage(): React.ReactElement {
 
     showToast({ message: 'Failed to delete encounter', variant: 'error' });
   }, [clearError, deleteEncounter, encounterId, router, showToast]);
+
+  // Copies the encounter's settings into a new one and opens it. This route
+  // stays mounted, so the source battle's forecast result is dropped first.
+  const handleCopy = useCallback(async () => {
+    if (!encounter) return;
+    clearError();
+    const copyId = await cloneEncounter(encounter.id, `${encounter.name} Copy`);
+    if (!copyId) {
+      showToast({ message: 'Failed to copy encounter', variant: 'error' });
+      return;
+    }
+    setQuickResolveResult(null);
+    showToast({ message: 'Encounter copied', variant: 'success' });
+    await router.push(`/gameplay/encounters/${copyId}`);
+  }, [clearError, cloneEncounter, encounter, router, showToast]);
 
   const handleGenerateScenario = async (
     scenario: IGeneratedScenario,
@@ -204,6 +220,7 @@ export default function EncounterDetailPage(): React.ReactElement {
           isBattleLocked={isBattleLocked}
           onOpenQuickResolve={quickResolve.openQuickResolveModal}
           onLaunch={handleLaunch}
+          onCopy={() => void handleCopy()}
         />
       }
     >

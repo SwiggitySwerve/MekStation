@@ -2,7 +2,7 @@
  * Tactical Settings Store
  *
  * User-facing settings for the tactical HUD shell: minimap size, tooltip delay,
- * panel density, auto-cycle, automatic steps, quick movement/combat animation, reduced motion,
+ * panel density, centering on the active unit, automatic steps, quick movement/combat animation, reduced motion,
  * high contrast, and the opt-in 3D battle view.
  *
  * Persisted to localStorage under the key `tactical-settings:v1`. The store
@@ -57,10 +57,10 @@ export interface TacticalSettingsState {
    */
   panelDensity: TacticalPanelDensity;
   /**
-   * Automatically advance focus to the next unit with a pending action
-   * when the current unit's action resolves. Defaults to false.
+   * Move the battle map to each unit the viewer knows as its turn comes.
+   * Defaults to false: the map frames the whole battle.
    */
-  autoCycleActiveUnit: boolean;
+  centerOnActiveUnit: boolean;
   /**
    * Take battle steps with nothing to choose without a press, until the next
    * choice, new injury or revealed enemy. Defaults to true.
@@ -97,7 +97,7 @@ export interface TacticalSettingsState {
   setMinimapSize: (size: MinimapSize) => void;
   setTooltipDelay: (ms: number) => void;
   setPanelDensity: (density: TacticalPanelDensity) => void;
-  setAutoCycleActiveUnit: (enabled: boolean) => void;
+  setCenterOnActiveUnit: (enabled: boolean) => void;
   setAutomaticSteps: (enabled: boolean) => void;
   setQuickMovement: (enabled: boolean) => void;
   setQuickCombat: (enabled: boolean) => void;
@@ -114,7 +114,7 @@ type ActionKeys =
   | 'setMinimapSize'
   | 'setTooltipDelay'
   | 'setPanelDensity'
-  | 'setAutoCycleActiveUnit'
+  | 'setCenterOnActiveUnit'
   | 'setAutomaticSteps'
   | 'setQuickMovement'
   | 'setQuickCombat'
@@ -160,7 +160,7 @@ function buildDefaults(): Omit<TacticalSettingsState, ActionKeys> {
     minimapSize: 'medium',
     tooltipDelay: 400,
     panelDensity: 'standard',
-    autoCycleActiveUnit: false,
+    centerOnActiveUnit: false,
     automaticSteps: true,
     // When reducedMotion is on, quickMovement + quickCombat default to true
     // so every animation surface is suppressed without requiring the user to
@@ -199,8 +199,7 @@ export const useTacticalSettingsStore = create<TacticalSettingsState>()(
       setMinimapSize: (size) => set({ minimapSize: size }),
       setTooltipDelay: (ms) => set({ tooltipDelay: ms }),
       setPanelDensity: (density) => set({ panelDensity: density }),
-      setAutoCycleActiveUnit: (enabled) =>
-        set({ autoCycleActiveUnit: enabled }),
+      setCenterOnActiveUnit: (enabled) => set({ centerOnActiveUnit: enabled }),
       setAutomaticSteps: (enabled) => set({ automaticSteps: enabled }),
       setQuickMovement: (enabled) => set({ quickMovement: enabled }),
       setQuickCombat: (enabled) => set({ quickCombat: enabled }),

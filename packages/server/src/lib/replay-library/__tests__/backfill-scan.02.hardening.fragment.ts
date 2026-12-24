@@ -156,6 +156,25 @@ describe('scanReplayDirectory', () => {
     expect(entry.opponentSummary).toBe('Clan Jade Falcon (3200 BV, 4 units)');
   });
 
+  it('keeps the campaign link when a campaign battle is re-indexed', async () => {
+    const cwd = await makeTmpCwd();
+    await writeNDJSON(
+      path.join(cwd, 'simulation-reports', 'encounter', 'enc-c.jsonl'),
+      [
+        gameCreatedEvent('enc-c', [], {
+          config: { campaignId: 'campaign-1', houseRules: {} },
+        }),
+      ],
+    );
+
+    const [entry] = await scanReplayDirectory({ cwd });
+
+    expect(entry).toMatchObject({
+      replaySource: ReplaySource.Encounter,
+      campaign: { campaignId: 'campaign-1' },
+    });
+  });
+
   it('encounter scan is idempotent (re-scan deep-equal)', async () => {
     // Two scans on the same disk state SHALL produce deep-equal arrays.
     // Mirrors the PR 1 swarm/quick idempotency test for the new partition.

@@ -87,6 +87,48 @@ function BattleTools({
   );
 }
 
+/**
+ * How many units still owe an action. A press centers the map on the unit that
+ * acts now, further presses on those after it, as far as the viewer knows them.
+ */
+function PendingUnits({
+  view,
+}: Pick<IBattlePanelControls, 'view'>): React.ReactElement | null {
+  const { phaseQueueProjection: queue, controls } = view;
+  const [shown, setShown] = React.useState<string | null>(null);
+  const { activeUnitId: active, unresolvedUnits: pending } = queue;
+  React.useEffect(() => setShown(null), [active, queue.phase, queue.round]);
+  if (pending.length === 0) return null;
+  const known = [
+    ...pending.filter((id) => id === active),
+    ...pending.filter((id) => id !== active),
+  ].filter((id) => controls.locatedUnitIds.has(id));
+  const next = known[(known.indexOf(shown ?? '') + 1) % known.length];
+  const label = `${pending.length} left to act`;
+  return (
+    <span className={styles.pendingSlot}>
+      <button
+        type="button"
+        className={styles.pending}
+        data-testid="compact-pending"
+        data-map-fit-inset
+        data-minimap-avoid
+        disabled={!next}
+        aria-label={
+          next ? `${label}. Show ${view.eventActorLookup[next]}` : label
+        }
+        title={next ? 'Show the next unit to act' : undefined}
+        onClick={() => {
+          controls.centerOnUnit(next);
+          setShown(next);
+        }}
+      >
+        <strong>{pending.length}</strong> <span>Left</span>
+      </button>
+    </span>
+  );
+}
+
 /** One phase pill and right-edge tool column for all player battles. */
 export function BattleTopControls({
   view,
@@ -96,14 +138,12 @@ export function BattleTopControls({
 }: IBattlePanelControls & {
   readonly history: React.ReactNode;
 }): React.ReactElement {
-  const { session, phaseQueueProjection: queue, playerSide } = view;
+  const { session, playerSide } = view;
   const state = session.currentState;
   const descriptionId = React.useId();
   const instruction = turnInstruction(state, playerSide);
   const stage = turnStage(state);
   const goal = battleGoal(state, session.config.turnLimit);
-  const pending = queue.unresolvedUnits.length;
-  const round = `Round ${state.turn}${pending > 0 ? ` · ${pending} left` : ''}`;
   const trigger = battlePanelTrigger(panel, show);
   return (
     <div className={styles.row}>
@@ -118,7 +158,7 @@ export function BattleTopControls({
         aria-describedby={descriptionId}
       >
         <span>
-          <small data-testid="turn-number">{round}</small>{' '}
+          <small data-testid="turn-number">Round {state.turn}</small>{' '}
           <strong data-testid="phase-name" title={instruction}>
             {stage}
           </strong>{' '}
@@ -132,6 +172,7 @@ export function BattleTopControls({
           size="inline"
         />
       </button>
+      <PendingUnits view={view} />
       <span id={descriptionId} hidden>
         {view.phaseAdvanceControl?.disabledReason || instruction}
       </span>

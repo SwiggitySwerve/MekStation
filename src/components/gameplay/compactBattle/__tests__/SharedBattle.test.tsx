@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
@@ -624,4 +624,22 @@ it('does not substitute a wildcard attack when the hosted design is unavailable'
       )[0] as import('@/types/gameplay').IGameIntent,
     ),
   ).toEqual({ kind: 'Pass', unitId: playerId });
+});
+
+it('centers the map on the unit whose turn it is only when that setting is on', async () => {
+  const settled = async (on: boolean) => {
+    useTacticalSettingsStore.getState().setCenterOnActiveUnit(on);
+    const battle = render(
+      <NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />,
+    );
+    // The camera eases to the unit.
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 500));
+    });
+    const box = screen.getByTestId('hex-grid').getAttribute('viewBox');
+    battle.unmount();
+    return box;
+  };
+  const framed = await settled(false);
+  expect(await settled(true)).not.toBe(framed);
 });

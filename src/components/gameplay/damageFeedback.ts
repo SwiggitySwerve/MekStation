@@ -24,6 +24,11 @@ import {
   trooperIndexOf,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
 
+/** A log line without its leading ✓ / ✕ / ⚠ glyph, for prose and speech. */
+export function stripLeadingGlyph(text: string): string {
+  return text.replace(/^[✓✕⚠]\s+/u, '');
+}
+
 /**
  * Format a single `DamageApplied` payload as a human-readable log
  * entry. Includes a leading ✓ glyph (hit) or ✕ glyph (location
