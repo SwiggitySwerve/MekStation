@@ -63,6 +63,15 @@ export function familyBattleRefusal(
     : undefined;
 }
 
+/** Whether a campaign can field a unit of this family. */
+export function campaignFieldsFamily(family: UnitFamily | undefined): boolean {
+  return (
+    family !== undefined &&
+    isSkirmishFamily(family) &&
+    familyBattleRefusal('', 'campaign', family) === undefined
+  );
+}
+
 /** Refuses a unit where `familyBattleRefusal` gives a reason. */
 export function assertFamilyCanBattle(
   ...unit: Parameters<typeof familyBattleRefusal>
