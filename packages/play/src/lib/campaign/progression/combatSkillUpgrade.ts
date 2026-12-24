@@ -9,6 +9,7 @@ import type { IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
 import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
 import { isValidSkillValue, MIN_SKILL_VALUE } from '@/constants/PilotConstants';
+import { entryAt } from '@/utils/indexed';
 
 import { getSkillImprovementCostWithTraits } from './skillCostTraits';
 
@@ -28,7 +29,7 @@ export function campaignSkillUpgradeCost(
   rating: number,
   { traits, xpCostMultiplier = 1 }: CampaignSkillTerms,
 ): number | undefined {
-  const level = SKILL_CATALOG[skill].targetNumber - rating;
+  const level = entryAt(SKILL_CATALOG, skill).targetNumber - rating;
   if (!isValidSkillValue(rating) || rating === MIN_SKILL_VALUE || level < 0)
     return undefined;
   if (!Number.isFinite(xpCostMultiplier) || xpCostMultiplier < 0)

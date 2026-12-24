@@ -86,14 +86,13 @@ export class InMemoryCampaignEventStore
         ? { kind: 'duplicate-command', receipt: prior }
         : { kind: 'command-identity-conflict', commandId: input.commandId };
     }
-    if (input.events.length === 0) {
+    const [firstEvent] = input.events;
+    if (!firstEvent) {
       return { kind: 'integrity-conflict' };
     }
-    const firstSequence = input.events[0].sequence;
-    const expectedNextSequence =
-      record.events.length === 0
-        ? 0
-        : record.events[record.events.length - 1].sequence + 1;
+    const firstSequence = firstEvent.sequence;
+    const lastRecorded = record.events[record.events.length - 1];
+    const expectedNextSequence = lastRecorded ? lastRecorded.sequence + 1 : 0;
     if (firstSequence !== expectedNextSequence) {
       return { kind: 'sequence-conflict' };
     }
@@ -145,8 +144,8 @@ export class InMemoryCampaignEventStore
 
   highestSequence = async (campaignId: string): Promise<number> => {
     const record = this.logs.get(campaignId);
-    if (!record || record.events.length === 0) return -1;
-    return record.events[record.events.length - 1].sequence;
+    const last = record?.events[record.events.length - 1];
+    return last ? last.sequence : -1;
   };
 
   /** Number of campaign logs currently tracked. Test/observability. */

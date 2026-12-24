@@ -35,6 +35,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
+import { entryAt } from '@/utils/indexed';
 
 export const campaignActionSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema.extend({
@@ -118,7 +119,7 @@ export function parseCampaignAction(
   if (
     action.kind === 'SwitchStealthArmor' &&
     (!mayOrderStealthArmorSwitch(session, unitId) ||
-      orderedStealthArmorOn(units[unitId]) === action.on)
+      orderedStealthArmorOn(entryAt(units, unitId)) === action.on)
   )
     throw new CampaignActionRefused('Stealth armor cannot be switched now');
   if (
@@ -141,7 +142,7 @@ export function parseCampaignAction(
   if (
     'targetId' in action &&
     (!Object.hasOwn(units, action.targetId) ||
-      units[action.targetId].side === units[unitId].side)
+      entryAt(units, action.targetId).side === entryAt(units, unitId).side)
   )
     throw new CampaignActionRefused('Expected an opposing target');
   if (

@@ -21,6 +21,7 @@ import {
   AtBMoraleLevel,
   MORALE_VALUES,
 } from '@/types/campaign/scenario/scenarioTypes';
+import { itemAt } from '@/utils/indexed';
 
 import {
   campaignDay,
@@ -130,7 +131,7 @@ function applyEffect(
 
   const teams = getCombatTeamsForContract(campaign, contract);
   if (teams.length === 0) return { campaign };
-  const team = teams[Math.floor(random() * teams.length)];
+  const team = itemAt(teams, Math.floor(random() * teams.length));
   const enemy =
     calculateOpForBV(
       REFERENCE_BV,

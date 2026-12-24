@@ -247,13 +247,11 @@ export function stackAwardGrants(
     const awards = [...(pilot.awards ?? [])];
     for (const grant of newAwards) {
       const index = awards.findIndex((a) => a.awardId === grant.awardId);
-      if (index === -1) {
+      const held = awards[index];
+      if (held === undefined) {
         awards.push(grant);
       } else {
-        awards[index] = {
-          ...awards[index],
-          timesEarned: awards[index].timesEarned + 1,
-        };
+        awards[index] = { ...held, timesEarned: held.timesEarned + 1 };
       }
     }
     updated.set(pilot.id, awards);

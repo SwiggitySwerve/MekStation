@@ -134,7 +134,8 @@ export function evaluateMoraleTransition(
   const nextRank = direction === 'up' ? rank + 1 : rank - 1;
 
   // Already at a boundary — morale cannot step further; it holds.
-  if (nextRank < 0 || nextRank >= MORALE_STATE_ORDER.length) {
+  const to = MORALE_STATE_ORDER[nextRank];
+  if (to === undefined) {
     return {
       from: currentState,
       to: currentState,
@@ -143,7 +144,6 @@ export function evaluateMoraleTransition(
     };
   }
 
-  const to = MORALE_STATE_ORDER[nextRank];
   const transition: IMoraleTransition = {
     from: currentState,
     to,

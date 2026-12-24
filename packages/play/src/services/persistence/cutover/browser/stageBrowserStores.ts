@@ -9,6 +9,8 @@
  * stage before any record is written, reporting both sides' keys.
  */
 
+import { entryAt } from '@/utils/indexed';
+
 import {
   IdbOpenRefused,
   openFreshOrSameVersion,
@@ -341,7 +343,7 @@ export async function stageBrowserStores(
       const planned = await planDatabase(
         target.indexedDB as IDBFactory,
         captured,
-        target.databaseNames[captured.name],
+        entryAt(target.databaseNames, captured.name),
         refusals,
       );
       if (planned) opened.push({ ...planned, captured });

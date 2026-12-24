@@ -55,6 +55,7 @@ import {
   physicalAttackLimbForDeclaration,
   physicalAttackLimbsUsedThisTurn,
 } from '@/utils/gameplay/physicalAttacks';
+import { entryAt } from '@/utils/indexed';
 
 import {
   translateDeclareAttack,
@@ -289,7 +290,7 @@ function translateTorsoTwist(
     GamePhase.WeaponAttack,
     payload.unitId,
     torsoTwistPayload(
-      session.currentState.units[payload.unitId].facing,
+      entryAt(session.currentState.units, payload.unitId).facing,
       legality.secondaryFacing,
     ),
   );

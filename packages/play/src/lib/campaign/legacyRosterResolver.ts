@@ -142,12 +142,12 @@ function matchUnit(
     // (A) the pilot is the only evidence: a pilot on no unit, on several,
     // on a unit of another design, or on one a known force record omits
     // leaves the unit unresolved.
-    const holders = rosterUnits.filter(
+    const [holder, ...otherHolders] = rosterUnits.filter(
       (rosterUnit) => rosterUnit.pilotId === pilotRef,
     );
-    const holder = holders[0];
     if (
-      holders.length !== 1 ||
+      !holder ||
+      otherHolders.length > 0 ||
       holder.unitRef !== design ||
       (force.members !== undefined && !force.members.has(holder.unitId))
     ) {
@@ -157,15 +157,17 @@ function matchUnit(
   }
 
   // (B) no pilot: the force record alone, only when it is complete.
+  const [member, ...otherMembers] = inForce;
   if (
     !force.members ||
     force.listsRemovedUnit ||
     timesFought !== 1 ||
-    inForce.length !== 1
+    !member ||
+    otherMembers.length > 0
   ) {
     return unresolved;
   }
-  return { kind: 'resolved', rosterUnitId: inForce[0].unitId };
+  return { kind: 'resolved', rosterUnitId: member.unitId };
 }
 
 /** Resolve every player session unit of one launch. */

@@ -7,6 +7,8 @@ import type {
 } from '@/types/campaign/markets/marketTypes';
 import type { Money } from '@/types/campaign/Money';
 
+import { itemAt } from '@/utils/indexed';
+
 import { removeExpiredOffers } from './personnelMarket';
 
 const COOP_MARKET_REFUSAL =
@@ -82,11 +84,13 @@ export function marketFundsRefusal(
 }
 
 function contractExpired(endDate: string | undefined, date: Date): boolean {
-  return !!endDate && endDate.slice(0, 10) < date.toISOString().split('T')[0];
+  return (
+    !!endDate && endDate.slice(0, 10) < itemAt(date.toISOString().split('T'), 0)
+  );
 }
 
 function unitOfferExpired(offer: IUnitMarketOffer, date: Date): boolean {
-  return offer.expirationDate < date.toISOString().split('T')[0];
+  return offer.expirationDate < itemAt(date.toISOString().split('T'), 0);
 }
 
 export function unitOfferRefusal(
@@ -143,7 +147,7 @@ export function personnelOfferRefusal(
   if (
     !removeExpiredOffers(
       [offer],
-      campaign.currentDate.toISOString().split('T')[0],
+      itemAt(campaign.currentDate.toISOString().split('T'), 0),
     ).length
   )
     return 'Offer expired';
@@ -186,7 +190,7 @@ export function normalizeMarketOffers<T extends ICampaign>(
 ): T {
   if (campaign.coopSession) return campaign;
   const extended: ICampaignWithCommand = campaign;
-  const dateKey = date.toISOString().split('T')[0];
+  const dateKey = itemAt(date.toISOString().split('T'), 0);
   let next = campaign;
   const market = extended.contractMarket;
   if (market) {

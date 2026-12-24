@@ -15,6 +15,7 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { itemAt } from '@/utils/indexed';
 
 // =============================================================================
 // Event Store Service
@@ -69,7 +70,7 @@ export class EventStoreService {
 
     // Append all events
     this.events.push(...sorted);
-    this.latestSequence = sorted[sorted.length - 1].sequence;
+    this.latestSequence = itemAt(sorted, sorted.length - 1).sequence;
   };
 
   // ===========================================================================

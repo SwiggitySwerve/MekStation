@@ -24,6 +24,7 @@ import {
   PilotStatus,
   PilotType,
 } from '@/types/pilot/PilotInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import { type IPilotSkillTemplate, resolveBand } from './pilotSkillBands';
 
@@ -106,10 +107,11 @@ function sampleFromArray<T>(
     for (let i = 0; i < n; i++) {
       const j = i + Math.floor(random.next() * (pool.length - i));
       // Swap
-      const temp = pool[i];
-      pool[i] = pool[j];
+      const temp = itemAt(pool, i);
+      const picked = itemAt(pool, j);
+      pool[i] = picked;
       pool[j] = temp;
-      result.push(pool[i]);
+      result.push(picked);
     }
     return { items: result, withReplacement: false };
   }
@@ -118,7 +120,7 @@ function sampleFromArray<T>(
   const result: T[] = [];
   for (let i = 0; i < n; i++) {
     const idx = Math.floor(random.next() * arr.length);
-    result.push(arr[idx]);
+    result.push(itemAt(arr, idx));
   }
   return { items: result, withReplacement: true };
 }

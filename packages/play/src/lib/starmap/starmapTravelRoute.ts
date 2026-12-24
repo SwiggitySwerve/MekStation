@@ -1,4 +1,5 @@
 import { Money } from '@/types/campaign/Money';
+import { itemAt } from '@/utils/indexed';
 
 import type { IRouteStop } from './jumpGraph';
 import type { IStarmapTravelRules } from './starmapTravelRules';
@@ -15,7 +16,7 @@ export function buildStarmapRouteLegs(
   route: readonly IRouteStop[],
 ): readonly IStarmapRouteLeg[] {
   return route.slice(1).map((to, index) => {
-    const from = route[index];
+    const from = itemAt(route, index);
     return {
       index: index + 1,
       fromLabel: from.name,
