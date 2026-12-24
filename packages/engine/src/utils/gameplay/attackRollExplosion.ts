@@ -49,19 +49,17 @@ function explodingSlot(
 }
 
 /**
- * The session after the blast, which is the one a critical hit causes, so it
- * is resolved as that critical hit; the same session when nothing goes off. An
- * autocannon that goes off fires nothing.
+ * The criticals of what goes off on this attack roll, undefined when nothing
+ * does. The blast is the one a critical hit causes, so it is resolved as that
+ * critical hit. An autocannon that goes off fires nothing.
  */
-export function explodeOnTwo(
-  session: IGameSession,
+export function attackRollBlast(
+  unit: IUnitGameState,
   shot: IShotRoll,
-  d6Roller: D6Roller,
-): IGameSession {
-  const unit = entryAt(session.currentState.units, shot.unitId);
+): ReturnType<typeof resolveCriticalHits> | undefined {
   const slot = explodingSlot(unit, shot);
-  if (!unit.componentDamage || !slot) return session;
-  const { events } = resolveCriticalHits(
+  if (!unit.componentDamage || !slot) return undefined;
+  return resolveCriticalHits(
     shot.unitId,
     slot.location as CombatLocation,
     {
@@ -72,15 +70,28 @@ export function explodeOnTwo(
     () => 1,
     1,
   );
+}
+
+/** The session after the blast; the same session when nothing goes off. */
+export function explodeOnTwo(
+  session: IGameSession,
+  shot: IShotRoll,
+  d6Roller: D6Roller,
+): IGameSession {
+  const blast = attackRollBlast(
+    entryAt(session.currentState.units, shot.unitId),
+    shot,
+  );
+  if (!blast) return session;
   return appendCritInducedAmmoExplosionEvents({
     session: emitCriticalEvents(
       session,
-      events,
+      blast.events,
       session.currentState.turn,
       shot.unitId,
       { phase: GamePhase.WeaponAttack },
     ),
-    criticalEvents: events,
+    criticalEvents: blast.events,
     targetId: shot.unitId,
     d6Roller,
     phase: GamePhase.WeaponAttack,

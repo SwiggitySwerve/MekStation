@@ -17,6 +17,11 @@ import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
+import {
+  holdsCharge,
+  ppcHitDamage,
+  spendPpcCharge,
+} from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import {
@@ -52,6 +57,7 @@ import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFireEvents';
 import { recordRunnerJam } from './weaponAttackJams';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
+import { resolveAttackRollOfTwo } from './weaponAttackOnTwo';
 import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 
@@ -250,10 +256,6 @@ function resolveShotOnBoard(
     shot.attackRoll ??
     rollSkillDice(d6Roller, hasGunneryAptitude(attackerBefore.abilities)).total;
   const oneShot = singleShotWeapon(baseWeapon, selectedMode);
-  const shotWeapon = {
-    ...oneShot,
-    damage: damageAtRange(baseWeapon.name, oneShot.damage, distance),
-  };
   const shotsFired = shotsFiredThisAttack(
     attackerBefore,
     baseWeapon,
@@ -274,8 +276,26 @@ function resolveShotOnBoard(
     weaponName: baseWeapon.name,
   });
 
+  const onTwo = resolveAttackRollOfTwo(currentState, shot, attackRoll);
+  currentState = onTwo.state;
+  const shotWeapon = {
+    ...oneShot,
+    damage: ppcHitDamage(
+      damageAtRange(baseWeapon.name, oneShot.damage, distance),
+      baseWeapon.name,
+      holdsCharge(currentState.units[unitId]?.ppcCapacitors?.[weaponId]),
+      targetBefore,
+    ),
+  };
+  // The charge is spent by the shot it fed, hit or miss.
+  currentState = spendPpcCharge(currentState, unitId, weaponId);
+
   const spotterLost = hasLostSpotter(currentState, shot);
-  if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
+  if (
+    onTwo.gunBlewUp ||
+    spotterLost ||
+    attackRoll < declaredAttack.toHitNumber
+  ) {
     return resolveWeaponAttackMiss({
       currentState,
       events,

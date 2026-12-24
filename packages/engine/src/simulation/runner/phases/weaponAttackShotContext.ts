@@ -135,7 +135,11 @@ export function buildWeaponAttackShotContext(options: {
   const hydratedAttacker = buildWeaponAttackAttackerToHitState(
     options.attackerNow,
     options.attackerNow.gunnery ?? DEFAULT_GUNNERY,
-    { ...options.baseWeapon, aimedLocation },
+    {
+      ...options.baseWeapon,
+      aimedLocation,
+      ...(options.selectedMode?.id === 'Pulse' && { mode: 'Pulse' as const }),
+    },
     options.targetId,
     buildSecondaryTargetState(
       options.currentState,
