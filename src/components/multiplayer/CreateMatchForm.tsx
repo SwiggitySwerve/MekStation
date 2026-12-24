@@ -11,22 +11,21 @@ import { useState } from 'react';
  * upstream automatically widens the dropdown.
  */
 
-import type {
-  IMatchCustomRosterSeatInput,
-  MatchRosterPresetId,
-} from '@/lib/multiplayer/matchRosterPresets';
+import type { MatchRosterPresetId } from '@/lib/multiplayer/matchRosterPresets';
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import {
+  CustomRosterFields,
+  useCustomRoster,
+} from '@/components/multiplayer/CustomRosterFields';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { PLAY_WITHOUT_QUIRKS } from '@/constants/scenario/battleSetupRules';
 import {
-  buildCustomRosterSeatRows,
   buildMatchUnitBootstrapForCustomRoster,
   buildMatchUnitBootstrapForPreset,
   DEFAULT_MATCH_ROSTER_PRESET_ID,
   MATCH_ROSTER_PRESETS,
-  MATCH_ROSTER_UNIT_OPTIONS,
 } from '@/lib/multiplayer/matchRosterPresets';
 
 // =============================================================================
@@ -77,10 +76,6 @@ const LAYOUT_OPTIONS: ReadonlyArray<{ value: TeamLayout; label: string }> = [
 
 type MatchRosterMode = 'preset' | 'custom';
 
-type CustomRosterInputs = Record<string, Partial<IMatchCustomRosterSeatInput>>;
-
-const SKILL_OPTIONS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -97,25 +92,7 @@ export function CreateMatchForm(
   const [rosterPresetId, setRosterPresetId] = useState<MatchRosterPresetId>(
     DEFAULT_MATCH_ROSTER_PRESET_ID,
   );
-  const [customRosterInputs, setCustomRosterInputs] =
-    useState<CustomRosterInputs>({});
-  const customRosterRows = buildCustomRosterSeatRows(
-    layout,
-    customRosterInputs,
-  );
-
-  const updateCustomRosterSeat = (
-    slotId: string,
-    patch: Partial<IMatchCustomRosterSeatInput>,
-  ): void => {
-    setCustomRosterInputs((current) => ({
-      ...current,
-      [slotId]: {
-        ...current[slotId],
-        ...patch,
-      },
-    }));
-  };
+  const customRoster = useCustomRoster(layout, rosterMode === 'custom');
 
   return (
     <form
@@ -134,7 +111,7 @@ export function CreateMatchForm(
             rosterMode === 'custom'
               ? buildMatchUnitBootstrapForCustomRoster(
                   layout,
-                  customRosterInputs,
+                  customRoster.seatInputs,
                   mapRadius,
                 )
               : buildMatchUnitBootstrapForPreset(
@@ -177,7 +154,11 @@ export function CreateMatchForm(
         <select
           id="cm-layout"
           value={layout}
-          onChange={(e) => setLayout(e.target.value as TeamLayout)}
+          onChange={(e) => {
+            const next = e.target.value as TeamLayout;
+            customRoster.freeRemovedSeats(next);
+            setLayout(next);
+          }}
           className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
         >
           {LAYOUT_OPTIONS.map((opt) => (
@@ -239,117 +220,7 @@ export function CreateMatchForm(
             </select>
           </div>
         ) : (
-          <div className="space-y-3">
-            {customRosterRows.map((row) => (
-              <div
-                key={row.slotId}
-                className="border-border-theme-subtle bg-surface-deep/70 rounded border p-3"
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-text-theme-primary text-sm font-medium">
-                    {row.sideLabel} #{row.seatNumber}
-                  </div>
-                  <div className="text-text-theme-secondary text-xs">
-                    {row.side === 'player' ? 'Player side' : 'Opponent side'}
-                  </div>
-                </div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor={`cm-custom-${row.slotId}-unit`}
-                      className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-                    >
-                      {row.sideLabel} #{row.seatNumber} unit
-                    </label>
-                    <select
-                      id={`cm-custom-${row.slotId}-unit`}
-                      value={row.unitRef}
-                      onChange={(e) =>
-                        updateCustomRosterSeat(row.slotId, {
-                          unitRef: e.target.value,
-                        })
-                      }
-                      className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                    >
-                      {MATCH_ROSTER_UNIT_OPTIONS.map((option) => (
-                        <option key={option.unitRef} value={option.unitRef}>
-                          {option.unitName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`cm-custom-${row.slotId}-pilot`}
-                      className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-                    >
-                      {row.sideLabel} #{row.seatNumber} pilot
-                    </label>
-                    <input
-                      id={`cm-custom-${row.slotId}-pilot`}
-                      type="text"
-                      value={row.pilotName}
-                      onChange={(e) =>
-                        updateCustomRosterSeat(row.slotId, {
-                          pilotName: e.target.value,
-                        })
-                      }
-                      maxLength={64}
-                      className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`cm-custom-${row.slotId}-gunnery`}
-                      className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-                    >
-                      {row.sideLabel} #{row.seatNumber} gunnery
-                    </label>
-                    <select
-                      id={`cm-custom-${row.slotId}-gunnery`}
-                      value={row.gunnery}
-                      onChange={(e) =>
-                        updateCustomRosterSeat(row.slotId, {
-                          gunnery: Number(e.target.value),
-                        })
-                      }
-                      className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                    >
-                      {SKILL_OPTIONS.map((skill) => (
-                        <option key={skill} value={skill}>
-                          {skill}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`cm-custom-${row.slotId}-piloting`}
-                      className="text-text-theme-secondary block text-xs font-medium tracking-wide uppercase"
-                    >
-                      {row.sideLabel} #{row.seatNumber} piloting
-                    </label>
-                    <select
-                      id={`cm-custom-${row.slotId}-piloting`}
-                      value={row.piloting}
-                      onChange={(e) =>
-                        updateCustomRosterSeat(row.slotId, {
-                          piloting: Number(e.target.value),
-                        })
-                      }
-                      className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded border px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                    >
-                      {SKILL_OPTIONS.map((skill) => (
-                        <option key={skill} value={skill}>
-                          {skill}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <CustomRosterFields roster={customRoster} />
         )}
       </fieldset>
       <div className="grid grid-cols-2 gap-3">
