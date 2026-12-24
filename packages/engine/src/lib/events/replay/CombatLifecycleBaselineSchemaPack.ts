@@ -161,6 +161,7 @@ const recordedGameUnitSchema = gameUnitSchema
   .safeExtend({
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
+    arrivesOnTurn: z.number().int().min(2).optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);

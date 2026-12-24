@@ -9,6 +9,7 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
+import { quickGameReinforcements } from '@/lib/quick-game/quickGameAsFought';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
 import {
@@ -17,7 +18,10 @@ import {
   type IQuickGameScenario,
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { type IQuickGameInstance } from '@/types/quickgame';
+import {
+  type IQuickGameInstance,
+  type IQuickGameUnit,
+} from '@/types/quickgame';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -48,6 +52,8 @@ interface ForceDisplayProps {
   isOpponent?: boolean;
   /** This side also brings the trucks the launch adds. */
   hasConvoy?: boolean;
+  /** Units that join this side during the battle. */
+  reinforcements: readonly IQuickGameUnit[];
 }
 
 function ForceDisplay({
@@ -55,6 +61,7 @@ function ForceDisplay({
   force,
   isOpponent,
   hasConvoy,
+  reinforcements,
 }: ForceDisplayProps): React.ReactElement {
   return (
     <Card className={isOpponent ? 'border-red-500/30' : 'border-cyan-500/30'}>
@@ -94,6 +101,20 @@ function ForceDisplay({
                 <p>{unit.tonnage}t</p>
                 <p>{unit.bv.toLocaleString()} BV</p>
               </div>
+            </div>
+          ))}
+          {reinforcements.map((unit) => (
+            <div
+              key={unit.instanceId}
+              className="bg-surface-base rounded p-2"
+              data-testid="reinforcement-row"
+            >
+              <p className="text-text-theme-primary text-sm">{unit.name}</p>
+              <p className="text-text-theme-muted text-xs">
+                Arrives on turn {unit.arrivesOnTurn}. {unit.gunnery}/
+                {unit.piloting}, {unit.bv.toLocaleString()} BV, not counted
+                above.
+              </p>
             </div>
           ))}
           {hasConvoy && (
@@ -345,12 +366,14 @@ export function QuickGameReview(): React.ReactElement {
           title="Your Force"
           force={game.playerForce}
           hasConvoy={convoySide === 'player'}
+          reinforcements={quickGameReinforcements(scenario, 'player')}
         />
         <ForceDisplay
           title="Opposition"
           force={game.opponentForce}
           isOpponent
           hasConvoy={convoySide === 'opponent'}
+          reinforcements={quickGameReinforcements(scenario, 'opponent')}
         />
       </div>
 

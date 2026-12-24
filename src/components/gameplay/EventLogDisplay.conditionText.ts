@@ -62,6 +62,7 @@ import {
   type IGmCorrectionAppliedPayload,
   type IUnitControlChangedPayload,
   type IUnitEjectedPayload,
+  type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
@@ -434,6 +435,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',
     (p) => `Left the battlefield by the ${p.retreatEdge} edge`,
+  ),
+  [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
+    'Reinforcement',
+    () => 'Arrived as a reinforcement',
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',

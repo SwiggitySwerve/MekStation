@@ -19,6 +19,7 @@ import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { hasReinforcementsComing } from '@/utils/gameplay/gameState/reinforcementState';
 import { missionResult } from '@/utils/gameplay/objectives/battleMissionText';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import {
@@ -104,7 +105,10 @@ function countDestroyedUnits(state: IGameState, side: GameSide): number {
 }
 
 function isSideEliminated(state: IGameState, side: GameSide): boolean {
-  return countSurvivingUnits(state, side) === 0;
+  return (
+    countSurvivingUnits(state, side) === 0 &&
+    !hasReinforcementsComing(state, side)
+  );
 }
 
 /**
@@ -328,8 +332,8 @@ export function calculateGameOutcome(
   const opponentSurviving = countSurvivingUnits(state, GameSide.Opponent);
   const playerDestroyed = countDestroyedUnits(state, GameSide.Player);
   const opponentDestroyed = countDestroyedUnits(state, GameSide.Opponent);
-  const playerEliminated = playerSurviving === 0;
-  const opponentEliminated = opponentSurviving === 0;
+  const playerEliminated = isSideEliminated(state, GameSide.Player);
+  const opponentEliminated = isSideEliminated(state, GameSide.Opponent);
   const { playerDamageDealt, opponentDamageDealt } = sumDamageBySide(
     events,
     state.units,
@@ -469,11 +473,8 @@ export function determineWinner(
     return `${objectiveOutcome.winningSide}`;
   }
 
-  const playerSurviving = countSurvivingUnits(state, GameSide.Player);
-  const opponentSurviving = countSurvivingUnits(state, GameSide.Opponent);
-
-  const playerEliminated = playerSurviving === 0;
-  const opponentEliminated = opponentSurviving === 0;
+  const playerEliminated = isSideEliminated(state, GameSide.Player);
+  const opponentEliminated = isSideEliminated(state, GameSide.Opponent);
 
   if (playerEliminated && opponentEliminated) {
     return 'draw';

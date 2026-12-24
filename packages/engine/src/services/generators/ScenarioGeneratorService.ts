@@ -15,6 +15,7 @@ import {
   getModifiersForScenarioType,
   isModifierApplied,
 } from '../../constants/scenario/modifiers';
+import { Faction } from '../../constants/scenario/rats';
 import {
   getScenarioTemplateById,
   SCENARIO_TEMPLATES,
@@ -31,6 +32,7 @@ import {
   OpForSkillLevel,
   ScenarioObjectiveType,
   UnitTypeCategory,
+  type IScenarioReinforcements,
 } from '../../types/scenario';
 import { generateScenarioTerrainMap } from '../../utils/gameplay/scenarioTerrain';
 import { opForGenerator } from './OpForGeneratorService';
@@ -108,6 +110,13 @@ export class ScenarioGeneratorService {
     // Select modifiers
     const modifiers = this.selectModifiers(config, template, biome);
 
+    const reinforcements = this.generateReinforcements(
+      config,
+      template,
+      opFor.totalBV,
+      modifiers,
+    );
+
     // Calculate effective turn limit (may be modified)
     const turnLimit = this.calculateTurnLimit(template, modifiers);
 
@@ -125,6 +134,7 @@ export class ScenarioGeneratorService {
       mapPreset,
       opFor,
       modifiers,
+      ...(reinforcements.length > 0 ? { reinforcements } : {}),
       turnLimit,
       generatedAt: new Date().toISOString(),
       seed: config.seed,
@@ -274,6 +284,45 @@ export class ScenarioGeneratorService {
       },
       this.random.bind(this),
     );
+  }
+
+  /**
+   * Draw the units a reinforcement modifier brings: its share of the side's
+   * Battle Value, one or two machines. The enemy's come from their own list,
+   * the player's from the mercenary one.
+   */
+  private generateReinforcements(
+    config: IScenarioGeneratorConfig,
+    template: IScenarioTemplate,
+    enemyBV: number,
+    modifiers: readonly IBattleModifier[],
+  ): readonly IScenarioReinforcements[] {
+    return modifiers.flatMap(({ implementation: { type, parameters } }) => {
+      if (type !== 'reinforcement') return [];
+      const enemy = parameters.side === 'enemy';
+      const force = this.generateOpFor(
+        {
+          ...config,
+          playerBV:
+            ((enemy ? enemyBV : config.playerBV) *
+              (parameters.bvPercentage as number)) /
+            100,
+          playerUnitCount: 1,
+          difficulty: 1,
+          ...(enemy ? {} : { faction: Faction.MERCENARY }),
+        },
+        { ...template, defaultOpForMultiplier: 1 },
+      );
+      return force.units.length > 0
+        ? [
+            {
+              side: enemy ? ('opponent' as const) : ('player' as const),
+              turn: parameters.arrivalTurn as number,
+              force,
+            },
+          ]
+        : [];
+    });
   }
 
   /**

@@ -29,6 +29,7 @@
 import { z } from 'zod';
 
 import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -45,6 +46,7 @@ export type CombatMissionEventType =
   | GameEventType.EmpMinefieldEffectApplied
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
+  | GameEventType.UnitArrived
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
@@ -238,6 +240,14 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
     .object({
       unitId: z.string(),
       retreatEdge: mapEdgeSchema,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitArrived]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
       turn: finiteNumber,
     })
     .strict(),

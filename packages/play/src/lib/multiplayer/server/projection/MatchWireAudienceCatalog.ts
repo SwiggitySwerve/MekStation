@@ -136,6 +136,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.TransferDamage]: PUBLIC,
   [GameEventType.ComponentDestroyed]: PUBLIC,
   [GameEventType.RetreatTriggered]: PUBLIC,
+  [GameEventType.UnitArrived]: PUBLIC,
   [GameEventType.UnitRetreated]: PUBLIC,
   [GameEventType.UnitEjected]: PUBLIC,
   [GameEventType.NeuralInterfaceStateChanged]: PUBLIC,

@@ -12,6 +12,7 @@ import {
   computeQuickGameForceTotals,
   createQuickGameUnitRecord,
 } from '@/lib/battle-session/quickGameBV';
+import { isChosenUnit } from '@/lib/quick-game/quickGameAsFought';
 import { GameStatus, GamePhase, type IGameEvent } from '@/types/gameplay';
 import {
   IQuickGameUnitRequest,
@@ -341,9 +342,9 @@ export const useQuickGameStore = create<QuickGameStore>()(
 
         if (!resetUnits) {
           // Keep the same units but reset their damage and restore armor/structure to max
-          // A convoy's trucks belong to the battle, not to the chosen force.
+          // Trucks and reinforcements belong to the battle, not to the chosen force.
           const resetPlayerUnits = game.playerForce.units
-            .filter((unit) => !unit.isConvoy)
+            .filter(isChosenUnit)
             .map((unit) => ({
               ...unit,
               instanceId: `unit-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,

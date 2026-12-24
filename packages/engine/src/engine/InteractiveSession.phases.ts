@@ -50,6 +50,7 @@ import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
 import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { bringReinforcements } from '@/utils/gameplay/reinforcements';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
@@ -155,6 +156,7 @@ export function advanceInteractiveSessionPhase(
         return;
       }
     }
+    session = bringReinforcements(session, context.grid?.());
     session = advancePhase(session);
     session = rollSessionStuckRecovery(
       session,

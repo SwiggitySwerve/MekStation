@@ -37,10 +37,12 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isUnitCrippled } from '../crippledUnit';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployRows';
+import { hasReinforcementsComing } from '../gameState/reinforcementState';
 import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';
 import { getUnitOperability } from '../unitOperability';
+import { clearHexNearest } from './clearHex';
 
 export const CONTROL_RADIUS = 1;
 const BASE_HOLD_TURNS = 2;
@@ -52,24 +54,6 @@ const otherSide = (side: `${GameSide}`): `${GameSide}` =>
 /** The board edge opposite a side's deployment row. */
 export function farEdge(side: `${GameSide}`): 'north' | 'south' {
   return side === 'player' ? 'north' : 'south';
-}
-
-/** The clear hex nearest a spot, or the nearest hex of a board without one. */
-function pointNear(
-  grid: IHexGrid,
-  spot: IHexCoordinate,
-  taken: ReadonlySet<string>,
-): IHexCoordinate | undefined {
-  const free = Array.from(grid.hexes.values()).filter(
-    ({ coord }) => !taken.has(coordToKey(coord)),
-  );
-  const clear = free.filter(({ terrain }) => !terrain || terrain === 'clear');
-  return (clear.length > 0 ? clear : free)
-    .map(({ coord }) => ({ coord, away: hexDistance(coord, spot) }))
-    .sort(
-      (a, b) =>
-        a.away - b.away || a.coord.r - b.coord.r || a.coord.q - b.coord.q,
-    )[0]?.coord;
 }
 
 /** Points sit three fifths of the way from the middle to a side's own row. */
@@ -108,7 +92,11 @@ function missionPoints(
   const taken = new Set<string>();
   const place = (side: `${GameSide}`, across: number) => {
     const r = pointRow(side, radius);
-    const coord = pointNear(grid, { q: Math.round(across - r / 2), r }, taken);
+    const coord = clearHexNearest(
+      grid,
+      { q: Math.round(across - r / 2), r },
+      taken,
+    );
     if (coord) taken.add(coordToKey(coord));
     return coord;
   };
@@ -335,6 +323,7 @@ export function evaluateBattleMission(
   const { kind, attacker } = mission;
   const defender = otherSide(attacker);
   const gone = (side: `${GameSide}`) =>
+    !hasReinforcementsComing(state, side) &&
     !Object.values(state.units).some(
       (unit) => `${unit.side}` === side && getUnitOperability(unit).onField,
     );

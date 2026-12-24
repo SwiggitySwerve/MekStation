@@ -1,7 +1,28 @@
-import type { GameSide, IGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
+import { GameSide } from '@/types/gameplay';
 import { missionStanding } from '@/utils/gameplay/objectives/battleMissionText';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+
+/** Who is still coming, and when. */
+function reinforcementNotice(
+  { reinforcements }: IGameState,
+  viewer: GameSide | null,
+): string {
+  const due = new Set(
+    Object.values(reinforcements ?? {}).map(({ turn, unit: { side } }) => {
+      const whose = !viewer
+        ? side === GameSide.Player
+          ? 'Player'
+          : 'Opponent'
+        : side === viewer
+          ? 'Allied'
+          : 'Enemy';
+      return `${whose} Reinforcements Turn ${turn}`;
+    }),
+  );
+  return Array.from(due).join(' · ');
+}
 
 /** The goal, and how a mission stands, as this screen's reader has them; a
  * spectator (`null`) reads neither as their own side's. */
@@ -14,8 +35,12 @@ export function shownBattleGoal(
   readonly detail: string;
   readonly standing?: string;
 } {
+  const standing = [
+    missionStanding(state, viewer),
+    reinforcementNotice(state, viewer),
+  ].filter(Boolean);
   return {
     ...battleGoal(state, turnLimit, viewer ?? undefined),
-    standing: missionStanding(state, viewer),
+    ...(standing.length > 0 ? { standing: standing.join(' · ') } : {}),
   };
 }

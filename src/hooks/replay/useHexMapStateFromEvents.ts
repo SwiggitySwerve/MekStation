@@ -28,6 +28,7 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   IUnitDestroyedPayload,
+  IUnitArrivedPayload,
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
@@ -75,6 +76,8 @@ export interface ReplayHexMapState {
 
 interface ReplayProjectionContext {
   readonly accumulators: Map<string, UnitAccumulator>;
+  /** Units of the opening that have not arrived yet. */
+  readonly coming: Map<string, UnitAccumulator>;
   readonly terrainByHex: Map<string, IHexTerrain>;
   mapRadius: number;
 }
@@ -95,6 +98,7 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
   [GameEventType.UnitDestroyed]: applyUnitDestroyedEvent,
+  [GameEventType.UnitArrived]: applyUnitArrivedEvent,
   [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
@@ -110,6 +114,7 @@ const REPLAY_EVENT_HANDLERS: Readonly<
 function createReplayProjectionContext(): ReplayProjectionContext {
   return {
     accumulators: new Map<string, UnitAccumulator>(),
+    coming: new Map<string, UnitAccumulator>(),
     terrainByHex: new Map<string, IHexTerrain>(),
     mapRadius: 0,
   };
@@ -218,6 +223,7 @@ function applyGameCreatedEvent(
   );
   context.mapRadius = payload.config.mapRadius;
   context.accumulators.clear();
+  context.coming.clear();
   context.terrainByHex.clear();
 
   for (const terrain of payload.hexTerrain ?? []) {
@@ -227,7 +233,10 @@ function applyGameCreatedEvent(
     const acc = seedAccumulator(unit);
     acc.position = placements[index].position;
     acc.facing = placements[index].facing;
-    context.accumulators.set(unit.id, acc);
+    (unit.arrivesOnTurn === undefined
+      ? context.accumulators
+      : context.coming
+    ).set(unit.id, acc);
   });
 }
 
@@ -356,6 +365,20 @@ function applyUnitDestroyedEvent(
   const payload = event.payload as IUnitDestroyedPayload;
   const acc = context.accumulators.get(payload.unitId);
   if (acc) acc.isDestroyed = true;
+}
+
+/** A reinforcement comes onto the map. */
+function applyUnitArrivedEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, position, facing } = event.payload as IUnitArrivedPayload;
+  const acc = context.coming.get(unitId);
+  if (!acc) return;
+  acc.position = position;
+  acc.facing = facing;
+  context.coming.delete(unitId);
+  context.accumulators.set(unitId, acc);
 }
 
 /** A unit that withdrew is off the map. */

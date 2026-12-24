@@ -206,3 +206,66 @@ it('names a generated mission scenario as the setup does', () => {
     'Convoy Raid',
   );
 });
+
+/** The first seed whose scenario draws this modifier. */
+function drawnWith(modifierId: string): IQuickGameInstance {
+  const game = setUp('Annihilation');
+  const request = { ...quickGameScenarioRequest(game, 1), maxModifiers: 4 };
+  for (let seed = 1; seed < 200; seed++) {
+    const scenario = scenarioGenerator.generate({ ...request, seed });
+    if (scenario.modifiers.some(({ id }) => id === modifierId)) {
+      const drawn = { ...game, scenario };
+      useQuickGameStore.setState({ game: drawn });
+      return drawn;
+    }
+  }
+  throw new Error(`No scenario drew ${modifierId}`);
+}
+
+it.each([
+  ['enemy_reinforcements', GameSide.Opponent, 4],
+  ['allied_reinforcements', GameSide.Player, 5],
+] as const)(
+  '%s holds units back until their turn',
+  async (modifier, side, turn) => {
+    const { scenario } = drawnWith(modifier);
+    const brought = scenario!.reinforcements!.find(
+      (each) => each.side === side,
+    )!;
+    const wanted = brought.force.targetBV;
+    expect(brought.force.totalBV).toBeGreaterThan(wanted * 0.5);
+    expect(brought.force.totalBV).toBeLessThan(wanted * 1.5);
+    const session = await launch();
+
+    const late = session.units.filter(
+      (unit) => unit.side === side && unit.arrivesOnTurn !== undefined,
+    );
+    expect(late).toHaveLength(brought.force.units.length);
+    for (const { id, arrivesOnTurn } of late) {
+      expect(arrivesOnTurn).toBe(turn);
+      expect(session.currentState.units).not.toHaveProperty(id);
+      expect(session.currentState.reinforcements).toHaveProperty(id);
+    }
+
+    useQuickGameStore.getState().playAgain(false);
+    expect(useQuickGameStore.getState().game!.playerForce.units).toHaveLength(
+      2,
+    );
+  },
+);
+
+it('plays a battle with reinforcements to its end and reads it back', async () => {
+  drawnWith('enemy_reinforcements');
+  await useQuickGameStore.getState().startBattle();
+  const { game, error } = useQuickGameStore.getState();
+  expect(error).toBeNull();
+  const { session } = await recovery.hydrateRecoverableSessionWithReport(
+    game!.events[0]!.gameId,
+    { getEventsForMatch: async () => game!.events },
+  );
+  expect(session.currentState.result).toBeDefined();
+  const arrived = game!.events.some(
+    ({ type }) => type === GameEventType.UnitArrived,
+  );
+  expect(arrived).toBe(game!.turn >= 4);
+});

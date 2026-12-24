@@ -128,69 +128,52 @@ export function UnitRoster({
 }: {
   session: IGameSession;
 }): React.ReactElement {
-  const { units, currentState } = session;
-
-  const playerUnits = units.filter((u) => u.side === GameSide.Player);
-  const opponentUnits = units.filter((u) => u.side === GameSide.Opponent);
-
-  const getStatus = (unitId: string) => {
-    const state = currentState.units[unitId];
-    if (!state) return 'unknown';
-    if (state.destroyed) return 'destroyed';
-    return 'active';
-  };
-
   return (
     <div className="flex flex-col gap-3 p-3" data-testid="spectator-roster">
-      <div>
-        <h3 className="mb-2 text-xs font-bold tracking-wider text-cyan-400 uppercase">
-          Player Force
-        </h3>
-        <div className="space-y-1">
-          {playerUnits.map((u) => {
-            const status = getStatus(u.id);
+      <SideRoster session={session} side={GameSide.Player} />
+      <SideRoster session={session} side={GameSide.Opponent} />
+    </div>
+  );
+}
+
+function SideRoster({
+  session: { units, currentState },
+  side,
+}: {
+  session: IGameSession;
+  side: GameSide;
+}): React.ReactElement {
+  const isPlayer = side === GameSide.Player;
+  return (
+    <div>
+      <h3
+        className={`mb-2 text-xs font-bold tracking-wider uppercase ${isPlayer ? 'text-cyan-400' : 'text-red-400'}`}
+      >
+        {isPlayer ? 'Player Force' : 'Opponent Force'}
+      </h3>
+      <div className="space-y-1">
+        {units
+          .filter((unit) => unit.side === side)
+          .map((unit) => {
+            const due = currentState.reinforcements?.[unit.id];
             return (
               <div
-                key={u.id}
+                key={unit.id}
                 className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
-                  status === 'destroyed'
+                  currentState.units[unit.id]?.destroyed
                     ? 'text-text-theme-muted bg-red-900/30 line-through'
                     : 'bg-surface-base text-text-theme-primary'
                 }`}
               >
-                <span>{u.name}</span>
+                <span>{unit.name}</span>
                 <span className="text-text-theme-muted">
-                  {u.gunnery}/{u.piloting}
+                  {due
+                    ? `Arrives Turn ${due.turn}`
+                    : `${unit.gunnery}/${unit.piloting}`}
                 </span>
               </div>
             );
           })}
-        </div>
-      </div>
-      <div>
-        <h3 className="mb-2 text-xs font-bold tracking-wider text-red-400 uppercase">
-          Opponent Force
-        </h3>
-        <div className="space-y-1">
-          {opponentUnits.map((u) => {
-            const status = getStatus(u.id);
-            return (
-              <div
-                key={u.id}
-                className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
-                  status === 'destroyed'
-                    ? 'text-text-theme-muted bg-red-900/30 line-through'
-                    : 'bg-surface-base text-text-theme-primary'
-                }`}
-              >
-                <span>{u.name}</span>
-                <span className="text-text-theme-muted">
-                  {u.gunnery}/{u.piloting}
-                </span>
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

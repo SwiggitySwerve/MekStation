@@ -407,6 +407,14 @@ export interface IUnitRetreatedPayload {
   readonly turn: number;
 }
 
+/** `UnitArrived` payload: a reinforcement stands on its side's edge. */
+export interface IUnitArrivedPayload {
+  readonly unitId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+}
+
 /**
  * Pilot ejection removes a unit from active combat without damaging the
  * chassis. Reducers keep armor/structure intact and leave `destroyed=false`.
@@ -850,6 +858,7 @@ export type GameEventPayload =
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IUnitArrivedPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload

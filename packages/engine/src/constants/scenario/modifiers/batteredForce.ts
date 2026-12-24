@@ -27,6 +27,7 @@ import { DAMAGED_UNITS } from './forceModifiers';
 type BatteredUnit = Pick<
   IGameUnit,
   | 'id'
+  | 'arrivesOnTurn'
   | 'armorByLocation'
   | 'structureByLocation'
   | 'ammoConstruction'
@@ -45,6 +46,8 @@ export function batteredCondition(
   unit: BatteredUnit,
   seed: number,
 ): CampaignCondition | undefined {
+  // Reinforcements come fresh.
+  if (unit.arrivesOnTurn !== undefined) return undefined;
   if (unit.protoMechInit || unit.unitType === UnitType.PROTOMECH)
     return undefined;
   const platoon = !!unit.infantryInit || unit.unitType === UnitType.INFANTRY;
@@ -91,6 +94,7 @@ export function withBatteredForce(
     const campaignCondition = batteredCondition(
       {
         id: unit.id,
+        arrivesOnTurn: unit.arrivesOnTurn,
         unitType: design.unitType,
         armorByLocation: design.armor,
         structureByLocation: design.structure,

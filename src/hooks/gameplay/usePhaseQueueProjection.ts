@@ -113,7 +113,11 @@ export function usePhaseQueueProjection(
   return useMemo(() => {
     if (!session) return EMPTY_PROJECTION;
 
-    const { currentState, units: gameUnits } = session;
+    const { currentState } = session;
+    // A reinforcement still on its way has no place in the order.
+    const gameUnits = session.units.filter(
+      ({ id }) => !currentState.reinforcements?.[id],
+    );
     const { phase, turn, firstMover, units: unitStates } = currentState;
 
     // The first mover determines ordering; the active unit determines current

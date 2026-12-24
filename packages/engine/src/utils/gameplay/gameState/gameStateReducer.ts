@@ -27,6 +27,7 @@ import {
   createInitialGameState,
   createInitialUnitState,
 } from './initialization';
+import { hasReinforcementsComing } from './reinforcementState';
 
 export { applyEvent };
 
@@ -192,7 +193,10 @@ function countSurvivingUnits(state: IGameState, side: GameSide): number {
 }
 
 function isSideEliminated(state: IGameState, side: GameSide): boolean {
-  return countSurvivingUnits(state, side) === 0;
+  return (
+    countSurvivingUnits(state, side) === 0 &&
+    !hasReinforcementsComing(state, side)
+  );
 }
 
 export function checkVictoryConditions(

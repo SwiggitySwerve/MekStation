@@ -227,6 +227,7 @@
   "packages/engine/src/engine/__tests__/rangedProtoMechHits.test.ts",
   "packages/engine/src/engine/__tests__/rangedProtoMechSensors.test.ts",
   "packages/engine/src/engine/__tests__/rangedSameHex.test.ts",
+  "packages/engine/src/engine/__tests__/reinforcements.scenario.test.ts",
   "packages/engine/src/engine/__tests__/runToCompletionPsrDrain.test.ts",
   "packages/engine/src/engine/__tests__/seededBattles.test.ts",
   "packages/engine/src/engine/__tests__/sequencedInteractive.test.ts",

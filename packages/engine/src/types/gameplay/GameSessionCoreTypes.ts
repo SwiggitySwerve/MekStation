@@ -210,6 +210,8 @@ export enum GameEventType {
    * the unit on the edge hex.
    */
   UnitRetreated = 'unit_retreated',
+  /** A reinforcement came onto the board. */
+  UnitArrived = 'unit_arrived',
   /**
    * Fired when a pilot ejects from a unit. The unit leaves active combat
    * immediately without being marked destroyed and without mutating

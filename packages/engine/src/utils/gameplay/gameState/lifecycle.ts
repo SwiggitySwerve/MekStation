@@ -23,6 +23,7 @@ import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
+import { holdReinforcements } from './reinforcementState';
 
 /**
  * Seeds every GameCreated unit at the placement deployPlacementsFor
@@ -75,7 +76,10 @@ export function applyGameCreated(
     ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     ...seedEcmLineRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
-    units: withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+    ...holdReinforcements(
+      payload.units,
+      withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+    ),
     // Per `add-scenario-objective-engine`: seed the objective map from
     // the GameCreated payload so the derived state carries objectives
     // from sequence 0. Absent → markerless (destruction-only) scenario.

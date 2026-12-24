@@ -7,6 +7,7 @@ import {
   createMinimalGrid,
 } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
+import { asFought } from '@/lib/quick-game/quickGameAsFought';
 import {
   quickGameConditions,
   quickGameMinefields,
@@ -16,7 +17,6 @@ import {
 import {
   quickGameMission,
   quickGameScenario,
-  withConvoyTrucks,
 } from '@/lib/quick-game/quickGameScenarios';
 import { scenarioGenerator } from '@/services/generators';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -93,7 +93,7 @@ type GetFn = () => QuickGameStore;
 type AdaptedQuickGameUnits = Awaited<ReturnType<typeof adaptUnits>>;
 
 interface QuickGameBattleSetup {
-  /** The game as fought, with a convoy's trucks in its force. */
+  /** The game as fought, with a convoy's trucks and the reinforcements. */
   readonly game: IQuickGameInstance;
   readonly playerAdapted: AdaptedQuickGameUnits;
   readonly opponentAdapted: AdaptedQuickGameUnits;
@@ -103,7 +103,7 @@ interface QuickGameBattleSetup {
 async function prepareQuickGameBattle(
   setupGame: IQuickGameInstance,
 ): Promise<QuickGameBattleSetup> {
-  const game = withConvoyTrucks(setupGame);
+  const game = asFought(setupGame);
   const playerAdapted = await adaptUnits(
     game.playerForce.units,
     GameSide.Player,
@@ -136,6 +136,9 @@ function buildGameUnits(
     pilotRef: unit.pilotName ?? 'Unknown',
     gunnery: unit.gunnery,
     piloting: unit.piloting,
+    ...(unit.arrivesOnTurn === undefined
+      ? {}
+      : { arrivesOnTurn: unit.arrivesOnTurn }),
   }));
 }
 

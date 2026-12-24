@@ -71,7 +71,8 @@ export function getModifiersForBiome(
 
 /**
  * Whether a battle carries this modifier's effect: it sets environmental
- * conditions, lays mines, damages armor, or changes a finite turn limit.
+ * conditions, lays mines, damages armor, brings units before the last turn, or
+ * changes a finite turn limit.
  */
 export function isModifierApplied(
   modifier: IBattleModifier,
@@ -79,6 +80,10 @@ export function isModifierApplied(
 ): boolean {
   if (modifier.implementation.type === 'objective_modifier') {
     return turnLimit > 0;
+  }
+  if (modifier.implementation.type === 'reinforcement') {
+    const { arrivalTurn } = modifier.implementation.parameters;
+    return turnLimit === 0 || (arrivalTurn as number) < turnLimit;
   }
   const { conditions, minefields, parameters } = modifier.implementation;
   return (

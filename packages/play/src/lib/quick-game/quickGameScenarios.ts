@@ -164,10 +164,7 @@ function convoyTrucks(): IQuickGameUnit[] {
   }));
 }
 
-/**
- * The game as it is fought: the escorted side with its trucks. Its totals stay
- * those of the fighting units. Trucks of an earlier launch are replaced.
- */
+/** The escorted side with its trucks, added to a force that has none yet. */
 export function withConvoyTrucks<T extends IQuickGameInstance>(game: T): T {
   const side = quickGameConvoySide(game.scenarioConfig);
   if (!side) return game;
@@ -178,10 +175,7 @@ export function withConvoyTrucks<T extends IQuickGameInstance>(game: T): T {
     ...game,
     [key]: {
       ...force,
-      units: [
-        ...force.units.filter((unit) => !unit.isConvoy),
-        ...convoyTrucks(),
-      ],
+      units: [...force.units, ...convoyTrucks()],
     },
   };
 }

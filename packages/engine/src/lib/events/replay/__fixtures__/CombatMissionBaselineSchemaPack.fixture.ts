@@ -79,6 +79,12 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     retreatEdge: 'north',
     turn: 6,
   },
+  unit_arrived: {
+    unitId: 'reinforcement-opponent-1',
+    position: { q: 4, r: -8 },
+    facing: 3,
+    turn: 4,
+  },
   unit_ejected: {
     unitId: 'opponent-2-warhammer-whm-6r',
     turn: 5,

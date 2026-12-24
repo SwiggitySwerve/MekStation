@@ -86,6 +86,8 @@ export interface IQuickGameUnit {
   isWithdrawn: boolean;
   /** A convoy truck the launch added; it is no part of the chosen force. */
   readonly isConvoy?: boolean;
+  /** A reinforcement the launch added, and the turn it arrives. */
+  readonly arrivesOnTurn?: number;
 }
 
 /**

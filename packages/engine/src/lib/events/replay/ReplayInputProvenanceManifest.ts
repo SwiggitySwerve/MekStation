@@ -235,6 +235,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     catalogRules: ['modifier'],
   }),
   [GameEventType.RetreatTriggered]: NONE,
+  [GameEventType.UnitArrived]: provenance({ time: ['turn'] }),
   [GameEventType.UnitRetreated]: provenance({ time: ['turn'] }),
   [GameEventType.UnitEjected]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveCaptured]: provenance({ time: ['turn'] }),

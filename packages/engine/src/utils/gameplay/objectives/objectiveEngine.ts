@@ -15,6 +15,7 @@ import type {
 
 import { GameSide } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { hasReinforcementsComing } from '@/utils/gameplay/gameState/reinforcementState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -209,12 +210,14 @@ function countParticipating(state: IGameState, side: GameSide): number {
 
 /**
  * Resolves a markerless (Destroy) scenario: a side wins when every
- * enemy unit is destroyed or withdrawn. Mutual elimination is a draw
+ * enemy unit is destroyed or withdrawn and none is still to come. Mutual elimination is a draw
  * and returns `null` (the destruction fallback handles draw labelling).
  */
 function evaluateDestroy(state: IGameState): IObjectiveOutcome | null {
-  const playerAlive = countParticipating(state, GameSide.Player) > 0;
-  const opponentAlive = countParticipating(state, GameSide.Opponent) > 0;
+  const alive = (side: GameSide) =>
+    countParticipating(state, side) > 0 || hasReinforcementsComing(state, side);
+  const playerAlive = alive(GameSide.Player);
+  const opponentAlive = alive(GameSide.Opponent);
 
   if (playerAlive && opponentAlive) return null;
   if (!playerAlive && !opponentAlive) return null;

@@ -1027,6 +1027,13 @@ export interface IGameState {
   readonly mission?: IBattleMission & {
     readonly crippledAtStart: readonly string[];
   };
+  /**
+   * Units still on their way, as they will arrive, and the turn they are due.
+   * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly reinforcements?: Readonly<
+    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+  >;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<`${GameSide}`, number>>;
   /** Game ID */

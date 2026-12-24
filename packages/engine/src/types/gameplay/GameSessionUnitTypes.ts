@@ -157,6 +157,11 @@ export interface IWeaponFirepower {
 export interface IGameUnit {
   /** Development opening only. Construction values below remain full maxima. */
   readonly campaignCondition?: CampaignCondition;
+  /**
+   * The turn this unit joins the battle; absent for one there from the start.
+   * Recorded openings only. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly arrivesOnTurn?: number;
   /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
   readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */
