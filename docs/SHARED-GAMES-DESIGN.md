@@ -139,7 +139,6 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 - Built: a battle that stays closed because its record is damaged says so on its page. Its host reads which entry is the first damaged one and can save what came before it as a replay.
 - An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record.
 - A state fingerprint without sealed choices, or one that is sent only after they are shown.
-- Refuse a device that does not name its rules. Today it is let in, because older clients do not send them.
 - Sign the players' orders.
 - Put into events what still lives beside them: a seat handed to the computer during a battle, and the names of players in a co-op mission.
 
