@@ -31,6 +31,8 @@ const MEKS = 'battlemechs';
 const ARGUS = `${MEKS}/4-clan-invasion/advanced/Argus AGS-4D`;
 /** No targeting computer. */
 const ATLAS = `${MEKS}/2-star-league/standard/Atlas AS7-D`;
+/** Armor a medium laser can get through. */
+const LIGHT = '1-age-of-war/standard/Stinger STG-3R';
 
 const stateOf = ({ session }: ICatalogBattle, id = 'attacker') =>
   session.getSession().currentState.units[id];
@@ -265,7 +267,7 @@ it('shows the number of the aimed shot before it is fired', () => {
   );
 });
 
-it('the computer aims at the center torso of an immobile target', () => {
+it('the computer aims at the weakest location of an immobile target', () => {
   const aims = (battle: ICatalogBattle) => {
     battle.session.runAITurn(GameSide.Opponent);
     const from = battle.session.getSession().events.length;
@@ -277,6 +279,39 @@ it('the computer aims at the center torso of an immobile target', () => {
       .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? [])
       .flatMap(({ aimedLocation }) => aimedLocation ?? []);
   };
-  expect(new Set(aims(immobile()))).toEqual(new Set(['center_torso']));
+  // An Atlas has its AC/20 in the right torso and thinnest armor in the torsos.
+  expect(new Set(aims(immobile()))).toEqual(new Set(['right_torso']));
   expect(aims(catalogBattle(ATLAS, 3, ATLAS))).toEqual([]);
+});
+
+it('the computer aims by targeting computer at thin armor', () => {
+  const battle = catalogBattle(ARGUS, 3, `${MEKS}/${LIGHT}`, [], {
+    attackerPilot: { gunnery: 2 },
+  });
+  battle.nextWeaponPhase();
+  const from = battle.session.getSession().events.length;
+  battle.session.runAITurn(GameSide.Player);
+  const [declared] = battle.session
+    .getSession()
+    .events.slice(from)
+    .filter(({ type }) => type === GameEventType.AttackDeclared)
+    .map((e) => e.payload as IAttackDeclaredPayload);
+  expect(
+    declared.weaponAttacks!.flatMap(({ aimedLocation }) => aimedLocation ?? []),
+  ).toEqual(['right_leg', 'right_leg']);
+});
+
+it('the computer does not aim through partial cover', () => {
+  const { q, r } = stateOf(immobile(), 'target').position;
+  const behindAHill = immobile(ATLAS, { hills: [{ q, r: r + 1 }] });
+  const from = behindAHill.session.getSession().events.length;
+  behindAHill.session.runAITurn(GameSide.Opponent);
+  behindAHill.session.runAITurn(GameSide.Player);
+  const declared = behindAHill.session
+    .getSession()
+    .events.slice(from)
+    .filter(({ type }) => type === GameEventType.AttackDeclared)
+    .flatMap((e) => (e.payload as IAttackDeclaredPayload).weaponAttacks ?? []);
+  expect(declared.length).toBeGreaterThan(0);
+  expect(declared.filter(({ aimedLocation }) => aimedLocation)).toEqual([]);
 });
