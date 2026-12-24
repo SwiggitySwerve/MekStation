@@ -24,7 +24,13 @@ import {
   withEdgeSpent,
 } from './gameSessionPhysicalDamageEvents';
 import { coordToKey } from './hexMath';
+import { isSmallUnit } from './infantry/identity';
 import { shoveDrop } from './movement/fallDrop';
+import {
+  gridForForcedMovement,
+  unitsAfterDisplacements,
+} from './movement/occupancy';
+import { isMovementOccupant } from './movement/stacking';
 import {
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
@@ -35,6 +41,11 @@ import {
   type PhysicalHitTable,
 } from './physicalAttacks';
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
+import { computeValidDisplacement } from './physicalAttacks/displacementOutcomeValidation';
+import {
+  computeDisplacementWithDominoChain,
+  directionFromAdjacent,
+} from './physicalAttacks/displacementValidationCore';
 import { calculateTargetTerrainModifierFromHex } from './toHit/environmentModifiers';
 import { unitMass } from './unitFall';
 
@@ -47,11 +58,31 @@ interface ISettledShoves {
 }
 
 /**
+ * Whom a falling unit comes down on: anyone on the ground there but infantry,
+ * whether or not both may stay (Game.getAFFATarget, Game.java:1924). Rolls a
+ * die only to choose between several.
+ */
+export function pickFallTarget(
+  standing: readonly IUnitGameState[],
+  d6Roller: D6Roller,
+): IUnitGameState | undefined {
+  const targets = standing.filter(
+    (unit) =>
+      !isSmallUnit(unit) &&
+      (unit.combatState?.kind !== 'vehicle' ||
+        !unit.combatState.state.altitude),
+  );
+  return targets.length > 1
+    ? targets[(d6Roller() - 1) % targets.length]
+    : targets[0];
+}
+
+/**
  * Roll every fall onto another unit that an attack's shoves cause, before
- * anyone moves. The shove already has the unit below stepping one hex on, the
- * first hex MegaMek tries for whoever gives way (Compute.java:1019). On a hit
- * that unit goes there; on a miss it stays and the falling unit lands there,
- * without hitting anyone it finds.
+ * anyone moves. On a hit whoever must leave the hex steps on; the shove
+ * already has that unit going, to the first hex MegaMek tries
+ * (Compute.java:1019). On a miss everyone there stays and the falling unit
+ * lands beside them, without hitting anyone it finds.
  */
 export function settleFallsOnUnits(
   shoves: readonly IPhysicalDisplacement[],
@@ -68,35 +99,79 @@ export function settleFallsOnUnits(
   const fallsOnUnits: IFallOnUnit[] = [];
   if (!grid) return { displacements, fallsOnUnits };
 
-  for (let index = 0; index + 1 < displacements.length; index++) {
+  for (let index = 0; index < displacements.length; index++) {
     const shove = itemAt(displacements, index);
-    const below = itemAt(displacements, index + 1);
-    if (
-      below.reason !== 'domino' ||
-      coordToKey(below.from) !== coordToKey(shove.to)
-    )
-      continue;
     const drop = shoveDrop(shove, attackerId, grid);
-    const target = units[below.unitId];
-    if (!drop || !target) continue;
+    if (!drop) continue;
+    const now = unitsAfterDisplacements(units, displacements.slice(0, index));
+    const key = coordToKey(shove.to);
+    const target = pickFallTarget(
+      Object.values(now).filter(
+        (unit) =>
+          unit.id !== shove.unitId &&
+          coordToKey(unit.position) === key &&
+          isMovementOccupant(unit),
+      ),
+      d6Roller,
+    );
+    if (!target) continue;
 
     const collision = rollCollision(target, grid, d6Roller);
     const mass = unitMass(entryAt(units, shove.unitId), roster);
     fallsOnUnits.push({
       unitId: shove.unitId,
-      targetId: below.unitId,
+      targetId: target.id,
       ...collision,
       // Compute.java:2759: a tenth of the falling unit's weight for each level.
       damage: collision.hit ? (drop.height ?? 0) * Math.ceil(mass / 10) : 0,
     });
-    if (collision.hit) {
-      displacements[index + 1] = { ...below, reason: 'fallen_on' };
-    } else {
-      // Whoever stands there is still pushed on, by the entry that follows.
-      displacements.splice(index, 2, { ...shove, to: below.to });
+    // The entries that push on whoever had to make room, one after another.
+    let end = index + 1;
+    for (
+      let last = shove;
+      displacements[end]?.reason === 'domino' &&
+      coordToKey(itemAt(displacements, end).from) === coordToKey(last.to);
+      end++
+    ) {
+      last = itemAt(displacements, end);
     }
+    if (collision.hit) {
+      if (end > index + 1) {
+        const below = itemAt(displacements, index + 1);
+        displacements[index + 1] = { ...below, reason: 'fallen_on' };
+      }
+      continue;
+    }
+    const beside = landBeside(shove, now, grid);
+    if (beside) displacements.splice(index, end - index, ...beside);
   }
   return { displacements, fallsOnUnits };
+}
+
+/** The shove that ends next to the hex it fell into, and whom it pushes on. */
+function landBeside(
+  shove: IPhysicalDisplacement,
+  units: IGameState['units'],
+  grid: IHexGrid,
+): readonly IPhysicalDisplacement[] | null {
+  const { from, to: into, unitId } = shove;
+  const direction = directionFromAdjacent(from, into);
+  if (direction === undefined) return null;
+  const forced = gridForForcedMovement(
+    grid,
+    unitsAfterDisplacements(units, [shove]),
+  );
+  const to = computeValidDisplacement(forced, unitId, into, direction);
+  const chain =
+    to &&
+    computeDisplacementWithDominoChain({
+      grid: forced,
+      unitId,
+      from: into,
+      to,
+      reason: 'push',
+    });
+  return chain && [{ ...shove, to: chain[0]!.to }, ...chain.slice(1)];
 }
 
 /** A vehicle or a DropShip cannot get out of the way (TWGameManager.java:9461). */

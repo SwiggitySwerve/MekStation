@@ -226,10 +226,8 @@ export function getGmCorrectionRefusal(
   if (unit.isStuck) return 'This unit is stuck and cannot be moved.';
   if (isGroundedDropShipOccupant(unit))
     return 'A grounded DropShip cannot be moved.';
-  const others = Object.values(state.units).filter(
-    (other) => other.id !== unit.id,
-  );
-  return gridForForcedMovement(grid, others).hexes.get(key)?.occupantId
+  const { stackingViolator } = gridForForcedMovement(grid, state.units);
+  return stackingViolator(unit.id, correction.position, new Set())
     ? `Another unit already holds hex ${q},${r}.`
     : undefined;
 }

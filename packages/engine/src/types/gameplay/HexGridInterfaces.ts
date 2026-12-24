@@ -256,6 +256,15 @@ export interface IHexGrid {
   readonly hexes: Map<string, IHex>;
   /** Live projected blockers for forced movement. Never stored in a battle log. */
   readonly displacementOccupants?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The unit that must leave when `unitId` is forced into `hex`, not counting
+   * the units already `gone`. For forced movement only. Never stored.
+   */
+  readonly stackingViolator?: (
+    unitId: string,
+    hex: IHexCoordinate,
+    gone: ReadonlySet<string>,
+  ) => string | undefined;
   /** Live hexes under landed DropShips, for forced movement. Never stored. */
   readonly groundedDropShipHexes?: ReadonlySet<string>;
   /** Derived for one mover. Never stored in terrain, events or saved sessions. */
