@@ -67,6 +67,21 @@ export function SoloRecoveryReview({
           </ul>
         )}
         <CampaignFactList className="sm:grid-cols-2" facts={facts} />
+        {quote.checks && (
+          <div data-testid="recovery-checks">
+            <h4 className={subheadingClass}>Checks During These Days</h4>
+            <ul className="text-text-theme-secondary mt-1 list-disc space-y-0.5 pl-5 text-sm break-words">
+              {quote.checks.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className="text-text-theme-secondary mt-1 text-xs">
+              Results are known only after you accept.
+              {quote.checks.balanceMayChange &&
+                ' Money paid or taken because of them is not in these figures, so the balance can differ.'}
+            </p>
+          </div>
+        )}
         {quote.days > 0 && (
           <p className="text-text-theme-secondary text-xs">
             Contract offers refresh on {to}, and the other orders are requoted.

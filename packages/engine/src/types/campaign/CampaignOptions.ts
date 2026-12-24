@@ -53,6 +53,10 @@ export interface ICampaignOptions {
   /** Days spent between solo missions cost pay, upkeep and loan repayment.
    * Set when a solo campaign is created; absent in older ones, which stay free. */
   readonly soloDailyCosts?: boolean;
+  /** Days spent between solo missions run the steps that roll dice: turnover,
+   * maintenance checks and calendar events. Set when a solo campaign is
+   * created; absent in older ones, which roll nothing. */
+  readonly soloDayChecks?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;

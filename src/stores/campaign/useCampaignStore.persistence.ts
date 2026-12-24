@@ -115,6 +115,7 @@ export interface SerializedCampaignState {
       amount: number;
       date: string;
       description: string;
+      notes?: readonly string[];
     }>;
     balance: number;
     /**
@@ -302,6 +303,7 @@ export function serializeCampaign(
         amount: t.amount.amount,
         date: t.date.toISOString(),
         description: t.description,
+        ...(t.notes && { notes: t.notes }),
       })),
       balance: campaign.finances.balance.amount,
       // D-1 fix: flatten the amortization-engine ledger (Money → scalar,
@@ -406,6 +408,7 @@ export function deserializeCampaign(
           amount: new Money(t.amount),
           date: new Date(t.date),
           description: t.description,
+          ...(t.notes && { notes: t.notes }),
         }),
       ),
       balance: new Money(serialized.finances.balance),
