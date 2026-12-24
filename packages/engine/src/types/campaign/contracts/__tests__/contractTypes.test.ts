@@ -1,5 +1,5 @@
 /**
- * Tests for contract types, definitions, and clause levels
+ * Tests for contract types, and definitions
  *
  * @module campaign/contracts/__tests__/contractTypes
  */
@@ -8,15 +8,12 @@ import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
 import {
   AtBContractType,
-  ContractClauseType,
   CONTRACT_TYPE_DEFINITIONS,
-  CLAUSE_LEVELS,
   getContractTypesByGroup,
   getOpsTempo,
   getContractDuration,
   getAvailableContractTypes,
   isAtBContractType,
-  isContractClauseType,
 } from '../contractTypes';
 
 describe('AtBContractType Enum', () => {
@@ -259,78 +256,6 @@ describe('CONTRACT_TYPE_DEFINITIONS', () => {
   });
 });
 
-describe('ContractClauseType Enum', () => {
-  it('should have exactly 4 clause types', () => {
-    const types = Object.values(ContractClauseType);
-    expect(types).toHaveLength(4);
-  });
-
-  it('should have command, salvage, support, and transport', () => {
-    expect(ContractClauseType.COMMAND).toBe('command');
-    expect(ContractClauseType.SALVAGE).toBe('salvage');
-    expect(ContractClauseType.SUPPORT).toBe('support');
-    expect(ContractClauseType.TRANSPORT).toBe('transport');
-  });
-});
-
-describe('CLAUSE_LEVELS', () => {
-  it('should have 4 levels for each clause type', () => {
-    Object.values(ContractClauseType).forEach((clauseType) => {
-      const levels = CLAUSE_LEVELS[clauseType];
-      expect(levels).toBeDefined();
-      expect(Object.keys(levels)).toHaveLength(4);
-      expect(levels[0]).toBeDefined();
-      expect(levels[1]).toBeDefined();
-      expect(levels[2]).toBeDefined();
-      expect(levels[3]).toBeDefined();
-    });
-  });
-
-  it('should define command levels correctly', () => {
-    const commandLevels = CLAUSE_LEVELS[ContractClauseType.COMMAND];
-    expect(commandLevels[0].name).toBe('Integrated');
-    expect(commandLevels[1].name).toBe('House');
-    expect(commandLevels[2].name).toBe('Liaison');
-    expect(commandLevels[3].name).toBe('Independent');
-  });
-
-  it('should define salvage levels correctly', () => {
-    const salvageLevels = CLAUSE_LEVELS[ContractClauseType.SALVAGE];
-    expect(salvageLevels[0].name).toBe('None');
-    expect(salvageLevels[1].name).toBe('Exchange');
-    expect(salvageLevels[2].name).toBe('Employer');
-    expect(salvageLevels[3].name).toBe('Integrated');
-  });
-
-  it('should define support levels correctly', () => {
-    const supportLevels = CLAUSE_LEVELS[ContractClauseType.SUPPORT];
-    expect(supportLevels[0].name).toBe('None');
-    expect(supportLevels[1].name).toBe('Supplies Only');
-    expect(supportLevels[2].name).toBe('Partial');
-    expect(supportLevels[3].name).toBe('Full');
-  });
-
-  it('should define transport levels correctly', () => {
-    const transportLevels = CLAUSE_LEVELS[ContractClauseType.TRANSPORT];
-    expect(transportLevels[0].name).toBe('None');
-    expect(transportLevels[1].name).toBe('Limited');
-    expect(transportLevels[2].name).toBe('Partial');
-    expect(transportLevels[3].name).toBe('Full');
-  });
-
-  it('should have descriptions for all levels', () => {
-    Object.values(ContractClauseType).forEach((clauseType) => {
-      const levels = CLAUSE_LEVELS[clauseType];
-      [0, 1, 2, 3].forEach((level) => {
-        expect(levels[level as 0 | 1 | 2 | 3].description).toBeDefined();
-        expect(
-          levels[level as 0 | 1 | 2 | 3].description.length,
-        ).toBeGreaterThan(0);
-      });
-    });
-  });
-});
-
 describe('Type Guards', () => {
   it('isAtBContractType should return true for valid contract types', () => {
     expect(isAtBContractType(AtBContractType.GARRISON_DUTY)).toBe(true);
@@ -343,20 +268,6 @@ describe('Type Guards', () => {
     expect(isAtBContractType(null)).toBe(false);
     expect(isAtBContractType(undefined)).toBe(false);
     expect(isAtBContractType(123)).toBe(false);
-  });
-
-  it('isContractClauseType should return true for valid clause types', () => {
-    expect(isContractClauseType(ContractClauseType.COMMAND)).toBe(true);
-    expect(isContractClauseType(ContractClauseType.SALVAGE)).toBe(true);
-    expect(isContractClauseType(ContractClauseType.SUPPORT)).toBe(true);
-    expect(isContractClauseType(ContractClauseType.TRANSPORT)).toBe(true);
-  });
-
-  it('isContractClauseType should return false for invalid values', () => {
-    expect(isContractClauseType('invalid_clause')).toBe(false);
-    expect(isContractClauseType(null)).toBe(false);
-    expect(isContractClauseType(undefined)).toBe(false);
-    expect(isContractClauseType(123)).toBe(false);
   });
 });
 

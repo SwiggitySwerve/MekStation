@@ -4,9 +4,6 @@
  * missing state as all-full, so without this gate every tabletop miniature
  * wore a ring of green "undamaged" dots that no data backed. Supplied states
  * still draw exactly, and top-down / isometric keep the old all-full default.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md §Armor Pip Damage Overlay
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { render } from '@testing-library/react';

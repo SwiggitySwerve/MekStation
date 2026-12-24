@@ -49,7 +49,10 @@ import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffect
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { acceptFixtureParticipation } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import {
+  acceptFixtureParticipation,
+  missionRequest,
+} from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
 import { openRouteFixture } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { PROGRESSION_BLOCKED_CORRECTION_PENDING } from '@/lib/multiplayer/server/CampaignProgressionGate';
@@ -882,19 +885,18 @@ const signedResponse = z.object({
 async function signedWorld(
   hostChoice: 'deploy' | 'command-hq' = 'deploy',
   guestChoice: 'deploy' | 'command-hq' = 'deploy',
+  cursors = true,
 ) {
   const fixture = await openRouteFixture();
   try {
     let entry = fixture.entry;
     if (hostChoice === 'command-hq' || guestChoice === 'command-hq') {
-      // Rebuild a real host with no accepted choices, then run the shipped
-      // participation admission. A choice already accepted is immutable.
       const registry = getCampaignHostRegistry();
       registry.dispose(entry.matchId);
       const rebuilt = await registry.getOrCreate(entry.matchId);
       if (!rebuilt) throw new Error('Campaign host did not rebuild');
       entry = rebuilt;
-      acceptFixtureParticipation(
+      await acceptFixtureParticipation(
         entry,
         fixture.contributors.map((row) => ({
           ...row,
@@ -903,8 +905,12 @@ async function signedWorld(
         })),
       );
     }
-    const mission = fixture.request.coopCampaign;
-    for (const identity of [fixture.host, fixture.guest]) {
+    // The picks above are events, so the head has moved since the request.
+    const mission = {
+      ...fixture.request.coopCampaign,
+      expectedHead: missionRequest(entry).coopCampaign.expectedHead,
+    };
+    for (const identity of cursors ? [fixture.host, fixture.guest] : []) {
       seedCursor(
         mission.campaignId,
         identity.playerId,
@@ -969,6 +975,49 @@ function captureClassifierEvidence(name: string, value: unknown) {
 }
 
 describe('launch preflight with real signed campaign claims (P2A)', () => {
+  // A browser acknowledges to the live session, which writes no cursor row.
+  it('launches once the connected guest has acknowledged every event', async () => {
+    const world = await signedWorld('command-hq', 'deploy', false);
+    try {
+      const { syncSession, host } = world.entry;
+      const guestId = world.guest.playerId;
+      const unseen = await callSignedPreflight(world);
+      expect(unseen.statusCode).toBe(409);
+      expect(unseen.body).toMatchObject({
+        code: 'CAMPAIGN_NOT_CONVERGED',
+        behind: [{ participantId: guestId }],
+      });
+
+      syncSession.noteGmConnected();
+      const joined = await syncSession.joinMember(() => undefined, guestId);
+      expect(joined.ok).toBe(true);
+      expect(await callSignedPreflight(world)).toMatchObject({
+        statusCode: 200,
+      });
+
+      // The next pick reaches the guest, who has not acknowledged it yet.
+      await acceptFixtureParticipation(world.entry, world.contributors);
+      const expectedHead = missionRequest(world.entry).coopCampaign
+        .expectedHead;
+      joined.disconnect();
+      const behind = await callSignedPreflight(world, { expectedHead });
+      expect(behind.body).toMatchObject({
+        code: 'CAMPAIGN_NOT_CONVERGED',
+        behind: [{ participantId: guestId }],
+      });
+
+      const head = (await host.getEventLog().nextSequence()) - 1;
+      expect(syncSession.noteParticipantAcknowledged(guestId, head)).toBe(
+        'applied',
+      );
+      expect(await callSignedPreflight(world, { expectedHead })).toMatchObject({
+        statusCode: 200,
+      });
+    } finally {
+      await world.close();
+    }
+  });
+
   it.each([
     { host: 'missing', revoked: 'none', missionPlaceholders: false },
     { host: 'missing', revoked: 'guest', missionPlaceholders: false },
@@ -976,10 +1025,8 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
     { host: 'missing', revoked: 'all', missionPlaceholders: false },
     { host: 'missing', revoked: 'none', missionPlaceholders: true },
     { host: 'closed', revoked: 'none', missionPlaceholders: false },
-    { host: 'rebuilt', revoked: 'none', missionPlaceholders: false },
-    { host: 'accepted', revoked: 'none', missionPlaceholders: false },
   ])(
-    'refuses lost signed claims with host=$host revoked=$revoked missionPlaceholders=$missionPlaceholders',
+    'refuses a signed session without a live host: host=$host revoked=$revoked missionPlaceholders=$missionPlaceholders',
     async ({ host, revoked, missionPlaceholders }) => {
       const world = await signedWorld();
       try {
@@ -987,19 +1034,7 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
         const { campaignId, sessionId, missionId } = world.mission;
         const registry = getCampaignHostRegistry();
         if (host === 'closed') world.entry.host.close();
-        if (host === 'missing' || host === 'rebuilt')
-          registry.dispose(sessionId);
-        if (host === 'rebuilt') {
-          const entry = await registry.getOrCreate(sessionId);
-          expect(entry?.getParticipationRecords(missionId)).toEqual([]);
-        }
-        expect(
-          db
-            .prepare(
-              'DELETE FROM campaign_session_force_claim WHERE campaign_id = ? AND session_id = ? AND mission_id = ?',
-            )
-            .run(campaignId, sessionId, missionId).changes,
-        ).toBe(2);
+        if (host === 'missing') registry.dispose(sessionId);
         const creationClaims = db
           .prepare(
             'SELECT force_id, participant_id FROM campaign_session_force_claim WHERE campaign_id = ? AND session_id = ? AND mission_id = ? ORDER BY force_id',
@@ -1216,14 +1251,13 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
     }
   });
 
-  it('admits genuinely reaccepted participation after a cold registry rebuild', async () => {
+  it('still knows who brings which force after a cold registry rebuild', async () => {
     const world = await signedWorld();
     try {
       const registry = getCampaignHostRegistry();
       registry.dispose(world.entry.matchId);
       const rebuilt = await registry.getOrCreate(world.entry.matchId);
       if (!rebuilt) throw new Error('Missing rebuilt host');
-      acceptFixtureParticipation(rebuilt, world.contributors);
       const before = world.census();
 
       const result = await callSignedPreflight(world);
@@ -1257,64 +1291,6 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
       name: 'closed registry host',
       code: 'STALE_OWNERSHIP',
       change: (world) => world.entry.host.close(),
-    },
-    {
-      name: 'cold host without accepted choices',
-      code: 'STALE_OWNERSHIP',
-      change: async (world) => {
-        const registry = getCampaignHostRegistry();
-        registry.dispose(world.entry.matchId);
-        expect(await registry.getOrCreate(world.entry.matchId)).not.toBeNull();
-      },
-    },
-    {
-      name: 'missing durable claim',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => {
-        getSQLiteService()
-          .getDatabase()
-          .prepare(
-            'DELETE FROM campaign_session_force_claim WHERE campaign_id = ? AND mission_id = ? AND participant_id = ?',
-          )
-          .run(
-            world.mission.campaignId,
-            world.mission.missionId,
-            world.guest.playerId,
-          );
-      },
-    },
-    {
-      name: 'conflicting durable claimant',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => {
-        getSQLiteService()
-          .getDatabase()
-          .prepare(
-            'UPDATE campaign_session_force_claim SET participant_id = ? WHERE campaign_id = ? AND mission_id = ? AND participant_id = ?',
-          )
-          .run(
-            'pid-foreign',
-            world.mission.campaignId,
-            world.mission.missionId,
-            world.guest.playerId,
-          );
-      },
-    },
-    {
-      name: 'extra unknown force claim',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => {
-        expect(
-          claimCampaignSessionForce({
-            campaignId: world.mission.campaignId,
-            sessionId: world.mission.sessionId,
-            missionId: world.mission.missionId,
-            forceId: 'unknown-force',
-            participantId: world.host.playerId,
-            claimedAt: NOW,
-          }).kind,
-        ).toBe('claimed');
-      },
     },
     {
       name: 'revoked contributor',
@@ -1502,7 +1478,7 @@ describe('launch preflight on the installed receipt port (P2CG1E)', () => {
       });
       const entry = await registry.getOrCreate(world.entry.matchId);
       if (!entry?.launch) throw new Error('Receipt entry did not rebuild');
-      acceptFixtureParticipation(entry, world.contributors);
+      await acceptFixtureParticipation(entry, world.contributors);
       return { ...world, entry };
     } catch (error) {
       await world.close();

@@ -72,7 +72,8 @@ describe('reference identity is bound to the bytes read by the trusted reader', 
       JSON.stringify({
         ...configuration,
         battleValueMode: 'test',
-        verifierSettings: { [source.path]: OPTIONS },
+        settings: [OPTIONS],
+        units: { [source.path]: 0 },
       }),
     );
     return { file, policy, receipt, row };

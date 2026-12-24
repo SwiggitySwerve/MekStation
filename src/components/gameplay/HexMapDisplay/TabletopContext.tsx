@@ -2,8 +2,6 @@
  * The map owns one projection. Zoom, the visible rect and occupancy have
  * separate subscriptions so a camera gesture doesn't rebuild all the terrain:
  * only the overhead tags read the visible rect, which changes with pan.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { createContext, useContext, useMemo } from 'react';
 

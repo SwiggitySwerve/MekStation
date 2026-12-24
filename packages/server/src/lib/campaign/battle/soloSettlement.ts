@@ -8,7 +8,6 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
-import { planAutoAwards } from '@/lib/campaign/awards/planAutoAwards';
 import { planSoloSettlement } from '@/lib/campaign/battle/planSoloSettlement';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import {
@@ -24,6 +23,7 @@ import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceS
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { campaignOutcome } from './campaignBattle';
+import { creditBattlePilots } from './creditBattlePilots';
 import { readSoloBattleForSettlement } from './soloEncounter';
 import { soloSettlementDesignDigest } from './soloSettlementDesign';
 
@@ -78,44 +78,17 @@ export function applySoloBattle(
         designs,
         new Date().toISOString(),
       );
-      const { plan } = settled;
-      const credited = pilots.map((pilot) => {
-        const record = plan.battleRecords.get(pilot.id);
-        if (!record) throw new Error('Missing pilot result');
-        return {
-          ...pilot,
-          battleRecords: [...(pilot.battleRecords ?? []), record],
-        };
-      });
-      const grant = plan.effects.awards;
-      const awards =
-        grant &&
-        planAutoAwards({
-          campaign: plan.campaign,
-          trigger: grant.trigger,
-          participantPilotIds: grant.pilotIds,
-          roster: settled.updatedRoster,
-          pilots: credited,
-        });
-      // A held award is never granted again, so the new ids are the grants.
-      const granted = credited.flatMap((pilot) => {
-        const held = new Set(pilot.awards?.map((award) => award.awardId));
-        return (awards?.get(pilot.id) ?? [])
-          .filter((award) => !held.has(award.awardId))
-          .map(({ awardId }) => ({ awardId, personName: pilot.name }));
-      });
-      const receipt = granted.length
-        ? { ...settled.receipt, awards: granted }
+      if (pilots.some((pilot) => !settled.plan.battleRecords.has(pilot.id)))
+        throw new Error('Missing pilot result');
+      const awards = creditBattlePilots(
+        repository,
+        pilots,
+        settled.plan,
+        settled.updatedRoster,
+      );
+      const receipt = awards.length
+        ? { ...settled.receipt, awards }
         : settled.receipt;
-      for (const pilot of credited) {
-        const updatedAwards = awards?.get(pilot.id);
-        const update = repository.update(pilot.id, {
-          battleRecords: pilot.battleRecords,
-          ...(updatedAwards && { awards: [...updatedAwards] }),
-        });
-        if (!update.success)
-          throw new Error(update.error ?? 'Failed to credit pilot');
-      }
       saveSoloProgress(db, access, source, settled.body);
       if (findSoloWorkspace(db, access.campaignId)) {
         const staged = readSoloOperation(db, access.campaignId);

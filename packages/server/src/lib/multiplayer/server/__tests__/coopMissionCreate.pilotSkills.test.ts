@@ -58,6 +58,11 @@ it('launches recorded pilots and recruits with their own skills, also on a retry
   expect(skills('unit-recruit')).toEqual([3, 4]);
   expect(skills('unit-guest')).toEqual([4, 5]);
 
+  // The players read these on the map: the roster's names, never raw ids.
+  const names = Array.from(launched.values(), (unit) => unit.name);
+  expect(names).toHaveLength(6);
+  expect(names.filter((name) => /unit-|coop-|:/.test(name))).toEqual([]);
+
   const retry = await post(fixture.request, fixture.host);
   expect(retry.status).toBeLessThan(300);
   expect(CreatedSchema.parse(retry.body).matchId).toBe(matchId);

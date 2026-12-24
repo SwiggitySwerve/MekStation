@@ -27,15 +27,15 @@ import {
   applyHostileTerritoryModifier,
   emptyAward,
   resolveSalvagePercent,
-  splitByAuction,
   splitByContract,
+  splitForCash,
 } from './salvageEngine.allocation';
 import { prepareSalvageUnitRecovery } from './salvageUnitRecovery';
 export {
   applyHostileTerritoryModifier,
   resolveSalvagePercent,
-  splitByAuction,
   splitByContract,
+  splitForCash,
 } from './salvageEngine.allocation';
 export interface IUnitValueMetadata {
   readonly designation: string;
@@ -278,7 +278,6 @@ export function computeSalvage(
       string,
       Readonly<Record<string, number>>
     >;
-    readonly seed?: number;
   },
 ): ISalvageAllocation {
   const hostileTerritory =
@@ -297,14 +296,10 @@ export function computeSalvage(
       processed: false,
     };
   }
-  const useAuction =
-    contract.exchangeSalvage === true ||
-    (contract.exchangeSalvage === undefined &&
-      contract.salvageRights === 'Exchange');
-  const baseAllocation = useAuction
-    ? splitByAuction(pool, options?.seed ?? 0)
-    : splitByContract(pool, resolveSalvagePercent(contract));
-  return applyHostileTerritoryModifier(baseAllocation, outcome);
+  const percent = resolveSalvagePercent(contract);
+  if (contract.salvageRights === 'Exchange')
+    return splitForCash(pool, percent, outcome);
+  return applyHostileTerritoryModifier(splitByContract(pool, percent), outcome);
 }
 export function summarizeAllocation(allocation: ISalvageAllocation): {
   readonly matchId: string;
@@ -313,11 +308,10 @@ export function summarizeAllocation(allocation: ISalvageAllocation): {
   readonly totalValueEmployer: number;
   readonly totalValueMercenary: number;
   readonly hostileTerritoryPenalty: number;
-  readonly auctionRequired: boolean;
+  readonly exchangePaid?: number;
   readonly splitMethod: SalvageSplitMethod;
 } {
   const isHostile = allocation.splitMethod === 'hostile_withdrawal';
-  const isAuction = allocation.splitMethod === 'auction';
   return {
     matchId: allocation.pool.battleId,
     contractId: allocation.pool.contractId,
@@ -328,7 +322,7 @@ export function summarizeAllocation(allocation: ISalvageAllocation): {
     totalValueEmployer: allocation.employerAward.totalValue,
     totalValueMercenary: allocation.mercenaryAward.totalValue,
     hostileTerritoryPenalty: isHostile ? 0.5 : 1.0,
-    auctionRequired: isAuction,
+    exchangePaid: allocation.exchangePaid,
     splitMethod: allocation.splitMethod,
   };
 }

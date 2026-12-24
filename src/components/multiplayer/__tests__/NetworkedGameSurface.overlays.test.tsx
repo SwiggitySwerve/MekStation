@@ -36,6 +36,21 @@ describe('IntentErrorToast notice kinds', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('renders a host change as a status, not a rejection', () => {
+    render(
+      <IntentErrorToast
+        kind={IntentNoticeKind.HostChanged}
+        reason="Theo is now the host."
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Theo is now the host.',
+    );
+  });
+
   it.each([undefined, IntentNoticeKind.Rejection])(
     'keeps genuine refusals as rejection alerts (kind %s)',
     (kind) => {

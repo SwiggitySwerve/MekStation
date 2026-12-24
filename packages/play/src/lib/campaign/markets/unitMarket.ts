@@ -179,8 +179,10 @@ export function generateUnitOffers(
 ): IUnitMarketOffer[] {
   const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
+  const isClan = campaign.campaignType === CampaignType.CLAN;
   const designs = UNIT_MARKET_DESIGNS.filter(
-    ({ year }) => year <= campaign.currentDate.getUTCFullYear(),
+    ({ year, clan }) =>
+      clan === isClan && year <= campaign.currentDate.getUTCFullYear(),
   );
   if (designs.length === 0) return [];
   const offers: IUnitMarketOffer[] = [];

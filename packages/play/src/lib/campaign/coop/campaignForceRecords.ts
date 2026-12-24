@@ -12,7 +12,8 @@ export interface ICampaignParticipationRecord {
   readonly playerId: string;
   readonly role: 'host' | 'guest';
   readonly choice: CoopParticipationChoice;
-  readonly force: IForce;
+  /** Absent for a player in Command HQ who brings no force. */
+  readonly force?: IForce;
 }
 
 /** One durable claim row, as migration reads them back. */

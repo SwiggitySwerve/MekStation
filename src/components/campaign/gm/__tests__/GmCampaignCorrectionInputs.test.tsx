@@ -8,9 +8,9 @@ import React, { useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { rootForceForCampaign } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 
@@ -207,14 +207,21 @@ describe('GM ledger corrections chosen by the GM', () => {
 
   it('lists the upkeep a jump charges before it is approved', async () => {
     const campaign = campaignWithEntries();
-    const root = rootForceForCampaign(campaign);
+    const root = {
+      id: campaign.rootForceId,
+      name: 'Command',
+      subForceIds: [],
+      unitIds: ['unit-1', 'unit-2'],
+      forceType: ForceRole.STANDARD,
+      formationLevel: FormationLevel.LANCE,
+      createdAt: campaign.createdAt,
+      updatedAt: campaign.updatedAt,
+    };
     const applied: GmCampaignUpdate[] = [];
     renderLedger(
       {
         ...campaign,
-        forces: new Map([
-          [root.id, { ...root, unitIds: ['unit-1', 'unit-2'] }],
-        ]),
+        forces: new Map([[root.id, root]]),
       },
       (updates) => applied.push(updates),
     );

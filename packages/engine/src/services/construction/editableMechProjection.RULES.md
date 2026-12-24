@@ -16,9 +16,8 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
 - One shared projection input, built by the owner
   (`buildEditableMechProjectionInput`), feeds the status bar, the record sheet
   (Preview tab, canvas, PDF, print), and serialization. All of them carry the unit's `bvContext`. Preview and print use
-  it deliberately: without it, 2,609 of 4,263 printed BattleMech BVs were wrong
-  (the record sheet and the status bar disagreed; measurement in
-  `_scratch/sm-audit-reports/parity-preview-bv/RESULT.md`). `chassisSource`
+  it deliberately: without it, printed BattleMech BVs disagree with the status
+  bar. `chassisSource`
   remains only as an explicit override for a caller that has no `bvContext`.
 - The projection carries the live uniform armor budget, including zero. If
   the budget is absent, the matching saved armor can supply it. Otherwise
@@ -32,9 +31,7 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
   `EditableMechProjectionInput`, so no caller can hand-build an input, however it
   imports. `editableMechProjection.callers.test.ts` pins every caller and the
   arguments given to the owner (TypeScript AST, import aliases resolved).
-- Tests cover the unlisted Clan synthetic, the legacy listed Clan default,
-  all 43 source-IS counterexamples, caller refresh, and explicit save/reopen.
-  The Battle Value rules stand beside the calculator, in the `battleValue*.RULES.md`
+- The Battle Value rules stand beside the calculator, in the `battleValue*.RULES.md`
   files and `mechBV/` under `packages/engine/src/utils/construction/`. The accuracy
   gates (95% of Mechs within 1% of the reference value, 99.5% within 3%) are in
   `scripts/validate-units/validate-bv-reporting.ts`.

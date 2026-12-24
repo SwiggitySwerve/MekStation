@@ -326,6 +326,12 @@ function renderPreviewDetails(
           testId="starmap-projected-funds"
         />
       </div>
+      {preview.employerShare ? (
+        <p className="text-text-theme-secondary">
+          Your employer there pays {Math.round(preview.employerShare * 100)}% of
+          the journey. The travel fees show your part.
+        </p>
+      ) : null}
 
       {preview.reasons.length > 0 ? (
         <ul className="text-danger space-y-1" data-testid="starmap-blockers">

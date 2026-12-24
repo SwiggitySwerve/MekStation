@@ -41,7 +41,6 @@
 import type { IAdoptedUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
 import type { TacticalPlayerSlot } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
 import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
-import type { ICampaignSessionForceClaim } from '@/lib/campaign/coop/campaignForceRecords';
 import type {
   ExpectedHeadRefusalCode,
   IActiveBranchHead,
@@ -128,14 +127,13 @@ type CampaignReadLike =
   | { readonly kind: 'corrupt'; readonly id: string }
   | { readonly kind: 'invalid_authority'; readonly reason: string };
 
-/** Server reads only: claims persist owners, not deploy/HQ choices. */
+/** The picks standing in the campaign's record; see `missionForces`. */
 export type OwnedMissionContext =
   | { readonly kind: 'legacy' }
   | { readonly kind: 'unavailable' }
   | {
       readonly kind: 'signed';
       readonly records: readonly ICampaignParticipationRecord[];
-      readonly claims: readonly ICampaignSessionForceClaim[];
       readonly members: readonly ICampaignSessionMembership[];
       readonly state: ICampaignAuthoritativeState;
     };
@@ -386,7 +384,7 @@ function signedMissionForces(
   },
 ): OwnedForceMaterializationResult {
   const { ports, input, head } = launch;
-  const { records, claims, members, state } = context;
+  const { records, members, state } = context;
   const invalid = () =>
     refuse(
       'STALE_OWNERSHIP',
@@ -397,7 +395,6 @@ function signedMissionForces(
     state.campaignId !== input.campaignId ||
     !campaign.body.missions.some(([id]) => id === input.missionId) ||
     records.length === 0 ||
-    records.length !== claims.length ||
     members.some(
       (member) =>
         member.seat === 'player' &&
@@ -413,10 +410,7 @@ function signedMissionForces(
   for (const record of [...records].sort((a, b) =>
     a.playerId.localeCompare(b.playerId),
   )) {
-    const forceId = record.force.id;
-    const claim = claims.find((entry) => entry.forceId === forceId);
-    const force = campaign.body.forces.find(([id]) => id === forceId)?.[1];
-    const roster = state.forceUnits?.[forceId];
+    const picked = record.force;
     const member = members.find(
       (entry) => entry.participantId === record.playerId,
     );
@@ -424,25 +418,30 @@ function signedMissionForces(
       record.matchId !== input.sessionId ||
       record.missionId !== input.missionId ||
       players.has(record.playerId) ||
-      forces.has(forceId) ||
       !member ||
       member.revokedAt !== null ||
       member.campaignId !== input.campaignId ||
       member.sessionId !== input.sessionId ||
-      !claim ||
-      claim.missionId !== input.missionId ||
-      claim.participantId !== record.playerId ||
+      (record.choice === 'deploy' && !picked)
+    )
+      return invalid();
+    players.add(record.playerId);
+    if (!picked) continue;
+    const forceId = picked.id;
+    const force = campaign.body.forces.find(([id]) => id === forceId)?.[1];
+    const roster = state.forceUnits?.[forceId];
+    if (
+      forces.has(forceId) ||
       !force ||
       !roster ||
-      new Set(record.force.unitIds).size !== record.force.unitIds.length ||
-      force.unitIds.length !== record.force.unitIds.length ||
-      roster.length !== record.force.unitIds.length ||
-      record.force.unitIds.some(
+      new Set(picked.unitIds).size !== picked.unitIds.length ||
+      force.unitIds.length !== picked.unitIds.length ||
+      roster.length !== picked.unitIds.length ||
+      picked.unitIds.some(
         (id) => !force.unitIds.includes(id) || !roster.includes(id),
       )
     )
       return invalid();
-    players.add(record.playerId);
     forces.add(forceId);
     if (record.choice === 'command-hq') continue;
     const slot = TACTICAL_PLAYER_SLOTS[slots.length];

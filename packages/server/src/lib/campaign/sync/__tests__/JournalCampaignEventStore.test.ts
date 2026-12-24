@@ -116,7 +116,6 @@ function fullContract(id: string): IContract {
     salvageRights: 'Integrated',
     salvagePercent: 35,
     hostileTerritory: true,
-    exchangeSalvage: false,
     commandRights: 'Independent',
     moraleLevel: AtBMoraleLevel.OVERWHELMING,
     atbContractType: AtBContractType.GARRISON_DUTY,

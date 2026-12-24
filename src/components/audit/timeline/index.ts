@@ -14,3 +14,4 @@ export { TimelineSearch } from './TimelineSearch';
 
 // Date range picker
 export { TimelineDatePicker } from './TimelineDatePicker';
+export { TimelineCampaignDates } from './TimelineCampaignDates';

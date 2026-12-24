@@ -26,7 +26,7 @@ Peer-to-peer lobbies can't connect because the connection service they use is un
 
 <!-- multiplayer:p2p:end -->
 
-Operator view of the live GM plus two tactical-player campaign session. This page sits under `docs/features/` with the other product-facing notes (`docs/features/room-codes.md`, `docs/features/p2p-vault-sync.md`). It does not replace the construction-loop architecture note (`docs/architecture/campaign-combat-loop.md`).
+How the live GM plus two tactical-player campaign session behaves, and how to test a change to it.
 
 A session has one GM who does not play and exactly two tactical seats.
 
@@ -60,7 +60,7 @@ When the last GM connection drops, the campaign session pauses. Nobody is promot
 
 Preview is a non-mutating consult. `previewGmCombatRewind` writes no journal, branch, head, lease, manifest, or checkpoint row. After a successful preview the route stores one server-only GM review record (`GmPrivatePreviewRecordWriter`); refusals store nothing; players never see that record.
 
-Commit activates a candidate branch through the branches store: fence, cut at `targetRevision`, verify, seal impact, then `activateCandidateBranch` (`packages/server/src/lib/multiplayer/server/history/GmCombatRewindCommit.ts`; `packages/server/src/lib/events/journal/EventHistoryActivation.ts`). Prior history is not deleted.
+Commit activates a candidate branch through the branches store: fence, cut at `targetRevision`, verify, seal impact, then `activateCandidateBranch` (`packages/server/src/lib/multiplayer/server/history/GmCombatRewindCommit.ts`; `packages/server/src/lib/events/journal/EventHistoryActivation.ts`). Prior history is not deleted. A rewind change must not patch current state or delete tail events.
 
 Combat-only rewind stops when a campaign receipt exists. The commit module reads `campaign_combat_outcome_inbox` before any write and refuses `campaign-receipt-delivered` (409); preview answers the same reason. Correcting a battle the campaign already counted is a separate command with a higher `outcomeVersion`. It is not finished ([Open Work](../OPEN-WORK.md), "Correct a battle that already counted").
 
@@ -90,4 +90,19 @@ The probe is e2e-guarded `GET /api/e2e/performance-probe` (404 outside e2e mode 
 
 ## Smoke groups
 
-`fixture-smoke` checks the test setup, `membership-smoke` the GM and player seats, and `smoke` the finished groups together. Dropping a spec from `smoke` turns `scripts/__tests__/gm-two-player-campaign-qc.test.ts` red. Nightly Validation runs every browser test on main.
+`fixture-smoke` checks the test setup, `membership-smoke` the GM and player seats, and `smoke` the finished groups together. Dropping a spec from `smoke` turns `scripts/__tests__/gm-two-player-campaign-qc.test.ts` red. The Nightly Validation workflow, started by hand, runs every browser test. Before merging a change here, run the smallest group that covers it: `fixture-smoke`, `membership-smoke`, `smoke`, or the pack of that area.
+
+## Adding a row, a group, and a pin
+
+1. Write the Playwright test with the scenario ID in the title and the `@E2E-NN` tag beside the pack tag. The scenarios are in [the acceptance scenarios](../../e2e/gm-two-player-acceptance-scenarios.md). When a scenario gains its first test, take it off the not-built list in `scripts/qc/gm-two-player-acceptance-gates.cjs`.
+2. In `scripts/qc/gm-two-player-campaign-core.cjs`, register the group in `GROUP_CATALOG` (`name:owner`) and add a `SPEC_BY_GROUP` line that names the spec file. If any row kills the server process, add the group to `RESPAWNING_GROUPS`, so that it runs behind `scripts/e2e/relaunching-server.mjs` instead of `node server.js`.
+3. Pin the plan in `scripts/__tests__/gm-two-player-campaign-qc.test.ts`: catalog key order, spec path, `--workers=1` and the server command. Without the pin a missing catalog key is a silent skip.
+4. If the group belongs in `smoke`, add its spec to the `smoke` list too.
+
+Run one live group at a time when you start Playwright directly, because it then uses the app's port 3600. The group runner derives its own port from the run ID and stops with `PORT_IN_USE` if it is taken. A catalog name with no `SPEC_BY_GROUP` line must keep throwing `NOT_IMPLEMENTED`.
+
+Read proof through `e2e/fixtures/sqliteEvidenceReader.ts`, never through `DurableMatchStore`: the store creates a missing database and runs migrations on it.
+
+## Checks that must be able to fail
+
+A green run alone proves little. Each of these planted faults must turn a test red: moving the outbox insert out of the batch transaction; digesting events without fog state; dropping Player 2 from an audience digest; a p95 gate that compares against the p99 budget; a performance gate that reads an earlier run's archive; dropping a spec from `smoke`.

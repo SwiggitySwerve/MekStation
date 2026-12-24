@@ -8,8 +8,6 @@
  * every pan and zoom. Where text cannot be measured (SSR, jsdom's stub canvas
  * reporting zero) this returns null and the layout keeps its deterministic
  * character estimate.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { useEffect, useState } from 'react';
 

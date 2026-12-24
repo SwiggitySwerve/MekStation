@@ -5,9 +5,6 @@
  * The box is the union over all six headings and every torso twist, so a tag
  * never jumps when the unit turns. Results are cached per (profile, kit,
  * archetype, weight, posture); only fog-visible tokens reach this module.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/add-playable-tabletop-battlefield/specs/tactical-map-interface/spec.md
  */
 import type { IUnitToken } from '@/types/gameplay';
 

@@ -16,6 +16,7 @@ import type {
   IMatchClosedInfo,
   IMatchPausedInfo,
 } from '@/hooks/useMultiplayerSession';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
@@ -213,6 +214,48 @@ export function MatchPauseOverlay({
   );
 }
 
+export interface IComputerTakeoverProps {
+  readonly seats: readonly IMatchSeat[];
+  readonly pendingSlots: readonly string[];
+  readonly onMarkSeatAi: (slotId: string) => void;
+}
+
+/**
+ * The host's way out of a pause: one button for each awaited player seat,
+ * which hands that seat to the computer. A co-op mission has no seats, so
+ * it renders nothing there.
+ */
+export function ComputerTakeover({
+  seats,
+  pendingSlots,
+  onMarkSeatAi,
+}: IComputerTakeoverProps): React.ReactElement | null {
+  const awaited = seats.filter(
+    (seat) =>
+      seat.kind === 'human' &&
+      seat.occupant !== null &&
+      pendingSlots.includes(seat.slotId),
+  );
+  if (awaited.length === 0) return null;
+  return (
+    <div className="my-3 flex max-w-sm flex-col items-center gap-2">
+      {awaited.map((seat) => (
+        <button
+          key={seat.slotId}
+          type="button"
+          onClick={() => onMarkSeatAi(seat.slotId)}
+          className="min-h-11 rounded bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:outline-none"
+        >
+          Let The Computer Play For {seat.occupant?.displayName}
+        </button>
+      ))}
+      <p className="text-text-theme-secondary text-xs">
+        The computer keeps the seat for the rest of the battle.
+      </p>
+    </div>
+  );
+}
+
 // =============================================================================
 // Terminal panel
 // =============================================================================
@@ -268,8 +311,9 @@ export interface IIntentErrorToastProps {
  * Non-fatal notification for a rejected intent (D3). The connection
  * stays open and the mirror is unchanged — this only tells the player
  * the server declined the action (wrong phase, unauthorized unit, ...).
- * A rewind that cleared pending orders is not a refusal, so it renders
- * as a polite status notice without the "Action rejected" prefix.
+ * A rewind that cleared pending orders and a host change are not
+ * refusals, so they render as a polite status notice without the "Action
+ * rejected" prefix.
  */
 export function IntentErrorToast({
   kind,
@@ -277,7 +321,7 @@ export function IntentErrorToast({
   reason,
   onDismiss,
 }: IIntentErrorToastProps): React.ReactElement {
-  if (kind === IntentNoticeKind.PendingOrdersCleared) {
+  if (kind !== undefined && kind !== IntentNoticeKind.Rejection) {
     return (
       <div
         data-testid="intent-notice-toast"

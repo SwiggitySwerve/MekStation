@@ -31,11 +31,11 @@ function writeReferenceCache(referenceDir: string, entries: object): void {
 
 // Five catalog Atlases with a Battle Value no calculation can match.
 const FIVE_WRONG_ATLAS_REFERENCES = {
-  'atlas-as7-d': { megamekBV: 1 },
-  'atlas-as7-00-jurn': { megamekBV: 1 },
-  'atlas-as7-s2': { megamekBV: 1 },
-  'atlas-as7-s3-dc': { megamekBV: 1 },
-  'atlas-c-3': { megamekBV: 1 },
+  'atlas-as7-d': 1,
+  'atlas-as7-00-jurn': 1,
+  'atlas-as7-s2': 1,
+  'atlas-as7-s3-dc': 1,
+  'atlas-c-3': 1,
 };
 
 describe('validate-bv fail-loud exits', () => {

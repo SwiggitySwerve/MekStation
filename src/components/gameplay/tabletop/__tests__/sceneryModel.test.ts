@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';

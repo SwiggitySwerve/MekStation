@@ -2,8 +2,6 @@
  * A slight stagger between miniatures in one camera column keeps the front
  * figure's head clear of the rear figure's facing mark. The tile, the token
  * anchor, targeting effects and movement all keep their exact hex centres.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { IMechToken, IUnitToken } from '@/types/gameplay';
 

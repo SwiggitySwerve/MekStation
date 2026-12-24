@@ -5,8 +5,6 @@
  *
  * Callers pass only tokens the viewer can see (`isTokenVisibleToViewer`), so
  * ordinals never count hidden or last-known contacts.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { GameSide } from '@/types/gameplay';
 

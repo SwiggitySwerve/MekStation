@@ -1,8 +1,6 @@
 /**
  * Shared vocabulary of the tabletop tag layout: detail levels, anchor slots,
  * screen geometry, the input item, plate metrics and the placement result.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 export enum LabelDetail {

@@ -342,3 +342,18 @@ describe('GET match metadata privacy', () => {
     });
   });
 });
+
+it('answers 404 when the store was built from another copy of its module', async () => {
+  // In a production build server.js and the routes each load their own copy.
+  let foreign: Error | undefined;
+  jest.isolateModules(() => {
+    const { MatchNotFoundError } = jest.requireActual<
+      typeof import('@/lib/multiplayer/server/IMatchStore')
+    >('@/lib/multiplayer/server/IMatchStore');
+    foreign = new MatchNotFoundError('never-launched');
+  });
+  jest.spyOn(getDefaultMatchStore(), 'getMatchMeta').mockRejectedValue(foreign);
+  const { req, res, result } = request(host.wire, { id: 'never-launched' });
+  await handler(req, res);
+  expect(result.statusCode).toBe(404);
+});

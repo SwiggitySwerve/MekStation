@@ -58,7 +58,7 @@ Both consumers read this one file:
     Every Java cockpit type has its own identity (the contract holds all 19), so
     nothing is rejected or folded into Standard except a string Java itself
     defaults. Unreadable rules levels keep their existing `STANDARD` fallback in
-    both languages.
+    both readers.
 
 **Nothing is lost.** The importer keeps the declared text next to the derived
 value, inside `mtfSource` (which is saved with the unit and passes through the
@@ -72,21 +72,21 @@ contract's `catchall`, like `mtfSource.text`):
   result and the saved unit agree. The editor does not display them yet.
 
 The converter is stricter on purpose: its output feeds the committed catalog,
-so an unlisted name there is an error rather than a guess (the R1 contract).
+so an unlisted name there is an error rather than a guess.
 
 The file is a converter input: the converter imports it, so a change here invalidates old strict-export receipts.
 
 `criticalSlotMarkers` is also read by the unit loader's sole source-cell
-recogniser, `criticalSlotEquipment.ts`. The initial 20 spellings are the frozen
-notice census's native armor and structure markers, with their defining
-`ArmorType.java` or `MiscType.java` factory cited on each entry at the same pin.
+recogniser, `criticalSlotEquipment.ts`. The spellings are native armor and
+structure markers, each with its defining
+`ArmorType.java` or `MiscType.java` factory cited on the entry at the same pin.
 These are slot allocations, not extra armor/structure mass. A recognized name
 alone never proves that the source cell is occupied. Export armor-family names
 remain owned by the export vocabulary; no second slot-marker names table is
 introduced in the loader or notice.
 
 `criticalSlotEquipment` lists the crit-only equipment the loader may recover
-into real mounts (PR-D). Each row is one **resolved equipment id** with the
+into real mounts. Each row is one **resolved equipment id** with the
 native spellings that resolve to it and their pinned `MiscType.java` /
 `Sensor.java` citation. A row carries no kind and no effect: the recovery kind
 comes from `criticalSlotNoticeEffects.ts`, and token-to-id resolution stays with
@@ -108,7 +108,7 @@ weapons. Any later section user (for example stub-resolving mobility tokens)
 follows the same rule. `criticalSlotEquipmentVocabulary.test.ts` enforces both
 directions and that every `mountAs` target is a mountable, non-registry item.
 
-The first rows are CASE and
+The rows are CASE and
 the electronics whose definitions carry their own mass and criticals; spread
 systems (Chameleon, Null/Void Signature, Blue Shield), sized communications and
 the Drone OS have no row yet and stay in the unrecovered residual.
@@ -118,9 +118,7 @@ the Drone OS have no row yet and stay in the unrecovered residual.
 Java's table has 19 cockpits (`Mek.java:214-230`). `Tripod Cockpit` / `Tripod`
 is `COCKPIT_TRIPOD` (index 10, `Mek.java:202`), and `CockpitType.TRIPOD`, `DUAL`,
 `SMALL_COMMAND_CONSOLE` and `SUPERHEAVY_COMMAND_CONSOLE` exist, so each name maps
-to its own identity. The committed catalog may still hold `STANDARD` for the four
-pinned Tripod Cockpit units until it is regenerated; that is a catalog decision,
-not a vocabulary one.
+to its own identity.
 
 ## Armor identity (`armor`)
 
@@ -135,8 +133,8 @@ converter accepts; empty when it never produces that tag).
 
 The app reads it through `ArmorIdentity.ts` and derives the MTF vocabulary,
 the export families and the armor source tags. The converter reads
-`spellings`. The two accepted-name sets differ and the fold keeps each
-exactly as it was; `battlemech-names.test.ts` and
+`spellings`. The two accepted-name sets differ and each must stay
+exactly as it is; `battlemech-names.test.ts` and
 `MTFVocabulary.armorAccepted.test.ts` pin them over one fixture. The literal
 tables that must stay (the serializer tag table, which feeds contract literal
 types, and `BlkArmorCodes.ts`) are proven equal to the rows by
@@ -165,7 +163,7 @@ readers. The app reads it in `blkEngineIdentity.isClanBlkEngine`, the converter
 in `blk-fields.ts`.
 `BlkExportServiceCore.formatters.test.ts` and `blk-fields.test.ts` pin it.
 
-## Adding an entry (for 4.1-g.2)
+## Adding an entry
 
 1. Add the exact source string and identity to the right table, citing the Java
    line in the commit.
@@ -182,7 +180,7 @@ Bare `Double` is not a table entry: Java takes its tech base from the unit, so
 the importer resolves it by keyword. The converter keeps it as a legacy
 alias for the Inner Sphere double.
 
-Known residual: Java takes the text after `gyro:` and `cockpit:` unchanged
+Known limit: Java takes the text after `gyro:` and `cockpit:` unchanged
 (`substring(5)`, `substring(8)`), so `cockpit: Small Cockpit` with a space does
 not match there, while the importer trims. No pinned source has the space.
 

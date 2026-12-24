@@ -17,7 +17,7 @@ import { Money } from '@/types/campaign/Money';
 
 import type { IDayEvent } from '../dayPipeline';
 
-import { refuseOverdueBattles } from './contractBattles';
+import { refusalCounts, refuseOverdueBattles } from './contractBattles';
 import {
   completeContract,
   planInstallments,
@@ -40,15 +40,16 @@ export function advanceContract(
   const { contract, missed } =
     signed.status === MissionStatus.ACTIVE
       ? refuseOverdueBattles(signed, today)
-      : { contract: signed, missed: 0 };
+      : { contract: signed, missed: [] };
+  const lost = missed.filter(refusalCounts).length;
   const events: IDayEvent[] =
-    missed > 0
+    missed.length > 0
       ? [
           {
             type: 'contract_battle_missed',
-            description: `Contract "${contract.name}": ${missed === 1 ? 'a battle was' : `${missed} battles were`} not fought in time and count${missed === 1 ? 's' : ''} as lost`,
+            description: `Contract "${contract.name}": ${missed.length === 1 ? 'a battle was' : `${missed.length} battles were`} not fought in time and ${lost} count${lost === 1 ? 's' : ''} as lost`,
             severity: 'warning',
-            data: { contractId: contract.id, missed },
+            data: { contractId: contract.id, missed: missed.length },
           },
         ]
       : [];

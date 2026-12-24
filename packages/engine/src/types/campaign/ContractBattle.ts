@@ -16,6 +16,11 @@ export interface IContractBattle {
   /** First and last campaign day it can be fought, `YYYY-MM-DD`. */
   readonly offeredOn: string;
   readonly dueOn: string;
+  /**
+   * Whether refusing it counts against the contract, by its command rights.
+   * Absent on a battle offered without such rights; refusing that one counts.
+   */
+  readonly turningPoint?: boolean;
   /** The encounter opened for it, and the match that decided it. */
   readonly encounterId?: string;
   readonly matchId?: string;

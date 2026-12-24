@@ -5,15 +5,19 @@
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   deserializeCampaignBody,
   serializeCampaign as serializeBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
@@ -31,9 +35,11 @@ import {
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { usePilotStore } from '../../usePilotStore';
 import { acceptContractOffer } from '../campaignCommandActions';
 import { campaignDayStores } from '../campaignDayStores';
 import {
+  ransomCaptives,
   ransomPrisoner,
   recruitPrisoner,
   releasePrisoner,
@@ -184,6 +190,7 @@ function advanceUntil(done: () => boolean, days = 370): void {
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
+  usePilotStore.setState({ vaultLoaded: true });
   sign();
 });
 
@@ -362,6 +369,154 @@ it('keeps prisoners and the offer through both saves', () => {
     expect(loaded.prisoners).toEqual(prisoners());
     expect(loaded.prisonerRansomOffer).toEqual(offer);
   }
+});
+
+/** Twelve pilots of ours, all left on the field. */
+function ourLosses(): IUnitCombatDelta[] {
+  for (let index = 0; index < 12; index += 1)
+    useCampaignRosterStore.getState().addPilot({
+      ...recruitRosterEntry(
+        {
+          id: String(index),
+          name: `Pilot ${index}`,
+          role: CampaignPersonnelRole.PILOT,
+          skills: { gunnery: 4, piloting: 5 },
+          experienceLevel: MarketExperienceLevel.REGULAR,
+        },
+        campaign().currentDate,
+      ),
+    });
+  return pilots().map(({ pilotId }) =>
+    enemy(pilotId, { side: GameSide.Player, pilotRef: pilotId }),
+  );
+}
+const pilots = () => useCampaignRosterStore.getState().pilots;
+const captives = () => campaign().capturedPeople ?? [];
+const missing = () =>
+  pilots().filter(({ status }) => status === CampaignPilotStatus.MIA);
+
+it('loses some of our pilots to the enemy in a lost battle, once', () => {
+  const losses = ourLosses();
+  fight('match-1', losses, GameSide.Opponent);
+  const first = captives();
+  expect(first.length).toBeGreaterThan(0);
+  expect(first.length).toBeLessThan(12);
+  expect(first[0]).toMatchObject({
+    faction: 'Kurita',
+    contractId: CONTRACT,
+    capturedOn: '3025-01-01',
+  });
+  expect(missing().map(({ pilotId }) => pilotId)).toEqual(
+    first.map(({ pilotId }) => pilotId),
+  );
+  fight('match-1', losses, GameSide.Opponent);
+  expect(captives()).toEqual(first);
+});
+
+it('loses nobody in a won battle, or with prisoners of war off', () => {
+  fight('match-1', ourLosses());
+  expect(captives()).toEqual([]);
+  sign({ usePrisonerEvents: false });
+  fight('match-2', ourLosses(), GameSide.Opponent);
+  expect(captives()).toEqual([]);
+  expect(missing()).toEqual([]);
+});
+
+it('buys captured people back at the enemy price, once', () => {
+  fight('match-1', ourLosses(), GameSide.Opponent);
+  const lost = captives().length;
+  const offer = () => campaign().capturedRansomOffer;
+  // The enemy asks nothing of a company that cannot pay.
+  const rich = campaign().finances;
+  state().updateCampaign({ finances: { ...rich, balance: new Money(1) } });
+  for (let day = 0; day < 370; day += 1) {
+    state().advanceDay();
+    expect(offer()).toBeUndefined();
+  }
+  sign();
+  fight('match-1', ourLosses(), GameSide.Opponent);
+  state().updateCampaign({
+    finances: { ...campaign().finances, balance: new Money(5_000_000) },
+  });
+  advanceUntil(() => !!offer());
+  // One in ten, at ten times a regular's 25,000.
+  expect(offer()).toMatchObject({ amount: 250_000 });
+  const [pilotId] = offer()!.pilotIds;
+  const before = balance();
+  expect(ransomCaptives()).toEqual({ applied: true });
+  expect(ransomCaptives().applied).toBe(false);
+  expect(balance() - before).toBe(-250_000);
+  expect(captives()).toHaveLength(lost - 1);
+  expect(pilots().find((one) => one.pilotId === pilotId)?.status).toBe(
+    CampaignPilotStatus.Active,
+  );
+});
+
+function endContract(status: MissionStatus): void {
+  const contract = campaign().missions.get(CONTRACT)!;
+  state().updateCampaign({
+    missions: new Map(campaign().missions).set(CONTRACT, {
+      ...contract,
+      status,
+    }),
+  });
+}
+
+it('brings captured people home when the contract is won', () => {
+  fight('match-1', ourLosses(), GameSide.Opponent);
+  endContract(MissionStatus.SUCCESS);
+  const before = balance();
+  state().advanceDay();
+  expect(captives()).toEqual([]);
+  expect(missing()).toEqual([]);
+  expect(balance()).toBe(before);
+});
+
+it('sells captured people back at their plain value after a lost contract', () => {
+  fight('match-1', ourLosses(), GameSide.Opponent);
+  const lost = captives().length;
+  const [{ pilotId }] = captives();
+  state().updateCampaign({
+    finances: { ...campaign().finances, balance: new Money(30_000) },
+  });
+  expect(ransomCaptives(pilotId).applied).toBe(false);
+  endContract(MissionStatus.FAILED);
+  state().advanceDay();
+  expect(captives()).toHaveLength(lost);
+  const before = balance();
+  expect(ransomCaptives(pilotId)).toEqual({ applied: true });
+  expect(ransomCaptives(pilotId).applied).toBe(false);
+  expect(balance() - before).toBe(-25_000);
+  // What is left does not pay for a second one.
+  expect(ransomCaptives(captives()[0].pilotId).applied).toBe(false);
+  expect(missing()).toHaveLength(lost - 1);
+});
+
+it('keeps captured people and the offer through both saves', () => {
+  const capturedPeople = [
+    {
+      pilotId: 'a',
+      faction: 'Kurita',
+      capturedOn: '3025-01-01',
+      contractId: CONTRACT,
+    },
+  ];
+  const capturedRansomOffer = {
+    pilotIds: ['a'],
+    amount: 250_000,
+    offeredOn: '3025-01-01',
+  };
+  state().updateCampaign({ capturedPeople, capturedRansomOffer });
+  const local = deserializeCampaign(
+    JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
+    campaign().forces,
+    campaign().missions,
+  );
+  const server = deserializeCampaignBody(
+    JSON.parse(JSON.stringify(serializeBody(campaign()))),
+  );
+  for (const loaded of [local, server])
+    expect(loaded).toMatchObject({ capturedPeople, capturedRansomOffer });
 });
 
 it('lists the switch under Contracts', () => {

@@ -80,6 +80,26 @@ export function loadInnerSphereSeed(): {
   return { systems: validated, meta: raw._meta };
 }
 
+let idByIdOrName: ReadonlyMap<string, string> | undefined;
+
+function seedIdByIdOrName(): ReadonlyMap<string, string> {
+  idByIdOrName ??= new Map(
+    loadInnerSphereSeed().systems.flatMap(({ id, name }) => [
+      [name, id],
+      [id, id],
+    ]),
+  );
+  return idByIdOrName;
+}
+
+/**
+ * The map id of a system named by its id or its display name; contracts are
+ * saved with the name. Undefined when the map does not have it.
+ */
+export function resolveSystemId(idOrName: string): string | undefined {
+  return seedIdByIdOrName().get(idOrName);
+}
+
 /**
  * Convenience accessor: look up a system by id in the seed dataset.
  * Returns `undefined` for unknown ids. Used by `travelToSystem` to

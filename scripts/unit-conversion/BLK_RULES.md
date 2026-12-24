@@ -29,8 +29,8 @@ with the separate drone condition retained. No formula is defined by the reader.
 
 `maximum_thrust` rounds safe thrust times 1.5 up, including odd values.
 The aerospace caller retains its existing integer parsing and zero default.
-The DropShip caller (added by #2444) requires its SafeThrust source tag first.
-No clamping is added by this extraction.
+The DropShip caller requires its SafeThrust source tag first.
+No clamping is added.
 
 Reference: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 `Entity.java` base `getRunMP` and `Aero.java` `getRunMP`.
@@ -95,10 +95,9 @@ ferro-aluminum remains code 19, and unknown codes retain strict diagnostics.
 SF-1X (Prototype) at code 27 and 125 armor points, including schema acceptance.
 The shared-table tests in `blk-fields.test.ts` also cover this code,
 Mixed technology and the separate MTF `Double (Clan)` equipment alias. The
-left/right and codes 19/20 tests remain the FU-30 regression seams. These facts
-need no new armor identifier or catalog regeneration.
+left/right and codes 19/20 tests cover that mapping.
 
-## DropShip input and motion (the DropShip converter arrives with #2444)
+## DropShip input and motion
 
 After family recognition, missing identity, year, tonnage or type is an error.
 `blkTechnology` accepts the source spellings in `BLKFile.java:664-740`.
@@ -116,11 +115,9 @@ and non-subcompact WarShip 2,500,000; JumpShip 500,000; spheroid DropShip 100,00
 This is a document acceptance bound; construction rules narrow it per family.
 `schema.ts` validates that schema directly; Zod is generated from it. The generator
 folds a sole applicable numeric alternative to preserve the mech object API.
-The same rule supersedes UL-05's support-only alternative; retain one copy of
-`foldNumericAlternative` when those branches sync.
 
 Regression coverage: `unit.tonnage.contract.test.ts` and
-`expand-unit-type-requirements.test.mjs` (the DropShip converter tests arrive with #2444).
+`expand-unit-type-requirements.test.mjs`.
 
 ## Capital source loading
 
@@ -144,7 +141,7 @@ Lithium-fusion and HPG use tag presence; Station ignores lithium-fusion.
 Grav decks append legacy representative diameters (50/175/375 m) before explicit
 diameters. Docking collars count transporter lines plus legacy docking_collar
 for JumpShip/WarShip; Station ignores that legacy tag. Derived KF/sail integrity
-and construction weights remain outside this serialized source-fact slice.
+and construction weights are not serialized.
 
 Authority: MegaMek 48fcb2f6 BLKJumpshipFile, BLKWarshipFile,
 BLKSpaceStationFile and Jumpship/Warship/SpaceStation constructors.
@@ -187,8 +184,8 @@ invented `bombcount`/`bombs` tags, so these do not create bays or capacity.
 
 Small craft preserve `Hull Equipment` as location `HULL`:
 `SmallCraft.java:75-78` names that location and `BLKSmallCraftFile.java:190-192`
-loads equipment for every location. The six pinned craft contain 11 explicit
-Hull entries. Side armor order is owned by follow-up 30 and is unchanged here.
+loads equipment for every location. Side armor order follows
+`blk-aerospace-armor.json`.
 
 Regression coverage: `blk-fields.test.ts` and `aerospace.test.ts`, including 21 pinned
 source texts and synthetic boundary mutations of them. The unit schema owns
