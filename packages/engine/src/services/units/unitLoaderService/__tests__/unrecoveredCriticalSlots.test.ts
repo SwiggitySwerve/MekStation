@@ -22,7 +22,7 @@ import { SOURCE_ONLY_FACTS } from '@/utils/serialization/CustomUnitSerializer';
 import crab from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
 import rifleman from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/Rifleman RFL-3N (Legend Killer 2).json';
 import celerity from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
-import scarecrow from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
+import scarecrowFile from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
 import { mapTechBase, mapTechBaseMode } from '../componentMappers';
 import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
@@ -48,6 +48,10 @@ import {
   legacyReceipt,
   olderReceipt,
 } from './unrecoveredCriticalSlots.test-helpers';
+
+// The recorded receipts were saved while the catalog file still said Unofficial;
+// its source says Experimental. A saved design keeps the level it was saved with.
+const scarecrow = { ...scarecrowFile, rulesLevel: 'UNOFFICIAL' };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
