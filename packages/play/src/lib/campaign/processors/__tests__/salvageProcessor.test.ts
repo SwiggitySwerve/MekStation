@@ -293,3 +293,63 @@ describe('salvageProcessor (day pipeline)', () => {
     expect(result.campaign).toBe(campaign);
   });
 });
+
+describe("salvageProcessor - a hosted battle's opponent prices", () => {
+  const wreck = makeDelta({
+    unitRef: 'atlas-as7-d',
+    finalStatus: UnitFinalStatus.Damaged,
+  });
+  const prices = {
+    'atlas-as7-d': {
+      cBills: 9_626_000,
+      priceGroup: 'innerSphereUnit' as const,
+    },
+  };
+  const hosted = makeOutcome({
+    unitDeltas: [wreck],
+    opponentNewPrices: prices,
+  });
+
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Test',
+    employerId: 'davion',
+    targetId: 'liao',
+    salvageRights: 'Integrated',
+  });
+
+  /** The campaign with `outcome` queued, saved and loaded again. */
+  function reloaded(outcome: ICombatOutcome): ICampaignWithSalvageState {
+    const queued = makeCampaign(contract, {
+      pendingBattleOutcomes: [outcome],
+    });
+    return deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeCampaign(queued))),
+    );
+  }
+
+  const awarded = (campaign: ICampaign) =>
+    (campaign as ICampaignWithSalvageState).salvageAllocations?.['match-1']
+      ?.pool.candidates;
+
+  it('values the queued wreck as solo settlement does, after a reload', () => {
+    const day = salvageProcessor.process(reloaded(hosted), new Date());
+    // Solo settlement hands the same prices to `applySalvage` directly.
+    const solo = applySalvage(
+      makeOutcome({ unitDeltas: [wreck] }),
+      makeCampaign(contract),
+      undefined,
+      prices,
+    );
+    expect(awarded(day.campaign)).toEqual(awarded(solo.campaign));
+    expect(awarded(day.campaign)?.[0]?.originalValue).toBe(9_626_000);
+  });
+
+  it('keeps the estimate for an outcome without prices', () => {
+    const unpriced = makeOutcome({ unitDeltas: [wreck] });
+    const day = salvageProcessor.process(reloaded(unpriced), new Date());
+    const direct = applySalvage(unpriced, makeCampaign(contract));
+    expect(awarded(day.campaign)).toEqual(awarded(direct.campaign));
+    expect(awarded(day.campaign)?.[0]?.originalValue).not.toBe(9_626_000);
+  });
+});
