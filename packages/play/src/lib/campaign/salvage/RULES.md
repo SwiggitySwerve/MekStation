@@ -56,7 +56,9 @@ battle recorded, else the bundled catalog. Solo settlement hands the answer to
 (`opponentNewPrices`), saved with the queued and applied battle, and the day
 advance (`salvageProcessor`) values the wrecks from it.
 
-The day advance runs synchronously in the host's browser, where the catalog
-loads asynchronously, so an outcome without that field (a battle saved before
-it existed, or one not from the server) still uses the estimate. Salvage
-already saved does not change.
+The day advance runs synchronously in the browser, where the catalog loads
+asynchronously. So `advanceOneDay` first loads the enemies' designs of the
+queued battles (`wreckDesigns.ts`), and the wrecks of any battle, hosted or
+played in this browser, get their design's name, tonnage and price. Prices on
+the outcome win. A design that cannot be read keeps the estimate and does not
+stop the day. Salvage already saved does not change.

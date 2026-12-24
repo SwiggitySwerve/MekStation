@@ -123,6 +123,13 @@ import {
   dumpAndCanonicalizeFastForwardCampaign,
 } from '../mintFastForwardPack';
 
+// The enemies here are no catalog designs, so there is nothing to wait for and
+// a day with a battle in the queue still ends at once.
+jest.mock('@/lib/campaign/salvage/wreckDesigns', () => ({
+  ...jest.requireActual<object>('@/lib/campaign/salvage/wreckDesigns'),
+  loadWreckDesigns: () => null,
+}));
+
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({

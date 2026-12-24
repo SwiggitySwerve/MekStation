@@ -204,6 +204,27 @@ export async function resolveUnitMaxState(
 }
 
 /**
+ * The unit file or saved design behind a reference; a saved custom version is
+ * read at that version. Null when a latest-only reader cannot prove it.
+ */
+export async function readUnitDesign(
+  {
+    unitRef,
+    sourceVersion,
+  }: Pick<IMaxStateRosterUnit, 'sourceVersion'> & { readonly unitRef: string },
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<unknown> {
+  if (!isCustomCombatReference(unitRef))
+    return getCanonicalUnitService().getById(unitRef);
+  if (sourceVersion !== undefined && readCustom) return null;
+  const read =
+    sourceVersion !== undefined
+      ? customCombatVersionReader(sourceVersion)
+      : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
+  return read(parseUnitReference(unitRef).id);
+}
+
+/**
  * A saved entry given the price or 'Mech engine part it lacks, else null. Limits
  * and a saved price are kept; a saved custom version is read at that version.
  */
@@ -217,18 +238,9 @@ async function withMissingPrice(
   const mech = saved?.priceGroup?.startsWith('mech');
   if (!unitRef || (saved && (saved.enginePart || !mech))) return null;
   try {
-    let design: unknown;
-    if (!isCustomCombatReference(unitRef)) {
-      design = await getCanonicalUnitService().getById(unitRef);
-    } else {
-      if (sourceVersion !== undefined && readCustom) return null;
-      const read =
-        sourceVersion !== undefined
-          ? customCombatVersionReader(sourceVersion)
-          : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
-      design = await read(parseUnitReference(unitRef).id);
-    }
-    const newPrice = unitNewPrice(design);
+    const newPrice = unitNewPrice(
+      await readUnitDesign({ unitRef, sourceVersion }, readCustom),
+    );
     const enginePart = newPrice?.enginePart;
     const price = saved ? enginePart && { ...saved, enginePart } : newPrice;
     return price ? { ...limits, newPrice: price } : null;

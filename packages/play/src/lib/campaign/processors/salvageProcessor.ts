@@ -48,7 +48,9 @@ import {
   computeSalvage,
   summarizeAllocation,
   type SalvageNewPrices,
+  type UnitMetadataLookup,
 } from '../salvage/salvageEngine';
+import { wreckFacts } from '../salvage/wreckDesigns';
 
 // =============================================================================
 // Extended Campaign Surface
@@ -97,13 +99,16 @@ export interface ISalvageProcessed {
  * recorded allocation — but it's empty. We still mark the matchId as
  * processed so reruns are no-ops.
  *
- * `newPrices` come from a caller that can read unit designs. A design without
- * one is valued from its battle value estimate.
+ * What the enemies' designs are called and cost comes from a caller that can
+ * read them. A design without a price is valued from an estimate.
  */
 function processOutcome(
   campaign: ICampaignWithSalvageState,
   outcome: ICombatOutcome,
-  newPrices?: SalvageNewPrices,
+  designs: {
+    readonly newPrices?: SalvageNewPrices;
+    readonly lookup?: UnitMetadataLookup;
+  },
 ): {
   campaign: ICampaignWithSalvageState;
   summary: ISalvageProcessed;
@@ -161,7 +166,7 @@ function processOutcome(
   try {
     allocation = computeSalvage(outcome, contract, {
       priceOptions: campaign.options,
-      newPrices,
+      ...designs,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -321,7 +326,7 @@ export function applySalvage(
     artifactId: outcome.matchId,
   });
   if (refused) return refused;
-  const result = processOutcome(campaign, outcome, newPrices);
+  const result = processOutcome(campaign, outcome, { newPrices });
   return { campaign: result.campaign, summary: result.summary };
 }
 
@@ -414,11 +419,7 @@ export const salvageProcessor: IDayProcessor = {
     let working: ICampaignWithSalvageState = extended;
     const events: IDayEvent[] = [];
     for (const outcome of unique) {
-      const result = processOutcome(
-        working,
-        outcome,
-        outcome.opponentNewPrices,
-      );
+      const result = processOutcome(working, outcome, wreckFacts(outcome));
       working = result.campaign;
       events.push(...result.events);
     }
