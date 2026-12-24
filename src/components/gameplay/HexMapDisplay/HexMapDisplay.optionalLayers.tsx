@@ -19,11 +19,12 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import {
   isSensorRingDisplayable,
-  ObjectiveMarkersLayer,
   SensorRingsLayer,
 } from './HexMapDisplay.layers';
 import { MapMinesLayer } from './MapMinesLayer';
 import { MapPinsLayer } from './MapPins';
+import { MissionExitLayer } from './MissionExitLayer';
+import { ObjectiveMarkersLayer } from './ObjectiveMarkersLayer';
 
 type ObjectiveMarkers = Readonly<Record<string, IObjectiveMarker>>;
 
@@ -41,9 +42,10 @@ function hasObjectiveMarkers(
 export function overlayLayerAvailability(
   objectives: ObjectiveMarkers | undefined,
   tokens: readonly IUnitToken[],
+  mission?: IGameState['mission'],
 ): IOverlayLayerAvailability {
   return {
-    objectives: hasObjectiveMarkers(objectives),
+    objectives: hasObjectiveMarkers(objectives) || !!mission?.exit,
     sensors: tokens.some(isSensorRingDisplayable),
   };
 }
@@ -51,10 +53,11 @@ export function overlayLayerAvailability(
 export function useLayerAvailability(
   objectives: ObjectiveMarkers | undefined,
   tokens: readonly IUnitToken[],
+  mission?: IGameState['mission'],
 ): IOverlayLayerAvailability {
   return React.useMemo(
-    () => overlayLayerAvailability(objectives, tokens),
-    [objectives, tokens],
+    () => overlayLayerAvailability(objectives, tokens, mission),
+    [objectives, tokens, mission],
   );
 }
 
@@ -66,6 +69,9 @@ export function OptionalLayers({
   orderedTokens,
   friendlySide,
   minefields,
+  mission,
+  radius,
+  spectator,
 }: {
   readonly layerState: IMapLayerStateById;
   readonly objectives: ObjectiveMarkers | undefined;
@@ -73,14 +79,22 @@ export function OptionalLayers({
   readonly orderedTokens: readonly IUnitToken[];
   readonly friendlySide: GameSide;
   readonly minefields: IGameState['minefields'];
+  readonly mission: IGameState['mission'];
+  readonly radius: number;
+  readonly spectator?: boolean;
 }): React.ReactElement {
   return (
     <>
+      {mission?.exit && layerState.objectives.visible && (
+        <MissionExitLayer edge={mission.exit.edge} radius={radius} />
+      )}
       {hasObjectiveMarkers(objectives) && layerState.objectives.visible && (
         <ObjectiveMarkersLayer
           objectives={objectives}
           tokens={tokens}
           friendlySide={friendlySide}
+          radius={radius}
+          spectator={spectator}
         />
       )}
       {layerState.sensors.visible && (

@@ -67,6 +67,8 @@ export interface HexMapDisplayProps {
   /** With no controlling seat, name the sides neutrally and let the camera follow either. */
   spectator?: boolean;
   objectives?: Readonly<Record<string, IObjectiveMarker>>;
+  /** The battle's mission: its exit edge is marked on the board. */
+  mission?: IGameState['mission'];
   highlightPath?: readonly IHexCoordinate[];
   hoverMpCost?: number;
   hoverUnreachable?: boolean;

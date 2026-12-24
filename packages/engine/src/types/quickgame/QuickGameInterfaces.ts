@@ -84,6 +84,8 @@ export interface IQuickGameUnit {
   isDestroyed: boolean;
   /** Is unit withdrawn */
   isWithdrawn: boolean;
+  /** A convoy truck the launch added; it is no part of the chosen force. */
+  readonly isConvoy?: boolean;
 }
 
 /**
@@ -143,12 +145,17 @@ export interface IQuickGameScenarioConfig {
   /** Allow negative modifiers */
   readonly allowNegativeModifiers: boolean;
   /**
-   * Specific scenario type. Per `polish-wave-6.2-gaps` (gap #6), the
-   * Quick Game UI exposes the four scenario archetypes as an enum-style
-   * selector. Default: `Annihilation` (preserves the pre-6.2 implicit
-   * behavior of "destroy all enemies").
+   * Specific scenario type; `quick-game/quickGameScenarios.ts` says what each
+   * means. Default: `Annihilation`.
    */
-  readonly scenarioType?: 'Annihilation' | 'CTF' | 'Defend' | 'Breakthrough';
+  readonly scenarioType?:
+    | 'Annihilation'
+    | 'CTF'
+    | 'Defend'
+    | 'Breakthrough'
+    | 'ControlPoints'
+    | 'ConvoyEscort'
+    | 'ConvoyRaid';
   /**
    * AI difficulty tier. Per `polish-wave-6.2-gaps` (gap #4), the Quick
    * Game UI exposes the four AI tiers (the same ones the campaign system

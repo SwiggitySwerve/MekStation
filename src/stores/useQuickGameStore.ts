@@ -341,15 +341,18 @@ export const useQuickGameStore = create<QuickGameStore>()(
 
         if (!resetUnits) {
           // Keep the same units but reset their damage and restore armor/structure to max
-          const resetPlayerUnits = game.playerForce.units.map((unit) => ({
-            ...unit,
-            instanceId: `unit-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-            heat: 0,
-            isDestroyed: false,
-            isWithdrawn: false,
-            armor: { ...unit.maxArmor },
-            structure: { ...unit.maxStructure },
-          }));
+          // A convoy's trucks belong to the battle, not to the chosen force.
+          const resetPlayerUnits = game.playerForce.units
+            .filter((unit) => !unit.isConvoy)
+            .map((unit) => ({
+              ...unit,
+              instanceId: `unit-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+              heat: 0,
+              isDestroyed: false,
+              isWithdrawn: false,
+              armor: { ...unit.maxArmor },
+              structure: { ...unit.maxStructure },
+            }));
 
           const totals = computeQuickGameForceTotals(resetPlayerUnits);
           newGame.playerForce = {

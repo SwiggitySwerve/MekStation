@@ -89,8 +89,12 @@ export interface TacticalTurnRailProps {
   readonly phase: GamePhase;
   readonly stageLabel?: string;
   readonly phaseHelp?: string;
-  /** What decides the battle (`battleGoal`). */
-  readonly goal?: { readonly label: string; readonly detail: string };
+  /** What decides the battle, and how a mission stands (`shownBattleGoal`). */
+  readonly goal?: {
+    readonly label: string;
+    readonly detail: string;
+    readonly standing?: string;
+  };
   readonly passControl?: {
     readonly unitName: string;
     readonly disabled: boolean;

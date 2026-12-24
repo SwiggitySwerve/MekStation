@@ -29,6 +29,7 @@ import {
   type IScenarioTemplate,
   ModifierEffect,
   OpForSkillLevel,
+  ScenarioObjectiveType,
   UnitTypeCategory,
 } from '../../types/scenario';
 import { generateScenarioTerrainMap } from '../../utils/gameplay/scenarioTerrain';
@@ -167,6 +168,8 @@ export class ScenarioGeneratorService {
 
     // Filter templates by unit count compatibility
     const compatible = SCENARIO_TEMPLATES.filter((t) => {
+      // Control Points is only played when asked for.
+      if (t.objectiveType === ScenarioObjectiveType.Custom) return false;
       if (t.minPlayerUnits > config.playerUnitCount) return false;
       if (t.maxPlayerUnits > 0 && t.maxPlayerUnits < config.playerUnitCount)
         return false;

@@ -131,6 +131,9 @@ export function SpectatorView(): React.ReactElement {
                   radius={session.config.mapRadius}
                   tokens={tokens}
                   hexTerrain={hexTerrain}
+                  objectives={session.currentState.objectives}
+                  mission={session.currentState.mission}
+                  spectator
                   optionalRules={session.config.optionalRules}
                   environmentalConditions={
                     session.config.environmentalConditions

@@ -3,6 +3,7 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 import {
   MAP_ARC_PAINT,
   MAP_COVER_RIM,
+  MAP_EXIT_PAINT,
   MAP_FRONT_EDGE,
   MAP_HEX_PAINT,
   MAP_MINE_PAINT,
@@ -162,5 +163,11 @@ export function mapKeyEntries(
     objective('friendly', 'Friendly Objective'),
     objective('enemy', 'Enemy Objective'),
     objective('contested', 'Contested Objective'),
+    {
+      id: 'exit-edge',
+      label: 'Exit Edge',
+      fillOpacity: 0.3,
+      ...MAP_EXIT_PAINT,
+    },
   ];
 }

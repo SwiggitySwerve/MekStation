@@ -47,10 +47,10 @@ afterEach(() => act(() => useQuickGameStore.getState().clearGame()));
 it('shows the asked-for and actual Battle Value, pilots and why they differ', async () => {
   await review({ scenarioType: 'Defend', difficulty: 1, aiTier: 'Veteran' });
   const { opFor } = game().scenario!;
-  // A Defensive Hold asks for 120% of the player's force.
+  // A Base Defense asks for 120% of the player's force.
   expect(opFor.targetBV).toBe(Math.round(2 * 1897 * 1.2));
   expect(shown('Asked For')).toContain(bv(opFor.targetBV));
-  expect(shown('Asked For')).toContain('120% Defensive Hold');
+  expect(shown('Asked For')).toContain('120% Base Defense');
   expect(shown('Actual')).toContain(bv(game().opponentForce!.totalBV));
   expect(shown('Enemy Pilots')).toBe('Veteran · Gunnery 3, Piloting 4');
   expect(shown('Your Pilots')).toBe('Gunnery 4, Piloting 5');

@@ -320,6 +320,8 @@ export function GameplayMapPanel({
           unitWeapons={unitWeapons}
           selectedWeaponIds={selectedWeaponIds}
           combatState={session.currentState}
+          objectives={session.currentState.objectives}
+          mission={session.currentState.mission}
           optionalRules={session.config.optionalRules}
           environmentalConditions={session.config.environmentalConditions}
           friendlySide={playerSide}

@@ -30,13 +30,14 @@ import type {
   ObjectiveSide,
 } from '@/types/scenario/ScenarioInterfaces';
 
+import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isUnitCrippled } from '../crippledUnit';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployPlacement';
-import { coordToKey, hexDistance, keyToCoord } from '../hexMath';
+import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';
 import { getUnitOperability } from '../unitOperability';
@@ -259,6 +260,16 @@ export function missionExitEdge(
   return mission?.exit?.unitIds.includes(unitId)
     ? mission.exit.edge
     : undefined;
+}
+
+/** The hexes a way out leaves from. */
+export function missionExitHexes(
+  edge: 'north' | 'south',
+  radius: number,
+): readonly IHexCoordinate[] {
+  return hexesInRange({ q: 0, r: 0 }, radius).filter((hex) =>
+    hasReachedEdge(hex, edge, radius),
+  );
 }
 
 /** How a way out stands: who is through, who still can be, how many it takes. */
