@@ -13,6 +13,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { EquipmentCategory } from '@/types/equipment';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
 import {
   PlacementBlock,
@@ -20,6 +21,8 @@ import {
 } from '@/utils/construction/slotOperations/placementOptions';
 import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
+
+import { mountedTechTwin } from './equipment/mountedTechTwin';
 
 const JUMP_JET_IDS = new Set(JUMP_JETS.map((jj) => jj.id));
 
@@ -70,6 +73,8 @@ function toLoadoutEquipmentItem(
     instanceId: item.instanceId,
     equipmentId: item.equipmentId,
     name: item.name,
+    // OmniMechs and IndustrialMechs are offered the same shared names.
+    techTwin: mountedTechTwin(UnitType.BATTLEMECH, item.equipmentId, item.name),
     category: normalizedCategory,
     weight: item.weight,
     criticalSlots: item.criticalSlots,
