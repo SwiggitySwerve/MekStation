@@ -15,11 +15,13 @@ import { persistCampaignRecord } from './useCampaignStore.persistence';
 
 /**
  * Make `trade` and save it. A trade the save refuses is taken back, unless the
- * campaign has changed again meanwhile.
+ * campaign has changed again meanwhile. A campaign that is only in this browser
+ * has no save, so its trades just happen.
  */
 export async function saveTrade(
   trade: () => ICommandActionResult,
 ): Promise<ICommandActionResult> {
+  if (useCampaignPersistenceStore.getState().legacyUnadopted) return trade();
   const unsaved = await saveBeforeTrade();
   if (unsaved) return { applied: false, reason: unsaved };
   const store = getCampaignStore();

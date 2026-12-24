@@ -96,3 +96,10 @@ it('keeps what changed while the refused trade was being saved', async () => {
   expect((await saveTrade(order)).applied).toBe(false);
   expect(campaign().name).toBe('Renamed');
 });
+
+it('trades in a campaign that is only in this browser', async () => {
+  saveCampaign.mockResolvedValue({ status: 'skipped' });
+  useCampaignPersistenceStore.setState({ legacyUnadopted: true, dirty: true });
+  expect((await saveTrade(order)).applied).toBe(true);
+  expect(campaign().shoppingList!.items).toHaveLength(1);
+});
