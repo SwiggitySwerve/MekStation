@@ -110,7 +110,7 @@ async function writeExport(
   for (const [name, source] of [
     ['mekstation.db', databases.main],
     ['multiplayer-matches.db', databases.matches],
-  ]) {
+  ] as const) {
     // The server creates each database on first use.
     if (!(await exists(source))) {
       leftOut.push(`${name}: nothing saved yet`);
