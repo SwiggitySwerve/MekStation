@@ -280,6 +280,7 @@ const NEWS_EVENTS: ReadonlySet<string> = new Set([
   'faction_standing_changed',
   'prisoner_ransom_offer',
   'prisoners_taken',
+  'unit_market_restock',
   'people_captured',
   'people_freed',
   'captive_ransom_offer',

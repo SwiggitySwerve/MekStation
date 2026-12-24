@@ -193,7 +193,12 @@ export function ServicePanel({
           <StatRow
             mono={false}
             label="Profit Shares"
-            value={getNumShares(entry, pilot, rankSystem)}
+            value={getNumShares(
+              entry,
+              pilot,
+              rankSystem,
+              campaign.options.sharesForAll ?? true,
+            )}
           />
         )}
       </StatList>

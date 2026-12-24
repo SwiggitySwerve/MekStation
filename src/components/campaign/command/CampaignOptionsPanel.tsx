@@ -4,6 +4,7 @@
  */
 import React, {
   useDeferredValue,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -29,7 +30,12 @@ import {
   NO_FILTERS,
   type IOptionFilters,
 } from '../options/optionFilters';
-import { OptionRow, optionValueText } from '../options/OptionRow';
+import {
+  optionElementId,
+  OptionRow,
+  optionValueText,
+} from '../options/OptionRow';
+import { optionRuns } from '../options/optionRuns';
 import { OptionSection, sectionElementId } from '../options/OptionSection';
 import { OptionToolbar } from '../options/OptionToolbar';
 import {
@@ -41,8 +47,10 @@ import {
   isRootPrice,
   PRICES_TITLE,
   priceTableView,
+  withShownQuality,
 } from '../options/pricesSection';
 import { SectionNav } from '../options/SectionNav';
+import { WaitingNote } from '../options/WaitingNote';
 
 export interface CampaignOptionsPanelProps {
   readonly options: ICampaignOptions;
@@ -80,11 +88,13 @@ interface IRowActions {
 const PanelRow = React.memo(function PanelRow({
   field,
   locked,
+  whyId,
   resettable,
   actions,
 }: {
   readonly field: ICampaignOptionState;
   readonly locked: boolean;
+  readonly whyId?: string;
   readonly resettable: boolean;
   readonly actions: IRowActions;
 }): React.ReactElement {
@@ -92,6 +102,7 @@ const PanelRow = React.memo(function PanelRow({
     <OptionRow
       field={field}
       locked={locked}
+      whyId={whyId}
       refusal={(value) => actions.refusal(field.id, value)}
       onChange={(value) => actions.change(field.id, value)}
       onReset={resettable ? () => actions.askReset(field) : undefined}
@@ -158,6 +169,9 @@ export function CampaignOptionsPanel({
     () =>
       allCampaignOptionSections(options).map((section) => ({
         ...section,
+        fields: section.fields.map((field) =>
+          withShownQuality(field, options.qualityNamesReversed),
+        ),
         changed: changedIn(section, options),
       })),
     [options],
@@ -203,6 +217,36 @@ export function CampaignOptionsPanel({
     section?.querySelector('summary')?.focus({ preventScroll: true });
     section?.scrollIntoView?.({ block: 'start' });
   };
+  // An option to go to that is not on the page yet: its section has to open,
+  // or the filters that hide it have to be cleared, first.
+  const wanted = useRef<string | null>(null);
+  useEffect(() => {
+    const control =
+      wanted.current &&
+      document.getElementById(optionElementId(wanted.current));
+    if (!control) return;
+    wanted.current = null;
+    control.focus({ preventScroll: true });
+    control.scrollIntoView?.({ block: 'center' });
+  });
+  const goToOption = (id: string): void => {
+    const holds = ({ fields }: ICampaignOptionSection): boolean =>
+      fields.some((field) => field.id === id);
+    const title = all.find(holds)?.title;
+    if (!title) return;
+    wanted.current = id;
+    const listsIt = shown.some(({ matched }) =>
+      matched.some((field) => field.id === id),
+    );
+    if (!listsIt) setFilters(NO_FILTERS);
+    setToggled((before) => ({ ...(listsIt ? before : {}), [title]: true }));
+  };
+  const elsewhere = (section: ICampaignOptionSection, ids: readonly string[]) =>
+    all
+      .filter(({ title }) => title !== section.title)
+      .flatMap(({ fields }) => fields)
+      .filter(({ id }) => ids.includes(id))
+      .map(({ id, meta }) => ({ id, label: meta.label }));
   const askSection = (section: (typeof all)[number]): void =>
     setQuestion({
       title: `Reset ${section.title}?`,
@@ -272,15 +316,35 @@ export function CampaignOptionsPanel({
                           onChange={onChangeCell}
                         />
                       )}
-                      {section.matched.map((field) => (
-                        <PanelRow
-                          key={field.id}
-                          field={field}
-                          locked={locked}
-                          resettable={reset !== undefined}
-                          actions={actions}
-                        />
-                      ))}
+                      {/* One flat list: a row keeps its place, and the
+                          focus, when its run changes. */}
+                      {optionRuns(section.matched).flatMap(
+                        ({ fields, waits }) => {
+                          const whyId =
+                            waits && `${optionElementId(fields[0].id)}-run`;
+                          return [
+                            waits && whyId && (
+                              <WaitingNote
+                                key={whyId}
+                                id={whyId}
+                                text={waits.text}
+                                elsewhere={elsewhere(section, waits.for)}
+                                onGo={goToOption}
+                              />
+                            ),
+                            ...fields.map((field) => (
+                              <PanelRow
+                                key={field.id}
+                                field={field}
+                                locked={locked}
+                                whyId={whyId}
+                                resettable={reset !== undefined}
+                                actions={actions}
+                              />
+                            )),
+                          ];
+                        },
+                      )}
                     </>
                   )}
                 </OptionSection>

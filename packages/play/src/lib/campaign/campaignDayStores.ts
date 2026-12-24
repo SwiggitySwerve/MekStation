@@ -16,6 +16,8 @@ import type { IPilot } from '@/types/pilot';
 export interface ICampaignRosterPort {
   readonly getState: () => {
     readonly pilots: readonly ICampaignRosterEntry[];
+    /** The roster's units (`unitId`, `unitName`), for names in the day report. */
+    readonly units?: readonly unknown[];
     /** Merge the patches by pilot id in one write. */
     readonly applyPilotPatches: (
       patches: ReadonlyMap<string, Partial<ICampaignRosterEntry>>,

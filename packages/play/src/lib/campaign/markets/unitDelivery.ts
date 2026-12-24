@@ -20,6 +20,7 @@ import {
   roll1d6,
   transitUnitsFor,
 } from '../acquisition/deliveryTime';
+import { deliveriesHeld } from '../acquisition/heldDeliveries';
 
 const DAY_MS = 86_400_000;
 
@@ -67,10 +68,14 @@ export function unitArrivalDay(today: Date, days: number): string {
   return dayOf(new Date(today.getTime() + days * DAY_MS));
 }
 
-/** The deliveries whose day has come. */
+/**
+ * The deliveries whose day has come; none while the force travels and holds
+ * its deliveries.
+ */
 export function dueUnitDeliveries(
   campaign: ICampaignWithCommand,
 ): readonly IUnitDelivery[] {
+  if (deliveriesHeld(campaign, campaign.currentDate)) return [];
   const today = dayOf(campaign.currentDate);
   return (campaign.unitDeliveries ?? []).filter(
     ({ arrivesOn }) => arrivesOn <= today,

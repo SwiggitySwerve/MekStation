@@ -72,7 +72,8 @@ describe('personnel offer identity and rolls', () => {
       role: CampaignPersonnelRole.AEROSPACE_PILOT,
       experienceLevel: 'green',
       skills: { gunnery: 5, piloting: 5 },
-      hireCost: 25000,
+      // A new campaign: two months of the flat salary.
+      hireCost: 3000,
       expirationDate: '3025-07-15',
     });
   });

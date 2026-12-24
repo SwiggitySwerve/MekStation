@@ -36,6 +36,7 @@ import type { ISoloRecoveryWork } from './soloRecoveryWork';
 import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
+import { skillTrainingPrice } from '../progression/skillTrainingCost';
 import { awardVocationalXP } from '../progression/xpAwards';
 
 /** Provisional Solo price for one clinic or simulator day, in C-bills. */
@@ -263,12 +264,14 @@ function trainOrder(
       blocked: 'The campaign XP cost could not be verified.',
     };
   const training = { skill: name, xpCost: cost };
+  const fee = skillTrainingPrice(skill, rating, options);
   const details = [
     `${name} ${rating} → ${next} (lower is better)`,
     xp === undefined || xp < cost
       ? `Costs ${cost} XP. ${xpNow}.`
       : `Campaign XP ${xp} → ${xp - cost} (${cost} XP)`,
     price,
+    ...(fee > 0 ? [`Training costs ${formatCBills(fee)}`] : []),
   ];
   if (xp === undefined)
     return { ...common, title, details, blocked: 'XP record is missing' };
@@ -282,6 +285,7 @@ function trainOrder(
     };
   return {
     ...common,
+    cost: common.cost + fee,
     training,
     title,
     details,

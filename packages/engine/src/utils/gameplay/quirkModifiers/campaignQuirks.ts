@@ -83,6 +83,9 @@ const MAINTENANCE_QUIRKS = [
   'rugged_1',
   'rugged_2',
   'obsolete',
+  'non_standard',
+  'ubiquitous_is',
+  'ubiquitous_clan',
 ];
 
 export function maintenanceQuirksOf(
@@ -98,7 +101,7 @@ export function maintenanceQuirksOf(
  * The unit file holds "obsolete:2950,3146": obsolete from 2950, made again
  * from 3146, and so on (Entity.java:15801-15823).
  */
-function yearsObsolete(
+export function yearsObsolete(
   quirks: readonly string[],
   year: number,
 ): number | undefined {

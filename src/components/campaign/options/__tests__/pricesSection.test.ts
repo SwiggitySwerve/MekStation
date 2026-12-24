@@ -1,10 +1,17 @@
 /** What the filters leave of the price table. */
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { priceCellId } from '@/types/campaign/options/priceGroups';
-import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
+import {
+  allCampaignOptionSections,
+  type ICampaignOptionState,
+} from '@/types/campaign/options/workingOptions';
 
 import { NO_FILTERS, type IOptionFilters } from '../optionFilters';
-import { PRICES_TITLE, priceTableView } from '../pricesSection';
+import {
+  PRICES_TITLE,
+  priceTableView,
+  withShownQuality,
+} from '../pricesSection';
 
 const options = {
   ...createDefaultCampaignOptions(),
@@ -35,4 +42,25 @@ it('shows the two root rows for a search that names no group', () => {
   expect(
     priceTableView(fields, options, { ...NO_FILTERS, search: 'zzzz' }),
   ).toBeUndefined();
+});
+
+describe('withShownQuality', () => {
+  const field = {
+    id: 'usedPriceQualityA',
+    value: 0.1,
+    meta: {
+      label: 'Used Price, Quality A',
+      description: 'What something of quality A sells for.',
+    },
+  } as unknown as ICampaignOptionState;
+
+  it('turns the letter in the words and keeps the setting and its value', () => {
+    expect(withShownQuality(field, undefined)).toBe(field);
+    const turned = withShownQuality(field, true);
+    expect(turned).toMatchObject({ id: 'usedPriceQualityA', value: 0.1 });
+    expect(turned.meta).toMatchObject({
+      label: 'Used Price, Quality F',
+      description: 'What something of quality F sells for.',
+    });
+  });
 });

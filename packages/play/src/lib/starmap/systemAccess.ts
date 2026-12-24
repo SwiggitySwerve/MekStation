@@ -27,18 +27,29 @@ const codeOf = (factionName: string): string | undefined =>
   CODE_BY_NAME[factionName.toLowerCase()];
 
 /**
+ * The regard each holder of a system has for the company. A holder no contract
+ * names has the default regard of 0.
+ */
+export function holderRegards(
+  campaign: ICampaign,
+  system: Pick<IStarSystem, 'factionCodes'>,
+): readonly number[] {
+  const standings = Object.entries(campaign.factionStandings ?? {});
+  return system.factionCodes.map((code) => {
+    const own = standings.find(([name]) => codeOf(name) === code);
+    return own?.[1].regard ?? 0;
+  });
+}
+
+/**
  * The company is outlawed in a system when the best regard any of its holders
  * has for it is at an outlawed level. A holder no contract names has the
  * default regard of 0. A system nobody holds outlaws nobody.
  */
 function isOutlawedIn(campaign: ICampaign, system: IStarSystem): boolean {
   if (system.isAbandoned || system.factionCodes.length === 0) return false;
-  const standings = Object.entries(campaign.factionStandings ?? {});
-  const regards = system.factionCodes.map((code) => {
-    const own = standings.find(([name]) => codeOf(name) === code);
-    return own?.[1].regard ?? 0;
-  });
-  return isOutlawed(getStandingLevel(Math.max(...regards)));
+  const best = Math.max(...holderRegards(campaign, system));
+  return isOutlawed(getStandingLevel(best));
 }
 
 /**

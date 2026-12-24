@@ -312,6 +312,12 @@ export default function PersonnelPage(): React.ReactElement {
                 campaignTerms={{
                   traits: selected.traits,
                   xpCostMultiplier: campaign.options.xpCostMultiplier,
+                  ...(campaign.options.trainingCostsMoney && {
+                    trainingCostsMoney: true,
+                    trainingCostMultiplier:
+                      campaign.options.trainingCostMultiplier,
+                    funds: campaign.finances.balance.amount,
+                  }),
                 }}
                 readOnlyReason={
                   campaign.coopSession?.mode === 'guest'

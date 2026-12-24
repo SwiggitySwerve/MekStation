@@ -193,7 +193,8 @@ export async function resolveUnitMaxState(
 }
 
 /**
- * A saved entry given the price or 'Mech engine part it lacks, else null. Limits
+ * A saved entry given the price, upkeep facts or 'Mech engine part it lacks,
+ * else null. Limits
  * and a saved price are kept; a saved custom version is read at that version.
  */
 async function withMissingPrice(
@@ -204,7 +205,7 @@ async function withMissingPrice(
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
-  if (!unitRef || (saved && (saved.enginePart || !mech))) return null;
+  if (!unitRef || (saved?.upkeep && (saved.enginePart || !mech))) return null;
   try {
     let design: unknown;
     if (!isCustomCombatReference(unitRef)) {
@@ -218,8 +219,19 @@ async function withMissingPrice(
       design = await read(parseUnitReference(unitRef).id);
     }
     const newPrice = unitNewPrice(design);
-    const enginePart = newPrice?.enginePart;
-    const price = saved ? enginePart && { ...saved, enginePart } : newPrice;
+    const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
+      newPrice ?? {};
+    // Nothing new to add when neither can be read from the design.
+    const same = enginePart === saved?.enginePart && upkeep === saved?.upkeep;
+    const price = !saved
+      ? newPrice
+      : same
+        ? undefined
+        : {
+            ...saved,
+            ...(enginePart && { enginePart }),
+            ...(upkeep && { upkeep }),
+          };
     return price ? { ...limits, newPrice: price } : null;
   } catch (error) {
     logger.warn('Could not read a campaign unit price', { unitRef, error });

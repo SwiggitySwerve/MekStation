@@ -175,6 +175,34 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
     ).toHaveTextContent('Quality: D (Standard). Not checked yet.');
+    rerender(
+      <MechBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={[]}
+        campaignId="c1"
+        qualityNamesReversed
+        maintenanceByUnitId={{
+          [first.unitId]: {
+            quality: PartQuality.A,
+            cycleDays: 0,
+            lastCheck: {
+              date: '3025-01-08',
+              maintained: true,
+              shiftHours: 1,
+              roll: 2,
+              targetNumber: 9,
+              qualityBefore: PartQuality.B,
+            },
+          },
+        }}
+      />,
+    );
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
+    ).toHaveTextContent('Quality: F (Worst).');
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
+    ).toHaveTextContent('was E.');
     rerender(bay());
     expect(screen.queryByText(/Quality:/)).not.toBeInTheDocument();
   });

@@ -4,9 +4,9 @@ import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPan
 import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
-import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
+import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
-import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
+import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
 import {
   companyPartPrice,
   repairSupportShare,
@@ -33,6 +33,7 @@ import {
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
 import { sellParts } from '@/stores/campaign/partSaleActions';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const ACQUISITIONS_LOADING = {
   title: 'Acquisitions',
@@ -53,6 +54,14 @@ export default function AcquisitionsPage(): React.ReactElement {
 
   const loaded = shell.campaign;
   const parts = useMemo(() => (loaded ? orderableParts(loaded) : []), [loaded]);
+  const roster = useCampaignRosterStore((state) => state.pilots);
+  const odds = useMemo(
+    () =>
+      loaded?.options.useAcquisitionSystem && canRate
+        ? searchOdds(loaded, roster)
+        : undefined,
+    [loaded, canRate, roster],
+  );
 
   const pendingPage = renderPendingCampaignPage(shell, ACQUISITIONS_LOADING);
   if (pendingPage) return pendingPage;
@@ -120,7 +129,16 @@ export default function AcquisitionsPage(): React.ReactElement {
       {feedback ?? (
         <AcquisitionsPanel
           parts={parts}
-          shoppingList={shoppingList}
+          shoppingList={{
+            items: shoppingList.items.map((item) =>
+              item.status === 'in_transit' && item.deliveryDate
+                ? {
+                    ...item,
+                    deliveryDate: shownArrival(campaign, item.deliveryDate),
+                  }
+                : item,
+            ),
+          }}
           partsInventory={partsInventory}
           repairNeeds={partsNeeded(
             campaign.repairQueue,
@@ -134,16 +152,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           employerShare={repairSupportShare(campaign)}
           funds={campaign.finances.balance.amount}
           refundOf={(paid) => orderRefund(campaign, paid)}
-          rollNeeded={
-            campaign.options.useAcquisitionSystem && canRate
-              ? ({ availability, isConsumable, partId }) =>
-                  calculateAcquisitionTN(
-                    availability,
-                    isConsumable,
-                    acquisitionModifiers(campaign, partId),
-                  )
-              : undefined
-          }
+          odds={odds}
           onAddRequest={handleAddRequest}
           onRemoveRequest={handleRemoveRequest}
           onAdvanceDay={() =>

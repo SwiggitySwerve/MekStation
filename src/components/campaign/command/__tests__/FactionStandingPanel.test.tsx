@@ -64,3 +64,50 @@ it('points to the Options page when standing is off', () => {
     '/gameplay/campaigns/campaign-1/options',
   );
 });
+
+it('shows no pay line when standing does not change contract pay', () => {
+  const base = campaign();
+  render(
+    <FactionStandingPanel
+      campaign={{
+        ...base,
+        options: { ...base.options, standingChangesContractPay: false },
+      }}
+    />,
+  );
+  const card = screen.getByTestId('faction-standing-Davion');
+  expect(card).not.toHaveTextContent('Contract base pay');
+  expect(card).toHaveTextContent('Negotiation +1');
+});
+
+it('says what a liked company saves on food and housing and finds on offer', () => {
+  const base = campaign();
+  const liked = {
+    ...base,
+    factionStandings: {
+      Davion: {
+        ...base.factionStandings!.Davion!,
+        regard: 45,
+        level: FactionStandingLevel.LEVEL_7,
+      },
+    },
+  };
+  const { unmount } = render(<FactionStandingPanel campaign={liked} />);
+  const card = screen.getByTestId('faction-standing-Davion');
+  expect(card).toHaveTextContent('Units on offer +2 on its rolls');
+  expect(card).toHaveTextContent('Food and housing 20% cheaper on its planets');
+  unmount();
+  render(
+    <FactionStandingPanel
+      campaign={{
+        ...liked,
+        options: {
+          ...liked.options,
+          standingChangesHousing: false,
+          standingChangesUnitMarket: false,
+        },
+      }}
+    />,
+  );
+  expect(screen.queryByText(/on its rolls|cheaper/)).toBeNull();
+});

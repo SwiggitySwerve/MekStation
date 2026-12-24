@@ -12,8 +12,10 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { maintenanceToday } from '@/lib/finances/FinanceService';
+import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { getAllUnits } from '@/types/campaign/Force';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+import { getQualityLetter } from '@/types/campaign/quality/PartQuality';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
 import {
   campaignUnitQuirks,
@@ -26,11 +28,28 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
-import { checkMaintenance, partCheckDamage } from './maintenanceCheck';
+import {
+  checkMaintenance,
+  maintenanceModifiers,
+  partCheckDamage,
+} from './maintenanceCheck';
 import { breakParts } from './maintenanceDamage';
 import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
+import { maintenanceLine } from './maintenanceReport';
 import { hiredTechnicians } from './technicians';
+
+/** A roster unit's name, or its id when the roster does not know it. */
+function unitNameOf(
+  stores: Pick<ICampaignDayStores, 'roster'>,
+  unitId: string,
+): string {
+  const units = (stores.roster.getState().units ?? []) as readonly {
+    readonly unitId: string;
+    readonly unitName: string;
+  }[];
+  return units.find((unit) => unit.unitId === unitId)?.unitName ?? unitId;
+}
 
 const HOURS_PER_CHECK = 1;
 const TECHNICIAN_HOURS = 8;
@@ -47,7 +66,11 @@ function maintainedUnits(campaign: ICampaign): readonly string[] {
   return Array.from(new Set(getAllUnits(root, campaign.forces))).filter(
     (id) => {
       const state = campaign.unitCombatStates?.[id];
-      return !refitting.has(id) && (!state || isUnitCombatReady(state));
+      return (
+        !refitting.has(id) &&
+        !isSelfMaintained(campaign, id) &&
+        (!state || isUnitCombatReady(state))
+      );
     },
   );
 }
@@ -120,24 +143,30 @@ export function createMaintenanceProcessor(
           quirks,
           date.getUTCFullYear(),
         );
-        const { quality, roll, targetNumber } = checkMaintenance(
-          {
-            quality: before.quality,
-            techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
-            unpaid,
-            quirkModifier: modifiers.reduce(
-              (sum, { modifier }) => sum + modifier,
-              0,
-            ),
-          },
-          random,
-        );
+        const input = {
+          quality: before.quality,
+          techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
+          inShift,
+          unpaid,
+          quirkModifier: modifiers.reduce(
+            (sum, { modifier }) => sum + modifier,
+            0,
+          ),
+          options,
+        };
+        const { quality, roll, targetNumber } = checkMaintenance(input, random);
         const limits = campaign.unitMaxStates?.[unitId];
         const broken = limits
           ? breakParts(
               limits,
               states[unitId],
-              () => partCheckDamage(before.quality, targetNumber, breakRandom),
+              () =>
+                partCheckDamage(
+                  before.quality,
+                  targetNumber,
+                  breakRandom,
+                  options.gentleMaintenanceDamage,
+                ),
               day,
             )
           : undefined;
@@ -163,25 +192,44 @@ export function createMaintenanceProcessor(
               : {}),
           },
         };
-        if (quality !== before.quality || !maintained || broken) {
+        const log = options.logMaintenance ?? false;
+        if (log || quality !== before.quality || !maintained || broken) {
           const worse = quality < before.quality;
-          events.push({
-            type: 'maintenance',
-            description: [
+          const reversed = options.qualityNamesReversed;
+          const damage =
+            broken &&
+            maintenanceDamageText(broken.damages, (location) =>
+              location.replaceAll('_', ' '),
+            );
+          const changes = () =>
+            [
               maintained
                 ? undefined
                 : `No technician had time to maintain ${unitId}.`,
               quality === before.quality
                 ? undefined
-                : `Maintenance ${worse ? 'lowered' : 'raised'} the quality of ${unitId} from ${before.quality} to ${quality}.`,
-              broken &&
-                `A bad maintenance check damaged ${unitId}: ${maintenanceDamageText(
-                  broken.damages,
-                  (location) => location.replaceAll('_', ' '),
-                )}.`,
+                : `Maintenance ${worse ? 'lowered' : 'raised'} the quality of ${unitId} from ${getQualityLetter(before.quality, reversed)} to ${getQualityLetter(quality, reversed)}.`,
+              damage && `A bad maintenance check damaged ${unitId}: ${damage}.`,
             ]
               .filter(Boolean)
-              .join(' '),
+              .join(' ');
+          events.push({
+            type: 'maintenance',
+            // The logged line says all of the short sentences and more.
+            description: log
+              ? maintenanceLine({
+                  unitName: unitNameOf(stores, unitId),
+                  roll,
+                  targetNumber,
+                  modifiers: maintenanceModifiers(input),
+                  quirks: modifiers.map(({ label }) => label),
+                  before: before.quality,
+                  after: quality,
+                  maintained,
+                  damage,
+                  reversed,
+                })
+              : changes(),
             severity: worse || !maintained || broken ? 'warning' : 'info',
             data: { unitId, quality, roll, targetNumber },
           });

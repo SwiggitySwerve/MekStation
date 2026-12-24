@@ -130,6 +130,42 @@ export interface IUnitNewPrice {
    * saves until a load fills it, and when the design does not give a rating.
    */
   readonly enginePart?: string;
+  /** Absent in older saves until a load fills it. */
+  readonly upkeep?: IUnitUpkeepFacts;
+}
+
+/** What a unit's design says about the cost of keeping it. */
+export interface IUnitUpkeepFacts {
+  readonly tons: number;
+  readonly omni?: true;
+  /** A conventional fighter, not an aerospace one. */
+  readonly conventionalFighter?: true;
+  /** Squads of a conventional infantry platoon. */
+  readonly squads?: number;
+  /** Troopers in a battle armor squad. */
+  readonly suits?: number;
+  /** C-bills a month in peacetime, before the campaign's options. */
+  readonly runningCosts?: IUnitRunningCosts;
+}
+
+export interface IUnitRunningCosts {
+  readonly spareParts: number;
+  readonly ammunition: number;
+  /** Fuel other than hydrogen. */
+  readonly fuel: number;
+  /** Tons of hydrogen burnt a month, and tons the unit's own engine makes. */
+  readonly hydrogenUsed?: number;
+  readonly hydrogenMade?: number;
+  /** What the parts-by-technology option multiplies the spare parts by. */
+  readonly technology?: IUnitRunningTechnology;
+}
+
+/** A design's facts for MekHQ's extended parts modifier. */
+export interface IUnitRunningTechnology {
+  /** MegaMek's tech rating, when it is E or F and certain. */
+  readonly rating?: 'E' | 'F';
+  readonly engine?: 'xl' | 'light' | 'standardFusionVehicle';
+  readonly clan?: true;
 }
 
 /** One mounted item that a failed maintenance check can break. */

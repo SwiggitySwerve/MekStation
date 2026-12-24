@@ -16,6 +16,7 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
@@ -350,3 +351,26 @@ it.each([
     expect(tickets.length > 0).toBe(count === 0);
   },
 );
+
+it('pays the selling price of the unit as it went into the battle', () => {
+  const input = setup();
+  const { campaign, events } = planBattleOutcome({
+    ...input,
+    campaign: {
+      ...input.campaign,
+      options: {
+        ...input.campaign.options,
+        battleLossPaysSaleValue: true,
+        usedPriceQualityD: 0.5,
+      },
+      unitMaintenance: { 'unit-1': { quality: PartQuality.D } },
+    } as unknown as ICampaignWithBattleState,
+  });
+  // Whole before the battle, so no damaged price: half of new, then 40%.
+  expect(offers(campaign).map(({ amount }) => amount)).toEqual([
+    PRICE * 0.5 * 0.4,
+  ]);
+  expect(
+    events.find(({ type }) => type === 'battle_loss_offer')?.description,
+  ).toContain('40% of its selling price');
+});

@@ -12,12 +12,14 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
 import {
   createDailyRandom,
   resolveCampaignSeed,
 } from '@/lib/campaign/utils/campaignRng';
+import { monthlySalary } from '@/lib/finances/salaryService';
 import {
   CampaignPersonnelRole,
   getRoleCategory,
@@ -28,6 +30,9 @@ import {
   MarketExperienceLevel,
 } from '@/types/campaign/markets/marketTypes';
 import { itemAt } from '@/utils/indexed';
+
+import { recruitTrainingCost } from '../progression/skillTrainingCost';
+import { recruitRosterEntry } from './hiredRecruit';
 
 // =============================================================================
 // Types
@@ -108,6 +113,9 @@ const SKILL_BY_EXPERIENCE: Record<MarketExperienceLevel, number> = {
   [MarketExperienceLevel.ELITE]: 2,
 };
 
+/** Months of salary a recruit costs (MekHQ RecruitmentCosts.java). */
+const SALARY_MONTHS = 2;
+
 /** Base hire cost by role category. */
 const BASE_COST: Record<RoleCategory, number> = {
   combat: 50000,
@@ -180,6 +188,38 @@ export function calculateHireCost(
   return base * EXPERIENCE_COST_MULTIPLIER[experience];
 }
 
+/**
+ * What a new offer costs to hire, by the campaign's `hirePriceRule`
+ * (MekHQ RecruitmentCosts.java): two months of the salary the table gives for
+ * the recruit's job and skill, or what their training would have cost. MekHQ
+ * has no flat pay, so the table counts even where the campaign pays everyone
+ * alike. Without the rule, the fixed price by job and experience.
+ */
+export function offerHireCost(
+  options: ICampaignOptions,
+  offer: Pick<
+    IPersonnelMarketOffer,
+    'id' | 'name' | 'role' | 'skills' | 'experienceLevel'
+  >,
+  hireDate: Date,
+): number {
+  if (options.hirePriceRule === 'salary') {
+    const hired = recruitRosterEntry(offer, hireDate);
+    return Math.round(
+      SALARY_MONTHS *
+        monthlySalary(hired, null, {
+          ...options,
+          useRoleBasedSalaries: true,
+        }).amount,
+    );
+  }
+  if (options.hirePriceRule === 'training')
+    return Math.round(
+      recruitTrainingCost(offer) * (options.hireTrainingMultiplier ?? 1.5),
+    );
+  return calculateHireCost(offer.role, offer.experienceLevel);
+}
+
 /** Generates a random name from first/last name arrays. */
 export function generateRandomName(random: RandomFn): string {
   const firstIndex = Math.floor(random() * FIRST_NAMES.length);
@@ -223,17 +263,19 @@ export function generatePersonnelForDay(
     const role = selectRandomRole(random);
     const experience = selectExperienceLevel(random);
     const skills = generateDefaultSkills(role, experience);
-    const hireCost = calculateHireCost(role, experience);
     const name = generateRandomName(random);
     const expirationDate = addDays(currentDate, getExpirationDays(experience));
-
-    offers.push({
+    const recruit = {
       id: `${marketId}-${i}`,
       name,
       role,
       experienceLevel: experience,
       skills,
-      hireCost,
+    };
+
+    offers.push({
+      ...recruit,
+      hireCost: offerHireCost(campaign.options, recruit, campaign.currentDate),
       expirationDate,
     });
   }

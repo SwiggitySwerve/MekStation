@@ -8,6 +8,10 @@ import type { NextApiHandler } from 'next';
 
 import { z } from 'zod';
 
+import {
+  skillTrainingPrice,
+  skillTrainingRefusal,
+} from '@/lib/campaign/progression/skillTrainingCost';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 
@@ -21,6 +25,9 @@ const requestSchema = z.object({
   campaign: z
     .object({
       xpCostMultiplier: z.number().nonnegative().finite().optional(),
+      trainingCostsMoney: z.boolean().optional(),
+      trainingCostMultiplier: z.number().nonnegative().finite().optional(),
+      funds: z.number().finite().optional(),
       traits: z
         .object({
           slowLearner: z.boolean().optional(),
@@ -59,10 +66,19 @@ export function improveSkillRoute(
     const service = getPilotService();
     const pilot = service.getPilot(id);
     if (!pilot) return refuse(404, `Pilot ${id} not found`);
+    // The campaign's money is held by the caller, which records this charge
+    // once the experience is taken.
+    const trainingCost = skillTrainingPrice(
+      skill,
+      pilot.skills[skill],
+      terms ?? {},
+    );
     const { cost } =
       skill === 'gunnery'
         ? service.canImproveGunnery(pilot, terms)
         : service.canImprovePiloting(pilot, terms);
+    const shortOfFunds = skillTrainingRefusal(trainingCost, terms?.funds ?? 0);
+    if (shortOfFunds) return refuse(400, shortOfFunds);
     const result =
       skill === 'gunnery'
         ? service.improveGunnery(id, terms)
@@ -74,6 +90,7 @@ export function improveSkillRoute(
       success: true,
       [`new${name}`]: updated?.skills[skill],
       xpSpent: cost ?? 0,
+      ...(trainingCost > 0 && { trainingCost }),
       xpRemaining: updated?.career?.xp ?? 0,
     });
   };

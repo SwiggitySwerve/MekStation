@@ -11,6 +11,10 @@
  * own unit table and the salvage roll from the enemy's, where the game has one; no
  * table names vehicles, so those come from the general list.
  *
+ * The quality of an offer is `offerQuality`; the price does not depend on it.
+ * With standing changing the unit market, the employer's regard adds to the
+ * counts of its contract's two markets.
+ *
  * A campaign with unit price settings multiplies an offer by the one for its
  * technology and group, when the offer is made (UnitMarketOffer.java:140-165).
  *
@@ -42,6 +46,7 @@ import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { itemAt } from '@/utils/indexed';
 
+import { getUnitMarketStandingModifier } from './marketStandingIntegration';
 import {
   boughtUnitId,
   marketFundsRefusal,
@@ -58,6 +63,7 @@ import {
   UNIT_MARKET_DESIGNS,
   type IUnitMarketDesign,
 } from './unitMarketDesigns';
+import { offerQuality } from './unitQuality';
 
 // =============================================================================
 // Types
@@ -175,6 +181,8 @@ interface IUnitMarketSource {
   readonly priceModifier: number;
   /** The faction whose units these are, for an employer or salvage roll. */
   readonly faction?: string;
+  /** Added to the counts for the employer's regard. */
+  readonly standing?: number;
 }
 
 /**
@@ -202,6 +210,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
   // Per contract: the employer's own units, then what it salvaged from the
   // enemy (AtBMonthlyUnitMarket.java:150-210, which rolls for one contract).
   for (const { employerId, targetId } of selectActiveContracts(campaign)) {
+    const standing = getUnitMarketStandingModifier(campaign, employerId);
     for (const [faction, priceModifier, vehicles] of [
       [employerId, -1, UnitMarketRarity.COMMON],
       [targetId, 2, UnitMarketRarity.UNCOMMON],
@@ -212,6 +221,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
         vehicles,
         priceModifier,
         faction,
+        standing,
       });
   }
   if (campaign.campaignType !== CampaignType.CLAN) {
@@ -308,9 +318,18 @@ export function generateUnitOffers(
       isVehicle: true,
     })),
   ];
+  // Counts every unit rolled, a dropped design too.
+  let rolled = 0;
   // Vehicles roll after every 'Mech, so they change no 'Mech offer, and the
   // black market rolls after everything else, so it changes no other offer.
-  for (const { marketType, rarity, priceModifier, faction, isVehicle } of [
+  for (const {
+    marketType,
+    rarity,
+    priceModifier,
+    faction,
+    standing = 0,
+    isVehicle,
+  } of [
     ...mechsThenVehicles(sources),
     ...mechsThenVehicles(
       campaign.campaignType === CampaignType.CLAN ? [] : [BLACK_MARKET],
@@ -321,7 +340,7 @@ export function generateUnitOffers(
     const count = calculateItemCount(
       rarity,
       random,
-      campaign.options.unitMarketRarityModifier ?? 0,
+      (campaign.options.unitMarketRarityModifier ?? 0) + standing,
     );
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
     if (count <= 1) continue;
@@ -330,6 +349,7 @@ export function generateUnitOffers(
       // Rolled for a dropped design too, so later offers keep their dice.
       const quality = getMarketTypeQuality(marketType, random);
       const pricePercent = calculatePricePercent(random, priceModifier);
+      const rollKey = `${day}-${rolled++}`;
       if (!drawn) continue;
       const id = `umo-${campaign.id}-${day}-${offers.length}`;
       offers.push({
@@ -343,7 +363,7 @@ export function generateUnitOffers(
         unitName: drawn.name,
         rarity,
         marketType,
-        quality,
+        quality: offerQuality(campaign, rollKey, marketType, quality),
         pricePercent,
         baseCost: newOfferPrice(campaign, drawn),
         expirationDate,

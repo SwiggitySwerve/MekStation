@@ -45,6 +45,16 @@ interface BalanceSummaryProps {
   readonly dailyCost: IDailyCostProjection;
 }
 
+/** What falls due on the first, and how many units it leaves out. */
+function peacetimeLine({
+  total,
+  unknown,
+}: NonNullable<IDailyCostProjection['peacetime']>): string {
+  const line = `Peacetime running costs on the 1st of each month: ${new Money(total).format()}.`;
+  if (unknown === 0) return line;
+  return `${line} Not counted: ${unknown === 1 ? '1 unit' : `${unknown} units`} with unknown costs.`;
+}
+
 /**
  * The balance + daily-cost header. Shows the current C-bill balance and
  * the recurring daily drain (salary, maintenance, loan repayment).
@@ -79,6 +89,14 @@ function BalanceSummary({
             {new Money(dailyCost.loanRepayment).format()}
           </span>
         </p>
+        {dailyCost.peacetime ? (
+          <p
+            className="text-text-theme-secondary mt-1 text-xs"
+            data-testid="finances-monthly-peacetime"
+          >
+            {peacetimeLine(dailyCost.peacetime)}
+          </p>
+        ) : null}
       </CampaignPanel>
     </div>
   );

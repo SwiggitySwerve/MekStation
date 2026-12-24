@@ -16,7 +16,7 @@ import { createFinancialProcessor } from './financialProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
 import {
-  contractMarketProcessor,
+  createContractMarketProcessor,
   personnelMarketProcessor,
   unitMarketProcessor,
 } from './marketProcessors';
@@ -129,7 +129,7 @@ export function builtinProcessors(
     createRandomEventsProcessor(stores),
     unitMarketProcessor,
     personnelMarketProcessor,
-    contractMarketProcessor,
+    createContractMarketProcessor(stores),
     // Per `add-campaign-combat-loop`: scenario generation (phase EVENTS)
     // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
     // those events into launchable encounters. Both are registered here

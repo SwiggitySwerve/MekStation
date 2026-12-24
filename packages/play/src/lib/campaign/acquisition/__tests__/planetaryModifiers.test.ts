@@ -2,6 +2,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
+import { CampaignType } from '@/types/campaign/CampaignType';
 
 import {
   acquisitionModifiers,
@@ -47,12 +48,15 @@ describe('acquisitionModifiers', () => {
     options: Partial<ICampaign['options']> = {},
   ) => ({
     currentDate: new Date('3025-01-01T00:00:00.000Z'),
+    campaignType: CampaignType.MERCENARY,
     currentSystemId,
     options: {
       ...createDefaultCampaignOptions(),
       planetAffectsParts: true,
       // Off, so the rows below show the penalty a Clan part takes.
       noClanPartsFromInnerSphere: false,
+      // Off, or nobody outside the Clans trades with this force on their worlds.
+      noClanTradeWithOthers: false,
       ...options,
     },
   });

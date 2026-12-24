@@ -51,8 +51,30 @@ const QUALITY_DISPLAY_NAMES: Record<PartQuality, string> = {
   [PartQuality.F]: 'F (Best)',
 };
 
-export function getQualityDisplayName(quality: PartQuality): string {
-  return QUALITY_DISPLAY_NAMES[quality];
+/**
+ * The letter a player sees. Under the campaign option `qualityNamesReversed`
+ * it turns around (A and F, B and E, C and D); the quality itself, and so
+ * every rule and save, stays (MekHQ PartQuality.java:133, Part.java:266).
+ */
+export function getQualityLetter(
+  quality: PartQuality,
+  reversed = false,
+): string {
+  return reversed
+    ? itemAt(
+        QUALITY_ORDER,
+        QUALITY_ORDER.length - 1 - QUALITY_INDEX.get(quality)!,
+      )
+    : quality;
+}
+
+/** The letter shown, with the word for the real quality: "F (Worst)". */
+export function getQualityDisplayName(
+  quality: PartQuality,
+  reversed = false,
+): string {
+  const name = QUALITY_DISPLAY_NAMES[quality];
+  return `${getQualityLetter(quality, reversed)}${name.slice(1)}`;
 }
 
 const QUALITY_COLORS: Record<PartQuality, string> = {

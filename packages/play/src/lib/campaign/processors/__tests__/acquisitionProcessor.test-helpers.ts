@@ -46,6 +46,8 @@ function createTestCampaign(
     options: {
       ...createDefaultCampaignOptions(),
       useAcquisitionSystem: true,
+      // The fixed odds; who looks is tested in acquisitionPartSearch.test.ts.
+      partSearchSkill: 'nobody',
     },
     createdAt: '3025-01-01T00:00:00Z',
     updatedAt: '3025-01-15T00:00:00Z',

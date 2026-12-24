@@ -10,6 +10,7 @@ import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import { hashState } from '@/utils/events/hashUtils';
 
 import { generateAtBContracts } from '../contractMarket';
+import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { deserializeCampaignBody } from '../persistence/serializeCampaign';
 import { resolveSalvagePercent } from '../salvage/salvageEngine.allocation';
 import { createDailyRandom } from '../utils/campaignRng';
@@ -30,6 +31,13 @@ export function soloContracts(
     (index) =>
       'contract-' +
       hashState([body.id, body.currentDate, stream, index]).slice(0, 32),
+    // The server has no pilot vault: each entry's own record sets its pay.
+    {
+      entries: (body.rosterProjection?.pilots ?? []).map(
+        deserializeRosterEntry,
+      ),
+      pilots: new Map(),
+    },
   );
 }
 export function describeSoloOffer(contract: IContract): ISoloOffer {

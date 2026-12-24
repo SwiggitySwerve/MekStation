@@ -29,6 +29,8 @@ export interface IStarMap extends IJumpGraph {
   systemsOn(date: Date): readonly IStarSystem[];
   /** The system with this id, retired and undiscovered ones included. */
   findSystem(id: string, date: Date): IStarSystem | undefined;
+  /** Whether every faction that holds the system on `date` is a Clan. */
+  isClanOnly(id: string, date: Date): boolean;
   /** The id of a system named by id or by name; contracts save the name. */
   resolveId(idOrName: string): string | undefined;
   /** Gravity and ratings of the main planet of the system with this id. */
@@ -189,6 +191,16 @@ function createStarMap(file: IStarMapFile): IStarMap {
     findSystem(id, date) {
       const row = rowById.get(id);
       return row && systemOf(row, dayOf(date));
+    },
+    isClanOnly(id, date) {
+      const row = rowById.get(id);
+      const owner = row && valueOn(row[6], dayOf(date));
+      return (
+        owner !== undefined &&
+        itemAt(file.owners, owner).every(
+          (index) => itemAt(file.factions, index)[3] === 'clan',
+        )
+      );
     },
     resolveId: (idOrName) =>
       rowById.has(idOrName) ? idOrName : idByName.get(idOrName),

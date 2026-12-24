@@ -2,6 +2,7 @@ import type { ICampaignOptions } from './CampaignOptions';
 
 import { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import { PersonnelMarketStyle } from './markets/marketTypes';
+import { PAY_ROLES, type PayRole } from './options/payRoles';
 
 export function createDefaultCampaignOptions(): ICampaignOptions {
   return {
@@ -88,12 +89,64 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     instantUnitMarketDelivery: false,
     payForUnits: true,
     payForRecruitment: true,
+    hirePriceRule: 'salary',
+    hireTrainingMultiplier: 1.5,
+    trainingCostsMoney: false,
+    trainingCostMultiplier: 1,
     payForTransport: true,
     contractBasePayMultiplier: 1,
     contractSupportMultiplier: 1,
     contractBattleLossMultiplier: 1,
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
+    // MekHQ e7adc2c6f CampaignOption.java, lines in options/supplyOptions.ts
+    // and options/payOptions.ts.
+    // MekHQ starts at 'Tech' with a hired staff; a company here starts without one.
+    partSearchSkill: 'nobody',
+    partSearchPeople: 'support',
+    partSearchWaitDays: 7,
+    noExtinctParts: false,
+    partSearchJumps: 2,
+    noClanTradeWithOthers: true,
+    reportEveryPlanetSearched: false,
+    holdDeliveriesInTransit: false,
+    techniciansMaintainInfantry: false,
+    maintenanceCheckModifier: -1,
+    maintenanceByQuality: true,
+    gentleMaintenanceDamage: false,
+    logMaintenance: false,
+    qualityNamesReversed: false,
+    randomUnitQuality: true,
+    reportMarketRestock: true,
+    ...(Object.fromEntries(
+      PAY_ROLES.map(({ id, monthly }) => [`baseSalary${id}`, monthly]),
+    ) as Record<`baseSalary${PayRole}`, number>),
+    salaryExperienceRule: 'skill',
+    salaryGreenMultiplier: 0.6,
+    salaryRegularMultiplier: 1,
+    salaryVeteranMultiplier: 1.6,
+    salaryEliteMultiplier: 3.2,
+    payoutMonthsOfficer: 3,
+    payoutMonthsOthers: 3,
+    payoutServiceBonus: true,
+    payoutServiceBonusPercent: 10,
+    sharesForAll: true,
+    peacetimeCosts: false,
+    peacetimeCostsShown: false,
+    runningCostsByTechnology: false,
+    // The game's own rule; MekHQ starts from the payroll.
+    contractPayBasis: 'work',
+    contractEquipmentPercent: 5,
+    contractDropShipPercent: 1,
+    contractJumpShipPercent: 0,
+    contractWarShipPercent: 0,
+    contractPayBySaleValue: false,
+    contractPayDiminishing: false,
+    contractPayWithoutInfantry: false,
+    battleLossPaysSaleValue: false,
+    standingChangesHousing: true,
+    standingChangesUnitMarket: true,
+    standingChangesContractPay: true,
     damagedEquipmentMultiplier: 0.33,
 
     useAutoResolve: false,

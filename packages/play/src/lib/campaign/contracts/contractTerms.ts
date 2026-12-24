@@ -16,6 +16,7 @@ import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
   administrationSkill,
   isAdministrator,
+  NEGOTIATION_BASE,
   SUPPORT_SKILL_LEVEL,
 } from '@/lib/campaign/personnel/supportSkills';
 import {
@@ -346,9 +347,6 @@ export const stepsToBetter = (
 };
 
 // Haggling -------------------------------------------------------------------
-
-/** What a level 0 negotiator needs on two dice (SkillType.java:2343-2345). */
-const NEGOTIATION_BASE = 10;
 
 /** Mercenary employers send a Regular, the powers a Veteran (EmployerNegotiator). */
 function employerLevel(employer: string): number {

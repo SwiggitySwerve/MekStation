@@ -35,6 +35,7 @@ const campaignWith = (
 ): ICampaign => ({
   ...createCampaign('Delivery Co.', 'mercenary', {
     useAcquisitionSystem: true,
+    partSearchSkill: 'nobody',
     acquisitionTransitUnit,
   }),
   currentDate: ORDERED,
