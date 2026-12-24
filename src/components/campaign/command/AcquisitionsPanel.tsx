@@ -75,8 +75,7 @@ const STATUS_VARIANT = {
   rolling: 'amber',
 } as const;
 
-function formatDate(value?: string): string {
-  if (!value) return 'Not set';
+function formatDate(value: string): string {
   return new Date(value).toISOString().slice(0, 10);
 }
 
@@ -137,7 +136,9 @@ function AcquisitionRequestRow({
               {formatCBills(request.price)}
             </CampaignFact>
           ) : null}
-          <span>Ordered: {formatDate(request.orderedDate)}</span>
+          {request.orderedDate ? (
+            <span>Ordered: {formatDate(request.orderedDate)}</span>
+          ) : null}
           {request.deliveryDate ? (
             <span className="text-text-theme-primary font-semibold">
               Arrives: {formatDate(request.deliveryDate)}
