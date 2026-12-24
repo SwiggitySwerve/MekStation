@@ -14,6 +14,8 @@ export interface ISeatRowProps {
   readonly numbered: boolean;
   /** The caller sits here. */
   readonly isOwn: boolean;
+  /** The player here lost the connection; the seat stays theirs. */
+  readonly disconnected?: boolean;
   /** The match host sits here. */
   readonly isHostSeat: boolean;
   /** The caller has no seat yet, so an open one can be taken. */
@@ -105,8 +107,15 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!isOpen && (
-          <Badge variant={seat.ready ? 'emerald' : 'amber'} size="sm">
-            {seat.ready ? 'Ready' : 'Not Ready'}
+          <Badge
+            variant={seat.ready && !props.disconnected ? 'emerald' : 'amber'}
+            size="sm"
+          >
+            {props.disconnected
+              ? 'Disconnected'
+              : seat.ready
+                ? 'Ready'
+                : 'Not Ready'}
           </Badge>
         )}
         {isOpen && props.canOccupy && (
