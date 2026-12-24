@@ -745,6 +745,22 @@ describe('hardpoints', () => {
       expect.stringMatching(/ct-front: barrelFit .*dedicated seat/),
     ]);
 
+    it('backs a measured bore on both sides without accepting an offset carrier or an estimated bore', () => {
+      const bore = { ...seat, barrelFit: { width: 2, height: 2, front: 3 } };
+      const saddle = { center: [0, -0.2, 0], size: [3, 0.8, 2.5] };
+      expect(errors({ ...bore, saddle })).toEqual([]);
+      expect(errors({ ...seat, saddle })).toEqual(dedicated);
+      for (const center of [
+        [1, -0.2, 0],
+        [0, -1, 0],
+        [0, 0, 2],
+      ]) {
+        expect(errors({ ...bore, saddle: { ...saddle, center } })).toEqual(
+          dedicated,
+        );
+      }
+    });
+
     it('accepts barrelFit with a plain emptyCover', () => {
       expect(errors(seat)).toEqual([]);
       expect(errors({ ...seat, emptyCover: cover })).toEqual([]);

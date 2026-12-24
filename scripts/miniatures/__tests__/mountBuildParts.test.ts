@@ -3,6 +3,10 @@
  * guards (`build.ts`), without needing local STL prints.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { decodePieceLibrary } from '@/components/gameplay/miniatureAssets/pieceLibrary';
@@ -126,12 +130,30 @@ describe('parts-mode builder guards in build.ts', () => {
         save,
         () => undefined,
       );
-    await expect(build(true)).rejects.toThrow(
-      /^Not ready for a pack:\ncatapult-cplt-c1 has \d+ stock guns without a good place: .*catapult-cplt-h2 missing PPC \(Left Arm\)/,
+    // Its own list: the shared one gets shorter with every mech that is fixed.
+    const folder = mkdtempSync(path.join(tmpdir(), 'missing-guns-'));
+    const list = path.join(folder, 'missing.json');
+    writeFileSync(
+      list,
+      JSON.stringify({
+        'catapult-cplt-c1': { 'catapult-cplt-h2': ['missing: PPC (Left Arm)'] },
+      }),
     );
-    // The installed pack holds finished files, whose guns no table draws.
-    await expect(build(false)).rejects.not.toThrow(/Not ready/);
-    expect(save).not.toHaveBeenCalled();
+    jest.doMock('../weaponSizeCheck', () => ({
+      ...jest.requireActual<object>('../weaponSizeCheck'),
+      MISSING_LIST: list,
+    }));
+    try {
+      await expect(build(true)).rejects.toThrow(
+        /^Not ready for a pack:\ncatapult-cplt-c1 has 1 stock guns? without a good place: .*catapult-cplt-h2 missing PPC \(Left Arm\)/,
+      );
+      // The installed pack holds finished files, whose guns no table draws.
+      await expect(build(false)).rejects.not.toThrow(/Not ready/);
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      jest.dontMock('../weaponSizeCheck');
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('deduplicates identical repeated piece keys and rejects differing bytes', () => {

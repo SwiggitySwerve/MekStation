@@ -14,7 +14,7 @@ import {
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
 import { seatHardware } from '../seatHardware';
-import { surfaceDigest } from '../surfaces';
+import { groupBounds, surfaceDigest } from '../surfaces';
 import { LEVELS, transformByFrame } from '../weaponGeometry';
 
 const SIZING = { tonnage: 65 };
@@ -43,6 +43,31 @@ const laser = { style: 'laser.s3', frame: turned } as const;
 const calibrated = { ...base, weaponLayouts: [{ slots: [laser] }] } as const;
 
 describe.each(LEVELS)('weapon-specific carrier frames on %s', (level) => {
+  it.each([
+    [-3, -5, 0],
+    [3, 0, 5],
+    [-1, -3, 1],
+    [1, -1, 3],
+    [0, -2, 2],
+  ])(
+    'backs the full saddle at x=%i and reaches the bore axis',
+    (x, left, right) => {
+      const { supports } = seatHardware(
+        {
+          ...base,
+          anchor: { ...base.anchor, rest: IDENTITY_FRAME },
+          saddle: { center: [x, -0.25, 0], size: [4, 1, 2] },
+        },
+        ['laser.s3'],
+        level,
+        SIZING,
+      );
+      const { lo, hi } = groupBounds(supports, G.Upper);
+      expect(lo[0]).toBeCloseTo(left, 5);
+      expect(hi[0]).toBeCloseTo(right, 5);
+    },
+  );
+
   it('composes the chosen local rotation and offset with the primary pose without turning the support', () => {
     const canonical = seatHardware(
       { ...base, anchor: { ...base.anchor, rest: IDENTITY_FRAME } },

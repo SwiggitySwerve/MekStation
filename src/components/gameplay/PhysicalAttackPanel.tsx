@@ -437,6 +437,7 @@ export function PhysicalAttackPanel({
   return (
     <PhysicalAttackPlanView
       className={className}
+      isSquad={selected?.state.combatState?.kind === 'squad'}
       meleeTargets={meleeTargets}
       selectedTargetId={selectedMeleeTarget?.id}
       onSelectTarget={handleSelectTarget}
