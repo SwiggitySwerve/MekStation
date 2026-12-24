@@ -94,6 +94,13 @@ function fixture(
       facing,
       movementType,
       path: [from, ...path],
+      // The skid roll passes; a failed one ends in a fall that turns the unit.
+      diceRoller: () => ({
+        dice: [6, 6],
+        total: 12,
+        isSnakeEyes: false,
+        isBoxcars: true,
+      }),
     });
   return { session, options, commit, to };
 }
