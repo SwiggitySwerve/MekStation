@@ -92,7 +92,7 @@ itWithModels(
         expect(seat?.location).toBe(L.LEFT_ARM);
         expect(seat?.section).toBe(S.LEFT_FOREARM);
         expect(seat?.moved?.was.barrelFit).toBeDefined();
-        expect(seat?.saddle?.centerBore).toBe(true);
+        expect(seat?.saddle?.center).toEqual([0, expect.any(Number), 0]);
         expect(seat?.anchor.rest.forward[2]).toBeCloseTo(-0.23, 2);
       }
     }

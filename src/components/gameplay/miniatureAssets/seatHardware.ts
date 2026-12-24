@@ -420,17 +420,8 @@ function buildSeat(
         ),
       { ...rest, origin: applyFrame(rest, [0, y, 0]) },
     );
-  const at: FrameVec3 = cradle?.centerBore
-    ? [cradle.center[0], y, cradle.center[2]]
-    : [0, y, 0];
-  const reach = front(rest, at);
+  const reach = front(rest, [0, y, 0]);
   if (reach !== undefined) mesh = gun(style, recessed, reach);
-  weapons.push(place(mesh, rest, at));
-  if (cradle?.centerBore)
-    return {
-      supports,
-      weapons,
-      slotFrames: [{ ...rest, origin: applyFrame(rest, at) }],
-    };
+  weapons.push(place(mesh, rest, [0, y, 0]));
   return { supports, weapons };
 }
