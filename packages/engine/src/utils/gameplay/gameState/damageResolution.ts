@@ -23,6 +23,7 @@ import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
+import { applySmallUnitDamageToCombatState } from './smallUnitCombatStateUpdates';
 import { afterSwitchedGearCritical } from './switchedEquipmentState';
 import {
   applyVehicleCriticalToCombatState,
@@ -151,7 +152,10 @@ export function applyDamageApplied(
     damageThisPhase,
     combatState: aerospace
       ? { kind: 'aero', state: aerospace }
-      : applyVehicleDamageToCombatState(unit, payload, newDestroyedLocations),
+      : applySmallUnitDamageToCombatState(
+          applyVehicleDamageToCombatState(unit, payload, newDestroyedLocations),
+          payload,
+        ),
   };
 
   const updatedUnit: IUnitGameState =

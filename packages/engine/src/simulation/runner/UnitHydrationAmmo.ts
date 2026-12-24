@@ -203,6 +203,8 @@ export function hydrateAmmoStateFromFullUnit(
   const nativeTypes: readonly string[] = [
     ...UNIT_DEFINITION_FAMILIES.vehicles.unitTypes,
     ...UNIT_DEFINITION_FAMILIES.aerospace.unitTypes,
+    // Field guns.
+    ...UNIT_DEFINITION_FAMILIES.infantry.unitTypes,
   ];
   if (nativeTypes.includes(fullUnit.unitType))
     return hydrateNativeAmmo(fullUnit, ammoLookup);

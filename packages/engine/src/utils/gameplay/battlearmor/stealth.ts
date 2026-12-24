@@ -1,55 +1,75 @@
 /**
- * Battle Armor Stealth / Mimetic To-Hit Bonuses
- *
- * Attackers targeting a BA squad incur a to-hit penalty when the squad
- * wears stealth or mimetic armor:
- *   - Mimetic: +1 if the squad did NOT move this turn.
- *   - Basic Stealth: +1 at any range.
- *   - Improved Stealth: +2 short/medium, +3 long.
- *   - Prototype Stealth: +1 (per TW).
+ * What a battle armor squad's stealth armor, mimetic armor and camo system add
+ * to a shot at it (MegaMek 48fcb2f64, BattleArmor.java:1108-1166 and
+ * 1609-1645).
  */
 
 import type {
-  BattleArmorRangeBracket,
-  IBattleArmorCombatState,
-  IBattleArmorStealthBonus,
+  BattleArmorStealthKind,
+  IToHitModifierDetail,
 } from '@/types/gameplay';
 
+import { RangeBracket } from '@/types/gameplay';
+
+/** Added at short, medium and long range or beyond. */
+const STEALTH_BY_RANGE: Partial<
+  Record<BattleArmorStealthKind, readonly [number, number, number]>
+> = {
+  stealth_basic: [0, 1, 2],
+  stealth_prototype: [0, 1, 2],
+  stealth_standard: [1, 1, 2],
+  stealth_improved: [1, 2, 3],
+};
+
+export interface ISquadConcealment {
+  readonly stealthKind: BattleArmorStealthKind;
+  readonly hasCamoSystem: boolean;
+}
+
 /**
- * Compute the to-hit bonus an attacker suffers when targeting this squad.
- * The bonus is additive onto whatever base TN the attacker has computed.
- *
- * @param state - BA combat state (carries stealth kind + mimetic-active flag)
- * @param range - range bracket to the target (short / medium / long)
+ * The modifiers of a shot at a concealed squad. Stealth armor goes by range
+ * and does nothing against conventional infantry. Mimetic armor adds 3 and the
+ * camo system 2 to a squad that stood still, each 1 less per hex it moved.
  */
-export function computeBattleArmorStealthBonus(
-  state: IBattleArmorCombatState,
-  range: BattleArmorRangeBracket,
-): IBattleArmorStealthBonus {
-  switch (state.stealthKind) {
-    case 'mimetic':
-      // Mimetic is only active when the squad did not move this turn.
-      if (state.mimeticActiveThisTurn) {
-        return { toHitBonus: 1, source: 'mimetic' };
-      }
-      return { toHitBonus: 0, source: 'none' };
+export function squadConcealmentModifiers(
+  squad: ISquadConcealment,
+  hexesMoved: number,
+  rangeBracket: RangeBracket,
+  attackerIsConventionalInfantry: boolean,
+): readonly IToHitModifierDetail[] {
+  const byRange = STEALTH_BY_RANGE[squad.stealthKind];
+  const column =
+    rangeBracket === RangeBracket.Short
+      ? 0
+      : rangeBracket === RangeBracket.Medium
+        ? 1
+        : 2;
+  const modifiers: IToHitModifierDetail[] = [];
+  const add = (name: string, value: number, description: string): void => {
+    if (value > 0)
+      modifiers.push({ name, value, source: 'equipment', description });
+  };
 
-    case 'stealth_basic':
-      return { toHitBonus: 1, source: 'stealth_basic' };
-
-    case 'stealth_improved':
-      if (range === 'long') {
-        return { toHitBonus: 3, source: 'stealth_improved' };
-      }
-      // Short + Medium share the same +2 bucket.
-      return { toHitBonus: 2, source: 'stealth_improved' };
-
-    case 'stealth_prototype':
-      // TW rules for prototype stealth: flat +1.
-      return { toHitBonus: 1, source: 'stealth_prototype' };
-
-    case 'none':
-    default:
-      return { toHitBonus: 0, source: 'none' };
+  if (byRange && !attackerIsConventionalInfantry) {
+    add(
+      'Stealth Armor',
+      byRange[column],
+      `Squad wears stealth armor (${rangeBracket} range)`,
+    );
   }
+  if (squad.stealthKind === 'mimetic') {
+    add(
+      'Mimetic Armor',
+      3 - hexesMoved,
+      `Squad in mimetic armor moved ${hexesMoved} hexes`,
+    );
+  }
+  if (squad.hasCamoSystem) {
+    add(
+      'Camo System',
+      2 - hexesMoved,
+      `Squad with a camo system moved ${hexesMoved} hexes`,
+    );
+  }
+  return modifiers;
 }

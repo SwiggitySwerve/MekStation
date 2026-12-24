@@ -27,7 +27,8 @@ function featureHasCliffExitToward(
   return feature.cliffTopExits?.includes(direction) ?? false;
 }
 
-function hasDirectionalCliffTopTowards(
+/** Whether the hex at `from` has a cliff top facing the hex at `toward`. */
+export function hasDirectionalCliffTopTowards(
   terrainFeatures: readonly ITerrainFeature[],
   from: IHexCoordinate,
   toward: IHexCoordinate,

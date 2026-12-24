@@ -216,6 +216,6 @@ describe('prepareFastForwardDesigns', () => {
           design: { id: 'platoon', unitType: 'Infantry' } as never,
         })),
       ),
-    ).toThrow(/family cannot enter combat/);
+    ).toThrow(/campaign battles cannot use infantry or battle armor yet/);
   });
 });

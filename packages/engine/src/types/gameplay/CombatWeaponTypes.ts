@@ -9,12 +9,15 @@ import type {
 } from '@/types/construction/UnitLocation';
 
 import type { FiringArc } from './HexGridInterfaces';
+import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
 
 /**
  * Simplified weapon interface for AI decision-making.
  * Contains only the fields needed to determine if a weapon can fire.
  */
 export interface IWeapon {
+  /** How a platoon or a squad fires it; no other unit's weapon has this. */
+  readonly smallUnit?: ISmallUnitWeaponFacts;
   /** Unique weapon ID */
   readonly id: string;
 

@@ -407,7 +407,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.TrooperKilled]: condition<ITrooperKilledPayload>(
     'Trooper killed',
-    (p) => `Trooper killed, ${p.survivingTroopers} left`,
+    (p, name) =>
+      `✕ ${name(p.unitId)} loses a trooper, ${p.survivingTroopers} left`,
   ),
   [GameEventType.SquadEliminated]: condition('✕ Squad wiped out'),
   [GameEventType.SwarmAttached]: condition<ISwarmAttachedPayload>(

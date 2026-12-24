@@ -3,6 +3,10 @@ import {
   adaptUnitFromData,
   fullUnitFromCustomSnapshot,
 } from '@/engine/adapters/CompendiumAdapter';
+import {
+  isBattleArmorDefinition,
+  isInfantryDefinition,
+} from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from '@/engine/adapters/CompendiumAdapter.vehicle';
 import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import {
@@ -68,7 +72,11 @@ export function runnerConstruction(
     ? 'vehicles'
     : isAerospaceUnitType(fullUnit)
       ? 'aerospace'
-      : undefined;
+      : isInfantryDefinition(fullUnit)
+        ? 'infantry'
+        : isBattleArmorDefinition(fullUnit)
+          ? 'battlearmor'
+          : undefined;
   const adapted = {
     ...adaptUnitFromData(fullUnit, { side }),
     id,
@@ -232,12 +240,7 @@ export function appendNativeRunnerDeploymentEvents(
   gameId: string,
 ): void {
   for (const unit of Object.values(state.units)) {
-    if (
-      unit.combatState?.kind !== 'vehicle' &&
-      unit.combatState?.kind !== 'proto' &&
-      unit.combatState?.kind !== 'aero'
-    )
-      continue;
+    if (!unit.combatState) continue;
     events.push(
       createGameEvent({
         gameId,
