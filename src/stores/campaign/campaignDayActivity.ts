@@ -80,6 +80,17 @@ export function emitDailyActivityEntries(
     const contractId = String(data?.contractId);
     ended.set(contractId, contractPayoutEntryId(campaignId, contractId, dayId));
   }
+  // Shares of a contract that ended with a battle applied before this day step.
+  for (const { data } of events) {
+    if (!data?.paymentId || !data.contractId || ended.has(data.contractId))
+      continue;
+    const contractId = String(data.contractId);
+    const paidOn = report.date.toISOString().slice(0, 10);
+    ended.set(
+      contractId,
+      contractPayoutEntryId(campaignId, contractId, paidOn),
+    );
+  }
   const causeOf = dayEventCauses(events, campaignId, dayId, ended);
   appendContractPaymentActivityEntries(append, report.campaign, events, {
     campaignDay: dayNumber,

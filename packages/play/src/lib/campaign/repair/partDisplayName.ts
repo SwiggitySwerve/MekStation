@@ -46,12 +46,31 @@ const structureName = (location: string): string =>
     ? 'Internal Structure'
     : `Internal Structure, ${locationWords(location)}`;
 
+/** `text` with every unit called by its name instead of its id. */
+export function withUnitNames(
+  text: string,
+  units: readonly { readonly unitId: string; readonly unitName: string }[],
+): string {
+  return units.reduce(
+    (said, { unitId, unitName }) =>
+      said.includes(unitId)
+        ? said
+            .split(/([\w-]+(?:[:.]+[\w-]+)*)/)
+            .map((word) => (word === unitId ? unitName : word))
+            .join('')
+        : said,
+    text,
+  );
+}
+
 /**
  * `text` (a part name, a bare part id, or a sentence naming parts) with every
- * ammunition bin and structure location written in words.
+ * ammunition bin and structure location written in words. Older entries also
+ * count "1 units".
  */
 export function displayPartNames(text: string): string {
   return text
+    .replace(/(?<=^Daily maintenance for )1 units$/, '1 unit')
     .replace(/^replacement-trooper$/, 'Replacement Troopers')
     .replace(/^battle-armor(?:-pt)?$/, 'Battle Armor Points')
     .replace(/Ammo Rounds \(([^()]*)\)/g, (_, bin: string) => ammoBinName(bin))
