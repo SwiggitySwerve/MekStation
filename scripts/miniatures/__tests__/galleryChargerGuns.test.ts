@@ -177,7 +177,7 @@ for (const level of LEVELS) {
             expect(gear.box.max.z).toBeLessThan(visor.box.min.z);
             expect(crosses(gear, without(S.HEAD))).toBe(false);
           }
-          if (seat.location === L.CENTER_TORSO)
+          if (seat.location === L.HEAD || seat.location === L.CENTER_TORSO)
             expect(seat.anchor.rest.origin[0]).toBe(0);
           if (
             seat.location === L.RIGHT_ARM ||

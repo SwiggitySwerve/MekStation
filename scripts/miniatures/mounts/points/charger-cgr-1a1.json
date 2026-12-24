@@ -61,7 +61,7 @@
         "kind": "seat",
         "seatId": "hd-front",
         "rest": {
-          "origin": [1.95, 6.656, 46.462],
+          "origin": [0, 6.916, 46.5608],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 0.4113924050632911
@@ -70,11 +70,11 @@
       "existing": true,
       "moved": {
         "from": [0.16249999999999787, 6.579093905340267, 47.6125],
-        "why": "Mount the gun on the right of the chin plate, below the glass and clear of the neck bearing."
+        "why": "Center the gun on the chin. The bracket reaches up to the base of the visor and clears the neck bearing."
       },
       "saddle": {
-        "center": [0, -0.35, 0],
-        "size": [8.6, 1.8, 6.6]
+        "center": [0, -0.1, 0],
+        "size": [11.4, 1, 8.6]
       }
     },
     {
