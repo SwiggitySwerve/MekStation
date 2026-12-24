@@ -87,6 +87,7 @@ Answers of 23 December 2026.
   - Ammunition exploding in a 'Mech (lines 29 and 30), 24 December 2026: Total Warfare stays the standard; the milder Core rule is offered as a house rule.
   - Hip and leg damage (lines 57 and 58), 24 December 2026: Total Warfare stays the standard; the milder Core rule is offered as a house rule.
   - Narc (line 12), the pilot's seatbelt roll (line 48), water (lines 52 and 61) and charges at an immobile target (line 75), 24 December 2026: "A for all", so Total Warfare stays the standard and each Core rule is offered as a house rule. The same answer was given for lines where MekStation already follows Total Warfare only.
+  - ATM damage groups (line 15), 24 December 2026: change to Total Warfare's groups of 5 points; the Core groups of 6 used until then are offered as a house rule.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
