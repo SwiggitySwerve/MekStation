@@ -529,6 +529,7 @@ const infantryInitSchema = z
     squadSize: finiteNumber,
     armorPerTrooper: finiteNumber,
     // IInfantry
+    beastMount: z.string().optional(),
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
     hasPheromoneEffuser: z.boolean().optional(),
@@ -617,6 +618,7 @@ const battleArmorInitSchema = z
       .strict()
       .optional(),
     jumpsOnBooster: z.literal(true).optional(),
+    fireResistant: z.literal(true).optional(),
     motion: z.enum(['vtol', 'umu']).optional(),
   })
   .strict();
@@ -729,6 +731,7 @@ export const gameUnitSchema = z
     hasTSM: z.boolean().optional(),
     hasIndustrialTSM: z.boolean().optional(),
     hasIndustrialStructure: z.boolean().optional(),
+    nonFusionEngine: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
     hasDroneOS: z.boolean().optional(),

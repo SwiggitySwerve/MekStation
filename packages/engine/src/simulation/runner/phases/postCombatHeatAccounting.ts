@@ -11,6 +11,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { isRepresentedAerospaceAirborne } from '@/utils/gameplay/combatAirborne';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
@@ -133,6 +134,8 @@ export function computeHeatAccounting(options: {
   readonly declaredMovementHeat?: number;
   /** Heat of this turn's tries to stand up. */
   readonly standUpHeat?: number;
+  /** Heat of the fires this turn's moves went through. */
+  readonly fireCrossingHeat?: number;
   /** Weapons declared in Pulse mode this turn. */
   readonly pulsedWeaponIds?: ReadonlySet<string>;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
@@ -173,15 +176,16 @@ export function computeHeatAccounting(options: {
     unit.heatSinkType,
     componentDamage.heatSinksDestroyed,
   );
-  const terrainHeatEffect = grid
-    ? getGridTerrainHeatEffect(
-        grid,
-        unit.position,
-        baseDissipation,
-        unit.prone,
-        legHeatSinkCapacity(unit, options.manifest),
-      )
-    : 0;
+  const terrainHeatEffect =
+    grid && !isRepresentedAerospaceAirborne(unit)
+      ? getGridTerrainHeatEffect(
+          grid,
+          unit.position,
+          baseDissipation,
+          unit.prone,
+          legHeatSinkCapacity(unit, options.manifest),
+        )
+      : 0;
   const environmentHeat = Math.max(0, terrainHeatEffect);
   const waterBonus = Math.max(0, -terrainHeatEffect);
   const environmentalModifier =
@@ -191,7 +195,11 @@ export function computeHeatAccounting(options: {
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],
   );
-  const externalHeat = externalHeatTaken(unit, environmentHeat);
+  const externalHeat = externalHeatTaken(
+    unit,
+    environmentHeat,
+    options.fireCrossingHeat,
+  );
   const externalHeatThisTurn =
     Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 

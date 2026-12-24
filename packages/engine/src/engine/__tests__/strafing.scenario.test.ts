@@ -7,22 +7,17 @@
 import type {
   IAttackDeclaredPayload,
   IHeatPayload,
-  IGameSession,
   IHexCoordinate,
 } from '@/types/gameplay';
 
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
-import { GameEngine } from '../GameEngine';
 import { planStrafe } from '../InteractiveSession.strafing';
-import { adapted, pilot } from './catalogBattle';
+import { fighter, overflown } from './strafing.test-helpers';
 
-const MECH = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-const fighter = adapted('aerospace/Stuka STU-K5', GameSide.Player, 'fighter');
 const laserIds = (aft: boolean) =>
   fighter.weapons
     .filter(
@@ -32,65 +27,6 @@ const laserIds = (aft: boolean) =>
     .map(({ id }) => id);
 const lasers = laserIds(false);
 const missile = fighter.weapons.find(({ name }) => /lrm|srm/i.test(name));
-
-/** Stand the units where the test wants them; deployment picks its own hexes. */
-function place(
-  session: InteractiveSession,
-  places: Readonly<Record<string, IHexCoordinate>>,
-): void {
-  const held = session as unknown as { session: IGameSession };
-  const { currentState, events } = held.session;
-  const placed = {
-    ...currentState,
-    units: Object.fromEntries(
-      Object.entries(currentState.units).map(([id, unit]) => [
-        id,
-        { ...unit, position: places[id] ?? unit.position },
-      ]),
-    ),
-  };
-  stampFoldRevision(placed, events);
-  held.session = { ...held.session, currentState: placed };
-}
-
-/** The weapon phase after the fighter flew north at `altitude`. */
-function overflown(
-  altitude: number,
-  places: Readonly<Record<'foe' | 'friend' | 'far', IHexCoordinate>> = {
-    foe: { q: 0, r: 0 },
-    friend: { q: 0, r: -2 },
-    far: { q: 0, r: -7 },
-  },
-): InteractiveSession {
-  const session = new GameEngine({
-    seed: 5,
-    mapRadius: 8,
-    turnLimit: 8,
-  }).createInteractiveSession(
-    [fighter, adapted(MECH, GameSide.Player, 'friend')],
-    [
-      adapted(MECH, GameSide.Opponent, 'foe'),
-      adapted(MECH, GameSide.Opponent, 'far'),
-    ],
-    [
-      pilot('fighter', GameSide.Player),
-      pilot('friend', GameSide.Player),
-      pilot('foe', GameSide.Opponent),
-      pilot('far', GameSide.Opponent),
-    ],
-  );
-  const reach = (phase: GamePhase) => {
-    for (let step = 0; session.getState().phase !== phase; step++) {
-      if (step > 10) throw new Error(`Never reached ${phase}`);
-      session.advancePhase();
-    }
-  };
-  reach(GamePhase.Movement);
-  place(session, { fighter: { q: 0, r: 8 }, ...places });
-  session.fly('fighter', { velocity: 1, altitude, turns: [] });
-  reach(GamePhase.WeaponAttack);
-  return session;
-}
 
 const run = (from: number, to: number): IHexCoordinate[] =>
   Array.from({ length: from - to + 1 }, (_, i) => ({ q: 0, r: from - i }));

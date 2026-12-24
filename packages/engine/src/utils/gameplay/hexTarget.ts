@@ -3,6 +3,7 @@
  * to the terrain. Rules and limits: hexTarget.RULES.md. MegaMek 48fcb2f64a1b.
  */
 import type {
+  HexTargetKind,
   IHex,
   IHexCoordinate,
   IHexGrid,
@@ -19,6 +20,7 @@ import {
 } from '@/types/gameplay';
 import { type RangedRules } from '@/types/gameplay/HouseRules';
 import { computeBuildingDamageTerrainChange } from '@/utils/gameplay/damageableCover';
+import { firesCanStart, isBurning } from '@/utils/gameplay/hexFire';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isFuelTankFeature } from '@/utils/gameplay/lineOfSight.terrain';
 import {
@@ -28,9 +30,6 @@ import {
 
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
-
-/** MegaMek's TYPE_HEX_CLEAR and TYPE_BUILDING targets (Targetable.java:48-50). */
-export type HexTargetKind = 'woods' | 'building';
 
 /** Terrain factor of untouched woods (Terrains.java:591-598). */
 const LIGHT_WOODS_FACTOR = 50;
@@ -52,15 +51,27 @@ function isTargetableBuilding(feature: ITerrainFeature): boolean {
   );
 }
 
-/** What of this hex a weapon can be aimed at; empty for open ground. */
+/**
+ * What of this hex a weapon can be aimed at; empty for open ground. Only woods
+ * and buildings are lit on purpose, and only with Starting Fires
+ * (ComputeToHitIsImpossible.java:1547-1560, Targetable.java:48-50).
+ */
 export function hexTargetKinds(
   hex: IHex | undefined,
+  optionalRules: readonly string[] | undefined,
 ): readonly HexTargetKind[] {
   if (!hex) return [];
   const features = terrainFeaturesFromString(hex.terrain);
+  const building = features.some(isTargetableBuilding);
+  const woods = features.some(isWoods);
   return [
-    ...(features.some(isTargetableBuilding) ? (['building'] as const) : []),
-    ...(features.some(isWoods) ? (['woods'] as const) : []),
+    ...(building ? (['building'] as const) : []),
+    ...(woods ? (['woods'] as const) : []),
+    ...((building || woods) &&
+    firesCanStart(optionalRules) &&
+    !isBurning(features)
+      ? (['ignite'] as const)
+      : []),
   ];
 }
 
@@ -107,7 +118,7 @@ export function damagedWoodsTerrain(
 export function computeHexTargetTerrainChange(options: {
   readonly grid: IHexGrid;
   readonly hex: IHexCoordinate;
-  readonly kind: HexTargetKind;
+  readonly kind: Exclude<HexTargetKind, 'ignite'>;
   readonly damage: number;
   readonly attackerId: string;
 }): ITerrainChangedPayload | undefined {
@@ -135,12 +146,31 @@ export function computeHexTargetTerrainChange(options: {
   };
 }
 
-/** Every projectile lands: clearing woods, or a building next door (WeaponHandler.java:1933-1939). */
+/**
+ * Every projectile lands: clearing woods, or a building next door, to damage or
+ * to light it (WeaponHandler.java:1933-1939).
+ */
 export function hexTargetAllShotsHit(
   kind: HexTargetKind,
   distance: number,
+  hex: IHex | undefined,
 ): boolean {
-  return kind === 'woods' || distance <= 1;
+  return kind === 'woods' || isAdjacentBuilding(kind, distance, hex);
+}
+
+function isAdjacentBuilding(
+  kind: HexTargetKind,
+  distance: number,
+  hex: IHex | undefined,
+): boolean {
+  return (
+    distance <= 1 &&
+    (kind === 'building' ||
+      (kind === 'ignite' &&
+        terrainFeaturesFromString(hex?.terrain ?? '').some(
+          isTargetableBuilding,
+        )))
+  );
 }
 
 /**
@@ -151,6 +181,7 @@ export function hexTargetAllShotsHit(
  */
 export function hexTargetToHit(input: {
   readonly kind: HexTargetKind;
+  readonly hex: IHex | undefined;
   readonly attacker: IAttackerState;
   readonly rules?: RangedRules;
   readonly range: number;
@@ -162,7 +193,7 @@ export function hexTargetToHit(input: {
   readonly toHitNumber: number;
   readonly modifiers: readonly IToHitModifier[];
 } {
-  if (input.kind === 'building' && input.range === 1) {
+  if (isAdjacentBuilding(input.kind, input.range, input.hex)) {
     return {
       toHitNumber: 2,
       modifiers: [

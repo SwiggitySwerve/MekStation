@@ -65,24 +65,6 @@ function runStart(
   return start < 0 ? undefined : start;
 }
 
-/** The longest run that begins at `from`, or none when it was not overflown. */
-export function longestRun(
-  unit: Flown,
-  from: IHexCoordinate,
-): readonly IHexCoordinate[] {
-  const flight = flightOf(unit);
-  const start =
-    flight?.path.findIndex((hex, index) => index > 0 && hexEquals(hex, from)) ??
-    -1;
-  if (!flight || start < 0) return [];
-  for (let length = STRAFE_HEXES; length > 1; length--) {
-    const hexes = flight.path.slice(start, start + length);
-    if (hexes.length === length && runStart(flight, hexes) !== undefined)
-      return hexes;
-  }
-  return [from];
-}
-
 /**
  * Why no run over `hexes` can be flown. Next to the ground the aircraft must
  * come from another hex (ComputeToHitIsImpossible.java:977-985).
@@ -106,6 +88,20 @@ export function strafeBlockedReason(
   return state.altitude === 1 && start === 0
     ? 'At altitude 1 it cannot strafe the hex it started from'
     : undefined;
+}
+
+/** Every run the aircraft may fly now, shorter ones first for each hex. */
+export function runsOf(unit: Flown): readonly (readonly IHexCoordinate[])[] {
+  const path = flightOf(unit)?.path ?? [];
+  return path.flatMap((_, start) =>
+    Array.from({ length: STRAFE_HEXES }, (_length, index) =>
+      path.slice(start, start + index + 1),
+    ).filter(
+      (hexes, index) =>
+        hexes.length === index + 1 &&
+        strafeBlockedReason(unit, hexes) === undefined,
+    ),
+  );
 }
 
 /** The hex from which the run reaches `hex`. */

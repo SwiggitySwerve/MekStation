@@ -54,9 +54,13 @@ export interface IStrafeOrder {
   readonly weaponIds: readonly string[];
 }
 
-interface IStrafeInput extends IStrafeOrder {
+interface IStrafeView {
   readonly session: IGameSession;
   readonly grid: IHexGrid;
+  readonly attackerId: string;
+}
+
+interface IStrafeInput extends IStrafeOrder, IStrafeView {
   readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>;
 }
 
@@ -64,19 +68,20 @@ type StrafeResult =
   | {
       readonly ok: true;
       readonly session: IGameSession;
-      /** One declaration for each unit in the hexes. */
+      /** One declaration for each unit its side sees in the hexes. */
       readonly shots: readonly IAttackDeclaredPayload[];
     }
   | { readonly ok: false; readonly reason: string };
 
 /** Whom a run over `hexes` fires at (FiringDisplay.java:1488-1500). */
 function unitsInRun(
-  { session, grid, attackerId }: IStrafeInput,
+  { session, grid, attackerId }: IStrafeView,
   hex: IHexCoordinate,
 ): readonly IUnitGameState[] {
-  const sheltered = hexTargetKinds(grid.hexes.get(coordToKey(hex))).includes(
-    'building',
-  );
+  const sheltered = hexTargetKinds(
+    grid.hexes.get(coordToKey(hex)),
+    session.config.optionalRules,
+  ).includes('building');
   return Object.values(session.currentState.units).filter(
     (unit) =>
       unit.id !== attackerId &&
@@ -87,6 +92,20 @@ function unitsInRun(
       !isAirborneGameUnit(unit) &&
       swarmHostId(unit) === undefined &&
       !(sheltered && isSmallUnit(unit)),
+  );
+}
+
+/** The units a run over the hex fires at, as far as the pilot sees them. */
+export function unitsSeenInRun(
+  view: IStrafeView,
+  hex: IHexCoordinate,
+): readonly IUnitGameState[] {
+  const { session, grid, attackerId } = view;
+  const attacker = session.currentState.units[attackerId];
+  if (!attacker) return [];
+  const viewer = buildViewerVisibility(session, grid, attacker.side);
+  return unitsInRun(view, hex).filter(
+    ({ id }) => !isUnitHiddenFromViewer(viewer, id),
   );
 }
 
@@ -159,7 +178,7 @@ export function planStrafe(input: IStrafeInput): StrafeResult {
         ({ type }) => type === GameEventType.AttackDeclared,
       )?.payload as IAttackDeclaredPayload | undefined;
       if (shot && shot.weapons.length === weaponIds.length) {
-        shots.push(shot);
+        if (seen) shots.push(shot);
         declared = next;
       } else if (seen) {
         const invalid = appended.find(
@@ -170,8 +189,7 @@ export function planStrafe(input: IStrafeInput): StrafeResult {
     }
   }
   if (refusal) return refused(refusal);
-  if (!shots.some((shot) => !isUnitHiddenFromViewer(viewer, shot.targetId)))
-    return refused('No unit is seen in these hexes');
+  if (shots.length === 0) return refused('No unit is seen in these hexes');
   return { ok: true, session: declared, shots };
 }
 

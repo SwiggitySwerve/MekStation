@@ -517,6 +517,7 @@ export function applyUnitDelta(
     lastCombatOutcomeId: matchId,
     lastUpdated: nowIso,
     ...(wreckRecovered && !lostOnField && { wreckRecovered }),
+    ...(lostOnField && { leftOnField: true }),
   };
   // A unit that already could not fight and is not a recovered wreck stays so.
   return knockedOut &&
