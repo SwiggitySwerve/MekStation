@@ -168,7 +168,7 @@ function sawInvalidIntentRefusal(tap: ISocketTap, intentId: string): boolean {
   return tap.frames.some(
     (frame) =>
       frame.code === 'INVALID_INTENT' &&
-      frame.reason === 'Intent could not be applied.' &&
+      frame.reason === 'That order is not possible now.' &&
       frame.intentId === intentId,
   );
 }

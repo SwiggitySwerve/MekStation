@@ -33,7 +33,7 @@ import {
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
-import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
@@ -297,6 +297,10 @@ export type IPassIntent = z.infer<typeof PassIntentSchema>;
 export const AdvancePhaseIntentSchema = z.object({
   kind: z.literal('AdvancePhase'),
   firstMover: z.enum(GameSide).optional(),
+  /** The phase the player asked to end; the host ends no other one. */
+  from: z
+    .object({ turn: z.number().int(), phase: z.enum(GamePhase) })
+    .optional(),
 });
 export type IAdvancePhaseIntent = z.infer<typeof AdvancePhaseIntentSchema>;
 

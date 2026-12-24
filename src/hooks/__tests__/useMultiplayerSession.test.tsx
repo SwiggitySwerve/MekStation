@@ -745,6 +745,25 @@ describe('useMultiplayerSession game surface', () => {
       ),
     );
     expect(result.current.mirrorSession?.currentState.phase).toBe(prefixPhase);
+
+    // A phase press names the phase the player sees.
+    act(() => {
+      result.current.sendGameIntent({
+        type: 'endPhase',
+        payload: {},
+        authorPeerId: 'player',
+      });
+    });
+    const press = sockets[0].sent
+      .map((raw) => JSON.parse(raw) as { kind: string; intent?: unknown })
+      .find((frame) => frame.kind === 'Intent');
+    expect(press?.intent).toEqual({
+      kind: 'AdvancePhase',
+      from: {
+        turn: result.current.mirrorSession?.currentState.turn,
+        phase: prefixPhase,
+      },
+    });
     unmount();
   });
 

@@ -175,7 +175,7 @@ describe('completed-match intent guard', () => {
       expect.objectContaining({
         kind: 'Error',
         code: 'INVALID_INTENT',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
       }),
     ]);
   });

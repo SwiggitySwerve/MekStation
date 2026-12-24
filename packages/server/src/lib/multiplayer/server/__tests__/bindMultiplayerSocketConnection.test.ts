@@ -341,7 +341,7 @@ describe('bindMultiplayerSocketConnection', () => {
       expect.objectContaining({
         kind: 'Error',
         code: 'INVALID_INTENT',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
         intentId: 'roll-1',
       }),
     );

@@ -166,9 +166,7 @@ describe('IntentErrorToast', () => {
       />,
     );
     const toast = screen.getByRole('alert');
-    expect(toast).toHaveTextContent(
-      'Action rejected (INVALID_INTENT): wrong phase',
-    );
+    expect(toast).toHaveTextContent(/^wrong phase$/);
     const dismiss = within(toast).getByRole('button', {
       name: 'Dismiss rejected action',
     });

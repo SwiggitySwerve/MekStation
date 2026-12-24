@@ -45,6 +45,7 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type {
+  IAdvancePhaseIntent,
   IIntentPayload,
   ILobbyUpdated,
   MatchPauseReason,
@@ -316,11 +317,22 @@ export function useMultiplayerSession(
     if (mirrorBlocked) clientRef.current?.close();
   }, [mirrorBlocked]);
 
+  const shownPhase = useRef<IAdvancePhaseIntent['from']>(undefined);
+  shownPhase.current = mirrorSession
+    ? {
+        turn: mirrorSession.currentState.turn,
+        phase: mirrorSession.currentState.phase,
+      }
+    : undefined;
   const sendGameIntent = useCallback((intent: IGameIntent): boolean => {
     if (!clientRef.current) return false;
     const payload = toServerIntent(intent);
     if (!payload) return false;
-    clientRef.current.send(payload);
+    clientRef.current.send(
+      payload.kind === 'AdvancePhase'
+        ? { ...payload, from: shownPhase.current }
+        : payload,
+    );
     return true;
   }, []);
 

@@ -13,7 +13,7 @@ import { logger } from '@/utils/logger';
 export const INTENT_REFUSAL_REASONS = {
   BAD_ENVELOPE: 'Invalid message.',
   PROTOCOL_VIOLATION: 'Invalid protocol message.',
-  INVALID_INTENT: 'Intent could not be applied.',
+  INVALID_INTENT: 'That order is not possible now.',
   UNKNOWN_INTENT: 'Unsupported intent.',
   UNKNOWN_MATCH: 'Match is closed.',
   AUTH_REJECTED: 'Intent is not authorized.',

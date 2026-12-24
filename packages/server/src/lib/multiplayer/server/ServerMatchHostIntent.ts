@@ -10,7 +10,10 @@ import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchR
 import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type {
   IEventMessage,
@@ -53,6 +56,7 @@ import {
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   intentHasForbiddenDiceField,
+  nowIso,
   RETRY_PENDING_ADMISSION,
 } from '@/types/multiplayer/Protocol';
 import {
@@ -179,6 +183,24 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
  * inside the decision so both paths restore dice and refuse a no-op. */
 function requireIntentProgress(events: readonly IGameEvent[]): void {
   if (events.length === 0) throw new Error('command-produced-no-events');
+}
+
+/**
+ * Whether a phase press asks for something that has happened: the battle has
+ * left the phase the player saw, or initiative is rolled and only the
+ * winner's choice of who moves first is open.
+ */
+function phaseAlreadyEnded(
+  session: IGameSession,
+  intent: IIntent['intent'],
+): boolean {
+  if (intent.kind !== 'AdvancePhase') return false;
+  const { turn, phase } = session.currentState;
+  const { from } = intent;
+  if (from && (from.turn !== turn || from.phase !== phase)) return true;
+  return (
+    intent.firstMover === undefined && pendingInitiativeWinner(session) !== null
+  );
 }
 
 /**
@@ -317,6 +339,20 @@ export async function handleIntent(
       admission.receipt,
     );
     return result.messages;
+  }
+
+  // Two players may end the same phase at once. The second press has what it
+  // asked for: it is answered, and it does not end the next phase too.
+  if (phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)) {
+    if (envelope.intentId == null) return [];
+    const ack: IServerMessage = {
+      kind: 'IntentAck',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      intentId: envelope.intentId,
+    };
+    ctx.sendRefusal(ack);
+    return [ack];
   }
 
   // Only a new decision depends on whose unit or initiative choice it is

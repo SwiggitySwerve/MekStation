@@ -321,7 +321,7 @@ describe('ServerMatchHost live branch admission', () => {
       ),
     );
     expect(errorOf(frames, 'INVALID_INTENT')).toMatchObject({
-      reason: 'Intent could not be applied.',
+      reason: 'That order is not possible now.',
     });
     expect((await store.getEvents(matchId)).length).toBe(matchBefore);
     expect(journalCount()).toBe(journalBefore);
