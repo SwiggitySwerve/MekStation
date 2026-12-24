@@ -174,6 +174,34 @@ describe('launchCampaignEncounter', () => {
     expect(calls.launched).toHaveLength(0);
   });
 
+  it.each([EncounterStatus.Launched, EncounterStatus.Completed])(
+    'leaves a %s encounter that a hosted create returned as it is',
+    async (status) => {
+      const { service, calls } = makeFakeService();
+      const update = jest.fn(service.updateEncounter);
+      const result = await launchCampaignEncounter(makeCampaignEncounter(), {
+        ...service,
+        createMayReturnLaunched: true,
+        updateEncounter: update,
+        getEncounter: (id) => ({
+          ...makeCampaignEncounter(),
+          id,
+          status,
+          gameSessionId: 'shared-match',
+        }),
+      });
+
+      expect(result).toEqual({
+        success: true,
+        encounterId: 'encounter-repo-1',
+        gameSessionId: 'shared-match',
+      });
+      expect(calls.created).toHaveLength(1);
+      expect(update).not.toHaveBeenCalled();
+      expect(calls.launched).toEqual([]);
+    },
+  );
+
   it('launching a generated encounter produces a campaign-linked session', async () => {
     const { service, calls } = makeFakeService();
     const result = await launchCampaignEncounter(

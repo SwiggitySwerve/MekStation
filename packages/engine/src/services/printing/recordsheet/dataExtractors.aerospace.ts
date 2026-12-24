@@ -20,6 +20,7 @@ import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculati
 
 import type { IBaseRecordSheetUnitConfig } from './types';
 
+import { withAttackValues } from './aerospaceSheetValues';
 import { extractHeader } from './dataExtractors';
 import {
   type ISimpleEquipmentInput,
@@ -98,7 +99,10 @@ export function extractAerospaceData(
     armorType: unit.armorType ?? 'Aerospace Standard',
     barRating: unit.barRating,
     armorArcs,
-    equipment: mapSimpleRecordSheetEquipment(unit.equipment),
+    equipment: withAttackValues(
+      mapSimpleRecordSheetEquipment(unit.equipment),
+      unit.equipment,
+    ),
     bombBaySlots: unit.bombBaySlots ?? 0,
     pilot: unit.pilot,
     specialAbilities,

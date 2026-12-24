@@ -1,6 +1,6 @@
 /**
- * Which quirks the customizer offers a BattleMech and its weapons, a combat
- * vehicle and an aircraft: those that do something and that MegaMek 48fcb2f64
+ * Which quirks the customizer offers a BattleMech, a combat vehicle, an
+ * aircraft and a battle armor squad, and the first three's weapons: those that do something and that MegaMek 48fcb2f64
  * allows (Quirks.java:220-356, WeaponQuirks.java:123-228). A unit file keeps
  * whatever quirks it came with.
  */
@@ -11,6 +11,7 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { MechLocation } from '@/types/construction';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { EquipmentCategory } from '@/types/equipment';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { hasNativeWeaponBVFlag } from '@/utils/construction/equipmentBV/nativeWeaponFlags';
 import { requiresExternalAmmunition } from '@/utils/equipment/ammunitionCompatibility';
@@ -20,14 +21,12 @@ import {
   WEAPON_QUIRK_IDS,
   type IQuirkCatalogEntry,
 } from '@/utils/gameplay/quirkModifiers';
+import { isTAG } from '@/utils/gameplay/specialWeaponMechanics/defensiveSystems';
 
 type QuirkCarrier = Pick<
   UnitState,
   'configuration' | 'tonnage' | 'isOmni' | 'equipment' | 'armActuators'
 >;
-
-/** These need a year or a location, which the customizer cannot give them. */
-const NEEDS_DETAIL = ['obsolete', 'directional_torso_mount_360'];
 
 const AIRCRAFT_ONLY = ['atmo_flyer', 'atmo_instability'];
 
@@ -56,6 +55,7 @@ const VEHICLE_QUIRKS = [
   'battle_computer',
   'difficult_maintain',
   'easy_maintain',
+  'obsolete',
   'poor_performance',
 ];
 
@@ -71,7 +71,24 @@ const AIRCRAFT_QUIRKS = [
   'difficult_maintain',
   'easy_maintain',
   'no_eject',
+  'obsolete',
   'poor_performance',
+  'rugged_1',
+  'rugged_2',
+];
+
+/**
+ * The same for battle armor (Quirks.java:311-321). Its reputation, piloting,
+ * sealing, workmanship and prototype quirks are left to the file.
+ */
+const BATTLE_ARMOR_QUIRKS = [
+  'poor_targeting_short',
+  'poor_targeting_medium',
+  'poor_targeting_long',
+  'sensor_ghosts',
+  'difficult_maintain',
+  'easy_maintain',
+  'obsolete',
   'rugged_1',
   'rugged_2',
 ];
@@ -113,6 +130,9 @@ function allowedOnUnit(id: string, unit: QuirkCarrier): boolean {
       return takesFist(unit, MechLocation.RIGHT_ARM, false);
     case 'oversized':
       return unit.tonnage >= 60;
+    // Only a four-legged 'Mech turns a mount all round (Quirks.java:266-267).
+    case 'directional_torso_mount_360':
+      return isQuad(unit);
     case 'overhead_arms':
       return (
         !isQuad(unit) &&
@@ -129,8 +149,22 @@ function allowedOnUnit(id: string, unit: QuirkCarrier): boolean {
   }
 }
 
+const WEAPON_CATEGORIES: readonly EquipmentCategory[] = [
+  EquipmentCategory.ENERGY_WEAPON,
+  EquipmentCategory.BALLISTIC_WEAPON,
+  EquipmentCategory.MISSILE_WEAPON,
+  EquipmentCategory.ARTILLERY,
+  EquipmentCategory.PHYSICAL_WEAPON,
+];
+
+type Weapon = Pick<IMountedEquipmentInstance, 'equipmentId' | 'category'>;
+
+/** A TAG is a weapon that the catalog files under electronics. */
+export const takesWeaponQuirks = ({ category, equipmentId }: Weapon): boolean =>
+  WEAPON_CATEGORIES.includes(category) || isTAG(equipmentId);
+
 /** Fed from a bin or, like a rocket launcher, holding its own missiles. */
-function usesAmmunition(weapon: IMountedEquipmentInstance): boolean {
+function usesAmmunition(weapon: Weapon): boolean {
   if (weapon.category === EquipmentCategory.MISSILE_WEAPON) return true;
   const catalog = getEquipmentLookupService();
   const item = catalog.getById(weapon.equipmentId);
@@ -167,7 +201,6 @@ function offered(
     .filter(
       (entry) =>
         entry.pipelines.length > 0 &&
-        !NEEDS_DETAIL.includes(entry.id) &&
         !held.has(entry.id) &&
         !EXCLUDES[entry.id]?.some((other) => held.has(other)) &&
         allowed(entry),
@@ -217,5 +250,61 @@ export function offeredAerospaceQuirks(
       AIRCRAFT_QUIRKS.includes(id) &&
       // A conventional fighter keeps no heat for the computer to sink.
       (id !== 'combat_computer' || unitType !== UnitType.CONVENTIONAL_FIGHTER),
+  );
+}
+
+/** The quirks the player may add to a battle armor squad, by name. */
+export function offeredBattleArmorQuirks(
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  return offered(present, ({ id }) => BATTLE_ARMOR_QUIRKS.includes(id));
+}
+
+/** Weapon quirks that change a to-hit roll of any family's weapon. */
+const AIMING_WEAPON_QUIRKS: readonly string[] = [
+  WEAPON_QUIRK_IDS.ACCURATE,
+  WEAPON_QUIRK_IDS.INACCURATE,
+  WEAPON_QUIRK_IDS.MISREPAIRED,
+  WEAPON_QUIRK_IDS.MISREPLACED,
+];
+
+const COOLING_WEAPON_QUIRKS: readonly string[] = [
+  WEAPON_QUIRK_IDS.IMPROVED_COOLING,
+  WEAPON_QUIRK_IDS.POOR_COOLING,
+  WEAPON_QUIRK_IDS.NO_COOLING,
+];
+
+/**
+ * The quirks the player may add to a weapon of a vehicle or aircraft: those
+ * MegaMek allows (WeaponQuirks.java:123-228) that a battle here applies. A
+ * vehicle keeps no weapon heat (:171-174) and a VTOL or WiGE makes no ground
+ * run for Stable Weapon. An aircraft takes neither Stable Weapon (:213-217)
+ * nor a jam roll here; only one that keeps heat cools a weapon.
+ */
+export function offeredCarriedWeaponQuirks(
+  unit: { readonly unitType: UnitType; readonly motionType?: string },
+  weapon: Weapon & { readonly heat: number },
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  const aircraft =
+    unit.unitType === UnitType.AEROSPACE ||
+    unit.unitType === UnitType.CONVENTIONAL_FIGHTER ||
+    unit.unitType === UnitType.SMALL_CRAFT;
+  const cools =
+    aircraft &&
+    unit.unitType !== UnitType.CONVENTIONAL_FIGHTER &&
+    weapon.heat > 0;
+  const runs =
+    !aircraft &&
+    unit.motionType !== GroundMotionType.VTOL &&
+    unit.motionType !== GroundMotionType.WIGE;
+  const jams = !aircraft && usesAmmunition(weapon);
+  return offered(
+    present,
+    ({ id }) =>
+      AIMING_WEAPON_QUIRKS.includes(id) ||
+      (cools && COOLING_WEAPON_QUIRKS.includes(id)) ||
+      (runs && id === WEAPON_QUIRK_IDS.STABLE_WEAPON) ||
+      (jams && id === WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS),
   );
 }

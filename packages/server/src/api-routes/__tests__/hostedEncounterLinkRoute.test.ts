@@ -21,6 +21,7 @@ import {
   post,
 } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import handler from '@/pages/api/encounters/[id]/hosted-link';
+import encountersHandler from '@/pages/api/encounters/index';
 import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getEncounterRepository,
@@ -335,5 +336,95 @@ describe('POST /api/encounters/:id/hosted-link', () => {
       status: 409,
       body: { code: 'HOSTED_LINK_MATCH_NOT_ACTIVE' },
     });
+  });
+});
+
+describe('the hosted link announces the launch', () => {
+  const announced = async () =>
+    (await fixture.entry.host.getEventLog().getCampaignEvents(0)).filter(
+      (event) => event.type === 'CampaignMissionLaunched',
+    );
+
+  /** A match whose create stored it but could not tell the guests. */
+  async function unannouncedMission(failures: readonly Error[]) {
+    const announce = jest.spyOn(fixture.entry.host, 'announceMissionLaunched');
+    for (const failure of [new Error('lost'), ...failures])
+      announce.mockRejectedValueOnce(failure);
+    expect((await post(fixture.request, fixture.host)).status).toBe(500);
+    const match = (await fixture.store.listMatches()).find(
+      (row) => row.coopMission,
+    );
+    assert.ok(match);
+    expect(await announced()).toEqual([]);
+    return match.matchId;
+  }
+
+  it('tells the guests once, however often the link is sent', async () => {
+    const matchId = await unannouncedMission([]);
+    const encounterId = readyEncounter();
+
+    expect((await link(encounterId, bodyFor(matchId))).status).toBe(200);
+    expect((await link(encounterId, bodyFor(matchId))).status).toBe(200);
+
+    expect(await announced()).toHaveLength(1);
+  });
+
+  it('answers a failed announcement as the mission create does', async () => {
+    const refusal = Object.assign(new Error('COOP_MISSION_STALE_HEAD'), {
+      name: 'CampaignMissionLaunchRefusal',
+    });
+    const matchId = await unannouncedMission([refusal, new Error('disk')]);
+    const encounterId = readyEncounter();
+
+    expect(await link(encounterId, bodyFor(matchId))).toMatchObject({
+      status: 409,
+      body: { code: 'COOP_MISSION_STALE_HEAD' },
+    });
+    expect((await link(encounterId, bodyFor(matchId))).status).toBe(500);
+    expect((await link(encounterId, bodyFor(matchId))).status).toBe(200);
+    expect(await announced()).toHaveLength(1);
+  });
+});
+
+describe('POST /api/encounters for a hosted match', () => {
+  async function create(hostedMatchId: string) {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+    });
+    req.body = { name: 'Hosted mission', hostedMatchId };
+    await encountersHandler(req, res);
+    return {
+      status: res.statusCode,
+      body: res._getJSONData() as { id?: string },
+    };
+  }
+  const rows = () => getEncounterRepository().getAllEncounters();
+
+  it('keeps one encounter for a match, also for concurrent creates', async () => {
+    const matchId = coopMissionMatchId('campaign', 'session', 'mission');
+
+    const both = await Promise.all([create(matchId), create(matchId)]);
+
+    expect(both.map(({ status }) => status)).toEqual([201, 201]);
+    expect(both.map(({ body }) => body.id)).toEqual([
+      `encounter-${matchId}`,
+      `encounter-${matchId}`,
+    ]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('returns the encounter already linked to the match', async () => {
+    const matchId = await acceptedMission();
+    const encounterId = readyEncounter();
+    expect((await link(encounterId, bodyFor(matchId))).status).toBe(200);
+
+    expect((await create(matchId)).body.id).toBe(encounterId);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('refuses a match id that is not a co-op mission id', async () => {
+    expect((await create('mission-1')).status).toBe(400);
+    expect((await create('')).status).toBe(400);
+    expect(rows()).toEqual([]);
   });
 });

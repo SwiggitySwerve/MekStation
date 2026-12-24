@@ -47,6 +47,7 @@ import {
   protoJumpLimit,
   protoTonnageChangeError,
 } from '@/utils/construction/protomech';
+import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuirks';
 
 export type { ProtoMechStore } from '@/unit-editor/protoMechState';
 
@@ -122,6 +123,7 @@ export function createProtoMechStore(
           // =================================================================
 
           ...createUnitIdentityActions<ProtoMechStore>(set),
+          ...createSmallUnitQuirkActions<ProtoMechStore>(set),
 
           // =================================================================
           // Classification Actions

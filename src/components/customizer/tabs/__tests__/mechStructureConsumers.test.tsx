@@ -22,6 +22,7 @@ import { calculateStructureWeight } from '@/utils/construction/structureCalculat
 
 // Spy on the real owning rule; consumers must retain its native result.
 jest.mock('@/utils/construction/structureCalculations', () => ({
+  ...jest.requireActual<object>('@/utils/construction/structureCalculations'),
   calculateStructureWeight: jest.fn(
     jest.requireActual<
       typeof import('@/utils/construction/structureCalculations')

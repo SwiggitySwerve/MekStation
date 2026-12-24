@@ -41,6 +41,7 @@ import { buildVisibilityState } from '@/utils/gameplay/visibility';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import { throwForPostCommitSendFault } from './DurableMatchStore';
+import { closeUnprojectableSocket } from './ServerMatchHostReplay';
 
 export function stampRollsOnNewEvents(
   capture: RollCapture,
@@ -307,6 +308,16 @@ async function publishEvent(
       frame,
       audienceContext,
     );
+    if (guarded.kind === 'failure') {
+      // Skipped, the viewer would never know: no number is used up. Closed,
+      // they come back and replay from the last event they have.
+      closeUnprojectableSocket(
+        { matchId: ctx.matchId, safeSend: ctx.broadcaster.safeSend },
+        recipient.socket,
+      );
+      ctx.lifecycle.detach(recipient.socket);
+      continue;
+    }
     if (guarded.kind !== 'send') continue;
     // Numbered HERE and nowhere earlier: every frame withheld by fog or
     // omitted by the guard has already `continue`d, so it never consumes
