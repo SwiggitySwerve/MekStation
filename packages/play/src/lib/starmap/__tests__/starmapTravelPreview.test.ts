@@ -53,9 +53,9 @@ describe('starmap travel preview', () => {
     expect(preview.fromSystem.name).toBe('Terra');
     expect(preview.destinationSystem?.name).toBe('Luthien');
     expect(preview.jumpCount).toBe(14);
-    // 2,287 recharge hours at 13 stops, in whole days, and the two-day buffer.
-    // The way with the shortest light-years at 14 jumps would take 102 days.
-    expect(preview.elapsedDays).toBe(98);
+    // 9.1 days out from Terra, 2,287 recharge hours at 13 stops and 10.4 days
+    // in to Luthien: 114.8 days, rounded up once.
+    expect(preview.elapsedDays).toBe(115);
     expect(preview.routeLegs).toHaveLength(14);
     for (const leg of preview.routeLegs) {
       expect(leg.distanceLy).toBeLessThanOrEqual(30);
@@ -122,7 +122,7 @@ describe('starmap travel preview', () => {
     expect(preview.projectedFunds.amount === 1_000_000).toBe(free);
   });
 
-  it('takes only the transit buffer for a single jump', () => {
+  it('takes the way out and the way in for a single jump', () => {
     const preview = buildStarmapTravelPreview(
       makeCampaign(),
       'dieron',
@@ -130,8 +130,19 @@ describe('starmap travel preview', () => {
     );
 
     expect(preview.jumpCount).toBe(1);
-    expect(preview.elapsedDays).toBe(2);
+    // 9.1 days from Terra to its jump point, 8.5 days in to Dieron.
+    expect(preview.elapsedDays).toBe(18);
     expect(preview.routeLegs[0].rechargeHours).toBeUndefined();
+  });
+
+  it('flies less of the way out while still coming in to the start', () => {
+    const preview = buildStarmapTravelPreview(
+      { ...makeCampaign(), arrivesOn: '3025-01-06T00:00:00.000Z' },
+      'dieron',
+      campaignDayStores,
+    );
+
+    expect(preview.elapsedDays).toBe(13);
   });
 
   it('keeps the arrival date of a saved journey', () => {

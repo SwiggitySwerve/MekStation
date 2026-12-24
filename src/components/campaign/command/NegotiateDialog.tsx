@@ -11,6 +11,7 @@ import { Button, Dialog, IconButton, Notice } from '@/components/ui';
 import {
   contractFieldsFromTerms,
   describeTerm,
+  exceptionRefusal,
   haggleRefusal,
   isTermLocked,
   moveTerm,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/campaign/contracts/contractTerms';
 import {
   agreeContractTerms,
+  askOfferException,
   companyNegotiator,
   haggleOverOffer,
 } from '@/stores/campaign/contractNegotiationActions';
@@ -52,10 +54,19 @@ const TERM: Record<
   },
 };
 
-function haggleResult({ negotiator, margin, moved }: IContractHaggle): string {
+function haggleResult({
+  kind,
+  negotiator,
+  margin,
+  moved,
+}: IContractHaggle): string {
   if (margin === 0 || moved.length === 0)
-    return `${negotiator} haggled and the offer stands.`;
+    return `${negotiator} ${kind === 'exception' ? 'asked for an exception' : 'haggled'} and the offer stands.`;
   const names = [...new Set(moved)].map((term) => TERM[term].label).join(', ');
+  if (kind === 'exception')
+    return margin > 0
+      ? `${negotiator} won an exception. Now open to bargaining: ${names}.`
+      : `${negotiator} asked for an exception and the employer made more terms non-negotiable: ${names}.`;
   return margin > 0
     ? `${negotiator} haggled and won better terms: ${names}.`
     : `${negotiator} haggled and the employer cut its offer: ${names}.`;
@@ -77,6 +88,7 @@ export function NegotiateDialog({
   const negotiator = companyNegotiator(campaignId);
   const { inHand } = stepsInHand(terms, steps);
   const noHaggle = haggleRefusal({ ...terms, agreed: steps }, negotiator);
+  const noException = exceptionRefusal({ ...terms, agreed: steps }, negotiator);
   const pay = contractFieldsFromTerms({ ...terms, agreed: steps }).paymentTerms
     .basePayment;
 
@@ -190,18 +202,33 @@ export function NegotiateDialog({
       </div>
       <Notice className="mt-2">{refusal}</Notice>
       <div className="border-border-theme mt-4 border-t pt-3">
-        <Button
-          disabled={noHaggle !== undefined}
-          aria-describedby="haggle-about"
-          onClick={() => save(haggleOverOffer(offer.id))}
-        >
-          Haggle Over the Offer
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={noHaggle !== undefined}
+            aria-describedby="haggle-about"
+            onClick={() => save(haggleOverOffer(offer.id))}
+          >
+            Haggle Over the Offer
+          </Button>
+          {!!terms.locked?.length && (
+            <Button
+              disabled={noException !== undefined}
+              aria-describedby="haggle-about"
+              onClick={() => save(askOfferException(offer.id))}
+            >
+              Ask for an Exception
+            </Button>
+          )}
+        </div>
         <p id="haggle-about" className="text-text-theme-secondary mt-2 text-sm">
           {terms.haggle
             ? haggleResult(terms.haggle)
-            : (noHaggle ??
-              `${negotiator?.pilotName} gets one try. It can improve the offer or make it worse, and it is saved at once.`)}
+            : ((terms.locked?.length ? noException : noHaggle) ??
+              `${negotiator?.pilotName} gets one try. Haggling can improve the offer or make it worse${
+                terms.locked?.length
+                  ? ', and an exception can free a non-negotiable term or lock another'
+                  : ''
+              }. The result is saved at once.`)}
         </p>
       </div>
     </Dialog>

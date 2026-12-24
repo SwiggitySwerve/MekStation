@@ -69,8 +69,9 @@ Solo operations close after one battle and keep the old rules.
   contract without `terms` keeps the salvage it was signed with.
   - Each term of an offer is non-negotiable one time in four
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
-    lowered, and haggling does not move it. MekHQ can turn this off and can
-    waive a lock with a second kind of negotiation; neither is built.
+    lowered, and haggling does not move it. The one attempt can go to an
+    exception instead: each step won frees a locked term, each step lost locks
+    another. MekHQ can turn locks off; that is not built.
   - The campaign's contract multipliers (`contractPayOptions.ts`) are taken
     once, when a market offer is made, and saved with its terms. A later change
     of the option changes no offer and no contract; MekHQ applies the current

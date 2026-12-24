@@ -50,7 +50,7 @@ Part ids do not name the unit. A part bought at one unit's price fits any repair
 
 [`isBeyondRepair`](beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.
 
-- A destroyed player unit on a field the player did not hold stays there and is lost (`ResolveScenarioTracker.java:637`), as is a unit whose pilot ejected there.
+- A destroyed player unit on a field the player did not hold stays there and is lost (`ResolveScenarioTracker.java:637`), as is a unit whose pilot ejected there. It is saved with `leftOnField` and stays on the roster as a record, but it can be neither sold nor refitted (`wreckClaimRefusal`). A record from before 24 December 2026 has no such mark and can still be sold.
 - A recovered 'Mech is lost without its center torso. A vehicle is lost without any location but a turret, the rotor or the body (`Unit.java:1073-1100`). Engine hits, a dead pilot or an ammunition explosion do not lose a unit whose frame holds.
 - A recovered wreck is saved with `wreckRecovered` and cannot deploy until no location, part or structure point is missing; armor and ammunition may stay short, as on any damaged unit. With nothing broken (only the pilot was lost) it can fight at once.
 - A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.

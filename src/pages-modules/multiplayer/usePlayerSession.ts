@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
-/** The pages that share one sign-in: Multiplayer, Choose 'Mechs, a lobby and watching. */
+/** The pages that share one sign-in: Multiplayer, Choose Units, a lobby and watching. */
 const PAGES = /^\/multiplayer(\/create|\/(spectate|lobby)\/[^/]+)?$/;
 
 let signedIn: MultiplayerTokenState | null = null;
