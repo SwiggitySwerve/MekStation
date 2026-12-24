@@ -47,6 +47,8 @@ import {
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { entryAt } from '@/utils/indexed';
 
@@ -215,6 +217,11 @@ async function launch(
           grid,
           final.config.seed,
           encounter.mapConfig.minefields,
+        ),
+        ...battleMissionOpening(
+          recordedMission(config.victoryConditions),
+          grid,
+          deployment.gameUnits,
         ),
       });
       const { session } = battle;

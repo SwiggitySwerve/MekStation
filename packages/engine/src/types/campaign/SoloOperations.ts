@@ -12,6 +12,7 @@ import {
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
@@ -45,6 +46,8 @@ export const soloOperationSchema = z.strictObject({
   turnLimit: battleTurnLimitSchema(1),
   opponentRef: soloRequestIdSchema.optional(),
   minefields: minefieldSettingSchema.optional(),
+  /** What the battle is fought over; without one, the enemy force. */
+  mission: encounterMissionSchema.optional(),
 });
 export type SoloOperation = z.infer<typeof soloOperationSchema>;
 export interface ISoloOffer {

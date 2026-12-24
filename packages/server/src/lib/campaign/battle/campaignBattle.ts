@@ -77,6 +77,8 @@ export interface ICampaignBattleInput {
   readonly encounterMeta?: IEncounterMeta;
   readonly hexTerrain?: readonly IHexTerrain[];
   readonly minefields?: IGameCreatedPayload['minefields'];
+  readonly mission?: IGameCreatedPayload['mission'];
+  readonly objectives?: IGameCreatedPayload['objectives'];
   readonly deployment: ICampaignDeployment & {
     readonly gameUnits: readonly IGameUnit[];
   };
@@ -193,6 +195,8 @@ export function createCampaignBattle(
     encounterMeta: input.encounterMeta,
     hexTerrain: input.hexTerrain,
     minefields: input.minefields,
+    mission: input.mission,
+    objectives: input.objectives,
   });
   const events = startGame(initial, GameSide.Player).events.map((event) =>
     recordedEvent(event, input.startedAt),

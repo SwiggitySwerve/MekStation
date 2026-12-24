@@ -2369,6 +2369,7 @@
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterAuthority.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/soloEncounterProtection.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/soloFieldCare.test.ts",
+  "packages/server/src/lib/campaign/battle/__tests__/soloMission.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/soloOperationCancel.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/soloOperationReads.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/soloOperations.test.ts",

@@ -3,12 +3,20 @@
  * `battleMission.ts`, which needs the whole combat code: setups and match lists
  * only read the record.
  */
+import { z } from 'zod';
+
 import type { IGameConfig } from '@/types/gameplay';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { ENCOUNTER_MISSION_KINDS } from '@/types/scenario/BattleMission';
 
 const TOKEN = 'mission:';
+
+/** A mission as a request names it. */
+export const encounterMissionSchema = z.strictObject({
+  kind: z.enum(ENCOUNTER_MISSION_KINDS),
+  attacker: z.enum(['player', 'opponent']),
+});
 
 /** How a battle opening records the condition, in `config.victoryConditions`. */
 export function missionVictoryToken({
