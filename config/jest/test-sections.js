@@ -3,7 +3,7 @@
  * Named sections of each package's tests, so one area can run without the rest:
  *
  *   npm run test:engine -- melee damage     two sections
- *   npm run test:engine                     the whole package
+ *   npm run test:engine -- --all            the whole package
  *   npm run test:sections                   every section, with files and time
  *
  * A file belongs to the first section of its package that has a pattern

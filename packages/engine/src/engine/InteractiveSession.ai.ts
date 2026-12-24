@@ -40,6 +40,7 @@ import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { giveGearOrder } from './aiGearOrders';
+import { prefersLegAttack } from './aiLegAttack';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import { declareAIPhysicalAttack } from './aiPhysicalAttack';
@@ -269,7 +270,22 @@ function runInteractiveSessionWeaponAI(
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
       continue;
     }
-    const atkEvt = chooseInteractiveWeaponAttack(context, refreshedUnit);
+    const volley = chooseInteractiveWeaponAttack(context, refreshedUnit);
+    const holdsFire =
+      refreshedUnit.combatState?.kind === 'squad' &&
+      prefersLegAttack({
+        unit: refreshedUnit,
+        enemies: Object.values(
+          viewerKnownSessionUnits(session, context.grid, context.side),
+        ).filter(({ side }) => side !== context.side),
+        attack: volley,
+        weapons,
+        gunnery,
+        piloting: context.pilotingByUnit.get(unitId),
+        tonnageByUnit: context.tonnageByUnit,
+        grid: context.grid,
+      });
+    const atkEvt = holdsFire ? null : volley;
     for (const order of chooseInteractiveGearOrders(
       context,
       refreshedUnit,

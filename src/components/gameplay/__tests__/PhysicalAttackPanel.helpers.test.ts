@@ -105,6 +105,14 @@ const ALL_REASON_CODES = [
   'RequiredSpaMissing',
   'DestinationBlocked',
   'ShieldRaised',
+  'AttackerNotSquad',
+  'SquadFiredThisTurn',
+  'SquadFlying',
+  'SquadBurdened',
+  'SquadCannotClimb',
+  'SquadJumpedOnBooster',
+  'SquadSwarming',
+  'TargetNotInWater',
 ] as const satisfies readonly PhysicalAttackInvalidReason[];
 
 // Compile-time exhaustiveness: if the validator union gains a code missing

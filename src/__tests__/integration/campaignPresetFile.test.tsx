@@ -80,3 +80,20 @@ it.each([
   );
   expect(options()).toBe(before);
 });
+
+it('takes no part limits from a file saved before they counted', async () => {
+  const saved = applyPreset(CampaignPreset.FULL, CampaignType.MERCENARY);
+  const limits = { techLevel: 1, limitByYear: true, allowClanEquipment: false };
+  render(<CampaignPresetFileControls />);
+
+  load(JSON.stringify({ ...saved, ...limits, partLimitsCount: undefined }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Preset loaded.');
+  expect(options()).toMatchObject({
+    techLevel: 3,
+    limitByYear: false,
+    allowClanEquipment: true,
+  });
+
+  load(JSON.stringify({ ...saved, ...limits }));
+  await waitFor(() => expect(options()).toMatchObject(limits));
+});

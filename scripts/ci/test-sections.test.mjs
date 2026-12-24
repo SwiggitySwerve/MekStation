@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { buildLaneInvocations } from '../jest/run-jest-lane.mjs';
+import { chooseTests } from '../jest/test-changed.mjs';
 import { commandsFor, testFiles } from '../jest/test-sections.mjs';
 
 const require = createRequire(import.meta.url);
@@ -85,4 +86,47 @@ test('changed files become one command per package', () => {
     ]),
     ['npm run test:engine -- melee simulator', 'npm run test:server -- api'],
   );
+});
+
+test('test:changed picks the tests that cover a file directly', () => {
+  const engine = 'packages/engine/src';
+  const sources = {
+    [`${engine}/rules/fall.ts`]: '',
+    [`${engine}/rules/index.ts`]: "export * from './kick';",
+    [`${engine}/rules/kick.ts`]: "import { fall } from './fall';",
+    [`${engine}/rules/lonely.ts`]: '',
+    [`${engine}/rules/__tests__/fall.test.ts`]: '',
+    [`${engine}/rules/__tests__/fall.damage.test.ts`]: '',
+    [`${engine}/other/__tests__/fall.test.ts`]: '',
+    [`${engine}/rules/__tests__/a.test.ts`]:
+      "import {\n  fall,\n} from '@/rules/fall';",
+    [`${engine}/rules/__tests__/b.test.ts`]: "jest.mock('../fall');",
+    [`${engine}/rules/__tests__/c.test.ts`]:
+      "import type { Fall } from '../fall';",
+    [`${engine}/rules/__tests__/d.test.ts`]: "import { kick } from '..';",
+  };
+  const choose = (...changed) =>
+    chooseTests(changed, Object.keys(sources), (file) => sources[file]);
+  const names = ({ chosen }) =>
+    [...chosen].map(([file, why]) => [path.posix.basename(file), why]);
+
+  // Not the test in another folder, and not the type-only import.
+  assert.deepEqual(names(choose(`${engine}/rules/fall.ts`)), [
+    ['fall.test.ts', 'named after fall.ts'],
+    ['fall.damage.test.ts', 'named after fall.ts'],
+    ['a.test.ts', 'imports fall.ts'],
+    ['b.test.ts', 'imports fall.ts'],
+  ]);
+  // Nothing imports kick.ts itself, so the index file counts.
+  assert.deepEqual(names(choose(`${engine}/rules/kick.ts`)), [
+    ['d.test.ts', 'imports kick.ts through index.ts'],
+  ]);
+  const { chosen, uncovered } = choose(
+    'README.md',
+    `${engine}/rules/lonely.ts`,
+    `${engine}/rules/__tests__/a.test.ts`,
+    `${engine}/rules/__tests__/deleted.test.ts`,
+  );
+  assert.deepEqual([...chosen.values()], ['changed itself']);
+  assert.deepEqual(uncovered, [`${engine}/rules/lonely.ts`]);
 });

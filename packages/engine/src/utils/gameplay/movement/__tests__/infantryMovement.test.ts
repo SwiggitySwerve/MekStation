@@ -242,3 +242,43 @@ describe('infantry facing, heat, falls and to-hit', () => {
     expect(calculateTMM(MovementType.Jump, 3)).toBe(2);
   });
 });
+
+// MoveStep.java:2404-2408: the UMU MP counts from water to water only.
+describe('a squad with 3 UMU MP and 1 ground MP', () => {
+  const UNDINE = 'battlearmor/Undine Battle Armor (Sqd4).json';
+  const lake = (...rs: readonly number[]) =>
+    board(rs.map((q) => [{ q, r: 0 }, [[TerrainType.Water, 1]]] as const));
+  const swims = (grid: IHexGrid, q: number) =>
+    commit(UNDINE, grid, { q, r: 0 }).valid;
+
+  it('swims 3 hexes and walks 1', () => {
+    const water = lake(0, 1, 2, 3, 4);
+    expect([1, 2, 3, 4].map((q) => swims(water, q))).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect([1, 2].map((q) => swims(board([]), q))).toEqual([true, false]);
+  });
+
+  it('leaves the water on its first step only', () => {
+    expect(swims(lake(0), 1)).toBe(true);
+    expect(swims(lake(0, 1), 2)).toBe(false);
+    expect(swims(lake(1, 2, 3), 3)).toBe(true);
+  });
+
+  it('shows the same hexes in the range overlay', () => {
+    const { unit, capability } = platoon(UNDINE);
+    const east = deriveReachableHexes(
+      unit,
+      MovementType.Walk,
+      lake(0, 1, 2),
+      capability,
+    )
+      .filter((hex) => hex.reachable && hex.hex.r === 0 && hex.hex.q > 0)
+      .map((hex) => hex.hex.q)
+      .sort();
+    expect(east).toEqual([1, 2]);
+  });
+});

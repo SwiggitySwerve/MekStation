@@ -65,9 +65,24 @@ async function savePilot(options: ICreatePilotOptions): Promise<string> {
   return id;
 }
 
+/** Whether the server has `forceId` as the encounter's opponent. */
+async function isOpponent(
+  encounterId: string,
+  forceId: string,
+): Promise<boolean> {
+  const { encounter } = await readApiJson<{ readonly encounter: IEncounter }>(
+    await fetch(encounterPath(encounterId)),
+    'Could not read the encounter.',
+  );
+  return encounter.opponentForce?.forceId === forceId;
+}
+
 /**
  * If saving the scenario fails, deletes the pilots and force this call
- * created. Failing to clear the replaced opponent does not fail it.
+ * created. A save whose answer was lost may have worked, and deleting the
+ * force would then leave the encounter without an opponent: the server is
+ * asked first, and nothing is deleted when it cannot say. Failing to clear
+ * the replaced opponent does not fail the call.
  */
 export async function applyGeneratedScenario(
   encounter: Pick<IEncounter, 'id' | 'name' | 'opponentForce'>,
@@ -78,7 +93,7 @@ export async function applyGeneratedScenario(
 
   /** Newest first, so the force goes before the pilots assigned to it. */
   const created: string[] = [];
-  let opponentForceId: string;
+  let opponentForceId = '';
   try {
     const units = [];
     for (const { sourceUnitId, pilot } of opFor.units) {
@@ -107,12 +122,17 @@ export async function applyGeneratedScenario(
       { opponentForceId, mapConfig: generatedEncounterMap(mapPreset) },
     );
   } catch (cause) {
-    for (const path of created) {
-      await send('DELETE', path, `Could not delete ${path}`).catch((error) =>
-        logger.error('Could not clean up a generated scenario:', error),
-      );
+    const saved =
+      opponentForceId !== '' &&
+      (await isOpponent(encounter.id, opponentForceId).catch(() => null));
+    if (saved === false) {
+      for (const path of created) {
+        await send('DELETE', path, `Could not delete ${path}`).catch((error) =>
+          logger.error('Could not clean up a generated scenario:', error),
+        );
+      }
     }
-    throw cause;
+    if (!saved) throw cause;
   }
   await send(
     'PUT',

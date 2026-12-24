@@ -41,6 +41,7 @@ import {
   canGrapplePhysical,
   canJumpJetAttackPhysical,
   canKick,
+  canLegAttack,
   canMeleeWeapon,
   canPunch,
   canPush,
@@ -80,6 +81,7 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   'brush-off': canBrushOffPhysical,
   grapple: canGrapplePhysical,
   'break-grapple': canBreakGrapplePhysical,
+  'leg-attack': canLegAttack,
 };
 
 function restrictionForPhysicalAttack(

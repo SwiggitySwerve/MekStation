@@ -243,9 +243,9 @@ describe('ICampaignOptions Interface', () => {
 
       expect(options.dateFormat).toBe('yyyy-MM-dd');
       expect(options.useFactionRules).toBe(false);
-      expect(options.techLevel).toBe(1);
+      expect(options.techLevel).toBe(3);
       expect(options.limitByYear).toBe(true);
-      expect(options.allowClanEquipment).toBe(false);
+      expect(options.allowClanEquipment).toBe(true);
       expect(options.useRandomEvents).toBe(false);
     });
   });

@@ -29,6 +29,7 @@ import {
   calculateWreckingBallDamage,
   type ToolAttackType,
 } from './damage';
+import { calculateLegAttackHitDamage } from './legAttack';
 import { selectPhysicalHitTable } from './physicalHitTable';
 
 type PhysicalDamageResolver = (
@@ -110,6 +111,10 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     }),
   grapple: noDamageResult,
   'break-grapple': noDamageResult,
+  'leg-attack': (input) =>
+    noDamageResult(input, {
+      targetDamage: calculateLegAttackHitDamage(input),
+    }),
   hatchet: (input) =>
     noDamageResult(input, {
       targetDamage: calculateHatchetDamage(input),

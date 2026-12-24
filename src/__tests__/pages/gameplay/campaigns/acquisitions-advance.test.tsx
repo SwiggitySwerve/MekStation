@@ -316,13 +316,19 @@ describe('market pages local admission (K14a)', () => {
 });
 
 describe('the roll an order needs', () => {
-  const order = async (planetAffectsParts: boolean, availability: string) => {
+  const order = async (
+    planetAffectsParts: boolean,
+    availability: string,
+    currentSystemId: string,
+  ) => {
     useCampaignStore().setState({
       campaign: {
         ...createCampaign('Orders', 'mercenary', {
           useAcquisitionSystem: true,
           planetAffectsParts,
         }),
+        currentDate: new Date('3025-06-15T00:00:00.000Z'),
+        currentSystemId,
         shoppingList: {
           items: [
             {
@@ -347,10 +353,15 @@ describe('the roll an order needs', () => {
   afterEach(() => resetCampaignStore());
 
   it.each([
-    [false, 'D', 'Found on a roll of 8 or more on two dice.'],
-    [true, 'D', 'Found on a roll of 10 or more on two dice.'],
-    [true, 'F', 'This part cannot be found on this planet.'],
-  ])('planet counts: %s, availability %s: %s', async (planet, rating, text) => {
-    expect(await order(planet, rating)).toBe(text);
-  });
+    [false, 'D', 'tamar', 'Found on a roll of 8 or more on two dice.'],
+    [true, 'D', 'terra', 'Found on a roll of 10 or more on two dice.'],
+    [true, 'F', 'terra', 'This part cannot be found on this planet.'],
+    // Tamar has no output in 3025.
+    [true, 'D', 'tamar', 'This part cannot be found on this planet.'],
+  ])(
+    'planet counts: %s, %s on %s: %s',
+    async (planet, rating, system, text) => {
+      expect(await order(planet, rating, system)).toBe(text);
+    },
+  );
 });

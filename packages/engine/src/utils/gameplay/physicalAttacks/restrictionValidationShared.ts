@@ -282,10 +282,15 @@ export function stompsInfantry(input: IPhysicalAttackInput): boolean {
 function targetDistanceRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
-  if (input.targetDistance !== undefined && input.attackType === 'thrash') {
+  if (
+    input.targetDistance !== undefined &&
+    (input.attackType === 'thrash' || input.attackType === 'leg-attack')
+  ) {
     if (input.targetDistance !== 0) {
       return blocked(
-        'Thrash attacks require a target in the same hex',
+        input.attackType === 'thrash'
+          ? 'Thrash attacks require a target in the same hex'
+          : 'Leg attacks require a target in the same hex',
         'TargetNotSameHex',
       );
     }

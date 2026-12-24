@@ -1,5 +1,7 @@
 /** What the record of a hosted match says about itself and its entries. */
 
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+
 /** One player named in the first entry of a record. */
 export interface IMatchRecordPlayer {
   readonly playerId: string;
@@ -50,3 +52,67 @@ export type MatchRecordCheck =
       readonly sequence: number;
       readonly message: string;
     };
+
+/** One entry of a record with its proof, as one device hands it to another. */
+export interface IMatchRecordEntry {
+  readonly sequence: number;
+  readonly event: IGameEvent;
+  /** Chains the event to the entry before it. */
+  readonly digest: string | null;
+  readonly stateDigest: string | null;
+  /** The public key of the device that wrote the entry. */
+  readonly signer: string | null;
+  readonly signature: string | null;
+}
+
+/** Entries that follow each other, and the first entry they belong to. */
+export interface IMatchRecordStretch {
+  readonly headerDigest: string;
+  readonly entries: readonly IMatchRecordEntry[];
+}
+
+/** How another copy of a record stands to this one. */
+export type MatchRecordComparison =
+  | { readonly kind: 'same' }
+  /** This copy lacks the other's entries from `from` on. */
+  | { readonly kind: 'behind'; readonly from: number }
+  /** The other copy lacks this one's entries from `from` on. */
+  | { readonly kind: 'ahead'; readonly from: number }
+  /** Both go on after the last shared entry, but differently from `at` on. */
+  | { readonly kind: 'split'; readonly at: number }
+  /** Their first entries name another match, build, GM or players. */
+  | { readonly kind: 'other-record' };
+
+export interface IMatchRecordRefusal {
+  readonly kind: 'refused';
+  readonly reason:
+    /** This device has no signed record of the match to work with. */
+    | 'not-held'
+    /** This device's own copy is damaged. */
+    | 'own-copy'
+    | 'hidden-information'
+    | 'other-record'
+    | 'split'
+    | 'missing'
+    | 'moved'
+    | 'changed'
+    | 'signature'
+    | 'foreign-key';
+  /** The first entry the refusal is about; null when it is about all. */
+  readonly sequence: number | null;
+  readonly message: string;
+}
+
+export type MatchRecordCopy =
+  | ({ readonly kind: 'copy' } & IMatchRecordStretch)
+  | IMatchRecordRefusal;
+
+export type MatchRecordCatchUp =
+  | {
+      readonly kind: 'accepted';
+      /** How many entries were new here. */
+      readonly added: number;
+      /** As in an intact `MatchRecordCheck`. */
+      readonly stateDiffersAt: number | null;
+    }
+  | IMatchRecordRefusal;

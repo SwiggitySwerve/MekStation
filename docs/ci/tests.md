@@ -1,16 +1,28 @@
 # Tests
 
+## Run the tests of what you changed
+
+```bash
+npm run test:changed                 # everything changed since origin/main, open edits included
+npm run test:changed -- <file> ...   # only these files, for example the ones you just edited
+npm run test:changed -- --list       # say what it would run
+```
+
+It runs the tests named after a changed file and the tests that import it, and says why it picked each one. When that is more than 25 files it runs nothing and names the sections to pick from. It does not find a test that reaches your change only through other modules. For such a change, also run the section it belongs to.
+
+On your own machine, a whole package or everything needs `--all`. Without it the command lists the sections. At most three test runs work at once on one machine, and further ones wait. CI has none of these limits, because it sets `CI`. `npx jest` skips them all, so always give it a file.
+
 ## Run one package's tests
 
-| Command               | Runs                                                         |
-| --------------------- | ------------------------------------------------------------ |
-| `npm run test:engine` | Tests in `packages/engine`                                   |
-| `npm run test:play`   | Tests in `packages/play`                                     |
-| `npm run test:server` | Tests in `packages/server`, and the tests of the API routes  |
-| `npm run test:web`    | Everything else: `src/`, `scripts/` and the rest of the root |
-| `npm test`            | All four                                                     |
+| Command (add `-- --all`) | Runs                                                         |
+| ------------------------ | ------------------------------------------------------------ |
+| `npm run test:engine`    | Tests in `packages/engine`                                   |
+| `npm run test:play`      | Tests in `packages/play`                                     |
+| `npm run test:server`    | Tests in `packages/server`, and the tests of the API routes  |
+| `npm run test:web`       | Everything else: `src/`, `scripts/` and the rest of the root |
+| `npm test`               | All four                                                     |
 
-Add Jest options after `--`, for example `npm run test:engine -- --listTests`. Each test file belongs to one package; [`test-packages.js`](../../config/jest/test-packages.js) decides which. Put a test in the highest package it imports.
+Jest options also go after `--`, for example `npm run test:engine -- --listTests`. Each test file belongs to one package; [`test-packages.js`](../../config/jest/test-packages.js) decides which. Put a test in the highest package it imports.
 
 ### Run a section
 
@@ -29,6 +41,12 @@ npm run test:engine -- shooting toHit      # within the section, only files whos
 | `npm run test:sections -- --changed` | The commands for the sections your branch and open edits touch     |
 
 `--changed` names the sections the changed files are in, not every section that uses them. [`test-sections.js`](../../config/jest/test-sections.js) decides the sections. Every test is in exactly one; `other` holds what no pattern names.
+
+### Browser tests of one screen
+
+`npm run test:e2e -- --flow <id>` runs the specs of one flow in [`shared-flows.json`](../../config/playwright/shared-flows.json), two at a time. `npm run test:e2e` alone lists the flows, and `npm run test:changed` names those your change touches.
+
+### In CI
 
 On a pull request, PR Checks tests each changed package and every package that may import it. [`ci-changes.mjs`](../../scripts/ci/ci-changes.mjs) decides. Shared configuration, pushes to main and the daily run test everything.
 

@@ -20,18 +20,22 @@ const {
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TEST_FILE = /^(?!e2e\/|desktop\/).*\.(?:test|spec)\.(?:js|ts|tsx)$/;
 /** Files a section can cover; documents and other settings are in none. */
-const CODE = /^(?:packages|src|scripts|config)\/.*\.(?:[cm]?[jt]sx?|json|css)$/;
+export const CODE =
+  /^(?:packages|src|scripts|config)\/.*\.(?:[cm]?[jt]sx?|json|css)$/;
 
 const git = (...args) =>
   execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 })
     .split('\n')
     .filter(Boolean);
 
-/** Tracked and new files that Jest can run. */
+/** Tracked and new files. */
+export const repoFiles = () => [
+  ...new Set(git('ls-files', '--cached', '--others', '--exclude-standard')),
+];
+
+/** Those that Jest can run. */
 export const testFiles = () =>
-  git('ls-files', '--cached', '--others', '--exclude-standard').filter((file) =>
-    TEST_FILE.test(file),
-  );
+  repoFiles().filter((file) => TEST_FILE.test(file));
 
 /** One command per package for the sections that hold `files`. */
 export function commandsFor(files) {
@@ -47,7 +51,7 @@ export function commandsFor(files) {
 }
 
 /** Files changed since the branch left origin/main, with edits and new files. */
-function changedFiles() {
+export function changedFiles() {
   const [base] = git('merge-base', 'HEAD', 'origin/main');
   return [
     ...git('diff', '--name-only', base),
@@ -55,7 +59,8 @@ function changedFiles() {
   ];
 }
 
-function table(packages) {
+/** The sections of `packages`, with their files and time on one worker. */
+export function table(packages) {
   const seconds = JSON.parse(
     readFileSync(`${ROOT}config/jest/test-durations.json`, 'utf8'),
   );

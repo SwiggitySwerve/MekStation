@@ -409,7 +409,14 @@ export function calculateLegAttackDamage(
 ): number {
   const activeTroopers = getNumberActiveTroopers(squad);
   if (activeTroopers === 0) return 0;
+  return legAttackDamage(activeTroopers, squadDef);
+}
 
+/** The formula above for a given number of boosted troopers. */
+export function legAttackDamage(
+  boostedTroopers: number,
+  squadDef: IBALegAttackSquadDef,
+): number {
   // Base damage component — flat 4 per the spec, only when the squad has at
   // least one surviving trooper to perform the attack.
   const baseDamage = 4;
@@ -420,7 +427,7 @@ export function calculateLegAttackDamage(
 
   // Myomer Booster bonus — `activeTroopers × 2` when active.
   // Spec: "(myomerBooster ? activeTroopers × 2 : 0)".
-  const myomerBonus = squadDef.myomerBoosterActive ? activeTroopers * 2 : 0;
+  const myomerBonus = squadDef.myomerBoosterActive ? boostedTroopers * 2 : 0;
 
   return baseDamage + vibroclawBonus + myomerBonus;
 }

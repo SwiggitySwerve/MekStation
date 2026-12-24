@@ -63,7 +63,10 @@ export function isStarMapLoaded(): boolean {
 }
 
 export function starMap(): IStarMap {
-  if (!loaded) throw new Error('The star map is not loaded: loadStarMap first');
+  if (!loaded) {
+    // A game master's preview can show this; in code, loadStarMap comes first.
+    throw new Error('The star map is not loaded yet. Try again in a moment.');
+  }
   return loaded;
 }
 
@@ -116,7 +119,12 @@ function createStarMap(file: IStarMapFile): IStarMap {
   /** The owners' names and marks, worked out once for each owner and year. */
   type Owner = Pick<
     IStarSystem,
-    'faction' | 'factionCodes' | 'color' | 'isClan' | 'isAbandoned'
+    | 'faction'
+    | 'factionCodes'
+    | 'color'
+    | 'ownerColors'
+    | 'isClan'
+    | 'isAbandoned'
   > & { readonly capitals: readonly (string | undefined)[] };
   const ownersByYear = new Map<number, Owner[]>();
   const ownerIn = (year: number, owner: number | undefined): Owner => {
@@ -133,6 +141,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
             .join(' / '),
           factionCodes: factions.map(([code]) => code),
           color: colors[indexes[0]],
+          ownerColors: indexes.map((index) => colors[index]),
           isClan: factions.some(([, , , kind]) => kind === 'clan'),
           isAbandoned: factions.every(([, , , kind]) => kind === 'nobody'),
           capitals: factions.map(
@@ -148,6 +157,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
           faction: 'Undiscovered',
           factionCodes: [],
           color: ABANDONED_COLOR,
+          ownerColors: [ABANDONED_COLOR],
           isClan: false,
           isAbandoned: true,
           capitals: [],

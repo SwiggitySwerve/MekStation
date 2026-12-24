@@ -54,6 +54,8 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly participationRefusal?: string | null;
   /** True while a refusal leaves this player's pick unconfirmed. */
   readonly participationUnconfirmed?: boolean;
+  /** Changes when the shared rules should be read again. */
+  readonly rulesPrompts?: number;
 }
 
 function directLaunchButtonLabel({
@@ -240,6 +242,7 @@ export function CoopMissionLaunchSurface({
   waitingFor,
   participationRefusal = null,
   participationUnconfirmed = false,
+  rulesPrompts,
 }: ICoopMissionLaunchSurfaceProps): React.ReactElement {
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
@@ -266,6 +269,7 @@ export function CoopMissionLaunchSurface({
           <SharedBattleRulesPanelConnected
             campaignId={loadedCampaign.id}
             sessionId={sessionId}
+            refreshKey={rulesPrompts}
           />
         )}
         {battle && (

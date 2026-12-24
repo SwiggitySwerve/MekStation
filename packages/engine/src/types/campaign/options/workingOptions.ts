@@ -15,6 +15,7 @@ import {
   RANK_SYSTEM_SLDF,
 } from '@/lib/campaign/ranks/rankSystems';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
+import { ALL_RULES_LEVELS, RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 import type {
@@ -25,6 +26,7 @@ import type {
 
 import { OPTION_META } from '../CampaignOptionGroup';
 import { awardSwitches } from './awardSwitches';
+import { withPartLimits } from './partLimits';
 
 export type { CampaignOptionValue } from './workingOption';
 export type { IOptionChoice } from './workingOption';
@@ -42,6 +44,7 @@ const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
+const searchesParts = (o: ICampaignOptions) => o.useAcquisitionSystem === true;
 const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
 const hasEvents = (o: ICampaignOptions) => o.useRandomEvents;
@@ -101,7 +104,7 @@ const SECTIONS: readonly {
       { key: 'useAcquisitionSystem' },
       {
         key: 'acquisitionTransitUnit',
-        appliesWhen: (o) => o.useAcquisitionSystem === true,
+        appliesWhen: searchesParts,
         choices: [
           { value: 'day', label: 'Days' },
           { value: 'week', label: 'Weeks' },
@@ -110,13 +113,22 @@ const SECTIONS: readonly {
       },
       {
         key: 'planetAffectsParts',
-        appliesWhen: (o) => o.useAcquisitionSystem === true,
+        appliesWhen: searchesParts,
       },
       {
         key: 'clanPartsPenalty',
-        appliesWhen: (o) =>
-          o.useAcquisitionSystem === true && o.planetAffectsParts === true,
+        appliesWhen: (o) => searchesParts(o) && o.planetAffectsParts === true,
       },
+      {
+        key: 'techLevel',
+        appliesWhen: searchesParts,
+        choices: ALL_RULES_LEVELS.map((level) => ({
+          value: RULES_LEVEL_ORDER[level],
+          label: level,
+        })),
+      },
+      { key: 'limitByYear', appliesWhen: searchesParts },
+      { key: 'allowClanEquipment', appliesWhen: searchesParts },
       { key: 'restockParts' },
       { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
     ],
@@ -302,11 +314,12 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   readonly title: string;
   readonly fields: readonly ICampaignOptionField[];
 }[] {
+  const current = withPartLimits(options);
   return SECTIONS.map(({ title, options: section }) => ({
     title,
     fields: section
-      .filter(({ appliesWhen }) => appliesWhen?.(options) ?? true)
-      .map((option) => fieldOf(options, option)),
+      .filter(({ appliesWhen }) => appliesWhen?.(current) ?? true)
+      .map((option) => fieldOf(current, option)),
   }));
 }
 
@@ -323,9 +336,10 @@ export function campaignOptionsWith(
 ): ICampaignOptions {
   const option = workingOption(id);
   if (!option) return options;
+  const current = withPartLimits(options);
   return option.part
-    ? option.part.write(options, value === true)
-    : { ...options, [option.key]: value };
+    ? option.part.write(current, value === true)
+    : { ...current, [option.key]: value };
 }
 
 /** The value a preset file holds for a field, or undefined when it has none. */

@@ -4,6 +4,7 @@ import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
+import type { ILegAttackFacts } from './legAttack';
 import type { ThrashAttackBlockingTerrain } from './thrashEligibility';
 import type {
   IPhysicalAttackElevationContext,
@@ -51,6 +52,8 @@ export interface IPhysicalAttackInput {
   readonly targetArcFromTorso?: FiringArc;
   /** A quad whose target is behind its legs: its kick is a mule kick. */
   readonly muleKick?: boolean;
+  /** Present when the attacker is a battle armor squad. */
+  readonly legAttack?: ILegAttackFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**

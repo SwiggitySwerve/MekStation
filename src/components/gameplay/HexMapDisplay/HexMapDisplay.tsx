@@ -316,6 +316,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 tokens={tokens}
                 orderedTokens={orderedTokens}
                 friendlySide={friendlySide}
+                minefields={props.combatState?.minefields}
               />
 
               {!isIsometricView && (
