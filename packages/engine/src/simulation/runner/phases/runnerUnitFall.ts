@@ -42,39 +42,44 @@ export function applyRunnerUnitFall(
 
 /**
  * Let a shared rule write events against the runner's log, then log them and
- * apply them to the runner's state and the unit's critical slots.
+ * apply them to the runner's state and the critical slots of `unitIds`, the
+ * units the rule may strike.
  */
 export function applyRunnerCombatLog(
   state: IGameState,
   context: IRunnerFallContext,
-  unitId: string,
+  unitIds: string | readonly string[],
   write: (log: ICombatLog) => readonly IGameEvent[],
 ): IGameState {
   const { events, manifestsByUnit } = context;
-  const unit = state.units[unitId];
-  if (!unit) return state;
+  const struck = [unitIds].flat().flatMap((id) => {
+    const unit = state.units[id];
+    if (!unit) return [];
+    const manifest = manifestsByUnit?.get(id) ?? unit.criticalSlotManifest;
+    return [{ id, unit, manifest }];
+  });
+  if (struck.length === 0) return state;
 
-  const manifest = manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest;
-  const before: IGameState = manifest
-    ? {
-        ...state,
-        units: {
-          ...state.units,
-          [unitId]: { ...unit, criticalSlotManifest: manifest },
-        },
-      }
-    : { ...state };
+  const units = { ...state.units };
+  for (const { id, unit, manifest } of struck) {
+    if (manifest) units[id] = { ...unit, criticalSlotManifest: manifest };
+  }
+  const before: IGameState = { ...state, units };
   const written = write(runnerCombatLog(before, context));
   events.push(...written);
   const after = written.map(onTorsoSlots).reduce(applyEvent, before);
 
-  const writtenUnit = entryAt(after.units, unitId);
-  const nextManifest = writtenUnit.criticalSlotManifest;
-  if (nextManifest) manifestsByUnit?.set(unitId, nextManifest);
-  if (unit.criticalSlotManifest || !manifest) return after;
-  // The side table owns this unit's slots; keep the copy out of its state.
-  const { criticalSlotManifest: _slots, ...landed } = writtenUnit;
-  return { ...after, units: { ...after.units, [unitId]: landed } };
+  const landed = { ...after.units };
+  for (const { id, unit, manifest } of struck) {
+    const writtenUnit = entryAt(after.units, id);
+    const nextManifest = writtenUnit.criticalSlotManifest;
+    if (nextManifest) manifestsByUnit?.set(id, nextManifest);
+    if (unit.criticalSlotManifest || !manifest) continue;
+    // The side table owns this unit's slots; keep the copy out of its state.
+    const { criticalSlotManifest: _slots, ...rest } = writtenUnit;
+    landed[id] = rest;
+  }
+  return { ...after, units: landed };
 }
 
 /**

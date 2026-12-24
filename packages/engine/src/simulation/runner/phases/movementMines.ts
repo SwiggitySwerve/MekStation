@@ -1,16 +1,12 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
-  GameEventType,
   GamePhase,
   type IGameEvent,
   type IGameState,
   type IHexCoordinate,
   type IHexGrid,
 } from '@/types/gameplay';
-import { applyEvent } from '@/utils/gameplay/gameState';
-import { applyEmpMinefieldEffectApplied } from '@/utils/gameplay/gameState/statusReplay';
-import { applyMinefieldChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { type D6Roller } from '@/utils/gameplay/hitLocation';
 import {
   blastMechLegs,
@@ -18,20 +14,10 @@ import {
   enterMinedSteps,
   type IMineHost,
 } from '@/utils/gameplay/minefields/mineEntry';
-import {
-  type IVehicleMineInput,
-  vehicleMineBlow,
-  vehicleMineMotive,
-} from '@/utils/gameplay/minefields/vehicleMineEvents';
-import { entryAt } from '@/utils/indexed';
+import { minefieldAt } from '@/utils/gameplay/minefields/mineState';
+import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
 
-import {
-  applyInfernoMinefieldExternalHeatToBattleMech,
-  applyMineBlowToBattleMech,
-  settleMineDamage,
-} from './movementMineDamage';
-import { queueMinePSR } from './movementMineDamageEvents';
-import { createGameEvent } from './utils';
+import { applyRunnerCombatLog } from './runnerUnitFall';
 
 type MineBearingMovementStep = {
   readonly kind: string;
@@ -54,111 +40,43 @@ interface IRunnerMineOptions {
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }
 
-/** The runner keeps its own state and event list; this records mines in both. */
+/**
+ * The runner keeps its own state and event list. Mines are resolved by the
+ * battle session's own host against that log, so both roll the same dice.
+ */
 function runRunnerMines(
   options: IRunnerMineOptions,
   run: (host: IMineHost) => void,
 ): IGameState {
-  const { events, gameId, grid, manifestsByUnit } = options;
+  const { currentState, events, gameId, manifestsByUnit } = options;
   const phase = options.phase ?? GamePhase.Movement;
-  let currentState = options.currentState;
-  const emit = (
-    type: GameEventType,
-    payload: IGameEvent['payload'],
-    actorId: string | undefined,
-  ): void => {
-    events.push(
-      createGameEvent(
-        gameId,
-        events.length,
-        type,
-        currentState.turn,
-        phase,
-        payload,
-        actorId,
+  const grid = options.grid ?? { config: { radius: 0 }, hexes: new Map() };
+  const d6Roller = options.d6Roller ?? DEFAULT_D6_ROLLER;
+  const after = applyRunnerCombatLog(
+    { ...currentState, phase },
+    { events, gameId, grid, manifestsByUnit },
+    Object.keys(currentState.units),
+    (log) =>
+      appendMineEffects(log, { grid, d6Roller }, phase, run).events.slice(
+        log.events.length,
       ),
-    );
-  };
+  );
+  return { ...after, phase: currentState.phase };
+}
 
-  const vehicleInput = (unitId: string): IVehicleMineInput => ({
-    gameId,
-    turn: currentState.turn,
-    phase,
-    history: events,
-    unit: entryAt(currentState.units, unitId),
-    d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
-    grid: options.grid,
-  });
-  const record = (made: readonly IGameEvent[]): void => {
-    for (const event of made) {
-      events.push(event);
-      currentState = applyEvent(currentState, event);
-    }
-  };
-
-  run({
-    state: () => currentState,
-    grid: grid ?? { config: { radius: 0 }, hexes: new Map() },
-    d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
-    tonnageOf: (unitId) => currentState.units[unitId]?.tonnage,
-    strikeMech: (unitId, location, damage) => {
-      const blow = applyMineBlowToBattleMech({
-        currentState,
-        events,
-        gameId,
-        unitId,
-        location,
-        damage,
-        phase,
-        d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
-        manifestsByUnit,
-      });
-      currentState = blow.state;
-      return blow.locationDamages;
-    },
-    settleMech: (unitId) => {
-      currentState = settleMineDamage({
-        currentState,
-        events,
-        gameId,
-        unitId,
-        phase,
-      });
-    },
-    strikeVehicle: (unitId, damage) => {
-      record(vehicleMineBlow(vehicleInput(unitId), damage));
-    },
-    shakeVehicleMotive: (unitId) => {
-      record(vehicleMineMotive(vehicleInput(unitId)));
-    },
-    queuePsr: (unitId, psr) => {
-      currentState = queueMinePSR({
-        currentState,
-        events,
-        gameId,
-        phase,
-        unitId,
-        psr,
-      });
-    },
-    emp: (effect) => {
-      emit(GameEventType.EmpMinefieldEffectApplied, effect, effect.unitId);
-      currentState = applyEmpMinefieldEffectApplied(currentState, effect);
-    },
-    infernoHeat: (unitId, heat) => {
-      currentState = applyInfernoMinefieldExternalHeatToBattleMech({
-        currentState,
-        unitId,
-        externalHeat: heat,
-      });
-    },
-    changeMinefield: (payload) => {
-      emit(GameEventType.MinefieldChanged, payload, payload.sourceUnitId);
-      currentState = applyMinefieldChanged(currentState, payload);
-    },
-  });
-
-  return currentState;
+/** Whether the battle has a field, or a step enters a hex marked as mined. */
+function meetsMines(
+  state: IGameState,
+  grid: IHexGrid | undefined,
+  steps: readonly MineBearingMovementStep[],
+): boolean {
+  if (Object.keys(state.minefields ?? {}).length > 0) return true;
+  if (!grid) return false;
+  return steps.some(
+    ({ to, terrainEntered }) =>
+      to !== undefined &&
+      minefieldAt(state, grid, to, { isGroundEntry: true, terrainEntered }),
+  );
 }
 
 export function applyMovementMinefieldEffects(
@@ -166,6 +84,10 @@ export function applyMovementMinefieldEffects(
     steps: readonly MineBearingMovementStep[];
   },
 ): IGameState {
+  // Every move comes here; a battle without mines needs no log built.
+  if (!meetsMines(options.currentState, options.grid, options.steps)) {
+    return options.currentState;
+  }
   return runRunnerMines(options, (host) =>
     enterMinedSteps(host, options.unitId, options.steps),
   );

@@ -1,9 +1,10 @@
 /**
- * Mines in an event-sourced battle: the player's, a hosted match and the
- * computer player. Every outcome of `mineEntry` becomes events through the
- * session's own damage, critical, destruction and piloting-check owners.
+ * Mines in an event-sourced battle: the player's, a hosted match, the computer
+ * player and the simulator. Every outcome of `mineEntry` becomes events through
+ * the shared damage, critical, destruction and piloting-check owners.
  */
 import type {
+  ICombatLog,
   IGameEvent,
   IGameSession,
   IHexGrid,
@@ -41,15 +42,16 @@ interface ISessionMineOptions {
   readonly d6Roller: D6Roller;
 }
 
-function runSessionMines(
-  session: IGameSession,
+/** Run `run` against a battle's log; `phase` is stamped on what it records. */
+export function appendMineEffects<Log extends ICombatLog>(
+  log: Log,
   { grid, d6Roller }: ISessionMineOptions,
   phase: GamePhase,
   run: (host: IMineHost) => void,
-): IGameSession {
-  let current = session;
+): Log {
+  let current: ICombatLog = log;
   const sessionUnit = (unitId: string) =>
-    current.units.find((unit) => unit.id === unitId);
+    current.units?.find((unit) => unit.id === unitId);
   const append = (
     create: (gameId: string, sequence: number, turn: number) => IGameEvent,
   ): void => {
@@ -124,7 +126,9 @@ function runSessionMines(
           reason: psr.reason,
           additionalModifier: psr.additionalModifier,
           triggerSource: psr.triggerSource,
-          basePilotingSkill: sessionUnit(unitId)?.piloting,
+          basePilotingSkill:
+            sessionUnit(unitId)?.piloting ??
+            current.currentState.units[unitId]?.piloting,
           reasonCode: psr.reasonCode,
         }),
       ),
@@ -158,7 +162,7 @@ function runSessionMines(
       ),
   });
 
-  return current;
+  return current as Log;
 }
 
 /**
@@ -181,7 +185,7 @@ export function appendMovementMines(
           from: path[index],
           to: hex,
         }));
-  return runSessionMines(session, options, GamePhase.Movement, (host) =>
+  return appendMineEffects(session, options, GamePhase.Movement, (host) =>
     enterMinedSteps(host, unitId, steps),
   );
 }
@@ -197,7 +201,7 @@ export function appendDisplacementMines(
 ): IGameSession {
   const { grid, d6Roller, displacements } = options;
   if (!grid) return session;
-  return runSessionMines(
+  return appendMineEffects(
     session,
     { grid, d6Roller },
     GamePhase.PhysicalAttack,

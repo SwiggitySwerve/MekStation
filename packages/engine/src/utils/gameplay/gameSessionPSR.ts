@@ -1,4 +1,5 @@
 import type {
+  ICombatLog,
   IGameSession,
   IHexGrid,
   IMovementCapability,
@@ -22,7 +23,9 @@ import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
 import { projectRosterStandUpPsr } from './standUpRules';
 import { appendUnitFall } from './unitFall';
 
-export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
+export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
+  session: Log,
+): Log {
   let currentSession = session;
   const { turn, phase } = currentSession.currentState;
   const unitIds = Object.keys(currentSession.currentState.units);
@@ -62,7 +65,7 @@ export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
       // skill onto the trigger event so consumers can render the full
       // PSR target-number arithmetic without joining to the unit
       // record. `IGameUnit.piloting` is the unmodified skill value.
-      const unit = currentSession.units.find((entry) => entry.id === unitId);
+      const unit = currentSession.units?.find((entry) => entry.id === unitId);
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent(
@@ -74,7 +77,7 @@ export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
           damagePSR.reason,
           damagePSR.additionalModifier,
           damagePSR.triggerSource,
-          unit?.piloting,
+          unit?.piloting ?? unitState.piloting,
           damagePSR.reasonCode,
         ),
       );
