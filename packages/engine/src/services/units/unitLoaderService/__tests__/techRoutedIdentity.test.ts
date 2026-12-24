@@ -105,16 +105,16 @@ it.each([
 // CLAN CLSRM2 (OS); Clan I-OS/OS items are CLSRM2 (IOS), CLStreakSRM4 (OS), ...
 it.each([
   ['srm-2-i-os', IS, 'issrm2ios-registry'],
-  ['srm-2-i-os', CLAN, 'clsrm2-ios-registry'],
-  ['CLSRM2 (IOS)', CLAN, 'clsrm2-ios-registry'],
+  ['srm-2-i-os', CLAN, 'srm2-ios'],
+  ['CLSRM2 (IOS)', CLAN, 'srm2-ios'],
   ['srm-2-os', IS, 'issrm2os-registry'],
   ['SRM 2 (OS)', CLAN, 'clsrm2-os-registry'],
   ['streak-srm-2-os', IS, 'isstreaksrm2os-registry'],
-  ['streak-srm-4-os', CLAN, 'clstreaksrm4-os-registry'],
-  ['CLStreakSRM4 (OS)', CLAN, 'clstreaksrm4-os-registry'],
-  ['streak-srm-2-i-os', CLAN, 'clstreaksrm2-ios-registry'],
-  ['narc-i-os', CLAN, 'clnarcbeacon-i-os-registry'],
-  ['CLNarcBeacon (I-OS)', CLAN, 'clnarcbeacon-i-os-registry'],
+  ['streak-srm-4-os', CLAN, 'streaksrm4-os'],
+  ['CLStreakSRM4 (OS)', CLAN, 'streaksrm4-os'],
+  ['streak-srm-2-i-os', CLAN, 'streaksrm2-ios'],
+  ['narc-i-os', CLAN, 'narcbeacon-i-os'],
+  ['CLNarcBeacon (I-OS)', CLAN, 'narcbeacon-i-os'],
   ['issrm4-os', IS, 'issrm4os-registry'],
 ] as const)(
   'one-shot %s on a %s unit resolves to %s',
@@ -133,7 +133,7 @@ it.each([
 ])('assigns %s one-shots their critical slots', (_name, unit) => {
   const state = new UnitLoaderService().mapToUnitState(unit, true);
   const oneShots = state.equipment.filter((item) =>
-    /i?-?os-registry$|ios-registry$/.test(item.equipmentId),
+    /-?i?os(-registry)?$/.test(item.equipmentId),
   );
   expect(oneShots.length).toBeGreaterThan(0);
   expect(oneShots.every((item) => (item.slots?.length ?? 0) > 0)).toBe(true);

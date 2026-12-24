@@ -27,7 +27,6 @@ const KNOWN_CONFLICTS = new Set([
   'isbpod', // Java ISBPod addition; source facts asserted below, old b-pod lookup retained.
   'clbpod', // Java ISBPod owns the Clan lookup spelling too.
   'issrm4os', // Java ISSRM4OS addition; old srm-4 lookup retained.
-  'islongtomcannon', // Java ISLongTomCannon addition; old long-tom lookup retained.
   'sniper', // Approved native Sniper artillery reroute; artillery/Sniper.java, BV 85.
   // These legacy name mappings target absent IDs; the aliases select the
   // represented pinned Java identity (covered by sourceAliases tests).

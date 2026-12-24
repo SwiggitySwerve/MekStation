@@ -130,7 +130,6 @@ async function adaptBootstrapUnit(
   assigned: BoundAssignedDesign | undefined,
   record: CoopUnitRecord | undefined,
   optionalRules: readonly string[],
-  battle: 'campaign' | 'hosted',
   fatigue: boolean,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
@@ -153,7 +152,6 @@ async function adaptBootstrapUnit(
   }
   assertFamilyCanBattle(
     entry.name ?? entry.unitRef,
-    battle,
     parseUnitReference(entry.unitRef).family,
   );
   const adaptedWithRuntimeId: IAdaptedUnit = {
@@ -278,8 +276,6 @@ export async function buildMatchHostBootstrapFromMeta(
         options.assignedDesigns?.get(entry.unitId),
         options.unitRecords?.get(entry.unitId),
         optionalRules,
-        // A co-op mission is a campaign battle played on a match host.
-        meta.coopMission ? 'campaign' : 'hosted',
         fatigue,
       ),
     ),

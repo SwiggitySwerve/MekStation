@@ -332,7 +332,7 @@
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 30,
       "heat": 18,
       "ranges": {
@@ -349,7 +349,7 @@
       "battleValue": 6048,
       "introductionYear": 2435,
       "special": [],
-      "extinctionYear": 2950,
+      "extinctionYear": 2955,
       "reintroductionYear": 3052,
       "allowedUnitTypes": [
         "Aerospace",
@@ -367,7 +367,7 @@
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 15,
       "heat": 9,
       "ranges": {
@@ -384,7 +384,7 @@
       "battleValue": 3024,
       "introductionYear": 2435,
       "special": [],
-      "extinctionYear": 2950,
+      "extinctionYear": 2955,
       "reintroductionYear": 3052,
       "allowedUnitTypes": [
         "Aerospace",
@@ -402,7 +402,7 @@
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 25,
       "heat": 15,
       "ranges": {
@@ -419,7 +419,7 @@
       "battleValue": 5040,
       "introductionYear": 2435,
       "special": [],
-      "extinctionYear": 2950,
+      "extinctionYear": 2955,
       "reintroductionYear": 3052,
       "allowedUnitTypes": [
         "Aerospace",
@@ -559,7 +559,7 @@
       "category": "Ballistic",
       "subType": "Gauss",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "EXPERIMENTAL",
       "damage": 15,
       "heat": 1,
       "ranges": {
@@ -576,8 +576,8 @@
       "battleValue": 320,
       "introductionYear": 2587,
       "special": [],
-      "extinctionYear": 2590,
-      "reintroductionYear": 3038,
+      "extinctionYear": 2595,
+      "reintroductionYear": 3033,
       "allowedUnitTypes": [
         "BattleMech",
         "OmniMech",

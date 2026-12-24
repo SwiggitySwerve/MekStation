@@ -208,7 +208,7 @@ describe('SoloRosterPanel', () => {
     ).toHaveTextContent(/^Big Mac Marauder MAD-3R$/);
   });
 
-  it('counts open repairs by their saved status and says they cannot progress here yet', () => {
+  it('counts open repairs by their saved status and says where to order them', () => {
     const queued: IRepairTicket[] = Array.from({ length: 13 }, (_, i) => ({
       ...repairs[0],
       ticketId: `t-q${i}`,
@@ -228,7 +228,7 @@ describe('SoloRosterPanel', () => {
     expect(summary).toHaveTextContent('13 repair tickets: 13 queued');
     expect(summary).not.toHaveTextContent('active repair');
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Repairs cannot progress in Solo Operations yet. Open tickets keep their status and hours.',
+      /^Order repairs under Between Missions\.$/,
     );
   });
 
@@ -241,7 +241,7 @@ describe('SoloRosterPanel', () => {
     );
   });
 
-  it('says a destroyed unit cannot be restored in Solo Operations yet', () => {
+  it('names the destroyed units', () => {
     const wreck = {
       ...projection('u-wreck', 'Hunchback', 'HBK-4G'),
       readiness: 'Destroyed' as const,
@@ -253,7 +253,7 @@ describe('SoloRosterPanel', () => {
       screen.getByRole('list', { name: 'Roster Summary' }),
     ).toHaveTextContent('No open repair tickets');
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Repairs cannot progress in Solo Operations yet, so Hunchback HBK-4G cannot be restored.',
+      /^Destroyed: Hunchback HBK-4G\.$/,
     );
   });
 

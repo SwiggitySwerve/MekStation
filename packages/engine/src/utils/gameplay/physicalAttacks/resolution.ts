@@ -3,7 +3,7 @@ import {
   FiringArc,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { entryAt } from '@/utils/indexed';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import type {
   IPhysicalAttackInput,
@@ -23,6 +23,10 @@ import { hasPhysicalAptitude, rollSkillDice } from '../naturalAptitude';
 import { PUNCH_HIT_TABLE } from './constants';
 import { calculatePhysicalDamage, getPhysicalMissConsequences } from './damage';
 import { standingLeg } from './legAttack';
+import {
+  canonicalUnitType,
+  infantryUnitType,
+} from './restrictionValidationShared';
 import { calculatePhysicalToHit } from './toHit';
 
 /** TWGameManager.java:16140-16149 (48fcb2f64) rolls on the charger's own side. */
@@ -35,6 +39,28 @@ export function chargeAttackerHitArc(
     attacker.position,
     attacker.facing,
   );
+}
+
+/** KickAttackAction.java:367-371 at 48fcb2f64: such a kick hits any side. */
+function kicksOwnHexVehicle(input: IPhysicalAttackInput): boolean {
+  return (
+    input.attackType === 'kick' &&
+    input.targetDistance === 0 &&
+    input.targetHasNativeHitTable === true &&
+    !infantryUnitType(input.targetUnitType) &&
+    !canonicalUnitType(input.targetUnitType)?.startsWith('protome')
+  );
+}
+
+/** One side of four, each as likely, from two dice (ToHitData.java:189). */
+function randomSide(diceRoller: D6Roller): FiringArc {
+  const sides = [
+    FiringArc.Front,
+    FiringArc.Rear,
+    FiringArc.Left,
+    FiringArc.Right,
+  ];
+  return itemAt(sides, (diceRoller() % 2) * 2 + (diceRoller() % 2));
 }
 
 export function determinePhysicalHitLocation(
@@ -182,7 +208,9 @@ export function resolvePhysicalAttack(
           : FiringArc.Front
         : input.attackType === 'leg-attack'
           ? FiringArc.Front
-          : input.targetHitArc;
+          : kicksOwnHexVehicle(input)
+            ? randomSide(diceRoller)
+            : input.targetHitArc;
     const rolledLocation =
       damageResult.targetDamage > 0 && !input.targetHasNativeHitTable
         ? determinePhysicalHitLocation(damageResult.hitTable, diceRoller, {

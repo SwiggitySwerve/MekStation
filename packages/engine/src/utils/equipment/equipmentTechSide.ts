@@ -6,6 +6,7 @@
  * flag says that the item belongs to the other side as well.
  */
 import { TechBase } from '@/types/enums/TechBase';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** An item's technology as lists, filters and labels need it. */
 export interface IEquipmentTechSide {
@@ -55,10 +56,52 @@ export function techTwinIds(
   );
 }
 
-/** A row's accessible name: the technology joins a name that two technologies share. */
+/** `Battle Armor` or `Infantry` for an item that no other unit type carries. */
+export function troopLabel(item: {
+  readonly allowedUnitTypes?: readonly string[];
+}): string | undefined {
+  const [type, another] = item.allowedUnitTypes ?? [];
+  return another === undefined &&
+    (type === UnitType.BATTLE_ARMOR || type === UnitType.INFANTRY)
+    ? type
+    : undefined;
+}
+
+/**
+ * Troop labels, by id, of the items in one list whose name another item of it
+ * has for other units: the battle armor SRM 2 (OS) beside the 'Mech one.
+ */
+export function troopTwinLabels(
+  items: readonly (Parameters<typeof troopLabel>[0] & {
+    readonly id: string;
+    readonly name: string;
+  })[],
+): ReadonlyMap<string, string> {
+  const labels = new Map<string, Set<string | undefined>>();
+  for (const item of items) {
+    const seen = labels.get(item.name) ?? new Set();
+    labels.set(item.name, seen.add(troopLabel(item)));
+  }
+  return new Map(
+    items.flatMap((item) => {
+      const label = troopLabel(item);
+      return label && labels.get(item.name)!.size > 1
+        ? [[item.id, label] as const]
+        : [];
+    }),
+  );
+}
+
+/**
+ * A row's accessible name: the technology joins a name that two technologies
+ * share, and the troop label one that other units' equipment has as well.
+ */
 export function equipmentRowName(
   name: string,
   twin: IEquipmentTechSide | undefined,
+  troop?: string,
 ): string {
-  return twin ? `${name}, ${equipmentTechLabel(twin)}` : name;
+  return [name, twin && equipmentTechLabel(twin), troop]
+    .filter(Boolean)
+    .join(', ');
 }

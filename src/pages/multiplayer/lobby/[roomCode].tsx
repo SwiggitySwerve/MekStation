@@ -7,9 +7,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
-import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
+import {
+  NetworkedGameSurface,
+  usePreloadedGameSurface,
+} from '@/components/multiplayer/NetworkedGameSurfaceLoader';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
@@ -347,6 +351,7 @@ function isTerminalStaleCredentialRejection(
 }
 
 export default function LobbyPage(): React.ReactElement {
+  usePreloadedGameSurface();
   const router = useRouter();
   const roomCode =
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
@@ -520,6 +525,7 @@ export default function LobbyPage(): React.ReactElement {
   if (session.lobbyState.status === 'active') {
     return (
       <LobbyMatchFrame notice={sessionNotice}>
+        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <NetworkedGameSurface
           roomHeader={<LobbyMatchHeader roomCode={roomCode} />}
           compactAvailability
@@ -600,6 +606,7 @@ export default function LobbyPage(): React.ReactElement {
             </Notice>
           </div>
         )}
+        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <LobbyPanel
           lobbyState={session.lobbyState}
           myPlayerId={playerId}

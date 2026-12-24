@@ -14,7 +14,10 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
-import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createMovementDeclaredEvent,
+  createUnitFellEvent,
+} from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
@@ -31,9 +34,20 @@ import {
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions.movement';
 
 it.each([1, 2])(
-  'checks the standing actor before rolling under a VTOL at elevation %i',
+  'checks the standing actor before rolling under two VTOLs at elevation %i',
   (altitude) => {
     const unitId = 'p-mek';
+    const vtol = (id: string) =>
+      turnUnit(id, {
+        unitType: UnitType.VTOL,
+        tonnage: 20,
+        motionType: GroundMotionType.VTOL,
+        vehicleInit: {
+          ...SAMPLE_VEHICLE_INIT,
+          motionType: GroundMotionType.VTOL,
+          altitude,
+        },
+      });
     const initial = createGameSession(
       {
         mapRadius: 8,
@@ -43,16 +57,8 @@ it.each([1, 2])(
       },
       [
         turnUnit(unitId, { unitType: UnitType.BATTLEMECH }),
-        turnUnit('p-vtol', {
-          unitType: UnitType.VTOL,
-          tonnage: 20,
-          motionType: GroundMotionType.VTOL,
-          vehicleInit: {
-            ...SAMPLE_VEHICLE_INIT,
-            motionType: GroundMotionType.VTOL,
-            altitude,
-          },
-        }),
+        vtol('p-vtol'),
+        vtol('p-wingman'),
         turnUnit('enemy'),
       ],
       { id: 'stand-clearance', sequencedTurns: true },
@@ -65,7 +71,7 @@ it.each([1, 2])(
     const moving = advancePhase(
       chooseFirstMover(rolled, GameSide.Player, GameSide.Player),
     );
-    const session = appendEvent(
+    const fallen = appendEvent(
       moving,
       createUnitFellEvent(
         moving.id,
@@ -78,8 +84,25 @@ it.each([1, 2])(
         0,
       ),
     );
-    const from = session.currentState.units[unitId].position;
-    const to = session.currentState.units['p-vtol'].position;
+    const { units } = fallen.currentState;
+    const from = units[unitId].position;
+    const to = units['p-vtol'].position;
+    // A side may have two units in a hex, so the two VTOLs fill this one.
+    const session = appendEvent(
+      fallen,
+      createMovementDeclaredEvent({
+        gameId: fallen.id,
+        sequence: fallen.events.length,
+        turn: fallen.currentState.turn,
+        unitId: 'p-wingman',
+        from: units['p-wingman'].position,
+        to,
+        facing: Facing.Southeast,
+        movementType: MovementType.Stationary,
+        mpUsed: 0,
+        heatGenerated: 0,
+      }),
+    );
     expect(session.currentState.units[unitId].prone).toBe(true);
     const d6 = jest.fn(() => 6);
     const result = applyInteractiveSessionMovement({

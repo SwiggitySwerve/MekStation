@@ -201,11 +201,10 @@ it('rides its host and takes no turn of its own to move or fire', () => {
 it('does not stop its host ending a turn where the squad is', () => {
   const { attacker, target } = units(attached());
   expect(
-    movementStackingDecision(
+    movementStackingDecision({ unit: target }, [
       { unit: target },
-      [{ unit: target }, { unit: attacker }],
-      { sequencedTurns: true },
-    ).canEndGround,
+      { unit: attacker },
+    ]).canEndGround,
   ).toBe(true);
 });
 

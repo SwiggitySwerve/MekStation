@@ -160,7 +160,7 @@ describe('order commands', () => {
     expect(ids()).not.toContain('physical.leg-attack');
   });
 
-  it("offers a squad the 'Mech in its own hex as a melee target", () => {
+  it("offers a squad and a 'Mech the enemy in their own hex as a melee target", () => {
     const session = createDemoSession();
     const { units } = session.currentState;
     const enemy = Object.values(units).find(
@@ -179,6 +179,6 @@ describe('order commands', () => {
         session,
       }).map(({ id }) => id);
     expect(targetsOf(squadState())).toContain(enemy.id);
-    expect(targetsOf(units[OWN])).not.toContain(enemy.id);
+    expect(targetsOf(units[OWN])).toContain(enemy.id);
   });
 });

@@ -8,7 +8,7 @@
  * with every unit's adapted capability (`calculateMovement`, whose height
  * owner treats a `Vehicle` over 100 tons as a super-heavy tank of height 1).
  * A VTOL at altitude 1 therefore shares the band [0, 1] with a 105-ton tank
- * and may not pass or stop over it; a 100-ton tank (height 0) does not.
+ * and may not pass it, only stop with it; a 100-ton tank (height 0) does not.
  *
  * Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
  * - `BLKTankFile.java:108-113` (tracked, above 100 t) and `SuperHeavyTank.java:341-348` (height 1)
@@ -221,7 +221,7 @@ describe('hosted VTOL planning over a visible super-heavy enemy vehicle', () => 
         view.authoritative,
       )!;
       expect(server.canPassGround).toBe(!blocked);
-      expect(server.canEndGround).toBe(!blocked);
+      expect(server.canEndGround).toBe(true);
 
       const context = networkedMoverContext(
         view.mirror,

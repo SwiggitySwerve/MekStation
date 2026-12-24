@@ -292,16 +292,21 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "EXPERIMENTAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaklrm5", "iosstreaklrm5", "osstreaklrm5"],
       "shotsPerTon": 24,
+      "kgPerShot": 41.65,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
       "battleValue": 11,
       "isExplosive": true,
       "introductionYear": 3057,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak LRM 5 Ammo",
+        "Java ammoType:rackSize LRM_STREAK:5",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-lrm-10",
@@ -649,16 +654,28 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-2",
+        "cllrm2os-registry",
+        "balrm2",
+        "isbalrm2-registry",
+        "balrm2os",
+        "isbalrm2os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 16.66,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-2",
+        "Java ammoType:rackSize LRM:2",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-3",
@@ -666,16 +683,28 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-3",
+        "cllrm3os-registry",
+        "balrm3",
+        "isbalrm3-registry",
+        "balrm3os",
+        "isbalrm3os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 24.99,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-3",
+        "Java ammoType:rackSize LRM:3",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-4",
@@ -683,16 +712,28 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-lrm-4",
+        "cllrm4os-registry",
+        "balrm4",
+        "isbalrm4-registry",
+        "balrm4os",
+        "isbalrm4os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 33.32,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-4",
+        "Java ammoType:rackSize LRM:4",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-6",
@@ -700,16 +741,21 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm6"],
       "shotsPerTon": 100,
+      "kgPerShot": 49.98,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-6",
+        "Java ammoType:rackSize LRM:6",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-7",
@@ -785,16 +831,21 @@
       "category": "LRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm12"],
       "shotsPerTon": 100,
+      "kgPerShot": 99.96,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 18,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo ProtoMech LRM-12",
+        "Java ammoType:rackSize LRM:12",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-protomech-lrm-13",

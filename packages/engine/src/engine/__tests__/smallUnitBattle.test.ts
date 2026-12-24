@@ -190,7 +190,9 @@ it('a platoon in the hex of a BattleMech is stomped for a tenth of the kick', ()
   // Piloting 5, a kick's -2, stomping +3 (KickAttackAction.java:309-313).
   expect(calculateKickToHit(platoon).finalToHit).toBe(6);
   expect(calculateKickDamage(platoon)).toBe(2);
-  expect(calculateKickToHit(kick).allowed).toBe(false);
+  // A vehicle in the same hex is kicked like one in the next hex.
+  const vehicle = calculateKickToHit({ ...kick, targetUnitType: 'Vehicle' });
+  expect(vehicle).toMatchObject({ allowed: true, finalToHit: 3 });
   expect(
     calculateKickDamage({ ...platoon, targetUnitType: 'BattleArmor' }),
   ).toBe(20);

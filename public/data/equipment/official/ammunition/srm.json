@@ -161,16 +161,28 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-srm-1",
+        "clsrm1os-registry",
+        "basrm1",
+        "isbasrm1-registry",
+        "basrm1os",
+        "isbasrm1os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 10,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 2,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-1",
+        "Java ammoType:rackSize SRM:1",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-srm-3",
@@ -178,16 +190,28 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-srm-3",
+        "clsrm3os-registry",
+        "basrm3",
+        "isbasrm3-registry",
+        "basrm3-os",
+        "isbasrm3os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 30,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-3",
+        "Java ammoType:rackSize SRM:3",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-ammo-srm-5",
@@ -195,16 +219,28 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-srm-5",
+        "clsrm5os-registry",
+        "basrm5",
+        "isbasrm5-registry",
+        "basrm5os",
+        "isbasrm5os-registry"
+      ],
       "shotsPerTon": 100,
+      "kgPerShot": 50,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 6,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-5",
+        "Java ammoType:rackSize SRM:5",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-srm-2",
@@ -212,16 +248,28 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-streak-srm-2",
+        "streak-srm-2",
+        "streaksrm2-ios",
+        "streaksrm2-os",
+        "isstreaksrm2ios-registry",
+        "isstreaksrm2os-registry"
+      ],
       "shotsPerTon": 50,
+      "kgPerShot": 10,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 54000,
       "battleValue": 5,
       "isExplosive": true,
       "introductionYear": 2814,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 2 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:2",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-srm-4",
@@ -229,16 +277,29 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-streak-srm-4",
+        "streaksrm4prototype",
+        "streak-srm-4",
+        "streaksrm4-ios",
+        "streaksrm4-os",
+        "isstreaksrm4ios-registry",
+        "isstreaksrm4os-registry"
+      ],
       "shotsPerTon": 25,
+      "kgPerShot": 40,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 54000,
       "battleValue": 10,
       "isExplosive": true,
       "introductionYear": 2814,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 4 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:4",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-srm-6",
@@ -246,16 +307,29 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-streak-srm-6",
+        "streaksrm6prototype",
+        "streak-srm-6",
+        "streaksrm6-ios",
+        "streaksrm6-os",
+        "isstreaksrm6ios-registry",
+        "isstreaksrm6os-registry"
+      ],
       "shotsPerTon": 15,
+      "kgPerShot": 60,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 54000,
       "battleValue": 15,
       "isExplosive": true,
       "introductionYear": 2814,
-      "special": []
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 6 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:6",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-srm-1",
@@ -263,16 +337,21 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaksrm1"],
       "shotsPerTon": 100,
+      "kgPerShot": 10,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 3,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3055,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 1 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:1",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-srm-3",
@@ -280,16 +359,21 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaksrm3"],
       "shotsPerTon": 100,
+      "kgPerShot": 30,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 7,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3055,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 3 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:3",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-streak-srm-5",
@@ -297,16 +381,21 @@
       "category": "SRM",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["streaksrm5"],
       "shotsPerTon": 100,
+      "kgPerShot": 50,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 13,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3055,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Streak SRM 5 Ammo",
+        "Java ammoType:rackSize SRM_STREAK:5",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "ammo-srm-2-primitive",

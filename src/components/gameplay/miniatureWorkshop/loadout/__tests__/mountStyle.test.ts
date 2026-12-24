@@ -16,10 +16,10 @@ import {
 } from '../mountStyle';
 
 const RECORDED = {
-  total: 1718,
-  basis: { id: 1058, name: 11, category: 649, fallback: 0 },
+  total: 1651,
+  basis: { id: 1024, name: 11, category: 616, fallback: 0 },
   byCategory: {
-    Ammunition: 444,
+    Ammunition: 411,
     'Ballistic Weapon': 4,
     'Energy Weapon': 1,
     'Misc Equipment': 209,
@@ -181,10 +181,7 @@ const ROWS: readonly Row[] = [
   ['narc', visible('missile', 1, { variant: 'narc' })],
   ['streak-srm-6', visible('streak', 1, { rating: 6, variant: 'srm' })],
   ['streak-lrm-20', visible('streak', 3, { rating: 20, variant: 'lrm' })],
-  [
-    'clstreaksrm2-os-registry',
-    visible('streak', 1, { rating: 2, variant: 'srm' }),
-  ],
+  ['streaksrm2-os', visible('streak', 1, { rating: 2, variant: 'srm' })],
   ['rocket-launcher-10', visible('rocket', 2, { rating: 10 })],
   ['rl3', visible('rocket', 1, { rating: 3 })],
   // Arrow IV launchers draw their own part; tube artillery keeps the plain one.
@@ -204,7 +201,6 @@ const ROWS: readonly Row[] = [
   ],
   ['Prototype Arrow IV', visible('artillery', 3, { variant: 'arrow-iv' })],
   ['long-tom', visible('artillery', 3)],
-  ['islongtomcannon-registry', visible('artillery', 3)],
   ['sniper-cannon', visible('artillery', 3)],
   ['issniper-registry', visible('artillery', 3)],
   ['thumper-cannon', visible('artillery', 2)],
@@ -454,7 +450,7 @@ describe('mountStyle catalog coverage', () => {
       if (item.category === EquipmentCategory.AMMUNITION) ammoDrift += 1;
       else drift.push(item.id);
     }
-    // Measured 2026-12-16 against public/data/equipment/official.
+    // Measured 2026-12-24 against public/data/equipment/official.
     expect({ total: items.length, basis, byCategory, ammoDrift }).toEqual(
       RECORDED,
     );

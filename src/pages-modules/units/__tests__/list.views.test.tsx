@@ -309,7 +309,7 @@ describe('projectCustomUnitListCard', () => {
     const aero = loadFixture('aerospace/Aeshna Heavy Drone Fighter.json');
     const expectedBV = calculateUnitBV(aero);
 
-    const projection = projectCustomUnitListCard(aero, false);
+    const projection = projectCustomUnitListCard(aero);
 
     expect(projection.battleValue).toEqual({
       status: 'available',
@@ -322,7 +322,7 @@ describe('projectCustomUnitListCard', () => {
     const carrier = loadFixture('vehicles/AC-2 Carrier (LB-X).json');
     const { armor: _omitted, ...incompleteVehicle } = carrier;
 
-    const projection = projectCustomUnitListCard(incompleteVehicle, false);
+    const projection = projectCustomUnitListCard(incompleteVehicle);
 
     expect(projection.battleValue).toEqual({ status: 'unavailable' });
   });
@@ -334,7 +334,7 @@ describe('projectCustomUnitListCard', () => {
     const { gyro: _g, cockpit: _c, structure: _s, ...legacyMech } = atlas;
     const expectedBV = calculateUnitBV(legacyMech);
 
-    const projection = projectCustomUnitListCard(legacyMech, false);
+    const projection = projectCustomUnitListCard(legacyMech);
 
     expect(projection.battleValue).toEqual({
       status: 'available',

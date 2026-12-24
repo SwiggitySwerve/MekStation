@@ -197,10 +197,16 @@
       "category": "Ballistic",
       "subType": "Autocannon",
       "techBase": "BOTH",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": 0,
       "heat": 0,
-      "ranges": { "minimum": 0, "short": 1, "medium": 1, "long": 1 },
+      "ranges": {
+        "minimum": 0,
+        "short": 1,
+        "medium": 1,
+        "long": 1,
+        "extreme": 1
+      },
       "weight": 0.5,
       "criticalSlots": 1,
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
@@ -1401,7 +1407,13 @@
       "rulesLevel": "ADVANCED",
       "damage": 20,
       "heat": 20,
-      "ranges": { "minimum": 4, "short": 6, "medium": 13, "long": 20 },
+      "ranges": {
+        "minimum": 4,
+        "short": 6,
+        "medium": 13,
+        "long": 20,
+        "extreme": 30
+      },
       "weight": 20,
       "criticalSlots": 15,
       "vehicleSlots": { "tank": 1, "supportVehicle": 15 },

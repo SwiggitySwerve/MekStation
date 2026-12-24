@@ -16,6 +16,7 @@ import {
 } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { isTrooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
 export interface ISoloUnitReadinessInput {
   readonly unit: IRosterUnitProjection;
@@ -36,7 +37,8 @@ function blocker(
 /**
  * Campaign readiness plus the deployment limits of the solo path: the roster
  * pilot must name this unit and design, and the saved condition must exist,
- * belong to this unit and hold no destroyed location or component.
+ * belong to this unit and hold no destroyed location or component. A squad with
+ * dead troopers deploys with the others.
  */
 export function selectSoloUnitReadiness({
   unit,
@@ -81,7 +83,7 @@ export function selectSoloUnitReadiness({
     !invalid &&
     (deriveRosterReadiness(state, campaign.unitMaxStates?.[unitId]) ===
       'Destroyed' ||
-      state.destroyedLocations.length ||
+      !state.destroyedLocations.every(isTrooperLocation) ||
       state.destroyedComponents.length)
   )
     trailing.push(

@@ -13,7 +13,10 @@
 
 import React from 'react';
 
-import { repairKindShortLabel } from '@/components/campaign/campaignStatusLabels';
+import {
+  repairKindShortLabel,
+  repairWorkLabel,
+} from '@/components/campaign/campaignStatusLabels';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
@@ -28,24 +31,33 @@ export interface RepairPreviewPanelProps {
   readonly tickets: readonly IRepairTicket[] | null;
 }
 
+interface IWorkGroup {
+  readonly kind: RepairTicketKind;
+  readonly label: string;
+  count: number;
+  hours: number;
+}
+
 /**
- * Group tickets by `kind`. Returns insertion-ordered entries so the
+ * Group tickets by what their work is called: the kind, with a platoon's or
+ * squad's replacements apart. Returns insertion-ordered entries so the
  * UI can iterate without sorting.
  */
-function groupByKind(
-  tickets: readonly IRepairTicket[],
-): ReadonlyArray<{ kind: RepairTicketKind; count: number; hours: number }> {
-  const map = new Map<
-    RepairTicketKind,
-    { kind: RepairTicketKind; count: number; hours: number }
-  >();
+function groupByWork(tickets: readonly IRepairTicket[]): readonly IWorkGroup[] {
+  const map = new Map<string, IWorkGroup>();
   for (const t of tickets) {
-    const existing = map.get(t.kind);
+    const label = repairWorkLabel(t, repairKindShortLabel);
+    const existing = map.get(label);
     if (existing) {
       existing.count += 1;
       existing.hours += t.expectedHours;
     } else {
-      map.set(t.kind, { kind: t.kind, count: 1, hours: t.expectedHours });
+      map.set(label, {
+        kind: t.kind,
+        label,
+        count: 1,
+        hours: t.expectedHours,
+      });
     }
   }
   return Array.from(map.values());
@@ -90,7 +102,7 @@ export function RepairPreviewPanel({
     );
   }
 
-  const groups = groupByKind(tickets);
+  const groups = groupByWork(tickets);
   const totalHours = tickets.reduce((sum, t) => sum + t.expectedHours, 0);
   const unmatchedParts = tickets.reduce(
     (sum, t) =>
@@ -145,13 +157,13 @@ export function RepairPreviewPanel({
           <ul className="divide-border-theme-subtle">
             {groups.map((g) => (
               <li
-                key={g.kind}
+                key={g.label}
                 className="border-border-theme-subtle flex items-center justify-between border-b py-2 last:border-b-0"
                 data-testid={`repair-group-${g.kind}`}
               >
                 <div className="flex items-center gap-3">
                   <Badge variant={kindBadgeVariant(g.kind)} size="sm">
-                    {repairKindShortLabel(g.kind)}
+                    {g.label}
                   </Badge>
                   <span className="text-text-theme-secondary text-xs">
                     {plural(g.count, 'ticket')}

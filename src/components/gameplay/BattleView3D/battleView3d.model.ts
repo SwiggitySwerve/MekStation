@@ -14,7 +14,7 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import { HEX_COLORS } from '@/constants/hexMap';
+import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { TerrainType, TokenUnitType } from '@/types/gameplay';
@@ -23,6 +23,7 @@ import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import { fogContactFromToken, isTokenVisibleToViewer } from '../fogVisibility';
+import { hexPlaces, hexStackKey, hexStacks } from '../HexMapDisplay/hexStack';
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import {
@@ -341,16 +342,27 @@ export function buildTokens3D(
   validTargetUnitIds?: ReadonlySet<string>,
 ): readonly IToken3D[] {
   const placed: IToken3D[] = [];
+  const places = hexPlaces(hexStacks(hexStackKey(tokens)));
+  /** The unit at its own place in a hex that it shares. */
+  const settle = (unit: IToken3D): IToken3D => {
+    const place = places.get(unit.unitId);
+    if (!place) return unit;
+    const world = {
+      x: unit.world.x + place.x / HEX_SIZE,
+      z: unit.world.z + place.y / HEX_SIZE,
+    };
+    return { ...unit, world, scale: unit.scale * place.scale };
+  };
   for (const token of tokens) {
     if (!isTokenVisibleToViewer(token)) {
       const contact = withheldContact3D(token, board);
-      if (contact) placed.push(contact);
+      if (contact) placed.push(settle(contact));
       continue;
     }
     const hex = token.position;
     const weightClass =
       token.unitType === TokenUnitType.Mech ? token.weightClass : undefined;
-    placed.push({
+    const unit: IToken3D = {
       unitId: token.unitId,
       name: token.name,
       hex,
@@ -372,7 +384,8 @@ export function buildTokens3D(
       isSelected: token.isSelected,
       isActive: token.isActiveUnit === true && !token.isDestroyed,
       dimmed: false,
-    });
+    };
+    placed.push(settle(unit));
   }
   return placed;
 }

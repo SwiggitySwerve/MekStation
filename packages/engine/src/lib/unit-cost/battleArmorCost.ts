@@ -109,15 +109,20 @@ function variablePrice(
   return undefined;
 }
 
-/**
- * Price a squad; `priceOf` supplies the equipment catalog's prices. What the
- * file does not state (movement, armor, equipment) is named in `unpriced`.
- */
-export function calculateBattleArmorCost(
-  design: object,
+/** The C-bills of one suit, in the parts a squad's price is made from. */
+interface ISuitCost {
+  /** Chassis, movement, manipulators and augmentations. */
+  readonly frame: number;
+  readonly armorPoint: number;
+  readonly equipment: number;
+  readonly unpriced: readonly string[];
+}
+
+/** Prices one suit, before the Clan structure multiplier and training. */
+function suitCost(
+  unit: IBattleArmorCostUnit,
   priceOf: EquipmentPriceLookup,
-): IUnitCost {
-  const unit = design as IBattleArmorCostUnit;
+): ISuitCost {
   const { movement = {}, weightClass, motionType = '' } = unit;
   const unpriced = new Set<string>(
     (['movement', 'armorPerTrooper', 'equipment'] as const).filter(
@@ -161,22 +166,61 @@ export function calculateBattleArmorCost(
     if (!AUGMENTATION_COST[id]) unpriced.add(`augmentation ${id}`);
     return sum + (AUGMENTATION_COST[id] ?? 0);
   }, 0);
-  const suit =
+  const frame =
     chassis +
     perJump * jump +
     25_000 * Math.max(0, (movement.groundMP ?? 0) - 1) +
     // Manipulators are part of the suit, not of its equipment (BACC:88-99).
     price(installed.filter(({ name }) => arms.includes(name))) +
-    (armorCost ?? 0) * (unit.armorPerTrooper ?? 0) +
     augmentations;
-  // Structure multiplier and training (BACC:110-119).
-  const clan = unit.clanChassis || unit.techBase === 'CLAN';
-  const trained = clan ? suit * 1.1 + 200_000 : suit + 150_000;
   // A turret mount is listed in MegaMek's report but never added to the total
   // (CostCalculator.java:122-136).
   const equipment = price(installed.filter(({ name }) => !arms.includes(name)));
   return {
-    total: wholeCents((trained + equipment) * unit.squadSize),
+    frame,
+    armorPoint: armorCost ?? 0,
+    equipment,
     unpriced: Array.from(unpriced),
   };
+}
+
+/**
+ * Price a squad; `priceOf` supplies the equipment catalog's prices. What the
+ * file does not state (movement, armor, equipment) is named in `unpriced`.
+ */
+export function calculateBattleArmorCost(
+  design: object,
+  priceOf: EquipmentPriceLookup,
+): IUnitCost {
+  const unit = design as IBattleArmorCostUnit;
+  const { frame, armorPoint, equipment, unpriced } = suitCost(unit, priceOf);
+  const suit = frame + armorPoint * (unit.armorPerTrooper ?? 0);
+  // Structure multiplier and training (BACC:110-119).
+  const clan = unit.clanChassis || unit.techBase === 'CLAN';
+  const trained = clan ? suit * 1.1 + 200_000 : suit + 150_000;
+  return {
+    total: wholeCents((trained + equipment) * unit.squadSize),
+    unpriced: [...unpriced],
+  };
+}
+
+/**
+ * What a squad pays to replace a lost suit and to patch armor. MekHQ e7adc2c6f
+ * prices a suit without training or the Clan multiplier
+ * (parts/BattleArmorSuit.java `initializeExtraCostsAndTons` reads
+ * BattleArmor.java:1175 `getAlternateCost`) and armor by the point
+ * (parts/BAArmor.java `getPointCost`). `suit` is without its armor, which a
+ * repair orders by the point. Undefined for a suit that cannot be priced whole.
+ */
+export function battleArmorPartCost(
+  design: object,
+  priceOf: EquipmentPriceLookup,
+): { readonly suit: number; readonly armorPoint: number } | undefined {
+  const { frame, armorPoint, equipment, unpriced } = suitCost(
+    design as IBattleArmorCostUnit,
+    priceOf,
+  );
+  return unpriced.length > 0
+    ? undefined
+    : { suit: wholeCents(frame + equipment), armorPoint };
 }

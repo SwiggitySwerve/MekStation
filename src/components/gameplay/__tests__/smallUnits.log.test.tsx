@@ -6,7 +6,16 @@ import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { unitStatusKind } from '@/components/gameplay/soloReview/unitStatusWording';
 import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
-import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import {
+  accumulatorToToken,
+  seedAccumulator,
+} from '@/hooks/replay/useHexMapStateFromEvents.tokens';
+import {
+  GameEventType,
+  GameSide,
+  type IGameEvent,
+  type IGameUnit,
+} from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { formatEvent } from '../EventLogDisplay.formatters';
@@ -133,6 +142,58 @@ it('counts troopers, not structure, among the battle losses', () => {
   expect(screen.getByText('Troopers Lost')).toBeInTheDocument();
   expect(screen.queryByText('Structure Lost')).toBeNull();
   expect(screen.queryByText('Armor Lost')).toBeNull();
+});
+
+it('counts from the troopers a campaign unit opened the battle with', () => {
+  const [foot, suits] = (created.payload as { units: object[] }).units;
+  const condition = (structure: Record<string, number>) => ({
+    campaignCondition: {
+      pilotWounds: 0,
+      heat: 0,
+      armor: {},
+      structure,
+      ammo: {},
+    },
+  });
+  const carried = [
+    {
+      ...created,
+      payload: {
+        ...created.payload,
+        units: [
+          { ...foot, ...condition({ platoon: 24 }) },
+          {
+            ...suits,
+            ...condition({
+              trooper_1: 1,
+              trooper_2: 0,
+              trooper_3: 1,
+              trooper_4: 1,
+            }),
+          },
+        ],
+      },
+    } as unknown as IGameEvent,
+    hit(1, 'foot', 'platoon', 2, 0, 22),
+  ];
+  const { units } = carried[0]!.payload as { units: IGameUnit[] };
+  expect(
+    units.map((entry) => accumulatorToToken(seedAccumulator(entry))),
+  ).toEqual([
+    expect.objectContaining({ infantryCount: 24 }),
+    expect.objectContaining({ trooperCount: 3 }),
+  ]);
+  render(
+    <BattleLosses
+      report={{
+        log: carried,
+        units: [{ unitId: 'foot', designation: 'Foot Platoon' }],
+      }}
+    />,
+  );
+  expect(screen.getByText('Troopers Lost').nextSibling).toHaveTextContent(
+    /^2$/,
+  );
 });
 
 it('calls a platoon under a quarter, or a squad under half, crippled', () => {

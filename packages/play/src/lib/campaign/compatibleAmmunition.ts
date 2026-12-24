@@ -5,10 +5,7 @@
  * The kind of an ammunition is read from its id. An id this does not read is
  * shared only with bins of the same id.
  */
-import { partIdFor } from './partIdentity';
-
-/** A repair's ammunition part: `ammo-<location>-<index>-<catalog ammo id>`. */
-export const BIN_PART = /^ammo-[a-z-]+?-\d+-(.+)$/;
+import { BIN_PART, partIdFor } from './partIdentity';
 
 interface IAmmoKind {
   readonly family: string;

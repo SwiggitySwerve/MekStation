@@ -151,7 +151,9 @@ export const refitProcessor: IDayProcessor = {
         });
       }
 
-      return result.order;
+      return result.completed
+        ? { ...result.order, completedOn: campaign.currentDate.toISOString() }
+        : result.order;
     });
 
     const unitCombatStates = { ...campaign.unitCombatStates };

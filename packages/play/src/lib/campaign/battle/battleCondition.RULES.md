@@ -12,6 +12,7 @@ A campaign unit fights with the damage it has. Two functions own that, and no la
 - A unit without a record starts whole.
 - A record older than `IDestroyedComponent.hits` names a damaged part without its slot. Its repair ticket stays, but no battle can place that damage.
 - A vehicle's motive damage and wounded crew positions, and an aircraft's engine, avionics and control surface hits. They are kept as damaged parts like any other. The thrust lost to a failed control roll, lost fuel and a stunned crew end with the battle.
+- A platoon's structure is its living troopers, and each trooper of a battle armor squad is a location with one point of structure and the armor of the suit. The dead stay out of the next battle until they are replaced; the unit keeps its full strength on record, and a platoon's firepower and a squad's attacks follow the living.
 - Opponents are made for one mission and have no record.
 
 ## Battles from before this was recorded

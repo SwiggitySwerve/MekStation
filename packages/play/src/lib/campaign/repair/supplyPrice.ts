@@ -5,7 +5,7 @@
  *
  * A component costs its equipment catalog price, and a round its share of its
  * bin's price. Armor, structure and frame parts are priced from the unit they
- * are for (`systemPartCost.ts`). What neither prices, and any such part ordered
+ * are for (`systemPartCost.ts`), and a replacement trooper as a recruit. What neither prices, and any such part ordered
  * for no unit, takes a flat stand-in rate, which `isStandInPrice` tells.
  * Prices come from the catalog files built into the app, so the browser and the
  * server agree. Labor is free and parts already in stores cost nothing.
@@ -16,12 +16,22 @@ import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
+import {
+  getBaseSalaryForRole,
+  RECRUIT_SALARY_MONTHS,
+} from '@/lib/finances/salaryRoles';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { ratedEnginePrice } from '@/lib/unit-cost/ratedEngine';
+import {
+  isSuit,
+  isSuitArmor,
+  REPLACEMENT_TROOPER,
+} from '@/lib/unit-cost/smallUnitParts';
 import {
   systemPartCost,
   type IPartDesign,
 } from '@/lib/unit-cost/systemPartCost';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
@@ -29,8 +39,7 @@ import {
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBV/catalogData';
 
-import { BIN_PART } from '../compatibleAmmunition';
-import { partIdFor } from '../partIdentity';
+import { BIN_PART, partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
 /** Stand-in C-bills per point, round or component where nothing prices it. */
@@ -68,8 +77,14 @@ export type SupplyKind = keyof typeof SUPPLY_RATES;
  */
 export function supplyKindOf(part: string): SupplyKind {
   const partId = partIdFor(part);
-  if (partId === partIdFor('standard-armor-pt')) return 'armor';
-  if (partId.startsWith('internal-structure-')) return 'structure';
+  if (partId === partIdFor('standard-armor-pt') || isSuitArmor(partId))
+    return 'armor';
+  if (
+    partId.startsWith('internal-structure-') ||
+    partId === REPLACEMENT_TROOPER ||
+    isSuit(partId)
+  )
+    return 'structure';
   return /(?:^|-)ammo(?:-|$)/.test(partId) ? 'ammo' : 'component';
 }
 
@@ -112,6 +127,21 @@ export function isStandInPrice(part: string, design?: IPartDesign): boolean {
 }
 
 /**
+ * What unnamed soldiers for a platoon cost: two months of a soldier's salary
+ * each, as MekHQ e7adc2c6f prices a recruit (RecruitmentCosts.java:42), and
+ * nothing where the campaign does not pay for hiring. Like a recruit's price it
+ * reads the salary table even where the campaign pays everyone alike.
+ */
+function replacementTroopersPrice(
+  options: ICampaignOptions,
+  quantity: number,
+): number {
+  if (options.payForRecruitment === false) return 0;
+  const salary = getBaseSalaryForRole(CampaignPersonnelRole.SOLDIER, options);
+  return Math.round(quantity * RECRUIT_SALARY_MONTHS * salary);
+}
+
+/**
  * Whole C-bills for `quantity` of one part. `design` is the unit the part is
  * for; an order for stores has none, so only the part's own technology raises
  * the price and a part priced by the unit takes its stand-in.
@@ -124,6 +154,8 @@ export function supplyPrice(
   design: IPartDesign = {},
   listed?: number,
 ): number {
+  if (partIdFor(partId) === REPLACEMENT_TROOPER)
+    return replacementTroopersPrice(options, quantity);
   const pays =
     kind === 'ammo' ? options.payForAmmunition : options.payForRepairs;
   return pays
@@ -177,6 +209,7 @@ export function unitPartOrder(
   const partId = partIdFor(part);
   if (
     !options.payForRepairs ||
+    partId === REPLACEMENT_TROOPER ||
     supplyKindOf(partId) === 'ammo' ||
     !isStandInPrice(partId) ||
     !Object.values(unitMaxStates ?? {}).some((one) => one.newPrice?.partPrices)

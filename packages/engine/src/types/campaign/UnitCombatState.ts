@@ -132,6 +132,11 @@ export interface IUnitNewPrice {
    * saves until a load fills it, and when the design does not give a rating.
    */
   readonly enginePart?: string;
+  /**
+   * The part name of a squad's own suit (`smallUnitParts.ts`). Absent in older
+   * saves until a load fills it.
+   */
+  readonly suitPart?: string;
   /** Absent in older saves until a load fills it. */
   readonly upkeep?: IUnitUpkeepFacts;
 }

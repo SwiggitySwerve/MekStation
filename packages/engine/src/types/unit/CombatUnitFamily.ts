@@ -45,29 +45,20 @@ export class UnsupportedBattleUnitError extends Error {
 
 /**
  * Why a campaign or hosted battle cannot use a unit of this family, or
- * undefined. No battle fields a family that is for look-up only. A campaign,
- * co-op missions included, carries a unit's state to its next battle and does
- * not do that yet for troopers.
+ * undefined. No battle fields a family that is for look-up only.
  */
 export function familyBattleRefusal(
   name: string,
-  battle: 'campaign' | 'hosted',
   family: UnitFamily | undefined,
 ): string | undefined {
-  if (isLookUpOnlyFamily(family)) return `${name}: ${LOOK_UP_ONLY_REFUSAL}`;
-  return battle === 'campaign' &&
-    (family === 'infantry' || family === 'battlearmor')
-    ? `${name} is infantry, and campaign battles cannot use infantry or battle armor yet. Choose another unit, or play it in a Quick Game, an encounter or a hosted match.`
+  return isLookUpOnlyFamily(family)
+    ? `${name}: ${LOOK_UP_ONLY_REFUSAL}`
     : undefined;
 }
 
 /** Whether a campaign can field a unit of this family. */
 export function campaignFieldsFamily(family: UnitFamily | undefined): boolean {
-  return (
-    family !== undefined &&
-    isSkirmishFamily(family) &&
-    familyBattleRefusal('', 'campaign', family) === undefined
-  );
+  return family !== undefined && isSkirmishFamily(family);
 }
 
 /** Refuses a unit where `familyBattleRefusal` gives a reason. */

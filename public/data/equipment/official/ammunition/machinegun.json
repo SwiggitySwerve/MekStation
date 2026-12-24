@@ -189,16 +189,26 @@
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "clan-machine-gun",
+        "mga",
+        "machine-gun",
+        "ismga-registry"
+      ],
       "shotsPerTon": 200,
+      "kgPerShot": 5,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 1,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Machine Gun Ammo - Proto",
+        "Java ammoType:rackSize MG:2",
+        "Java munitions: M_STANDARD"
+      ]
     },
     {
       "id": "clan-light-machine-gun-ammo-proto",
@@ -206,16 +216,26 @@
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
-      "rulesLevel": "UNOFFICIAL",
-      "compatibleWeaponIds": [],
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [
+        "lmga",
+        "clan-light-machine-gun",
+        "islmga-registry",
+        "light-machine-gun"
+      ],
       "shotsPerTon": 200,
+      "kgPerShot": 5,
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 0,
       "battleValue": 1,
       "isExplosive": true,
-      "introductionYear": 3060,
-      "special": []
+      "introductionYear": 3050,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Proto",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

@@ -226,7 +226,6 @@ async function adaptAssignments(
     if (unit)
       assertFamilyCanBattle(
         resolvedRef,
-        'campaign',
         parseUnitReference(resolvedRef).family,
       );
     const saved =

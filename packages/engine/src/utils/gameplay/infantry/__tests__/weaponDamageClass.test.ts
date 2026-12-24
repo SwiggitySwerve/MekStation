@@ -125,7 +125,7 @@ describe('matchInfantryDamageClass over the whole catalog', () => {
       Cls.AreaEffect,
       `arrow-iv-launcher clan-arrow-iv-launcher prototypearrowiv-registry
        long-tom sniper-cannon thumper-cannon islongtom-registry
-       islongtomcannon-registry issniper-registry isthumper-registry
+       issniper-registry isthumper-registry
        isprimitivelongtom-registry cruisemissile50 cruisemissile70
        cruisemissile90 cruisemissile120`,
     ],
@@ -250,19 +250,19 @@ improved-medium-laser improved-small-laser improvedheavygaussrifle
 isbaapds-registry isbaermediumlaser-registry isbaersmalllaser-registry
 isbamediumlaser-registry isbaplasmarifle-registry isbasmalllaser-registry
 isbasupportppc-registry isbataser-registry isbpod-registry
-iserlargelaserprototype-registry isgaussrifleprototype-registry
+iserlargelaserprototype-registry
 islbxac10prototype-registry isprototypetag-registry
 isrischyperlaser-registry isultraac5prototype-registry lac-2 lac-5
 large-heavy-laser large-laser laser-ams lb-10-x-ac lb-2-x-ac lb-20-x-ac
 lb-5-x-ac light-blazer-registry light-gauss-rifle light-ppc magshotgr
 mass-driver-heavy-registry mass-driver-light-registry
 mass-driver-medium-registry medium-heavy-laser medium-laser nail-rivet-gun
-nail-rivet-gun-registry naval-autocannon-nac-10-registry
+naval-autocannon-nac-10-registry
 naval-autocannon-nac-20-registry naval-autocannon-nac-25-registry
 naval-autocannon-nac-30-registry naval-autocannon-nac-35-registry
 naval-autocannon-nac-40-registry naval-gauss-heavy
-naval-gauss-heavy-registry naval-gauss-light naval-gauss-light-registry
-naval-gauss-medium naval-gauss-medium-registry naval-laser-35-registry
+naval-gauss-light
+naval-gauss-medium naval-laser-35-registry
 naval-laser-45-registry naval-laser-55-registry naval-ppc-heavy-registry
 naval-ppc-light-registry naval-ppc-medium-registry ppc
 primitive-prototype-large-laser-registry
