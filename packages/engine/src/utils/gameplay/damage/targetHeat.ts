@@ -14,7 +14,13 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
-import { iatmRound, isInfernoBin } from '../ammoTracking/state';
+import {
+  findAvailableAmmoBin,
+  iatmRound,
+  isInfernoBin,
+} from '../ammoTracking/state';
+import { missileRackSize } from '../clusterWeapons/missileRack';
+import { isDropShipUnit } from '../lineOfSight.terrain';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
 import {
@@ -94,6 +100,46 @@ export function infernoMissileGroups(
     { length: Math.ceil(landed / DAMAGE_PER_INFERNO_MISSILE) },
     () => DAMAGE_PER_INFERNO_MISSILE,
   );
+}
+
+/**
+ * Troopers a rack of infernos kills in a platoon: three for each missile of the
+ * rack, past cover and armor (SRMInfernoHandler.java calcHits,
+ * CLIATMHandler.java:160-163, TWGameManager.java:7748-7778).
+ */
+export function infernoCasualties(
+  weaponId: string,
+  weaponName: string,
+  troopers: number,
+): number | undefined {
+  const rack = missileRackSize(weaponId, weaponName);
+  return rack === undefined ? undefined : Math.min(3 * rack, troopers);
+}
+
+/**
+ * What a hit does to the target when the weapon's next bin holds infernos, for
+ * previews and the computer: undefined for other rounds, and for a squad, a
+ * ProtoMech or a conventional fighter, which take them as ordinary damage.
+ */
+export function infernoDamage(
+  weapon: { readonly id: string; readonly name: string },
+  target: Pick<IUnitGameState, 'combatState' | 'unitType'>,
+  ammoState: IUnitGameState['ammoState'],
+): number | undefined {
+  const bin = findAvailableAmmoBin(ammoState ?? {}, weapon.name, weapon.id);
+  if (!bin || shotMode(weapon, undefined, bin) !== 'Heat') return undefined;
+  const { combatState } = target;
+  if (combatState?.kind === 'platoon')
+    return infernoCasualties(
+      weapon.id,
+      weapon.name,
+      combatState.state.survivingTroopers,
+    );
+  return combatState?.kind === 'vehicle' ||
+    isDropShipUnit(target) ||
+    tracksHeat(target)
+    ? 0
+    : undefined;
 }
 
 /**

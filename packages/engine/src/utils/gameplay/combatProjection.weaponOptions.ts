@@ -21,7 +21,7 @@ import {
   type IClusterPilot,
 } from './damage/expectedDamage';
 import { damageAtRange } from './damage/rangeDamage';
-import { averageHitDamage } from './damage/targetHeat';
+import { averageHitDamage, infernoDamage } from './damage/targetHeat';
 import { type determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { zeroRangeAttackDetails } from './weaponAttackDistance';
@@ -32,7 +32,9 @@ import {
 
 /** What a projection reads of the firing unit. */
 type IProjectedShooter = IClusterPilot &
-  Partial<Pick<IUnitGameState, 'combatState' | 'smallUnitWeaponsById'>>;
+  Partial<
+    Pick<IUnitGameState, 'combatState' | 'smallUnitWeaponsById' | 'ammoState'>
+  >;
 
 /** What one shot costs and does, over `distance` hexes, to `target` and from
  * `shooter` when they are known. A hit that rolls on the cluster table with an
@@ -61,6 +63,7 @@ export function weaponImpactForStatus(
     weapon.capacitor === 'charged',
     target,
   );
+  const burned = target && infernoDamage(weapon, target, shooter?.ammoState);
   const smallUnitDamage =
     target &&
     averageSmallUnitDamage({
@@ -83,6 +86,7 @@ export function weaponImpactForStatus(
     weaponName: weapon.name,
     heat: weapon.heat,
     damage:
+      burned ??
       smallUnitDamage ??
       (target ? averageHitDamage({ ...weapon, damage }, target) : damage),
     ammoConsumed:

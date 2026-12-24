@@ -13,7 +13,10 @@ import {
   expectedClusterHits,
   expectedClusterHitsForSize,
 } from '@/utils/gameplay/damage/expectedDamage';
-import { averageHitDamage } from '@/utils/gameplay/damage/targetHeat';
+import {
+  averageHitDamage,
+  infernoDamage,
+} from '@/utils/gameplay/damage/targetHeat';
 import { damageThroughBlueShield } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
 
@@ -86,6 +89,11 @@ export function damageAgainst(
     target.blueShieldActive === true,
   );
   const combatState = target.estimatedShotContext?.terrainUnit?.combatState;
+  // Heat and burned vehicles stay worth the damage of ordinary missiles.
+  if (combatState?.kind === 'platoon') {
+    const burned = infernoDamage(weapon, { combatState }, attacker?.ammoState);
+    if (burned !== undefined) return burned;
+  }
   // How many of a squad's or platoon's own weapons hit is not known here.
   const onPlatoon = weapon.smallUnit
     ? undefined

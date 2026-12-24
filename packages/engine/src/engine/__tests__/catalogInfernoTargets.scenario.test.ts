@@ -2,6 +2,9 @@
  * Inferno missiles fired from a launcher at units that do not track heat
  * (MegaMek 48fcb2f64 TWGameManager.deliverInfernoMissiles, :7422-7780).
  */
+import type { IAIUnitState } from '@/simulation/ai/types';
+
+import { damageAgainst } from '@/simulation/ai/AIWeaponDamage';
 import {
   buildScenario,
   runPhaseWithResult,
@@ -15,7 +18,9 @@ import {
   type IDamageAppliedPayload,
   type IGameEvent,
   type IUnitGameState,
+  type IWeaponStatus,
 } from '@/types/gameplay';
+import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
 
@@ -159,6 +164,42 @@ it('kills three troopers of a platoon for every missile of the rack', () => {
 
   expect(damageDone(events)).toBe(Math.min(18, troopers));
   expect(Object.values(structure)[0]).toBe(Math.max(0, troopers - 18));
+});
+
+it.each([
+  ['three troopers a missile on a platoon', PLATOON, 18],
+  ['no damage on a vehicle', TANK, 0],
+  ["no damage on a 'Mech", GUILLOTINE, 0],
+])('forecasts %s', (_name, file, most) => {
+  const { attacker, session } = catalogBattle(INFERNO_GUILLOTINE, 1, file);
+  const { damage, id, name } = attacker.weapons.find((w) =>
+    /srm 6/i.test(w.name),
+  )!;
+  const { units } = session.getSession().currentState;
+  const status = {
+    id,
+    name,
+    damage,
+    ranges: { short: 3, medium: 6, long: 9 },
+  } as unknown as IWeaponStatus;
+
+  expect(
+    weaponImpactForStatus(status, 1, units.target, units.attacker).damage,
+  ).toBe(Math.min(most, Object.values(units.target.structure)[0]));
+});
+
+it('has the computer count the troopers infernos kill', () => {
+  const { attacker, session } = catalogBattle(INFERNO_GUILLOTINE, 1, PLATOON);
+  const { units } = session.getSession().currentState;
+  const target = {
+    unitId: 'target',
+    estimatedShotContext: { terrainUnit: units.target },
+  } as unknown as IAIUnitState;
+  const rack = attacker.weapons.find((w) => /srm 6/i.test(w.name))!;
+
+  expect(damageAgainst(rack, target, units.attacker)).toBe(
+    Math.min(18, Object.values(units.target.structure)[0]),
+  );
 });
 
 /** One inferno missile handed to the owner of native hits. */
