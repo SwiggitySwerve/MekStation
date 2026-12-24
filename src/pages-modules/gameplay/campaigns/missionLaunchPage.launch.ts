@@ -6,7 +6,11 @@ import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
-import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import {
+  ALREADY_FOUGHT,
+  battleToFight,
+  waitingResult,
+} from '@/lib/campaign/contracts/contractBattles';
 import {
   CoopMissionCheckpointConflict,
   CoopMissionLaunchRefusal,
@@ -356,6 +360,8 @@ export async function prepareSoloMissionEncounter({
     launchHead,
   });
   const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
+  if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
+    throw new Error(ALREADY_FOUGHT);
   const result = await materializeCampaignMissionEncounter({
     campaign,
     missionId: missionKey,
