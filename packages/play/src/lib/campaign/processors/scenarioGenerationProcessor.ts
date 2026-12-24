@@ -128,9 +128,12 @@ export function getCombatTeamsForContract(
   contract: IContract,
 ): readonly ICombatTeam[] {
   const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
-  const assigned = (campaign.combatTeams ?? []).filter(
-    ({ forceId }) => campaign.forces.get(forceId)?.unitIds.length !== 0,
-  );
+  const assigned = (campaign.combatTeams ?? []).filter(({ forceId }) => {
+    const force = campaign.forces.get(forceId);
+    return (
+      force?.unitIds.length !== 0 && force?.forceType !== ForceRole.SECURITY
+    );
+  });
   return [
     ...assigned,
     ...deriveCombatTeamsFromForces(campaign).filter(

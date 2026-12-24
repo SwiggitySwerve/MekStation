@@ -59,6 +59,7 @@ import {
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { ForceRole } from '@/types/campaign/enums';
 
 export default function CoopMissionLaunchPage(): React.ReactElement {
   const router = useRouter();
@@ -265,7 +266,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       <MissionForcesPanel
         campaignId={loadedCampaign.id}
         forces={Array.from(loadedCampaign.forces.values()).filter(
-          (force) => force.unitIds.length > 0,
+          (force) =>
+            force.unitIds.length > 0 && force.forceType !== ForceRole.SECURITY,
         )}
         localPlayerId={localPlayerId}
         localPick={localPick}

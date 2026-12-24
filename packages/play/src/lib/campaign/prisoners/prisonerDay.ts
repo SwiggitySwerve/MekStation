@@ -4,7 +4,6 @@
  * fortnightly check brings events or the overflow choice.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRandomEvent } from '@/types/campaign/events/randomEventTypes';
 import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
@@ -22,6 +21,8 @@ import {
   DEFAULT_CAPACITY_PERCENT,
   degradeTemporaryCapacity,
   prisonerCapacity,
+  prisonerPlaces,
+  type IPrisonerGuards,
 } from './capacity';
 import {
   openPrisonerDecision,
@@ -107,7 +108,7 @@ function contractEndOffer(
 function settleDecision(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];
@@ -151,7 +152,7 @@ function settleDecision(
 function fortnightlyCheck(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
   random: RandomFn,
 ): {
   readonly campaign: ICampaign;
@@ -159,6 +160,7 @@ function fortnightlyCheck(
 } {
   const day = date.toISOString().slice(0, 10);
   const held = guardedPrisoners(campaign).length;
+  const places = prisonerPlaces(campaign, date);
   const { total } = prisonerCapacity(campaign, roster);
   let next: ICampaign = {
     ...campaign,
@@ -175,6 +177,7 @@ function fortnightlyCheck(
     date,
     random,
     total,
+    places,
   ).map((event) => {
     if (EVENT_RESPONSES.has(event.eventType)) {
       ask({ kind: 'event', openedOn: day, eventType: event.eventType });
@@ -196,14 +199,14 @@ function fortnightlyCheck(
     });
     return { ...event, description: [event.description, ...notes].join(' ') };
   });
-  if (!events.length && held > total) {
+  if (!events.length && places > total) {
     ask(overflowDecision(next, total, day));
     events.push({
       id: `prisoner-overflow-${day}`,
       category: RandomEventCategory.PRISONER,
       severity: RandomEventSeverity.MAJOR,
       title: 'Too Many Prisoners',
-      description: `You hold ${held} prisoners and can guard ${total}. Decide what to do on the Personnel page before the next check.`,
+      description: `You hold ${held} prisoners${places > held ? `, who take ${places} places,` : ''} and can guard ${total}. Decide what to do on the Personnel page before the next check.`,
       effects: [],
       timestamp: date.toISOString(),
     });
@@ -218,7 +221,7 @@ function fortnightlyCheck(
 export function processPrisonerDay(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];
@@ -238,7 +241,7 @@ export function processPrisonerDay(
 function processGuardDay(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];

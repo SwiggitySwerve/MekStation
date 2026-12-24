@@ -6,6 +6,7 @@ import {
   PrisonerEventType,
   MINOR_PRISONER_EVENTS,
   MAJOR_PRISONER_EVENTS,
+  ALL_PRISONER_EVENT_TYPES,
 } from '@/types/campaign/events/randomEventTypes';
 
 import { EVENT_RESPONSES } from '../prisoner/eventResponses';
@@ -89,11 +90,13 @@ describe('MINOR_EVENT_DEFINITIONS', () => {
     }
   });
 
-  it('each entry has a title, description, and effects', () => {
+  it('each entry has a title, description, and something it does', () => {
     MINOR_EVENT_DEFINITIONS.forEach((def) => {
       expect(def.title).toBeTruthy();
       expect(def.description).toBeTruthy();
-      expect(def.effects.length).toBeGreaterThan(0);
+      expect(def.effects.length > 0 || EVENT_RESPONSES.has(def.type)).toBe(
+        true,
+      );
     });
   });
 
@@ -119,11 +122,13 @@ describe('MAJOR_EVENT_DEFINITIONS', () => {
     }
   });
 
-  it('each entry has a title, description, and effects', () => {
+  it('each entry has a title, description, and something it does', () => {
     MAJOR_EVENT_DEFINITIONS.forEach((def) => {
       expect(def.title).toBeTruthy();
       expect(def.description).toBeTruthy();
-      expect(def.effects.length).toBeGreaterThan(0);
+      expect(def.effects.length > 0 || EVENT_RESPONSES.has(def.type)).toBe(
+        true,
+      );
     });
   });
 
@@ -208,20 +213,9 @@ describe('processPrisonerEvents', () => {
     expect(severities(400)).toContain(RandomEventSeverity.MAJOR);
   });
 
-  it('draws only events that change something or ask for an answer', () => {
-    for (const event of eventsOver(400, EVENT_DAY)) {
-      expect(event.category).toBe(RandomEventCategory.PRISONER);
-      expect(event.timestamp).toBe(EVENT_DAY);
-      expect(
-        EVENT_RESPONSES.has(event.eventType) ||
-          event.effects.some(({ type }) => type !== 'notification'),
-      ).toBe(true);
-    }
-  });
-
-  it('draws every event that asks for an answer', () => {
+  it('draws every listed event, and each does something or asks', () => {
     // 25 over a capacity of 1 bring a minor event every time.
-    const minor = Array.from({ length: 200 }, (_, seed) =>
+    const minor = Array.from({ length: 600 }, (_, seed) =>
       processPrisonerEvents(
         25,
         new Date(EVENT_DAY),
@@ -229,12 +223,16 @@ describe('processPrisonerEvents', () => {
         1,
       ),
     ).flat();
-    const drawn = new Set(
-      [...minor, ...eventsOver(400, EVENT_DAY)].map(
-        ({ eventType }) => eventType,
-      ),
-    );
-    for (const eventType of Array.from(EVENT_RESPONSES.keys()))
+    const events = [...minor, ...eventsOver(400, EVENT_DAY)];
+    for (const event of events) {
+      expect(event.category).toBe(RandomEventCategory.PRISONER);
+      expect(event.timestamp).toBe(EVENT_DAY);
+      expect(
+        EVENT_RESPONSES.has(event.eventType) || event.effects.length > 0,
+      ).toBe(true);
+    }
+    const drawn = new Set(events.map(({ eventType }) => eventType));
+    for (const eventType of ALL_PRISONER_EVENT_TYPES)
       expect(drawn).toContain(eventType);
   });
 

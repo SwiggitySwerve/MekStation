@@ -19,6 +19,7 @@ import {
   publishCoopParticipation,
   subscribeCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { ForceRole } from '@/types/campaign/enums';
 
 import {
   participationRefusalMessage,
@@ -38,7 +39,10 @@ function openingPick(campaign: ICampaign | null): MissionForcePick {
   if (campaign?.coopSession?.mode !== 'host') return COMMAND_HQ;
   const root = campaign.forces.get(campaign.rootForceId);
   const force = [root, ...Array.from(campaign.forces.values())].find(
-    (candidate) => candidate && candidate.unitIds.length > 0,
+    (candidate) =>
+      candidate &&
+      candidate.unitIds.length > 0 &&
+      candidate.forceType !== ForceRole.SECURITY,
   );
   return force ? { choice: 'deploy', forceId: force.id } : COMMAND_HQ;
 }
