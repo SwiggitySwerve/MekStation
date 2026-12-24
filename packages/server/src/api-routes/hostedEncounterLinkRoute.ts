@@ -8,8 +8,8 @@
  * match; the server re-authenticates the current GM bearer, reads every
  * setting from the durable match, and writes one immutable link while marking
  * the encounter Launched. A retry of the same accepted link succeeds without a
- * write. If the match already ended, the linked encounter completes here,
- * because match completion ran before this link existed.
+ * write. If the match already ended, the linked encounter completes and its
+ * replay is saved here, because match completion ran before this link existed.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -47,6 +47,7 @@ import {
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { completeHostedEncounterIfEnded } from '@/lib/multiplayer/server/matchCompletion';
+import { retryMatchReplay } from '@/lib/multiplayer/server/publishMatchReplay';
 import { validateContractLaunchLinkage } from '@/services/encounter/EncounterLifecycle';
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { linkHostedEncounter } from '@/services/encounter/HostedEncounterLink';
@@ -193,6 +194,8 @@ export default async function handler(
       return refuse(res, result.status, result.code, result.error);
     // A link written after the match ended completes here, by boot repair's rule.
     await completeHostedEncounterIfEnded(store, meta.matchId, db);
+    // Its replay is named after the encounter, so it waited for this link.
+    await retryMatchReplay(store, meta.matchId);
     const status =
       getEncounterRepository().getEncounterById(encounterId)?.status;
     res.status(200).json({

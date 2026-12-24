@@ -351,8 +351,6 @@ export class ServerMatchHost {
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
   private readonly openingSaved: Promise<void>;
-  /** True for a host rebuilt from the store after a server restart. */
-  private readonly restarted: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -383,7 +381,6 @@ export class ServerMatchHost {
     } = {},
   ) {
     this.session = session;
-    this.restarted = options.recovered === true;
     this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
@@ -1074,19 +1071,17 @@ export class ServerMatchHost {
   }
 
   /**
-   * Start the reconnect time of each absent commander who had been in this
-   * battle and has none running (see `unannouncedAbsentees`). A player who
-   * never opened the battle is waited for without one.
+   * Start the reconnect time of each absent commander who is due one and has
+   * none running (see `unannouncedAbsentees`). A rewind drops the delivery
+   * numbers, so after one everybody counts as having opened the battle.
    */
   private async startMissingReconnectTimes(): Promise<void> {
     for (const playerId of this.unitControl.unannouncedAbsentees(
-      this.restarted,
+      (id) =>
+        this.rewindReplayCeiling !== null ||
+        this.deliveryCursors.issued(id) > 0,
     ))
-      if (
-        !this.pendingPeers.isPending(playerId) &&
-        (this.rewindReplayCeiling !== null ||
-          this.deliveryCursors.issued(playerId) > 0)
-      )
+      if (!this.pendingPeers.isPending(playerId))
         await this.maybeMarkPlayerPending(playerId);
   }
 

@@ -16,6 +16,7 @@ import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
 import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
+import { MatchHistory } from '@/components/multiplayer/MatchHistory';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { AppIcon, Button, Card, Input } from '@/components/ui';
 import {
@@ -145,7 +146,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             className="text-text-theme-secondary mb-3 text-sm"
           >
             Your vault password shows the other players that it is you. Once it
-            is typed, Join Match and Choose &apos;Mechs also sign you in.
+            is typed, Join Match and Choose Units also sign you in.
           </p>
           <div className="md:flex md:items-start md:gap-4">
             <form
@@ -215,16 +216,23 @@ export default function MultiplayerHubPage(): React.ReactElement {
             secondary={!tokenState}
           />
         </Card>
-        <Card as="section">
-          <MatchBrowser
-            wireToken={tokenState?.wireToken ?? null}
-            onJoinLobby={(roomCode) => {
-              void router.push(
-                `/multiplayer/lobby/${encodeURIComponent(roomCode)}`,
-              );
-            }}
-          />
-        </Card>
+        <div className="grid gap-6">
+          <Card as="section">
+            <MatchBrowser
+              wireToken={tokenState?.wireToken ?? null}
+              onJoinLobby={(roomCode) => {
+                void router.push(
+                  `/multiplayer/lobby/${encodeURIComponent(roomCode)}`,
+                );
+              }}
+            />
+          </Card>
+          {tokenState && (
+            <Card as="section">
+              <MatchHistory wireToken={tokenState.wireToken} />
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -550,6 +550,8 @@ describe('Phase 5 hosted recovery parity', () => {
       await resetWorld();
 
       const host = await openHostedMatch(journalAuthority);
+      // The guest is at the table too; a missing seat would pause the battle.
+      expect(await host.admitSocket(makeSocket(), 'guest')).not.toBeNull();
       const socket = makeSocket();
       expect(await host.admitSocket(socket, 'host')).not.toBeNull();
       await host.handleSessionJoin(

@@ -18,6 +18,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from './intentRefusal';
+import { markMatchCompleted } from './matchCompletion';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -261,5 +262,6 @@ async function completeExpiredPendingMatch(
   }
 
   ctx.tryPublishOutcome();
+  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
   await ctx.closeMatch();
 }

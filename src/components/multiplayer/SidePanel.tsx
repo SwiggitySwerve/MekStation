@@ -22,7 +22,7 @@ const EXTRA_LOOK = {
 
 /**
  * One side of a hosted match: its name in its colour over a list of seats.
- * The lobby and Choose 'Mechs show the same panel.
+ * The lobby and Choose Units show the same panel.
  */
 export function SidePanel({
   name,

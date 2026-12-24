@@ -87,6 +87,25 @@ const labels = (menu: HTMLElement): (string | null)[] =>
 const ready = { ready: true };
 const status = (): HTMLElement => screen.getByRole('status');
 
+describe('a player who gave no name', () => {
+  const unnamed = { playerId: 'pid_7Qx', displayName: 'pid_7Qx' };
+
+  it('is called Player on the seat, never by the id', () => {
+    renderLobby('host', duel({ ready: true }, { occupant: unnamed }));
+    expect(screen.getByText('Player')).toBeInTheDocument();
+    expect(status()).toHaveTextContent(/^Waiting for Player to get ready\.$/);
+    expect(document.body).not.toHaveTextContent('pid_7Qx');
+  });
+
+  it('is called Player as the host a guest waits for', () => {
+    renderLobby(
+      'guest',
+      duel({ occupant: unnamed, ...ready }, { occupant: guest, ...ready }),
+    );
+    expect(document.body).not.toHaveTextContent('pid_7Qx');
+  });
+});
+
 describe('the one line beside the buttons', () => {
   it('tells the host what to do', () => {
     renderLobby('host', duel({}));

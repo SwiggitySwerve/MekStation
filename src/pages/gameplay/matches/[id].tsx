@@ -303,7 +303,7 @@ export default function MatchReportPage(): React.ReactElement {
           <title>Match Report - MekStation</title>
         </Head>
         <div
-          className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
+          className="bg-surface-deep min-h-screen px-2 py-10 sm:px-6"
           data-testid="match-report"
         >
           <div className="mx-auto max-w-5xl">

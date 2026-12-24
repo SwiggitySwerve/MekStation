@@ -14,6 +14,9 @@ jest.mock('@/components/multiplayer/JoinMatchForm', () => ({
 jest.mock('@/components/multiplayer/MatchBrowser', () => ({
   MatchBrowser: () => <div data-testid="match-browser" />,
 }));
+jest.mock('@/components/multiplayer/MatchHistory', () => ({
+  MatchHistory: () => <div data-testid="match-history" />,
+}));
 jest.mock('@/types/multiplayer/Player', () => ({
   ...jest.requireActual<object>('@/types/multiplayer/Player'),
   decodeTokenFromWire: jest.fn(),
@@ -47,8 +50,10 @@ describe('MultiplayerHubPage vault gate', () => {
   it('asks for the password, says why and links to the first-time setup', () => {
     render(<MultiplayerHubPage />);
 
+    // Match history is the player's own, so it waits for the sign-in.
+    expect(screen.queryByTestId('match-history')).toBeNull();
     expect(screen.getByLabelText('Vault Password')).toHaveAccessibleDescription(
-      "Your vault password shows the other players that it is you. Once it is typed, Join Match and Choose 'Mechs also sign you in.",
+      'Your vault password shows the other players that it is you. Once it is typed, Join Match and Choose Units also sign you in.',
     );
     expect(
       screen.getByRole('link', { name: /set up your identity/i }),
@@ -94,6 +99,7 @@ describe('MultiplayerHubPage vault gate', () => {
       expect(screen.queryByLabelText('Vault Password')).toBeNull(),
     );
     expect(screen.queryByRole('heading', { name: 'Sign In' })).toBeNull();
+    expect(screen.getByTestId('match-history')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

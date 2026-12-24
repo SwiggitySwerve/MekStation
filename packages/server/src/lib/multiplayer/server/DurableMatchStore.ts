@@ -29,7 +29,8 @@
  *     `sequence >= fromSeq`, ordered ascending, with no gaps.
  *   - `closeMatch` is idempotent.
  *   - Finished matches and their replays stay until the player deletes
- *     them; `removeStaleLobbies()` removes only lobbies that never started.
+ *     them (`deleteFinishedMatch()`); `removeStaleLobbies()` removes only
+ *     lobbies that never started.
  *
  * Why a separate DB file from `mekstation.db`: the multiplayer match
  * store has a very different write profile (hot `appendEvent` path) and
@@ -143,6 +144,7 @@ import {
   migrateMatchRecords,
 } from './DurableMatchStore.record';
 import { MatchRecordExchange } from './DurableMatchStore.recordExchange';
+import { MatchReplayMarks } from './DurableMatchStore.replays';
 import {
   COMBAT_OUTCOME_COLUMNS,
   EVENTS_SUPERSEDED_TABLE,
@@ -199,6 +201,20 @@ import { digestCommandPostState } from './ServerMatchHostDecision';
  * limit.
  */
 export const STALE_LOBBY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Removes matches with all their rows. The foreign keys cascade from
+ * `mp_matches`; the superseded rows are deleted by name as well. The caller
+ * holds the transaction.
+ */
+function removeMatchRows(
+  db: Database.Database,
+  matchIds: readonly string[],
+): void {
+  deleteSupersededRowsForMatches(db, matchIds);
+  const remove = db.prepare('DELETE FROM mp_matches WHERE match_id = ?');
+  for (const matchId of matchIds) remove.run(matchId);
+}
 
 /**
  * Default on-disk location for the multiplayer match database.
@@ -286,9 +302,6 @@ const STALE_LOBBY_SQL = `
   WHERE status = 'lobby' AND updated_at < ?
     AND json_extract(meta_json, '$.coopCampaign') IS NULL
     AND json_extract(meta_json, '$.coopMission') IS NULL
-    AND json_extract(meta_json, '$.config.encounterId') IS NULL
-    AND json_extract(meta_json, '$.config.contractId') IS NULL
-    AND json_extract(meta_json, '$.config.scenarioId') IS NULL
     AND NOT EXISTS (
       SELECT 1 FROM mp_match_events AS e
       WHERE e.match_id = m.match_id
@@ -680,6 +693,8 @@ export class DurableMatchStore
   private readonly db: Database.Database;
   private readonly record: MatchRecordBook;
   private readonly exchange: MatchRecordExchange;
+  /** Which finished matches the Replay Library already has. */
+  readonly replayMarks: MatchReplayMarks;
 
   /**
    * Open (and migrate) the SQLite-backed match store. The constructor
@@ -714,6 +729,7 @@ export class DurableMatchStore
     migrateMatchRecords(this.db, ['mp_match_events', EVENTS_SUPERSEDED_TABLE]);
     this.record = new MatchRecordBook(this.db);
     this.exchange = new MatchRecordExchange(this.db, this.record);
+    this.replayMarks = new MatchReplayMarks(this.db);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
   }
@@ -1903,11 +1919,14 @@ export class DurableMatchStore
   /**
    * Remove the lobbies that never started and whose last change is more than
    * `STALE_LOBBY_AGE_MS` old, with their rows. Returns how many. Kept: every
-   * other status; a co-op campaign session or mission; a lobby that names an
-   * encounter, contract or scenario; and one holding any event besides the
-   * opening, a rewound event or a battle result. The immediate transaction
-   * reads status and age under the write lock, so a lobby launched meanwhile
-   * stays.
+   * other status; a co-op campaign session or mission; and a lobby holding any
+   * event besides the opening, a rewound event or a battle result. The
+   * immediate transaction reads status and age under the write lock, so a
+   * lobby launched meanwhile stays.
+   *
+   * A lobby may name an encounter, contract or scenario and is removed all the
+   * same: nothing refers back to it, because the hosted encounter link takes
+   * only an active co-op mission (`hostedEncounterLinkRoute.ts`).
    */
   removeStaleLobbies = (now: number = Date.now()): number => {
     const cutoff = new Date(now - STALE_LOBBY_AGE_MS).toISOString();
@@ -1918,15 +1937,40 @@ export class DurableMatchStore
             match_id: string;
           }>
         ).map((row) => row.match_id);
-        deleteSupersededRowsForMatches(this.db, stale);
-        // The foreign keys cascade to the match's other rows.
-        const remove = this.db.prepare(
-          'DELETE FROM mp_matches WHERE match_id = ?',
-        );
-        for (const matchId of stale) remove.run(matchId);
+        removeMatchRows(this.db, stale);
         return stale.length;
       })
       .immediate();
+  };
+
+  /**
+   * Remove one closed match with all its rows, in one transaction. False, and
+   * nothing changes, when there is no closed match with this id. Who may ask,
+   * and which closed matches are kept, is `matchHistory.ts`.
+   */
+  deleteFinishedMatch = (matchId: string): boolean =>
+    this.db
+      .transaction(() => {
+        if (this.getMatchRow(matchId)?.status !== 'completed') return false;
+        removeMatchRows(this.db, [matchId]);
+        return true;
+      })
+      .immediate();
+
+  /** When the stored events say the battle ended, or null. One query. */
+  readGameEndedAt = (matchId: string): string | null => {
+    const row = this.db
+      .prepare(
+        `SELECT json_extract(event_json, '$.timestamp') AS endedAt
+           FROM mp_match_events
+          WHERE match_id = ?
+            AND CASE WHEN json_valid(event_json)
+              THEN json_extract(event_json, '$.type') END
+              = '${GameEventType.GameEnded}'
+          ORDER BY sequence DESC LIMIT 1`,
+      )
+      .get(matchId) as { endedAt: string } | undefined;
+    return row?.endedAt ?? null;
   };
 
   /** Number of matches currently tracked. Test/observability only. */
