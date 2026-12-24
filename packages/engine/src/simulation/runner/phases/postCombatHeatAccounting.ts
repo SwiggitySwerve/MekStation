@@ -260,6 +260,8 @@ export function emitHeatAccountingEvents(options: {
 }): void {
   const { accounting, emission, state, unitId } = options;
   if (!emission) return;
+  const unit = state.units[unitId];
+  if (unit && !tracksHeat(unit) && accounting.previousHeat === 0) return;
 
   emission.events.push(
     createGameEvent(

@@ -386,6 +386,11 @@ export function appendHeatSourcesAndDissipation(
   context: HeatPhaseUnitContext,
   turnEvents: readonly IGameEvent[],
 ): IGameSession {
+  // A battle saved by an older version can hold a vehicle that has heat; that
+  // still cools away.
+  if (!tracksHeat(context.unitState) && context.unitState.heat === 0) {
+    return session;
+  }
   const totals = collectHeatSourceTotals(turnEvents, context);
   const heatGeneratedSession = appendPositiveHeatGeneratedEvents(
     session,
