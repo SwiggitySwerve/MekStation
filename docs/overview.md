@@ -96,17 +96,6 @@ The code and its `RULES.md` files are the documentation. Construction rules are 
 | ---------------------------- | ----------------------------- |
 | `GET /api/equipment`         | List equipment with filtering |
 | `GET /api/equipment/catalog` | Equipment catalog             |
-| `GET /api/equipment/filters` | Available filter options      |
-
-### Metadata
-
-| Endpoint                             | Description              |
-| ------------------------------------ | ------------------------ |
-| `GET /api/meta/categories`           | Unit categories          |
-| `GET /api/meta/unit_eras`            | Available eras           |
-| `GET /api/meta/unit_tech_bases`      | Tech base options        |
-| `GET /api/meta/equipment_categories` | Equipment categories     |
-| `GET /api/meta/unit_weight_classes`  | Weight class definitions |
 
 ## BattleTech Rules Quick Reference
 

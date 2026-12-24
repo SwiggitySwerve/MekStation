@@ -98,7 +98,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/database-version',
   '/api/equipment',
   '/api/equipment/catalog',
-  '/api/equipment/filters',
   '/api/forces',
   '/api/forces/[id]',
   '/api/forces/[id]/clone',
@@ -114,13 +113,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/matches/[id]/rewind-commit',
   '/api/matches/[id]/rewind-preview',
   '/api/matches/[id]/timeline',
-  '/api/meta/categories',
-  '/api/meta/equipment_categories',
-  '/api/meta/equipment_eras',
-  '/api/meta/equipment_tech_bases',
-  '/api/meta/unit_eras',
-  '/api/meta/unit_tech_bases',
-  '/api/meta/unit_weight_classes',
   '/api/multiplayer/auth/local-seats',
   '/api/multiplayer/auth/token',
   '/api/multiplayer/invites/[roomCode]',
@@ -201,7 +193,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(107);
+    expect(found).toHaveLength(99);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });
