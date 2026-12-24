@@ -1,4 +1,4 @@
-﻿import type { AddPart, Vec3 } from '../mesh';
+import type { AddPart, Vec3 } from '../mesh';
 
 import { alongLine } from '../plates';
 import { at, tile, vent, Y, Z } from '../sculpt';

@@ -1,4 +1,4 @@
-﻿import type { AddPart } from '../mesh';
+import type { AddPart } from '../mesh';
 
 import { at, Y, Z, tile, vent } from '../sculpt';
 import { box, facePart, ring, type Side, xdrum } from '../shapes';

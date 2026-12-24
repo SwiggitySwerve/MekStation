@@ -1,4 +1,4 @@
-﻿import type { Mesh, Vec3 } from '../mesh';
+import type { Mesh, Vec3 } from '../mesh';
 import type { IPlane } from '../plates';
 
 import { type Level, loft, plates } from '../sculpt';

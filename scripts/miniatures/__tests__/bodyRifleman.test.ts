@@ -1,4 +1,4 @@
-﻿import { attachedGroups } from '../bodies/attach';
+import { attachedGroups } from '../bodies/attach';
 import { BODIES, brokenParts, repeatedParts } from '../bodies/build';
 import { bounds } from '../bodies/measure';
 import { rifleman } from '../bodies/rifleman';
@@ -27,6 +27,17 @@ describe('Rifleman body', () => {
     expect(bounds(written).lo[2]).toBe(0);
     expect(bounds(written).hi[2]).toBe(100);
     expect(attachedGroups(written).length).toBe(1);
+  });
+  it.each([
+    ['ct-clasp--1', 'ct-clasp-1'],
+    ['ll-frame-hip', 'rl-frame-hip'],
+  ])('faces the hips forward, from %s to %s', (left, right) => {
+    const [from, to] = [left, right].map((name) => {
+      const { lo, hi } = bounds(geometry(name));
+      return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+    });
+    const turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    expect(Math.abs((turn * 180) / Math.PI)).toBeLessThanOrEqual(10);
   });
   it('braces both legs side by side with level soles', () => {
     const span = centerX('rl-frame-knee') - centerX('ll-frame-knee');
