@@ -167,6 +167,11 @@ function adaptedCombatSeedPatch(
       patch.infantryInit = unit.infantryInit ?? adapted.infantryInit;
     if (adapted.battleArmorInit)
       patch.battleArmorInit = unit.battleArmorInit ?? adapted.battleArmorInit;
+    // What the troopers are built with joins what their pilot brought.
+    const built = adapted.abilities?.filter(
+      (id) => !unit.abilities?.includes(id),
+    );
+    if (built?.length) patch.abilities = [...(unit.abilities ?? []), ...built];
   }
   appendAdaptedArmorSeeds(patch, unit, adapted);
   if (

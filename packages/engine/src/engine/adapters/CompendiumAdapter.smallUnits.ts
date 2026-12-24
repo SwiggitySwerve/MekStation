@@ -23,15 +23,19 @@ import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sour
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
+import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import {
   PLATOON_LOCATION,
   trooperLocation,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
+import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { logger } from '@/utils/logger';
 
 import { calculateMovement } from './CompendiumAdapter.movement';
@@ -59,6 +63,9 @@ interface ISmallUnitConstruction {
   /** Weapons of the definition a battle cannot mount: unknown or unfireable. */
   readonly unresolvedWeapons: readonly string[];
   readonly bv: number;
+  /** The implants and prosthetics a platoon's troopers are built with, as
+   * pilot abilities (BLKInfantryFile.java:264-271). */
+  readonly abilities?: readonly string[];
 }
 
 /**
@@ -238,6 +245,13 @@ export function adaptInfantryConstruction(
   const bv = calculateUnitBV(definition);
   const era = getEraForYear(source.year);
   const movement = calculateMovement({ ...fullUnit });
+  const effective = resolveEffectiveInfantryFacts(state);
+  const { abilities } = projectSkirmishPilotAbilities({
+    abilities: effective.augmentations,
+  });
+  const mount = state.beastMount
+    ? parseInfantryMount(state.beastMount)
+    : undefined;
 
   const equipment: SmallUnitEquipment[] = [];
   const unresolvedWeapons: string[] = [];
@@ -274,6 +288,11 @@ export function adaptInfantryConstruction(
       line: line.line,
       fire: {
         ...line.fire,
+        ...closeCombatFacts({
+          prosthetics: effective.prostheticEnhancements,
+          prostheticCounts: effective.prostheticEnhancementCounts,
+          mount,
+        }),
         carriedBy: 'platoon',
         burst:
           BURST_WEAPON_IDS.has(line.id) ||
@@ -369,6 +388,7 @@ export function adaptInfantryConstruction(
     equipment,
     unresolvedWeapons,
     bv,
+    ...(abilities && { abilities }),
   };
 }
 

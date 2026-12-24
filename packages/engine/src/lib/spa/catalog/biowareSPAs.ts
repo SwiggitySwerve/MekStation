@@ -28,23 +28,22 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'pl_enhanced',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Limbs, Enhanced',
-    description: 'Infantry prosthetics: +1 damage with melee/carried weapons.',
+    description:
+      "Infantry prosthetics: the unit's enhanced limbs work in its own hex.",
     pipelines: ['damage'],
   }),
   bioware({
     id: 'pl_ienhanced',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Limbs, Improved Enhanced',
-    description: 'Multiple enhanced prosthetics stacking additional damage.',
+    description:
+      "Infantry prosthetics: the unit's two kinds of enhanced limbs work in its own hex.",
     pipelines: ['damage'],
   }),
   bioware({
     id: 'pl_masc',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Leg MASC',
-    description: 'MASC-equipped prosthetic leg: bonus infantry speed.',
+    description: 'Leg infantry: +1 MP and +1 to be hit.',
     pipelines: ['movement'],
   }),
   bioware({
@@ -56,9 +55,8 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'pl_tail',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Tail, Enhanced',
-    description: 'Melee damage bonus against adjacent targets.',
+    description: 'Infantry: more damage in its own hex at +2 to hit.',
     pipelines: ['damage'],
   }),
   bioware({
@@ -91,7 +89,6 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'cyber_imp_laser',
-    missingSystem: 'infantry',
     displayName: 'Sensory Implant: Laser/Telescopic',
     description: '-1 to-hit for ranged infantry attacks.',
     pipelines: ['to-hit'],

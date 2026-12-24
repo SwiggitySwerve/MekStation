@@ -23,6 +23,7 @@ export type IAdaptedMovementFacts = Pick<
   | 'unitHeightProfile'
   | 'waterCapability'
   | 'standUpCapability'
+  | 'infantryTraits'
 >;
 
 export interface IAdaptedUnitFacts extends IAdaptedMovementFacts {
@@ -70,6 +71,9 @@ export function toMovementCapability(
       : {}),
     ...(adapted.standUpCapability
       ? { standUpCapability: adapted.standUpCapability }
+      : {}),
+    ...(adapted.infantryTraits
+      ? { infantryTraits: adapted.infantryTraits }
       : {}),
   };
 }

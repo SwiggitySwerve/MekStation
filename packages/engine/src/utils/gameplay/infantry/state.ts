@@ -74,6 +74,8 @@ export interface IInfantryCombatState {
   antiMechCommitted: boolean;
   /** Preserved anti-mech training flag from construction. */
   readonly hasAntiMechTraining: boolean;
+  /** Leg infantry with prosthetic MASC, which is harder to hit. */
+  readonly legMasc?: boolean;
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;
 }

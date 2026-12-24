@@ -2,13 +2,9 @@
  * Fire of infantry weapons: a platoon's small arms, and the anti-personnel
  * weapons battle armor carries. MegaMek 48fcb2f64.
  *
- * Not modelled, with what each would add (InfantryWeaponHandler.java):
- *  - TSM implant: +0.14 damage per trooper at range 0 (:129-133);
- *  - prosthetic enhancements, extraneous limbs: each enhancement's damage per
- *    trooper at range 0 (:139-214);
- *  - enhanced prosthetic tail: +0.21 per trooper at range 0 (:219-224);
- *  - beast mounts: at range 0, the mount's vehicle damage, or its burst dice
- *    against conventional infantry (:233-244).
+ * What a shot adds in the attacker's own hex is in `closeCombat.ts`.
+ * Not modelled: extraneous prosthetic limbs, which no unit here records
+ * (InfantryWeaponHandler.java:185-214).
  * Also absent: glancing blows (-4 on the cluster roll, :101-107), swarming and
  * point-blank building shots (every trooper hits, :112-119), and
  * non-penetrating weapons (:265-272).
@@ -81,6 +77,12 @@ interface IPlatoonFireParams {
   /** A burst weapon, or a primary weapon over the damage cap. */
   readonly burst: boolean;
   readonly d6Roller: D6Roller;
+  /** What the shot adds in the attacker's own hex (`sameHexFire`). */
+  readonly sameHex?: {
+    readonly perTrooper: number;
+    readonly flat: number;
+    readonly burstDice: number;
+  };
 }
 
 interface IPlatoonFireResult {
@@ -93,7 +95,7 @@ interface IPlatoonFireResult {
 /**
  * A hit by infantry weapons: troopers hit come from the cluster table
  * (InfantryWeaponHandler.java:93-125); damage is per-trooper damage times
- * them, rounded (:227), plus 1D6 for a burst weapon against a platoon
+ * them, rounded (:227), plus the beast's own, plus 1D6 for a burst weapon against a platoon
  * (:246-256), halved against mechanized infantry (:257-259). It lands in
  * groups of 2, or whole on a platoon.
  */
@@ -104,10 +106,17 @@ export function resolvePlatoonFire({
   targetIsMechanized,
   burst,
   d6Roller,
+  sameHex,
 }: IPlatoonFireParams): IPlatoonFireResult {
   const troopersHit = rollClusterHits(survivingTroopers, d6Roller).hits;
   if (troopersHit === 0) return { troopersHit, damage: 0, groups: [] };
-  let damage = Math.round(damagePerTrooper * troopersHit);
+  let damage = Math.round(
+    (damagePerTrooper + (sameHex?.perTrooper ?? 0)) * troopersHit,
+  );
+  // InfantryWeaponHandler.java:232-244, before the weapon's own burst die.
+  damage += sameHex?.flat ?? 0;
+  for (let die = 0; die < (sameHex?.burstDice ?? 0); die++)
+    damage += d6Roller();
   if (targetIsPlatoon && burst) damage += d6Roller();
   if (targetIsMechanized) damage = Math.floor(damage / 2);
   const groups = damageGroups(
