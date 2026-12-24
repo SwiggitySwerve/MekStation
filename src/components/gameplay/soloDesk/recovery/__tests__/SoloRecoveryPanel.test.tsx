@@ -65,9 +65,9 @@ describe('SoloRecoveryPanel', () => {
     renderPanel();
     const section = screen.getByTestId('solo-recovery');
     expect(
-      within(section).getByRole('heading', { name: 'Between missions' }),
+      within(section).getByRole('heading', { name: 'Between Missions' }),
     ).toBeInTheDocument();
-    const select = screen.getByRole('combobox', { name: 'Recovery order' });
+    const select = screen.getByRole('combobox', { name: 'Recovery Order' });
     expect(select).toHaveValue('');
     const groups = [...select.querySelectorAll('optgroup')].map((g) =>
       g.getAttribute('label'),

@@ -7,7 +7,11 @@ import { useId, type ReactElement } from 'react';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
+import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
+import { readinessVariant } from '@/components/campaign/RosterStateCards';
 import { Badge } from '@/components/ui/Badge';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 
 import {
@@ -25,18 +29,6 @@ import {
   type IRosterUnitView,
 } from './soloRosterModel';
 
-const ELIGIBILITY_BADGE = {
-  eligible: 'success',
-  risky: 'warning',
-  blocked: 'red',
-} as const;
-
-const READINESS_BADGE = {
-  Ready: 'success',
-  Damaged: 'warning',
-  Destroyed: 'red',
-} as const;
-
 const termClass = 'text-text-theme-secondary text-xs';
 const cellClass = 'px-2 py-1';
 
@@ -48,12 +40,21 @@ export function PilotFacts({
   return (
     <span className="text-text-theme-secondary flex flex-wrap gap-x-3 gap-y-1 text-xs">
       <span>{pilotStatusLabel(pilot)}</span>
-      <span>{`Wounds ${pilot.wounds} of ${MAX_WOUNDS}`}</span>
+      <CampaignFact icon="wound" word="Wounds">
+        {`${pilot.wounds} of ${MAX_WOUNDS}`}
+      </CampaignFact>
       {pilot.recoveryTime > 0 ? (
-        <span>{`${plural(pilot.recoveryTime, 'day')} to recover`}</span>
+        <CampaignFact icon="clock" word="Recovery">
+          {`${plural(pilot.recoveryTime, 'day')} to recover`}
+        </CampaignFact>
       ) : null}
-      <span>{`${pilot.xp} XP`}</span>
-      <span>{plural(pilot.campaignMissions, 'mission')}</span>
+      <CampaignFact
+        icon="star"
+        word="Experience"
+      >{`${pilot.xp} XP`}</CampaignFact>
+      <CampaignFact icon="mission" word="Missions">
+        {plural(pilot.campaignMissions, 'mission')}
+      </CampaignFact>
       {pilot.departureReason ? (
         <span>{`Departed: ${pilot.departureReason}`}</span>
       ) : null}
@@ -162,11 +163,8 @@ function Condition({
           </li>
         ) : null}
       </ul>
-      <details className="group">
-        <summary className="text-text-theme-secondary focus-visible:ring-accent hover:text-text-theme-primary flex min-h-11 cursor-pointer items-center rounded text-xs focus-visible:ring-2 focus-visible:outline-none">
-          Condition by Location and Bin
-        </summary>
-        <div className="space-y-2 pt-1">
+      <Disclosure title="Condition by Location and Bin">
+        <div className="space-y-2">
           <ConditionTable
             caption={`Armor for ${name}`}
             head="Location"
@@ -183,7 +181,7 @@ function Condition({
             group={state.ammo}
           />
         </div>
-      </details>
+      </Disclosure>
     </div>
   );
 }
@@ -260,10 +258,10 @@ export function SoloRosterUnitCard({
           ) : null}
         </h3>
         <span className="flex flex-wrap gap-1">
-          <Badge variant={READINESS_BADGE[entry.readiness]} size="sm">
+          <Badge variant={readinessVariant(entry.readiness)} size="sm">
             {entry.readiness}
           </Badge>
-          <Badge variant={ELIGIBILITY_BADGE[entry.status]} size="sm">
+          <Badge variant={readinessStatusVariant(entry.status)} size="sm">
             {ELIGIBILITY_LABEL[entry.status]}
           </Badge>
         </span>

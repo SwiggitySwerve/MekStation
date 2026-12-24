@@ -155,12 +155,12 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
   it('starts on the first contract and a one-unit short battle against a matched opponent', async () => {
     const user = userEvent.setup();
     const { onPrepare } = renderPanel(desk());
-    const form = screen.getByRole('form', { name: 'Prepare deployment' });
+    const form = screen.getByRole('form', { name: 'Prepare Deployment' });
 
     expect(
       within(form).getByRole('radio', { name: /Border Raid/ }),
     ).toBeChecked();
-    const terms = within(form).getByRole('region', { name: 'Offered terms' });
+    const terms = within(form).getByRole('region', { name: 'Offered Terms' });
     expect(terms).toHaveTextContent('1,200,000 C-Bills');
     expect(terms).toHaveTextContent('400,000 C-Bills');
     expect(terms).toHaveTextContent('150,000 C-Bills');
@@ -198,7 +198,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
 
   it('lists the force roster with pilots and readiness, and blocked units cannot be chosen', () => {
     renderPanel(desk());
-    const roster = screen.getByRole('group', { name: 'Units to deploy' });
+    const roster = screen.getByRole('group', { name: 'Units to Deploy' });
     const wreck = within(roster).getByRole('checkbox', { name: /Atlas AS7-D/ });
     expect(wreck).toBeDisabled();
     expect(wreck).not.toBeChecked();
@@ -223,7 +223,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     const { onPrepare } = renderPanel(desk());
     await user.click(screen.getByRole('radio', { name: /Garrison Duty/ }));
     expect(
-      screen.getByRole('region', { name: 'Offered terms' }),
+      screen.getByRole('region', { name: 'Offered Terms' }),
     ).toHaveTextContent('10%');
     await user.click(screen.getByRole('checkbox', { name: /Locust LCT-1V/ }));
     await user.selectOptions(
@@ -319,7 +319,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       }),
     );
     const submit = screen.getByRole('button', { name: 'Review deployment' });
-    const roster = screen.getByRole('group', { name: 'Units to deploy' });
+    const roster = screen.getByRole('group', { name: 'Units to Deploy' });
     await user.click(screen.getByRole('checkbox', { name: /Shadow Hawk/ }));
     await user.click(screen.getByRole('checkbox', { name: /Wasp/ }));
     const radius = screen.getByRole('spinbutton', {
@@ -377,7 +377,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     const advice = 'Too many units for one formation. Choose at most 36 units.';
     expect(submit).toBeDisabled();
     expect(
-      screen.getByRole('group', { name: 'Units to deploy' }),
+      screen.getByRole('group', { name: 'Units to Deploy' }),
     ).toHaveAccessibleDescription(advice);
 
     await user.click(screen.getByRole('checkbox', { name: /^Mech M37\b/ }));
@@ -424,7 +424,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
   it('shows both lineups, the settings, the terms and the current rules, then launches the reviewed request', async () => {
     const user = userEvent.setup();
     const { onLaunch, onCancel } = renderPanel(desk(review));
-    const panel = screen.getByRole('region', { name: 'Review deployment' });
+    const panel = screen.getByRole('region', { name: 'Review Deployment' });
     const player = within(panel).getByRole('list', { name: 'Your lineup' });
     expect(player).toHaveTextContent('Hunchback HBK-4G');
     expect(player).toHaveTextContent('Bo Reyes');
@@ -432,14 +432,14 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
       within(panel).getByRole('list', { name: 'Opposing lineup' }),
     ).toHaveTextContent('Locust LCT-1V (Opposing Pilot 1)');
     const settings = within(panel).getByRole('region', {
-      name: 'Battle settings',
+      name: 'Battle Settings',
     });
     expect(settings).toHaveTextContent('Rough');
     expect(settings).toHaveTextContent('5 hexes');
     expect(settings).toHaveTextContent('Ends when turn 10 begins');
     expect(settings).toHaveTextContent('Locust LCT-1V');
     expect(
-      within(panel).getByRole('region', { name: 'Offered terms' }),
+      within(panel).getByRole('region', { name: 'Offered Terms' }),
     ).toHaveTextContent('Border Raid');
     const battleRules = within(panel).getByRole('region', {
       name: 'Rules for this battle',
@@ -478,7 +478,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
       renderPanel(
         desk({ ...review, settings: { ...review.settings, turnLimit } }),
       );
-      const settings = screen.getByRole('region', { name: 'Battle settings' });
+      const settings = screen.getByRole('region', { name: 'Battle Settings' });
       const label = within(settings).getByText('Turn limit');
       expect(label.tagName).toBe('DT');
       expect(label.nextElementSibling).toHaveTextContent(
@@ -495,7 +495,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     };
     renderPanel(desk(matched));
     expect(
-      screen.getByRole('region', { name: 'Battle settings' }),
+      screen.getByRole('region', { name: 'Battle Settings' }),
     ).toHaveTextContent('Matched by the server');
   });
 
@@ -538,7 +538,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
       }),
     );
     expect(
-      screen.getByRole('region', { name: 'Battle in progress' }),
+      screen.getByRole('region', { name: 'Battle in Progress' }),
     ).toHaveTextContent('Border Raid, turn 4');
     await user.click(screen.getByRole('button', { name: 'Resume battle' }));
     expect(playing.onOpen).toHaveBeenCalledWith('match-3');
@@ -555,7 +555,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
       }),
     );
     expect(
-      screen.getByRole('region', { name: 'Battle ended' }),
+      screen.getByRole('region', { name: 'Battle Ended' }),
     ).toHaveTextContent('Garrison Duty, turn 9');
     await user.click(screen.getByRole('button', { name: 'Review battle' }));
     expect(ended.onOpen).toHaveBeenCalledWith('match-4');

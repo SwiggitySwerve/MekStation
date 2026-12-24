@@ -4,6 +4,8 @@
  */
 import { useId, useState, type ReactElement } from 'react';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Button, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   recordedHouseRulesSchema,
@@ -26,15 +28,11 @@ export interface IBattleRulesSummaryProps {
   readonly heading?: 'h2' | 'h3';
 }
 
-const panelClass =
-  'border-border-theme-subtle bg-surface-raised/40 rounded-lg border p-4';
-
 export function BattleRulesSummary({
   rules,
   title = 'Battle rules',
-  heading: Heading = 'h3',
+  heading = 'h3',
 }: IBattleRulesSummaryProps): ReactElement {
-  const headingId = useId();
   const parsed =
     rules === undefined ? undefined : recordedHouseRulesSchema.safeParse(rules);
   const record = parsed?.success ? parsed.data : undefined;
@@ -47,37 +45,29 @@ export function BattleRulesSummary({
     : undefined;
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className={panelClass}
+    <CampaignPanel
+      title={title}
+      level={heading === 'h2' ? 2 : 3}
       data-testid="battle-rules-summary"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <Heading
-          id={headingId}
-          className="text-text-theme-primary text-sm font-semibold"
-        >
-          {title}
-        </Heading>
-        {record && (
+      actions={
+        record && (
           <span className="text-text-theme-muted text-xs">
             {formatBaseName(record.baseId, record.baseVersion)}
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {rules === undefined ? (
-        <p className="text-text-theme-secondary mt-2 text-sm">
-          Rules not recorded
-        </p>
+        <p className="text-text-theme-secondary text-sm">Rules not recorded</p>
       ) : !record || !review?.ok ? (
-        <p role="alert" className="mt-2 text-sm text-red-400">
+        <Notice>
           The recorded battle rules could not be read. Nothing was assumed in
           their place.
-        </p>
+        </Notice>
       ) : (
         <RecordedRules record={record} changes={review.review.changes} />
       )}
-    </section>
+    </CampaignPanel>
   );
 }
 
@@ -98,7 +88,7 @@ function RecordedRules({
   const changedKeys = new Set(changes.map((change) => change.key));
   return (
     <>
-      <p className="text-text-theme-secondary mt-2 text-sm font-medium">
+      <p className="text-text-theme-secondary text-sm font-medium">
         {formatChangeCount(changes.length)}
       </p>
       {changes.length > 0 && (
@@ -114,19 +104,23 @@ function RecordedRules({
           ))}
         </ul>
       )}
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
+        className="mt-3"
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={() => setExpanded((open) => !open)}
-        className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-text-theme-primary mt-3 inline-flex min-h-[44px] items-center gap-2 rounded px-2 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        leftIcon={
+          <AppIcon
+            name={expanded ? 'chevron-down' : 'chevron-right'}
+            size="inline"
+          />
+        }
       >
-        <AppIcon
-          name={expanded ? 'chevron-down' : 'chevron-right'}
-          size="inline"
-        />
         {expanded ? 'Hide all rules' : 'Show all rules'}
-      </button>
+      </Button>
       <ul
         id={panelId}
         hidden={!expanded}

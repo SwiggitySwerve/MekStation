@@ -42,7 +42,7 @@ describe('SoloRosterPanel', () => {
     expect(within(atlas).getByText('Ana Ruiz')).toBeInTheDocument();
     expect(within(atlas).getByText('Active')).toBeInTheDocument();
     expect(within(atlas).getByText('Alpha Lance')).toBeInTheDocument();
-    expect(within(atlas).getByText('Wounds 1 of 6')).toBeInTheDocument();
+    expect(atlas).toHaveTextContent('Wounds: 1 of 6');
     expect(within(atlas).getByText('140 XP')).toBeInTheDocument();
     expect(within(atlas).getByText('3 missions')).toBeInTheDocument();
     expect(within(atlas).getByText('Not Eligible')).toBeInTheDocument();
@@ -148,7 +148,7 @@ describe('SoloRosterPanel', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Ivo Brandt');
     expect(rows[0]).toHaveTextContent('Wounded');
-    expect(rows[0]).toHaveTextContent('Wounds 2 of 6');
+    expect(rows[0]).toHaveTextContent('Wounds: 2 of 6');
     expect(rows[0]).toHaveTextContent('4 days to recover');
     expect(rows[0]).toHaveTextContent('35 XP');
     expect(rows[0]).toHaveTextContent('1 mission');

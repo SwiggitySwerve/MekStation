@@ -1,9 +1,15 @@
-import { CampaignTypeCard } from '@/components/campaign/CampaignTypeCard';
-import { PresetCard } from '@/components/campaign/PresetCard';
-import { Card, Input } from '@/components/ui';
-import { ALL_PRESETS } from '@/types/campaign/CampaignPreset';
-import { CAMPAIGN_TYPE_DISPLAY } from '@/types/campaign/CampaignType';
-import { CampaignType } from '@/types/campaign/CampaignType';
+import type { AppIconName } from '@/components/ui/AppIcon';
+
+import { CampaignChoiceCard } from '@/components/campaign/CampaignChoiceCard';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { Input, Textarea } from '@/components/ui';
+import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
+import {
+  CAMPAIGN_TYPE_DESCRIPTIONS,
+  CAMPAIGN_TYPE_DISPLAY,
+  CampaignType,
+} from '@/types/campaign/CampaignType';
 
 import type {
   BasicInfoStepProps,
@@ -12,6 +18,43 @@ import type {
   ReviewStepProps,
 } from './CreateCampaignPage.types';
 
+const TYPE_ICONS: Record<CampaignType, AppIconName> = {
+  [CampaignType.MERCENARY]: 'money',
+  [CampaignType.HOUSE_COMMAND]: 'shield',
+  [CampaignType.CLAN]: 'star',
+  [CampaignType.PIRATE]: 'destroyed',
+  [CampaignType.COMSTAR]: 'network',
+};
+
+const PRESET_ICONS: Record<CampaignPreset, AppIconName> = {
+  [CampaignPreset.CASUAL]: 'quick',
+  [CampaignPreset.STANDARD]: 'swords',
+  [CampaignPreset.FULL]: 'layers',
+  [CampaignPreset.CUSTOM]: 'settings',
+};
+
+const PRESET_FEATURES: Record<CampaignPreset, readonly string[]> = {
+  [CampaignPreset.CASUAL]: [
+    'No Turnover',
+    'No Taxes',
+    'Fast Healing',
+    'No Maintenance',
+  ],
+  [CampaignPreset.STANDARD]: [
+    'Turnover',
+    'Salaries',
+    'Faction Standing',
+    'Random Events',
+  ],
+  [CampaignPreset.FULL]: [
+    'All Systems',
+    'Taxes',
+    'Acquisition',
+    'Food & Housing',
+  ],
+  [CampaignPreset.CUSTOM]: ['Manual Config', 'Default Values'],
+};
+
 export function BasicInfoStep({
   name,
   description,
@@ -19,49 +62,29 @@ export function BasicInfoStep({
   onDescriptionChange,
 }: BasicInfoStepProps): React.ReactElement {
   return (
-    <Card className="mx-auto max-w-2xl">
-      <h2 className="text-text-theme-primary mb-6 text-xl font-semibold">
-        Campaign Details
-      </h2>
-
+    <CampaignPanel title="Campaign Details" className="mx-auto max-w-2xl">
       <div className="space-y-6">
-        <div>
-          <label
-            htmlFor="name"
-            className="text-text-theme-primary mb-2 block text-sm font-medium"
-          >
-            Campaign Name *
-          </label>
-          <Input
-            id="name"
-            type="text"
-            placeholder="e.g., Operation Steel Thunder"
-            value={name}
-            onChange={(event) => onNameChange(event.target.value)}
-            required
-            data-testid="campaign-name-input"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="description"
-            className="text-text-theme-primary mb-2 block text-sm font-medium"
-          >
-            Description
-          </label>
-          <textarea
-            id="description"
-            className="border-border-theme-subtle bg-surface-raised text-text-theme-primary placeholder:text-text-theme-muted focus:ring-accent/50 w-full resize-none rounded-lg border px-4 py-3 focus:ring-2 focus:outline-none"
-            placeholder="What is this campaign about? Set the stage for your mercenary company..."
-            value={description}
-            onChange={(event) => onDescriptionChange(event.target.value)}
-            rows={4}
-            data-testid="campaign-description-input"
-          />
-        </div>
+        <Input
+          id="name"
+          label="Campaign Name *"
+          type="text"
+          placeholder="e.g., Operation Steel Thunder"
+          value={name}
+          onChange={(event) => onNameChange(event.target.value)}
+          required
+          data-testid="campaign-name-input"
+        />
+        <Textarea
+          id="description"
+          label="Description"
+          placeholder="What is this campaign about? Set the stage for your mercenary company..."
+          value={description}
+          onChange={(event) => onDescriptionChange(event.target.value)}
+          rows={4}
+          data-testid="campaign-description-input"
+        />
       </div>
-    </Card>
+    </CampaignPanel>
   );
 }
 
@@ -80,9 +103,11 @@ export function CampaignTypeStep({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {Object.values(CampaignType).map((type) => (
-          <CampaignTypeCard
+          <CampaignChoiceCard
             key={type}
-            type={type}
+            icon={TYPE_ICONS[type]}
+            title={CAMPAIGN_TYPE_DISPLAY[type]}
+            description={CAMPAIGN_TYPE_DESCRIPTIONS[type]}
             selected={campaignType === type}
             onSelect={() => onSelectType(type)}
           />
@@ -108,11 +133,15 @@ export function PresetStep({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {ALL_PRESETS.map((preset) => (
-          <PresetCard
+          <CampaignChoiceCard
             key={preset.id}
-            preset={preset}
+            icon={PRESET_ICONS[preset.id]}
+            title={preset.name}
+            description={preset.description}
+            features={PRESET_FEATURES[preset.id]}
             selected={selectedPreset === preset.id}
             onSelect={() => onSelectPreset(preset.id)}
+            data-testid={`template-${preset.id}`}
           />
         ))}
       </div>
@@ -132,11 +161,7 @@ export function ReviewStep({
   pilotCount,
 }: ReviewStepProps): React.ReactElement {
   return (
-    <Card className="mx-auto max-w-2xl">
-      <h2 className="text-text-theme-primary mb-6 text-xl font-semibold">
-        Review Campaign
-      </h2>
-
+    <CampaignPanel title="Review Campaign" className="mx-auto max-w-2xl">
       <div className="space-y-4">
         <div className="bg-surface-deep rounded-lg p-4">
           <div className="text-text-theme-muted mb-1 text-xs tracking-wide uppercase">
@@ -183,22 +208,16 @@ export function ReviewStep({
           <div className="text-text-theme-muted mb-2 text-xs tracking-wide uppercase">
             Roster
           </div>
-          <div className="flex gap-4">
-            <div>
-              <span className="text-text-theme-muted text-sm">Units:</span>{' '}
-              <span className="text-text-theme-primary font-medium">
-                {unitCount || 'None selected'}
-              </span>
-            </div>
-            <div>
-              <span className="text-text-theme-muted text-sm">Pilots:</span>{' '}
-              <span className="text-text-theme-primary font-medium">
-                {pilotCount || 'None selected'}
-              </span>
-            </div>
+          <div className="text-text-theme-primary flex gap-4 font-medium">
+            <CampaignFact icon="mech" word="Units">
+              {unitCount || 'None selected'}
+            </CampaignFact>
+            <CampaignFact icon="pilot" word="Pilots">
+              {pilotCount || 'None selected'}
+            </CampaignFact>
           </div>
         </div>
       </div>
-    </Card>
+    </CampaignPanel>
   );
 }

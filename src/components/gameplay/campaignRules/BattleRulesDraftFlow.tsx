@@ -9,6 +9,7 @@ import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button } from '@/components/ui';
 
 import { BattleRulesEditor } from './BattleRulesEditor';
@@ -94,8 +95,7 @@ export function BattleRulesDraftFlow({
         <>
           <BattleRulesEditor value={draft} onChange={edit} disabled={busy} />
           {confirm && proposed?.ok && (
-            <div className="border-border-theme bg-surface-raised space-y-2 rounded-lg border p-3 text-sm">
-              <h3 className="font-semibold">{changesTitle}</h3>
+            <CampaignPanel level={3} title={changesTitle} className="text-sm">
               {changes.length === 0 ? (
                 <p>No changes. The rules above are confirmed as shown.</p>
               ) : (
@@ -111,7 +111,7 @@ export function BattleRulesDraftFlow({
                   ))}
                 </ul>
               )}
-            </div>
+            </CampaignPanel>
           )}
           {staleNotice && review && !confirm && (
             <p role="status" className="text-text-theme-secondary text-sm">

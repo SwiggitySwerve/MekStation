@@ -3,14 +3,12 @@
  * the first step, the battle rules beside the ordinary preset, and the
  * review of rules and enrollment problems.
  */
-import { useId } from 'react';
-
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
 import { BattleRulesEditor } from '@/components/gameplay/campaignRules/BattleRulesEditor';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { reviewDraft } from '@/components/gameplay/campaignRules/ruleDisplay';
-import { Card } from '@/components/ui';
+import { Card, Checkbox, Notice } from '@/components/ui';
 
 import type { SoloEnrollmentDerivation } from './CreateCampaignPage.soloEnrollment';
 
@@ -21,39 +19,15 @@ export function SoloBattlesChoice({
   readonly enabled: boolean;
   readonly onChange: (enabled: boolean) => void;
 }): React.ReactElement {
-  const id = useId();
   return (
     <Card className="mx-auto mt-4 max-w-2xl" data-testid="solo-battles-choice">
-      <div className="flex min-h-[44px] items-start gap-3">
-        <input
-          id={id}
-          type="checkbox"
-          checked={enabled}
-          onChange={(event) => onChange(event.target.checked)}
-          aria-describedby={`${id}-description`}
-          className="accent-accent focus-visible:ring-accent mt-1 h-5 w-5 focus-visible:ring-2 focus-visible:outline-none"
-          data-testid="solo-battles-toggle"
-        />
-        <div>
-          <label
-            htmlFor={id}
-            className="text-text-theme-primary text-sm font-medium"
-          >
-            Solo campaign battles
-          </label>
-          <p
-            id={`${id}-description`}
-            className="text-text-theme-muted mt-1 text-xs"
-          >
-            Still in development. Opens Solo Operations instead of the ordinary
-            campaign dashboard, with battles against computer-controlled
-            opponents. Needs at least one unit and one pilot. Damage, spent
-            ammunition and pilot wounds carry into later missions. The server
-            keeps this campaign, and only the browser or app that created it can
-            open it.
-          </p>
-        </div>
-      </div>
+      <Checkbox
+        label="Solo Campaign Battles"
+        description="Still in development. Opens Solo Operations instead of the ordinary campaign dashboard, with battles against computer-controlled opponents. Needs at least one unit and one pilot. Damage, spent ammunition and pilot wounds carry into later missions. The server keeps this campaign, and only the browser or app that created it can open it."
+        checked={enabled}
+        onChange={onChange}
+        data-testid="solo-battles-toggle"
+      />
     </Card>
   );
 }
@@ -94,30 +68,24 @@ export function SoloReviewPanel({
         />
       )}
       {!derivation.ok && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-600/30 bg-red-900/20 p-4 text-sm text-red-400"
+        <Notice
+          title="Fix these before creating:"
           data-testid="solo-enrollment-issues"
         >
-          <p className="font-medium">Fix these before creating:</p>
-          <ul className="mt-1 list-disc pl-5">
+          <ul className="list-disc pl-5">
             {derivation.issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
       {submitError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-600/30 bg-red-900/20 p-4 text-sm text-red-400"
-          data-testid="solo-submit-error"
-        >
+        <Notice data-testid="solo-submit-error">
           <p>{submitError}</p>
           <p className="mt-1 text-xs">
             Retrying keeps the same campaign, so nothing is created twice.
           </p>
-        </div>
+        </Notice>
       )}
     </div>
   );

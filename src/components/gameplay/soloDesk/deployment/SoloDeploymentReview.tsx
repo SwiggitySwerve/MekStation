@@ -3,7 +3,7 @@
  * the offered terms and the campaign's current rules. Launch sends back the
  * server's own request unchanged.
  */
-import { useId, type ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 import type {
@@ -11,6 +11,8 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
+import { CampaignFactList } from '@/components/campaign/CampaignFactList';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Button } from '@/components/ui';
 
@@ -19,7 +21,7 @@ import {
   pilotNameFor,
   TERRAIN_LABEL,
 } from './soloDeploymentModel';
-import { OfferTerms, subPanelClass } from './SoloDeploymentSections';
+import { OfferTerms } from './SoloDeploymentSections';
 
 const DEPLOYMENT_RULES_TITLE = 'Rules for this battle';
 
@@ -40,19 +42,12 @@ function Lineup({
   readonly title: string;
   readonly items: readonly { key: string; name: string; detail?: string }[];
 }): ReactElement {
-  const headingId = useId();
   return (
-    <div className={subPanelClass}>
-      <h3
-        id={headingId}
-        className="text-text-theme-primary text-sm font-semibold"
-      >
-        {title}
-      </h3>
+    <CampaignPanel level={3} title={title}>
       {items.length === 0 ? (
-        <p className="text-text-theme-secondary mt-2 text-sm">No units</p>
+        <p className="text-text-theme-secondary text-sm">No units</p>
       ) : (
-        <ul aria-labelledby={headingId} className="mt-2 space-y-1 text-sm">
+        <ul aria-label={title} className="space-y-1 text-sm">
           {items.map((item) => (
             <li key={item.key} className="text-text-theme-primary">
               {item.name}
@@ -63,7 +58,7 @@ function Lineup({
           ))}
         </ul>
       )}
-    </div>
+    </CampaignPanel>
   );
 }
 
@@ -74,7 +69,6 @@ export function SoloDeploymentReview({
   onLaunch,
   onCancel,
 }: ISoloDeploymentReviewProps): ReactElement {
-  const settingsId = useId();
   const { settings, offer, request, opponents } = status;
   const player = settings.rosterUnitIds.map((unitId) => {
     const unit = desk.units.find((item) => item.unit.unitId === unitId)?.unit;
@@ -89,16 +83,19 @@ export function SoloDeploymentReview({
   const forceName =
     desk.forces.find((force) => force.id === settings.forceId)?.name ??
     settings.forceId;
-  const rows: readonly [string, string][] = [
-    ['Force', forceName],
-    ['Terrain', TERRAIN_LABEL[settings.terrain]],
-    ['Map radius', `${settings.radius} hexes`],
-    ['Turn limit', `Ends when turn ${settings.turnLimit} begins`],
-    ['Opponent', opponentLabel(settings.opponentRef)],
+  const rows: ComponentProps<typeof CampaignFactList>['facts'] = [
+    { label: 'Force', value: forceName },
+    { label: 'Terrain', value: TERRAIN_LABEL[settings.terrain] },
+    { label: 'Map radius', value: `${settings.radius} hexes` },
+    {
+      label: 'Turn limit',
+      value: `Ends when turn ${settings.turnLimit} begins`,
+    },
+    { label: 'Opponent', value: opponentLabel(settings.opponentRef) },
   ];
 
   return (
-    <div className="mt-3 space-y-4">
+    <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         <Lineup title="Your lineup" items={player} />
         <Lineup
@@ -110,22 +107,9 @@ export function SoloDeploymentReview({
         />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <section aria-labelledby={settingsId} className={subPanelClass}>
-          <h3
-            id={settingsId}
-            className="text-text-theme-primary text-sm font-semibold"
-          >
-            Battle settings
-          </h3>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            {rows.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-text-theme-muted">{label}</dt>
-                <dd className="text-text-theme-primary">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <CampaignPanel level={3} title="Battle Settings">
+          <CampaignFactList facts={rows} />
+        </CampaignPanel>
         <OfferTerms offer={offer} />
       </div>
       {desk.rules && (

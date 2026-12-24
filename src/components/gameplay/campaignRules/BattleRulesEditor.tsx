@@ -7,8 +7,10 @@ import { useId, useRef, useState, type ReactElement } from 'react';
 
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
+import { Button, Notice } from '@/components/ui';
+
 import { BattleRulePresetPanel } from './BattleRulePresetPanel';
-import { ConfirmStrip, actionButtonClass } from './ConfirmStrip';
+import { ConfirmStrip } from './ConfirmStrip';
 import { RuleChoiceField } from './RuleChoiceField';
 import {
   draftOf,
@@ -123,10 +125,7 @@ export function BattleRulesEditor({
       </p>
 
       {errors.length > 0 && (
-        <div
-          role="alert"
-          className="mt-3 rounded-lg border border-red-500/60 p-3 text-sm text-red-400"
-        >
+        <Notice className="mt-3">
           <p className="font-medium">
             These battle rules need correction before saving.
           </p>
@@ -143,7 +142,7 @@ export function BattleRulesEditor({
               );
             })}
           </ul>
-        </div>
+        </Notice>
       )}
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -169,15 +168,14 @@ export function BattleRulesEditor({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+        <Button
           ref={resetAllRef}
           type="button"
           disabled={disabled || overrideCount === 0}
           onClick={() => setConfirmingReset(true)}
-          className={actionButtonClass}
         >
           Reset all choices
-        </button>
+        </Button>
       </div>
       {confirmingReset && (
         <ConfirmStrip

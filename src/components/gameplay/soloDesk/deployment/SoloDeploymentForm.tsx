@@ -9,7 +9,7 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import { Button, Input, Select } from '@/components/ui';
+import { Button, Checkbox, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
 
@@ -70,28 +70,27 @@ function UnitChoice({
   const variant = variantSuffix(unitName, chassisVariant);
   return (
     <li>
-      <label className={choiceClass}>
-        <input
-          type="checkbox"
-          className={controlClass}
-          checked={checked}
-          disabled={unit.status === 'blocked'}
-          onChange={onToggle}
-          aria-describedby={unit.reasons.length ? reasonsId : undefined}
-          data-testid={`solo-deploy-unit-${unitId}`}
-        />
-        <span className="flex flex-wrap gap-x-3 text-sm">
-          <span className="text-text-theme-primary font-medium">
-            {variant ? `${unitName} ${variant}` : unitName}
+      <Checkbox
+        className="border-border-theme-subtle hover:border-border-theme flex min-h-[44px] flex-col justify-center rounded-lg border px-3 py-1"
+        checked={checked}
+        disabled={unit.status === 'blocked'}
+        onChange={onToggle}
+        aria-describedby={unit.reasons.length ? reasonsId : undefined}
+        data-testid={`solo-deploy-unit-${unitId}`}
+        label={
+          <span className="flex flex-wrap gap-x-3">
+            <span className="font-medium">
+              {variant ? `${unitName} ${variant}` : unitName}
+            </span>
+            <span className="sr-only">, </span>
+            <span className="text-text-theme-secondary">{pilotName}</span>
+            <span className="sr-only">, </span>
+            <span className="text-text-theme-muted">
+              {READINESS_LABEL[unit.status]}
+            </span>
           </span>
-          <span className="sr-only">, </span>
-          <span className="text-text-theme-secondary">{pilotName}</span>
-          <span className="sr-only">, </span>
-          <span className="text-text-theme-muted">
-            {READINESS_LABEL[unit.status]}
-          </span>
-        </span>
-      </label>
+        }
+      />
       {unit.reasons.length > 0 && (
         <ul id={reasonsId} className="mt-1 ml-10 space-y-0.5 text-xs">
           {unit.reasons.map((reason) => (
@@ -118,8 +117,6 @@ export function SoloDeploymentForm({
   onPrepare,
 }: ISoloDeploymentFormProps): ReactElement {
   const headingId = useId();
-  const radiusErrorId = useId();
-  const turnErrorId = useId();
   const selectionErrorId = useId();
   const firstForce =
     desk.forces.find((force) => force.unitIds.length > 0) ?? desk.forces[0];
@@ -154,7 +151,7 @@ export function SoloDeploymentForm({
 
   if (desk.offers.length === 0)
     return (
-      <p className="text-text-theme-secondary mt-3 text-sm">
+      <p className="text-text-theme-secondary text-sm">
         No contracts are on offer.
       </p>
     );
@@ -183,14 +180,14 @@ export function SoloDeploymentForm({
     <form
       aria-labelledby={headingId}
       onSubmit={submit}
-      className="mt-3 space-y-5"
+      className="space-y-5"
       data-testid="solo-deploy-form"
     >
       <h3
         id={headingId}
         className="text-text-theme-primary text-sm font-semibold"
       >
-        Prepare deployment
+        Prepare Deployment
       </h3>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -239,7 +236,7 @@ export function SoloDeploymentForm({
           className={`${fieldsetClass} mt-4`}
           aria-describedby={selectionMessage ? selectionErrorId : undefined}
         >
-          <legend className={legendClass}>Units to deploy</legend>
+          <legend className={legendClass}>Units to Deploy</legend>
           {candidates.length === 0 ? (
             <p className="text-text-theme-secondary text-sm">
               This force has no units.
@@ -283,44 +280,28 @@ export function SoloDeploymentForm({
           onChange={(event) => setOpponentRef(event.target.value)}
           options={opponentOptions}
         />
-        <div>
-          <Input
-            label="Map radius (hexes)"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={50}
-            step={1}
-            value={radius}
-            onChange={(event) => setRadius(event.target.value)}
-            aria-invalid={radiusMessage ? true : undefined}
-            aria-describedby={radiusMessage ? radiusErrorId : undefined}
-          />
-          {radiusMessage && (
-            <p id={radiusErrorId} className="mt-1 text-sm text-red-400">
-              {radiusMessage}
-            </p>
-          )}
-        </div>
-        <div>
-          <Input
-            label="Turn limit"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={200}
-            step={1}
-            value={turnLimit}
-            onChange={(event) => setTurnLimit(event.target.value)}
-            aria-invalid={turnMessage ? true : undefined}
-            aria-describedby={turnMessage ? turnErrorId : undefined}
-          />
-          {turnMessage && (
-            <p id={turnErrorId} className="mt-1 text-sm text-red-400">
-              {turnMessage}
-            </p>
-          )}
-        </div>
+        <Input
+          label="Map radius (hexes)"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={50}
+          step={1}
+          value={radius}
+          onChange={(event) => setRadius(event.target.value)}
+          error={radiusMessage}
+        />
+        <Input
+          label="Turn limit"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={200}
+          step={1}
+          value={turnLimit}
+          onChange={(event) => setTurnLimit(event.target.value)}
+          error={turnMessage}
+        />
       </div>
 
       <Button

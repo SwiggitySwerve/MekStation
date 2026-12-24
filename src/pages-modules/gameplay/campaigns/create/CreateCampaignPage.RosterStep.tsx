@@ -1,5 +1,6 @@
-import { Button, Card, Badge } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
@@ -30,14 +31,11 @@ export function RosterStep({
   enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
   return (
-    <Card className="mx-auto max-w-2xl">
-      <h2 className="text-text-theme-primary mb-2 text-xl font-semibold">
-        Configure Roster
-      </h2>
-      <p className="text-text-theme-secondary mb-6">
-        Select BattleMechs and assign pilots for your campaign
-      </p>
-
+    <CampaignPanel
+      title="Configure Roster"
+      note="Select BattleMechs and assign pilots for your campaign"
+      className="mx-auto max-w-2xl"
+    >
       <div className="mb-6">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-text-theme-primary text-sm font-medium">
@@ -91,9 +89,7 @@ export function RosterStep({
         />
 
         {enrollmentRefusal ? (
-          <p className="mb-4 text-sm text-red-400" role="alert">
-            {enrollmentRefusal}
-          </p>
+          <Notice className="mb-4">{enrollmentRefusal}</Notice>
         ) : null}
 
         {selectedUnits.length > 0 && (
@@ -116,29 +112,26 @@ export function RosterStep({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <select
-                    aria-label={`Assign pilot to ${unit.name}`}
-                    value={pilotAssignments[unit.id] ?? ''}
-                    onChange={(event) =>
-                      onAssignPilot(unit.id, event.target.value)
-                    }
-                    className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-xs"
-                  >
-                    <option value="">No pilot</option>
-                    {selectedPilots.map((pilot) => (
-                      <option key={pilot.id} value={pilot.id}>
-                        {pilot.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${unit.name} from roster`}
+                  <div className="w-40">
+                    <Select
+                      variant="compact"
+                      aria-label={`Assign pilot to ${unit.name}`}
+                      value={pilotAssignments[unit.id] ?? ''}
+                      onChange={(event) =>
+                        onAssignPilot(unit.id, event.target.value)
+                      }
+                      placeholder="No pilot"
+                      options={selectedPilots.map((pilot) => ({
+                        value: pilot.id,
+                        label: pilot.name,
+                      }))}
+                    />
+                  </div>
+                  <IconButton
+                    icon="trash"
+                    label={`Remove ${unit.name} from roster`}
                     onClick={() => onRemoveUnit(unit.id)}
-                    className="text-text-theme-muted p-1 transition-colors hover:text-red-400"
-                  >
-                    <AppIcon name="close" size="inline" />
-                  </button>
+                  />
                 </div>
               </div>
             ))}
@@ -179,34 +172,25 @@ export function RosterStep({
                 : undefined;
 
               return (
-                <div
+                <CampaignRow
                   key={pilot.id}
-                  className="bg-surface-deep border-border-theme-subtle flex items-center justify-between rounded-lg border p-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                      <AppIcon name="pilot" size="inline" />
-                    </div>
-                    <div>
-                      <span className="text-text-theme-primary text-sm font-medium">
-                        {pilot.name}
-                      </span>
-                      {unitName && (
-                        <span className="text-text-theme-muted ml-2 text-xs">
-                          -&gt; {unitName}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${pilot.name} from roster`}
-                    onClick={() => onRemovePilot(pilot.id)}
-                    className="text-text-theme-muted p-1 transition-colors hover:text-red-400"
-                  >
-                    <AppIcon name="close" size="inline" />
-                  </button>
-                </div>
+                  level={4}
+                  title={pilot.name}
+                  facts={
+                    unitName && (
+                      <CampaignFact icon="mech" word="Unit">
+                        {unitName}
+                      </CampaignFact>
+                    )
+                  }
+                  actions={
+                    <IconButton
+                      icon="trash"
+                      label={`Remove ${pilot.name} from roster`}
+                      onClick={() => onRemovePilot(pilot.id)}
+                    />
+                  }
+                />
               );
             })}
           </div>
@@ -216,6 +200,6 @@ export function RosterStep({
           </p>
         )}
       </div>
-    </Card>
+    </CampaignPanel>
   );
 }

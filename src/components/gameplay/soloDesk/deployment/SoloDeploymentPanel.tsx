@@ -9,13 +9,13 @@ import type { ReactElement } from 'react';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
-import { Button } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Button, Notice } from '@/components/ui';
 
 import type { SoloPrepareInput } from './soloDeploymentModel';
 
 import { SoloDeploymentForm } from './SoloDeploymentForm';
 import { SoloDeploymentReview } from './SoloDeploymentReview';
-import { DeploymentFrame } from './SoloDeploymentSections';
 
 export interface ISoloDeploymentPanelProps {
   readonly desk: ISoloOperationDesk;
@@ -37,20 +37,23 @@ export function SoloDeploymentPanel({
   const operation = desk.operation;
   if (operation === null)
     return (
-      <DeploymentFrame title="Deployment" testId="solo-deploy-panel">
+      <CampaignPanel title="Deployment" data-testid="solo-deploy-panel">
         <SoloDeploymentForm
           key={desk.campaignId}
           desk={desk}
           busy={busy}
           onPrepare={onPrepare}
         />
-      </DeploymentFrame>
+      </CampaignPanel>
     );
 
   switch (operation.kind) {
     case 'review':
       return (
-        <DeploymentFrame title="Review deployment" testId="solo-deploy-review">
+        <CampaignPanel
+          title="Review Deployment"
+          data-testid="solo-deploy-review"
+        >
           <SoloDeploymentReview
             desk={desk}
             status={operation}
@@ -58,17 +61,15 @@ export function SoloDeploymentPanel({
             onLaunch={onLaunch}
             onCancel={onCancel}
           />
-        </DeploymentFrame>
+        </CampaignPanel>
       );
     case 'unavailable':
       return (
-        <DeploymentFrame
-          title="Deployment unavailable"
-          testId="solo-deploy-unavailable"
+        <CampaignPanel
+          title="Deployment Unavailable"
+          data-testid="solo-deploy-unavailable"
         >
-          <p role="alert" className="mt-2 text-sm text-red-400">
-            {operation.reason}
-          </p>
+          <Notice>{operation.reason}</Notice>
           <Button
             className="mt-3"
             disabled={busy}
@@ -77,17 +78,17 @@ export function SoloDeploymentPanel({
           >
             Cancel deployment
           </Button>
-        </DeploymentFrame>
+        </CampaignPanel>
       );
     case 'playing':
     case 'ended': {
       const playing = operation.kind === 'playing';
       return (
-        <DeploymentFrame
-          title={playing ? 'Battle in progress' : 'Battle ended'}
-          testId={`solo-deploy-${operation.kind}`}
+        <CampaignPanel
+          title={playing ? 'Battle in Progress' : 'Battle Ended'}
+          data-testid={`solo-deploy-${operation.kind}`}
         >
-          <p className="text-text-theme-secondary mt-2 text-sm">
+          <p className="text-text-theme-secondary text-sm">
             {`${operation.name}, turn ${operation.turn}`}
           </p>
           <Button
@@ -99,7 +100,7 @@ export function SoloDeploymentPanel({
           >
             {playing ? 'Resume battle' : 'Review battle'}
           </Button>
-        </DeploymentFrame>
+        </CampaignPanel>
       );
     }
   }

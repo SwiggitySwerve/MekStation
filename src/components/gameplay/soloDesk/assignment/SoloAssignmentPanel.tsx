@@ -13,6 +13,7 @@ import {
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Select } from '@/components/ui';
 
 import { buildAssignmentView } from './soloAssignmentModel';
@@ -28,7 +29,6 @@ export function SoloAssignmentPanel({
   busy,
   onAssign,
 }: ISoloAssignmentPanelProps): ReactElement {
-  const headingId = useId();
   const noteId = useId();
   const view = useMemo(() => buildAssignmentView(desk), [desk]);
   const [unitChoice, setUnitChoice] = useState('');
@@ -47,17 +47,10 @@ export function SoloAssignmentPanel({
     onAssign(unitId, pilotId);
   };
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-border-theme bg-surface-base space-y-3 rounded-xl border p-4 shadow-sm"
-      data-testid="solo-assignment-panel"
-    >
-      <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Pilot Assignment
-      </h2>
+    <CampaignPanel title="Pilot Assignment" data-testid="solo-assignment-panel">
       <form
         aria-describedby={noteId}
-        className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+        className="mb-3 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
         onSubmit={submit}
       >
         <Select
@@ -92,6 +85,6 @@ export function SoloAssignmentPanel({
       >
         {view.blocked ?? 'The replaced pilot stays on the roster as a reserve.'}
       </p>
-    </section>
+    </CampaignPanel>
   );
 }

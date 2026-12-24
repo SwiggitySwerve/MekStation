@@ -654,10 +654,9 @@ it.each([
     ).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent(/pending deployment/i);
     if (notice)
-      expect(screen.getByText(earlierReviewNotice)).toHaveAttribute(
-        'role',
-        'status',
-      );
+      expect(
+        screen.getByText(earlierReviewNotice).closest('[role]'),
+      ).toHaveAttribute('role', 'status');
     else expect(screen.queryByText(earlierReviewNotice)).toBeNull();
   },
 );
