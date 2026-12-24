@@ -14,6 +14,7 @@ import type {
   TechRating,
 } from '@/types/starmap/StarSystem';
 
+import { HiringHallLevel } from '@/types/starmap/StarSystem';
 import { itemAt } from '@/utils/indexed';
 
 import type { IStarMapFile, StarMapWorldRow } from './starMapFile';
@@ -36,6 +37,8 @@ export interface IStarMap extends IJumpGraph, IFactionData {
   resolveId(idOrName: string): string | undefined;
   /** Gravity and ratings of the main planet of the system with this id. */
   planetOn(id: string, date: Date): IPlanetFacts;
+  /** The best hiring hall of any planet of the system with this id. */
+  hiringHallOn(id: string, date: Date): HiringHallLevel;
 }
 
 const ABANDONED_COLOR = '#64748b';
@@ -94,6 +97,7 @@ function techRating(letter: string): TechRating {
 
 function createStarMap(file: IStarMapFile): IStarMap {
   const rowById = new Map(file.worlds.map((row) => [row[0], row]));
+  const hallsById = new Map(file.halls);
   const idByName = new Map<string, string>();
   for (const [id, name, sourceName] of file.worlds) {
     if (typeof sourceName === 'string') idByName.set(sourceName, id);
@@ -204,6 +208,8 @@ function createStarMap(file: IStarMapFile): IStarMap {
         )
       );
     },
+    hiringHallOn: (id, date) =>
+      valueOn(hallsById.get(id) ?? [], dayOf(date)) ?? HiringHallLevel.NONE,
     resolveId: (idOrName) =>
       rowById.has(idOrName) ? idOrName : idByName.get(idOrName),
     planetOn(id, date) {

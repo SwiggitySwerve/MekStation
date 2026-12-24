@@ -34,7 +34,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { hireCandidate } from '@/stores/campaign/campaignCommandActions';
+import { hireFromMarket } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { plural } from '@/utils/formatting/plural';
 
@@ -110,7 +110,7 @@ export default function HiringPage(): React.ReactElement {
   };
 
   /** Hire a candidate through the existing personnel-management logic. */
-  const handleHire = (offerId: string): void => {
+  const handleHire = async (offerId: string): Promise<void> => {
     if (hiringOfferId !== null) return;
     if (campaign.coopSession?.mode === 'host') {
       void handleCoopHire(offerId);
@@ -118,7 +118,7 @@ export default function HiringPage(): React.ReactElement {
     }
     setActionError(null);
     setHiringOfferId(offerId);
-    const result = hireCandidate(offerId);
+    const result = await hireFromMarket(offerId);
     setHiringOfferId(null);
     if (!result.applied) {
       setActionError(result.reason ?? 'The candidate is no longer available.');
@@ -144,7 +144,7 @@ export default function HiringPage(): React.ReactElement {
       {feedback ?? (
         <HiringPanel
           candidates={candidates}
-          onHire={handleHire}
+          onHire={(offerId) => void handleHire(offerId)}
           hiringOfferId={hiringOfferId}
           blockedReason={blockedReason}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}

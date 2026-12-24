@@ -16,6 +16,7 @@ import { Facing, MovementType } from '@/types/gameplay';
 import type { MapInteractionState } from '../../HexMapDisplay/useMapInteraction';
 
 import { MapHeadingPlates } from '../../HexMapDisplay/HexMapDisplay.tabletop';
+import { hexToPixel } from '../../HexMapDisplay/renderHelpers';
 import {
   BoardProjectionProvider,
   TabletopScaleContext,
@@ -59,6 +60,75 @@ describe('WaypointLayer (3.4)', () => {
       'data-leg-mp',
       '2',
     );
+  });
+
+  describe('prices of a route that crosses itself', () => {
+    const flat = {
+      center: hexToPixel,
+      screen: hexToPixel,
+      rotationStep: 0 as const,
+      upright: '',
+    };
+    // Flat mode draws every price box at its board position.
+    const priceBoxes = (container: HTMLElement) =>
+      Array.from(
+        container.querySelectorAll(
+          '[data-testid^="leg-cost-chip"] rect, [data-testid^="pivot-indicator"] rect',
+        ),
+        (rect) => {
+          const px = (name: string) => Number(rect.getAttribute(name));
+          return {
+            x: px('x'),
+            y: px('y'),
+            width: px('width'),
+            height: px('height'),
+          };
+        },
+      );
+    const there = leg(1, 0, 2, 3);
+    const back = leg(0, 0, 2, 3, 1, 0);
+
+    it.each([
+      ['there and back', [there, back]],
+      ['three times over one hex pair', [there, back, there]],
+      ['past its own turn price', [leg(1, 0, 2, 1), leg(2, -1, 2, 0, 1, 0)]],
+    ])('keeps every price readable on a route %s', (_name, legs) => {
+      const { container } = renderLayer(<WaypointLayer legs={legs} zoom={1} />);
+      const boxes = priceBoxes(container);
+      expect(boxes.length).toBeGreaterThan(legs.length);
+      expect(
+        boxes.flatMap((a, i) =>
+          boxes.slice(i + 1).filter((b) => rectsOverlap(a, b)),
+        ),
+      ).toEqual([]);
+      // Name plates reserve the boxes where they are drawn.
+      const reserved = waypointKeepouts({ legs, zoom: 1 }, flat, 1);
+      for (const box of boxes) {
+        expect(reserved).toContainEqual({
+          x: expect.closeTo(box.x),
+          y: expect.closeTo(box.y),
+          width: box.width,
+          height: box.height,
+        });
+      }
+    });
+
+    it('leaves earlier prices in place when the route grows by a leg', () => {
+      const prices = (count: number) => {
+        const { container, unmount } = renderLayer(
+          <WaypointLayer
+            legs={[there, back, there].slice(0, count)}
+            zoom={1}
+          />,
+        );
+        const boxes = priceBoxes(container);
+        unmount();
+        return boxes;
+      };
+      const before = prices(2);
+      const after = prices(3);
+      for (const box of before) expect(after).toContainEqual(box);
+    });
   });
 
   it('gates the cost chips below medium zoom', () => {

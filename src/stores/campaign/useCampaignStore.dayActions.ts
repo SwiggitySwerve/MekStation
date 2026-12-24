@@ -140,6 +140,7 @@ function advanceOneDay(
   }
   if (
     (campaign.options.planetAffectsParts ||
+      campaign.options.usePlanetaryCostReductions ||
       standingChangesHousingCost(campaign) ||
       mayOfferContractBattle(campaign) ||
       refreshesContractMarket(campaign, campaign.currentDate)) &&
