@@ -247,7 +247,14 @@ describe('campaign saves and the length of the journal', () => {
       const saved = await save(record);
       if (by === 'own') corrupt(3, '{"campaignEvent":{}}');
       else
-        await onOtherConnection((o) => corrupt(3, '{"campaignEvent":{}}', o));
+        await onOtherConnection((other) => {
+          // Put the schema counter back, so only the foreign commit shows.
+          const schema = other.pragma('schema_version', { simple: true });
+          corrupt(3, '{"campaignEvent":{}}', other);
+          other.unsafeMode();
+          other.pragma(`schema_version = ${String(schema)}`);
+          expect(other.pragma('schema_version', { simple: true })).toBe(schema);
+        });
       await expectRefused(saved);
     },
   );
