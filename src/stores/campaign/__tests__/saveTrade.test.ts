@@ -94,16 +94,13 @@ it.each([
       const full = jest
         .spyOn(Storage.prototype, 'setItem')
         .mockImplementation(function (this: Storage, key, value) {
-          if (key === 'campaign-store') {
-            full.mockRestore();
+          if (key === 'campaign-store')
             throw new DOMException('exceeded the quota', 'QuotaExceededError');
-          }
           write.call(this, key, value);
         });
-      expect(await trade()).toEqual({
-        applied: false,
-        reason: 'exceeded the quota',
-      });
+      const result = await trade();
+      full.mockRestore();
+      expect(result).toEqual({ applied: false, reason: 'exceeded the quota' });
       expect(campaign()).toBe(before);
       expect(useCampaignRosterStore.getState().pilots).toEqual(pilots);
       expect(localStorage.getItem('campaign-store')).toBe(stored);

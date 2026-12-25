@@ -31,7 +31,12 @@ export async function saveTrade(
   try {
     result = trade();
   } catch (error) {
-    store.setState({ campaign: before });
+    try {
+      store.setState({ campaign: before });
+    } catch {
+      // Not even that write fits: the store has the campaign back, and the
+      // browser still holds the one from before the trade.
+    }
     return {
       applied: false,
       reason: error instanceof Error ? error.message : String(error),
