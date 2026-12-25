@@ -52,7 +52,7 @@ import {
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { sparedBy } from './aiHonor';
-import { hexToSearch } from './aiSearch';
+import { followBattle, hexToSearch } from './aiSearch';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
@@ -156,9 +156,10 @@ export function chooseAIMovement(
     gunneryByUnit,
     known,
   ).filter((enemy) => !spared.has(enemy.unitId));
+  const search = followBattle(session, input.grid, unit);
   const searchHex =
-    enemies.length === 0
-      ? hexToSearch(session, input.grid, side, unit, spared)
+    search && enemies.length === 0
+      ? hexToSearch(search, session, input.grid, side, unit, spared)
       : undefined;
   const aiUnit = {
     ...toAIUnitState(

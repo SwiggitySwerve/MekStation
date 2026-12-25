@@ -24,6 +24,10 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import {
+  NO_KNOWLEDGE,
+  type FogKnowledge,
+} from '@/lib/battle-session/fogView/knowledge';
 import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
 import { GameEventType } from '@/types/gameplay';
 import { isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
@@ -50,8 +54,9 @@ const CLOSE_ENOUGH = 3;
 
 interface ISearch {
   readonly trail: KnowledgeTrail;
+  known: FogKnowledge;
   /** What is in sight from a hex, as long as the ground stays the same. */
-  views: ReadonlyMap<string, readonly string[]>;
+  readonly views: Map<string, readonly string[]>;
   terrain: IGameState['terrainOverrides'];
 }
 
@@ -61,64 +66,97 @@ interface ISearch {
  */
 const searches = new WeakMap<IGameEvent, ISearch>();
 
-/** The last turn in which the side looked at each hex; absent, not lately. */
-function groundLookedAt(
+/**
+ * What a unit sees from where it stands, by today's woods and walls: they
+ * rarely change. Worked out once for each place.
+ */
+function viewFrom(
   search: ISearch,
   { config, currentState }: IGameSession,
   grid: IHexGrid,
-  side: GameSide,
-): ReadonlyMap<string, number> {
-  const looked = new Map<string, number>();
-  const { terrainOverrides: terrain, turn: now } = currentState;
-  const before = search.terrain === terrain ? search.views : new Map();
-  const views = new Map<string, readonly string[]>();
-  // Judged by today's woods and walls: they rarely change.
+  unit: IUnitGameState,
+): readonly string[] {
+  const { terrainOverrides: terrain } = currentState;
+  if (search.terrain !== terrain) search.views.clear();
+  search.terrain = terrain;
+  const stood = `${unit.id} ${coordToKey(unit.position)}`;
+  const known = search.views.get(stood);
+  if (known) return known;
   const board = buildVisibilityState(currentState, {
     grid,
     optionalRules: config.optionalRules,
   });
+  const view = [
+    ...hexesInRange(unit.position, CLOSE_ENOUGH),
+    ...hexesInSight(unit, board),
+  ].map(coordToKey);
+  search.views.set(stood, view);
+  return view;
+}
+
+/** The last turn in which the side looked at each hex; absent, not lately. */
+function groundLookedAt(
+  search: ISearch,
+  session: IGameSession,
+  grid: IHexGrid,
+  side: GameSide,
+): ReadonlyMap<string, number> {
+  const looked = new Map<string, number>();
+  const { turn: now } = session.currentState;
+  const views = new Set<readonly string[]>();
   for (const state of [...search.trail.turns()].reverse()) {
     if (state.turn <= now - GROUND_REMEMBERED) break;
     for (const unit of Object.values(state.units)) {
       if (unit.side !== side || unit.destroyed) continue;
       if (unit.hasRetreated || isOffMap(unit)) continue;
-      const stood = `${unit.id} ${coordToKey(unit.position)}`;
-      if (views.has(stood)) continue;
-      const view: readonly string[] =
-        before.get(stood) ??
-        [
-          ...hexesInRange(unit.position, CLOSE_ENOUGH),
-          ...hexesInSight(unit, board),
-        ].map(coordToKey);
-      views.set(stood, view);
+      const view = viewFrom(search, session, grid, unit);
+      if (views.has(view)) continue;
+      views.add(view);
       for (const key of view) if (!looked.has(key)) looked.set(key, state.turn);
     }
   }
-  search.views = new Map([...before, ...views]);
-  search.terrain = terrain;
   return looked;
 }
 
-/** Undefined without hidden information, or without a record to go by. */
+/**
+ * Brings what the sides know up to date, and what `unit` sees before it moves.
+ * Each move of the computer does it, so the first one that sees nobody does not
+ * pay for all the turns before.
+ * Undefined without hidden information, or without a record to go by.
+ */
+export function followBattle(
+  session: IGameSession,
+  grid: IHexGrid,
+  unit: IUnitGameState,
+): ISearch | undefined {
+  const { config, events } = session;
+  const [opening] = events;
+  if (config.fogOfWar !== true) return undefined;
+  if (opening?.type !== GameEventType.GameCreated) return undefined;
+  const search = searches.get(opening) ?? {
+    trail: new KnowledgeTrail(),
+    known: NO_KNOWLEDGE,
+    views: new Map(),
+    terrain: undefined,
+  };
+  searches.set(opening, search);
+  search.known = search.trail.after(events);
+  viewFrom(search, session, grid, unit);
+  return search;
+}
+
+/** The hex to look at next, by what `followBattle` gave for this moment. */
 export function hexToSearch(
+  search: ISearch,
   session: IGameSession,
   grid: IHexGrid,
   side: GameSide,
   unit: IUnitGameState,
   spared: ReadonlySet<string>,
 ): IHexCoordinate | undefined {
-  const [opening] = session.events;
-  if (session.config.fogOfWar !== true) return undefined;
-  if (opening?.type !== GameEventType.GameCreated) return undefined;
-  const search = searches.get(opening) ?? {
-    trail: new KnowledgeTrail(),
-    views: new Map(),
-    terrain: undefined,
-  };
-  searches.set(opening, search);
   const away = (hex: IHexCoordinate) => hexDistance(unit.position, hex);
 
-  const known = search.trail.after(session.events)[side] ?? {};
+  const known = search.known[side] ?? {};
   const { turn: now } = session.currentState;
   const [mark] = Object.entries(known)
     .flatMap(([id, { seen, turn, lastKnown }]) =>

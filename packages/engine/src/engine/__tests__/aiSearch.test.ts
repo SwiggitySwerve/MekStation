@@ -1,6 +1,7 @@
 /** A computer that sees nobody looks for the enemy, with what its side knows. */
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
+import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import {
   advancePhase,
@@ -11,7 +12,7 @@ import {
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
-import { hexToSearch } from '../aiSearch';
+import { followBattle, hexToSearch } from '../aiSearch';
 import {
   advanceTo,
   battle,
@@ -22,14 +23,24 @@ import {
   TARGET,
 } from './computerTurnFixtures';
 
-const search = (session: IGameSession, spared: readonly string[] = []) =>
-  hexToSearch(
+const search = (session: IGameSession, spared: readonly string[] = []) => {
+  const battleSoFar = followBattle(
     session,
     grid,
-    GameSide.Opponent,
     session.currentState.units[MOVER],
-    new Set(spared),
   );
+  return (
+    battleSoFar &&
+    hexToSearch(
+      battleSoFar,
+      session,
+      grid,
+      GameSide.Opponent,
+      session.currentState.units[MOVER],
+      new Set(spared),
+    )
+  );
+};
 
 const sees = (session: IGameSession): boolean =>
   TARGET in viewerKnownSessionUnits(session, grid, GameSide.Opponent);
@@ -131,6 +142,18 @@ describe('hexToSearch', () => {
       expect(one).not.toEqual(seenAt);
       expect(one).toEqual(other);
     });
+  });
+
+  it('follows the battle while it sees an enemy, not all at once later', () => {
+    const session = battle(
+      { q: 0, r: -3 },
+      { fogOfWar: true, mover: { q: 0, r: 4 } },
+    );
+    expect(sees(session)).toBe(true);
+    const followed = jest.spyOn(KnowledgeTrail.prototype, 'after');
+    playLiveTurn(session, profiles(1));
+    expect(followed).toHaveBeenCalled();
+    followed.mockRestore();
   });
 
   it('gives the same answer from a record that was loaded again', () => {
