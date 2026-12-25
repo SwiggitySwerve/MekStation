@@ -216,28 +216,6 @@ export class VersionHistoryService {
   };
 
   /**
-   * Compare a version with the latest
-   */
-  readonly diffWithLatest = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    version: number,
-  ): Promise<IVersionDiff | null> => {
-    const snapshot = await this.repository.getVersion(
-      itemId,
-      contentType,
-      version,
-    );
-    const latest = await this.repository.getLatestVersion(itemId, contentType);
-
-    if (!snapshot || !latest) {
-      return null;
-    }
-
-    return this.computeDiff(snapshot, latest);
-  };
-
-  /**
    * Compute diff between two snapshots
    */
   private computeDiff(
@@ -391,38 +369,6 @@ export class VersionHistoryService {
       targetVersion.version,
       createdBy,
     );
-  };
-
-  // ===========================================================================
-  // Maintenance
-  // ===========================================================================
-
-  /**
-   * Prune old versions, keeping only the most recent N
-   */
-  readonly pruneVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-    keepCount: number,
-  ): Promise<number> => {
-    return this.repository.pruneOldVersions(itemId, contentType, keepCount);
-  };
-
-  /**
-   * Prune all versions older than a date
-   */
-  readonly pruneByDate = async (olderThan: Date): Promise<number> => {
-    return this.repository.pruneByDate(olderThan.toISOString());
-  };
-
-  /**
-   * Delete all versions for an item
-   */
-  readonly deleteAllVersions = async (
-    itemId: string,
-    contentType: ShareableContentType,
-  ): Promise<number> => {
-    return this.repository.deleteAllVersions(itemId, contentType);
   };
 
   // ===========================================================================

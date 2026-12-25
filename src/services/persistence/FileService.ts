@@ -16,21 +16,12 @@ import {
   invalidResult,
   ValidationSeverity,
 } from '@/services/core/types';
-
-/**
- * File service interface
- */
-export interface IFileService {
-  exportUnit(unit: unknown, filename?: string): void;
-  exportBatch(units: unknown[], filename?: string): Promise<void>;
-  importUnit(file: File): Promise<IImportResult>;
-  importUnitList(file: File): Promise<IImportResult[] | null>;
-}
+import { downloadBlob } from '@/utils/downloadTextFile';
 
 /**
  * File Service implementation
  */
-export class FileService implements IFileService {
+export class FileService {
   /**
    * Export a single unit as JSON file download
    */
@@ -45,7 +36,7 @@ export class FileService implements IFileService {
 
     const json = JSON.stringify(unit, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
-    this.downloadBlob(blob, finalFilename);
+    downloadBlob(blob, finalFilename);
   };
 
   /**
@@ -56,7 +47,7 @@ export class FileService implements IFileService {
     const finalFilename = filename || 'units-export.json';
     const json = JSON.stringify(units, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
-    this.downloadBlob(blob, finalFilename);
+    downloadBlob(blob, finalFilename);
   };
 
   /**
@@ -145,17 +136,6 @@ export class FileService implements IFileService {
     const safeChassis = chassis.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const safeVariant = variant.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     return `${safeChassis}-${safeVariant}.json`;
-  }
-
-  private downloadBlob(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   }
 
   private async readFileAsText(file: File): Promise<string> {
