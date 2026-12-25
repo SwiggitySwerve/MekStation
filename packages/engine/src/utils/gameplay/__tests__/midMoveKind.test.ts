@@ -17,6 +17,7 @@ import {
   GameEventType,
   GameSide,
   type Facing,
+  type IGameCreatedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
@@ -164,7 +165,7 @@ describe('a move cut short by a fall', () => {
     });
     expect(m1(fell)).toMatchObject({
       movementThisTurn: MovementType.Walk,
-      heat: 1,
+      heat: 0,
     });
     expect(heatOf(fell)).toBe(1);
   });
@@ -193,7 +194,7 @@ describe('a move cut short by a fall', () => {
     });
     expect(m1(fell)).toMatchObject({
       movementThisTurn: MovementType.Run,
-      heat: 2,
+      heat: 0,
     });
     expect(m1(fell).sprintedThisTurn).toBeFalsy();
   });
@@ -357,7 +358,8 @@ describe('a move cut short by a fall', () => {
 
     expect(stopOf(fell).mpSpent).toBe(4);
     expect(m1(fell).movementThisTurn).toBe(MovementType.Walk);
-    expect(m1(fell).heat).toBe(5);
+    expect(heatOf(fell)).toBe(1);
+    expect(m1(fell).heat).toBe(4);
   });
 
   it('becomes a run again when the unit goes on past its walk MP', () => {
@@ -367,7 +369,6 @@ describe('a move cut short by a fall', () => {
 
     expect(m1(on).movementThisTurn).toBe(MovementType.Run);
     expect(heatOf(on)).toBe(2);
-    expect(m1(on).heat).toBe(2);
   });
 
   it('replays, is saved whole, and is told as the walk it was', () => {
@@ -395,6 +396,12 @@ describe('a move cut short by a fall', () => {
   it('leaves a battle saved without the kind as it was', () => {
     const { session, fell } = run({ rubbleAt: 1 });
     const old = fell.events.map((event) => {
+      if (event.type === GameEventType.GameCreated) {
+        // Its moves added their heat at once.
+        const { movementHeatWaits: _waits, ...opening } =
+          event.payload as IGameCreatedPayload;
+        return { ...event, payload: opening };
+      }
       if (event.type !== GameEventType.MovementInterrupted) return event;
       const {
         movementType: _kind,

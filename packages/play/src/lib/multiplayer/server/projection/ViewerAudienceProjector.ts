@@ -18,6 +18,8 @@
  *   the authoritative phase-finalization boundary makes it public.
  */
 
+import type { IMineReader } from '@/lib/battle-session/hiddenMinefields';
+
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 
 import {
@@ -72,6 +74,8 @@ export interface IViewerAudienceRuntimeContext {
   isActorOwnedByViewer?(viewer: IAuthorizedViewer, event: unknown): boolean;
   /** The battle opened with hidden mines: players get no recorded dice. */
   readonly hidesMinefields?: boolean;
+  /** Whose finds of hidden mines the viewer is told of; nobody's without it. */
+  mineReader?(viewer: IAuthorizedViewer): IMineReader;
 }
 
 export interface IViewerAudienceEventDecision {

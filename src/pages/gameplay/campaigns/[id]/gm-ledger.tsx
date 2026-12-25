@@ -33,7 +33,7 @@ const GM_LEDGER_LOADING = {
  * refusal is toasted with nothing written and handed back to the control
  * plane as its answer. A time jump is played by the campaign store like any
  * other days. Every other approval is written to the campaign store (marked
- * dirty on a solo campaign).
+ * dirty on a solo campaign); a save the co-op server refuses is answered too.
  */
 export default function GmLedgerPage(): React.ReactElement {
   const shell = useCampaignPageShell('GM Ledger');
@@ -89,9 +89,12 @@ export default function GmLedgerPage(): React.ReactElement {
                 });
               }
             } else {
-              await Promise.resolve(
-                shell.store.getState().updateCampaign(updates),
-              );
+              const saved = await shell.store
+                .getState()
+                .updateCampaign(updates);
+              if (saved?.committed === false) {
+                refusal = saved.reason ?? 'The correction was not saved.';
+              }
               if (!campaign.coopSession) {
                 useCampaignPersistenceStore.getState().markDirty();
               }

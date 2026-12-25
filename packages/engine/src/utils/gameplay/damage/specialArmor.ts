@@ -24,6 +24,7 @@ import {
   isAntiArmorBin,
 } from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
+import { isPopUpMineLauncher } from '../battlearmor/popUpMines';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
 
@@ -235,6 +236,23 @@ export function hardenedCriticalModifier(
     !hit.structureDamage &&
     !hit.transferredDamage &&
     specialArmorFor(armorTypeByLocation?.[hit.location]) === 'hardened'
+    ? -2
+    : 0;
+}
+
+/**
+ * The modifier of the critical roll a pop-up mine adds where it strikes,
+ * whether or not the armor held: -2 on hardened armor. Undefined for another
+ * weapon (PopUpMineLauncherHandler.java:155-164).
+ */
+export function popUpMineCriticalModifier(
+  weaponId: string,
+  weaponName: string | undefined,
+  location: string | undefined,
+  armorTypeByLocation: ArmorTypeByLocation | undefined,
+): number | undefined {
+  if (!location || !isPopUpMineLauncher(weaponId, weaponName)) return undefined;
+  return specialArmorFor(armorTypeByLocation?.[location]) === 'hardened'
     ? -2
     : 0;
 }

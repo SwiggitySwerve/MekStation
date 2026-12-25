@@ -197,7 +197,8 @@ describe('POST /api/encounters/:id/hosted-link', () => {
       campaignId: fixture.entry.campaignId,
       sessionId: fixture.entry.matchId,
       participantId: fixture.host.playerId,
-      revokedAt: FIXTURE_AT,
+      // A removal from before the seat was given would leave it.
+      revokedAt: new Date().toISOString(),
     });
     expect(await link(encounterId, bodyFor(matchId))).toMatchObject({
       status: 403,

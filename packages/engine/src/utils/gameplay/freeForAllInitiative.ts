@@ -33,7 +33,7 @@ export function rollSideInitiative(
   return dice.reduce((sum, die) => sum + die, -left);
 }
 
-interface ISideRolls extends ISideInitiativeRoll {
+interface ISideRolls extends Required<ISideInitiativeRoll> {
   readonly rolls: number[];
 }
 
@@ -83,7 +83,7 @@ export function rollFreeForAllInitiative(
 ): {
   /** First to act first; the last one won. */
   readonly order: readonly GameSide[];
-  readonly sideRolls: readonly ISideInitiativeRoll[];
+  readonly sideRolls: readonly Required<ISideInitiativeRoll>[];
 } {
   const sides = sidesStanding(state).map(
     (side): ISideRolls => ({

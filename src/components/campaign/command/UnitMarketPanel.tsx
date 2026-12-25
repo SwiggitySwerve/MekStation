@@ -15,6 +15,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, buttonClasses, EmptyState } from '@/components/ui';
 import { unitOfferPrice } from '@/lib/campaign/markets/unitMarket';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
@@ -197,6 +198,7 @@ export function UnitSaleList({
   busy,
   blockedReason,
   refusalOf,
+  hostSells = false,
   qualityNamesReversed,
   onAskPrice,
   onSell,
@@ -217,6 +219,8 @@ export function UnitSaleList({
   >[];
   /** Why this unit cannot be sold, if it cannot. */
   readonly refusalOf: (unitId: string) => string | undefined;
+  /** In a shared campaign: a guest sees the units without the buttons. */
+  readonly hostSells?: boolean;
 }): React.ReactElement {
   const held = busy || !!blockedReason;
   return (
@@ -230,6 +234,47 @@ export function UnitSaleList({
           : blockedReason
             ? 'market-blocked-reason'
             : undefined;
+        const buttons = refusal ? (
+          <>
+            <span id={offId} className="text-text-theme-secondary text-xs">
+              {refusal}
+            </span>
+            <Button
+              variant="secondary"
+              disabled
+              aria-describedby={sellWhy}
+              data-testid={`price-unit-${unit.unitId}`}
+            >
+              Sell
+            </Button>
+          </>
+        ) : quote ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onKeep}>
+              Keep
+            </Button>
+            <Button
+              variant="danger"
+              disabled={held}
+              aria-describedby={sellWhy}
+              onClick={() => onSell(quote)}
+              data-testid={`sell-unit-${unit.unitId}`}
+            >
+              Sell For {formatCBills(quote.price)}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="secondary"
+            disabled={held}
+            title={blockedReason}
+            aria-describedby={sellWhy}
+            onClick={() => onAskPrice(unit.unitId)}
+            data-testid={`price-unit-${unit.unitId}`}
+          >
+            Get Price
+          </Button>
+        );
         return (
           <CampaignRow
             key={unit.unitId}
@@ -240,52 +285,7 @@ export function UnitSaleList({
                 <span>{unit.chassisVariant}</span>
               )
             }
-            actions={
-              refusal ? (
-                <>
-                  <span
-                    id={offId}
-                    className="text-text-theme-secondary text-xs"
-                  >
-                    {refusal}
-                  </span>
-                  <Button
-                    variant="secondary"
-                    disabled
-                    aria-describedby={sellWhy}
-                    data-testid={`price-unit-${unit.unitId}`}
-                  >
-                    Sell
-                  </Button>
-                </>
-              ) : quote ? (
-                <>
-                  <Button variant="ghost" disabled={busy} onClick={onKeep}>
-                    Keep
-                  </Button>
-                  <Button
-                    variant="danger"
-                    disabled={held}
-                    aria-describedby={sellWhy}
-                    onClick={() => onSell(quote)}
-                    data-testid={`sell-unit-${unit.unitId}`}
-                  >
-                    Sell For {formatCBills(quote.price)}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="secondary"
-                  disabled={held}
-                  title={blockedReason}
-                  aria-describedby={sellWhy}
-                  onClick={() => onAskPrice(unit.unitId)}
-                  data-testid={`price-unit-${unit.unitId}`}
-                >
-                  Get Price
-                </Button>
-              )
-            }
+            actions={hostSells ? <HostOnly>{buttons}</HostOnly> : buttons}
           >
             {quote ? (
               <div data-testid={`unit-price-${unit.unitId}`}>
@@ -342,19 +342,26 @@ export function UnitMarketPanel({
           <EmptyState
             title="Nothing For Sale"
             message={
-              marketOpen
-                ? 'New offers arrive on the first day of each month.'
-                : 'The unit market is off. Turn it on in Options.'
+              marketOpen ? (
+                'New offers arrive on the first day of each month.'
+              ) : (
+                <>
+                  The unit market is off.
+                  <HostOnly> Turn it on in Options.</HostOnly>
+                </>
+              )
             }
             action={
               campaignHref && (
-                <Link
-                  prefetch={false}
-                  href={marketOpen ? campaignHref : `${campaignHref}/options`}
-                  className={buttonClasses('secondary')}
-                >
-                  {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
-                </Link>
+                <HostOnly>
+                  <Link
+                    prefetch={false}
+                    href={marketOpen ? campaignHref : `${campaignHref}/options`}
+                    className={buttonClasses('secondary')}
+                  >
+                    {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
+                  </Link>
+                </HostOnly>
               )
             }
             data-testid="command-empty"
@@ -389,6 +396,7 @@ export function UnitMarketPanel({
             busy={busy}
             blockedReason={blockedReason}
             refusalOf={() => sellOffReason}
+            hostSells
             qualityNamesReversed={qualityNamesReversed}
             onAskPrice={onAskPrice}
             onSell={onSell}

@@ -13,14 +13,12 @@ import { createMovementDeclaredEvent } from '../gameEvents/movementDeclared';
 import { appendEvent } from '../gameSessionEvents';
 import { chooseFlight } from './flightPilot';
 import {
-  aircraftSitsOut,
   flightRecord,
-  isInFlight,
-  isOffMap,
   planFlight,
   straightOnOrders,
   type IAircraftOrders,
 } from './flightState';
+import { aircraftSitsOut, isInFlight, isOffMap } from './flightStatus';
 
 export type FlownLog<Log> =
   | { readonly ok: true; readonly log: Log }

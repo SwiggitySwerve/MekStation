@@ -52,17 +52,16 @@ export interface IThreatEntry {
  * the friendly unit's longest live-weapon range.
  *
  * Mirrors the reach gate in `AttackAI.getValidTargets` so `engageableBy`
- * agrees with the per-unit valid-target set. A unit with no live weapons (or
- * only zero-range weapons) can engage nothing.
+ * agrees with the per-unit valid-target set. A unit with no live weapons
+ * can engage nothing.
  */
 function canEngage(friendly: IAIUnitState, enemy: IAIUnitState): boolean {
   if (friendly.destroyed || enemy.destroyed) return false;
   if (friendly.unitId === enemy.unitId) return false;
 
-  const maxRange = longestWeaponRange(friendly);
-  if (maxRange <= 0) return false;
+  if (friendly.weapons.every(({ destroyed }) => destroyed)) return false;
 
-  return weaponAttackDistance(friendly, enemy) <= maxRange;
+  return weaponAttackDistance(friendly, enemy) <= longestWeaponRange(friendly);
 }
 
 /**

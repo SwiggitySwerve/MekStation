@@ -371,13 +371,12 @@ it('charges with a wet torso round after halving, including return damage', () =
   expect(
     calculateChargeDamageToTarget({
       ...charge,
-      isUnderwater: true,
       attackerWaterDepth: 1,
     }),
   ).toBe(33);
 });
 it('only a submerged target halves DFA target damage, rounding up', () => {
-  const dfa = input('dfa', 75, { isUnderwater: true, targetWaterDepth: 2 });
+  const dfa = input('dfa', 75, { targetWaterDepth: 2 });
   expect(calculateDFADamageToTarget(dfa)).toBe(12);
   expect(calculateDFADamageToTarget({ ...dfa, targetWaterDepth: 1 })).toBe(23);
   expect(calculateDFADamageToAttacker(dfa)).toBe(15);

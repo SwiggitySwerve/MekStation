@@ -7,7 +7,7 @@
  */
 
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
@@ -17,6 +17,10 @@ import {
   hasCrewTrade,
   otherUnitsNote,
 } from '@/lib/campaign/personnel/crewTrade';
+import {
+  mechCrewsKnown,
+  subscribeMechCrews,
+} from '@/lib/campaign/personnel/knownMechCrews';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { crewSeats, seatCount } from '@/lib/campaign/personnel/vehicleCrew';
@@ -48,6 +52,8 @@ export function CrewAssignmentPanel({
     useCampaignStore(),
     (state) => state.campaign?.id,
   );
+  // Older 'Mechs show their seats once the load has read their designs.
+  useSyncExternalStore(subscribeMechCrews, mechCrewsKnown, mechCrewsKnown);
   const [error, setError] = useState<string | null>(null);
 
   const pilot = useCampaignRosterStore((state) =>

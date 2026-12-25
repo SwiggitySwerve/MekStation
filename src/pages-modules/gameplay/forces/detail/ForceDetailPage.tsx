@@ -5,24 +5,19 @@ import { ForceBuilder, PilotSelector, UnitSelector } from '@/components/force';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout, PageError } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { unitSearchService } from '@/services/units/UnitSearchService';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { IForce, IForceValidation } from '@/types/force';
-import { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import {
   buildAvailableUnits,
   buildPilotMap,
-  buildUnitMap,
   deleteForceAndNavigate,
-  fetchBattleValues,
   getAssignedPilotIds,
   getAssignedUnitIds,
   handleAssignmentResult,
   refreshForceDetail,
   saveForceDetails,
-  withBattleValues,
 } from './ForceDetailPage.helpers';
 import { EditNameModal } from './ForceDetailPage.modals';
 import {
@@ -30,6 +25,7 @@ import {
   ForceHeaderActions,
   ForceLoadingState,
 } from './ForceDetailPage.sections';
+import { useForceUnits } from './useForceUnits';
 
 export default function ForceDetailPage(): React.ReactElement {
   const router = useRouter();
@@ -55,8 +51,8 @@ export default function ForceDetailPage(): React.ReactElement {
   const loadPilots = usePilotSelector((state) => state.loadPilots);
   const pilots = usePilotSelector((state) => state.pilots);
 
+  const [isLoaded, setIsLoaded] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
-  const [allUnits, setAllUnits] = useState<IUnitIndexEntry[]>([]);
   const [force, setForce] = useState<IForce | null>(null);
   const [validation, setValidation] = useState<IForceValidation | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -71,46 +67,28 @@ export default function ForceDetailPage(): React.ReactElement {
   >(null);
 
   useEffect(() => {
-    const initialize = async () => {
-      await Promise.all([loadForces(), loadPilots()]);
-      try {
-        await unitSearchService.initialize();
-        setAllUnits([...unitSearchService.getAllUnits('all')]);
-      } catch {
-        const { getCanonicalUnitService } =
-          await import('@/services/units/CanonicalUnitService');
-        const index = await getCanonicalUnitService().getIndex({
-          family: 'all',
-        });
-        setAllUnits([...index]);
-      } finally {
-        setIsInitialized(true);
-      }
-      // The static index has no Battle Values, and the server takes seconds to
-      // work them out after a start, so the page does not wait for them.
-      try {
-        const values = await fetchBattleValues();
-        setAllUnits((units) => withBattleValues(units, values));
-      } catch {
-        // The rows then say that the Battle Value is unavailable.
-      }
-    };
-    initialize();
+    void Promise.all([loadForces(), loadPilots()]).then(() =>
+      setIsLoaded(true),
+    );
   }, [loadForces, loadPilots]);
 
   useEffect(() => {
-    if (isInitialized && forceId) {
+    if (isLoaded && forceId) {
       const loadedForce = getForce(forceId);
       setForce(loadedForce ?? null);
+      setIsInitialized(true);
 
       if (loadedForce) {
         validateForce(forceId).then((result) => setValidation(result));
       }
     }
-  }, [isInitialized, forceId, getForce, validateForce]);
+  }, [isLoaded, forceId, getForce, validateForce]);
 
+  const { units, ready, allUnits, listState, loadList } = useForceUnits(
+    force,
+    unitSelectorOpen,
+  );
   const pilotMap = useMemo(() => buildPilotMap(pilots), [pilots]);
-  const unitMap = useMemo(() => buildUnitMap(allUnits), [allUnits]);
   const assignedPilotIds = useMemo(() => getAssignedPilotIds(force), [force]);
   const availableUnits = useMemo(
     () => buildAvailableUnits(allUnits),
@@ -263,7 +241,7 @@ export default function ForceDetailPage(): React.ReactElement {
     [forceId, getForce, showToast, updateForce],
   );
 
-  if (!isInitialized || forceLoading) {
+  if (!isInitialized || !ready || forceLoading) {
     return <ForceLoadingState />;
   }
 
@@ -317,7 +295,7 @@ export default function ForceDetailPage(): React.ReactElement {
       <ForceBuilder
         force={force}
         pilots={pilotMap}
-        units={unitMap}
+        units={units}
         validation={validation ?? undefined}
         onSelectPilot={handleSelectPilot}
         onSelectUnit={handleSelectUnit}
@@ -364,6 +342,8 @@ export default function ForceDetailPage(): React.ReactElement {
         onClose={() => setUnitSelectorOpen(false)}
         onSelect={handleUnitSelected}
         units={availableUnits}
+        listState={listState}
+        onRetry={loadList}
         assignedUnitIds={assignedUnitIds}
         title="Assign Unit"
       />

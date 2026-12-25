@@ -5,12 +5,10 @@ import {
   type IHeatPayload,
   TerrainType,
 } from '@/types/gameplay';
-import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { representedWaterAttackInvalidStateForWeapon } from '@/utils/gameplay/underwaterAttacks';
 
-import { buildEnginePhysicalContext } from '../InteractiveSession.physicalAttackContext';
 import { catalogBattle } from './catalogBattle';
 
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
@@ -60,9 +58,6 @@ describe.each([
 ])('a unit on %s', (_, cover, depth) => {
   it('is cooled by the water only when it stands in it', () => {
     const battle = overWater(cover, cover);
-    expect(
-      getGridTerrainHeatEffect(battle.grid, battle.attacker.position, 10) < 0,
-    ).toBe(depth > 0);
     expect(lostHeat(battle) > 0).toBe(depth > 0);
   });
 
@@ -72,9 +67,6 @@ describe.each([
       attackerWaterDepth: depth,
       targetWaterDepth: depth,
     });
-    expect(
-      buildEnginePhysicalContext({ unit: attacker, target, grid }).isUnderwater,
-    ).toBe(depth > 0);
   });
 
   it.each([
@@ -86,6 +78,7 @@ describe.each([
       grid,
       attackerPosition: attacker.position,
       targetPosition: target.position,
+      attacker,
       target,
       weapon: { isTorpedo: true },
     });

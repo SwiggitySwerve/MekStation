@@ -47,6 +47,7 @@ export function emitNeuralFeedbackPilotEvent(options: {
           consciousnessCheckRequired: feedback.consciousnessCheckRequired,
           consciousnessCheckPassed: feedback.conscious && target.pilotConscious,
           knockedOutRoles: feedback.knockedOutRoles,
+          pilotExtraHits: feedback.pilotExtraHits,
           edgeReroll: feedback.edgeReroll,
           edgeSuperseded: feedback.edgeSuperseded,
           edgeTrigger: feedback.edgeTrigger,

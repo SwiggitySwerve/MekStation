@@ -375,7 +375,10 @@ describe('a refusal reaches the guest through the channel it really has', () => 
       payload: {
         matchId: MATCH_ID,
         revision: 0,
-        state: createEmptyCampaignState(CAMPAIGN_ID),
+        state: {
+          ...createEmptyCampaignState(CAMPAIGN_ID),
+          balance: 1_000_000,
+        },
       },
     } as never);
 

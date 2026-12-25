@@ -95,6 +95,12 @@ export interface IAcquisitionRequest {
   /** C-bills paid when it was ordered. Absent on orders that were free. */
   readonly price?: number;
 
+  /**
+   * Tons of the unit an actuator was ordered for. Absent on other parts and in
+   * older orders.
+   */
+  readonly unitTonnage?: number;
+
   /** The refit that ordered it and takes it when it arrives. */
   readonly refitOrderId?: string;
 

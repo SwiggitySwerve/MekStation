@@ -55,6 +55,7 @@ import {
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
 import { sparesForStores } from '../refit/refitTakenOff';
+import { refitTechnicians } from '../refit/refitTechnicians';
 import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
 import { createDailyRandom } from '../utils/campaignRng';
 
@@ -96,6 +97,11 @@ export const createRefitProcessor = (
     const designs = new Map<string, IRefitTargetDesign>();
     let { unitMaintenance, partsInventory } = campaign;
 
+    const technicians = refitTechnicians(
+      orders,
+      stores.roster.getState().pilots,
+    );
+
     const nextOrders: IRefitOrder[] = orders.map((order) => {
       if (!isActiveRefitOrder(order) || conflictingUnitIds.has(order.unitId)) {
         return order;
@@ -124,7 +130,7 @@ export const createRefitProcessor = (
       ) {
         const target = refitTarget(
           campaign,
-          stores.roster.getState().pilots,
+          technicians.get(order.id),
           order.unitId,
           order.difficulty,
         );
