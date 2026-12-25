@@ -1943,6 +1943,7 @@
   "packages/server/src/services/persistence/cutover/sqlite/__tests__/sqliteVerificationScope.test.ts": 10380,
   "packages/server/src/services/pilots/__tests__/PilotRepository.awards.test.ts": 1030,
   "packages/server/src/services/pilots/__tests__/PilotRepository.battleRecords.test.ts": 1770,
+  "packages/server/src/services/pilots/__tests__/PilotRepository.lists.test.ts": 1500,
   "packages/server/src/services/pilots/__tests__/PilotRepository.test.ts": 3990,
   "packages/server/src/services/pilots/__tests__/PilotService.test.ts": 880,
   "packages/engine/src/services/printing/recordsheet/__tests__/equipmentUtils.damage.test.ts": 2690,
