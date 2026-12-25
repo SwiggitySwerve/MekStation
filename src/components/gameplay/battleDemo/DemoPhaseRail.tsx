@@ -14,13 +14,13 @@ export function demoStage(step: IDemoStep): string {
     case GamePhase.Movement:
       return 'Movement';
     case GamePhase.PhysicalAttack:
-      return step.melee?.window === 'early' ? 'Early melee' : 'Melee';
+      return step.melee?.window === 'early' ? 'Early Melee' : 'Melee';
     case GamePhase.WeaponAttack:
       return step.shot
-        ? 'Shot review'
+        ? 'Shot Review'
         : step.lock === 'shooting'
           ? 'Lock Shooting'
-          : 'Declare shots';
+          : 'Declare Shots';
     case GamePhase.Heat:
       return 'Heat';
     case GamePhase.End:
@@ -61,7 +61,7 @@ export function DemoPhaseRail({
   const current = locking ? 'Lock Movement' : demoStage(active);
   if (onOpen) {
     return (
-      <nav aria-label="Turn sequence" className="min-w-0">
+      <nav aria-label="Turn Sequence" className="min-w-0">
         <button
           type="button"
           aria-haspopup="dialog"
@@ -84,7 +84,7 @@ export function DemoPhaseRail({
   }
   return (
     <nav
-      aria-label="Turn sequence"
+      aria-label="Turn Sequence"
       className={
         expanded
           ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-1 p-1 [&>button]:min-h-11'
@@ -92,7 +92,7 @@ export function DemoPhaseRail({
       }
     >
       {Array.from(first, ([name, index]) => {
-        const empty = name === 'Early melee' && !earlyAttack;
+        const empty = name === 'Early Melee' && !earlyAttack;
         return (
           <React.Fragment key={name}>
             <button

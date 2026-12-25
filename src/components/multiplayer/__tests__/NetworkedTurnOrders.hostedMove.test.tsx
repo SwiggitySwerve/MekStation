@@ -1,6 +1,6 @@
 /**
  * Hosted alternating-turn move order: Jump offered only when the supplied
- * capability has jump jets, and Hold position as a stationary declaration
+ * capability has jump jets, and Hold Position as a stationary declaration
  * at the actor's own hex and facing, gated on the shared commit readiness.
  */
 import '@testing-library/jest-dom';
@@ -228,7 +228,7 @@ describe('hosted move order: hold position', () => {
       facing: 3 as Facing,
     });
     const send = renderOrders(session, draftFor(session, NO_JETS));
-    fireEvent.click(screen.getByRole('button', { name: 'Hold position' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hold Position' }));
     expect(send).toHaveBeenCalledTimes(1);
     const id = getActivePhaseUnitId(session)!;
     expect(toServerIntent(send.mock.calls[0][0])).toEqual({
@@ -244,15 +244,15 @@ describe('hosted move order: hold position', () => {
     const session = withActor(sequencedMovement(), { facing: 2 as Facing });
     const draft = { ...draftFor(session, JETS), facing: 5 as Facing };
     const send = renderOrders(session, draft);
-    fireEvent.click(screen.getByRole('button', { name: 'Hold position' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hold Position' }));
     expect(send.mock.calls[0][0].payload.facing).toBe(2);
   });
 
-  it('lets a prone unit hold, alongside Stand up', () => {
+  it('lets a prone unit hold, alongside Stand Up', () => {
     const session = withActor(sequencedMovement(), { prone: true });
     const send = renderOrders(session, draftFor(session, NO_JETS));
-    expect(screen.getByRole('button', { name: 'Stand up' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Hold position' }));
+    expect(screen.getByRole('button', { name: 'Stand Up' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hold Position' }));
     expect(send.mock.calls[0][0].payload.movementType).toBe(
       MovementType.Stationary,
     );
@@ -261,7 +261,7 @@ describe('hosted move order: hold position', () => {
   it('disables Hold for a stuck unit, which may only jump', () => {
     const session = withActor(sequencedMovement(), { isStuck: true });
     const send = renderOrders(session, draftFor(session, JETS));
-    const hold = screen.getByRole('button', { name: 'Hold position' });
+    const hold = screen.getByRole('button', { name: 'Hold Position' });
     expect(hold).toBeDisabled();
     fireEvent.click(hold);
     expect(send).not.toHaveBeenCalled();
@@ -272,17 +272,17 @@ describe('hosted move order: hold position', () => {
     const send = renderOrders(session, draftFor(session, JETS), {
       paused: true,
     });
-    const hold = screen.getByRole('button', { name: 'Hold position' });
+    const hold = screen.getByRole('button', { name: 'Hold Position' });
     expect(hold).toBeDisabled();
     expect(hold).toHaveAttribute('aria-describedby');
     fireEvent.click(hold);
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('keeps Pass activation as a separate order', () => {
+  it('keeps Pass Activation as a separate order', () => {
     const session = sequencedMovement();
     const send = renderOrders(session, draftFor(session, JETS));
-    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(send.mock.calls[0][0].type).toBe('passActivation');
   });
 
@@ -292,6 +292,6 @@ describe('hosted move order: hold position', () => {
       ...session,
       currentState: { ...session.currentState, phase: GamePhase.WeaponAttack },
     });
-    expect(screen.queryByRole('button', { name: 'Hold position' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hold Position' })).toBeNull();
   });
 });

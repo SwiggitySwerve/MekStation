@@ -242,7 +242,7 @@ describe('BudgetResolver compact Lock In summary', () => {
     ).toHaveAccessibleDescription('Pick a mode');
   });
 
-  it('adds no summary for Hold position', () => {
+  it('adds no summary for Hold Position', () => {
     const { commit } = renderCompact(null, { stationaryLockIn: true });
     expect(
       within(commit).queryByTestId('movement-lock-in-summary'),

@@ -131,7 +131,7 @@ export async function beginPlayerMovement(page: Page) {
   if (shared) await expect(page.getByTestId('compact-orders')).toBeEnabled();
   else
     await expect(
-      page.getByRole('button', { name: 'Pass activation', exact: true }),
+      page.getByRole('button', { name: 'Pass Activation', exact: true }),
     ).toBeEnabled();
   return page.evaluate(() => {
     const session = window.__ZUSTAND_STORES__?.gameplay.getState().session;

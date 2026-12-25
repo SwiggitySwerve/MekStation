@@ -757,7 +757,7 @@ describe('hosted alternating turns', () => {
     );
     const send = display(session);
     expect(screen.queryByTestId('advance-phase-button')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(toServerIntent(send.mock.calls[0][0])).toEqual({
       kind: 'Pass',
       unitId: 'player-1',

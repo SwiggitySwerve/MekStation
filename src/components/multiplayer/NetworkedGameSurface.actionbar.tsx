@@ -371,7 +371,7 @@ function MovementPhaseControls({
         disabled={!enabled || !selectedUnitId}
         onClick={() => sendStandIntent(context)}
       >
-        Stand up
+        Stand Up
       </button>
     </>
   );

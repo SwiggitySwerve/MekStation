@@ -77,13 +77,13 @@ export function DemoInspector({
 
   return (
     <section
-      aria-label="Battle inspector"
+      aria-label="Battle Inspector"
       className="border-tactical-border bg-tactical-surface text-tactical-text @container flex h-full min-h-0 w-full flex-col overflow-hidden border-t lg:border-l"
     >
       <div className="border-tactical-border flex shrink-0 flex-wrap items-center gap-1 border-b p-0.5">
         <div
           role="tablist"
-          aria-label="Inspector view"
+          aria-label="Inspector View"
           className="flex min-w-0 flex-wrap gap-0.5"
         >
           {TABS.map(({ id, label, icon }) => {

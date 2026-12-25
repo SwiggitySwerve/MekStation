@@ -88,7 +88,7 @@ describe('shared early-melee guidance', () => {
   ])('keeps only Pass for the evading actor in %s after %s', (phase, from) => {
     renderHosted(evadingActivation(phase, from), 'opponent-1');
     expect(
-      screen.getByRole('button', { name: 'Pass activation' }),
+      screen.getByRole('button', { name: 'Pass Activation' }),
     ).toBeEnabled();
     expect(screen.getByText(/Evading units cannot attack.*Pass/)).toBeVisible();
     expect(screen.queryByText(EARLY_MELEE_GUIDANCE)).toBeNull();

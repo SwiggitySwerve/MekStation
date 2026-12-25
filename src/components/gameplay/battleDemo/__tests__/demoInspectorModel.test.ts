@@ -244,10 +244,10 @@ describe('melee and shot review read models', () => {
       },
     });
     expect(demoReviewLabel(review, false)).toBe(
-      'Shot review 2 of 3 · before impact',
+      'Shot Review 2 of 3 · before impact',
     );
     expect(demoReviewLabel(review, true)).toBe(
-      'Shot review 2 of 3 · after impact',
+      'Shot Review 2 of 3 · after impact',
     );
     expect(demoReviewLabel(step('x', 1), true)).toBeNull();
   });

@@ -142,7 +142,7 @@ const ORDER_CONTROLS = [
   ['button', 'SW'],
   ['button', 'NW'],
   ['button', 'Move to 0, 1'],
-  ['button', 'Pass activation'],
+  ['button', 'Pass Activation'],
   ['button', 'Eject'],
   ['button', 'Concede'],
 ] as const;

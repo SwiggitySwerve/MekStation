@@ -806,7 +806,7 @@ test.describe('active game session recovery @game @recovery', () => {
     );
     await closeBattleRoster(page);
     await expect(
-      page.getByRole('button', { name: 'Pass activation', exact: true }),
+      page.getByRole('button', { name: 'Pass Activation', exact: true }),
     ).toBeEnabled();
 
     // Exactly one event log, behind one icon-only toggle.

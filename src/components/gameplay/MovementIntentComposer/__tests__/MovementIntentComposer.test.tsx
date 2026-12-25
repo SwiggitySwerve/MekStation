@@ -124,7 +124,7 @@ describe('MovementIntentComposer', () => {
     fireEvent.click(
       screen.getByTestId('ledger-row-turn-in-place').querySelector('button')!,
     );
-    expect(lock).toHaveTextContent('Hold position');
+    expect(lock).toHaveTextContent('Hold Position');
     expect(lock).not.toHaveAccessibleDescription(/destination replaces/i);
   });
 
@@ -201,7 +201,7 @@ describe('MovementIntentComposer', () => {
     const lockIn = screen.getByTestId('movement-lock-in-btn');
     expect(lockIn).toBeEnabled();
     expect(lockIn).toHaveAccessibleName(
-      'Hold position (lock in as Stationary)',
+      'Hold Position (lock in as Stationary)',
     );
     expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
       /stationary/i,

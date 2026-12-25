@@ -11,7 +11,7 @@ import { testClock } from './demoBoard.fixture';
 
 // Playwright covers the native modal and focus return. Exercise seek here.
 jest.mock('../DemoSheet', () => ({
-  DemoTool: { Details: 'Action details' },
+  DemoTool: { Details: 'Action Details' },
   DemoSheet: ({
     heading,
     subtitle,
@@ -45,7 +45,7 @@ function inspect(step: IDemoStep) {
   return clock;
 }
 function rows() {
-  return within(screen.getByRole('table', { name: 'Damage by location' }))
+  return within(screen.getByRole('table', { name: 'Damage by Location' }))
     .getAllByRole('row')
     .slice(1);
 }
@@ -149,7 +149,7 @@ describe('location damage in action details', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('2/9')).toBeInTheDocument();
     expect(
-      screen.getByTitle('Shot review').querySelector('[data-icon-name="list"]'),
+      screen.getByTitle('Shot Review').querySelector('[data-icon-name="list"]'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/to internal structure/)).not.toBeInTheDocument();
   });
@@ -175,7 +175,7 @@ describe('location damage in action details', () => {
     expect(lantern).toHaveTextContent(
       /Lantern\s*RT\s*4\s*LT\s*16\s*\+4 IS\s*−24/i,
     );
-    expect(within(lantern).getByTitle('Internal structure')).toHaveTextContent(
+    expect(within(lantern).getByTitle('Internal Structure')).toHaveTextContent(
       'IS',
     );
     expect(gravel).toHaveTextContent(/Gravel\s*LA\s*5\s*−5/);

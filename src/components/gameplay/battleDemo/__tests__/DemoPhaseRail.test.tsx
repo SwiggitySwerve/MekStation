@@ -51,7 +51,7 @@ function playback(index: number, playStep = jest.fn()): IDemoPlayback {
   };
 }
 
-const rail = () => screen.getByRole('navigation', { name: 'Turn sequence' });
+const rail = () => screen.getByRole('navigation', { name: 'Turn Sequence' });
 
 describe('the guided battle phase rail', () => {
   it('gives Lock Movement its own compact marker that plays the lock step', () => {
@@ -84,14 +84,14 @@ describe('the guided battle phase rail', () => {
     ).not.toHaveAttribute('aria-current');
   });
 
-  it('marks an Early melee window without attacks, and only then', () => {
+  it('marks an Early Melee window without attacks, and only then', () => {
     const { unmount } = render(
       <DemoPhaseRail steps={turn(early())} playback={playback(0)} />,
     );
     const empty = within(rail()).getByRole('button', {
-      name: 'Go to Early melee, no attacks',
+      name: 'Go to Early Melee, no attacks',
     });
-    expect(empty).toHaveTextContent('Early melee');
+    expect(empty).toHaveTextContent('Early Melee');
     expect(empty.querySelector('[data-empty-window]')).toBeInTheDocument();
     unmount();
     render(
@@ -101,7 +101,7 @@ describe('the guided battle phase rail', () => {
       />,
     );
     const busy = within(rail()).getByRole('button', {
-      name: 'Go to Early melee',
+      name: 'Go to Early Melee',
     });
     expect(busy.querySelector('[data-empty-window]')).toBeNull();
   });

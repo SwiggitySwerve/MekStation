@@ -114,7 +114,7 @@ export default function GuidedBattleViewer({
             <div
               className="bg-tactical-border h-0.5"
               role="progressbar"
-              aria-label="Battle progress"
+              aria-label="Battle Progress"
               aria-valuemin={1}
               aria-valuemax={steps.length}
               aria-valuenow={playback.index + 1}
@@ -135,7 +135,7 @@ export default function GuidedBattleViewer({
               <button
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={`Battle log, step ${playback.index + 1}/${steps.length}`}
+                aria-label={`Battle Log, step ${playback.index + 1}/${steps.length}`}
                 onClick={open(DemoTool.Log)}
                 className="text-tactical-text-secondary hover:bg-tactical-surface-hover inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-[4px] px-[8px]! py-0! text-[length:var(--step-text)]! leading-tight! tabular-nums"
               >
