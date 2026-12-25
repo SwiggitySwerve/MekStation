@@ -7,15 +7,12 @@ import {
   EDIT_ORDER_HEADER,
   encounterPath,
 } from '@/services/encounter/encounterApiPath';
-import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { sendRequest, untilAnswered } from '@/utils/loadJson';
 import { generateUUID } from '@/utils/uuid';
 
 import type {
   EncounterResponse,
   EncounterStore,
-  LaunchEncounterOptions,
-  LaunchResponse,
   ListEncountersResponse,
   SeedSamplesResponse,
   ValidationResponse,
@@ -346,40 +343,6 @@ function validateEncounterAction(
   };
 }
 
-function launchEncounterAction(
-  set: EncounterSet,
-  get: EncounterGet,
-): EncounterStore['launchEncounter'] {
-  return async (id: string, options?: LaunchEncounterOptions) =>
-    runLoadingStoreAction(
-      set,
-      async () => {
-        const { data } = await encounterChanges.sendChange(async () =>
-          readJson<LaunchResponse>(
-            await fetch(`${encounterPath(id)}/launch`, {
-              method: 'POST',
-              headers: options
-                ? { 'Content-Type': 'application/json' }
-                : undefined,
-              body: options ? JSON.stringify(options) : undefined,
-            }),
-          ),
-        );
-        if (!data.success) {
-          set({
-            error: data.error ?? 'Failed to launch encounter',
-            isLoading: false,
-          });
-          return null;
-        }
-        return (await reloadEncountersAfterMutation(set, get))
-          ? (data.gameSessionId ?? null)
-          : null;
-      },
-      null,
-    );
-}
-
 function cloneEncounterAction(
   set: EncounterSet,
   get: EncounterGet,
@@ -425,22 +388,9 @@ export function createEncounterApiActions(
   | 'clearOpponentForce'
   | 'seedSampleEncounters'
   | 'validateEncounter'
-  | 'launchEncounter'
   | 'cloneEncounter'
-  | 'linkSession'
 > {
   return {
-    linkSession: (session) =>
-      runLoadingStoreAction(
-        set,
-        async () => {
-          await encounterChanges.sendChange(() =>
-            linkEncounterSession(session),
-          );
-          return reloadEncountersAfterMutation(set, get);
-        },
-        false,
-      ),
     loadEncounters: loadEncountersAction(set),
     createEncounter: createEncounterAction(set, get),
     updateEncounter: updateEncounterAction(set, get),
@@ -451,7 +401,6 @@ export function createEncounterApiActions(
     clearOpponentForce: clearOpponentForceAction(set, get),
     seedSampleEncounters: seedSampleEncountersAction(set, get),
     validateEncounter: validateEncounterAction(set, get),
-    launchEncounter: launchEncounterAction(set, get),
     cloneEncounter: cloneEncounterAction(set, get),
   };
 }

@@ -1,5 +1,5 @@
 /**
- * Durable campaign-session membership (umbrella task 6.1).
+ * Durable campaign-session membership.
  *
  * Admission is currently decided per connection from a room code and the
  * registry's in-memory host identity. That means membership does not

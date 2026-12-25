@@ -117,10 +117,9 @@ export interface IPhysicalAttackUnitStatePair {
 }
 
 /**
- * Per `add-physical-attack-phase-ui` task 3.2 + `physical-attack-system`
- * delta "Self-Risk Summary in Options": attacker-side consequences
- * surfaced in the forecast modal. Kept deliberately thin so the UI can
- * render it without importing rule engine internals.
+ * `physical-attack-system` "Self-Risk Summary in Options": attacker-side
+ * consequences surfaced in the forecast modal. Kept deliberately thin so the UI
+ * can render it without importing rule engine internals.
  */
 export interface IPhysicalAttackSelfRisk {
   /**
@@ -146,12 +145,11 @@ export interface IPhysicalAttackSelfRisk {
 }
 
 /**
- * Per `add-physical-attack-phase-ui` task 3.1-3.3 + `physical-attack-system`
- * delta ADDED requirement "UI-Facing Eligibility Projection": one row
- * per eligible physical attack surfaced to the sub-panel. The UI renders
- * both eligible options (empty `restrictionsFailed`) and ineligible
- * options (non-empty `restrictionsFailed`) so restriction copy lives on
- * the engine side, not the client.
+ * `physical-attack-system` requirement "UI-Facing Eligibility Projection":
+ * one row per eligible physical attack surfaced to the sub-panel. The UI
+ * renders both eligible options (empty `restrictionsFailed`) and ineligible
+ * options (non-empty `restrictionsFailed`) so restriction copy lives on the
+ * engine side, not the client.
  */
 export interface IPhysicalAttackOption {
   /** Attack type (punch / kick / charge / dfa / push / hatchet / ...). */

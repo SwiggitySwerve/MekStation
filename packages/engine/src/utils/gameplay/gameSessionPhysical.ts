@@ -134,7 +134,7 @@ function restrictionForPhysicalAttack(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 2: declare a physical
+ * Declare a physical
  * attack. Validates restrictions; on rejection emits `AttackInvalid`
  * with the restriction reason. On accept emits
  * `PhysicalAttackDeclared`.
@@ -254,14 +254,14 @@ function declareBlow(
     deriveLimbsUsedFromEvents: true,
   });
 
-  // Per task 3.1 / 3.2 / 3.3 / 3.4 / 3.5 / 3.6 / 3.7: restrictions run
+  // Restrictions run
   // per attack type. Charge / DFA / melee gate on the same helpers used
   // by the to-hit layer.
   const restriction = restrictionForPhysicalAttack(input);
 
   if (!restriction.allowed) {
     if (session.currentState.sequencedTurns) return session;
-    // Per spec task 3.8: rejections surface as a
+    // Rejections surface as a
     // `PhysicalAttackResolved { hit:false, roll:0, toHitNumber:Infinity }`
     // event whose `location` field carries the reason code so replay +
     // UI can distinguish rejections from rolled misses. A future change

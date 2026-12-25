@@ -1,7 +1,7 @@
 /**
  * Campaign-linked encounter launch path
  *
- * Per `add-campaign-combat-loop` D6: when the player opens a
+ * When the player opens a
  * campaign-generated encounter, the launch materialises the bridged
  * `IEncounter` into the `encounter-system` SQLite repository, then
  * launches it through the existing `EncounterService.launchEncounter`

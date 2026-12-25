@@ -109,6 +109,27 @@ export const TERRAIN_PROPERTIES: Readonly<
     specialRules: [],
   },
 
+  [TerrainType.Jungle]: {
+    // Light jungle; each level adds 1 to the cost and to both modifiers.
+    movementCostModifier: {
+      walk: 2,
+      run: 2,
+      jump: 2,
+      tracked: 2,
+      wheeled: 2,
+      hover: 2,
+      vtol: 0,
+    },
+    toHitInterveningModifier: 1,
+    toHitTargetInModifier: 1,
+    heatEffect: 0,
+    coverLevel: CoverLevel.Partial,
+    blocksLOS: true,
+    losBlockHeight: 2,
+    requiresPSR: false,
+    specialRules: [],
+  },
+
   [TerrainType.HeavyIndustrial]: {
     // MegaMek industrial terrain costs +1 MP for biped/quad units only.
     movementCostModifier: {

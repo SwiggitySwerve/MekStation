@@ -65,9 +65,7 @@ import type { ISalvageAllocation, ISalvageReport } from './Salvage';
 import type { ICombatTeam } from './scenario/scenarioTypes';
 import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
 
-// =============================================================================
 // Serialized campaign body
-// =============================================================================
 
 /**
  * JSON-safe transaction shape. The live `Transaction` carries a `Money`
@@ -304,9 +302,7 @@ export interface SerializedCampaignBody {
   readonly rosterProjection?: SerializedCampaignRosterState;
 }
 
-// =============================================================================
 // Authority metadata
-// =============================================================================
 
 /**
  * Source instance: this hosting server owns command execution. The
@@ -339,9 +335,7 @@ export type CampaignAuthority =
   | ISourceCampaignAuthority
   | IReplicaCampaignAuthority;
 
-// =============================================================================
 // Serialized campaign envelope
-// =============================================================================
 
 /**
  * The wire and storage format for a persisted campaign. Fully
@@ -397,9 +391,7 @@ export interface ICampaignSourceReplayFence {
   readonly rootPublicRevision: number;
 }
 
-// =============================================================================
 // List + metadata projections
-// =============================================================================
 
 /**
  * Lightweight campaign summary returned by `GET /api/campaigns`. Carries

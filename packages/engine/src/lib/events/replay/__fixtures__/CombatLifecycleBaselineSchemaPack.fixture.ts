@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat lifecycle baseline
- * schema pack (replay-safety PR 4).
+ * schema pack.
  *
  * The `game_created` fixture deliberately exercises the deep nested
  * surface: a fully-optioned BattleMech seed (initiative equipment, C3

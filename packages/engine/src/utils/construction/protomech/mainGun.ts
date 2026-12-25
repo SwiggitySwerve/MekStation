@@ -48,9 +48,7 @@ export function getProtoMainGunTopologyError(
   return undefined;
 }
 
-// =============================================================================
 // Location limits
-// =============================================================================
 
 /** TestProtoMek.java:65, any ProtoMech above this mass is ultraheavy. */
 export function isProtoUltraheavyTonnage(tonnage: number): boolean {
@@ -119,9 +117,7 @@ export function getProtoLocationWeightLimit(
   throw new Error(`Weight limit is not defined for ${location}`);
 }
 
-// =============================================================================
 // Mount classification
-// =============================================================================
 
 /**
  * Equipment that takes no slot (TestProtoMek.java:572-585): ammunition,
@@ -156,9 +152,7 @@ function isProtoMechExcludedWeapon(equipmentId: string): boolean {
   );
 }
 
-// =============================================================================
 // Placement check
-// =============================================================================
 
 const kg = (tons: number) => Math.round(tons * 1000);
 

@@ -62,9 +62,7 @@ import {
 } from './thrustCalculations';
 export type { AerospaceValidationError };
 
-// ============================================================================
 // Tonnage Range Table
-// ============================================================================
 
 const TONNAGE_RANGE: Record<AerospaceSubType, { min: number; max: number }> = {
   [AerospaceSubType.AEROSPACE_FIGHTER]: AEROSPACE_TONNAGE,
@@ -72,9 +70,7 @@ const TONNAGE_RANGE: Record<AerospaceSubType, { min: number; max: number }> = {
   [AerospaceSubType.SMALL_CRAFT]: SMALL_CRAFT_TONNAGE,
 };
 
-// ============================================================================
 // Individual Rule Functions
-// ============================================================================
 
 /**
  * VAL-AERO-TONNAGE: tonnage must be within the sub-type range.
@@ -309,9 +305,7 @@ export function validateCrew(
   return errors;
 }
 
-// ============================================================================
 // Full Validation Runner
-// ============================================================================
 
 export interface FixedWingSupportEditorInput {
   readonly state: AerospaceEditorMassState;

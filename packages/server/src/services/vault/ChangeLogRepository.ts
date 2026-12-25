@@ -17,10 +17,6 @@ import {
 } from '@/services/core/createSingleton';
 import { getSQLiteService } from '@/services/persistence';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for change log persistence
  */
@@ -36,7 +32,6 @@ export class ChangeLogRepository {
     const db = getSQLiteService();
     await db.initialize();
 
-    // Create change log table
     db.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_change_log (
         id TEXT PRIMARY KEY,
@@ -83,10 +78,6 @@ export class ChangeLogRepository {
 
     this.initialized = true;
   };
-
-  // ===========================================================================
-  // Change Log Operations
-  // ===========================================================================
 
   /**
    * Record a change to the log
@@ -199,9 +190,6 @@ export class ChangeLogRepository {
     return row ? this.rowToEntry(row) : null;
   };
 
-  /**
-   * Get current version number
-   */
   readonly getCurrentVersion = async (): Promise<number> => {
     await this.initialize();
     const db = getSQLiteService().getDatabase();
@@ -213,9 +201,6 @@ export class ChangeLogRepository {
     return result.max || 0;
   };
 
-  /**
-   * Mark changes as synced
-   */
   readonly markSynced = async (changeIds: string[]): Promise<number> => {
     await this.initialize();
     if (changeIds.length === 0) return 0;
@@ -231,10 +216,6 @@ export class ChangeLogRepository {
 
     return result.changes;
   };
-
-  // ===========================================================================
-  // Conflict Operations
-  // ===========================================================================
 
   /**
    * Record a sync conflict
@@ -276,9 +257,6 @@ export class ChangeLogRepository {
     return id;
   };
 
-  /**
-   * Get pending conflicts
-   */
   readonly getPendingConflicts = async (): Promise<
     Array<{
       id: string;
@@ -327,9 +305,6 @@ export class ChangeLogRepository {
     }));
   };
 
-  /**
-   * Resolve a conflict
-   */
   readonly resolveConflict = async (
     conflictId: string,
     resolution: 'local' | 'remote' | 'merged' | 'forked',
@@ -343,10 +318,6 @@ export class ChangeLogRepository {
 
     return result.changes > 0;
   };
-
-  // ===========================================================================
-  // Helpers
-  // ===========================================================================
 
   /**
    * Convert database row to IChangeLogEntry
@@ -366,10 +337,6 @@ export class ChangeLogRepository {
     };
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const changeLogRepositoryFactory: SingletonFactory<ChangeLogRepository> =
   createSingleton((): ChangeLogRepository => new ChangeLogRepository());

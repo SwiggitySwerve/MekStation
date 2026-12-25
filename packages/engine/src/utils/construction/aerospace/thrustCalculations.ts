@@ -13,9 +13,7 @@ import {
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
 
-// ============================================================================
 // Thrust Caps by Sub-Type and Tonnage
-// ============================================================================
 
 /**
  * Maximum safe thrust allowed per sub-type.
@@ -28,9 +26,7 @@ const THRUST_CAP_BY_SUBTYPE: Record<AerospaceSubType, number> = {
   [AerospaceSubType.SMALL_CRAFT]: 6,
 };
 
-// ============================================================================
 // Engine Types Legal Per Sub-Type
-// ============================================================================
 
 /**
  * Engine types allowed for each aerospace sub-type.
@@ -58,9 +54,7 @@ const LEGAL_ENGINES_BY_SUBTYPE: Record<
   ]),
 };
 
-// ============================================================================
 // Thrust Derivation
-// ============================================================================
 
 /**
  * Calculate max thrust from safe thrust.
@@ -74,9 +68,7 @@ export function calculateMaxThrust(safeThrust: number): number {
   return Math.ceil(safeThrust * 1.5);
 }
 
-// ============================================================================
 // Engine Legality
-// ============================================================================
 
 /**
  * Return whether an engine type is legal for the given sub-type.

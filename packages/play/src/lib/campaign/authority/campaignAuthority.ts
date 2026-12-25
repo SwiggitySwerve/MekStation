@@ -1,5 +1,5 @@
 /**
- * Campaign instance authority (design D2).
+ * Campaign instance authority.
  *
  * `authority` is a stored fact on the campaign envelope, never inferred
  * from sockets or session mode. Commands execute only at a `source`

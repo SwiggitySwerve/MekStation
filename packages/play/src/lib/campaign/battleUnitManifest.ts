@@ -1,5 +1,5 @@
 /**
- * The one owner of "which roster unit is this combat delta?" (T1).
+ * The one owner of "which roster unit is this combat delta?"
  *
  * Session unit ids (`player-<slot+1>-<unitRef>`) are not roster unit ids.
  * Every campaign reader that keys campaign state by roster unit from an
@@ -10,9 +10,9 @@
  * - Opponent deltas never map to a roster unit.
  * - A player delta whose manifest entry is `notOnRoster` is skipped.
  * - With a complete recorded manifest, a player delta with no entry is an
- *   error (T3). Without one (a battle launched before the manifest existed,
+ *   error. Without one (a battle launched before the manifest existed,
  *   or whose manifest was pruned), the delta is never attributed (owner
- *   ruling PARITY-PLAN §186.4): it is written to no unit, flagged and
+ *   ruling): it is written to no unit, flagged and
  *   quarantined (`planOutcomeUnitWrites`). Nothing is ever guessed.
  * - The legacy resolver runs only at launch, to fill gaps in a manifest
  *   being recorded (`completeLaunchManifest`).
@@ -120,11 +120,11 @@ function acceptUnclaimedLegacyMatches(
  * Which roster unit each player delta of `outcome` is written under.
  *
  * - A COMPLETE recorded manifest is authoritative: a player delta with no
- *   roster or not-on-roster entry is an error (T3, stays queued).
+ *   roster or not-on-roster entry is an error (stays queued).
  * - Otherwise (no manifest, an aged-out one, or one with unresolved units)
  *   only manifest entries are used. A launch-time `unresolved` entry, and a
- *   delta with NO entry (legacy damage, never attributed: owner ruling
- *   PARITY-PLAN §186.4), are written to no unit and returned in `unapplied`
+ *   delta with NO entry (legacy damage, never attributed: owner ruling),
+ *   are written to no unit and returned in `unapplied`
  *   for the caller to flag and quarantine. The rest of the outcome applies.
  * Opponent deltas and not-on-roster units are never written.
  */

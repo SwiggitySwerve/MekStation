@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat battle-armor
- * baseline schema pack (replay-safety PR 10).
+ * baseline schema pack.
  *
  * Resolved inputs (swarm roll totals and target numbers, cluster
  * missile hits, leg-attack hit locations + crit modifiers, and

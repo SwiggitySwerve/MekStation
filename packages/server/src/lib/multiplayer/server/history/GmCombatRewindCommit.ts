@@ -1,6 +1,5 @@
 /**
- * The COMMIT half of a GM combat rewind
- * (add-authoritative-history-branches; umbrella 13.5, seam 3b-iv-a).
+ * The COMMIT half of a GM combat rewind.
  *
  * Preview answered "what would break?". This module does the correction:
  * fence the stream, cut a candidate at the approved target, prove it,
@@ -23,7 +22,7 @@
  * cut at the head would replay history forward and leave nothing taken
  * back. Replacement events wait for their own journal change.
  *
- * GM here means the match's current host (finding #55), the same
+ * GM here means the match's current host, the same
  * identity the preview module re-checks through
  * `evaluateGmInterventionAuthority`.
  */

@@ -25,9 +25,7 @@ import { determineArc } from './firingArcs';
 
 export type TorsoTwistDirection = 'left' | 'right';
 
-// =============================================================================
 // Core Firing Arc Calculation
-// =============================================================================
 
 /**
  * Which arc the attacker is in relative to the target's facing.
@@ -48,9 +46,7 @@ export function calculateFiringArc(
   return determineArc(targetAsUnit, attackerPos).arc;
 }
 
-// =============================================================================
 // Torso Twist Support
-// =============================================================================
 
 /**
  * Torso facing one hexside to the unit's own left (counter-clockwise on the

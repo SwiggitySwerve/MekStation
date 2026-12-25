@@ -86,7 +86,7 @@ export const WEATHER_OPTIONS: readonly (IConditionOption<BattleWeather> & {
   {
     value: 'heavy_rain',
     label: 'Heavy Rain',
-    effect: "+1 to hit and on 'Mech piloting rolls.",
+    effect: '+1 to hit and on piloting and driving rolls.',
     sets: { ...CLEAR, precipitation: 'heavy_rain' },
   },
   {
@@ -127,7 +127,7 @@ export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
     value: 'strong',
     label: 'Strong Gale',
     effect:
-      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls. Infantry platoons lose 2 MP and cannot jump, battle armor loses 1 MP.",
+      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls, +2 on driving rolls of hovercraft, VTOLs and WiGEs. Infantry platoons lose 2 MP and cannot jump, battle armor loses 1 MP.",
   },
 ];
 

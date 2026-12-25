@@ -110,6 +110,13 @@ function participate(
   } as Record<string, unknown>);
 }
 
+/** What a socket was told about the game master, in order. */
+function presenceOf(socket: MockWireSocket): string[] {
+  return socket.sent
+    .map((frame) => frame.kind)
+    .filter((kind) => kind === 'MatchPaused' || kind === 'MatchResumed');
+}
+
 function sawError(
   socket: MockWireSocket,
   code: string,
@@ -852,6 +859,83 @@ describe('bindCampaignSyncConnection', () => {
     expect(sawError(player, 'MATCH_PAUSED', 'campaign-paused-gm-absent')).toBe(
       true,
     );
+  });
+
+  /** Joins as a durable player who presents no room code. */
+  async function joinAsMember(
+    registry: Awaited<ReturnType<typeof makeRegistry>>,
+    socket: MockWireSocket,
+  ): Promise<void> {
+    await bindCampaignSyncConnection({
+      socket,
+      registry,
+      matchId: 'match-campaign',
+      verifiedPlayerId: 'pid_guest',
+      logger: quietLogger,
+      replicaStore: null,
+      membership: fakeMembership({ active: ['pid_guest'] }),
+    });
+    socket.inbound({
+      kind: 'CampaignJoin',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      role: 'guest',
+    });
+    await flushAsyncHandlers();
+  }
+
+  it('tells a connected player when the GM leaves and returns, and names the refused proposal', async () => {
+    const registry = await makeRegistry();
+    const gm = new MockWireSocket();
+    await bindHost(registry, gm);
+    const player = new MockWireSocket();
+    await joinAsMember(registry, player);
+    expect(presenceOf(player)).toEqual(['MatchResumed']);
+
+    gm.close();
+    await flushAsyncHandlers();
+    expect(presenceOf(player)).toEqual(['MatchResumed', 'MatchPaused']);
+    player.inbound({
+      kind: 'CampaignProposal',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      proposal: { proposalId: 'proposal-1' },
+    });
+    await flushAsyncHandlers();
+    expect(player.sent).toContainEqual(
+      expect.objectContaining({
+        code: 'MATCH_PAUSED',
+        intentId: 'proposal-1',
+      }),
+    );
+
+    await bindHost(registry, new MockWireSocket());
+    expect(presenceOf(player)).toEqual([
+      'MatchResumed',
+      'MatchPaused',
+      'MatchResumed',
+    ]);
+  });
+
+  it('answers a member who joined while the GM was away once the GM is back', async () => {
+    const registry = await makeRegistry();
+    const gm = new MockWireSocket();
+    await bindHost(registry, gm);
+    gm.close();
+    await flushAsyncHandlers();
+
+    const player = new MockWireSocket();
+    await joinAsMember(registry, player);
+    expect(player.sent.map((frame) => frame.kind)).toEqual(['MatchPaused']);
+
+    await bindHost(registry, new MockWireSocket());
+    await flushAsyncHandlers();
+    expect(player.sent.map((frame) => frame.kind)).toContain(
+      'CampaignSnapshot',
+    );
+    expect(presenceOf(player).at(-1)).toBe('MatchResumed');
   });
 
   it('does not let a player resume the campaign by reconnecting', async () => {

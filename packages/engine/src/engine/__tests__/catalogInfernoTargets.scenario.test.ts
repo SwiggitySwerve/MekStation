@@ -34,6 +34,7 @@ import {
 const GUILLOTINE = 'battlemechs/1-age-of-war/advanced/Guillotine GLT-3N';
 const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
 const TANK = 'vehicles/Demolisher II Heavy Tank';
+const FIGHTER = 'aerospace/Guardian Fighter B';
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const PLATOON = 'infantry/bandit-motorized-point-rifle';
 
@@ -331,4 +332,67 @@ it('does nothing to a DropShip', () => {
   expect(
     of<IAttackResolvedPayload>(events, GameEventType.AttackResolved)[0],
   ).toMatchObject({ damage: 0 });
+});
+
+describe('infernos on a conventional fighter', () => {
+  const fighter = () =>
+    catalogBattle(GUILLOTINE, 1, FIGHTER).session.getSession().currentState
+      .units.target;
+  const aero = (unit: IUnitGameState) => {
+    if (unit.combatState?.kind !== 'aero') throw new Error('not an aircraft');
+    return unit.combatState.state;
+  };
+
+  it('take a point of structure for every third missile, past the armor', () => {
+    const { battle, events, shot } = fire(
+      INFERNO_GUILLOTINE,
+      /srm 6/i,
+      FIGHTER,
+      [6, 6, 6, 6],
+    );
+    const before = aero(fighter());
+    const { target } = battle.session.getSession().currentState.units;
+
+    expect(shot).toMatchObject({ hit: true, damage: 0 });
+    expect(aero(target)).toMatchObject({
+      currentSI: before.currentSI - 2,
+      armorByArc: before.armorByArc,
+    });
+    expect(damageDone(events)).toBe(2);
+    expect(of(events, GameEventType.CriticalHitResolved)).toHaveLength(0);
+  });
+
+  it('count the missiles of earlier salvos of the turn', () => {
+    const hits = (waiting: number) =>
+      of(
+        oneMissile({ ...fighter(), pendingExternalHeat: waiting }, 'front'),
+        GameEventType.DamageApplied,
+      ).length;
+
+    expect([0, 1, 2, 3].map(hits)).toEqual([0, 0, 1, 0]);
+  });
+
+  it('destroy it with the last point of structure', () => {
+    const unit = fighter();
+    const events = oneMissile(
+      {
+        ...unit,
+        pendingExternalHeat: 2,
+        combatState: { kind: 'aero', state: { ...aero(unit), currentSI: 1 } },
+      },
+      'front',
+    );
+
+    expect(of(events, GameEventType.UnitDestroyed)).toEqual([
+      expect.objectContaining({ unitId: 'target', cause: 'damage' }),
+    ]);
+  });
+
+  it('are forecast as the structure a full salvo takes', () => {
+    const { attacker, session } = catalogBattle(INFERNO_GUILLOTINE, 1, FIGHTER);
+    const { units } = session.getSession().currentState;
+    const rack = attacker.weapons.find((w) => /srm 6/i.test(w.name))!;
+
+    expect(infernoDamage(rack, units.target, units.attacker.ammoState)).toBe(2);
+  });
 });

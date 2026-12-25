@@ -1,7 +1,7 @@
 /**
  * AI Heat Planner — multi-turn heat projection.
  *
- * Per `add-ai-resource-planning` design D1: the legacy bot's heat model is
+ * The legacy bot's heat model is
  * one turn deep — `AttackAI.applyHeatBudget` trims the fire list so projected
  * heat fits `safeHeatThreshold` for the *current* turn and stops there. It
  * cannot see that two more turns of the same fire list shut the unit down.
@@ -16,7 +16,7 @@
  *
  * This module is a pure deterministic function of numeric heat state — it
  * never consumes `SeededRandom`, so SimulationRunner seed sequences stay
- * stable (design D6).
+ * stable.
  */
 
 /**

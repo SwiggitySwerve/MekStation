@@ -31,9 +31,7 @@ import {
   filterStructureTypes,
 } from './techBaseValidation.filters';
 
-// =============================================================================
 // Component Selections Interface
-// =============================================================================
 
 export interface ComponentSelections {
   engineType: EngineType;
@@ -44,9 +42,7 @@ export interface ComponentSelections {
   armorType: ArmorTypeEnum;
 }
 
-// =============================================================================
 // Component Validator Interface
-// =============================================================================
 
 export interface ComponentValidator<T> {
   getValidTypes: (techBase: TechBase) => T[];
@@ -70,9 +66,7 @@ function createValidator<T>(
   };
 }
 
-// =============================================================================
 // Component Validators Registry
-// =============================================================================
 
 /**
  * Registry of all component validators

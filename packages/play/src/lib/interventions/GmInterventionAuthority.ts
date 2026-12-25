@@ -66,7 +66,7 @@ export function evaluateGmInterventionAuthority(
     return {
       status: 'rejected',
       code: 'gm-role-required',
-      reason: 'Only the owning GM can request GM intervention previews.',
+      reason: 'Only the game master can do this.',
     };
   }
 

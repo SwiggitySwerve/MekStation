@@ -279,9 +279,7 @@ export function aerospaceSafeThrustForRating(
   });
 }
 
-// =============================================================================
 // Coupled Editor Engine Identity (`EngineType` <-> `AerospaceEngineType`)
-// =============================================================================
 
 /**
  * Exhaustive mapping from exact `EngineType` to construction `AerospaceEngineType`.

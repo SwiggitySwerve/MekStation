@@ -1,5 +1,5 @@
 /**
- * Complete domain registry composition (replay-safety PR 11).
+ * Complete domain registry composition.
  *
  * Composes the campaign pack and all nine combat packs into one
  * baseline registration set and proves it exactly covers every

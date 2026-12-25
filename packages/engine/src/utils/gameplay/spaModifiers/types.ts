@@ -3,9 +3,7 @@
  * Shared types and interfaces for SPA system.
  */
 
-// =============================================================================
 // Edge Trigger System Types
-// =============================================================================
 
 /**
  * MegaMek-style Edge trigger options. Edge is not a generic critical
@@ -20,6 +18,8 @@ export type EdgeTriggerType =
   | 'edge_when_uac_jams_or_malfunctions'
   | 'edge_when_risc_fail'
   | 'edge_when_eject_fails'
+  | 'edge_when_breach'
+  | 'edge_when_fire'
   | 'edge_when_aero_alt_loss'
   | 'edge_when_aero_explosion'
   | 'edge_when_aero_ko'

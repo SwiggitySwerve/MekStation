@@ -35,9 +35,7 @@ import {
   type IDayProcessorResult,
 } from '../dayPipeline';
 
-// =============================================================================
 // Campaign Extension
-// =============================================================================
 
 /**
  * Campaign fields written by the scenario-encounter bridge. All optional
@@ -62,9 +60,7 @@ export interface IBridgeCampaignExtensions {
 /** Campaign narrowed to the bridge's read/write surface. */
 export type ICampaignWithBridgeState = ICampaign & IBridgeCampaignExtensions;
 
-// =============================================================================
 // Bridge Phase
-// =============================================================================
 
 /**
  * Bridge phase — `DayPhase.EVENTS + 10`. Runs strictly after
@@ -95,16 +91,14 @@ export function isScenarioGeneratedPayload(
   );
 }
 
-// =============================================================================
 // Pure Bridge Application
-// =============================================================================
 
 /**
  * Apply the bridge to a campaign given the day's accumulated events.
  *
  * Pure: returns a new campaign with `bridgedEncounters` /
  * `bridgedScenarioIds` extended, plus the day events surfaced for the
- * UI. A scenario already in `bridgedScenarioIds` is skipped (D3).
+ * UI. A scenario already in `bridgedScenarioIds` is skipped.
  *
  * @param campaign - the campaign being processed
  * @param dayEvents - every event produced by earlier processors this day
@@ -128,7 +122,7 @@ export function applyScenarioEncounterBridge(
     const payload = event.data;
     if (!isScenarioGeneratedPayload(payload)) continue;
 
-    // Idempotency (D3): skip a scenario already turned into an encounter.
+    // Idempotency: skip a scenario already turned into an encounter.
     if (alreadyBridged.has(payload.scenarioId)) continue;
 
     const encounter = buildEncounterFromScenario(payload, campaign, createdAt);
@@ -167,9 +161,7 @@ export function applyScenarioEncounterBridge(
   return { events, campaign: updatedCampaign };
 }
 
-// =============================================================================
 // Day Processor
-// =============================================================================
 
 /**
  * Scenario-encounter bridge day processor.
