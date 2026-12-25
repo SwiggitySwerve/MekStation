@@ -2,11 +2,13 @@ import type {
   IAttackInvalidPayload,
   IHexCoordinate,
   IHexGrid,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import { itemAt } from '@/utils/indexed';
 
 import { hexLine } from './hexMath';
+import { unitSightLevel } from './movement/stacking';
 import { waterDepthAtPosition } from './waterDepth';
 
 // Source-pinned subset of MegaMek underwater weapon checks:
@@ -22,6 +24,8 @@ interface IRepresentedWaterAttackInput<
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
+  /** The unit shot at; undefined for a hex, or a unit nobody can place. */
+  readonly target: IUnitGameState | undefined;
   readonly weapons: readonly TWeapon[];
 }
 
@@ -70,11 +74,19 @@ export function isTorpedoWeapon(weapon: IRepresentedWaterWeapon): boolean {
   return weapon.isTorpedo === true;
 }
 
+/**
+ * Deep water covers whatever stands on the bottom, not what floats, hovers or
+ * flies over it (LosEffects.java:777-782).
+ */
 function isRepresentedUnderwaterTarget(
   grid: IHexGrid,
   position: IHexCoordinate,
+  target: IUnitGameState | undefined,
 ): boolean {
-  return waterDepthAtPosition(grid, position) > 1;
+  if (waterDepthAtPosition(grid, position) <= 1) return false;
+  if (!target) return true;
+  const sight = unitSightLevel(target);
+  return sight !== undefined && sight.heldLevel === undefined;
 }
 
 function isRepresentedWaterTarget(
@@ -101,6 +113,7 @@ export function representedWaterAttackInvalidStateForWeapon({
   grid,
   attackerPosition,
   targetPosition,
+  target,
   weapon,
 }: Omit<IRepresentedWaterAttackInput<IRepresentedWaterWeapon>, 'weapons'> & {
   readonly weapon: IRepresentedWaterWeapon;
@@ -109,6 +122,7 @@ export function representedWaterAttackInvalidStateForWeapon({
   const targetIsUnderwater = isRepresentedUnderwaterTarget(
     grid,
     targetPosition,
+    target,
   );
 
   if (isTorpedoWeapon(weapon)) {
@@ -149,6 +163,7 @@ export function representedWaterAttackInvalidState<
   grid,
   attackerPosition,
   targetPosition,
+  target,
   weapons,
 }: IRepresentedWaterAttackInput<TWeapon>):
   | IRepresentedWaterAttackInvalidState
@@ -161,6 +176,7 @@ export function representedWaterAttackInvalidState<
       grid,
       attackerPosition,
       targetPosition,
+      target,
       weapon,
     });
     if (!invalid) return undefined;

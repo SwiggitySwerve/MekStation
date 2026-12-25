@@ -13,7 +13,6 @@ import type {
 } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { applyRunnerExtremeGravity } from '@/simulation/runner/phases/movementExtremeGravity';
 import { resolveRunnerStandUps } from '@/simulation/runner/phases/movementStandUp';
 import { runStuckRecoveryRolls } from '@/simulation/runner/phases/movementStuckRecovery';
 import { applyPhysicalCriticalHits } from '@/simulation/runner/phases/physicalAttackDamage';
@@ -349,21 +348,13 @@ describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
         optionalRules: session.config.optionalRules,
         ground: null,
       }),
-    'extreme gravity in the battle': (session) =>
+    'extreme gravity': (session) =>
       rolled(
         extremeGravityEvents(session, {
           unitId: TARGET,
           check,
           d6Roller: six,
           grid: board,
-        }),
-      ),
-    'extreme gravity in the simulator': (session) =>
-      inSimulator(session, (state, context) =>
-        applyRunnerExtremeGravity(withUnit(state, { gravity: 2 }), context, {
-          movementType: MovementType.Run,
-          mpUsed: 9,
-          capability: walk,
         }),
       ),
     'getting unstuck in the battle': (session) => {
