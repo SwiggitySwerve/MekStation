@@ -2080,6 +2080,7 @@
   "packages/play/src/lib/campaign/markets/__tests__/unitMarket.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/unitMarketDesigns.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/unitMarketPurchase.modelCheck.test.ts",
+  "packages/play/src/lib/campaign/maxState/__tests__/mechCrewOfOldSaves.test.ts",
   "packages/play/src/lib/campaign/maxState/__tests__/unitMaxStateResolver.movement.test.ts",
   "packages/play/src/lib/campaign/maxState/__tests__/unitNewPrice.test.ts",
   "packages/play/src/lib/campaign/medical/__tests__/advancedMedical.test.ts",

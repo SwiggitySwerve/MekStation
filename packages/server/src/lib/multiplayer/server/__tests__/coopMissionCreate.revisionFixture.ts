@@ -16,7 +16,6 @@ import { z } from 'zod';
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { IPilotSkills } from '@/types/pilot';
-import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import {
@@ -89,8 +88,8 @@ export interface IRosterSeed {
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
   };
-  /** The seats the campaign knows the 'Mech to have. */
-  readonly mechCrew?: MechCrewType;
+  /** Gives the unit limits, as an older save has them: a trade, no seats. */
+  readonly crewRole?: CampaignPersonnelRole;
   /** Offer data of the unit's further crew; their ids are `crew-<unit>-<n>`. */
   readonly crew?: readonly IPilotSkills[];
 }
@@ -159,8 +158,8 @@ async function seedCampaign(
     unitMaxStates: {
       ...base.unitMaxStates,
       ...Object.fromEntries(
-        [...host, ...guest].flatMap(({ unitId, mechCrew }) =>
-          mechCrew
+        [...host, ...guest].flatMap(({ unitId, crewRole }) =>
+          crewRole
             ? [
                 [
                   unitId,
@@ -169,7 +168,7 @@ async function seedCampaign(
                     maxArmorPerLocation: {},
                     maxStructurePerLocation: {},
                     maxAmmoPerBin: {},
-                    mechCrew,
+                    crewRole,
                   },
                 ],
               ]

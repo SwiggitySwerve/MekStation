@@ -1,10 +1,11 @@
 /** The Assignment tab over the live campaign roster. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
 import { rosterWithoutUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -246,6 +247,32 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
     expect.not.objectContaining({ assignedUnitId: 'tank' }),
     expect.not.objectContaining({ assignedUnitId: 'tank' }),
   ]);
+});
+
+it("offers an older 'Mech's seats as soon as its design is read", () => {
+  addUnit('console');
+  const limits = {
+    unitId: 'console',
+    maxArmorPerLocation: {},
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+    crewRole: CampaignPersonnelRole.PILOT,
+  };
+  campaignStore()
+    .getState()
+    .updateCampaign({ unitMaxStates: { console: limits } });
+  roster().assignPilot('console', 'ann');
+  render(<CrewAssignmentPanel pilotId="bo" />);
+  expect(screen.queryByTestId('assign-button-console')).not.toBeInTheDocument();
+
+  act(() => rememberMechCrew(limits, 'COMMAND_CONSOLE'));
+  expect(screen.getByText('1 of 2 Seats Taken')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('assign-button-console'));
+  expect(roster().units[0].crewIds).toEqual(['bo']);
+  render(<UnitPilotPicker unitId="console" />);
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(
+    /ann.*Pilot.*bo.*Commander/,
+  );
 });
 
 it("drops one person's refusal when the side panel shows the next", () => {

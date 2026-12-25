@@ -27,6 +27,7 @@ import {
 } from '@/lib/campaign/personnel/vehicleCrew';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -267,9 +268,9 @@ export function applyOutcomeDeltas({
             units.find((unit) => unit.unitId === rosterUnitId),
             roster,
           ).map(({ pilotId }) => pilotId);
-    // Undefined for a vehicle; a 'Mech since refitted to one seat has null.
     const isMech =
-      campaign.unitMaxStates?.[rosterUnitId]?.mechCrew !== undefined;
+      campaign.unitMaxStates?.[rosterUnitId]?.crewRole ===
+      CampaignPersonnelRole.PILOT;
     for (const [place, memberId] of aboard.entries()) {
       const member = entriesByPilotId.get(memberId);
       if (!member || trackedIds.has(memberId)) continue;

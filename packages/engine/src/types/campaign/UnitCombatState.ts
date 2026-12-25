@@ -249,7 +249,7 @@ export interface IUnitMaxState {
   readonly crewSize?: number;
   /**
    * Whom a 'Mech's cockpit seats; null for one pilot. Absent for other units
-   * and on older saves until a load fills it.
+   * and in older saves, for which it is read again (`knownMechCrews.ts`).
    */
   readonly mechCrew?: MechCrewType | null;
   /**

@@ -11,6 +11,7 @@ import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { GameSide } from '@/types/gameplay';
 
 import {
@@ -114,7 +115,8 @@ it.each([true, false])(
             maxArmorPerLocation: {},
             maxStructurePerLocation: {},
             maxAmmoPerBin: {},
-            mechCrew: 'SUPERHEAVY_TRIPOD',
+            // Saved before the seats were kept: the design has them.
+            crewRole: CampaignPersonnelRole.PILOT,
           },
         },
         rosterProjection: {

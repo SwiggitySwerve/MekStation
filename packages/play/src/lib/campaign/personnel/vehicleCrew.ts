@@ -34,6 +34,7 @@ import { getMechCrewRoles, MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 import { plural } from '@/utils/formatting/plural';
 
 import { roll2d6 } from '../utils/campaignDice';
+import { lacksMechCrew, mechCrewOf } from './knownMechCrews';
 import {
   crewOf,
   unseatPilot,
@@ -60,7 +61,8 @@ type SeatLimits =
  * seats, else one.
  */
 export function crewSeats(limits: SeatLimits): number {
-  if (limits?.mechCrew) return getMechCrewRoles(limits.mechCrew).length;
+  const mechCrew = mechCrewOf(limits);
+  if (mechCrew) return getMechCrewRoles(mechCrew).length;
   return isVehicleTrade(limits?.crewRole)
     ? Math.max(1, limits?.crewSize ?? 1)
     : 1;
@@ -71,8 +73,8 @@ export function crewSeats(limits: SeatLimits): number {
  * 'Mech's seats have names of their own.
  */
 export function seatName(limits: SeatLimits, place: number): string {
-  if (limits?.mechCrew)
-    return getMechCrewRoles(limits.mechCrew)[place] ?? 'Crew';
+  const mechCrew = mechCrewOf(limits);
+  if (mechCrew) return getMechCrewRoles(mechCrew)[place] ?? 'Crew';
   if (place > 0) return 'Crew';
   return limits?.crewRole === Role.VEHICLE_CREW_VTOL ? 'Pilot' : 'Driver';
 }
@@ -144,7 +146,7 @@ export function crewAtLaunch(
   entries: readonly CrewCondition[],
 ): string[] | undefined {
   return unit?.crewIds?.length ||
-    limits?.mechCrew ||
+    mechCrewOf(limits) ||
     isVehicleTrade(limits?.crewRole)
     ? fightingCrew(unit, entries).map(({ pilotId }) => pilotId)
     : undefined;
@@ -179,7 +181,8 @@ export function settleCrews<
 
 /**
  * The roster after units changed their seats: whoever has none left stays on
- * the roster without a unit. The same roster comes back when nobody does.
+ * the roster without a unit. The same roster comes back when nobody does. A
+ * 'Mech whose seats are not known keeps its people.
  */
 export function withoutSurplusCrew<
   U extends CrewedUnit & { readonly unitId: string },
@@ -191,7 +194,9 @@ export function withoutSurplusCrew<
   return roster.units
     .flatMap((unit) => {
       const own = limits?.[unit.unitId];
-      return own ? crewOf(unit).slice(crewSeats(own)) : [];
+      return own && !lacksMechCrew(own)
+        ? crewOf(unit).slice(crewSeats(own))
+        : [];
     })
     .reduce(unseatPilot<U, P>, roster);
 }
@@ -260,14 +265,13 @@ export function launchCrewSkills<E extends CrewCondition>(
   const others = fightingCrew(unit, entries);
   if (others.length === 0) return undefined;
   const driver = entries.find((entry) => entry.pilotId === unit?.pilotId);
-  if (limits?.mechCrew) {
+  const mechCrew = mechCrewOf(limits);
+  if (mechCrew) {
     const pilot = driver && skillsOf(driver);
-    return (
-      pilot && mechCrewSkills(limits.mechCrew, pilot, others.map(skillsOf))
-    );
+    return pilot && mechCrewSkills(mechCrew, pilot, others.map(skillsOf));
   }
   // A 'Mech refitted to one seat has no use for the others.
-  if (limits?.mechCrew === null) return undefined;
+  if (limits?.crewRole === Role.PILOT || mechCrew === null) return undefined;
   return compositeCrewSkills(
     [...(driver ? [driver] : []), ...others].flatMap((entry) => {
       const skills = skillsOf(entry);

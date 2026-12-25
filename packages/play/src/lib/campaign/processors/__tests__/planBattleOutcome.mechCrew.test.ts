@@ -9,6 +9,7 @@ import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import {
   type IUnitCombatDelta,
   PilotFinalStatus,
@@ -85,6 +86,7 @@ function settle(
           maxArmorPerLocation: {},
           maxStructurePerLocation: {},
           maxAmmoPerBin: {},
+          crewRole: CampaignPersonnelRole.PILOT,
           mechCrew,
         },
       },

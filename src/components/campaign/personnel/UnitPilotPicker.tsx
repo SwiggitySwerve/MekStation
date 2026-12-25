@@ -4,7 +4,7 @@
  * people in or out.
  */
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -16,6 +16,10 @@ import {
   hasCrewTrade,
   otherTradesNote,
 } from '@/lib/campaign/personnel/crewTrade';
+import {
+  mechCrewsKnown,
+  subscribeMechCrews,
+} from '@/lib/campaign/personnel/knownMechCrews';
 import { canTakeSeat, crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
@@ -55,6 +59,8 @@ export function UnitPilotPicker({
     (state) => state.campaign?.id,
   );
   const trade = limits?.crewRole;
+  // Older 'Mechs show their seats once the load has read their designs.
+  useSyncExternalStore(subscribeMechCrews, mechCrewsKnown, mechCrewsKnown);
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
