@@ -364,6 +364,9 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  // Under fog the lighter may be missing; the units it lit are then our own.
+  if (!p.unitId)
+    return `An unseen unit lights up ${(p.litUnitIds ?? []).map(name).join(' and ')}`;
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);

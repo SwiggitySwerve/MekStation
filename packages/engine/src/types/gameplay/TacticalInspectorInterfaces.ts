@@ -268,6 +268,8 @@ export interface ILastKnownInspectorView {
   } | null;
   /** The turn it was last in sight, when the server says so. */
   readonly seenOnTurn?: number;
+  /** Its place is the word of the game master; the turn is when they gave it. */
+  readonly told?: true;
   /** Set while it is in sight and not fully known yet. */
   readonly inSight?: IPartlyKnownContact;
 }

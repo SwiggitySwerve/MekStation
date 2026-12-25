@@ -103,6 +103,7 @@ function contactAfter(
       detail: grows ? nextDetail(detail, most) : detail,
       seen,
       turn: state.turn,
+      ...(seen ? {} : { told: true as const }),
       lastKnown: {
         position,
         facing,

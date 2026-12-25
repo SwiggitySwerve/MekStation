@@ -188,3 +188,25 @@ describe.each([GameSide.Player, GameSide.Opponent] as const)(
     });
   },
 );
+
+it.each([
+  ['contact', false],
+  ['identified', true],
+] as const)(
+  'a unit shown by the game master as %s tells its design: %s',
+  (detail, tells) => {
+    const opening = events.slice(0, 2);
+    const frames = framesFor(GameSide.Player, [
+      ...opening,
+      {
+        ...opening[1]!,
+        type: GameEventType.UnitRevealed,
+        payload: { unitId: 'red-1', detail },
+      },
+    ]);
+    const sent = JSON.stringify(frames);
+    expect(sent).toContain('"unit_revealed"');
+    expect(sent.includes('Design of red-1')).toBe(tells);
+    expect(sent.includes('ref-red-1')).toBe(tells);
+  },
+);

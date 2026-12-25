@@ -563,6 +563,48 @@ describe('a unit and its moves', () => {
     ).toBeNull();
   });
 
+  describe('a searchlight', () => {
+    const light = {
+      unitId: 'foe-unseen',
+      on: true,
+      weaponId: 'light:own-1',
+      litUnitIds: ['own-1', 'foe-lost', 'own-2'],
+    };
+    const lit = (payload: object, sight?: IFogEventAudience) =>
+      shown(GameEventType.EquipmentSwitched, payload, sight);
+
+    it('tells the owner of a lit unit, not who lit it or what else', () => {
+      expect(lit(light)).toEqual({
+        on: true,
+        weaponId: 'light:own-1',
+        litUnitIds: ['own-1', 'own-2'],
+      });
+    });
+
+    it('names the lighter in sight, and still not its lit neighbours', () => {
+      const seen = { ...light, unitId: 'foe-seen' };
+      expect(lit(seen)).toMatchObject({
+        unitId: 'foe-seen',
+        litUnitIds: ['own-1', 'own-2'],
+      });
+    });
+
+    it('names no foreign target of a light that also lit an own unit', () => {
+      const text = JSON.stringify(
+        lit({ ...light, weaponId: 'light:foe-lost' }),
+      );
+      expect(text).toContain('own-1');
+      expect(text).not.toContain('foe-');
+    });
+
+    it('stays secret when it lit nothing of the audience', () => {
+      expect(lit({ ...light, litUnitIds: ['foe-seen'] })).toBeNull();
+      expect(
+        lit({ unitId: 'foe-seen', on: false, weaponId: 'searchlight' }),
+      ).toBeNull();
+    });
+  });
+
   it('keeps orders to the owner', () => {
     const order = { unitId: 'own-1', order: 'dodge' };
     expect(shown(GameEventType.UnitOrderGiven, order)).toEqual(order);

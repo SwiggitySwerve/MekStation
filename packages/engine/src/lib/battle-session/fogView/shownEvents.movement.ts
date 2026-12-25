@@ -21,6 +21,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { lightUpTargetOf } from '@/utils/gameplay/searchlights';
 
 import { FALL_ON_UNIT } from './shownEvents.nested';
 import {
@@ -112,6 +113,35 @@ const ownSteps: Field = (value, cut) =>
           (step.targetId === undefined || cut.knows(step.targetId)),
       )
     : undefined;
+
+const ownOf = (ids: unknown, cut: ICut): readonly unknown[] =>
+  Array.isArray(ids)
+    ? ids.filter((id) => typeof id === 'string' && cut.audience.owns(id))
+    : [];
+
+/**
+ * An order is its owner's alone, except that a searchlight is noticed by the
+ * side it lights. MegaMek reports it with the names of unseen units blanked
+ * (SearchlightAttackAction.java:158-166, TWGameManager.java:26151-26219). It
+ * also marks the beam for everyone (TWGameManager.java:10583-10591), which
+ * would tell where an unseen lighter stands, so that is left out here.
+ */
+const LIGHT_OR_ORDER: IRule = {
+  roles: UNIT,
+  when: (cut) =>
+    cut.reads('unit', 'owner') || ownOf(cut.payload.litUnitIds, cut).length > 0,
+  fields: {
+    unitId: 'contact',
+    on: 'open',
+    weaponId: (value, cut) =>
+      cut.reads('unit', 'owner') ||
+      ownOf([lightUpTargetOf(value as string)], cut).length > 0
+        ? value
+        : undefined,
+    litUnitIds: (value, cut) =>
+      cut.reads('unit', 'owner') ? unitsInSight(value, cut) : ownOf(value, cut),
+  } satisfies Record<keyof IEquipmentSwitchedPayload, Field>,
+};
 
 export const MOVEMENT_RULES = {
   [GameEventType.MovementDeclared]: moveRule({
@@ -223,12 +253,7 @@ export const MOVEMENT_RULES = {
     unitId: 'owner',
     on: 'owner',
   } satisfies Record<keyof IStealthArmorSwitchedPayload, Field>),
-  [GameEventType.EquipmentSwitched]: orderRule({
-    unitId: 'owner',
-    on: 'owner',
-    weaponId: 'owner',
-    litUnitIds: unitsInSight,
-  } satisfies Record<keyof IEquipmentSwitchedPayload, Field>),
+  [GameEventType.EquipmentSwitched]: LIGHT_OR_ORDER,
   [GameEventType.UnitOrderGiven]: orderRule({
     unitId: 'owner',
     order: 'owner',
