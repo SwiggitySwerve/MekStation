@@ -1,12 +1,11 @@
 /** What the launch page says about each unit before anybody launches. */
 import { renderHook, waitFor } from '@testing-library/react';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import type { IReinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { useMissionArrivals } from '@/lib/campaign/readiness/useMissionArrivals';
+import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
 
 const unit = (unitId: string, unitRef: string) =>
   ({ unitId, unitName: unitId, unitRef }) as IRosterUnitProjection;
@@ -24,13 +23,7 @@ const TERMS: IReinforcementTerms = {
 
 const realFetch = globalThis.fetch;
 beforeAll(() => {
-  globalThis.fetch = (async (url: string) => {
-    const text = await readFile(
-      join(process.cwd(), 'public', decodeURIComponent(url)),
-      'utf8',
-    );
-    return { ok: true, status: 200, json: async () => JSON.parse(text) };
-  }) as unknown as typeof fetch;
+  globalThis.fetch = publicCatalogFetch();
 });
 afterAll(() => {
   globalThis.fetch = realFetch;

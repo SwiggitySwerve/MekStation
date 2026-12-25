@@ -219,7 +219,9 @@ export function SinglePlayerMissionLaunchSurface({
                 ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
               ]}
             />
-            {arrivalOf && (
+            {readinessProjection.selectedRosterUnitIds.some(
+              (unitId) => arrivalOf && arrivalOf(unitId) !== 'start',
+            ) && (
               <p className="text-text-theme-secondary mt-3 text-sm">
                 Units from outside the battle&apos;s force arrive later. The
                 part of the enemy that answers them comes later too.

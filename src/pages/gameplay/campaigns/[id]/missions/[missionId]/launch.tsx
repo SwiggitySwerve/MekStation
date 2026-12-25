@@ -120,7 +120,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const mission = missionForCampaign(campaign, missionKey);
   const battle = battleToFight(mission, battleKey);
   const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
-  const commandRoster = useCommandRoster();
+  const commandRoster = useCommandRoster(
+    !!campaign?.options.reinforcementsArriveLater && !campaign.coopSession,
+  );
   const terms = useMemo(
     () =>
       campaign

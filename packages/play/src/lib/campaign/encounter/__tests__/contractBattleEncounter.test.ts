@@ -1,4 +1,7 @@
 /** Launching a contract battle: its own enemy, map, goal and encounter. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -20,6 +23,21 @@ import { selectBattleOpponents } from '../battleOpponents';
 import { battleSetup } from '../buildEncounterFromScenario';
 
 beforeAll(loadStarMap);
+
+/** Serves the committed designs, whose speeds decide when they arrive. */
+const realFetch = globalThis.fetch;
+beforeAll(() => {
+  globalThis.fetch = (async (url: string) => {
+    const file = join('public', decodeURIComponent(url));
+    return {
+      ok: true,
+      json: async () => JSON.parse(readFileSync(file, 'utf8')),
+    };
+  }) as unknown as typeof fetch;
+});
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
 
 const BATTLE: IContractBattle = {
   id: 'scn-1',
