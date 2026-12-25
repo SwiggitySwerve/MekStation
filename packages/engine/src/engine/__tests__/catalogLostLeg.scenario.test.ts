@@ -9,9 +9,13 @@ import type {
   IUnitFellPayload,
 } from '@/types/gameplay';
 
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, PSRTrigger } from '@/types/gameplay';
+import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { catalogBattle } from './catalogBattle';
+import { duel, strike } from './meleeBattle';
+import { recordEvent } from './recordEvent';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
@@ -83,6 +87,15 @@ describe('a lost leg', () => {
     expect(of(events, GameEventType.UnitFell)).toHaveLength(1);
   });
 
+  it('fells it when a kick takes the leg off', () => {
+    const { events } = strike(duel(ATLAS, LOCUST), 'kick', [6, 6, 1]);
+    expect(
+      of<IDamageAppliedPayload>(events, GameEventType.DamageApplied)[0],
+    ).toMatchObject({ location: 'right_leg', locationDestroyed: true });
+    expect(checksAndFalls(events)[0]).toBe('fails: leg_destroyed');
+    expect(of(events, GameEventType.UnitFell)).toHaveLength(1);
+  });
+
   it('does not fell a two-legged one that loses an arm', () => {
     const battle = catalogBattle(ATLAS, 3, LOCUST);
     battle.fire([CANNON], [...HIT, 1, 3, ...NO_CRITICAL]);
@@ -117,4 +130,49 @@ describe('a lost leg', () => {
       of(battle.session.getSession().events, GameEventType.UnitFell),
     ).toHaveLength(1);
   });
+});
+
+// Until 2026-12-25 damaged leg structure asked for a roll of its own.
+it('leaves a battle recorded with the old roll as it was', () => {
+  const battle = catalogBattle(ATLAS, 3, LOCUST);
+  battle.fire(LASERS, [
+    ...HIT,
+    ...LEFT_LEG,
+    ...HIT,
+    ...LEFT_LEG,
+    ...NO_CRITICAL,
+  ]);
+  recordEvent(battle.session, ({ id, currentState }, sequence) =>
+    createPSRTriggeredEvent({
+      gameId: id,
+      sequence,
+      turn: currentState.turn,
+      phase: currentState.phase,
+      unitId: 'target',
+      reason: 'Leg damage (internal structure exposed)',
+      additionalModifier: 0,
+      triggerSource: PSRTrigger.LegDamage,
+      reasonCode: PSRTrigger.LegDamage,
+    }),
+  );
+  const reopened = () => {
+    const { events, id } = battle.session.getSession();
+    return hydrateGameSessionFromEvents(
+      id,
+      JSON.parse(JSON.stringify(events)) as IGameEvent[],
+    ).currentState.units.target;
+  };
+  expect(reopened().pendingPSRs).toMatchObject([
+    { reasonCode: PSRTrigger.LegDamage },
+  ]);
+
+  // The roll that was due is still made, and its fall is in the replay.
+  battle.load([1, 1, 1, 1]);
+  battle.nextWeaponPhase();
+  const { events } = battle.session.getSession();
+  expect(checksAndFalls(events)).toEqual([
+    'rolls 2: leg_damage',
+    'falls: leg_damage',
+  ]);
+  expect(reopened()).toMatchObject({ prone: true });
 });

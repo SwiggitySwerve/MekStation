@@ -5,6 +5,7 @@
 import {
   FiringArc,
   GameEventType,
+  GamePhase,
   type IGameEvent,
   type IPSRResolvedPayload,
   type IUnitGameState,
@@ -13,6 +14,7 @@ import {
 import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { SeededRandom } from '../../core/SeededRandom';
+import { applyPhysicalDamage } from '../phases/physicalAttackDamageApplication';
 import { runPSRPhase } from '../phases/postCombatPsr';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
 import {
@@ -101,6 +103,32 @@ describe('a lost leg in the simulator', () => {
       expect.objectContaining({ automaticFailure: true, roll: 0 }),
     ]);
     expect({ falls, prone }).toEqual({ falls: 1, prone: true });
+  });
+
+  it('fells the unit when a kick takes the leg off', () => {
+    const { state } = buildPrimedRunnerScenario();
+    const events: IGameEvent[] = [];
+    const leg = state.units['opponent-1'];
+    const kicked = applyPhysicalDamage({
+      state,
+      events,
+      gameId: state.gameId,
+      unitId: 'opponent-1',
+      hitLocation: 'left_leg',
+      damage: leg.armor.left_leg + leg.structure.left_leg,
+      d6Roller: () => 1,
+    });
+    const after = runPSRPhase({
+      state: { ...kicked, phase: GamePhase.PhysicalAttack },
+      events,
+      gameId: state.gameId,
+      random: new SeededRandom(1),
+    });
+    expect(kicked.units['opponent-1'].destroyed).toBe(false);
+    expect(after.units['opponent-1'].prone).toBe(true);
+    expect(
+      events.filter(({ type }) => type === GameEventType.UnitFell),
+    ).toHaveLength(1);
   });
 
   it('does not fell a unit that already lies', () => {
