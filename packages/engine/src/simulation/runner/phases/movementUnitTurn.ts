@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { chooseAIBombs } from '@/engine/aiBombing';
 import {
   type Facing,
   GameEventType,
@@ -24,7 +25,10 @@ import {
 } from '@/utils/gameplay/gameSessionProne';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
-import { mayMoveOnAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
+import {
+  mayMoveOnAfterFall,
+  mayStandAfterFall,
+} from '@/utils/gameplay/movement/movingOnAfterFall';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
@@ -48,8 +52,7 @@ import {
 import {
   canAttemptRunnerStandUp,
   endRunnerMovingOn,
-  resolveRunnerMovingOn,
-  resolveRunnerStandUps,
+  resolveRunnerStandUp,
 } from './movementStandUp';
 import { applyRunnerCombatLog } from './runnerUnitFall';
 import { shakeOffRunnerSwarm } from './swarmTurn';
@@ -101,8 +104,9 @@ export function runMovementUnitTurn(
     const enemies = Object.values(currentState.units).filter(
       ({ side }) => side !== unit?.side,
     );
+    const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
-      flyByComputer(log, unitId, enemies, options.grid).events.slice(
+      flyByComputer(log, unitId, enemies, options.grid, bombs).events.slice(
         log.events.length,
       ),
     );
@@ -165,45 +169,50 @@ export function runMovementUnitTurn(
     });
   }
 
-  if (unit.prone) {
-    const standUpCapability =
-      resolveMovementCapabilityWithUnitLegProfile(
-        unit,
-        capabilityContext.capability,
-      ) ?? capabilityContext.capability;
-    if (
-      !canAttemptRunnerStandUp({
-        unit,
-        capability: standUpCapability,
-        validationHeat: capabilityContext.validationHeat,
-        optionalRules,
-      })
-    ) {
-      return currentState;
-    }
-    return resolveRunnerStandUps(
-      {
-        currentState,
-        events,
-        gameId,
-        unitId,
-        d6Roller,
-        grid,
-        environmentalConditions,
-        optionalRules,
-        manifestsByUnit: options.manifestsByUnit,
-      },
-      standUpCapability,
-    );
-  }
-
-  if (!moveEvent) return currentState;
-
   const validationCapability =
     resolveMovementCapabilityWithUnitLegProfile(
       unit,
       capabilityContext.capability,
     ) ?? capabilityContext.capability;
+  if (
+    unit.prone &&
+    (!canAttemptRunnerStandUp({
+      unit,
+      capability: validationCapability,
+      validationHeat: capabilityContext.validationHeat,
+      optionalRules,
+    }) ||
+      (unit.movingOnAfterFall &&
+        !mayStandAfterFall(unit, validationCapability)))
+  ) {
+    return currentState;
+  }
+
+  /** Whatever cut the order short, it picks its next with the MP it has left. */
+  const endOrder = (after: IGameState): IGameState =>
+    endRunnerMovingOn(
+      mayMoveOnAfterFall(
+        after.units[unitId],
+        validationCapability,
+        optionalRules,
+      )
+        ? runMovementUnitTurn({ ...options, currentState: after })
+        : after,
+      unitId,
+    );
+  const standUp = (state: IGameState, goesOn?: boolean): IGameState =>
+    resolveRunnerStandUp(
+      { ...options, currentState: state, grid },
+      validationCapability,
+      goesOn,
+    );
+
+  // MegaMek ranks standing up and going on with any other path
+  // (MovePath.java:1688-1701, Princess.java:4005), see aiMovementResolution.ts.
+  if (!moveEvent) {
+    return unit.prone ? endOrder(standUp(currentState)) : currentState;
+  }
+
   const {
     validation,
     turnRules,
@@ -221,6 +230,13 @@ export function runMovementUnitTurn(
     optionalRules,
   });
 
+  if (
+    unit.prone &&
+    (!validation.valid ||
+      moveEvent.payload.movementType === MovementType.Stationary)
+  ) {
+    return endOrder(standUp(currentState));
+  }
   if (!validation.valid) {
     emitInvalidMovementEvent({
       currentState,
@@ -263,12 +279,20 @@ export function runMovementUnitTurn(
     return runMovementUnitTurn({ ...options, currentState: boostedState });
   }
 
+  let readyState = boostedState;
+  if (unit.prone) {
+    readyState = standUp(boostedState, true);
+    // A failed stand is a fall: with MP left it tries again.
+    if (entryAt(readyState.units, unitId).prone) return endOrder(readyState);
+  }
+
   const moved = commitValidatedMovement({
-    currentState: boostedState,
+    currentState: readyState,
     events,
     gameId,
     grid,
     unitId,
+    // As it was planned: lying down, when it stood up for this move.
     unit: entryAt(boostedState.units, unitId),
     payload: moveEvent.payload,
     validationCapability,
@@ -285,22 +309,7 @@ export function runMovementUnitTurn(
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
-  // Still up after a mine or a sideslip it picks a move like any other, with
-  // the MP it has left, as the computer does in `aiMovementResolution.ts`.
-  const next = entryAt(moved.units, unitId);
-  if (
-    !next.prone &&
-    mayMoveOnAfterFall(next, validationCapability, optionalRules)
-  ) {
-    return endRunnerMovingOn(
-      runMovementUnitTurn({ ...options, currentState: moved }),
-      unitId,
-    );
-  }
-  return resolveRunnerMovingOn(
-    { ...options, currentState: moved, grid },
-    validationCapability,
-  );
+  return endOrder(moved);
 }
 
 function shouldSkipMovementUnit(unit: MovementUnit): boolean {

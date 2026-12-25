@@ -62,6 +62,7 @@ function normalizeEvents(events: readonly IGameEvent[]) {
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
+const AHEAD: IHexCoordinate = { q: 0, r: -1 };
 
 function createUnitState(
   overrides: Partial<IUnitGameState> = {},
@@ -137,9 +138,39 @@ function countingD6Roller(dieValue: number): {
 }
 
 describe('runMovementUnitTurn prone stand-up handling', () => {
-  it('stands up a prone Walk-2/Run-3 Mek when BotPlayer rolls Walk and returns null (0 remaining MP)', () => {
+  it('walks on with the MP left after standing', () => {
+    const { initial, next, events } = runSingleTurn({
+      unitOverrides: { prone: true },
+      capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      botPlayer: new ScriptedMovePlayer('player-1', AHEAD, MovementType.Walk),
+    });
+
+    expect(events.map((event) => event.type).slice(0, 4)).toEqual([
+      GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
+      GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
+    ]);
+    const order = events[3].payload as IMovementDeclaredPayload;
+    expect(order).toMatchObject({
+      to: AHEAD,
+      standUpAttempt: true,
+      standUpSucceeded: true,
+      hexesMoved: 1,
+      mpUsed: 3,
+    });
+    expect(next.units['player-1']).toMatchObject({
+      prone: false,
+      position: AHEAD,
+    });
+    const replayed = events.reduce(applyEvent, initial).units['player-1'];
+    expect(replayed).toMatchObject({ prone: false, position: AHEAD });
+  });
+
+  it('gets a prone Walk-2/Run-3 Mek up and runs on when standing takes its whole walk', () => {
     const walk2Run3: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
-    // BotPlayer rolls >= 0.6 -> MovementType.Walk -> standingCost 2 leaves 0 MP -> null moveEvent.
+    // It rolls a walk, and standing leaves only running MP. MegaMek looks at
+    // every path up to the run MP (PathEnumerator.java:318-325).
     const bot = new BotPlayer(fixedBotRandom(0.8));
     const dice = countingD6Roller(6);
 
@@ -174,13 +205,19 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
       targetNumber: 5,
     });
     expect(next.units['player-1'].prone).toBe(false);
-    expect(next.units['player-1'].position).toEqual(ORIGIN);
+    expect(events[3].payload).toMatchObject({
+      movementType: MovementType.Run,
+      mpUsed: 3,
+      hexesMoved: 1,
+    });
+    const { position } = next.units['player-1'];
+    expect(position).not.toEqual(ORIGIN);
     expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
 
     // Event-owned stand resolution replays identically through applyEvent.
     const replayed = events.reduce(applyEvent, initial);
     expect(replayed.units['player-1'].prone).toBe(false);
-    expect(replayed.units['player-1'].position).toEqual(ORIGIN);
+    expect(replayed.units['player-1'].position).toEqual(position);
     expect(replayed.units['player-1'].pendingPSRs ?? []).toEqual([]);
   });
 

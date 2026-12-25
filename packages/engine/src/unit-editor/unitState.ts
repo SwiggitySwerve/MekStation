@@ -235,6 +235,10 @@ export interface UnitState {
   /** Memory of component selections per tech base for restoration */
   selectionMemory: ISelectionMemory;
 
+  /** Whether the design is Unofficial, where that differs from the file it was
+   * loaded from (`unofficialRulesLevel.ts`). Absent on every other design. */
+  unofficial?: boolean;
+
   // Component Selections
 
   /** Engine type */

@@ -23,9 +23,16 @@ log is still loading: the first log with events is the past. In a replay the
 event at the cursor stays new, so opening in the middle plays that event.
 What arrives later plays. A dropped connection takes the board of an online
 match away; `NetworkedGameSurface` keeps the record meanwhile, so the new
-board plays the events missed and nothing older, also when a match with hidden
-information ended meanwhile and its record gives every event another id. A
-reloaded page plays nothing.
+board plays the events missed and nothing older. A reloaded page plays nothing.
+
+A match with hidden information ends with its full record, which gives every
+event another id and holds what a side was not told. `retold` in
+[pastEvents.ts](pastEvents.ts) finds the drawn events in it by time, type and
+content. They keep the id they were drawn under, so a shot in the air flies on
+and ends once. Everything before the last of them is past, hidden or not; what
+follows plays. Moving tokens and the screen reader's announcements read the
+same answer.
+
 Lasting marks come from the whole log and show at once.
 
 An attack is drawn only while it plays.

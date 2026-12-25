@@ -8,6 +8,7 @@ import type { IInjury } from '@/types/campaign/Person';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, Notice, Select } from '@/components/ui';
 import { offeredRentals } from '@/lib/campaign/facilities/rentals';
 import { theatreBeds } from '@/lib/campaign/facilities/theatres';
@@ -121,26 +122,30 @@ export function PatientCare({
                   {injuryName(injury)}: {injuryState(injury, system)}
                 </span>
                 {alive && injury.permanent && !injury.hasProsthetic && (
-                  <Button
-                    variant="secondary"
-                    disabled={!injury.surgeryOrdered && !!refusal}
-                    aria-describedby={
-                      !injury.surgeryOrdered && refusal
-                        ? `surgery-refusal-${injury.id}`
-                        : undefined
-                    }
-                    onClick={() =>
-                      report(
-                        orderSurgery(
-                          pilotId,
-                          injury.id,
-                          !injury.surgeryOrdered,
-                        ),
-                      )
-                    }
-                  >
-                    {injury.surgeryOrdered ? 'Cancel Surgery' : 'Order Surgery'}
-                  </Button>
+                  <HostOnly>
+                    <Button
+                      variant="secondary"
+                      disabled={!injury.surgeryOrdered && !!refusal}
+                      aria-describedby={
+                        !injury.surgeryOrdered && refusal
+                          ? `surgery-refusal-${injury.id}`
+                          : undefined
+                      }
+                      onClick={() =>
+                        report(
+                          orderSurgery(
+                            pilotId,
+                            injury.id,
+                            !injury.surgeryOrdered,
+                          ),
+                        )
+                      }
+                    >
+                      {injury.surgeryOrdered
+                        ? 'Cancel Surgery'
+                        : 'Order Surgery'}
+                    </Button>
+                  </HostOnly>
                 )}
                 {alive &&
                   injury.permanent &&
@@ -161,22 +166,24 @@ export function PatientCare({
       )}
       {alive && (recovering || lasting(patient)) && (
         <div className="max-w-md space-y-1">
-          <Select
-            variant="compact"
-            label="Doctor"
-            value={patient.assignedDoctorId ?? ''}
-            disabled={noTheater}
-            onChange={({ target }) =>
-              report(chooseDoctor(pilotId, target.value || undefined))
-            }
-          >
-            <option value="">Automatic</option>
-            {doctors.map((doctor) => (
-              <option key={doctor.pilotId} value={doctor.pilotId}>
-                {doctor.pilotName} ({skill(doctor)})
-              </option>
-            ))}
-          </Select>
+          <HostOnly to="choose the doctor">
+            <Select
+              variant="compact"
+              label="Doctor"
+              value={patient.assignedDoctorId ?? ''}
+              disabled={noTheater}
+              onChange={({ target }) =>
+                report(chooseDoctor(pilotId, target.value || undefined))
+              }
+            >
+              <option value="">Automatic</option>
+              {doctors.map((doctor) => (
+                <option key={doctor.pilotId} value={doctor.pilotId}>
+                  {doctor.pilotName} ({skill(doctor)})
+                </option>
+              ))}
+            </Select>
+          </HostOnly>
           {noTheater ? (
             <Notice tone="warning">
               Doctors need a working MASH theater on this contract. Put one in a

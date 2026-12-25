@@ -11,6 +11,7 @@ import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import {
   Badge,
   Button,
@@ -180,72 +181,74 @@ export function AcquisitionsPanel({
         }
         data-testid="acquisition-request-form-card"
       >
-        <form
-          className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
-          onSubmit={handleSubmit}
-        >
-          <NameSearch
-            label="Part"
-            items={items}
-            selected={items.find((one) => one.id === partId)}
-            onSelect={setPartId}
-            placeholder="Type a part's name"
-            noMatch="No part you can order has that name."
-            testId="acquisition-part-name"
-          />
-          <Input
-            label={part?.isAmmunition ? 'Rounds' : 'Quantity'}
-            type="number"
-            min={1}
-            step={1}
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            data-testid="acquisition-quantity"
-          />
-          <Select
-            label="Availability"
-            options={availabilityOptions}
-            value={rated ?? availability}
-            disabled={!!rated}
-            variant="compact"
-            description={
-              rated
-                ? 'Set by the part, year and faction.'
-                : 'Not known for this part. You choose.'
-            }
-            onChange={(event) =>
-              setAvailability(event.target.value as AvailabilityRating)
-            }
-            data-testid="acquisition-availability"
-          />
-          <div className="flex flex-col justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!part || (formPrice !== null && formPrice > funds)}
-              aria-describedby={orderWhyId}
-              data-testid="acquisition-add-request"
-            >
-              Order
-            </Button>
-          </div>
-        </form>
-        <div className="mt-2 flex justify-end">
-          {!part ? (
-            <p
-              id="acquisition-no-part"
-              className="text-text-theme-secondary text-sm"
-            >
-              Choose a part to order.
-            </p>
-          ) : formPrice !== null ? (
-            <OrderPrice
-              price={formPrice}
-              funds={funds}
-              testId="acquisition-price"
+        <HostOnly to="order parts">
+          <form
+            className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
+            onSubmit={handleSubmit}
+          >
+            <NameSearch
+              label="Part"
+              items={items}
+              selected={items.find((one) => one.id === partId)}
+              onSelect={setPartId}
+              placeholder="Type a part's name"
+              noMatch="No part you can order has that name."
+              testId="acquisition-part-name"
             />
-          ) : null}
-        </div>
+            <Input
+              label={part?.isAmmunition ? 'Rounds' : 'Quantity'}
+              type="number"
+              min={1}
+              step={1}
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              data-testid="acquisition-quantity"
+            />
+            <Select
+              label="Availability"
+              options={availabilityOptions}
+              value={rated ?? availability}
+              disabled={!!rated}
+              variant="compact"
+              description={
+                rated
+                  ? 'Set by the part, year and faction.'
+                  : 'Not known for this part. You choose.'
+              }
+              onChange={(event) =>
+                setAvailability(event.target.value as AvailabilityRating)
+              }
+              data-testid="acquisition-availability"
+            />
+            <div className="flex flex-col justify-end">
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!part || (formPrice !== null && formPrice > funds)}
+                aria-describedby={orderWhyId}
+                data-testid="acquisition-add-request"
+              >
+                Order
+              </Button>
+            </div>
+          </form>
+          <div className="mt-2 flex justify-end">
+            {!part ? (
+              <p
+                id="acquisition-no-part"
+                className="text-text-theme-secondary text-sm"
+              >
+                Choose a part to order.
+              </p>
+            ) : formPrice !== null ? (
+              <OrderPrice
+                price={formPrice}
+                funds={funds}
+                testId="acquisition-price"
+              />
+            ) : null}
+          </div>
+        </HostOnly>
         <Notice className="mt-3" data-testid="acquisition-error">
           {actionError}
         </Notice>
@@ -276,23 +279,25 @@ export function AcquisitionsPanel({
                   }
                   data-testid={`acquisition-need-${need.partId}`}
                   actions={
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      aria-label={`Order ${need.partName}`}
-                      aria-describedby={price > funds ? priceId : undefined}
-                      disabled={price > funds}
-                      onClick={() =>
-                        onAddRequest({
-                          ...need,
-                          availability:
-                            availabilityOf(need.partId) ?? availability,
-                        })
-                      }
-                      data-testid={`acquisition-order-${need.partId}`}
-                    >
-                      Order
-                    </Button>
+                    <HostOnly>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        aria-label={`Order ${need.partName}`}
+                        aria-describedby={price > funds ? priceId : undefined}
+                        disabled={price > funds}
+                        onClick={() =>
+                          onAddRequest({
+                            ...need,
+                            availability:
+                              availabilityOf(need.partId) ?? availability,
+                          })
+                        }
+                        data-testid={`acquisition-order-${need.partId}`}
+                      >
+                        Order
+                      </Button>
+                    </HostOnly>
                   }
                 >
                   <p className="text-text-theme-secondary text-xs">
@@ -340,16 +345,18 @@ export function AcquisitionsPanel({
                 </Badge>
               ) : null,
             )}
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onAdvanceDay}
-              disabled={isAdvancing}
-              aria-describedby={isAdvancing ? 'acquisition-busy' : undefined}
-              data-testid="acquisitions-advance-day"
-            >
-              Process Next Day
-            </Button>
+            <HostOnly to="advance the day">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onAdvanceDay}
+                disabled={isAdvancing}
+                aria-describedby={isAdvancing ? 'acquisition-busy' : undefined}
+                data-testid="acquisitions-advance-day"
+              >
+                Process Next Day
+              </Button>
+            </HostOnly>
           </div>
         </div>
         {isAdvancing ? (
@@ -371,7 +378,7 @@ export function AcquisitionsPanel({
           {shoppingList.items.length === 0 ? (
             <EmptyState
               title="No Orders"
-              message="Order a part above. It is listed here with the day it arrives."
+              message="Ordered parts are listed here with the day they arrive."
               data-testid="command-empty"
             />
           ) : (

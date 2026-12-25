@@ -19,6 +19,7 @@
 import React, { useMemo } from 'react';
 
 import { Button } from '@/components/ui';
+import { KindSign } from '@/components/ui/LogKind';
 
 import type { QuickSimResultPanelProps } from './QuickSimResultPanel.types';
 
@@ -140,7 +141,9 @@ export function QuickSimResultPanel({
         <WinProbabilityBar result={result} />
         <div className="text-text-theme-secondary flex justify-between text-xs">
           <span>Player {pct(result.winProbability.player)}</span>
-          <span>Draw {pct(result.winProbability.draw)}</span>
+          <span>
+            <KindSign kind="draw" /> {pct(result.winProbability.draw)}
+          </span>
           <span>Opponent {pct(result.winProbability.opponent)}</span>
         </div>
       </section>

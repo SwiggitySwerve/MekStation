@@ -140,6 +140,18 @@ it('tells a fall in two rows after the walk, with the MP really spent', () => {
   expect(fall.sentence).toContain('Left Torso');
 });
 
+it('tells a run that fell within the walk MP as the walk it was', () => {
+  const run = event(1, T.MovementDeclared, {
+    unitId: 'p1',
+    movementType: 'run',
+    mpUsed: 6,
+  });
+  const told = (kind: object) =>
+    rows([opening, run, stopped(2, { mpSpent: 2, ...kind })])[0].sentence;
+  expect(told({ movementType: 'walk' })).toContain('Walked');
+  expect(told({})).toContain('Ran');
+});
+
 it('gives an order after a fall only its own MP', () => {
   const again = (id: number, mpUsed: number) =>
     event(id, T.MovementDeclared, {
@@ -205,7 +217,7 @@ it('keeps a lost location, a breach and a critical hit in the fall row', () => {
 it('keeps the wound a later row will not tell', () => {
   // An old recording: the fall alone carries its damage and wound.
   expect(drawn([opening, fell(1)])).toEqual([
-    '<fall> Atlas 8 damage · <wound> +1',
+    '<fall> Atlas 8 <impact> · <wound> +1',
   ]);
 });
 

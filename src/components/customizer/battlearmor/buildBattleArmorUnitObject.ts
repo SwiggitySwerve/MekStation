@@ -98,10 +98,8 @@ export function buildBattleArmorUnitObject(
 // MegaMekLab 62bf1936, PrintBattleArmor.java:135-137. The numeric
 // selection distinguishes native variants collapsed by the editor enum.
 function armorLabel(source: BattleArmorState): string | undefined {
-  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(
-    source,
-    { normalizeLegacyZeroToStandard: true },
-  );
+  const { armorTypeCode, armorEdited } =
+    resolveBattleArmorArmorSelection(source);
   const tech = resolveBattleArmorSourceArmorTech(source, armorEdited);
   const clan =
     tech === undefined
