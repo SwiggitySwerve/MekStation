@@ -19,7 +19,8 @@
  * (`acquisitions`), maintenance check outcomes (`technical`). MekHQ's
  * 9-category log has 3 more (politics, skill, diplomacy) — those
  * categories don't emit events yet in MekStation and are intentionally
- * absent from this enum (no empty tabs).
+ * absent from this enum (no empty tabs). `game-master` is never in a local
+ * log, so its tab shows only where there is such an entry.
  */
 
 // =============================================================================
@@ -37,7 +38,8 @@ export type ActivityLogCategory =
   | 'finances'
   | 'acquisitions'
   | 'technical'
-  | 'travel';
+  | 'travel'
+  | 'game-master';
 
 /**
  * Ordered list of all categories — useful for rendering tabs in a
@@ -56,6 +58,8 @@ export const ACTIVITY_LOG_CATEGORIES: readonly ActivityLogCategory[] = [
   // surface shows the jump in the same timeline as combat / personnel
   // changes.
   'travel',
+  // Only a co-op guest's shared log has these: private acts of the game master.
+  'game-master',
 ];
 
 // =============================================================================
