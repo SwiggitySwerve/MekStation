@@ -69,11 +69,11 @@ const BA_FIELDS = {
     fieldLabel: 'Weapon Location',
     selector: '#tabpanel-squad select[aria-label^="Location of "]',
   },
-  equipment: {
+  c3System: {
     tabId: 'squad',
     tabLabel: 'Squad',
     fieldLabel: 'Mounted Equipment',
-    selector: '#tabpanel-squad button[aria-label^="Remove "]',
+    selector: '#tabpanel-squad button[aria-label^="Remove "][aria-label*="C3"]',
   },
   trooperMass: {
     tabId: 'chassis',
@@ -197,7 +197,7 @@ export function getBattleArmorBuildGuidance(
       'error',
       'VAL-BA-NETWORK',
       ValidationCategory.EQUIPMENT,
-      BA_FIELDS.equipment,
+      BA_FIELDS.c3System,
       'Remove one of the C3 systems.',
     ),
   ];

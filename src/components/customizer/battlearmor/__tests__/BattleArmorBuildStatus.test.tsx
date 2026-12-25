@@ -210,17 +210,18 @@ describe('Battle Armor build guidance', () => {
       const store = lightStore();
       renderEditor(store);
       fireEvent.click(screen.getByRole('tab', { name: /Chassis/ }));
+      // The mass stays legal, so the network is the only error.
       const add = (id: string) =>
-        act(() =>
-          store.getState().addEquipment(item(id), BattleArmorLocation.SQUAD),
-        );
+        act(() => {
+          store.getState().addEquipment(item(id), BattleArmorLocation.SQUAD);
+          store.setState({ weightPerTrooper: 700 });
+        });
+      add('ISBASmallLaser');
       add('battlearmorc3');
       expect(
         screen.getByRole('button', { name: /Battle Armor checks, Ready/ }),
       ).toBeInTheDocument();
       add('bc3i');
-      // Both together are too heavy for this suit; that is another error.
-      act(() => store.setState({ weightPerTrooper: 700 }));
 
       fireEvent.click(
         screen.getByRole('button', { name: /Battle Armor checks, 1 error/ }),
@@ -231,7 +232,7 @@ describe('Battle Armor build guidance', () => {
       fireEvent.click(within(row).getByRole('button', { name: /Go to Squad/ }));
       await waitFor(() =>
         expect(
-          screen.getAllByRole('button', { name: /^Remove / })[0],
+          screen.getByRole('button', { name: 'Remove Battle Armor C3' }),
         ).toHaveFocus(),
       );
     });
