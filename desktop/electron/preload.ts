@@ -24,8 +24,17 @@ import type {
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,
-  UnitType,
 } from '../types/BaseTypes';
+import type {
+  IAddRecentFileParams,
+  IAppInfo,
+  IElectronAPI,
+  IFileFilter,
+  IFileResult,
+  IOpenDialogResult,
+  ISaveDialogResult,
+  IServiceResult,
+} from '../types/ElectronApi';
 
 // IPC channel names inlined from ../types/BaseTypes; `satisfies` keeps them
 // identical to the shared constants at compile time.
@@ -55,112 +64,6 @@ const APP_IPC_CHANNELS = {
   SHOW_ABOUT: 'app:show-about',
   GET_INFO: 'app:get-info',
 } as const satisfies typeof SharedTypes.APP_IPC_CHANNELS;
-
-// Recent file params type for add operation
-interface IAddRecentFileParams {
-  id: string;
-  name: string;
-  path: string;
-  unitType: UnitType;
-  tonnage?: number;
-  variant?: string;
-}
-
-// Define the API that will be exposed to the renderer
-interface IElectronAPI {
-  // Application info
-  getAppInfo(): Promise<IAppInfo>;
-
-  // Window operations
-  minimizeWindow(): Promise<void>;
-  maximizeWindow(): Promise<void>;
-  closeWindow(): Promise<void>;
-
-  // File operations
-  saveFile(
-    defaultPath: string,
-    filters: IFileFilter[],
-  ): Promise<ISaveDialogResult>;
-  openFile(filters: IFileFilter[]): Promise<IOpenDialogResult>;
-  readFile(filePath: string): Promise<IFileResult>;
-  writeFile(filePath: string, data: string): Promise<IFileResult>;
-  selectDirectory(): Promise<IOpenDialogResult>;
-
-  // Settings operations
-  getSettings(): Promise<IDesktopSettings | null>;
-  setSettings(updates: Partial<IDesktopSettings>): Promise<IServiceResult>;
-  resetSettings(): Promise<IServiceResult>;
-  getSettingValue<K extends keyof IDesktopSettings>(
-    key: K,
-  ): Promise<IDesktopSettings[K] | null>;
-  onSettingsChange(callback: (event: ISettingsChangeEvent) => void): void;
-
-  // Recent files operations
-  getRecentFiles(): Promise<readonly IRecentFile[]>;
-  addRecentFile(params: IAddRecentFileParams): Promise<IServiceResult>;
-  removeRecentFile(id: string): Promise<IServiceResult>;
-  clearRecentFiles(): Promise<IServiceResult>;
-  onRecentFilesUpdate(callback: (files: readonly IRecentFile[]) => void): void;
-
-  // Menu operations
-  setPageMenuCommands(commands: readonly PageMenuCommand[]): void;
-  onMenuCommand(callback: (command: PageMenuCommand) => void): void;
-
-  // Service operations
-  serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
-
-  // Data export
-  exportData(browserData: string): Promise<IExportDataResult>;
-
-  // Data import
-  inspectImport(): Promise<IImportInspection>;
-  applyImport(browserData: string): Promise<IImportStartResult>;
-  cancelImport(): Promise<void>;
-  getPendingPageData(): Promise<string | null>;
-  finishPageData(error: string | null): Promise<void>;
-
-  // Event listeners
-  onOpenUnit(callback: (unitId: string) => void): void;
-  onOpenSettings(callback: () => void): void;
-
-  // Remove event listeners
-  removeAllListeners(channel: string): void;
-}
-
-// Type definitions for the exposed API
-interface IAppInfo {
-  version: string;
-  platform: string;
-  userDataPath: string;
-  developmentMode: boolean;
-}
-
-interface IFileFilter {
-  name: string;
-  extensions: string[];
-}
-
-interface ISaveDialogResult {
-  canceled: boolean;
-  filePath?: string;
-}
-
-interface IOpenDialogResult {
-  canceled: boolean;
-  filePaths: string[];
-}
-
-interface IFileResult {
-  success: boolean;
-  data?: string;
-  error?: string;
-}
-
-interface IServiceResult<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
 
 /**
  * Electron API implementation
