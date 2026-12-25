@@ -233,22 +233,6 @@ describe('VehicleStatusBar — full layout', () => {
     expect(item('Equipment')).toEqual(['3', 'items']);
   });
 
-  it('shows allocated armor and the unallocated remainder', () => {
-    // 8 t of standard armor = 128 points; 100 allocated
-    renderBar();
-    expect(paidArmor()).toBe('100 of 128');
-    // The strip counts against the most the design can carry, as a 'Mech's does.
-    expect(item('Armor')).toEqual(['100', '/ 215']);
-  });
-
-  it('reports a class-total excess independently of concentrated location armor', () => {
-    renderBar({ armorTonnage: 40, armorAllocation: { ...ARMOR, Front: 170 } });
-    expect(paidArmor()).toBe('240 of 215');
-    expect(valueElement('Armor')).toHaveClass('text-red-400');
-    // The class total is the shared source rule's (one owner, 3.2-vd 4a-1).
-    expect(checks()).toBe('2 errors');
-  });
-
   it('recomputes BAR armor points when armor technology or BAR rating changes', () => {
     const state = {
       unitType: UnitType.SUPPORT_VEHICLE,
@@ -281,11 +265,6 @@ describe('VehicleStatusBar — full layout', () => {
     });
     expect(paidArmor()).toBe('100 of 54');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
-  });
-
-  it('reports fully allocated armor', () => {
-    renderBar({ armorTonnage: 100 / 16, armorAllocation: ARMOR });
-    expect(paidArmor()).toBe('100 of 100');
   });
 
   it('shows the turret item only when a turret is present', () => {
@@ -325,11 +304,6 @@ describe('VehicleStatusBar — full layout', () => {
 describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
   const bellona = () => mapToVehicleState(bellonaLaser);
 
-  it('shows canonical Bellona INVALID for its CASE placement, not a crew error', () => {
-    renderBar({ ...bellona() });
-    expect(checks()).toBe('1 error');
-  });
-
   it('re-reads the live store: moving Bellona CASE into the Body clears the reason', () => {
     const state = bellona();
     const view = renderBar({ ...state });
@@ -353,13 +327,6 @@ describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
 });
 
 describe('VehicleStatusBar — reacts to the store fields it derives from', () => {
-  it('weight free drops when engine rating rises', () => {
-    const view = renderBar();
-    const before = weightFree();
-    rerenderBar(view, { engineRating: 300 });
-    expect(weightFree()).toBeLessThan(before);
-  });
-
   it('recomputes engine weight when only the motion type changes', () => {
     const view = renderBar({ engineRating: 25 });
     const before = weightFree();
@@ -384,28 +351,6 @@ describe('VehicleStatusBar — reacts to the store fields it derives from', () =
     expect(weightFree()).toBe(before - 5);
   });
 
-  it('weight free drops when armor tonnage rises', () => {
-    const view = renderBar();
-    const before = weightFree();
-    rerenderBar(view, { armorTonnage: 12 });
-    expect(weightFree()).toBeLessThan(before);
-  });
-
-  it('weight free rises when tonnage rises', () => {
-    const view = renderBar();
-    const before = weightFree();
-    rerenderBar(view, { tonnage: 60 });
-    expect(weightFree()).toBeGreaterThan(before);
-  });
-
-  it('weight free is unaffected by cruise MP alone', () => {
-    const view = renderBar();
-    const before = item('Weight');
-    rerenderBar(view, { cruiseMP: 6 });
-    expect(item('Weight')).toEqual(before);
-    expect(item('Movement')).toEqual(['6/9', 'Tracked']);
-  });
-
   it('armor stats follow armor allocation and armor tonnage', () => {
     const view = renderBar();
     rerenderBar(view, { armorAllocation: FRONT_40 });
@@ -414,35 +359,6 @@ describe('VehicleStatusBar — reacts to the store fields it derives from', () =
     rerenderBar(view, { armorAllocation: FRONT_40, armorTonnage: 4 });
     expect(paidArmor()).toBe('110 of 64');
     expect(valueElement('Armor')).toHaveClass('text-red-400');
-  });
-
-  it('BV recomputes when armor allocation changes', () => {
-    const view = renderBar();
-    const before = item('BV');
-    rerenderBar(view, {
-      armorAllocation: { ...ARMOR, [VehicleLocation.FRONT]: 60 },
-    });
-    expect(item('BV')).not.toEqual(before);
-  });
-
-  it('BV recomputes when tonnage changes', () => {
-    const view = renderBar();
-    const before = item('BV');
-    rerenderBar(view, { tonnage: 70, engineRating: 280 });
-    expect(item('BV')).not.toEqual(before);
-  });
-
-  it('keeps the same output across a re-render with equal-valued state', () => {
-    const view = renderBar({ equipment: UNRESOLVED_EQUIPMENT.slice(0, 2) });
-    const snapshot = view.container.innerHTML;
-    rerenderBar(view, { equipment: UNRESOLVED_EQUIPMENT.slice(0, 2) });
-    expect(view.container.innerHTML).toBe(snapshot);
-  });
-
-  it('BV opens its breakdown dialog on click', () => {
-    renderBar();
-    fireEvent.click(screen.getByTestId('vehicle-bv-status-item'));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });
 

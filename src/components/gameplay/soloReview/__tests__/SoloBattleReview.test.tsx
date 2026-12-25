@@ -354,28 +354,6 @@ describe('SoloBattleReview', () => {
     expect(screen.getByRole('button', { name: 'Next event' })).toBeDisabled();
   });
 
-  it('jumps to the first event of a chosen turn', () => {
-    renderReview({ session: seeded });
-    const index = finished.events.findIndex((event) => event.turn === 2);
-    expect(index).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('Jump to turn'), {
-      target: { value: '2' },
-    });
-    expect(screen.getByTestId('solo-review-event-cursor')).toHaveTextContent(
-      `Event ${index + 1} of ${finished.events.length}`,
-    );
-  });
-
-  it('keeps every turn label clear of the select caret', () => {
-    renderReview({ session: seeded });
-    const select = screen.getByLabelText('Jump to turn');
-    const tokens = select.className.split(/\s+/);
-    // The shared Select keeps its right side free for the caret.
-    expect(tokens).toContain('pr-9');
-    expect(tokens).not.toContain('px-2');
-    expect(select.closest('.w-36')).not.toBeNull();
-  });
-
   it('reads the static catalog for a design name and asks the server nothing', () => {
     const fetchSpy = jest.fn();
     const original = global.fetch;

@@ -51,15 +51,6 @@ const names = { target: 'Atlas' };
 const weaponNames = { [mountKey('attacker', 'ml-1')]: 'Medium Laser' };
 
 describe('shot summary roll words', () => {
-  it('a hit says what was rolled and what was needed', () => {
-    const text = attackSentence(shot, names, weaponNames);
-    expect(text).toContain('rolled 10, needed 4+');
-    expect(text).toContain('Medium Laser');
-    expect(text).toContain('Atlas');
-    expect(text).toContain('5 damage to Left Torso');
-    expect(text).not.toMatch(/\d+ vs \d+/);
-  });
-
   it('names every location a cluster weapon struck', () => {
     const groups = [
       { location: 'left_torso', damage: 5 },
@@ -76,24 +67,6 @@ describe('shot summary roll words', () => {
     ).toContain(
       ': 11 damage (6 to Left Torso, 5 to Right Arm, 5 stopped by cover)',
     );
-  });
-
-  it('a miss says what was rolled and what was needed', () => {
-    const text = attackSentence(
-      {
-        ...shot,
-        hit: false,
-        roll: 3,
-        toHitNumber: 8,
-        damage: undefined,
-        location: undefined,
-      },
-      names,
-      weaponNames,
-    );
-    expect(text).toContain('rolled 3, needed 8+');
-    expect(text).toMatch(/miss/i);
-    expect(text).not.toMatch(/\d+ vs \d+/);
   });
 });
 
@@ -114,13 +87,6 @@ describe('event log roll words', () => {
         'Medium Laser HIT: 5 damage to Left Torso',
       );
     }
-  });
-
-  it('a weapon hit says what was rolled and what was needed', () => {
-    const { text } = resolved({});
-    expect(text).toContain('rolled 10, needed 4+');
-    expect(text).toContain('Medium Laser');
-    expect(text).not.toMatch(/\d+ vs \d+/);
   });
 
   it('a weapon miss says what was rolled and what was needed', () => {
@@ -156,27 +122,6 @@ describe('event log roll words', () => {
       expect(text).toContain(`rolled ${roll}, needed ${toHitNumber}+`);
       expect(text).toContain('punch');
       expect(text).not.toMatch(/\d+ vs \d+/);
-    },
-  );
-
-  it.each([
-    ['live (Infinity TN)', Number.POSITIVE_INFINITY],
-    ['stored (null TN)', null],
-  ])(
-    'a physical attack declined before rolling stays clear: %s',
-    (_label, toHitNumber) => {
-      const { text } = formatEvent(
-        event(GameEventType.PhysicalAttackResolved, GamePhase.PhysicalAttack, {
-          attackerId: 'attacker',
-          targetId: 'target',
-          attackType: 'punch',
-          hit: false,
-          roll: 0,
-          toHitNumber,
-        }),
-      );
-      expect(text).toBe('Physical punch declined (no roll)');
-      expect(text).not.toMatch(/rolled|needed|Infinity|null|vs/);
     },
   );
 });

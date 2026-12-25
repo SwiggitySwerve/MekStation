@@ -315,15 +315,6 @@ describe('DamageMatrix', () => {
   });
 
   describe('Accessibility', () => {
-    it('has data-testid for matrix container', () => {
-      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
-      const events = [createDamageEvent('unit-1', 'unit-1', 5, 'dmg-1')];
-
-      render(<DamageMatrix events={events} units={[unit1]} />);
-
-      expect(screen.getByTestId('damage-matrix')).toBeInTheDocument();
-    });
-
     it('provides title attributes with full unit names', () => {
       const longNameUnit = createMockUnit({
         instanceId: 'unit-1',

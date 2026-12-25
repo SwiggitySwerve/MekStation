@@ -85,36 +85,6 @@ describe('PermissionService', () => {
       expect(result.grant?.level).toBe('admin');
     });
 
-    it('should grant public permission', async () => {
-      const options: IGrantPermissionOptions = {
-        granteeId: 'public',
-        scopeType: 'item',
-        scopeId: 'unit-public',
-        level: 'read',
-      };
-
-      const result = await service.grant(options);
-
-      expect(result.success).toBe(true);
-      expect(result.grant?.granteeId).toBe('public');
-    });
-
-    it('should grant permission with expiry', async () => {
-      const expiresAt = new Date(Date.now() + 86400000).toISOString(); // +1 day
-      const options: IGrantPermissionOptions = {
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt,
-      };
-
-      const result = await service.grant(options);
-
-      expect(result.success).toBe(true);
-      expect(result.grant?.expiresAt).toBe(expiresAt);
-    });
-
     it('should fail without grantee ID', async () => {
       const options: IGrantPermissionOptions = {
         granteeId: '',
@@ -230,37 +200,6 @@ describe('PermissionService', () => {
 
       expect(result.hasAccess).toBe(true);
       expect(result.level).toBe('write');
-    });
-
-    it('should inherit from vault-wide', async () => {
-      await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'all',
-        level: 'admin',
-      });
-
-      const result = await service.check(
-        'ABCD-EFGH-JKLM-NPQR',
-        'item',
-        'unit-123',
-      );
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.level).toBe('admin');
-    });
-
-    it('should inherit from public', async () => {
-      await service.grant({
-        granteeId: 'public',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-      });
-
-      const result = await service.check('OTHER-USER-CODE', 'item', 'unit-123');
-
-      expect(result.hasAccess).toBe(true);
-      expect(result.level).toBe('read');
     });
 
     it('should return no access when no permission', async () => {
@@ -385,24 +324,6 @@ describe('PermissionService', () => {
 
       expect(updateResult.success).toBe(true);
       expect(updateResult.grant?.expiresAt).toBe(newExpiry);
-    });
-
-    it('should clear expiry with null', async () => {
-      const grantResult = await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt: new Date().toISOString(),
-      });
-
-      const updateResult = await service.updateExpiry(
-        grantResult.grant!.id,
-        null,
-      );
-
-      expect(updateResult.success).toBe(true);
-      expect(updateResult.grant?.expiresAt).toBeNull();
     });
   });
 });

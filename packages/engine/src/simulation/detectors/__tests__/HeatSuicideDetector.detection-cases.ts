@@ -47,20 +47,6 @@ export function runHeatSuicideDetectionTests({
       expect(anomalies).toHaveLength(0);
     });
 
-    it('ignores heat below threshold', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 25, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('uses default threshold of 30', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },

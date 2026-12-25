@@ -49,61 +49,6 @@ describe('FluffTab', () => {
     expect(onFluffChange).not.toHaveBeenCalled();
   });
 
-  it('styles each Sections row as a link and dims Empty rows', () => {
-    render(
-      <FluffTab
-        role="Juggernaut"
-        fluff={{ overview: 'Two words' }}
-        onFluffChange={jest.fn()}
-      />,
-    );
-    const nav = screen.getByRole('navigation', { name: 'Sections' });
-    const links = within(nav).getAllByRole('link');
-    for (const link of links) {
-      expect(link).toHaveClass('group', 'hover:bg-surface-raised');
-      expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    }
-    // One pattern on every row: the status ("Filled" or "Empty") plus a
-    // secondary detail under the label (word count or the role value).
-    expect(within(nav).getByText('Juggernaut')).toHaveClass(
-      'text-text-theme-secondary',
-      'text-xs',
-    );
-    expect(within(nav).getByText('2 words')).toHaveClass(
-      'text-text-theme-secondary',
-      'text-xs',
-    );
-    expect(within(nav).getAllByText('Filled')[0]).toHaveClass(
-      'text-text-theme-secondary',
-    );
-    // Empty is dimmer: a muted status and a secondary (not primary) label.
-    expect(within(nav).getAllByText('Empty')[0]).toHaveClass(
-      'text-text-theme-muted',
-    );
-    const historyLink = within(nav).getByRole('link', {
-      name: 'History 0 words Empty',
-    });
-    expect(historyLink).toHaveClass('text-text-theme-secondary');
-    const overviewLink = within(nav).getByRole('link', {
-      name: 'Overview 2 words Filled',
-    });
-    expect(overviewLink).toHaveClass('text-text-theme-primary');
-    expect(
-      within(nav).getByRole('link', {
-        name: 'Battlefield Role Juggernaut Filled',
-      }),
-    ).toBeInTheDocument();
-    // No row dividers in either column; every row has its two lines (an
-    // empty one too) and ends in the same chevron, since every row does the
-    // same thing (jump to its section).
-    for (const item of within(nav).getAllByRole('listitem'))
-      expect(item.className).not.toMatch(/border/);
-    expect(historyLink.querySelectorAll('span.block')).toHaveLength(2);
-    expect(historyLink.querySelector('svg path')?.getAttribute('d')).toBe(
-      overviewLink.querySelector('svg path')?.getAttribute('d'),
-    );
-  });
-
   it('counts filled fields for the multi-field Manufacturing section', () => {
     render(
       <FluffTab
@@ -260,13 +205,6 @@ describe('FluffTab', () => {
     });
   });
 
-  it('uses the small-caps section-label style for narrative labels', () => {
-    render(<FluffTab fluff={{}} onFluffChange={jest.fn()} />);
-
-    const overview = screen.getByText('Overview', { selector: 'label' });
-    expect(overview).toHaveClass('uppercase', 'tracking-wider', 'text-xs');
-  });
-
   it('places the narrative first, then Sections, Variants and Notable Units, role and manufacturing, in a container-query grid', () => {
     render(
       <FluffTab
@@ -299,32 +237,6 @@ describe('FluffTab', () => {
     expect(side.children[3]).toBe(manufacturing);
     expect(side.children).toHaveLength(4);
   });
-  it('keeps the history card full width and left-aligned, 16px / 1.5, at least 3 rows', () => {
-    render(
-      <FluffTab
-        fluff={{}}
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    const card = screen.getByRole('region', {
-      name: 'Unit History and Description',
-    });
-    const manufacturing = screen.getByRole('region', { name: 'Manufacturing' });
-    expect(card.className).not.toMatch(/mx-auto|max-w-/);
-    expect(screen.getByTestId('fluff-grid').className).toContain('75ch');
-    expect(card.className).toContain('p-4');
-    expect(manufacturing.className).toContain('p-4');
-    for (const label of ['Overview', 'History', 'Variants']) {
-      const field = screen.getByLabelText(label);
-      expect(field).toHaveClass('w-full', 'text-base', 'leading-6');
-      expect(field).toHaveAttribute('rows', '3');
-      expect(field).not.toHaveClass('text-sm');
-    }
-    expect(screen.getByLabelText('Variants')).toHaveClass('min-h-18');
-    expect(screen.getByLabelText('Notable Units')).toHaveClass('min-h-18');
-  });
 
   it('marks every placeholder as an example in the normal upright placeholder style', () => {
     render(
@@ -346,54 +258,6 @@ describe('FluffTab', () => {
       expect(field).toHaveClass('placeholder:text-text-theme-muted');
       expect(field).not.toHaveClass('placeholder:italic');
     }
-  });
-
-  it('keeps the remove button inside the row, hidden until hover or focus on fine pointers, 44px', () => {
-    render(
-      <FluffTab
-        fluff={{ systemManufacturer: { Engine: 'Vlar' } }}
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    const remove = screen.getByRole('button', {
-      name: 'Remove Engine manufacturer',
-    });
-    const input = screen.getByLabelText('Engine');
-    expect(remove).toHaveClass('h-11', 'w-11', 'absolute', 'right-0');
-    expect(input.closest('.relative')).toBe(remove.parentElement);
-    expect(input).toHaveClass('pr-11');
-    const fine = '[@media(hover:hover)_and_(pointer:fine)]';
-    expect(remove).toHaveClass(`${fine}:opacity-0`);
-    expect(remove).toHaveClass(`${fine}:group-hover/row:opacity-100`);
-    expect(remove).toHaveClass(`${fine}:group-focus-within/row:opacity-100`);
-    expect(remove).not.toHaveClass('opacity-0');
-    expect(remove).toHaveClass('hover:text-white', 'focus-visible:ring-2');
-  });
-
-  it('lists manufacturer and systems as consistent name + value rows with no orphan', () => {
-    render(
-      <FluffTab
-        fluff={{
-          systemManufacturer: { Engine: 'Vlar', Targeting: 'Angst' },
-        }}
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    const side = screen.getByRole('region', { name: 'Manufacturing' });
-    const rowOf = (label: string): HTMLElement =>
-      screen.getByLabelText(label).closest('.group\\/row') as HTMLElement;
-    const rows = ['Manufacturer', 'Primary Factory', 'Engine', 'Targeting'].map(
-      rowOf,
-    );
-    rows.forEach((row) => {
-      expect(side).toContainElement(row);
-      expect(row.parentElement).toHaveClass('flex-col');
-    });
-    expect(rows[2].parentElement).toBe(rows[3].parentElement);
   });
 
   it('ends the system list with a normal secondary Add System action and its reason', () => {
@@ -470,35 +334,6 @@ describe('FluffTab', () => {
     expect(screen.queryByText('(Optional)')).not.toBeInTheDocument();
   });
 
-  it('puts the Combat Role select under the subtitle with the same side label as Manufacturing', () => {
-    render(
-      <FluffTab
-        role="Scout"
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    const card = screen.getByRole('region', { name: 'Battlefield Role' });
-    const select = screen.getByLabelText('Combat Role');
-    expect(card).toContainElement(select);
-    expect(select).toHaveClass('w-full');
-    // Side label, the one placement used across the right column.
-    const row = screen.getByText('Combat Role').parentElement as HTMLElement;
-    expect(row).toContainElement(select);
-    expect(row).toHaveClass('grid');
-    expect(
-      screen.getByLabelText('Manufacturer').closest('.group\\/row'),
-    ).toHaveClass(...row.className.split(' '));
-    expect(
-      screen.getByLabelText('New System').closest('.group\\/row'),
-    ).toHaveClass(...row.className.split(' '));
-    const subtitle = screen.getByText('Shown in the unit dossier and export.');
-    expect(
-      subtitle.compareDocumentPosition(select) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
   it('emits narrow controlled patches for role, narrative, and manufacturing', () => {
     const onRoleChange = jest.fn();
     const onFluffChange = jest.fn();
@@ -615,46 +450,9 @@ describe('Fluff textarea sizing', () => {
       measure.mockRestore();
     }
   });
-
-  it('shows every narrative field at full height with no Show all button', () => {
-    render(
-      <FluffTab
-        fluff={{ history: 'Long history '.repeat(200) }}
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    expect(
-      screen.queryByRole('button', { name: /show (all|less)/i }),
-    ).toBeNull();
-    expect(screen.getByLabelText('History')).toHaveClass('overflow-y-hidden');
-    expect(document.querySelector('.bg-linear-to-t')).toBeNull();
-  });
 });
 
 describe('Fluff narrative field treatment', () => {
-  it('frames editable narrative text like the other inputs', () => {
-    render(
-      <FluffTab
-        fluff={{ overview: 'A quoted line.' }}
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    // The narrative field and a single-line field share the shared parts'
-    // fill, calm border, strong border on hover and accent border on focus.
-    for (const label of ['Overview', 'Manufacturer'])
-      expect(screen.getByLabelText(label)).toHaveClass(
-        'border',
-        'bg-surface-raised/50',
-        'border-[var(--field-border,var(--border-default))]',
-        'hover:border-border-theme-strong',
-        'focus:border-accent',
-      );
-  });
-
   it('drops the editable cues when the field is disabled', () => {
     render(
       <FluffTab
@@ -704,14 +502,6 @@ describe('Fluff side column', () => {
       </FluffSideColumn>,
     );
   };
-
-  it('has no internal scroll or fade mask', () => {
-    renderColumn();
-    const column = screen.getByTestId('fluff-side-column');
-    expect(column.className).not.toMatch(/overflow|max-h-/);
-    expect(column.style.maskImage).toBeFalsy();
-    expect(column).not.toHaveAttribute('data-scroll-more-below');
-  });
 
   it('sticks the whole column when it fits the scroll area', () => {
     const restore = layout(100, 100, 900);

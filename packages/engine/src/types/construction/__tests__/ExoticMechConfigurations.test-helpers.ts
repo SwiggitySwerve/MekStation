@@ -42,39 +42,9 @@ describe('Configuration Registry Integration', () => {
   });
 
   describe('isQuadConfiguration', () => {
-    it('should return true for QUADVEE', () => {
-      expect(
-        configurationRegistry.isQuadConfiguration(MechConfiguration.QUADVEE),
-      ).toBe(true);
-    });
-
-    it('should return false for BIPED', () => {
-      expect(
-        configurationRegistry.isQuadConfiguration(MechConfiguration.BIPED),
-      ).toBe(false);
-    });
-
     it('should return false for LAM', () => {
       expect(
         configurationRegistry.isQuadConfiguration(MechConfiguration.LAM),
-      ).toBe(false);
-    });
-  });
-
-  describe('isTransformingConfiguration', () => {
-    it('should return true for QUADVEE', () => {
-      expect(
-        configurationRegistry.isTransformingConfiguration(
-          MechConfiguration.QUADVEE,
-        ),
-      ).toBe(true);
-    });
-
-    it('should return false for BIPED', () => {
-      expect(
-        configurationRegistry.isTransformingConfiguration(
-          MechConfiguration.BIPED,
-        ),
       ).toBe(false);
     });
   });

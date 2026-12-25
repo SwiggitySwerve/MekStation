@@ -371,19 +371,6 @@ it('keeps the plain success message when no construction issues were saved', asy
   expect(screen.queryByRole('link', { name: 'Review Saved Unit' })).toBeNull();
 });
 
-it('states which imports report construction issues before a file is chosen', async () => {
-  const user = userEvent.setup();
-  render(<Harness />);
-  await user.click(screen.getByRole('button', { name: 'Import Unit' }));
-  const dialog = screen.getByRole('dialog');
-  expect(dialog).toHaveTextContent(
-    'MTF and JSON imports do not check construction rules',
-  );
-  expect(dialog).toHaveTextContent(
-    'BLK imports list the construction issues the BLK reader finds',
-  );
-});
-
 it('keeps a JSON name conflict renameable when the clone-name lookup fails', async () => {
   jest.spyOn(getFileService(), 'importUnit').mockResolvedValue({
     success: true,

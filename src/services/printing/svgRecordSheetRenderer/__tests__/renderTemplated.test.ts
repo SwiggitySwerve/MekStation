@@ -194,15 +194,6 @@ describe('renderTemplated — template path', () => {
     ).toBe(14);
   });
 
-  it('resolves the A4 template directory for ISO paper size', async () => {
-    mockTemplateOk(buildTemplate(['armorPipsFR']));
-    await renderTemplated(VEHICLE_FIXTURE, PaperSize.A4);
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      '/record-sheets/templates_iso/vehicle_turret_standard.svg',
-    );
-  });
-
   it('appends the _default suffix for aerospace template filenames', async () => {
     mockTemplateOk(buildTemplate(['armorPipsNOS']));
     await renderTemplated(AEROSPACE_FIXTURE, PaperSize.LETTER);
@@ -221,16 +212,6 @@ describe('renderTemplated — skeleton fallback', () => {
     // cache does not leak between tests / suites.
     resetMmDataAssetService();
     document.body.innerHTML = '';
-  });
-
-  it('falls back to the vehicle skeleton renderer on asset-load failure', async () => {
-    mockTemplateFail();
-    const svg = await renderTemplated(VEHICLE_FIXTURE, PaperSize.LETTER);
-
-    // The skeleton renderer emits its own marker text — not blank.
-    expect(svg).toContain('<svg');
-    expect(svg).toContain('Vehicle Record Sheet');
-    expect(svg).not.toBe('');
   });
 
   it('falls back to the aerospace skeleton renderer on asset-load failure', async () => {

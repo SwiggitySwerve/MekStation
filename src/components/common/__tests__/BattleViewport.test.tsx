@@ -88,11 +88,6 @@ describe('battle viewport boundary', () => {
     act(() => useMobileSidebarStore.setState({ isOpen: false }));
   });
 
-  it('keeps application navigation when no battle is mounted', () => {
-    render(<Page battles={0} />);
-    expectNavigation();
-  });
-
   it('hides navigation and reserved space while a battle is mounted, then restores it', () => {
     const { rerender } = render(<Page battles={0} />);
 

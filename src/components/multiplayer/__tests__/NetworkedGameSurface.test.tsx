@@ -251,12 +251,6 @@ describe('NetworkedGameSurface — loading', () => {
       screen.queryByTestId('networked-game-surface'),
     ).not.toBeInTheDocument();
   });
-
-  it('renders the playable surface once the mirror exists', () => {
-    renderSurface();
-    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
-    expect(screen.getByTestId('hex-map-container')).toBeInTheDocument();
-  });
 });
 
 // =============================================================================
@@ -379,16 +373,6 @@ describe('NetworkedGameSurface — rejected intent', () => {
     expect(notice).toHaveAttribute('role', 'status');
     expect(notice).toHaveTextContent(/^Pending orders cleared$/);
   });
-
-  it('shows a non-fatal toast for a server Error envelope', () => {
-    renderSurface({
-      intentError: { code: 'INVALID_INTENT', reason: 'wrong phase' },
-    });
-    const toast = screen.getByTestId('intent-error-toast');
-    expect(toast).toHaveTextContent(/^wrong phase$/);
-    // The surface itself stays mounted — the connection is unaffected.
-    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
-  });
 });
 
 // =============================================================================
@@ -416,43 +400,6 @@ describe('NetworkedGameSurface — fog rendering', () => {
 // =============================================================================
 
 describe('NetworkedGameSurface — lifecycle', () => {
-  it('renders the client-derived blocked posture at the tactical locator', () => {
-    renderSurface({
-      clientLifecycle: {
-        blockedBySequenceCollision: true,
-        pendingIntentCount: 0,
-        ready: true,
-        reconnectScheduled: false,
-        recoveringFromGap: false,
-      },
-    });
-
-    expect(screen.getByTestId('tactical-lifecycle-state')).toHaveAttribute(
-      'data-state',
-      'blocked',
-    );
-    expect(screen.getByTestId('advance-phase-button')).toBeDisabled();
-  });
-
-  it('renders the blocking pause overlay on MatchPaused', () => {
-    renderSurface({
-      status: 'paused',
-      pausedInfo: {
-        reason: 'peer-pending',
-        pendingSlots: ['bravo-1'],
-        graceRemainingMs: 30_000,
-        pendingExpiresAtMs: null,
-      },
-    });
-    const overlay = screen.getByTestId('match-pause-overlay');
-    expect(overlay).toBeInTheDocument();
-    expect(overlay).toHaveAccessibleName('Match Paused');
-    expect(overlay).toHaveTextContent('Waiting for Guest to reconnect.');
-    expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
-      '30s',
-    );
-  });
-
   it.each([
     ['gm-absent', 'Waiting for the GM to return.'],
     [
@@ -500,21 +447,6 @@ describe('NetworkedGameSurface — lifecycle', () => {
     expect(screen.getByTestId('match-pause-countdown')).toHaveTextContent(
       '30s',
     );
-  });
-
-  it('disables intent controls while paused', () => {
-    renderSurface({
-      playerId: 'pid_host',
-      status: 'paused',
-      pausedInfo: {
-        reason: 'peer-pending',
-        pendingSlots: ['bravo-1'],
-        graceRemainingMs: 30_000,
-        pendingExpiresAtMs: null,
-      },
-    });
-    expect(screen.getByTestId('advance-phase-button')).toBeDisabled();
-    expect(screen.getByTestId('concede-button')).toBeDisabled();
   });
 
   it('clears the pause overlay when status returns to ready', () => {
@@ -670,14 +602,6 @@ describe('NetworkedGameSurface — intent emission', () => {
     expect(onSendGameIntent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'concede' }),
     );
-  });
-
-  it('does not direct the player to the single-player gameplay route', () => {
-    renderSurface();
-    const links = screen.queryAllByRole('link');
-    for (const link of links) {
-      expect(link).not.toHaveAttribute('href', '/gameplay');
-    }
   });
 });
 

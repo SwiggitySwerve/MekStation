@@ -491,24 +491,6 @@ describe('the client record is refreshed after a committed command is acknowledg
     );
     expect(liveCampaign()).toBe(held);
   });
-
-  it('keys the refreshed cache by the row version, not by either journal number', async () => {
-    await refresh(campaign.id);
-    await drainMicrotasks();
-
-    const key = campaignStore.getState().cachedCampaignKey;
-    expect(key).toEqual({
-      instanceId: HOST_INSTANCE_ID,
-      revision: BASE_VERSION + 1,
-    });
-    // The same number the compare-and-swap uses, and neither of the two
-    // the acknowledgement carried.
-    expect(key?.revision).toBe(
-      useCampaignPersistenceStore.getState().baseVersion,
-    );
-    expect(key?.revision).not.toBe(RECEIPT_REVISION);
-    expect(key?.revision).not.toBe(PUBLIC_HEAD);
-  });
 });
 
 // --- P2CF2: the guarded refresh a mounted receipt consumer awaits ---

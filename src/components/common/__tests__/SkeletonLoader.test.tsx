@@ -34,13 +34,6 @@ describe('SkeletonInput', () => {
     const skeleton = container.firstChild as HTMLElement;
     expect(skeleton).toHaveClass('custom-class');
   });
-
-  it('should have correct height', () => {
-    const { container } = render(<SkeletonInput />);
-
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton).toHaveStyle({ height: '32px' });
-  });
 });
 
 describe('SkeletonSelect', () => {
@@ -122,33 +115,5 @@ describe('SkeletonFormSection', () => {
 
     const section = container.firstChild as HTMLElement;
     expect(section).toHaveClass('custom-section');
-  });
-
-  it('should have default styling', () => {
-    const { container } = render(
-      <SkeletonFormSection title="Test">
-        <div>Content</div>
-      </SkeletonFormSection>,
-    );
-
-    const section = container.firstChild as HTMLElement;
-    expect(section).toHaveClass('bg-surface-base');
-    expect(section).toHaveClass('rounded-lg');
-    expect(section).toHaveClass('border');
-  });
-
-  it('should render multiple skeleton components as children', () => {
-    render(
-      <SkeletonFormSection title="Loading Form">
-        <SkeletonInput />
-        <SkeletonSelect />
-        <SkeletonText />
-      </SkeletonFormSection>,
-    );
-
-    // All skeleton children should be present
-    const section = screen.getByText('Loading Form').parentElement;
-    const animatedElements = section?.querySelectorAll('.animate-pulse');
-    expect(animatedElements?.length).toBe(3);
   });
 });

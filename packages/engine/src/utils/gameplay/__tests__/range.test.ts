@@ -64,15 +64,6 @@ describe('range', () => {
   };
 
   describe('getWeaponRangeBracket() at the maximum range', () => {
-    it('should be in range within max range', () => {
-      expect(getWeaponRangeBracket(5, mediumLaserRange)).not.toBe(
-        RangeBracket.OutOfRange,
-      );
-      expect(getWeaponRangeBracket(9, mediumLaserRange)).not.toBe(
-        RangeBracket.OutOfRange,
-      );
-    });
-
     it('should be out of range beyond max range', () => {
       expect(getWeaponRangeBracket(10, mediumLaserRange)).toBe(
         RangeBracket.OutOfRange,

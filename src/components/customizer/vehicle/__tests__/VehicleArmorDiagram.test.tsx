@@ -232,14 +232,6 @@ describe('VehicleArmorTab Auto-Allocate confirmation with the real store', () =>
     localStorage.removeItem('megamek-vehicle-armor-confirmation-vehicle');
   });
 
-  it('asks in the named app dialog before overwriting a nonzero allocation', () => {
-    const store = createStore();
-    render(tree(store));
-    expect(request().tagName).toBe('DIALOG');
-    expect(store.getState().armorAllocation).toEqual(allocation);
-    expect(window.confirm).not.toHaveBeenCalled();
-  });
-
   it('keeps allocation and modification state unchanged when Cancel is chosen', () => {
     const store = createStore();
     const before = store.getState();

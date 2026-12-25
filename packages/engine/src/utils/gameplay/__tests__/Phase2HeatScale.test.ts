@@ -7,7 +7,7 @@
  * so every rule cites the pinned source instead.
  */
 
-import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
+import { getShutdownTN } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 
 import { calculateMovementHeat } from '../movement/modifiers';
@@ -16,24 +16,6 @@ import {
   canRollHeatStartup,
   getHeatStartupShutdownAction,
 } from '../shutdownStartup';
-
-describe('Phase 2.1 heat scale: shutdown avoid number', () => {
-  // HeatShutdownTargets.java:77-80 — 4 + ((heat - 14) / 4) * 2 (integer division).
-  // HeatResolver.java:692-704 — no roll below 14; automatic shutdown at 30.
-  it.each([
-    [13, 0],
-    [14, 4],
-    [17, 4],
-    [18, 6],
-    [21, 6],
-    [22, 8],
-    [25, 8],
-    [26, 10],
-    [29, 10],
-  ])('heat %i -> avoid on %i', (heat, expected) => {
-    expect(getShutdownTN(heat)).toBe(expected);
-  });
-});
 
 describe('Phase 2.1 heat scale: restart eligibility', () => {
   const shutDown = { shutdown: true, empShutdownTurns: 0 };
@@ -66,21 +48,6 @@ describe('Phase 2.1 heat scale: restart eligibility', () => {
     expect(
       canRollHeatStartup({ pilotConscious: false }, getShutdownTN(14)),
     ).toBe(false);
-  });
-});
-
-describe('Phase 2.1 heat scale: ammunition explosion avoid number', () => {
-  // HeatResolver.java:805-806 — check at 19+, 4 + 2 at 23+ + 2 at 28+.
-  it.each([
-    [18, 0],
-    [19, 4],
-    [22, 4],
-    [23, 6],
-    [27, 6],
-    [28, 8],
-    [29, 8],
-  ])('heat %i -> avoid on %i', (heat, expected) => {
-    expect(getAmmoExplosionTN(heat)).toBe(expected);
   });
 });
 

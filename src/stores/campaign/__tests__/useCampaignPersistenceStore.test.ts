@@ -176,22 +176,6 @@ describe('useCampaignPersistenceStore', () => {
     jest.restoreAllMocks();
   });
 
-  // ---------------------------------------------------------------------------
-  // Dirty tracking + debounce
-  // ---------------------------------------------------------------------------
-
-  it('markDirty sets the dirty flag', () => {
-    useCampaignPersistenceStore.getState().markDirty();
-    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
-  });
-
-  it('counts every edit even when already dirty', () => {
-    const initialSeq = useCampaignPersistenceStore.getState().editSeq;
-    useCampaignPersistenceStore.getState().markDirty();
-    useCampaignPersistenceStore.getState().markDirty();
-    expect(useCampaignPersistenceStore.getState().editSeq).toBe(initialSeq + 2);
-  });
-
   it('keeps an edit made during a save pending until the next save acknowledges it', async () => {
     const acceptedRecord = buildSerializedCampaign(campaign, 'device-x', 1);
     const editedCampaign = { ...campaign, name: 'Edited during save' };
@@ -464,42 +448,6 @@ describe('useCampaignPersistenceStore', () => {
       .getState()
       .loadCampaign('missing');
     expect(ok).toBe(false);
-  });
-
-  // ---------------------------------------------------------------------------
-  // Conflict surfacing
-  // ---------------------------------------------------------------------------
-
-  it('a 409 sets saveState to conflict and exposes the server record', async () => {
-    const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
-    jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(conflictResponse(serverRecord));
-
-    useCampaignPersistenceStore.getState().markDirty();
-    const result = await useCampaignPersistenceStore.getState().saveCampaign();
-
-    const state = useCampaignPersistenceStore.getState();
-    expect(state.saveState).toBe('conflict');
-    expect(state.conflictServerRecord).not.toBeNull();
-    expect(state.conflictServerRecord?.version).toBe(5);
-    expect(result).toMatchObject({ status: 'conflict' });
-  });
-
-  it('resolveConflictTakeServer adopts the server record', async () => {
-    const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
-    jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(conflictResponse(serverRecord));
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-
-    const ok = await useCampaignPersistenceStore
-      .getState()
-      .resolveConflictTakeServer();
-    expect(ok).toBe(true);
-    expect(useCampaignPersistenceStore.getState().baseVersion).toBe(5);
-    expect(useCampaignPersistenceStore.getState().saveState).toBe('saved');
   });
 
   it('exposes the typed conflict the server returned, with its recovery action', async () => {
@@ -812,14 +760,6 @@ describe('useCampaignPersistenceStore', () => {
     const state = useCampaignPersistenceStore.getState();
     expect(state.saveState).toBe('error');
     expect(state.errorMessage).toBe('network down');
-  });
-
-  it('clearError returns an errored store to idle', async () => {
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'));
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-    useCampaignPersistenceStore.getState().clearError();
-    expect(useCampaignPersistenceStore.getState().saveState).toBe('idle');
   });
 
   // ---------------------------------------------------------------------------

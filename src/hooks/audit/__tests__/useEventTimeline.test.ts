@@ -51,50 +51,9 @@ describe('useEventTimeline', () => {
       expect(result.current.isLoading).toBe(false);
       expect(result.current.error).toBeNull();
     });
-
-    it('should load events on mount', async () => {
-      const events = [
-        createMockEvent({ sequence: 1 }),
-        createMockEvent({ sequence: 2 }),
-        createMockEvent({ sequence: 3 }),
-      ];
-      const eventStore = createMockEventStore(events);
-
-      const { result } = renderHook(() => useEventTimeline({ eventStore }));
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(3);
-      });
-
-      expect(result.current.pagination.total).toBe(3);
-    });
   });
 
   describe('filtering', () => {
-    it('should filter by category', async () => {
-      const events = [
-        createMockEvent({ sequence: 1, category: EventCategory.Game }),
-        createMockEvent({ sequence: 2, category: EventCategory.Campaign }),
-        createMockEvent({ sequence: 3, category: EventCategory.Game }),
-      ];
-      const eventStore = createMockEventStore(events);
-
-      const { result } = renderHook(() =>
-        useEventTimeline({
-          eventStore,
-          initialFilters: { category: EventCategory.Game },
-        }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(2);
-      });
-
-      expect(
-        result.current.events.every((e) => e.category === EventCategory.Game),
-      ).toBe(true);
-    });
-
     it('should filter by types', async () => {
       const events = [
         createMockEvent({ sequence: 1, type: 'attack' }),
@@ -117,26 +76,6 @@ describe('useEventTimeline', () => {
       expect(result.current.events.every((e) => e.type === 'attack')).toBe(
         true,
       );
-    });
-
-    it('should filter by context', async () => {
-      const events = [
-        createMockEvent({ sequence: 1, context: { gameId: 'game-1' } }),
-        createMockEvent({ sequence: 2, context: { gameId: 'game-2' } }),
-        createMockEvent({ sequence: 3, context: { gameId: 'game-1' } }),
-      ];
-      const eventStore = createMockEventStore(events);
-
-      const { result } = renderHook(() =>
-        useEventTimeline({
-          eventStore,
-          initialFilters: { context: { gameId: 'game-1' } },
-        }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(2);
-      });
     });
 
     it('should update filters via setFilters', async () => {

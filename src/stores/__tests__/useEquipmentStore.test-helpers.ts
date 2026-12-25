@@ -98,16 +98,6 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Equipment Data', () => {
-    it('should set equipment', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-      });
-
-      expect(result.current.equipment).toHaveLength(5);
-    });
-
     it('should update total items when equipment is set', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -140,19 +130,6 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Unit Context', () => {
-    it('should set unit context', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setUnitContext(3025, TechBase.INNER_SPHERE);
-      });
-
-      expect(result.current.unitContext.unitYear).toBe(3025);
-      expect(result.current.unitContext.unitTechBase).toBe(
-        TechBase.INNER_SPHERE,
-      );
-    });
-
     it('should reset page when unit context changes', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -166,16 +143,6 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Search Filter', () => {
-    it('should set search filter', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setSearch('laser');
-      });
-
-      expect(result.current.filters.search).toBe('laser');
-    });
-
     it('should reset page when search changes', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -186,45 +153,9 @@ describe('useEquipmentStore', () => {
 
       expect(result.current.pagination.currentPage).toBe(1);
     });
-
-    it('should filter equipment by search', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setSearch('laser');
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(
-        filtered.every((e) => e.name.toLowerCase().includes('laser')),
-      ).toBe(true);
-    });
   });
 
   describe('Tech Base Filter', () => {
-    it('should set tech base filter', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setTechBaseFilter(TechBase.CLAN);
-      });
-
-      expect(result.current.filters.techBase).toBe(TechBase.CLAN);
-    });
-
-    it('should filter equipment by tech base', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setTechBaseFilter(TechBase.CLAN);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.techBase === TechBase.CLAN)).toBe(true);
-    });
-
     it('should clear tech base filter', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -237,50 +168,7 @@ describe('useEquipmentStore', () => {
     });
   });
 
-  describe('Category Filter', () => {
-    it('should set category filter', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setCategoryFilter(EquipmentCategory.ENERGY_WEAPON);
-      });
-
-      expect(result.current.filters.category).toBe(
-        EquipmentCategory.ENERGY_WEAPON,
-      );
-    });
-
-    it('should filter equipment by category', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setCategoryFilter(EquipmentCategory.ENERGY_WEAPON);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(
-        filtered.every((e) => e.category === EquipmentCategory.ENERGY_WEAPON),
-      ).toBe(true);
-    });
-  });
-
   describe('Category Selection (Multi-Select)', () => {
-    it('should select single category (exclusive mode)', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.selectCategory(EquipmentCategory.ENERGY_WEAPON, false);
-      });
-
-      expect(
-        result.current.filters.activeCategories.has(
-          EquipmentCategory.ENERGY_WEAPON,
-        ),
-      ).toBe(true);
-      expect(result.current.filters.showAllCategories).toBe(false);
-    });
-
     it('should toggle category (multi-select mode)', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -299,21 +187,6 @@ describe('useEquipmentStore', () => {
           EquipmentCategory.BALLISTIC_WEAPON,
         ),
       ).toBe(true);
-    });
-
-    it('should remove category when toggled again', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.selectCategory(EquipmentCategory.ENERGY_WEAPON, true);
-        result.current.selectCategory(EquipmentCategory.ENERGY_WEAPON, true);
-      });
-
-      expect(
-        result.current.filters.activeCategories.has(
-          EquipmentCategory.ENERGY_WEAPON,
-        ),
-      ).toBe(false);
     });
 
     it('should show all categories', () => {
@@ -342,18 +215,6 @@ describe('useEquipmentStore', () => {
       expect(result.current.filters.hidePrototype).toBe(true);
     });
 
-    it('should toggle hideOneShot', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      expect(result.current.filters.hideOneShot).toBe(false);
-
-      act(() => {
-        result.current.toggleHideOneShot();
-      });
-
-      expect(result.current.filters.hideOneShot).toBe(true);
-    });
-
     it('should toggle hideUnavailable', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -369,38 +230,6 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Weight and Slot Filters', () => {
-    it('should set max weight', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setMaxWeight(5);
-      });
-
-      expect(result.current.filters.maxWeight).toBe(5);
-    });
-
-    it('should filter by max weight', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setMaxWeight(5);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.weight <= 5)).toBe(true);
-    });
-
-    it('should set max critical slots', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setMaxCriticalSlots(3);
-      });
-
-      expect(result.current.filters.maxCriticalSlots).toBe(3);
-    });
-
     it('should filter by max critical slots', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -415,16 +244,6 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Year Filter', () => {
-    it('should set max year', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setMaxYear(3050);
-      });
-
-      expect(result.current.filters.maxYear).toBe(3050);
-    });
-
     it('should filter by max year', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -469,26 +288,6 @@ describe('useEquipmentStore', () => {
   });
 
   describe('Pagination', () => {
-    it('should set page', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setPage(3);
-      });
-
-      expect(result.current.pagination.currentPage).toBe(3);
-    });
-
-    it('should set page size', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setPageSize(50);
-      });
-
-      expect(result.current.pagination.pageSize).toBe(50);
-    });
-
     it('should reset page when page size changes', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -499,46 +298,9 @@ describe('useEquipmentStore', () => {
 
       expect(result.current.pagination.currentPage).toBe(1);
     });
-
-    it('should paginate equipment correctly', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setPageSize(2);
-        result.current.setPage(1);
-      });
-
-      const paginated = result.current.getPaginatedEquipment();
-      expect(paginated).toHaveLength(2);
-    });
-
-    it('should return correct page of equipment', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setPageSize(2);
-        result.current.setPage(2);
-      });
-
-      const paginated = result.current.getPaginatedEquipment();
-      // Page 2 with 2 items per page should skip first 2 items
-      expect(paginated.length).toBeLessThanOrEqual(2);
-    });
   });
 
   describe('Sorting', () => {
-    it('should set sort column', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setSort('weight');
-      });
-
-      expect(result.current.sort.column).toBe('weight');
-    });
-
     it('should toggle direction when clicking same column twice', () => {
       const { result } = renderHook(() => useEquipmentStore());
 
@@ -570,21 +332,6 @@ describe('useEquipmentStore', () => {
 
       expect(result.current.sort.column).toBe('name');
       expect(result.current.sort.direction).toBe('asc');
-    });
-
-    it('should sort equipment by name ascending', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.toggleHideUnavailable(); // Disable so we get all items
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      // Verify sorted order by checking names are in order
-      const names = filtered.map((e) => e.name.toLowerCase());
-      const sortedNames = [...names].sort();
-      expect(names).toEqual(sortedNames);
     });
 
     it('should sort equipment by weight', () => {

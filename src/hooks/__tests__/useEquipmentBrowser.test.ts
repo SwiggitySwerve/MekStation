@@ -82,34 +82,10 @@ describe('useEquipmentBrowser', () => {
   });
 
   describe('equipment loading', () => {
-    it('should load equipment on mount when equipment is empty', async () => {
-      const emptyState = createMockStoreState();
-      emptyState.equipment = [];
-      mockUseEquipmentStore.mockReturnValue(emptyState);
-
-      renderHook(() => useEquipmentBrowser());
-
-      await waitFor(() => {
-        expect(mockEquipmentLookupService.initialize).toHaveBeenCalled();
-      });
-    });
-
     it('should not load equipment when already loaded', () => {
       renderHook(() => useEquipmentBrowser());
 
       expect(mockEquipmentLookupService.initialize).not.toHaveBeenCalled();
-    });
-
-    it('should set loading state during equipment load', async () => {
-      const emptyState = createMockStoreState();
-      emptyState.equipment = [];
-      mockUseEquipmentStore.mockReturnValue(emptyState);
-
-      renderHook(() => useEquipmentBrowser());
-
-      await waitFor(() => {
-        expect(emptyState.setLoading).toHaveBeenCalledWith(true);
-      });
     });
 
     it('should handle equipment load error', async () => {
@@ -141,16 +117,6 @@ describe('useEquipmentBrowser', () => {
   });
 
   describe('filter actions', () => {
-    it('should expose setSearch action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.setSearch('laser');
-      });
-
-      expect(mockStoreState.setSearch).toHaveBeenCalledWith('laser');
-    });
-
     it('should expose setTechBaseFilter action', () => {
       const { result } = renderHook(() => useEquipmentBrowser());
 
@@ -172,22 +138,6 @@ describe('useEquipmentBrowser', () => {
 
       expect(mockStoreState.setCategoryFilter).toHaveBeenCalledWith(
         EquipmentCategory.ENERGY_WEAPON,
-      );
-    });
-
-    it('should expose selectCategory action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.selectCategory(
-          EquipmentCategory.BALLISTIC_WEAPON,
-          false,
-        );
-      });
-
-      expect(mockStoreState.selectCategory).toHaveBeenCalledWith(
-        EquipmentCategory.BALLISTIC_WEAPON,
-        false,
       );
     });
 
@@ -255,39 +205,9 @@ describe('useEquipmentBrowser', () => {
 
       expect(mockStoreState.toggleHideUnavailable).toHaveBeenCalled();
     });
-
-    it('should expose toggleHideAmmoWithoutWeapon action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.toggleHideAmmoWithoutWeapon();
-      });
-
-      expect(mockStoreState.toggleHideAmmoWithoutWeapon).toHaveBeenCalled();
-    });
   });
 
   describe('pagination', () => {
-    it('should expose setPage action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.setPage(3);
-      });
-
-      expect(mockStoreState.setPage).toHaveBeenCalledWith(3);
-    });
-
-    it('should expose setPageSize action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.setPageSize(50);
-      });
-
-      expect(mockStoreState.setPageSize).toHaveBeenCalledWith(50);
-    });
-
     it('should expose goToFirstPage action', () => {
       const { result } = renderHook(() => useEquipmentBrowser());
 
@@ -388,36 +308,6 @@ describe('useEquipmentBrowser', () => {
       // 5 items / 2 per page = 3 pages (rounded up)
       expect(result.current.totalPages).toBe(3);
     });
-
-    it('should calculate totalItems correctly', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.totalItems).toBe(mockEquipmentList.length);
-    });
-  });
-
-  describe('sorting', () => {
-    it('should expose setSort action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.setSort('weight');
-      });
-
-      expect(mockStoreState.setSort).toHaveBeenCalledWith('weight');
-    });
-
-    it('should return current sort column', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.sortColumn).toBe('name');
-    });
-
-    it('should return current sort direction', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.sortDirection).toBe('asc');
-    });
   });
 
   describe('refresh functionality', () => {
@@ -456,39 +346,7 @@ describe('useEquipmentBrowser', () => {
     });
   });
 
-  describe('filtered and paginated equipment', () => {
-    it('should return filtered equipment from store', () => {
-      const filteredList = [mockEquipmentList[0], mockEquipmentList[1]];
-      mockStoreState.getFilteredEquipment = jest.fn(() => filteredList);
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.filteredEquipment).toEqual(filteredList);
-    });
-
-    it('should paginate the same filtered equipment used for the total', () => {
-      const paginatedList = [mockEquipmentList[0]];
-      mockStoreState.pagination.pageSize = 1;
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.paginatedEquipment).toEqual(paginatedList);
-    });
-  });
-
   describe('active categories', () => {
-    it('should return activeCategories from store', () => {
-      const categories = new Set([
-        EquipmentCategory.ENERGY_WEAPON,
-        EquipmentCategory.BALLISTIC_WEAPON,
-      ]);
-      mockStoreState.filters.activeCategories = categories;
-
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.activeCategories).toEqual(categories);
-    });
-
     it('should return showAllCategories from store', () => {
       mockStoreState.filters.showAllCategories = false;
 

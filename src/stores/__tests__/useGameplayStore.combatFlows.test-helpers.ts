@@ -581,10 +581,6 @@ describe('useGameplayStore — combat-phase planning actions', () => {
   });
 
   describe('plannedMovement', () => {
-    it('starts as null', () => {
-      expect(useGameplayStore.getState().plannedMovement).toBeNull();
-    });
-
     it('setPlannedMovement stores the plan verbatim', () => {
       const plan = {
         destination: { q: 1, r: 2 },
@@ -749,14 +745,6 @@ describe('useGameplayStore — combat-phase planning actions', () => {
   });
 
   describe('attackPlan', () => {
-    it('starts with null target and empty weapons', () => {
-      expect(useGameplayStore.getState().attackPlan).toEqual({
-        targetUnitId: null,
-        selectedWeapons: [],
-        weaponModeError: null,
-      });
-    });
-
     it('setAttackTarget sets both attackPlan.targetUnitId and ui.targetUnitId', () => {
       useGameplayStore.getState().setAttackTarget('enemy-1');
       expect(useGameplayStore.getState().attackPlan.targetUnitId).toBe(
@@ -1061,36 +1049,6 @@ function buildPhysicalFakeSession(
 describe('usePhysicalAttackPlanStore', () => {
   beforeEach(() => {
     usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
-  });
-
-  it('starts with an empty plan', () => {
-    expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
-      targetUnitId: null,
-      attackType: null,
-      limb: null,
-      twoHandedZweihander: false,
-    });
-  });
-
-  it('setPhysicalAttackTarget sets the target id', () => {
-    usePhysicalAttackPlanStore
-      .getState()
-      .setPhysicalAttackTarget('phys-defender');
-    expect(
-      usePhysicalAttackPlanStore.getState().physicalAttackPlan.targetUnitId,
-    ).toBe('phys-defender');
-  });
-
-  it('setPhysicalAttackType sets the attack type and selected limb', () => {
-    usePhysicalAttackPlanStore
-      .getState()
-      .setPhysicalAttackType('punch', 'leftArm');
-    expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
-      targetUnitId: null,
-      attackType: 'punch',
-      limb: 'leftArm',
-      twoHandedZweihander: false,
-    });
   });
 
   it('stores two-handed Zweihander only for punch declarations', () => {

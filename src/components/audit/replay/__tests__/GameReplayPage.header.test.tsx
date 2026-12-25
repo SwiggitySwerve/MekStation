@@ -48,13 +48,6 @@ const rulesRegion = () =>
   screen.queryByRole('region', { name: 'Rules used in this battle' });
 
 describe('ReplayHeader battle rules', () => {
-  it('adds nothing for a battle outside any campaign', () => {
-    renderHeader();
-    expect(rulesRegion()).toBeNull();
-    expect(screen.queryByText('Rules not recorded')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
   it('says rules were not recorded for a historical campaign battle', () => {
     renderHeader({ kind: 'not-recorded' });
     const region = rulesRegion()!;

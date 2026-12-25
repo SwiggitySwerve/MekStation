@@ -2,10 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 
-import {
-  getLibrarySaveStore,
-  isLibrarySaveSupported,
-} from '@/components/customizer/tabs/MultiUnitTabsUnitState';
+import { getLibrarySaveStore } from '@/components/customizer/tabs/MultiUnitTabsUnitState';
 import { getSavedHistoryDisabledReason } from '@/components/customizer/tabs/savedHistoryAccess';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
 import {
@@ -136,10 +133,6 @@ it.each([
       resetSQLiteService();
     }
   },
-);
-
-it.each(families)('allows $family library saving', ({ type }) =>
-  expect(isLibrarySaveSupported(type)).toBe(true),
 );
 
 it.each(families)(

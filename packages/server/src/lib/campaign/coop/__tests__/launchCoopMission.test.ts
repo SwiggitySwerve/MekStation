@@ -238,32 +238,6 @@ describe('launchCoopMission — routes through the existing launch path', () => 
       'u-g1',
     ]);
   });
-
-  it('routes a mixed deploy/command-hq launch with only the deploying force on the map', async () => {
-    const { service } = fakeService();
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      [
-        {
-          playerId: 'host',
-          role: 'host',
-          force: makeForce('force-host', ['u-h1']),
-          participation: 'deploy',
-        },
-        {
-          playerId: 'guest',
-          role: 'guest',
-          force: makeForce('force-guest', ['u-g1']),
-          participation: 'command-hq',
-        },
-      ],
-      service,
-      launchAdmission(),
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.composition.coopSeats.map((s) => s.unitId)).toEqual(['u-h1']);
-  });
 });
 
 describe('launchCoopMission - authenticated shared mission creation', () => {

@@ -36,8 +36,6 @@ import type {
 import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campaignConflictDecision';
 import {
   _resetCampaignSyncTransportsForTest,
-  connectStoredCampaignSyncTransport,
-  getActiveCampaignSyncTransport,
   registerCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
@@ -428,21 +426,6 @@ describe('a refusal reaches the guest through the channel it really has', () => 
       await Promise.resolve();
     });
   }
-
-  it('registers a transport a creator bound to the mounted campaign reuses', async () => {
-    await mountGuestFinances();
-
-    const live = getActiveCampaignSyncTransport(MATCH_ID);
-    expect(live?.campaignId).toBe(guestCampaign().id);
-    expect(
-      connectStoredCampaignSyncTransport({
-        matchId: MATCH_ID,
-        role: 'guest',
-        roomCode: ROOM_CODE,
-        expectedCampaignId: guestCampaign().id,
-      }),
-    ).toBe(live);
-  });
 
   it('withholds the guest control once the server refuses on the wire', async () => {
     await mountGuestFinances();

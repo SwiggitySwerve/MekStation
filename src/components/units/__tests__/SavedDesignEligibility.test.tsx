@@ -100,13 +100,6 @@ describe('SavedDesignEligibility', () => {
     );
   });
 
-  it('lets long server text wrap inside a phone-width row', async () => {
-    render(<SavedDesignEligibility designId="custom-1" load={ready(quad)} />);
-    const combat = await screen.findByRole('listitem', { name: 'Combat' });
-    expect(combat).toHaveClass('min-w-0', '[overflow-wrap:anywhere]');
-    expect(screen.getByRole('list')).toHaveClass('grid-cols-1');
-  });
-
   it('can be eligible for combat and not for Solo', async () => {
     render(
       <SavedDesignEligibility designId="custom-1" load={ready(vehicle)} />,

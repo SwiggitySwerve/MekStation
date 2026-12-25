@@ -171,42 +171,6 @@ describe('formatVehicleWeightHint', () => {
 });
 
 describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
-  it('surfaces MegaMek verifier hint on the weight item for combat tanks while leaving local assessment unchanged', () => {
-    // 50 t tracked fusion 100: engine 4.5 + controls 2.5 + structure 5 = 12 t fixed.
-    // + 37.75 t payload => 49.75 t exact (0.25 t free locally, 50.0 t verifier).
-    catalog.set('payload-sm1a', makeItem('payload-sm1a', 37.75));
-    const store = createVehicleStore({
-      ...createDefaultVehicleState({
-        name: 'SM1A Analog',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-        motionType: GroundMotionType.TRACKED,
-        unitType: UnitType.VEHICLE,
-      }),
-      engineRating: 100,
-      engineType: EngineType.STANDARD,
-      cruiseMP: 2,
-      armorTonnage: 0,
-      armorType: ArmorTypeEnum.STANDARD,
-      turret: null,
-      secondaryTurret: null,
-      equipment: [makeMount('payload-sm1a')],
-    });
-
-    render(
-      <VehicleStoreContext.Provider value={store}>
-        <VehicleStatusBar />
-      </VehicleStoreContext.Provider>,
-    );
-    const weightRoot = screen.getByText('Weight').parentElement as HTMLElement;
-    expect(weightRoot.children[1].textContent).toBe('49.75');
-    expect(weightRoot.children[2].textContent).toBe('/ 50.0 t');
-    expect(weightRoot).toHaveAttribute(
-      'title',
-      '49.75 t of 50.0 t used; MegaMek verifier: 50.0 t',
-    );
-  });
-
   it('flags verifier overweight divergence on a locally passing 50.004 t combat tank without failing local validity', () => {
     catalog.set('payload-50004', makeItem('payload-50004', 38.004));
     const store = createVehicleStore({

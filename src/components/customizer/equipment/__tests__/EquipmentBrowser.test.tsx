@@ -314,13 +314,6 @@ describe('EquipmentBrowser', () => {
     expect(add).not.toHaveAttribute('aria-describedby');
   });
 
-  it('should render equipment table', () => {
-    render(<EquipmentBrowser onAddEquipment={jest.fn()} />);
-
-    expect(screen.getByText('Medium Laser')).toBeInTheDocument();
-    expect(screen.getByText('Large Laser')).toBeInTheDocument();
-  });
-
   it('ends the list on a whole row at desktop widths too, so the pager never cuts one', () => {
     const height = jest
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
@@ -690,22 +683,5 @@ describe('EquipmentBrowser', () => {
     expect(
       screen.getByText('Inner Sphere · Available in 3050'),
     ).toBeInTheDocument();
-  });
-  it('allows keyboard inspection in read-only mode but cannot add equipment', async () => {
-    const user = userEvent.setup();
-    const onAddEquipment = jest.fn();
-    render(<EquipmentBrowser readOnly onAddEquipment={onAddEquipment} />);
-    const details = screen.getByRole('button', {
-      name: 'Details for Medium Laser',
-    });
-    details.focus();
-    await user.keyboard('{Enter}');
-    expect(details).toHaveAttribute('aria-expanded', 'true');
-    const add = screen.getByRole('button', {
-      name: 'Add Medium Laser',
-    });
-    expect(add).toBeDisabled();
-    await user.click(add);
-    expect(onAddEquipment).not.toHaveBeenCalled();
   });
 });

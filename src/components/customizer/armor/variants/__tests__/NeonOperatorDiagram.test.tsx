@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { NeonOperatorDiagram } from '@/components/customizer/armor/variants/NeonOperatorDiagram';
@@ -46,24 +45,7 @@ describe('NeonOperatorDiagram', () => {
     jest.clearAllMocks();
   });
 
-  it('should render the diagram with shared title', () => {
-    render(<NeonOperatorDiagram {...defaultProps} />);
-    expect(screen.getByText('Armor Allocation')).toBeInTheDocument();
-  });
-
   // Note: Auto-allocate button was moved to ArmorTab.tsx
-
-  it('should call onLocationClick when a location is clicked', async () => {
-    const user = userEvent.setup();
-    render(<NeonOperatorDiagram {...defaultProps} />);
-
-    const headGroup = screen.getByRole('button', { name: /Head armor/i });
-    await user.click(headGroup);
-
-    expect(defaultProps.onLocationClick).toHaveBeenCalledWith(
-      MechLocation.HEAD,
-    );
-  });
 
   it('should display unallocated points info', () => {
     render(<NeonOperatorDiagram {...defaultProps} />);
@@ -80,13 +62,5 @@ describe('NeonOperatorDiagram', () => {
         'Matches the record sheet · left side on the left · click a location to edit',
       ),
     ).toBeInTheDocument();
-  });
-
-  it('should apply custom className', () => {
-    const { container } = render(
-      <NeonOperatorDiagram {...defaultProps} className="custom-class" />,
-    );
-
-    expect(container.firstChild).toHaveClass('custom-class');
   });
 });

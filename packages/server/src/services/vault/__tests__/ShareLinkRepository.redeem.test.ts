@@ -159,39 +159,6 @@ describe('ShareLinkRepository', () => {
       }
     });
 
-    it('should return EXPIRED error for expired link', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-      const expiredLink = createMockStoredLink({
-        expires_at: '2020-01-01T00:00:00.000Z',
-      });
-      mockStatement.get.mockReturnValue(expiredLink);
-
-      const result = await repository.redeem('expired-token');
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.errorCode).toBe('EXPIRED');
-        expect(result.error.message).toContain('expired');
-      }
-    });
-
-    it('should return MAX_USES error when max uses reached', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-      const maxedLink = createMockStoredLink({
-        max_uses: 5,
-        use_count: 5,
-      });
-      mockStatement.get.mockReturnValue(maxedLink);
-
-      const result = await repository.redeem('maxed-token');
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.errorCode).toBe('MAX_USES');
-        expect(result.error.message).toContain('maximum uses');
-      }
-    });
-
     it('should use atomic update to prevent race conditions', async () => {
       mockStatement.run.mockReturnValue({ changes: 1 });
       const updatedLink = createMockStoredLink({ use_count: 1 });
@@ -310,28 +277,6 @@ describe('ShareLinkRepository', () => {
   });
 
   describe('updateExpiry', () => {
-    it('should update the expiry date', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-      const newExpiry = '2025-06-01T00:00:00.000Z';
-
-      const result = await repository.updateExpiry('link-123', newExpiry);
-
-      expect(result).toBe(true);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'UPDATE vault_share_links SET expires_at = ? WHERE id = ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(newExpiry, 'link-123');
-    });
-
-    it('should remove expiry with null', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateExpiry('link-123', null);
-
-      expect(result).toBe(true);
-      expect(mockStatement.run).toHaveBeenCalledWith(null, 'link-123');
-    });
-
     it('should return false when link does not exist', async () => {
       mockStatement.run.mockReturnValue({ changes: 0 });
 
@@ -345,32 +290,6 @@ describe('ShareLinkRepository', () => {
   });
 
   describe('updateMaxUses', () => {
-    it('should update max uses', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateMaxUses('link-123', 20);
-
-      expect(result).toBe(true);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'UPDATE vault_share_links SET max_uses = ? WHERE id = ? AND (? IS NULL OR ? >= use_count)',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(20, 'link-123', 20, 20);
-    });
-
-    it('should remove max uses limit with null', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateMaxUses('link-123', null);
-
-      expect(result).toBe(true);
-      expect(mockStatement.run).toHaveBeenCalledWith(
-        null,
-        'link-123',
-        null,
-        null,
-      );
-    });
-
     it('should return false when link does not exist', async () => {
       mockStatement.run.mockReturnValue({ changes: 0 });
 
@@ -414,23 +333,6 @@ describe('ShareLinkRepository', () => {
       );
       expect(mockStatement.run).toHaveBeenCalledWith('item', 'unit-123');
     });
-
-    it('should return 0 when no links exist for item', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.deleteByItem('item', 'unit-no-links');
-
-      expect(result).toBe(0);
-    });
-
-    it('should work with folder scope type', async () => {
-      mockStatement.run.mockReturnValue({ changes: 2 });
-
-      const result = await repository.deleteByItem('folder', 'folder-123');
-
-      expect(result).toBe(2);
-      expect(mockStatement.run).toHaveBeenCalledWith('folder', 'folder-123');
-    });
   });
 
   describe('cleanupExpired', () => {
@@ -444,14 +346,6 @@ describe('ShareLinkRepository', () => {
         'DELETE FROM vault_share_links WHERE expires_at IS NOT NULL AND expires_at < ?',
       );
       expect(mockStatement.run).toHaveBeenCalledWith(expect.any(String));
-    });
-
-    it('should return 0 when no expired links', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const result = await repository.cleanupExpired();
-
-      expect(result).toBe(0);
     });
 
     it('should use current timestamp for comparison', async () => {

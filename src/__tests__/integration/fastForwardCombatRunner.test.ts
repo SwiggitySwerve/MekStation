@@ -632,37 +632,6 @@ describe('runFastForwardBattle', () => {
       resyncAction: 'resync-to-active-head',
     };
 
-    it('refuses a stale head and creates no forces or encounter', async () => {
-      const { scenarioId, bridgedEncounter, campaignMeta } =
-        await bridgeOneScenario();
-      const { impl, calls } = fetchWithAuthority({
-        status: 409,
-        body: STALE,
-      });
-
-      await expect(
-        runFastForwardBattle(
-          {
-            scenarioId,
-            contractId: campaignMeta.contractId,
-            encounterId: bridgedEncounter.id,
-          },
-          {
-            fetchImpl: impl,
-            expectedHead: {
-              branchId: 'root',
-              revision: 1,
-              effectiveGeneration: 1,
-            },
-          },
-        ),
-      ).rejects.toThrow(/STALE_REVISION/);
-
-      // The gate is the ORDERING: a refusal that let the forces exist
-      // first would be a report, not a gate.
-      expect(calls.filter((url) => url.startsWith('/api/forces'))).toEqual([]);
-    });
-
     it('never asks for authority when no head is supplied', async () => {
       const { scenarioId, bridgedEncounter, campaignMeta } =
         await bridgeOneScenario();

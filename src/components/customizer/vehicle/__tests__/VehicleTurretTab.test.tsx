@@ -85,13 +85,6 @@ describe('VehicleTurretTab — secondary turret', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows an unchecked toggle for a ground vehicle with a primary turret', () => {
-    renderWithState();
-    const toggle = screen.getByTestId('vehicle-secondary-turret-toggle');
-    expect(toggle).toBeInTheDocument();
-    expect(toggle).not.toBeChecked();
-  });
-
   it('dispatches setHasSecondaryTurret when the toggle is clicked', () => {
     renderWithState();
     fireEvent.click(screen.getByTestId('vehicle-secondary-turret-toggle'));

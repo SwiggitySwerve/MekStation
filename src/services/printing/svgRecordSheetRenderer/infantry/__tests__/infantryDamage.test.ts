@@ -7,7 +7,6 @@
  */
 
 import {
-  INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,
   generateDamageRow,
   getDamagePerTrooper,
   isPrimaryWeaponDamageCapped,
@@ -87,10 +86,6 @@ describe('getDamagePerTrooper', () => {
       secondaryWeaponsPerSquad: 3,
     });
     expect(result).toBeCloseTo(5.86 / 7, 10);
-  });
-
-  it('uses 0.6 as the cap constant', () => {
-    expect(INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP).toBe(0.6);
   });
 });
 

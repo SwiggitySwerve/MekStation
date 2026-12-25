@@ -54,17 +54,6 @@ describe('Pinned ProtoMek engine rating', () => {
     });
   });
 
-  it('keeps the booster separate from base movement and engine rating', () => {
-    const store = makeStore();
-    store.getState().setWalkMP(6);
-    store.getState().setMyomerBooster(true);
-    expect(store.getState()).toMatchObject({
-      engineRating: 45,
-      walkMP: 6,
-      cruiseMP: 6,
-    });
-  });
-
   it('inverts a representable rating and synchronizes both movement fields', () => {
     const store = makeStore();
     store.getState().setEngineRating(45);

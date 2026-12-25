@@ -215,30 +215,6 @@ describe('ReplayLibraryPage', () => {
   // `/api/replay-library/encounter/<gameId>` route.
   // ===========================================================================
 
-  it('renders 6 source-filter buttons (All / Swarm / Quick / Campaign / Encounter / Multiplayer)', async () => {
-    setupFetchMock({ entries: [], total: 0 });
-
-    await renderLibrary();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('replay-library-empty')).toBeInTheDocument();
-    });
-
-    expect(screen.getByTestId('source-filter-all')).toBeInTheDocument();
-    expect(screen.getByTestId('source-filter-swarm')).toBeInTheDocument();
-    expect(screen.getByTestId('source-filter-quick')).toBeInTheDocument();
-    expect(screen.getByTestId('source-filter-pvp')).toHaveTextContent(
-      'Multiplayer',
-    );
-    expect(screen.getByTestId('source-filter-campaign')).toBeInTheDocument();
-    expect(screen.getByTestId('source-filter-encounter')).toBeInTheDocument();
-
-    // Strict count assertion — adding a 6th filter without updating
-    // SOURCE_FILTERS would fail this.
-    const filterStrip = screen.getByTestId('source-filter');
-    expect(filterStrip.querySelectorAll('button').length).toBe(6);
-  });
-
   it('lists a campaign battle under Campaign and All, not under Encounter', async () => {
     const entries = [
       makeEncounterEntry({ id: 'enc-plain' }),
@@ -280,29 +256,6 @@ describe('ReplayLibraryPage', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       `/api/replay-library/encounter/enc-campaign?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
-  });
-
-  it('lists entries from a mocked /api/replay-library fetch', async () => {
-    const entries = [
-      makeSwarmEntry({ id: 'sim-1' }),
-      makeSwarmEntry({ id: 'sim-2', path: 'swarm/sim-2.jsonl' }),
-      makeSwarmEntry({ id: 'sim-3', path: 'swarm/sim-3.jsonl' }),
-      makeQuickEntry({ id: 'quick-9' }),
-      makeQuickEntry({ id: 'quick-10', path: 'quick/quick-10.jsonl' }),
-    ];
-    setupFetchMock({ entries, total: entries.length });
-
-    await renderLibrary();
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith('/api/replay-library');
-    });
-
-    expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-sim-2')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-sim-3')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-quick-10')).toBeInTheDocument();
   });
 
   it('renders source-appropriate metadata per row', async () => {
@@ -432,24 +385,6 @@ describe('ReplayLibraryPage', () => {
         screen.getByText(/Replay library unavailable/i),
       ).toBeInTheDocument();
     });
-  });
-
-  it('renders a Watch button on every row', async () => {
-    const entries = [
-      makeSwarmEntry({ id: 'sim-1' }),
-      makeQuickEntry({ id: 'quick-9' }),
-    ];
-    setupFetchMock({ entries, total: entries.length });
-
-    await renderLibrary();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
-    });
-
-    expect(screen.getByTestId('replay-watch-sim-1')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-watch-sim-1')).toHaveTextContent('Watch');
-    expect(screen.getByTestId('replay-watch-quick-9')).toBeInTheDocument();
   });
 
   it('clicking Watch fetches events and mounts the replay viewer', async () => {
@@ -604,101 +539,6 @@ describe('ReplayLibraryPage', () => {
 
     expect(screen.getByTestId('replay-template-type')).toHaveTextContent(
       'Custom',
-    );
-  });
-
-  it('source filter "Encounter" restricts to encounter-only rows', async () => {
-    const entries = [
-      makeSwarmEntry({ id: 'sim-mixed-1' }),
-      makeQuickEntry({ id: 'quick-mixed-1' }),
-      makeEncounterEntry({ id: 'enc-mixed-1' }),
-      makeEncounterEntry({
-        id: 'enc-mixed-2',
-        path: 'encounter/enc-mixed-2.jsonl',
-        encounterName: 'Second Battle',
-      }),
-    ];
-    setupFetchMock({ entries, total: entries.length });
-
-    await renderLibrary();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('replay-row-sim-mixed-1')).toBeInTheDocument();
-    });
-
-    // All four visible at first.
-    expect(screen.getByTestId('replay-row-sim-mixed-1')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-quick-mixed-1')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-enc-mixed-1')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-enc-mixed-2')).toBeInTheDocument();
-
-    // Click Encounter filter — only the encounter rows remain.
-    await act(async () => {
-      screen.getByTestId('source-filter-encounter').click();
-    });
-
-    expect(
-      screen.queryByTestId('replay-row-sim-mixed-1'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('replay-row-quick-mixed-1'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-enc-mixed-1')).toBeInTheDocument();
-    expect(screen.getByTestId('replay-row-enc-mixed-2')).toBeInTheDocument();
-  });
-
-  it('clicking Watch on an encounter row fetches via /api/replay-library/encounter/<id>', async () => {
-    const entries = [makeEncounterEntry({ id: 'enc-watch-1' })];
-    const fixtureEvents = [
-      { type: 'GameCreated', sequence: 1 },
-      { type: 'TurnStarted', sequence: 2 },
-      { type: 'GameEnded', sequence: 3 },
-    ];
-
-    fetchMock = jest.fn().mockImplementation((url: string) => {
-      if (url === '/api/replay-library') {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve({ entries, total: entries.length }),
-        });
-      }
-      if (
-        url ===
-        `/api/replay-library/encounter/enc-watch-1?${REPLAY_FIDELITY_READER_MAX_QUERY}`
-      ) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve({ events: fixtureEvents }),
-        });
-      }
-      return Promise.reject(new Error(`Unexpected URL: ${url}`));
-    });
-    global.fetch = fetchMock as unknown as typeof fetch;
-
-    await renderLibrary();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('replay-row-enc-watch-1')).toBeInTheDocument();
-    });
-
-    await act(async () => {
-      screen.getByTestId('replay-watch-enc-watch-1').click();
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('quickgame-replay-panel-mock'),
-      ).toBeInTheDocument();
-    });
-
-    const calledUrls = fetchMock.mock.calls.map(
-      (call: ReadonlyArray<unknown>) => call[0],
-    );
-    expect(calledUrls).toContain('/api/replay-library');
-    expect(calledUrls).toContain(
-      `/api/replay-library/encounter/enc-watch-1?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
   });
 

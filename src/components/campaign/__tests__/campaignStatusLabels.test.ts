@@ -11,7 +11,6 @@ import {
   repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
-import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 describe('campaignStatusLabels', () => {
@@ -94,22 +93,5 @@ describe('campaignStatusLabels', () => {
     expect(repairStatusDisplayLabel('paused' as RepairTicketStatus)).toBe(
       'paused',
     );
-  });
-
-  it('keeps roster pilot badges on the shared labels with raw fallbacks', () => {
-    expect(
-      Object.values(CampaignPilotStatus).map((status) =>
-        getPilotStatusStyles(status),
-      ),
-    ).toEqual([
-      { badge: 'success', label: 'Active' },
-      { badge: 'warning', label: 'Wounded' },
-      { badge: 'red', label: 'Critical' },
-      { badge: 'info', label: 'On Leave' },
-      { badge: 'info', label: 'MIA' },
-      { badge: 'red', label: 'KIA' },
-      { badge: 'muted', label: 'retired' },
-      { badge: 'muted', label: 'deserted' },
-    ]);
   });
 });

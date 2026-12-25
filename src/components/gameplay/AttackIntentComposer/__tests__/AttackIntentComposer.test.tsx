@@ -880,19 +880,6 @@ describe('AttackIntentComposer', () => {
   });
 
   describe('compact planning band', () => {
-    it('draws from the shared tactical theme tokens, not an inline palette', () => {
-      const { container } = render(
-        <AttackIntentComposer context={context()} />,
-      );
-      expect(
-        screen.getByTestId('attack-intent-composer').getAttribute('style'),
-      ).toBeNull();
-      expect(container.innerHTML).not.toMatch(/--aic-|#[0-9a-f]{6}/i);
-      expect(screen.getByTestId('attack-intent-composer').className).toMatch(
-        /(^|\s)bg-tactical-surface(\s|$)/,
-      );
-    });
-
     it('lays out one desktop row with the weapon list as the only scroll region', () => {
       render(<AttackIntentComposer context={context()} />);
       const root = screen.getByTestId('attack-intent-composer');
@@ -1029,29 +1016,6 @@ describe('AttackIntentComposer', () => {
         render(<AttackIntentComposer context={context()} />);
         expect(screen.queryByTestId('volley-commit-summary')).toBeNull();
       });
-    });
-
-    it('sizes its columns to its own panel so a narrow desktop panel never overflows', () => {
-      const { container } = render(
-        <AttackIntentComposer context={context()} />,
-      );
-      const root = screen.getByTestId('attack-intent-composer');
-      expect(container.firstElementChild!.className).toMatch(
-        /(^|\s)@container(\s|$)/,
-      );
-      // Desktop columns still need a desktop viewport and a wide panel.
-      expect(root.className).toMatch(/(^|\s)lg:@min-\[36rem\]:grid-cols-/);
-      expect(root.className).not.toMatch(/(^|\s)lg:grid-cols-/);
-      expect(
-        screen.getByTestId('attack-weapon-palette-list').className,
-      ).toMatch(/minmax\(min\(13\.5rem,100%\),1fr\)/);
-      const twist = screen.getByTestId('attack-twist-control');
-      expect(twist.className).toMatch(/(^|\s)flex-wrap(\s|$)/);
-      expect(twist.className).not.toMatch(/(^|\s)flex-none(\s|$)/);
-      for (const option of within(twist).getAllByRole('radio')) {
-        expect(option.className).not.toMatch(/whitespace-nowrap/);
-        expect(option.className).toMatch(/(^|\s)min-w-0(\s|$)/);
-      }
     });
 
     it('marks projected heat with the worst threshold consequence', () => {

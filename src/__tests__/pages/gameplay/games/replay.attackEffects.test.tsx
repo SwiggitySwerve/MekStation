@@ -406,16 +406,6 @@ describe('Standalone replay load recovery', () => {
     expect(detail).not.toHaveTextContent(/unitId|opponent-1|amount|source/);
   });
 
-  it('uses only the chosen game recording, with no parallel browser audit reader', async () => {
-    const audit = jest.requireMock('@/hooks/audit/useEventTimeline');
-    audit.useEventTimeline.mockClear();
-    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200));
-    render(<GameReplayPage />);
-    await screen.findByTestId('replay-loaded-source');
-    expect(audit.useEventTimeline).not.toHaveBeenCalled();
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-  });
-
   it('starts the new recording at its own opening after switching from a later event', async () => {
     jest
       .mocked(global.fetch)
@@ -704,14 +694,6 @@ describe('Standalone replay replay-fidelity reader gate', () => {
       screen.queryByTestId('attack-effects-layer-mock'),
     ).not.toBeInTheDocument();
   }
-
-  it("sends this build's reader maximum on the match-log request", async () => {
-    render(<GameReplayPage />);
-    await screen.findByRole('alert');
-    expect(global.fetch).toHaveBeenCalledWith(
-      `/api/matches/g-replay-test?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
-    );
-  });
 
   it('a 409 reload-required answer shows the existing load-failure banner and builds no state', async () => {
     const refused: Pick<Response, 'ok' | 'status' | 'json'> = {

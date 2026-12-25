@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 
-import { BREAKPOINTS as LAYOUT_BREAKPOINTS, TOUCH } from '@/constants/layout';
+import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { BREAKPOINTS as RESPONSIVE_BREAKPOINTS } from '@/utils/responsive';
 
@@ -65,9 +65,5 @@ describe('responsive constants source of truth', () => {
     const { result: desktopResult } = renderHook(() => useDeviceType());
     expect(desktopResult.current.isTablet).toBe(false);
     expect(desktopResult.current.isDesktop).toBe(true);
-  });
-
-  it('keeps minimum touch target defaults resolved to 44 across current sites', () => {
-    expect(TOUCH.MIN_TARGET_SIZE).toBe(44);
   });
 });

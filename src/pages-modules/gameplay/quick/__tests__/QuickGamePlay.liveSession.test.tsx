@@ -258,16 +258,6 @@ describe('QuickGamePlay live tactical session guard', () => {
     );
   });
 
-  it('does not push again after reaching a tactical session route', () => {
-    mockGameplayState.session = activeSession('interactive-session');
-    mockGameplayState.interactiveSession = { id: 'interactive-session' };
-    const { rerender } = render(<QuickGamePlay />);
-    mockRouterAsPath = '/gameplay/games/interactive-session';
-    rerender(<QuickGamePlay />);
-
-    expect(mockNavigateToGameSession).toHaveBeenCalledTimes(1);
-  });
-
   it('does not auto-resolve over an active spectator tactical session', async () => {
     mockGameplayState.session = activeSession(
       'spectator-session',

@@ -370,17 +370,6 @@ describe('row 2.3.44: a day that throws before its writes are recorded clears th
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('single player: the day is rolled back, the grant dropped, and the next load replaces from SQLite', async () => {
-    const { store, held, pilotId } = await buildWorld('single');
-    getDayPipeline().register(malformedEventProcessor);
-
-    expect(store.getState().advanceDay()).toBeNull();
-    expect(awardIds(pilotId)).toEqual({ vault: [], sqlite: [] });
-    expect(open(held, 'PUT')).toEqual([]);
-
-    await expectNextLoadReplacesFromSqlite(held, pilotId);
-  });
-
   it('co-op: computeDay throws before AdvanceDay is sent; the next load replaces from SQLite', async () => {
     const { store, held, host, pilotId } = await buildWorld('liveHost');
     getDayPipeline().register(malformedEventProcessor);

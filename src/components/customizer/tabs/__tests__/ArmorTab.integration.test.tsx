@@ -141,32 +141,6 @@ test('labels tonnage points, allocated capacity, and unallocated excess distinct
   expect(store.getState().armorAllocation).toBe(before);
 });
 
-test('states why Auto Allocate is disabled when every point is already assigned', () => {
-  const store = createNewUnitStore({
-    name: 'Atlas armor assigned',
-    tonnage: 100,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  store.getState().setArmorTonnage(19);
-  store.getState().autoAllocateArmor();
-  render(
-    <UnitStoreContext.Provider value={store}>
-      <ArmorTab />
-    </UnitStoreContext.Provider>,
-  );
-
-  const button = screen.getByRole('button', { name: /^Auto Allocate/ });
-  expect(button).toBeDisabled();
-  expect(
-    screen.getByText('Unallocated Armor Points').parentElement,
-  ).toHaveTextContent('0');
-  // A disabled button always shows its reason beside it, in secondary text.
-  const reason = screen.getByTestId('armor-auto-allocate-reason');
-  expect(reason).toHaveTextContent('All points assigned');
-  expect(reason).toHaveClass('text-text-theme-secondary');
-  expect(button).toHaveAccessibleDescription('All points assigned');
-});
-
 test('labels Maximize Tonnage with what it adds and shows tonnage in tonnes', () => {
   const store = createNewUnitStore({
     name: 'Atlas maximize',

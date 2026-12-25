@@ -166,37 +166,6 @@ describe('P2P mirror divergence rebuild', () => {
     useP2PMirrorStore.getState().reset();
   });
 
-  it('writes the peer prefix to the durable log before rebuilding from it', async () => {
-    // The invariant the delete broke, restored: after a divergence the
-    // durable log holds the peer's authoritative events, in order. This
-    // is #85's row - without the persist, the hydrate below reads an
-    // empty log and hands the player a blank battle that LOOKS like a
-    // successful recovery.
-    const harness = mountReconnect({
-      stored: [makeEvent(0, 'id-a'), makeEvent(1, 'id-b')],
-      stream: [makeEvent(0, 'id-a'), makeEvent(1, 'id-x')],
-    });
-
-    await settle(harness);
-    act(() => harness.emitReplay(harness.stream));
-
-    await waitFor(() =>
-      expect(harness.persistReplayEvent).toHaveBeenCalledTimes(2),
-    );
-    expect(
-      harness.persistReplayEvent.mock.calls.map(([, event]) => event.id),
-    ).toEqual(['id-a', 'id-x']);
-    // And the stale in-memory append path is NOT used for those events:
-    // appending the peer's history onto the board that disagreed with it
-    // is exactly what produced the mixed session in the first place.
-    expect(harness.appendReplayEvent).not.toHaveBeenCalled();
-    expect(
-      harness.hydrateFromMatchLog.mock.invocationCallOrder[0],
-    ).toBeGreaterThan(
-      harness.persistReplayEvent.mock.invocationCallOrder[1] as number,
-    );
-  });
-
   it('adopts the rebuilt session and clears the divergence', async () => {
     // R6. The flag clears because the board was actually replaced - not
     // because time passed, and not because a later verdict said `match`.

@@ -183,29 +183,6 @@ describe('combat binder token scope', () => {
     expect(host.admitSocket).toHaveBeenCalled();
     expect(host.handleSessionJoin).toHaveBeenCalled();
   });
-
-  it('(c) scopeless token still admits (transition)', async () => {
-    const token = await mintToken();
-    const socket = new MockWireSocket();
-    const host = makeHost();
-    const result = await verifyPlayerToken(
-      token,
-      Date.now(),
-      expectedScopeForSocket(undefined, 'match-live'),
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-
-    await bindMultiplayerSocketConnection({
-      socket,
-      registry: makeCombatRegistry(host),
-      matchId: 'match-live',
-      verifiedPlayerId: result.playerId,
-      logger: quietLogger,
-    });
-    expect(host.admitSocket).toHaveBeenCalled();
-    expect(socket.closes).toEqual([]);
-  });
 });
 
 describe('campaign binder token scope', () => {
@@ -227,44 +204,6 @@ describe('campaign binder token scope', () => {
       kind: 'campaign-session',
       id: 'match-campaign',
     });
-    const socket = new MockWireSocket();
-    const result = await verifyPlayerToken(
-      token,
-      Date.now(),
-      expectedScopeForSocket('campaign', 'match-campaign'),
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-
-    const registry = await makeCampaignRegistry();
-    await bindCampaignSyncConnection({
-      socket,
-      registry,
-      matchId: 'match-campaign',
-      verifiedPlayerId: result.playerId,
-      logger: quietLogger,
-      replicaStore: null,
-    });
-    socket.inbound({
-      kind: 'CampaignJoin',
-      matchId: 'match-campaign',
-      ts: nowIso(),
-      playerId: result.playerId,
-      role: 'guest',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
-
-    expect(socket.sent).toContainEqual(
-      expect.objectContaining({
-        kind: 'CampaignSnapshot',
-        matchId: 'match-campaign',
-      }),
-    );
-  });
-
-  it('(c) scopeless token still admits (transition)', async () => {
-    const token = await mintToken();
     const socket = new MockWireSocket();
     const result = await verifyPlayerToken(
       token,

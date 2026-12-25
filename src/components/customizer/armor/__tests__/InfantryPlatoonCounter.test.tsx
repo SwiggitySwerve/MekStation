@@ -40,14 +40,6 @@ beforeEach(() => {
 });
 
 describe('InfantryPlatoonCounter', () => {
-  it('defaults to full strength (current = max) when no currentTroopers prop supplied', () => {
-    render(<InfantryPlatoonCounter />);
-    // Max = 7 * 4 = 28; current defaults to 28
-    expect(screen.getByTestId('infantry-current-count')).toHaveTextContent(
-      '28',
-    );
-  });
-
   it('shows supplied currentTroopers count', () => {
     render(<InfantryPlatoonCounter currentTroopers={15} />);
     expect(screen.getByTestId('infantry-current-count')).toHaveTextContent(

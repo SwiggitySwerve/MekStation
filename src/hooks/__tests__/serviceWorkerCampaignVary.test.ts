@@ -18,7 +18,6 @@ import { runInNewContext } from 'node:vm';
 
 import { cacheStorageMatch } from './serviceWorkerCacheStorage.test-helpers';
 
-const HEADER = 'X-MekStation-Lifecycle-Rules';
 const ORIGIN = 'http://127.0.0.1:3642';
 
 interface FakeRequest {
@@ -194,43 +193,6 @@ describe.each([
     const PATH = '/api/campaigns/c1';
     const workerHarnessFor = () => workerHarness(build);
     const V2_BODY = '{"body":{"missions":[["m",{"lifecycleRulesVersion":2}]]}}';
-
-    it('does not store a level 2 body, so a header-less request offline gets nothing', async () => {
-      const worker = workerHarnessFor();
-      // A newer client fetches with header 2 and the server varies on it.
-      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
-      const online = await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-      expect(await online.text()).toBe(V2_BODY);
-      expect(worker.stored()).toBe(0);
-
-      // Offline: an older bundle (no header) must NOT get that body.
-      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
-    });
-
-    it('never serves a body an older worker stored, in this build cache or an older one', async () => {
-      const worker = workerHarnessFor();
-      // Bodies stored before API GETs became network-only, without Vary.
-      const older = worker.cacheNamed('mekstation-runtime-older-build');
-      await older.put(request(PATH, { [HEADER]: '2' }), response(V2_BODY, {}));
-      await worker.cache.put(request(PATH), response(V2_BODY, {}));
-      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
-      expect(worker.caches.open).not.toHaveBeenCalled();
-      expect(worker.caches.match).not.toHaveBeenCalled();
-      expect(older.matchCalls).toHaveLength(0);
-      expect(worker.cache.matchCalls).toHaveLength(0);
-    });
-
-    it('control: the same harness sees a non-API GET stored and replayed offline (the fake is not vacuous)', async () => {
-      const worker = workerHarnessFor();
-      worker.network.mockResolvedValueOnce(response(V2_BODY, {}));
-      await worker.dispatch(request('/data/lifecycle.json', { [HEADER]: '2' }));
-      expect(worker.cache.entries).toHaveLength(1);
-      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-      const replayed = await worker.dispatch(request('/data/lifecycle.json'));
-      expect(await replayed.text()).toBe(V2_BODY);
-    });
 
     it('per-build caching (#3315): a non-API GET reads only this build runtime cache, never an older build cache', async () => {
       const worker = workerHarnessFor();

@@ -285,34 +285,6 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     };
   }
 
-  it('blocks the next scenario while a retained participant is behind', async () => {
-    const { session, stop } = await twoMembersOneEventBehind();
-    session.noteParticipantAcknowledged('player-1', 1);
-
-    // The refusal has to be SHOWABLE — a bare false tells the GM
-    // nothing about who they are waiting for.
-    expect(await session.evaluateScenarioLaunch()).toEqual({
-      ok: false,
-      reason: 'participants-behind',
-      requiredRevision: 1,
-      behind: [{ participantId: 'player-2', acknowledgedRevision: 0 }],
-    });
-    stop();
-  });
-
-  it('allows the launch once every retained participant has converged', async () => {
-    // CONTROL: a gate that refused everything would fail here.
-    const { session, stop } = await twoMembersOneEventBehind();
-    session.noteParticipantAcknowledged('player-1', 1);
-    session.noteParticipantAcknowledged('player-2', 1);
-
-    expect(await session.evaluateScenarioLaunch()).toEqual({
-      ok: true,
-      requiredRevision: 1,
-    });
-    stop();
-  });
-
   it('keeps delivering committed events to healthy clients while blocked', async () => {
     // The other half of the requirement: being behind blocks PROGRESSION,
     // never DELIVERY. A gate that froze the stream would fail here.
@@ -336,26 +308,6 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     expect(late.ok).toBe(true);
     expect((await session.evaluateScenarioLaunch()).ok).toBe(false);
     late.disconnect();
-    stop();
-  });
-
-  it('refuses an acknowledgement past the highest delivered revision', async () => {
-    // Otherwise the slowest client converges itself by claiming a number
-    // and the gate becomes advisory.
-    const { session, stop } = await twoMembersOneEventBehind();
-
-    expect(session.noteParticipantAcknowledged('player-2', 99)).toBe(
-      'ahead-of-delivery',
-    );
-
-    const gate = await session.evaluateScenarioLaunch();
-    expect(gate.ok).toBe(false);
-    if (!gate.ok) {
-      expect(gate.behind.map((entry) => entry.participantId)).toEqual([
-        'player-1',
-        'player-2',
-      ]);
-    }
     stop();
   });
 

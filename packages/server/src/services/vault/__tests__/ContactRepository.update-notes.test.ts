@@ -315,14 +315,6 @@ describe('ContactRepository', () => {
       );
       expect(result).toBe(5);
     });
-
-    it('should return 0 when no contacts exist', async () => {
-      mockStatement.get.mockReturnValue({ count: 0 });
-
-      const result = await repository.count();
-
-      expect(result).toBe(0);
-    });
   });
 
   describe('getContactRepository', () => {

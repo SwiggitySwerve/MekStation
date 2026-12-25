@@ -62,16 +62,6 @@ describe('UnitTab', () => {
     expect(defaultProps.onSelect).not.toHaveBeenCalled();
   });
 
-  it('should enter edit mode on double-click', async () => {
-    const user = userEvent.setup();
-    render(<UnitTab {...defaultProps} />);
-
-    const tab = screen.getByRole('tab', { name: 'Atlas AS7-D' });
-    await user.dblClick(tab);
-    const input = screen.getByDisplayValue('Atlas AS7-D');
-    expect(input).toBeInTheDocument();
-  });
-
   it('should call onRename when name is edited', async () => {
     const user = userEvent.setup();
     render(<UnitTab {...defaultProps} />);

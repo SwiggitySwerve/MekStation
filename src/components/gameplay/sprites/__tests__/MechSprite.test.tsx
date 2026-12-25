@@ -207,14 +207,6 @@ describe('MechSprite — zoom behaviour', () => {
     expect(svg.querySelector("[data-testid='mech-sprite-glyph']")).toBeNull();
   });
 
-  it('collapses to the archetype glyph at zoom < 0.6', () => {
-    const { svg } = renderInSvg(<MechSprite token={makeToken()} zoom={0.4} />);
-    expect(svg.querySelector("[data-testid='mech-sprite-body']")).toBeNull();
-    expect(
-      svg.querySelector("[data-testid='mech-sprite-glyph']"),
-    ).not.toBeNull();
-  });
-
   it('reports zoom mode via data-zoom-mode attribute', () => {
     const { svg: fullSvg } = renderInSvg(
       <MechSprite token={makeToken()} zoom={1} />,

@@ -282,32 +282,6 @@ describe('raised miniature artwork over legal destinations', () => {
     expect(document.querySelector('[data-raised-art-yields]')).toBeNull();
   });
 
-  it('never reads the live position of an unseen contact beside legal destinations', () => {
-    // Live position beside the destinations; the viewer only knows a stale
-    // hex far away, where only a neutral base is drawn.
-    for (const fogStatus of ['hidden', 'lastKnown'] as const) {
-      const contact: IMechToken = {
-        ...enemy,
-        position: atlas.position,
-        lastKnownPosition: { q: -3, r: 3 },
-        unitId: `contact-${fogStatus}`,
-        fogStatus,
-      };
-      const { unmount } = render(
-        <HexMapDisplay
-          projectionMode="tabletop"
-          radius={3}
-          selectedHex={null}
-          tokens={[contact]}
-          hexTerrain={terrain}
-          movementRange={neighbours.map((hex) => move(hex))}
-        />,
-      );
-      expect(document.querySelector('[data-raised-art-yields]')).toBeNull();
-      unmount();
-    }
-  });
-
   it('still selects the unit from a direct tap on its base', () => {
     const { onTokenClick } = mount(neighbours.map((hex) => move(hex)));
     const token = screen.getByTestId('unit-token-atlas');

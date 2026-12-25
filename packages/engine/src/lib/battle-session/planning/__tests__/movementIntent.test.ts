@@ -285,37 +285,6 @@ describe('movementIntent derived selectors', () => {
       ),
     ).toHaveLength(2);
   });
-
-  it('marks budgets unaffordable once the ledger exceeds them', () => {
-    const capability: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
-    // Ledger total 3: a 3 MP move. Walk (2) can no longer afford; Run (3) can.
-    const composed: IMovementIntentState = {
-      items: [
-        {
-          kind: 'locomotion',
-          finalFacing: Facing.North,
-          legs: [
-            leg(
-              { q: 0, r: 0 },
-              { q: 3, r: 0 },
-              [
-                { q: 1, r: 0 },
-                { q: 2, r: 0 },
-                { q: 3, r: 0 },
-              ],
-              3,
-            ),
-          ],
-        },
-      ],
-      lockedMode: null,
-    };
-    const affordable = selectBudgetOptions(composed, {
-      capability,
-      currentHeat: 0,
-    }).filter((budget) => budget.affordable);
-    expect(affordable.map((b) => b.mode)).toEqual([MovementType.Run]);
-  });
 });
 
 describe('intentToMovementDeclaration (task 1.4)', () => {

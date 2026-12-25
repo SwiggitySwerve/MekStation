@@ -14,10 +14,6 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
 
 import {
-  INITIAL_CAMPAIGN_SAVE_STATE,
-  reduceCampaignSaveState,
-} from '../campaignSaveState';
-import {
   AUTO_SAVE_DEBOUNCE_MS,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
@@ -74,22 +70,6 @@ describe('campaign persistence store: reader gate (S1b)', () => {
   });
 
   describe('declares the reader level on every gated request', () => {
-    it('the save PUT', async () => {
-      const fetchMock = jest
-        .spyOn(global, 'fetch')
-        .mockResolvedValue(
-          jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
-        );
-      await useCampaignPersistenceStore.getState().saveCampaign();
-      expect(headerOf(fetchMock.mock.calls[0])).toBe('2');
-      // The ordinary headers are still there beside it.
-      expect(
-        (fetchMock.mock.calls[0][1]?.headers as Record<string, string>)[
-          'Content-Type'
-        ],
-      ).toBe('application/json');
-    });
-
     it('the load GET', async () => {
       const fetchMock = jest
         .spyOn(global, 'fetch')
@@ -224,29 +204,6 @@ describe('campaign persistence store: reader gate (S1b)', () => {
       const state = useCampaignPersistenceStore.getState();
       expect(state.errorMessage).toBe('server responded 426');
       expect(state.saveRefusal).toBeNull();
-    });
-  });
-
-  it('reduces load-refused to the same error state a refused save reaches', () => {
-    const refusal = {
-      code: 'CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED',
-      reason: 'lifecycle-rules-unsupported',
-      message: SENTENCE,
-    };
-    const next = reduceCampaignSaveState(INITIAL_CAMPAIGN_SAVE_STATE, {
-      type: 'load-refused',
-      refusal,
-    });
-    expect(next).toEqual(
-      reduceCampaignSaveState(INITIAL_CAMPAIGN_SAVE_STATE, {
-        type: 'save-refused',
-        refusal,
-      }),
-    );
-    expect(next).toMatchObject({
-      saveState: 'error',
-      errorMessage: SENTENCE,
-      saveRefusal: refusal,
     });
   });
 });

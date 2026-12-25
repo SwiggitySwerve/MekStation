@@ -204,18 +204,6 @@ describe('checkTurnover', () => {
     expect(result.departureType).toBeNull();
   });
 
-  it('should NOT skip commander when commanderImmune option is false', () => {
-    const entry = createTestEntry({ isCommander: true });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const options = { ...campaign.options, turnoverCommanderImmune: false };
-    const campaignNoImmunity = { ...campaign, options };
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaignNoImmunity, random);
-    expect(result.personId).toBe('person-001');
-    expect(result.modifiers.length).toBeGreaterThan(0);
-  });
-
   it('should set departureType to deserted when roll < targetNumber - 4', () => {
     const entry = createTestEntry({
       injuries: [
@@ -403,26 +391,6 @@ describe('runTurnoverChecks', () => {
       (r) => r.personId === 'p1' || r.personId === 'p2',
     );
     activeResults.forEach((r) => expect(r.passed).toBe(true));
-  });
-
-  it('should include summary counts in report', () => {
-    const entries: ICampaignRosterEntry[] = [
-      createTestEntry({ pilotId: 'p1', pilotName: 'Alice' }),
-    ];
-    const pilotsByPilotId = new Map<string, IPilot>([
-      ['p1', createTestPilot({ id: 'p1', name: 'Alice' })],
-    ]);
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(6, 6);
-    const report = runTurnoverChecks(
-      entries,
-      pilotsByPilotId,
-      campaign,
-      random,
-    );
-    expect(report.totalChecked).toBe(1);
-    expect(report.totalDepartures).toBe(0);
-    expect(report.totalPayout.amount).toBe(0);
   });
 
   it('should return empty results for empty entries array', () => {

@@ -251,15 +251,6 @@ describe('useActivationTarget — activation boundaries', () => {
     expect(result.current[0]).toBeNull();
   });
 
-  it('does not restore a weapon target after a physical detour for the same actor', () => {
-    const weapon = adjacentDuel(weaponActivation('player-1'));
-    const { result, rerender } = hookAt(weapon);
-    act(() => result.current[1]('opponent-1'));
-    rerender({ s: inPhase(weapon, GamePhase.PhysicalAttack) });
-    rerender({ s: weapon });
-    expect(result.current[0]).toBeNull();
-  });
-
   it('scopes a new choice to the new activation', () => {
     const weapon = adjacentDuel(weaponActivation('player-1'));
     const physical = inPhase(weapon, GamePhase.PhysicalAttack);

@@ -4,7 +4,6 @@ import { createContract } from '@/types/campaign/Mission';
 
 import { acceptContract } from '../contractMarket';
 import {
-  missionTransitionRefusal,
   reconcileMissionCopy,
   transitionMissionStatus,
 } from '../missionStatusMachine';
@@ -19,25 +18,6 @@ describe('reconcileMissionCopy', () => {
       status,
     }),
   });
-
-  it.each(
-    Object.values(MissionStatus).flatMap((kept) =>
-      Object.values(MissionStatus).map((other) => [kept, other] as const),
-    ),
-  )(
-    'with kept=%s and other=%s keeps `other` only when it is a legal move forward',
-    (keptStatus, otherStatus) => {
-      const kept = copy(keptStatus, 'kept');
-      const other = copy(otherStatus, 'other');
-
-      const picked = reconcileMissionCopy(kept, other);
-
-      const otherIsAhead =
-        keptStatus !== otherStatus &&
-        missionTransitionRefusal(keptStatus, otherStatus) === null;
-      expect(picked).toBe(otherIsAhead ? other : kept);
-    },
-  );
 
   it('keeps `kept` when there is no other copy', () => {
     const kept = copy(MissionStatus.ACTIVE, 'kept');

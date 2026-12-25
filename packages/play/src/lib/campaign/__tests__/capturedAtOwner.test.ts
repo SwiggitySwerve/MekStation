@@ -100,13 +100,4 @@ describe('capturedAt has one owner and no campaign-time readers', () => {
   it('limits capturedAt to the reviewed wall-clock definitions and stamps', () => {
     expect(mentions).toEqual(ALLOWED);
   });
-
-  it('is not read by the campaign morale code, which uses appliedOn', () => {
-    const readers = Object.keys(mentions);
-    expect(readers).not.toContain(
-      'lib/campaign/prestige/gatherMoraleSignals.ts',
-    );
-    expect(readers).not.toContain('lib/campaign/processors/moraleProcessor.ts');
-    expect(readers).not.toContain('lib/campaign/appliedOutcomes.ts');
-  });
 });

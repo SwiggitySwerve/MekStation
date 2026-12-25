@@ -123,6 +123,18 @@ describe('VersionHistoryService', () => {
       expect(diff?.changedFields).toContain('notes'); // New field
     });
 
+    it('should detect deletions in diff', async () => {
+      const v1Content = JSON.stringify({ name: 'Test', removed: 'old' });
+      const v2Content = JSON.stringify({ name: 'Test' });
+
+      await service.saveVersion('unit', 'unit-1', v1Content, 'local');
+      await service.saveVersion('unit', 'unit-1', v2Content, 'local');
+
+      const diff = await service.diffVersions('unit-1', 'unit', 1, 2);
+
+      expect(diff?.deletions).toHaveProperty('removed', 'old');
+    });
+
     it('should return null for non-existent versions', async () => {
       await service.saveVersion('unit', 'unit-1', mockUnitContent, 'local');
 
@@ -164,6 +176,20 @@ describe('VersionHistoryService', () => {
       expect(result.restoredVersion?.version).toBe(4); // New version created
       expect(result.restoredVersion?.content).toBe('{"v":1}');
       expect(result.restoredVersion?.message).toBe('Rollback to version 1');
+    });
+
+    it('should fail rollback for non-existent version', async () => {
+      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
+
+      const result = await service.rollbackToVersion(
+        'unit-1',
+        'unit',
+        99,
+        'local',
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('not found');
     });
 
     it('should call apply content function on rollback', async () => {

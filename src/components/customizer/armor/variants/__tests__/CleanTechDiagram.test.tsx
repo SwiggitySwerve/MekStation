@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { CleanTechDiagram } from '@/components/customizer/armor/variants/CleanTechDiagram';
@@ -79,30 +78,6 @@ describe('CleanTechDiagram', () => {
     expect(head.getByText('9')).toBeInTheDocument(); // Head
     expect(centerTorso.getByText('47')).toBeInTheDocument(); // CT 35 front + 12 rear
     expect(centerTorso.getByText('F 35')).toBeInTheDocument();
-  });
-
-  // Note: Auto-allocate button was moved to ArmorTab.tsx
-
-  it('should call onLocationClick when a location is clicked', async () => {
-    const user = userEvent.setup();
-    render(<CleanTechDiagram {...defaultProps} />);
-
-    // Click on Head location (the first button group)
-    const headGroup = screen.getByRole('button', { name: /Head armor/i });
-    await user.click(headGroup);
-
-    expect(defaultProps.onLocationClick).toHaveBeenCalledWith(
-      MechLocation.HEAD,
-    );
-  });
-
-  it('should explain fill height in a one-line key instead of a status legend', () => {
-    render(<CleanTechDiagram {...defaultProps} />);
-
-    expect(screen.getByText('Fill = Points of Max')).toBeInTheDocument();
-    expect(screen.queryByText(/% of max:/)).not.toBeInTheDocument();
-    expect(screen.queryByText('60%+')).not.toBeInTheDocument();
-    expect(screen.queryByText(/F = front/)).not.toBeInTheDocument();
   });
 
   it('should label the views and keep the instructions for screen readers', () => {

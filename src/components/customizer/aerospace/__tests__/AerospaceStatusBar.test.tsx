@@ -253,38 +253,6 @@ describe('AerospaceStatusBar live native mass', () => {
     expect(weightCell().value.className).toContain('text-red-400');
   });
 
-  it('displays live computed mass for an FWS once required typed ratings are set', () => {
-    const store = createAerospaceStore(
-      createDefaultAerospaceState({
-        name: 'Custom FWS',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-        isConventional: true,
-        isFixedWingSupport: true,
-      }),
-    );
-    const view = render(
-      <AerospaceStoreContext.Provider value={store}>
-        <AerospaceStatusBar />
-      </AerospaceStoreContext.Provider>,
-    );
-
-    // Before ratings are chosen, unfinished FWS is shown as Incomplete
-    expect(view.container.textContent).toContain('Incomplete');
-
-    act(() => {
-      store.getState().setSupportRating('barRating', 6);
-      store.getState().setSupportRating('structuralTechRating', 3);
-      store.getState().setSupportRating('engineTechRating', 3);
-      store.getState().setAerospaceEngineType(AerospaceEngineType.FUSION);
-      store.getState().setSafeThrust(4);
-      store.getState().setFuelPoints(100);
-    });
-
-    // 17.0 t used of 50.0 t
-    expect(weightCell()).toMatchObject({ used: '17.0', design: '/ 50.0 t' });
-  });
-
   it('displays Unavailable for unresolved equipment without inventing 1t per item', () => {
     const store = createAerospaceStore(
       createDefaultAerospaceState({

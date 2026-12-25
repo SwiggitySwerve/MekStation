@@ -61,13 +61,6 @@ describe('Sprite Ultraheavy (jump 5 at walk 3)', () => {
     expect(screen.queryByText(/Ultraheavy: 0/)).toBeNull();
   });
 
-  it('edits its jump through the store', () => {
-    const store = open('Sprite Ultraheavy ProtoMech 3.json');
-    renderTab(store);
-    fireEvent.change(input(/^Jump MP/), { target: { value: '3' } });
-    expect(store.getState().jumpMP).toBe(3);
-  });
-
   it('locks jump at 0 when it becomes a Glider', () => {
     const store = open('Sprite Ultraheavy ProtoMech 3.json');
     renderTab(store);

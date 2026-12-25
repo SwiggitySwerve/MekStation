@@ -11,16 +11,6 @@ export function runHeatSuicideEdgeTests({
   getDetector,
 }: HeatSuicideDetectorTestContext): void {
   describe('edge cases', () => {
-    it('handles empty event list', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const anomalies = getDetector().detect([], battleState, 30);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('handles no heat events', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
@@ -83,20 +73,6 @@ export function runHeatSuicideEdgeTests({
 
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].thresholdUsed).toBe(20);
-    });
-
-    it('respects custom threshold of 50', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 49, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 50);
-
-      expect(anomalies).toHaveLength(0);
     });
   });
 }

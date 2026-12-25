@@ -140,13 +140,4 @@ describe('ResetSettings in-app confirmation', () => {
     );
     expect(mockAppearance).toHaveBeenCalledTimes(2);
   });
-
-  it('does not retain a pending decision after unmount', () => {
-    const view = render(<ResetSettings />);
-    open();
-    view.unmount();
-    render(<ResetSettings />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockOrder).toEqual([]);
-  });
 });

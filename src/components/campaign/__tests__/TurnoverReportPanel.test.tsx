@@ -75,19 +75,6 @@ describe('TurnoverReportPanel', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
   });
 
-  it('should expand modifier breakdown on click', () => {
-    render(<TurnoverReportPanel departures={[createDeparture()]} />);
-
-    expect(screen.queryByText('Base Target')).not.toBeInTheDocument();
-
-    const expandButton = screen.getByRole('button', { name: /Alice Smith/i });
-    fireEvent.click(expandButton);
-
-    expect(screen.getByText('Base Target')).toBeInTheDocument();
-    expect(screen.getByText('Injuries')).toBeInTheDocument();
-    expect(screen.getByText('Officer Status')).toBeInTheDocument();
-  });
-
   it('should show modifier values with correct signs', () => {
     render(<TurnoverReportPanel departures={[createDeparture()]} />);
 

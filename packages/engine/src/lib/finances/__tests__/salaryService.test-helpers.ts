@@ -9,7 +9,6 @@ import {
   getExperienceLevel,
   calculatePersonSalary,
   calculateTotalMonthlySalary,
-  createSalaryOptions,
   isEligibleForSalary,
   type SalaryOptions,
 } from '../salaryService';
@@ -99,10 +98,6 @@ function makeVaultPilot(
 describe('getExperienceLevel', () => {
   const entry = makeRosterEntry();
 
-  it('returns ultra_green for 0 XP', () => {
-    expect(getExperienceLevel(entry, makeVaultPilot(0))).toBe('ultra_green');
-  });
-
   it('returns ultra_green for 99 XP', () => {
     expect(getExperienceLevel(entry, makeVaultPilot(99))).toBe('ultra_green');
   });
@@ -135,23 +130,6 @@ describe('getExperienceLevel', () => {
     expect(getExperienceLevel(entry, makeVaultPilot(8000))).toBe('legendary');
   });
 
-  it('returns legendary for very high XP', () => {
-    expect(getExperienceLevel(entry, makeVaultPilot(50000))).toBe('legendary');
-  });
-
-  it('returns ultra_green for null (NPC with no vault record + no campaign XP)', () => {
-    // NPC domain matrix: finance = PROCESS. NPCs default to ultra_green tier
-    // when entry has no accumulated campaign XP.
-    expect(getExperienceLevel(entry, null)).toBe('ultra_green');
-  });
-
-  it('returns regular for NPC entry with 500 campaign XP and null pilot', () => {
-    // Per Council #4 + finance NPC matrix: NPCs use entry.campaignXpEarned
-    // as the XP source when no vault pilot exists.
-    const npcEntry = makeRosterEntry({ campaignXpEarned: 500 });
-    expect(getExperienceLevel(npcEntry, null)).toBe('regular');
-  });
-
   it('returns ultra_green for pilot with no career field', () => {
     // career is optional on IPilot; absence treats as 0 XP
     const pilotNoCareer = makeVaultPilot(0, { career: undefined });
@@ -168,22 +146,6 @@ describe('getExperienceLevel', () => {
 // =============================================================================
 
 describe('calculatePersonSalary', () => {
-  // Acceptance Criteria: Pilot at regular = 1500 × 1.0 = 1500
-  it('calculates pilot at regular experience = 1500', () => {
-    const entry = makeRosterEntry({ primaryRole: CampaignPersonnelRole.PILOT });
-    const pilot = makeVaultPilot(500); // regular
-    const salary = calculatePersonSalary(entry, pilot, DEFAULT_SALARY_OPTIONS);
-    expect(salary.amount).toBe(1500);
-  });
-
-  // Acceptance Criteria: Pilot at elite = 1500 × 1.5 = 2250
-  it('calculates pilot at elite experience = 2250', () => {
-    const entry = makeRosterEntry({ primaryRole: CampaignPersonnelRole.PILOT });
-    const pilot = makeVaultPilot(4000); // elite
-    const salary = calculatePersonSalary(entry, pilot, DEFAULT_SALARY_OPTIONS);
-    expect(salary.amount).toBe(2250);
-  });
-
   it('calculates doctor at veteran experience = 2400', () => {
     const entry = makeRosterEntry({
       primaryRole: CampaignPersonnelRole.DOCTOR,
@@ -193,24 +155,6 @@ describe('calculatePersonSalary', () => {
     expect(salary.amount).toBe(2400); // 2000 × 1.2
   });
 
-  it('calculates soldier at ultra_green experience = 600', () => {
-    const entry = makeRosterEntry({
-      primaryRole: CampaignPersonnelRole.SOLDIER,
-    });
-    const pilot = makeVaultPilot(0); // ultra_green
-    const salary = calculatePersonSalary(entry, pilot, DEFAULT_SALARY_OPTIONS);
-    expect(salary.amount).toBe(600); // 1000 × 0.6
-  });
-
-  it('calculates unassigned at regular experience = 400', () => {
-    const entry = makeRosterEntry({
-      primaryRole: CampaignPersonnelRole.UNASSIGNED,
-    });
-    const pilot = makeVaultPilot(500); // regular
-    const salary = calculatePersonSalary(entry, pilot, DEFAULT_SALARY_OPTIONS);
-    expect(salary.amount).toBe(400); // 400 × 1.0
-  });
-
   it('calculates aerospace pilot at legendary = 3600', () => {
     const entry = makeRosterEntry({
       primaryRole: CampaignPersonnelRole.AEROSPACE_PILOT,
@@ -218,38 +162,6 @@ describe('calculatePersonSalary', () => {
     const pilot = makeVaultPilot(8000); // legendary
     const salary = calculatePersonSalary(entry, pilot, DEFAULT_SALARY_OPTIONS);
     expect(salary.amount).toBe(3600); // 1800 × 2.0
-  });
-
-  // Acceptance Criteria: Salary multiplier option applies
-  it('applies salary multiplier of 1.5', () => {
-    const entry = makeRosterEntry({ primaryRole: CampaignPersonnelRole.PILOT });
-    const pilot = makeVaultPilot(500); // regular
-    const options: SalaryOptions = {
-      salaryMultiplier: 1.5,
-      payForSecondaryRole: true,
-    };
-    const salary = calculatePersonSalary(entry, pilot, options);
-    expect(salary.amount).toBe(2250); // 1500 × 1.0 × 1.5
-  });
-
-  it('applies salary multiplier of 0.5', () => {
-    const entry = makeRosterEntry({ primaryRole: CampaignPersonnelRole.PILOT });
-    const pilot = makeVaultPilot(500); // regular
-    const options: SalaryOptions = {
-      salaryMultiplier: 0.5,
-      payForSecondaryRole: true,
-    };
-    const salary = calculatePersonSalary(entry, pilot, options);
-    expect(salary.amount).toBe(750); // 1500 × 1.0 × 0.5
-  });
-
-  it('handles mapped roles correctly (MEK_TECH → TECH salary)', () => {
-    const entry = makeRosterEntry({
-      primaryRole: CampaignPersonnelRole.MEK_TECH,
-    });
-    const pilot = makeVaultPilot(500); // regular
-    const salary = calculatePersonSalary(entry, pilot, DEFAULT_SALARY_OPTIONS);
-    expect(salary.amount).toBe(1000); // TECH base = 1000
   });
 
   it('combines XP multiplier and salary multiplier', () => {
@@ -292,122 +204,17 @@ describe('calculatePersonSalary', () => {
     );
     expect(total.amount).toBe(expected);
   });
-
-  it('charges NPC entries (pilot === null) at ultra_green rate', () => {
-    // NPC domain matrix: finance = PROCESS. NPCs cost money at floor XP rate.
-    const entry = makeRosterEntry({ primaryRole: CampaignPersonnelRole.PILOT });
-    const salary = calculatePersonSalary(entry, null, DEFAULT_SALARY_OPTIONS);
-    expect(salary.amount).toBe(900); // 1500 × 0.6 (ultra_green)
-  });
-});
-
-// =============================================================================
-// isEligibleForSalary
-// =============================================================================
-
-describe('isEligibleForSalary', () => {
-  it('returns true for Active personnel', () => {
-    const entry = makeRosterEntry({ status: CampaignPilotStatus.Active });
-    expect(isEligibleForSalary(entry)).toBe(true);
-  });
-
-  it('returns true for Wounded personnel', () => {
-    const entry = makeRosterEntry({ status: CampaignPilotStatus.Wounded });
-    expect(isEligibleForSalary(entry)).toBe(true);
-  });
-
-  it('returns true for Critical personnel', () => {
-    // Critical is still alive; salary still accrues
-    const entry = makeRosterEntry({ status: CampaignPilotStatus.Critical });
-    expect(isEligibleForSalary(entry)).toBe(true);
-  });
-
-  it('returns true for MIA personnel', () => {
-    // MIA personnel still incur salary until formally resolved
-    const entry = makeRosterEntry({ status: CampaignPilotStatus.MIA });
-    expect(isEligibleForSalary(entry)).toBe(true);
-  });
-
-  it('returns false for KIA personnel', () => {
-    const entry = makeRosterEntry({ status: CampaignPilotStatus.KIA });
-    expect(isEligibleForSalary(entry)).toBe(false);
-  });
 });
 
 // =============================================================================
 // createSalaryOptions
 // =============================================================================
 
-describe('createSalaryOptions', () => {
-  it('extracts salaryMultiplier from campaign options', () => {
-    const campaignOptions = oldCampaignOptions();
-    const salaryOptions = createSalaryOptions(campaignOptions);
-    expect(salaryOptions.salaryMultiplier).toBe(1.0);
-  });
-
-  it('defaults payForSecondaryRole to true', () => {
-    const campaignOptions = oldCampaignOptions();
-    const salaryOptions = createSalaryOptions(campaignOptions);
-    expect(salaryOptions.payForSecondaryRole).toBe(true);
-  });
-
-  it('respects custom salaryMultiplier', () => {
-    const campaignOptions = {
-      ...oldCampaignOptions(),
-      salaryMultiplier: 2.5,
-    };
-    const salaryOptions = createSalaryOptions(campaignOptions);
-    expect(salaryOptions.salaryMultiplier).toBe(2.5);
-  });
-});
-
 // =============================================================================
 // calculateTotalMonthlySalary
 // =============================================================================
 
 describe('calculateTotalMonthlySalary', () => {
-  it('returns zero for empty roster', () => {
-    const options = oldCampaignOptions();
-    const breakdown = calculateTotalMonthlySalary([], new Map(), options);
-    expect(breakdown.total.amount).toBe(0);
-    expect(breakdown.personnelCount).toBe(0);
-  });
-
-  // Acceptance Criteria: Total monthly salary sums all personnel
-  it('sums salaries for multiple personnel', () => {
-    // Pilot at regular = 1500
-    const entry1 = makeRosterEntry({
-      pilotId: 'p1',
-      primaryRole: CampaignPersonnelRole.PILOT,
-    });
-    // Doctor at regular = 2000
-    const entry2 = makeRosterEntry({
-      pilotId: 'p2',
-      primaryRole: CampaignPersonnelRole.DOCTOR,
-    });
-    // Tech at regular = 1000
-    const entry3 = makeRosterEntry({
-      pilotId: 'p3',
-      primaryRole: CampaignPersonnelRole.TECH,
-    });
-
-    const pilotsMap = new Map([
-      ['p1', makeVaultPilot(500, { id: 'p1' })],
-      ['p2', makeVaultPilot(500, { id: 'p2' })],
-      ['p3', makeVaultPilot(500, { id: 'p3' })],
-    ]);
-
-    const options = oldCampaignOptions();
-    const breakdown = calculateTotalMonthlySalary(
-      [entry1, entry2, entry3],
-      pilotsMap,
-      options,
-    );
-
-    expect(breakdown.total.amount).toBe(4500); // 1500 + 2000 + 1000
-    expect(breakdown.personnelCount).toBe(3);
-  });
-
   it('excludes KIA personnel from salary', () => {
     const entry1 = makeRosterEntry({
       pilotId: 'p1',

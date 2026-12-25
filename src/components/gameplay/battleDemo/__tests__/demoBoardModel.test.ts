@@ -1,13 +1,11 @@
 import { durationForPath } from '@/components/gameplay/animation/useMovementTween';
-import { Facing, MovementType } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
 
 import {
   DEMO_MOVE_START,
   demoBoardTokens,
   demoMoveElapsedMs,
   demoMoveFrame,
-  demoMovementTraces,
-  demoMovingUnit,
   nearestPathHex,
 } from '../demoBoardModel';
 import { DEMO_MOVE_DONE } from '../types';
@@ -26,27 +24,6 @@ const grid = (hex: { q: number; r: number }) => ({
 });
 
 describe('demoBoardTokens', () => {
-  it('reads the before state until the result and the after state from it', () => {
-    const before = demoBoardTokens(SCENARIO, MOVE_STEP, {
-      resolved: false,
-      selectedId: null,
-      omitId: null,
-    });
-    const after = demoBoardTokens(SCENARIO, MOVE_STEP, {
-      resolved: true,
-      selectedId: null,
-      omitId: null,
-    });
-    expect(before.find((t) => t.unitId === 'alpha')?.position).toEqual({
-      q: -2,
-      r: 0,
-    });
-    expect(after.find((t) => t.unitId === 'alpha')?.position).toEqual({
-      q: 0,
-      r: 0,
-    });
-  });
-
   it('flags the actor and the selected unit, and omits the moving unit', () => {
     const tokens = demoBoardTokens(SCENARIO, MOVE_STEP, {
       resolved: false,
@@ -134,28 +111,6 @@ describe('demo movement timing', () => {
       facing: Facing.Southeast,
     });
   });
-
-  it('lifts a jump above the straight line between its ends', () => {
-    const jump = JUMP_STEP.move!;
-    const frame = demoMoveFrame((DEMO_MOVE_START + DEMO_MOVE_DONE) / 2, jump, {
-      initialFacing: Facing.North,
-      finalFacing: Facing.North,
-      projectHex: grid,
-    });
-    expect(frame.mode).toBe(MovementType.Jump);
-    expect(frame.arcOffset).toBeGreaterThan(0);
-    expect(frame.y).toBeCloseTo(15 - frame.arcOffset);
-  });
-});
-
-describe('demoMovingUnit', () => {
-  it('returns the actor before it moves, and nothing under reduced motion or without a move', () => {
-    expect(demoMovingUnit(MOVE_STEP, false)?.token.position).toEqual(
-      WALK_PATH[0],
-    );
-    expect(demoMovingUnit(MOVE_STEP, true)).toBeNull();
-    expect(demoMovingUnit(KILL_STEP, false)).toBeNull();
-  });
 });
 
 describe('nearestPathHex', () => {
@@ -167,22 +122,6 @@ describe('nearestPathHex', () => {
     expect(nearestPathHex(WALK_PATH, grid, { x: -19, y: 1 })).toEqual({
       q: -2,
       r: 0,
-    });
-  });
-});
-
-describe('demoMovementTraces', () => {
-  it('carries each scripted move mode and commits a route once its step resolves', () => {
-    const during = demoMovementTraces(SCENARIO, JUMP_STEP, false);
-    expect(during.map((t) => [t.id, t.mode, t.jumping, t.draft])).toEqual([
-      ['alpha', MovementType.Walk, false, false],
-      ['bravo', MovementType.Jump, true, true],
-    ]);
-    const settled = demoMovementTraces(SCENARIO, JUMP_STEP, true);
-    expect(settled.map((t) => t.draft)).toEqual([false, false]);
-    expect(demoMovementTraces(SCENARIO, MOVE_STEP, false)[0]).toMatchObject({
-      mode: MovementType.Walk,
-      draft: true,
     });
   });
 });

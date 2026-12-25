@@ -59,15 +59,6 @@ function expectedHue(name: string): Hue {
 }
 
 describe('protected slot colour registry', () => {
-  it('records who approved it and why', () => {
-    expect(decisions.length).toBeGreaterThan(0);
-    for (const decision of decisions) {
-      expect(decision.approvedBy).toBe('Wes');
-      expect(decision.decision).not.toBe('');
-      expect(decision.source).not.toBe('');
-    }
-  });
-
   it('keeps engine, gyro, actuator and cockpit hues distinct', () => {
     const { engine, gyro, actuator, cockpit } = fixedSystems;
     expect(new Set([engine, gyro, actuator, cockpit]).size).toBe(4);

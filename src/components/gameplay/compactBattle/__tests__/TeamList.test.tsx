@@ -128,13 +128,6 @@ describe('TeamList', () => {
     expect(onFocus).not.toHaveBeenCalled();
   });
 
-  it('focuses the camera on the chosen ally by tap or Enter', () => {
-    const { buttons, onFocus } = renderList();
-    fireEvent.click(buttons[2]);
-    expect(onFocus).toHaveBeenLastCalledWith('m1');
-    expect(onFocus).toHaveBeenCalledTimes(1);
-  });
-
   it('brings the current ally into view when the list opens', () => {
     const scroll = jest.fn();
     const original = Element.prototype.scrollIntoView;

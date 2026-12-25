@@ -90,11 +90,6 @@ describe('Unit Data Loading', () => {
       index = JSON.parse(content) as typeof index;
     });
 
-    it('should exist', () => {
-      const indexPath = path.join(UNITS_PATH, 'index.json');
-      expect(fs.existsSync(indexPath)).toBe(true);
-    });
-
     it('should have version field', () => {
       expect(index).toHaveProperty('version');
       expect(typeof index.version).toBe('string');

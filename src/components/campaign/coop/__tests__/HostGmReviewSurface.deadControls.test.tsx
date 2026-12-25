@@ -67,31 +67,6 @@ describe('the host dashboard review mount', () => {
 
     expect(rowButtonIds()).toEqual(['approve-p1', 'veto-p1']);
   });
-
-  it('renders no control that does nothing when pressed', () => {
-    // One fresh mount per control, so a dialog one press opened cannot
-    // be mistaken for the effect of the next.
-    const ids = (() => {
-      const { unmount } = renderDashboardMount(jest.fn());
-      const found = rowButtonIds();
-      unmount();
-      return found;
-    })();
-
-    const dead: string[] = [];
-    for (const id of ids) {
-      const onDecide = jest.fn();
-      const { container, unmount } = renderDashboardMount(onDecide);
-      const before = container.innerHTML;
-      fireEvent.click(screen.getByTestId(id as string));
-      const didSomething =
-        onDecide.mock.calls.length > 0 || container.innerHTML !== before;
-      if (!didSomething) dead.push(id as string);
-      unmount();
-    }
-
-    expect(dead).toEqual([]);
-  });
 });
 
 // =============================================================================

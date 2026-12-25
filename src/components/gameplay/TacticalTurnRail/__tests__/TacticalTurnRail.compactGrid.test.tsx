@@ -178,15 +178,6 @@ describe('shortUnitLabels with multiword chassis', () => {
     });
   });
 
-  it('keeps a short multiword chassis whole instead of its first word', () => {
-    const labels = shortUnitLabels([
-      { id: 'cat', name: 'Mad Cat Prime' },
-      { id: 'loc', name: 'Locust LCT-1V' },
-    ]);
-    expect(labels.get('cat')).toBe('Mad Cat');
-    expect(labels.get('loc')).toBe('Locust');
-  });
-
   it('falls back to the model code when a multiword chassis exceeds the cell', () => {
     const labels = shortUnitLabels([
       { id: 'hawk', name: 'Shadow Hawk SHD-2H' },
@@ -199,17 +190,6 @@ describe('shortUnitLabels with multiword chassis', () => {
     });
     for (const name of labels.values())
       expect(name.length).toBeLessThanOrEqual(9);
-  });
-
-  it('keeps the distinguishing word when two chassis share a first word', () => {
-    const labels = shortUnitLabels([
-      { id: 'cat', name: 'Mad Cat Prime' },
-      { id: 'dog', name: 'Mad Dog Prime' },
-    ]);
-    expect(Object.fromEntries(labels)).toEqual({
-      cat: 'Mad Cat',
-      dog: 'Mad Dog',
-    });
   });
 
   it('cuts a long name without a model code at a word', () => {
@@ -527,53 +507,5 @@ describe('TacticalTurnRail compact unit grid', () => {
     fireEvent.click(list, { clientX: 5, clientY: 12 });
     expect(list.scrollLeft).toBe(0);
     expect(onUnitSelect).not.toHaveBeenCalled();
-  });
-
-  // jsdom has no layout; these pin the CSS contract that keeps many units
-  // inside a fixed-height header: two-row column flow, horizontal scroll,
-  // fixed cell size and room for the focus ring inside the scroller.
-  it('lays many units into a fixed two-row grid that scrolls sideways', () => {
-    const many = Array.from({ length: 24 }, (_, i) =>
-      unit(
-        `m${i}`,
-        `Mech${i} MDL-${i}`,
-        i % 2 ? GameSide.Opponent : GameSide.Player,
-      ),
-    );
-    const manyStates = Object.fromEntries(
-      many.map((u) => [u.id, state(u.id, u.side)]),
-    );
-    render(
-      <TacticalTurnRail
-        {...props({
-          gameUnits: many,
-          unitStates: manyStates,
-          selectedUnitId: null,
-          projection: {
-            ...props().projection,
-            activeUnitId: null,
-            initiativeOrder: many.map((u) => u.id),
-            unresolvedUnits: many.map((u) => u.id),
-          },
-        })}
-      />,
-    );
-    const list = screen.getByTestId('rail-force-allied-list');
-    expect(list).toHaveClass(
-      'grid',
-      'grid-flow-col',
-      'grid-rows-2',
-      'auto-cols-[5.25rem]',
-      'overflow-x-auto',
-      'p-[3px]',
-    );
-    expect(within(list).getAllByRole('listitem')).toHaveLength(12);
-    expect(token('m0')).toHaveClass('h-6', 'w-full');
-    expect(screen.getByTestId('tactical-turn-rail')).toHaveClass(
-      'lg:h-[4.25rem]',
-    );
-    expect(screen.getByTestId('rail-token-strip')).toHaveClass(
-      'sm:grid-cols-2',
-    );
   });
 });

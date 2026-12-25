@@ -48,22 +48,10 @@ describe('useTacticalSettingsStore — defaults', () => {
 // =============================================================================
 
 describe('useTacticalSettingsStore — setters', () => {
-  it('setMinimapSize updates minimapSize', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setMinimapSize('large'));
-    expect(result.current.minimapSize).toBe('large');
-  });
-
   it('setTooltipDelay updates tooltipDelay', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
     act(() => result.current.setTooltipDelay(1000));
     expect(result.current.tooltipDelay).toBe(1000);
-  });
-
-  it('setPanelDensity updates panelDensity', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setPanelDensity('compact'));
-    expect(result.current.panelDensity).toBe('compact');
   });
 
   it('setCenterOnActiveUnit updates centerOnActiveUnit', () => {

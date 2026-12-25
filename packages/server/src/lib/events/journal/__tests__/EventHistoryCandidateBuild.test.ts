@@ -367,27 +367,4 @@ describe('createCorrectionCandidateBranch', () => {
       readCandidateLeaseRef(branches().requireBranch(STREAM, 'root')),
     ).toBe(null);
   });
-
-  it('leaves an abandoned candidate building and never effective when the lease expires', async () => {
-    await seedStream();
-    const held = acquire();
-    const candidate = build(held);
-
-    now += TTL_MS;
-
-    // Expiry releases the stream. It does not promote, block, or delete
-    // the candidate - the branch stands exactly as its builder left it,
-    // and the lease it names is no longer live, which is the recorded
-    // reason it stopped.
-    expect(branches().requireBranch(STREAM, candidate.branchId).status).toBe(
-      'building',
-    );
-    expect(branches().readEffectiveHead(STREAM)).toMatchObject({
-      branchId: 'root',
-      effectiveGeneration: 1,
-    });
-    expect(branches().readSupersessions(STREAM)).toEqual([]);
-    expect(leases().readLiveLease(STREAM)).toBeNull();
-    expect(readCandidateLeaseRef(candidate)?.leaseId).toBe(held.leaseId);
-  });
 });

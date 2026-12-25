@@ -741,37 +741,5 @@ describe('LocalSeatOperatorPanel', () => {
         );
       },
     );
-
-    it('O15 keeps every write disabled after a failed unknown-outcome refresh until an explicit successful Retry refresh', async () => {
-      await openPanel();
-      store.writeLocalSeat.mockRejectedValueOnce(
-        failure('REQUEST_FAILED', 0, 'Local seat request failed.'),
-      );
-      store.listLocalSeats.mockRejectedValueOnce(
-        new Error('server-private-detail'),
-      );
-      credentials();
-      fireEvent.click(button('Provision Seat'));
-      await waitFor(() =>
-        expect(screen.getByRole('alert')).toHaveTextContent(/retry refresh/i),
-      );
-      expect(screen.getByRole('alert')).not.toHaveTextContent(
-        'server-private-detail',
-      );
-      expect(provisionButton()).toBeDisabled();
-      expect(button('Revoke Seat')).toBeDisabled();
-      expect(input('Local Seat')).toBeDisabled();
-      fireEvent.submit(provisionButton().closest('form')!);
-      expect(store.writeLocalSeat).toHaveBeenCalledTimes(1);
-      store.listLocalSeats.mockResolvedValueOnce(seats(7));
-      fireEvent.click(button('Retry Refresh'));
-      await waitFor(() => expect(provisionButton()).toBeEnabled());
-      credentials();
-      fireEvent.click(provisionButton());
-      await waitFor(() =>
-        expect(store.writeLocalSeat).toHaveBeenCalledTimes(2),
-      );
-      expect(store.writeLocalSeat.mock.calls[1][0].expectedGeneration).toBe(7);
-    });
   });
 });

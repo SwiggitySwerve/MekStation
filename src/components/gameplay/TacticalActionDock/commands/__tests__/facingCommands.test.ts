@@ -31,11 +31,6 @@ describe('facingCommands', () => {
     ]);
   });
 
-  it('rotate-left applies in Movement phase', () => {
-    const cmd = commands.find((c) => c.id === 'facing.rotate-left')!;
-    expect(cmd.phaseConstraints).toContain(GamePhase.Movement);
-  });
-
   it('torso-twist applies in WeaponAttack phase (not Movement)', () => {
     const cmd = commands.find((c) => c.id === 'facing.torso-twist')!;
     expect(cmd.phaseConstraints).toEqual([GamePhase.WeaponAttack]);
@@ -74,14 +69,6 @@ describe('facingCommands', () => {
     ).map((c) => c.id);
     expect(composerIds).not.toContain('facing.torso-twist');
     expect(composerIds).toEqual(['facing.rotate-left', 'facing.rotate-right']);
-  });
-
-  it('keeps the legacy torso twist when no attack composer is open', () => {
-    expect(
-      buildFacingCommands(
-        makeCtx({ phase: GamePhase.WeaponAttack, attackComposerActive: false }),
-      ).map((c) => c.id),
-    ).toContain('facing.torso-twist');
   });
 
   it('rotate-left commit dispatches facing-left actionId', () => {

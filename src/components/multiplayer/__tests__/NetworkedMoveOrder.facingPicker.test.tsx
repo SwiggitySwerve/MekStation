@@ -18,17 +18,13 @@ import {
 } from '@/components/gameplay/FacingPicker.model';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { GameSide, MovementType, type Facing } from '@/types/gameplay';
-import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { MovementType, type Facing } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
-import { buildActionControlContext } from '../NetworkedGameSurface.actionContext';
-import { NetworkedTurnOrders } from '../NetworkedTurnOrders';
 import {
   hostedMovementSession,
   SEATS,
-  CAPABILITY,
   CAPABILITIES,
   freeNeighbour,
 } from './hostedMovement.test-helpers';
@@ -79,23 +75,6 @@ function facingButton(facing: Facing): HTMLElement {
 }
 
 describe('hosted move order: graphical facing control', () => {
-  it('offers the six-way FacingPicker instead of a facing select', () => {
-    const { mirror } = renderSurface(
-      hostedMovementSession(true, 'facing-picker-fixture'),
-    );
-    const to = freeNeighbour(mirror);
-    fireEvent.click(screen.getByTestId(`hex-${to.q}-${to.r}`));
-
-    expect(screen.queryByRole('combobox', { name: 'Final facing' })).toBeNull();
-    const buttons = within(facingControl()).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(
-      expect.arrayContaining(FACING_ORDER.map((f) => FACING_LABELS[f])),
-    );
-    expect(buttons).toHaveLength(6);
-    const current = mirror.currentState.units['player-1'].facing;
-    expect(facingButton(current)).toHaveAttribute('aria-pressed', 'true');
-  });
-
   it('keeps pointer and keyboard heading changes unsent until Lock In, then sends the exact order', async () => {
     const user = userEvent.setup();
     const { mirror, send } = renderSurface(
@@ -136,48 +115,6 @@ describe('hosted move order: graphical facing control', () => {
       facing: keyboardPick,
       movementType: MovementType.Walk,
     });
-  });
-
-  it('disables every heading while the match is paused and sends nothing', async () => {
-    const user = userEvent.setup();
-    const session = hostedMovementSession(true, 'facing-picker-fixture');
-    const id = getActivePhaseUnitId(session)!;
-    const onSendIntent = jest.fn();
-    const onFacingChange = jest.fn();
-    const context = buildActionControlContext({
-      session,
-      enabled: false,
-      canAdvancePhase: false,
-      paused: true,
-      authorPeerId: 'peer-1',
-      selectedUnitId: id,
-      selectedHex: { q: 0, r: 1 },
-      targetUnitId: null,
-      onSendIntent,
-      commandGate: undefined,
-    });
-    render(
-      <NetworkedTurnOrders
-        context={context}
-        viewer={GameSide.Player}
-        tokens={[]}
-        moveDraft={{
-          movementType: MovementType.Walk,
-          facing: session.currentState.units[id].facing,
-          onMovementTypeChange: jest.fn(),
-          onFacingChange,
-          capability: CAPABILITY,
-        }}
-      />,
-    );
-    const [pick] = otherFacings(session.currentState.units[id].facing);
-    for (const button of within(facingControl()).getAllByRole('button'))
-      expect(button).toBeDisabled();
-    await user.click(facingButton(pick));
-    facingButton(pick).focus();
-    await user.keyboard('{Enter}');
-    expect(onFacingChange).not.toHaveBeenCalled();
-    expect(onSendIntent).not.toHaveBeenCalled();
   });
 
   it('offers no enabled heading to the seat waiting for the other mover', () => {

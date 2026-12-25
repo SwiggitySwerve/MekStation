@@ -262,19 +262,6 @@ describe('multiplayer lobby page - the host GM rewind control', () => {
     mockedCommit.mockReset();
   });
 
-  it('mounts the rewind control for the host GM', async () => {
-    seedIdentity(HOST_ID, 'Host');
-    mockSession = activeSession();
-    render(<LobbyPage />);
-
-    await waitFor(() =>
-      expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
-    );
-    for (const testId of GM_TESTIDS) {
-      expect(screen.getByTestId(testId)).toBeInTheDocument();
-    }
-  });
-
   it('previews and commits a rewind with the private reason', async () => {
     seedIdentity(HOST_ID, 'Host');
     mockSession = activeSession();

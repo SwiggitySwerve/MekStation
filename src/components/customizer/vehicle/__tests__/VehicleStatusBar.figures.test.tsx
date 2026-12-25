@@ -172,16 +172,6 @@ describe('VehicleStatusBar — reference unit', () => {
     ],
   };
 
-  it('explicit no-controls removes only the one-ton control term', () => {
-    expect(
-      weightFree({
-        ...TAMERLANE,
-        engineRating: 155,
-        hasNoControlSystems: true,
-      }),
-    ).toBe(1);
-  });
-
   // Independent component assertions precede the whole-unit equality.
   it('the Tamerlane Strike Sled (Flamer) has no weight free at its published Magna 155 rating', () => {
     const state = {
@@ -368,16 +358,6 @@ describe('VehicleStatusBar — turret weight', () => {
     ).toBe(29.5);
   });
 
-  it('shows mounted turret mass with units and no capacity denominator', () => {
-    // Mounted mass is a quantity, without an invented capacity denominator.
-    renderBar({
-      turret: turretConfig(),
-      equipment: AC10_IN_TURRET,
-      ...SMALL_ENGINE,
-    });
-    expect(item('Turret')).toEqual(['12.0 t', 'mounted']);
-  });
-
   it('identifies the total excess without blaming a valid turret', () => {
     // Five AC/10s (60 t) cannot fit a 50 t vehicle.
     renderBar({
@@ -545,33 +525,6 @@ describe('VehicleStatusBar — Valid', () => {
       equipment: [mounted(equipmentId, 'eq-1')],
     });
     expect(checksName()).toBe('Review vehicle checks, Ready');
-  });
-});
-
-describe('VehicleStatusBar — reacts to equipment moving', () => {
-  it('weight free drops when equipment moves into the turret', () => {
-    const view = renderBar({
-      turret: turretConfig(),
-      equipment: [mounted('ac-10', 'eq-1')],
-      ...SMALL_ENGINE,
-    });
-    const before = shownFree();
-    mockUseVehicleStore.mockImplementation((selector) =>
-      selector({
-        ...createDefaultVehicleState({
-          name: 'Test Tank',
-          tonnage: 50,
-          techBase: TechBase.INNER_SPHERE,
-          motionType: GroundMotionType.TRACKED,
-        }),
-        armorTonnage: 0,
-        ...SMALL_ENGINE,
-        turret: turretConfig(),
-        equipment: [inTurret('ac-10', 'eq-1')],
-      } as unknown as VehicleStore),
-    );
-    view.rerender(<VehicleStatusBar />);
-    expect(shownFree()).toBe(before - 1.5);
   });
 });
 

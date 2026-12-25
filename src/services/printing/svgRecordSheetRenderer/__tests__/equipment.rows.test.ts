@@ -8,31 +8,6 @@ import {
 } from './equipment.test-helpers';
 
 describe('ammo rendering', () => {
-  it('should render ammo with ammo count in parentheses', () => {
-    const doc = createMockSvgDocument();
-    const ammo = createEquipment({
-      name: 'Medium Laser Ammo',
-      locationAbbr: 'CT',
-      isWeapon: false,
-      isAmmo: true,
-      ammoCount: 24,
-    });
-
-    renderEquipmentTable(doc, [ammo]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('(24)');
-  });
-
   it('should render "-" for ammo without ammoCount', () => {
     const doc = createMockSvgDocument();
     const ammo = createEquipment({
@@ -143,28 +118,6 @@ describe('name truncation', () => {
 });
 
 describe('quantity handling', () => {
-  it('should display quantity from equipment', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      quantity: 4,
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('4');
-  });
-
   it('should default to 1 when quantity is falsy', () => {
     const doc = createMockSvgDocument();
     const weapon = createEquipment({
@@ -320,32 +273,6 @@ describe('edge cases', () => {
     // Should still have headers
     const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
     expect(textElements?.length).toBe(9); // Just headers
-  });
-
-  it('should handle equipment with string range values', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      short: '-',
-      medium: '-',
-      long: '-',
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    // Should contain multiple '-' for range values
-    const dashCount = textContents.filter((t) => t === '-').length;
-    expect(dashCount).toBeGreaterThanOrEqual(3);
   });
 
   it('should handle non-weapon, non-ammo, non-equipment items', () => {

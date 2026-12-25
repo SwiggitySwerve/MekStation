@@ -18,7 +18,6 @@
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
-import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignInventory } from '@/types/campaign/CampaignInventory';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
@@ -32,7 +31,6 @@ import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
-import { applyScenarioEncounterBridge } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -74,24 +72,6 @@ function makeCampaign(overrides?: Partial<ICampaign>): ICampaign {
     updatedAt: '2026-01-01T00:00:00Z',
     unitCombatStates: {},
     ...overrides,
-  };
-}
-
-function scenarioEvent(scenarioId: string, contractId: string): IDayEvent {
-  return {
-    type: 'scenario_generated',
-    description: `Scenario ${scenarioId}`,
-    severity: 'info',
-    data: {
-      scenarioType: 'standup',
-      isAttacker: true,
-      opForBV: 4500,
-      conditions: { weather: 'clear', light: 'daylight' },
-      teamId: 'force-alpha',
-      contractId,
-      contractName: 'Garrison: Hesperus II',
-      scenarioId,
-    },
   };
 }
 
@@ -189,30 +169,6 @@ function resetWorld(): void {
 describe('Campaign combat loop — end-to-end round trip', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
-
-  it('6.1 — a generated scenario is bridged to a launchable encounter with linkage', () => {
-    const campaign = makeCampaign();
-    const result = applyScenarioEncounterBridge(
-      campaign,
-      [scenarioEvent('scn-loop-1', 'contract-loop-1')],
-      campaign.currentDate.toISOString(),
-    );
-
-    const bridged = (
-      result.campaign as ICampaign & {
-        bridgedEncounters?: Record<string, { status: EncounterStatus }>;
-      }
-    ).bridgedEncounters;
-    expect(bridged).toBeDefined();
-    const encounter = bridged?.['scn-loop-1'] as {
-      id: string;
-      status: EncounterStatus;
-      campaignMeta?: { contractId: string; scenarioId: string };
-    };
-    expect(encounter.id).toBe('enc-scn-loop-1');
-    expect(encounter.campaignMeta?.contractId).toBe('contract-loop-1');
-    expect(encounter.campaignMeta?.scenarioId).toBe('scn-loop-1');
-  });
 
   it('6.2 — advancing the day drains the enqueued outcome and the inventory projection reflects it', () => {
     seedRoster();

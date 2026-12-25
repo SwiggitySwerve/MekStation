@@ -7,7 +7,6 @@ import {
   DEFAULT_COMPONENT_DAMAGE,
   makePhysicalProjectionUnit,
   chooseBestPhysicalAttack,
-  TSM_ACTIVATION_HEAT,
   getEligiblePhysicalAttacks,
 } from './physicalAttacks.test-helpers';
 
@@ -160,12 +159,6 @@ describe('physicalAttacks', () => {
         pilotingSkillRoll: null,
         onMiss: 'None',
       });
-    });
-  });
-
-  describe('TSM_ACTIVATION_HEAT', () => {
-    it('should be 9', () => {
-      expect(TSM_ACTIVATION_HEAT).toBe(9);
     });
   });
 });

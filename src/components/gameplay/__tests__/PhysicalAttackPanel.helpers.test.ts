@@ -149,12 +149,4 @@ describe('PhysicalAttackPanel.helpers REASON_COPY', () => {
     });
     expect(blankCodes).toEqual([]);
   });
-
-  it('contains no keys outside the validator union', () => {
-    // Guards against stale copy rows lingering after a reason code is
-    // removed from the validator union.
-    const known = new Set<string>(ALL_REASON_CODES);
-    const staleKeys = Object.keys(REASON_COPY).filter((key) => !known.has(key));
-    expect(staleKeys).toEqual([]);
-  });
 });

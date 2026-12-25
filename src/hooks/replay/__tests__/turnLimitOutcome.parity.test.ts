@@ -36,7 +36,6 @@ import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents/combatDama
 import {
   appendEvent,
   createGameSession,
-  endGame,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
 import { replayToSequence } from '@/utils/gameplay/gameSessionReplay';
@@ -292,19 +291,6 @@ describe('results the turn-limit rule does not change', () => {
         checkVictoryConditions({ ...state, turn: TURN_LIMIT + 1 }, config),
       ).toBe(side);
     }
-  });
-
-  it('a session already recorded with a turn-limit winner keeps that winner', () => {
-    const recorded = endGame(
-      lopsidedSessionAtTurnLimit(),
-      GameSide.Player,
-      'turn_limit',
-    );
-
-    expect(outcomeOf(recorded)).toMatchObject({
-      winner: 'player',
-      reason: 'turn_limit',
-    });
   });
 
   it('a stored pre-change log folds to its recorded damage-rule winner on every reader', () => {

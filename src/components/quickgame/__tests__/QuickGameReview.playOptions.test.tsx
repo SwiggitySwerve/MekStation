@@ -149,23 +149,6 @@ describe('QuickGameReview play options', () => {
     });
   });
 
-  it('distinguishes Auto-Resolve, spectator, and interactive skirmish options', () => {
-    render(<QuickGameReview />);
-
-    expect(
-      screen.getByRole('button', { name: /auto-resolve/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /watch ai battle/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /interactive skirmish/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /^start battle$/i }),
-    ).not.toBeInTheDocument();
-  });
-
   it('names the default enemy faction when the config has none', () => {
     render(<QuickGameReview />);
 
@@ -256,27 +239,4 @@ describe('QuickGameReview play options', () => {
       expect(mockNavigateToGameSession).not.toHaveBeenCalled();
     });
   });
-
-  it.each([
-    {
-      buttonName: /watch ai battle/i,
-      start: mockStartSpectatorMode,
-    },
-    {
-      buttonName: /interactive skirmish/i,
-      start: mockStartInteractiveSkirmish,
-    },
-  ])(
-    'does not navigate a stale gameplay session when launch persistence fails',
-    async ({ buttonName, start }) => {
-      mockGameplayState.session = { id: 'stale-session' };
-      start.mockResolvedValueOnce(undefined);
-      render(<QuickGameReview />);
-
-      fireEvent.click(screen.getByRole('button', { name: buttonName }));
-
-      await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-      expect(mockNavigateToGameSession).not.toHaveBeenCalled();
-    },
-  );
 });

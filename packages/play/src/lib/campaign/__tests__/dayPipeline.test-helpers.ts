@@ -92,6 +92,20 @@ function createThrowingProcessor(id: string, phase: DayPhase): IDayProcessor {
 // DayPhase Tests
 // =============================================================================
 
+describe('DayPhase', () => {
+  it('should have correct ascending order', () => {
+    expect(DayPhase.SETUP).toBeLessThan(DayPhase.PERSONNEL);
+    expect(DayPhase.PERSONNEL).toBeLessThan(DayPhase.FACILITIES);
+    expect(DayPhase.FACILITIES).toBeLessThan(DayPhase.MARKETS);
+    expect(DayPhase.MARKETS).toBeLessThan(DayPhase.MISSIONS);
+    expect(DayPhase.MISSIONS).toBeLessThan(DayPhase.UNITS);
+    expect(DayPhase.UNITS).toBeLessThan(DayPhase.FORCES);
+    expect(DayPhase.FORCES).toBeLessThan(DayPhase.FINANCES);
+    expect(DayPhase.FINANCES).toBeLessThan(DayPhase.EVENTS);
+    expect(DayPhase.EVENTS).toBeLessThan(DayPhase.CLEANUP);
+  });
+});
+
 // =============================================================================
 // DayPipelineRegistry Tests
 // =============================================================================

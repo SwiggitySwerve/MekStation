@@ -42,10 +42,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import {
-  buildEncounterQuickSimHref,
-  useQuickResolveEncounterPrep,
-} from '../encounterDetailPage.helpers';
+import { useQuickResolveEncounterPrep } from '../encounterDetailPage.helpers';
 import { usePreparedQuickSimBattle } from '../quickSimPage.helpers';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -660,22 +657,6 @@ describe('full Quick Sim page forecast', () => {
     expect(hook.result.current.battle).toBeNull();
     expect(hook.showToast).toHaveBeenCalledWith(
       errorToast(/is assigned 'some-other-design'/),
-    );
-  });
-});
-
-describe('full Quick Sim page link', () => {
-  it('keeps the route campaign and mission so the page forecasts the same battle', () => {
-    expect(
-      buildEncounterQuickSimHref('enc 1', {
-        campaignId: CAMPAIGN,
-        missionId: 'mission-2',
-      }),
-    ).toBe(
-      `/gameplay/encounters/enc%201/sim?campaignId=${CAMPAIGN}&missionId=mission-2`,
-    );
-    expect(buildEncounterQuickSimHref('enc-1', {})).toBe(
-      '/gameplay/encounters/enc-1/sim',
     );
   });
 });

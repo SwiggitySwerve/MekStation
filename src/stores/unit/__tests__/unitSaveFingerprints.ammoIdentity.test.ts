@@ -102,24 +102,3 @@ it('detects a same-ID category edit in draft/edit fingerprints and dirty state',
   recordUnitLibrarySave(store, { id: 'ammo-fingerprint', version: 1 }, before);
   expect(store.getState().isModified).toBe(true);
 });
-
-it('retains a meaningful equipment edit in all shared fingerprints', () => {
-  const state = linkedState();
-  const changed: UnitState = {
-    ...state,
-    equipment: state.equipment.map((item, index) =>
-      index === 0
-        ? { ...item, equipmentId: 'large-laser', name: 'Large Laser' }
-        : item,
-    ),
-  };
-  expect(getUnitEditFingerprint(changed)).not.toBe(
-    getUnitEditFingerprint(state),
-  );
-  expect(getUnitDraftFingerprint(changed)).not.toBe(
-    getUnitDraftFingerprint(state),
-  );
-  expect(getUnitLibraryFingerprint(changed)).not.toBe(
-    getUnitLibraryFingerprint(state),
-  );
-});

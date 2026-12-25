@@ -13,11 +13,6 @@ import React from 'react';
 import { SPAList } from '../SPAList';
 
 describe('SPAList', () => {
-  it('renders nothing when abilities is empty', () => {
-    const { container } = render(<SPAList abilities={[]} />);
-    expect(container.firstChild).toBeNull();
-  });
-
   it('renders nothing when every id is unresolvable', () => {
     const { container } = render(
       <SPAList

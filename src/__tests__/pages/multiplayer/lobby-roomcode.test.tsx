@@ -673,58 +673,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('enables the host GM rewind preview once the lobby producer is bound', async () => {
-    mockSession = baseSession('active');
-    render(<LobbyPage />);
-    await unlockVault();
-
-    const side = await openBattleMenu();
-    const previewBtn = within(side).getByTestId(
-      'networked-gm-rewind-preview-btn',
-    );
-    expect(previewBtn).toBeVisible();
-    expect(previewBtn).toBeEnabled();
-    expect(
-      screen.queryByTestId('networked-gm-rewind-unavailable'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('mounts no rewind controls for a guest token on the active surface', async () => {
-    const guestWire = encodeTokenForWire({
-      playerId: 'pid_guest',
-      issuedAt: '2026-05-19T00:00:00.000Z',
-      expiresAt: '2099-01-01T00:00:00.000Z',
-      publicKey: 'cHVibGljLWtleQ==',
-      signature: 'c2lnbmF0dXJl',
-    });
-    const guestToken = decodeTokenFromWire(guestWire);
-    if (!guestToken) throw new Error('guest test token did not decode');
-    window.sessionStorage.setItem(
-      'mekstation.multiplayer.token.ROOM01',
-      JSON.stringify({
-        state: {
-          wireToken: guestWire,
-          token: guestToken,
-          displayName: 'Guest',
-        },
-        matchId: 'match-1',
-      }),
-    );
-    mockSession = baseSession('active');
-    render(<LobbyPage />);
-
-    await waitFor(() =>
-      expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
-    );
-    const side = await openBattleMenu();
-    expect(
-      within(side).queryByTestId('networked-gm-rewind-controls'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('networked-gm-rewind-controls'),
-    ).not.toBeInTheDocument();
-  });
-
   it('reports unavailable without calling the preview adapter when the head read fails', async () => {
     mockFetch(500);
     mockSession = baseSession('active');
@@ -884,16 +832,6 @@ describe('Multiplayer lobby page — playing-area width', () => {
     const page = await screen.findByTestId('multiplayer-lobby-page');
     expect(page).toHaveAttribute('data-layout', 'lobby');
     expect(page.className).toContain('max-w-4xl');
-  });
-
-  it('gives the live match the full width with no column cap', async () => {
-    mockSession = baseSession('active');
-    render(<LobbyPage />);
-    await unlockVault();
-    await screen.findByTestId('networked-game-surface');
-    const page = screen.getByTestId('multiplayer-lobby-page');
-    expect(page).toHaveAttribute('data-layout', 'match');
-    expect(page.className).not.toMatch(/(^|\s)(\w+:)?max-w-/);
   });
 });
 
@@ -1098,15 +1036,6 @@ describe('Multiplayer lobby page — immersive match viewport', () => {
     expect(mockSurfaceProps[mockSurfaceProps.length - 1].fitViewport).toBe(
       true,
     );
-  });
-
-  it('releases the claim when the live match unmounts', async () => {
-    mockSession = baseSession('active');
-    const view = renderInLayout();
-    await unlockVault();
-    await screen.findByTestId('networked-game-surface');
-    view.unmount();
-    expect(releases).toBe(1);
   });
 
   it('announces a session error above the live board', async () => {

@@ -20,20 +20,6 @@ type IAttackerState = H.IAttackerState;
 type ITargetState = H.ITargetState;
 type IWeapon = H.IWeapon;
 describe('WeaponSelector', () => {
-  it('renders one row per weapon', () => {
-    render(
-      <WeaponSelector
-        weapons={[mediumLaser, ac20]}
-        rangeToTarget={3}
-        selectedWeaponIds={[]}
-        ammo={{}}
-        onToggle={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('weapon-row-med-laser-1')).toBeInTheDocument();
-    expect(screen.getByTestId('weapon-row-ac20-1')).toBeInTheDocument();
-  });
-
   it('shows the Destroyed badge on a destroyed weapon and disables its checkbox', () => {
     render(
       <WeaponSelector

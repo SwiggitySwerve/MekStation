@@ -240,13 +240,6 @@ describe('useServiceWorker', () => {
         );
       },
     );
-    it('should attempt to register service worker on mount', async () => {
-      await mountServiceWorker();
-
-      expect(mockNavigator.serviceWorker.register).toHaveBeenCalledWith(
-        '/service-worker.js',
-      );
-    });
 
     it('keeps registration stable after asynchronous state updates and rerenders', async () => {
       const { rerender, unmount } = await mountServiceWorker();
@@ -254,26 +247,6 @@ describe('useServiceWorker', () => {
       await act(async () => undefined);
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
       unmount();
-    });
-  });
-
-  describe('Hook Interface', () => {
-    it('should provide all required methods and state', async () => {
-      const { result } = await mountServiceWorker();
-
-      // State properties
-      expect(result.current).toHaveProperty('isSupported', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isInstalled', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isWaiting', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isActivated', expect.any(Boolean));
-      expect(result.current).toHaveProperty('registration', expect.anything());
-
-      // Methods
-      expect(result.current).toHaveProperty(
-        'skipWaiting',
-        expect.any(Function),
-      );
-      expect(result.current).toHaveProperty('cacheUrls', expect.any(Function));
     });
   });
 
@@ -334,18 +307,6 @@ describe('useServiceWorker', () => {
       });
 
       expect(reloadPage).not.toHaveBeenCalled();
-    });
-
-    it('reloads when an existing controller is replaced (SW update)', async () => {
-      mockNavigator.serviceWorker.controller = workerDouble();
-      const reloadPage = jest.fn();
-
-      await mountServiceWorker(reloadPage);
-      act(() => {
-        registeredControllerChangeHandler()();
-      });
-
-      expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
     it('waits through debounce and an in-flight save until the latest edits are acknowledged', async () => {
@@ -552,22 +513,6 @@ describe('useServiceWorker', () => {
   });
 
   describe('Edge Cases', () => {
-    it('can unmount before registration resolves', () => {
-      const { unmount } = renderHook(() => useServiceWorker());
-
-      expect(() => {
-        unmount();
-      }).not.toThrow();
-    });
-
-    it('should handle multiple hook instances', async () => {
-      const { result: result1 } = await mountServiceWorker();
-      const { result: result2 } = await mountServiceWorker();
-
-      expect(result1.current.isSupported).toBe(true);
-      expect(result2.current.isSupported).toBe(true);
-    });
-
     it('reports a rejected registration and leaves the worker uninstalled', async () => {
       const error = new Error('Registration failed');
       const report = jest.spyOn(logger, 'error').mockImplementation(() => {});

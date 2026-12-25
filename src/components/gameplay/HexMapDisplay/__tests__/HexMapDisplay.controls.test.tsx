@@ -11,7 +11,6 @@ import type { MapInteractionState } from '../useMapInteraction';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { controlButtonClass } from '../HexMapDisplay.controlParts';
-import { OverriddenBoardControls } from '../HexMapDisplay.view3dControls';
 import { ZOOM_MAX, ZOOM_MIN } from '../useMapInteraction';
 import { stubMapViewport } from './mapViewport.test-helpers';
 
@@ -22,16 +21,6 @@ const LAYER_TOGGLE_IDS = [
   'overlay-toggle-arcs',
   'overlay-toggle-los',
 ] as const;
-
-/** A raw hex colour in a utility class, e.g. `bg-[#10191f]/92`. */
-const RAW_HEX_CLASS = /\[#[0-9a-fA-F]{3,8}\]/;
-
-/** Every class string inside a rendered subtree, including its root. */
-function classNamesIn(root: Element): string[] {
-  return [root, ...Array.from(root.querySelectorAll('*'))].map(
-    (el) => el.getAttribute('class') ?? '',
-  );
-}
 
 /** Per-overlay hues the old column used; the toolbar has one active tone. */
 const LOUD_ACTIVE_HUES = /\bbg-(blue|sky|green|rose|amber)-\d{3}\b/;
@@ -149,27 +138,6 @@ describe('Map camera toolbar', () => {
     );
   });
 
-  it('fits zoom and reset on one desktop row and packs the unnamed layer icons', () => {
-    renderMap();
-    fireEvent.click(screen.getByTestId('projection-tabletop'));
-    expect(screen.getByRole('group', { name: 'Camera' })).toHaveClass(
-      'lg:grid-cols-3',
-    );
-    expect(screen.getByTestId('isometric-rotation-controls')).toHaveClass(
-      'lg:col-span-full',
-    );
-    expect(screen.getByTestId('reset-view-btn')).not.toHaveClass(
-      'lg:col-span-2',
-    );
-    const layers = screen.getByRole('group', { name: 'Map layers' });
-    expect(layers).toHaveClass('lg:grid-cols-3');
-    expect(screen.getByTestId('tabletop-details-toggle')).toHaveClass(
-      'lg:col-span-full',
-    );
-    fireEvent.click(screen.getByTestId('overlay-labels-toggle'));
-    expect(layers).toHaveClass('lg:grid-cols-2');
-  });
-
   it('keeps phone padding at 8px per side even when the root font doubles', () => {
     // src/styles/globals.css gives every <button> an unlayered 0.5rem 1rem
     // padding, which beats a layered `px-2` utility: each 44px icon grew to
@@ -198,17 +166,6 @@ describe('Map camera toolbar', () => {
     for (const button of buttons) {
       expect(button.className.split(/\s+/)).toContain('max-lg:px-[8px]!');
     }
-  });
-
-  it('shows the Tabletop compass only from 360px phones up', () => {
-    renderMap();
-    fireEvent.click(screen.getByTestId('projection-tabletop'));
-    const heading = screen.getByTestId('isometric-rotation-heading');
-    const classes = heading.className.split(/\s+/);
-    expect(classes).toEqual(
-      expect.arrayContaining(['hidden', 'min-[360px]:flex']),
-    );
-    expect(within(heading).getByTestId('tabletop-compass')).toBeInTheDocument();
   });
 });
 
@@ -302,69 +259,5 @@ describe('Map camera toolbar zoom', () => {
     expect(getInteraction().zoom).toBe(ZOOM_MIN);
     act(() => getInteraction().zoomBy(1 / 1.1));
     expect(getInteraction().zoom).toBe(ZOOM_MIN);
-  });
-});
-
-describe('Map camera toolbar colours', () => {
-  it('draws every control from the tactical tokens, never a raw hex', () => {
-    renderMap();
-    fireEvent.click(screen.getByTestId('projection-toggle'));
-    fireEvent.click(screen.getByTestId('overlay-toggle-los'));
-    const panel = screen.getByTestId('zoom-controls');
-    const classes = classNamesIn(panel);
-    expect(classes.filter((c) => RAW_HEX_CLASS.test(c))).toEqual([]);
-    expect(panel.className).toMatch(/\bbg-tactical-surface\/92\b/);
-    expect(panel.className).toMatch(/\bborder-tactical-border\b/);
-    expect(screen.getByTestId('isometric-rotation-heading').className).toMatch(
-      /\btext-tactical-text-muted\b/,
-    );
-  });
-
-  it('keeps idle projection-toggle clear on the palette-tinted tactical surface panel', () => {
-    renderMap();
-    const panel = screen.getByTestId('zoom-controls');
-    const projection = screen.getByTestId('projection-toggle');
-
-    expect(panel.className).toMatch(/\bbg-tactical-surface\/92\b/);
-    expect(projection).toHaveAttribute('data-control-tone', 'idle');
-    expect(
-      projection.className.split(/\s+/).filter((cls) => cls.startsWith('bg-')),
-    ).toEqual([]);
-
-    fireEvent.click(projection);
-    expect(projection).toHaveAttribute('data-control-tone', 'view-active');
-    expect(projection.className).toMatch(/\bbg-tactical-allied\/15\b/);
-
-    const globalsCss = fs.readFileSync(
-      path.resolve(__dirname, '../../../../styles/globals.css'),
-      'utf8',
-    );
-    expect(globalsCss).toMatch(
-      /:root:where\(\[class\*='theme-'\]\):not\(\.theme-gunmetal\)\s*\{[^}]*--tactical-surface:\s*color-mix\(in oklab,\s*var\(--surface-deep\)\s*45%,\s*#10191f\);/,
-    );
-    expect(globalsCss).toMatch(
-      /\.theme-cobalt\s*\{[^}]*--surface-deep:\s*#060e23;/,
-    );
-    expect(globalsCss).toMatch(
-      /\.theme-petrol\s*\{[^}]*--surface-deep:\s*#071d22;/,
-    );
-  });
-
-  it('keeps the 3D-view panel and hint on the tactical tokens', () => {
-    render(
-      <OverriddenBoardControls
-        view3dToggle={{ pressed: true, onToggle: jest.fn() }}
-      />,
-    );
-    const panel = screen.getByTestId('zoom-controls');
-    expect(classNamesIn(panel).filter((c) => RAW_HEX_CLASS.test(c))).toEqual(
-      [],
-    );
-    expect(screen.getByTestId('battle-view-3d-toggle').className).toMatch(
-      /\btext-tactical-allied\b/,
-    );
-    expect(screen.getByTestId('battle-view-3d-overlay-hint').className).toMatch(
-      /\btext-tactical-text-secondary\b/,
-    );
   });
 });

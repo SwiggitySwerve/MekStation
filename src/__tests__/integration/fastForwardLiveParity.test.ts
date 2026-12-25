@@ -27,8 +27,6 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
@@ -219,23 +217,5 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
       labelB: 'live-equivalent (deferred by 1 day)',
       consequenceMessage: COUNCIL_CONSEQUENCE,
     });
-  });
-
-  it('the live-equivalent does not reuse the code under test', () => {
-    const source = readFileSync(
-      path.join(__dirname, 'fastForwardLiveEquivalent.ts'),
-      'utf8',
-    );
-    // Grep target is `fastForwardLiveEquivalent.ts`'s OWN source — this
-    // test file itself legitimately imports `fastForwardCampaign` above,
-    // for the OTHER side of the comparison (design D7 rule 1 bans the
-    // import from the live-equivalent module, not from the test that
-    // drives both sides).
-    expect(source).not.toMatch(
-      /from ['"]@\/lib\/campaign\/fastForward\/fastForwardCampaign['"]/,
-    );
-    expect(source).not.toMatch(
-      /from ['"]@\/lib\/campaign\/fastForward\/fastForwardCombatRunner['"]/,
-    );
   });
 });

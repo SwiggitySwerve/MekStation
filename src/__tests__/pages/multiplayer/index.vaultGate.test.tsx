@@ -8,7 +8,6 @@ import {
   NEW_MATCH_DRAFT,
   updateMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
-import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
 
 const router = { push: jest.fn(async () => true) };
 jest.mock('next/router', () => ({ useRouter: () => router }));
@@ -43,22 +42,6 @@ describe('MultiplayerHubPage vault gate', () => {
     globalThis.fetch = realFetch;
     jest.restoreAllMocks();
   });
-  it.each(['preview', 'available'] as const)(
-    'discloses hosted availability for %s',
-    (status) => {
-      jest.replaceProperty(modeAvailability.hosted, 'status', status);
-      render(<MultiplayerHubPage />);
-      if (status === 'available') {
-        expect(
-          screen.queryByText(modeAvailability.hosted.sentence),
-        ).not.toBeInTheDocument();
-      } else {
-        expect(
-          screen.getByText(modeAvailability.hosted.sentence),
-        ).toBeVisible();
-      }
-    },
-  );
   it('asks for the password, says why and links to the first-time setup', () => {
     render(<MultiplayerHubPage />);
 

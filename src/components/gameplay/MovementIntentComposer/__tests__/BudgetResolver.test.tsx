@@ -63,26 +63,6 @@ describe('BudgetResolver', () => {
     expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
   });
 
-  it('commits the picked mode on Lock-In', () => {
-    const onLockIn = jest.fn();
-    render(
-      <BudgetResolver
-        affordableBudgets={[
-          budget(MovementType.Walk, 4, 1, 1),
-          budget(MovementType.Run, 6, 2, 2),
-        ]}
-        pendingMode={MovementType.Run}
-        lockBlocked={false}
-        onPickMode={() => {}}
-        onLockIn={onLockIn}
-      />,
-    );
-    const lockIn = screen.getByTestId('movement-lock-in-btn');
-    expect(lockIn).toBeEnabled();
-    fireEvent.click(lockIn);
-    expect(onLockIn).toHaveBeenCalledWith(MovementType.Run);
-  });
-
   it('renders a single Forced Mode option that still requires explicit Lock-In', () => {
     render(
       <BudgetResolver

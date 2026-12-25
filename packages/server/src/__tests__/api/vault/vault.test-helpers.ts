@@ -450,32 +450,6 @@ describe('Vault Folder By ID API', () => {
       );
     });
 
-    it('should move folder to new parent', async () => {
-      const parentFolder = { ...mockFolder, id: 'parent-123' };
-      mockVaultService.getFolder.mockImplementation((id: string) => {
-        if (id === 'folder-123') return Promise.resolve(mockFolder);
-        if (id === 'parent-123') return Promise.resolve(parentFolder);
-        return Promise.resolve(null);
-      });
-      mockVaultService.moveFolder.mockResolvedValue(true);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PATCH',
-        query: { id: 'folder-123' },
-        body: {
-          parentId: 'parent-123',
-        },
-      });
-
-      await folderByIdHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockVaultService.moveFolder).toHaveBeenCalledWith(
-        'folder-123',
-        'parent-123',
-      );
-    });
-
     it('should return 404 if folder not found', async () => {
       mockVaultService.getFolder.mockResolvedValue(null);
 

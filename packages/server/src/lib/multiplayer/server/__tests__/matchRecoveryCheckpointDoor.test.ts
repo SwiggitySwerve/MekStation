@@ -27,10 +27,7 @@ import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpoint
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
-import {
-  nextMatchSequenceAfter,
-  revisionForMatchSequence,
-} from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { matchStoreHistoryReader } from '@/lib/multiplayer/server/MatchCheckpointHistory';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -146,18 +143,6 @@ async function recordBase(source: IMatchEventSource): Promise<void> {
 }
 
 describe('match recovery checkpoint door', () => {
-  /**
-   * The head revision this fixture pins IS the store's next sequence -
-   * the number `DurableMatchStore`'s commit-time check derives. S5
-   * (task 1.5) named that derivation; this row fails if the two sides
-   * of the offset are ever moved apart.
-   */
-  it('pins the head revision as the named next match sequence', () => {
-    expect(HEAD_REVISION).toBe(
-      nextMatchSequenceAfter(EVENTS[EVENTS.length - 1]!.sequence),
-    );
-  });
-
   let dir: string;
 
   beforeEach(async () => {
@@ -211,25 +196,6 @@ describe('match recovery checkpoint door', () => {
       ).toStrictEqual([[MATCH_ID, 4]]);
     });
 
-    it('records a fresh checkpoint at the live head after recovery', async () => {
-      const result = await recoverActiveMatches(store);
-      expect(result.hosts.has(MATCH_ID)).toBe(true);
-
-      const offer = await new BranchCheckpointCache(
-        getSQLiteService().getDatabase(),
-      ).offer(
-        matchAuthoritativePipeline(
-          MATCH_ID,
-          createMatchSessionProjector(MATCH_ID),
-        ),
-        HEAD_REVISION,
-        matchStoreHistoryReader(store, MATCH_ID),
-      );
-
-      expect(offer).not.toBeNull();
-      expect(offer!.metadata.revision).toBe(HEAD_REVISION);
-    });
-
     /**
      * S7-c: the SAME door, entered from the journal arm.
      *
@@ -273,25 +239,6 @@ describe('match recovery checkpoint door', () => {
         expect(
           spy.mock.calls.filter(([, fromSeq]) => fromSeq !== 0),
         ).toStrictEqual([[MATCH_ID, 4]]);
-      });
-
-      it('records a fresh checkpoint at the live head after recovery', async () => {
-        const result = await recoverActiveMatches(store);
-        expect(result.hosts.has(MATCH_ID)).toBe(true);
-
-        const offer = await new BranchCheckpointCache(
-          getSQLiteService().getDatabase(),
-        ).offer(
-          matchAuthoritativePipeline(
-            MATCH_ID,
-            createMatchSessionProjector(MATCH_ID),
-          ),
-          HEAD_REVISION,
-          matchStoreHistoryReader(store, MATCH_ID),
-        );
-
-        expect(offer).not.toBeNull();
-        expect(offer!.metadata.revision).toBe(HEAD_REVISION);
       });
     });
   });

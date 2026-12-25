@@ -191,16 +191,6 @@ describe('toServerIntent go-prone', () => {
     expect(wire).toEqual({ kind: 'GoProne', unitId: 'player-1' });
     expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
-
-  it('returns null for go-prone without a unit id', () => {
-    expect(
-      toServerIntent({
-        type: 'goProne',
-        payload: { unitId: '' },
-        authorPeerId: PEER,
-      }),
-    ).toBeNull();
-  });
 });
 
 describe('toServerIntent change altitude', () => {

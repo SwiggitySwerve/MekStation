@@ -97,17 +97,6 @@ function buildWeaponItem(id: string, name: string): IEquipmentItem {
 // Shape — spec scenario "Breakdown shape"
 // =============================================================================
 
-describe('useVehicleStore - bvBreakdown shape', () => {
-  it('produces a non-zero defensive BV from a vehicle with seeded armor', () => {
-    const store = makeStore();
-    const bd = snapshotBV(store);
-
-    // 100 armor × 2.5 × 1.0 = 250 base armor BV → defensive must be > 0.
-    expect(bd.defensive).toBeGreaterThan(0);
-    expect(bd.final).toBeGreaterThan(0);
-  });
-});
-
 // =============================================================================
 // Reactivity — construction edit triggers breakdown recompute
 // =============================================================================

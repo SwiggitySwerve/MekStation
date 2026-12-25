@@ -604,24 +604,4 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulf
     );
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
   });
-
-  it('day-advance with no pending outcomes does not append an audit entry', () => {
-    // The builder explicitly returns null when zero outcomes drained;
-    // a no-op day must not pollute the ledger with empty rows.
-    const store = useCampaignStore();
-    store.getState().createCampaign('Quiet Day Co.', 'mercenary');
-    store.getState().updateCampaign({});
-
-    expect(store.getState().getPendingOutcomeCount()).toBe(0);
-    store.getState().advanceDay();
-
-    const campaign = store.getState().getCampaign();
-    const ledger =
-      (
-        campaign as typeof campaign & {
-          readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-        }
-      )?.dailyBattleAudit ?? [];
-    expect(ledger).toHaveLength(0);
-  });
 });

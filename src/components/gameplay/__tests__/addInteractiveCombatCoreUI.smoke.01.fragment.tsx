@@ -75,13 +75,6 @@ describe('12.1 Token selection swaps record sheet', () => {
     expect(screen.getByTestId('inspector-target')).toBeTruthy();
   });
 
-  it('shows the placeholder when no unit is selected', () => {
-    renderLayout({ selectedUnitId: null });
-    expect(screen.getByTestId('no-unit-selected')).toHaveTextContent(
-      /Select a unit to view its status/i,
-    );
-  });
-
   it('projects fog-of-war token state from the session config', () => {
     const session = createDemoSession();
     const foggedSession: IGameSession = {

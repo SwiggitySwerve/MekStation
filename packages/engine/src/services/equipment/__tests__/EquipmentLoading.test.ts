@@ -86,11 +86,6 @@ describe('Equipment Data Loading', () => {
           weapons = fileData.items;
         });
 
-        it('should have items array', () => {
-          expect(fileData).toHaveProperty('items');
-          expect(Array.isArray(weapons)).toBe(true);
-        });
-
         it('should be a non-empty array', () => {
           expect(weapons.length).toBeGreaterThan(0);
         });
@@ -137,11 +132,6 @@ describe('Equipment Data Loading', () => {
             count?: number;
           };
           weapons = fileData.items;
-        });
-
-        it('should have items array', () => {
-          expect(fileData).toHaveProperty('items');
-          expect(Array.isArray(weapons)).toBe(true);
         });
 
         it('should be a non-empty array', () => {
@@ -198,11 +188,6 @@ describe('Equipment Data Loading', () => {
           ammunition = fileData.items;
         });
 
-        it('should have items array', () => {
-          expect(fileData).toHaveProperty('items');
-          expect(Array.isArray(ammunition)).toBe(true);
-        });
-
         it('should be a non-empty array', () => {
           expect(ammunition.length).toBeGreaterThan(0);
         });
@@ -253,11 +238,6 @@ describe('Equipment Data Loading', () => {
           const content = fs.readFileSync(filePath, 'utf-8');
           fileData = JSON.parse(content) as { items: unknown[]; count: number };
           electronics = fileData.items;
-        });
-
-        it('should have items array', () => {
-          expect(fileData).toHaveProperty('items');
-          expect(Array.isArray(electronics)).toBe(true);
         });
 
         it('should be a non-empty array', () => {

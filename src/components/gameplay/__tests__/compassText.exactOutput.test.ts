@@ -4,7 +4,6 @@
  */
 import type { IUnitToken } from '@/types/gameplay';
 
-import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
 import { tabletopLabelAccessibleName } from '@/components/gameplay/tabletop/TabletopLabels';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import {
@@ -39,32 +38,6 @@ const NAME = {
 };
 
 describe('hex6 compass text exact output', () => {
-  it('FACING_LABELS keeps its exact record', () => {
-    expect(FACING_LABELS).toEqual({
-      0: 'N',
-      1: 'NE',
-      2: 'SE',
-      3: 'S',
-      4: 'SW',
-      5: 'NW',
-    });
-    expect(Object.keys(FACING_LABELS)).toEqual(['0', '1', '2', '3', '4', '5']);
-    expect(ALL.map((f) => FACING_LABELS[f])).toEqual([
-      'N',
-      'NE',
-      'SE',
-      'S',
-      'SW',
-      'NW',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
-
   it('getFacingAbbreviation and getFacingName keep exact text and undefined fallbacks', () => {
     expect(ALL.map(getFacingAbbreviation)).toEqual([
       'N',

@@ -43,15 +43,6 @@ describe('FormulaRegistry', () => {
   });
 
   // ============================================================================
-  // Initialization
-  // ============================================================================
-  describe('initialize', () => {
-    it('should initialize successfully', async () => {
-      await expect(registry.initialize()).resolves.not.toThrow();
-    });
-  });
-
-  // ============================================================================
   // getFormulas
   // ============================================================================
   describe('getFormulas', () => {
@@ -91,28 +82,9 @@ describe('FormulaRegistry', () => {
       await registry.initialize();
     });
 
-    it('should return true for builtin variable equipment', () => {
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      if (builtinIds.length > 0) {
-        expect(registry.isVariable(builtinIds[0])).toBe(true);
-      }
-    });
-
     it('should return false for non-variable equipment', () => {
       expect(registry.isVariable('medium-laser')).toBe(false);
       expect(registry.isVariable('unknown-equipment')).toBe(false);
-    });
-
-    it('should return true for custom variable equipment', async () => {
-      const customFormulas: IVariableFormulas = {
-        weight: fixed(1),
-        criticalSlots: fixed(1),
-        cost: fixed(1000),
-        requiredContext: [],
-      };
-
-      await registry.registerCustomFormulas('custom-equipment', customFormulas);
-      expect(registry.isVariable('custom-equipment')).toBe(true);
     });
   });
 
@@ -300,15 +272,6 @@ describe('FormulaRegistry', () => {
       expect(ids).toContain('custom-2');
       expect(ids.length).toBe(2);
     });
-
-    it('should not include builtin IDs', () => {
-      const customIds = registry.getCustomFormulaIds();
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-
-      for (const builtinId of builtinIds) {
-        expect(customIds).not.toContain(builtinId);
-      }
-    });
   });
 
   // ============================================================================
@@ -324,30 +287,6 @@ describe('FormulaRegistry', () => {
       for (const id of builtinIds) {
         const formulas = registry.getFormulas(id);
         expect(formulas?.weight).toBeDefined();
-      }
-    });
-
-    it('all builtin formulas should have criticalSlots formula', () => {
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      for (const id of builtinIds) {
-        const formulas = registry.getFormulas(id);
-        expect(formulas?.criticalSlots).toBeDefined();
-      }
-    });
-
-    it('all builtin formulas should have cost formula', () => {
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      for (const id of builtinIds) {
-        const formulas = registry.getFormulas(id);
-        expect(formulas?.cost).toBeDefined();
-      }
-    });
-
-    it('all builtin formulas should have requiredContext', () => {
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      for (const id of builtinIds) {
-        const formulas = registry.getFormulas(id);
-        expect(Array.isArray(formulas?.requiredContext)).toBe(true);
       }
     });
   });

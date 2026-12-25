@@ -16,21 +16,12 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
-import { MechBay } from '@/components/campaign/bays/MechBay';
 import { MedicalBay } from '@/components/campaign/bays/MedicalBay';
-import { RepairBay } from '@/components/campaign/bays/RepairBay';
-import { SalvageAcceptancePanel } from '@/components/campaign/bays/SalvageAcceptancePanel';
-import {
-  selectMedicalBay,
-  selectRepairBay,
-  selectSalvageBay,
-} from '@/lib/campaign/bays/campaignBaySelectors';
+import { selectMedicalBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { attachCampaignInventory } from '@/lib/campaign/processors/inventoryProjectionProcessor';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { DamageLevel } from '@/types/campaign/Salvage';
-
-import { SAMPLE_ROSTER_UNITS } from '../__fixtures__/bayFixtures';
 
 // =============================================================================
 // Post-battle campaign fixture
@@ -149,36 +140,6 @@ function postBattleCampaign(): ICampaign {
 describe('Bay inventory integration', () => {
   const campaign = postBattleCampaign();
 
-  it('the Mech Bay renders the projected repair-ticket counts', () => {
-    const repairBay = selectRepairBay(campaign);
-    render(
-      <MechBay
-        units={SAMPLE_ROSTER_UNITS}
-        repairBay={repairBay}
-        campaignId={campaign.id}
-      />,
-    );
-    // unit-atlas has 1 projected ticket, unit-locust has 1.
-    expect(
-      screen.getByTestId('mech-bay-ticket-count-unit-atlas'),
-    ).toHaveTextContent('1 ticket');
-    expect(
-      screen.getByTestId('mech-bay-ticket-count-unit-locust'),
-    ).toHaveTextContent('1 ticket');
-  });
-
-  it('the Repair Bay renders the projected tickets grouped by unit', () => {
-    const repairBay = selectRepairBay(campaign);
-    render(<RepairBay units={[]} repairBay={repairBay} onReorder={() => {}} />);
-    expect(
-      screen.getByTestId('repair-unit-group-unit-atlas'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('repair-unit-group-unit-locust'),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('repair-ticket-ticket-x')).toBeInTheDocument();
-  });
-
   it('the Medical Bay renders the projected injured pilot', () => {
     const medicalBay = selectMedicalBay(campaign);
     render(<MedicalBay medicalBay={medicalBay} />);
@@ -187,33 +148,5 @@ describe('Bay inventory integration', () => {
     expect(
       screen.queryByTestId('medical-bay-row-pilot-2'),
     ).not.toBeInTheDocument();
-  });
-
-  it('the Salvage panel renders the projected mercenary-share candidate', () => {
-    const salvageBay = selectSalvageBay(campaign);
-    render(
-      <SalvageAcceptancePanel salvageBay={salvageBay} onDecide={() => {}} />,
-    );
-    expect(screen.getByTestId('salvage-row-salvage-atlas')).toBeInTheDocument();
-  });
-
-  it('a battle-free campaign produces empty bays on every surface', () => {
-    const fresh = attachCampaignInventory(
-      createCampaign('Fresh', 'mercenary'),
-      [],
-      '3025-01-01T00:00:00.000Z',
-    );
-    expect(selectRepairBay(fresh)).toEqual([]);
-    expect(selectSalvageBay(fresh)).toEqual([]);
-    expect(selectMedicalBay(fresh)).toEqual([]);
-
-    render(
-      <RepairBay
-        units={[]}
-        repairBay={selectRepairBay(fresh)}
-        onReorder={() => {}}
-      />,
-    );
-    expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
   });
 });

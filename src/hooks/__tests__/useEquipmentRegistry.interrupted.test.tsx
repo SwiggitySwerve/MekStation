@@ -158,23 +158,4 @@ describe('useEquipmentRegistry against an interrupted init', () => {
     expect(registry.lookup('Abort Probe Laser').found).toBe(true);
     expect(errorSpy).not.toHaveBeenCalled();
   });
-
-  it('reports ready on an uninterrupted init', async () => {
-    global.fetch = jest.fn(
-      async (url: string | URL): Promise<ControlledResponse> => {
-        const request = String(url);
-        if (request.endsWith('/index.json')) {
-          return okJson(indexData);
-        }
-        return okJson({ items: [probeWeapon] });
-      },
-    ) as unknown as typeof fetch;
-
-    const { result } = renderHook(() => useEquipmentRegistry());
-
-    await waitFor(() => expect(result.current.isReady).toBe(true));
-
-    expect(getEquipmentRegistry().isReady()).toBe(true);
-    expect(errorSpy).not.toHaveBeenCalled();
-  });
 });

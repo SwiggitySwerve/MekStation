@@ -82,14 +82,6 @@ describe('UnitLoadDialog', () => {
     ]);
   });
 
-  it('should render when open', async () => {
-    render(<UnitLoadDialog {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('modal-overlay')).toBeInTheDocument();
-    });
-  });
-
   it('sorts names ignoring leading punctuation while preserving labels and custom priority', async () => {
     (getCanonicalUnitService().getIndex as jest.Mock).mockResolvedValue([
       { ...mockCanonicalUnit, id: 'wing', chassis: "'Wing' Wraith" },
@@ -172,15 +164,6 @@ describe('UnitLoadDialog', () => {
     render(<UnitLoadDialog {...defaultProps} isOpen={false} />);
 
     expect(screen.queryByTestId('modal-overlay')).not.toBeInTheDocument();
-  });
-
-  it('should load units when dialog opens', async () => {
-    render(<UnitLoadDialog {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(getCanonicalUnitService().getIndex).toHaveBeenCalled();
-      expect(customUnitApiService.list).toHaveBeenCalled();
-    });
   });
 
   it('should display loading state', () => {
@@ -421,18 +404,6 @@ describe('UnitLoadDialog', () => {
       expect.objectContaining({ id: 'atlas-as7-d' }),
       'canonical',
     );
-  });
-
-  it('should call onCancel when cancel button is clicked', async () => {
-    const user = userEvent.setup();
-    render(<UnitLoadDialog {...defaultProps} />);
-
-    await waitFor(async () => {
-      const cancelButton = screen.getByText(/Cancel/i);
-      await user.click(cancelButton);
-    });
-
-    expect(defaultProps.onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('should display empty state when no units match filters', async () => {

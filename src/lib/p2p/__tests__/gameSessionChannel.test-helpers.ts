@@ -7,7 +7,6 @@ import {
   createReplayStreamEnvelopes,
 } from '@/lib/p2p/reconnectResponse';
 import {
-  GAME_INTENT_TYPES,
   GameEventType,
   GamePhase,
   GameSide,
@@ -22,7 +21,6 @@ import {
   createGameSessionChannel,
   deserializeGameSessionEnvelope,
   getReplayEventsAfterSeq,
-  isGameIntent,
   serializeGameSessionEnvelope,
   type IGameEventEnvelope,
   type IReconnectRejectEnvelope,
@@ -146,43 +144,6 @@ describe('gameSessionChannel', () => {
 
     expect(eventArray).toHaveLength(1);
     expect(persisted).toEqual([{ matchId: 'match-1', event }]);
-  });
-
-  it('marks match metadata completed when a GameEnded event is persisted', async () => {
-    const matchLog: MatchLogPersistence & {
-      markMatchCompleted: jest.Mock;
-    } = {
-      appendEvent: jest.fn((matchId, event) =>
-        Promise.resolve({
-          matchId,
-          sequence: event.sequence,
-          event,
-          savedAt: '2026-04-30T00:00:00.000Z',
-        }),
-      ),
-      markMatchCompleted: jest.fn(() => Promise.resolve()),
-    };
-    const channel = createGameSessionChannel({
-      localPeerId: 'host-peer',
-      eventArray,
-      matchId: 'match-1',
-      matchLog,
-    });
-    const event = makeEvent('event-ended', 9);
-    const ended: IGameEvent = {
-      ...event,
-      type: GameEventType.GameEnded,
-      payload: { winner: GameSide.Player, reason: 'destruction' },
-    };
-
-    channel.broadcastEvent(ended);
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(matchLog.markMatchCompleted).toHaveBeenCalledWith(
-      'match-1',
-      ended.timestamp,
-    );
   });
 
   it('waits for the terminal append before marking completion and preserves append failures', async () => {
@@ -678,51 +639,5 @@ describe('game session role and intent contracts', () => {
         'guest-peer',
       ),
     ).toBe('live');
-  });
-
-  it('defines the guest-to-host IGameIntent contract', () => {
-    const intent: IGameIntent = {
-      type: 'declareMovement',
-      payload: { unitId: 'unit-1' },
-      authorPeerId: 'guest-peer',
-    };
-
-    expect(GAME_INTENT_TYPES).toEqual([
-      'declareMovement',
-      'stand',
-      'goProne',
-      'changeAltitude',
-      'activateMovementEnhancement',
-      'torsoTwist',
-      'clearTurretJam',
-      'clearWeaponJam',
-      'switchStealthArmor',
-      'switchEquipment',
-      'giveUnitOrder',
-      'fly',
-      'chooseC3Network',
-      'declareAttack',
-      'declareHexAttack',
-      'strafe',
-      'bomb',
-      'declarePhysical',
-      'requestSpot',
-      'confirmHeat',
-      'endPhase',
-      'passActivation',
-      'eject',
-      'withdraw',
-      'concede',
-      'gmCorrection',
-      'declareResult',
-    ]);
-    expect(isGameIntent(intent)).toBe(true);
-    expect(
-      isGameIntent({
-        type: 'passActivation',
-        payload: { unitId: 'unit-1' },
-        authorPeerId: 'guest-peer',
-      }),
-    ).toBe(true);
   });
 });

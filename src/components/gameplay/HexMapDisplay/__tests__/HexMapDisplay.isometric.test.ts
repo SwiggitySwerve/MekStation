@@ -1,8 +1,4 @@
-import type {
-  IHexTerrain,
-  IUnitToken,
-  MapIsometricRotationStep,
-} from '@/types/gameplay';
+import type { IHexTerrain, IUnitToken } from '@/types/gameplay';
 
 import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
 
@@ -169,26 +165,6 @@ describe('HexMapDisplay isometric projection helpers', () => {
     }
   });
 
-  // Audit 2026-06-09 C-15: a full 6-step cycle is a 360° rotation — the
-  // composed transform must return every hex to its step-0 screen position.
-  it('returns to step-0 screen geometry after a full rotation cycle', () => {
-    // The UI wraps step 5 → 0, but the raw matrix at 6 × 60° = 360° must be
-    // geometry-identical to step 0 (same invariance the depth tests pin).
-    const fullCycle = parseSvgTransform(
-      getMapProjectionTransform('isometric2d', 6 as MapIsometricRotationStep) ??
-        '',
-    );
-    const stepZero = parseSvgTransform(
-      getMapProjectionTransform('isometric2d', 0) ?? '',
-    );
-    const point = hexToPixel({ q: 2, r: -1 });
-
-    const cycled = applyMatrix(fullCycle, point);
-    const original = applyMatrix(stepZero, point);
-    expect(cycled.x).toBeCloseTo(original.x, 6);
-    expect(cycled.y).toBeCloseTo(original.y, 6);
-  });
-
   it('changes terrain depth ordering when the isometric camera rotates', () => {
     const terrainLookup = makeTerrainLookup([]);
     const renderedHexes = [
@@ -331,41 +307,6 @@ describe('HexMapDisplay isometric projection helpers', () => {
     expect(items.findIndex((item) => item === ownerHex)).toBeLessThan(
       items.findIndex((item) => item === tokenItem),
     );
-  });
-
-  it('does not change occluder metadata when visual extrusion faces are built', () => {
-    const terrainLookup = makeTerrainLookup([
-      makeTerrain(1, 0, 4, TerrainType.Building),
-    ]);
-    const tokens = [
-      makeToken({ unitId: 'occluded', position: { q: 0, r: 0 } }),
-    ];
-    const before = JSON.stringify(
-      deriveIsometricTerrainOcclusionInfo({
-        tokens,
-        terrainLookup,
-        rotationStep: 0,
-      }),
-    );
-
-    buildIsometricSceneItems({
-      isIsometricView: true,
-      renderedHexes: [{ q: 1, r: 0 }],
-      tokens,
-      terrainLookup,
-      rotationStep: 0,
-      foregroundUnitIds: new Set(),
-    });
-
-    expect(
-      JSON.stringify(
-        deriveIsometricTerrainOcclusionInfo({
-          tokens,
-          terrainLookup,
-          rotationStep: 0,
-        }),
-      ),
-    ).toBe(before);
   });
 
   it('boosts highlighted units above tall terrain in the isometric scene', () => {

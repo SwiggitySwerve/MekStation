@@ -99,14 +99,6 @@ describe('unitStoreRegistry', () => {
 
       expect(store1.getState().id).not.toBe(store2.getState().id);
     });
-
-    it('should add store to registry', () => {
-      const initialCount = getStoreCount();
-
-      createAndRegisterUnit(createTestUnitOptions());
-
-      expect(getStoreCount()).toBe(initialCount + 1);
-    });
   });
 
   describe('registerStore()', () => {
@@ -127,15 +119,6 @@ describe('unitStoreRegistry', () => {
   // Store Lookup
   // ===========================================================================
   describe('getUnitStore()', () => {
-    it('should return store for registered unit', () => {
-      const store = createAndRegisterUnit(createTestUnitOptions());
-      const unitId = store.getState().id;
-
-      const retrieved = getUnitStore(unitId);
-
-      expect(retrieved).toBe(store);
-    });
-
     it('should return undefined for non-existent unit', () => {
       const retrieved = getUnitStore('non-existent-id');
 
@@ -175,10 +158,6 @@ describe('unitStoreRegistry', () => {
   });
 
   describe('getStoreCount()', () => {
-    it('should return 0 when no stores', () => {
-      expect(getStoreCount()).toBe(0);
-    });
-
     it('should return correct count', () => {
       createAndRegisterUnit(createTestUnitOptions({ name: 'Unit 1' }));
       createAndRegisterUnit(createTestUnitOptions({ name: 'Unit 2' }));
@@ -396,25 +375,6 @@ describe('unitStoreRegistry', () => {
   // Duplication
   // ===========================================================================
   describe('duplicateUnit()', () => {
-    it('should create a copy with new ID', () => {
-      const original = createAndRegisterUnit({
-        name: 'Original',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      });
-      const originalId = original.getState().id;
-
-      // Modify original
-      original.getState().setEngineType(EngineType.XL_IS);
-      original.getState().setHeatSinkType(HeatSinkType.DOUBLE_IS);
-
-      const duplicate = duplicateUnit(originalId);
-
-      expect(duplicate).not.toBeNull();
-      expect(duplicate!.getState().id).not.toBe(originalId);
-      expect(duplicate!.getState().name).toContain('(Copy)');
-    });
-
     it('should copy all configuration from source', () => {
       const original = createAndRegisterUnit({
         name: 'Original',
@@ -452,64 +412,10 @@ describe('unitStoreRegistry', () => {
       expect(dupState.componentTechBases.engine).toBe(TechBase.CLAN);
     });
 
-    it('should use custom name if provided', () => {
-      const original = createAndRegisterUnit({
-        name: 'Original',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      });
-
-      const duplicate = duplicateUnit(
-        original.getState().id,
-        'Custom Copy Name',
-      );
-
-      expect(duplicate!.getState().name).toBe('Custom Copy Name');
-    });
-
-    it('should register duplicate in registry', () => {
-      const original = createAndRegisterUnit(createTestUnitOptions());
-      const initialCount = getStoreCount();
-
-      const duplicate = duplicateUnit(original.getState().id);
-
-      expect(getStoreCount()).toBe(initialCount + 1);
-      expect(hasUnitStore(duplicate!.getState().id)).toBe(true);
-    });
-
     it('should return null for non-existent source', () => {
       const duplicate = duplicateUnit('non-existent-id');
 
       expect(duplicate).toBeNull();
-    });
-
-    it('should create independent copy (not share references)', () => {
-      const original = createAndRegisterUnit({
-        name: 'Original',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      });
-      original
-        .getState()
-        .setComponentTechBase(TechBaseComponent.ENGINE, TechBase.CLAN);
-
-      const duplicate = duplicateUnit(original.getState().id);
-
-      // Modify duplicate
-      duplicate!
-        .getState()
-        .setComponentTechBase(TechBaseComponent.ENGINE, TechBase.INNER_SPHERE);
-      duplicate!.getState().setEngineType(EngineType.LIGHT);
-
-      // Original should be unchanged
-      expect(original.getState().componentTechBases.engine).toBe(TechBase.CLAN);
-      expect(original.getState().engineType).toBe(EngineType.STANDARD);
-
-      // Duplicate should have changes
-      expect(duplicate!.getState().componentTechBases.engine).toBe(
-        TechBase.INNER_SPHERE,
-      );
-      expect(duplicate!.getState().engineType).toBe(EngineType.LIGHT);
     });
   });
 

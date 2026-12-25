@@ -129,6 +129,15 @@ describe('AttackAI', () => {
   });
 
   describe('selectTarget', () => {
+    it('should return null when no targets available', () => {
+      const attackAI = new AttackAI();
+      const random = new SeededRandom(12345);
+
+      const selected = attackAI.selectTarget([], random);
+
+      expect(selected).toBeNull();
+    });
+
     it('should be deterministic with same seed', () => {
       const attackAI = new AttackAI();
       const targets: IAIUnitState[] = [

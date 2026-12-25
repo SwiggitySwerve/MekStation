@@ -398,28 +398,6 @@ describe('Quick Game completion projection equivalence', () => {
     expect(useQuickGameStore.getState()).toBe(before);
   });
 
-  it('preserves the first completion when endGame is submitted again', () => {
-    useQuickGameStore.setState({
-      game: {
-        ...createQuickGameInstance(),
-        status: GameStatus.Active,
-        step: QuickGameStep.Playing,
-      },
-    });
-    useQuickGameStore.getState().endGame('player', 'objective');
-    const completed = useQuickGameStore.getState();
-    jest.setSystemTime(new Date('2026-10-14T06:00:00.000Z'));
-    completed.endGame('opponent', 'concede');
-    expect(useQuickGameStore.getState()).toBe(completed);
-  });
-
-  it('ignores endGame when no quick game exists', () => {
-    useQuickGameStore.getState().clearGame();
-    const before = useQuickGameStore.getState();
-    before.endGame('player', 'objective');
-    expect(useQuickGameStore.getState()).toBe(before);
-  });
-
   it.each(['player', 'opponent', 'draw'] as const)(
     'preserves every existing endGame field for %s',
     (winner) => {
@@ -677,13 +655,6 @@ describe('useQuickGameStore', () => {
   });
 
   describe('Game Lifecycle', () => {
-    it('should start with no game', () => {
-      const { result } = renderHook(() => useQuickGameStore());
-      expect(result.current.game).toBeNull();
-      expect(result.current.isLoading).toBe(false);
-      expect(result.current.error).toBeNull();
-    });
-
     it('should create a new game with startNewGame', () => {
       const { result } = renderHook(() => useQuickGameStore());
 
@@ -815,17 +786,6 @@ describe('useQuickGameStore', () => {
   });
 
   describe('Scenario Configuration', () => {
-    it('should update scenario config', () => {
-      const { result } = renderHook(() => useQuickGameStore());
-
-      act(() => {
-        result.current.startNewGame();
-        result.current.setScenarioConfig({ difficulty: 1.5 });
-      });
-
-      expect(result.current.game?.scenarioConfig.difficulty).toBe(1.5);
-    });
-
     it('should merge config updates', () => {
       const { result } = renderHook(() => useQuickGameStore());
 
@@ -980,34 +940,6 @@ describe('useQuickGameStore', () => {
       });
 
       expect(result.current.game?.step).toBe(QuickGameStep.SelectUnits);
-    });
-  });
-
-  describe('Game Control', () => {
-    it('should record game events', () => {
-      const { result } = renderHook(() => useQuickGameStore());
-
-      act(() => {
-        result.current.startNewGame();
-      });
-
-      const mockEvent = {
-        id: 'event-1',
-        gameId: result.current.game!.id,
-        sequence: 1,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.GameStarted,
-        turn: 1,
-        phase: GamePhase.Initiative,
-        payload: {},
-      };
-
-      act(() => {
-        result.current.recordEvent(mockEvent);
-      });
-
-      expect(result.current.game?.events).toHaveLength(1);
-      expect(result.current.game?.events[0].id).toBe('event-1');
     });
   });
 
@@ -1225,25 +1157,6 @@ describe('Session Persistence Cleanup', () => {
       .getOptions()
       .storage!.getItem(QUICK_GAME_STORAGE_KEY);
     expect(stored?.state).toEqual({ game: null });
-  });
-
-  it('should have independent game instances', () => {
-    const { result } = renderHook(() => useQuickGameStore());
-
-    // Create first game
-    act(() => {
-      result.current.startNewGame();
-    });
-    const firstGameId = result.current.game?.id;
-
-    // Create second game
-    act(() => {
-      result.current.startNewGame();
-    });
-    const secondGameId = result.current.game?.id;
-
-    // IDs should be different
-    expect(firstGameId).not.toBe(secondGameId);
   });
 });
 

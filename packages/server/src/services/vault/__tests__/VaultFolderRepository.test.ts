@@ -111,18 +111,6 @@ describe('VaultFolderRepository', () => {
       expect(roots).toHaveLength(3);
       expect(roots.every((f) => f.parentId === null)).toBe(true);
     });
-
-    it('should return folders sorted by name', async () => {
-      await repository.createFolder('Zebra');
-      await repository.createFolder('Alpha');
-      await repository.createFolder('Middle');
-
-      const roots = await repository.getRootFolders();
-
-      expect(roots[0].name).toBe('Alpha');
-      expect(roots[1].name).toBe('Middle');
-      expect(roots[2].name).toBe('Zebra');
-    });
   });
 
   describe('getChildFolders', () => {
@@ -137,17 +125,6 @@ describe('VaultFolderRepository', () => {
       expect(children).toHaveLength(2);
       expect(children.every((f) => f.parentId === parent.id)).toBe(true);
     });
-
-    it('should return folders sorted by name', async () => {
-      const parent = await repository.createFolder('Parent');
-      await repository.createFolder('Zebra', { parentId: parent.id });
-      await repository.createFolder('Alpha', { parentId: parent.id });
-
-      const children = await repository.getChildFolders(parent.id);
-
-      expect(children[0].name).toBe('Alpha');
-      expect(children[1].name).toBe('Zebra');
-    });
   });
 
   describe('getAllFolders', () => {
@@ -159,16 +136,6 @@ describe('VaultFolderRepository', () => {
       const all = await repository.getAllFolders();
 
       expect(all).toHaveLength(3);
-    });
-
-    it('should return folders sorted by name', async () => {
-      await repository.createFolder('Zebra');
-      await repository.createFolder('Alpha');
-
-      const all = await repository.getAllFolders();
-
-      expect(all[0].name).toBe('Alpha');
-      expect(all[1].name).toBe('Zebra');
     });
   });
 

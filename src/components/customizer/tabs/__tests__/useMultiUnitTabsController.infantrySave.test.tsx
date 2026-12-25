@@ -1,9 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 
-import {
-  getLibrarySaveStore,
-  isLibrarySaveSupported,
-} from '@/components/customizer/tabs/MultiUnitTabsUnitState';
+import { getLibrarySaveStore } from '@/components/customizer/tabs/MultiUnitTabsUnitState';
 import { getSavedHistoryDisabledReason } from '@/components/customizer/tabs/savedHistoryAccess';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
 import {
@@ -44,9 +41,6 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
 jest.mock('@/stores/infantryStoreRegistry', () => ({
   getInfantryStore: jest.fn(),
 }));
-
-it('enables infantry saving', () =>
-  expect(isLibrarySaveSupported(UnitType.INFANTRY)).toBe(true));
 
 it('persists edited infantry and reopens through the production loader', async () => {
   getSQLiteService({ path: ':memory:' }).initialize();

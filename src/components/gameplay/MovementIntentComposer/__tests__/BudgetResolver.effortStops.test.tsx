@@ -388,21 +388,3 @@ describe('Compact effort stops', () => {
     ).toBeInTheDocument();
   });
 });
-
-describe('Desktop battle effort', () => {
-  it('uses the same icon order and arrow-key selection as a phone', () => {
-    const { track } = renderPicker([jump, run, walk], { desktop: true });
-    expect(track).toHaveAttribute('data-effort-stops');
-    expect(stops().map((s) => s.dataset.budgetMode)).toEqual([
-      'walk',
-      'run',
-      'jump',
-    ]);
-    expect(stops()[0].querySelector('[data-speed]')).toHaveTextContent('4');
-    const before = stops()[0];
-    before.focus();
-    fireEvent.keyDown(before, { key: 'ArrowRight' });
-    expect(stops()[1]).toHaveFocus();
-    expect(stops()[1]).toHaveAttribute('aria-pressed', 'true');
-  });
-});

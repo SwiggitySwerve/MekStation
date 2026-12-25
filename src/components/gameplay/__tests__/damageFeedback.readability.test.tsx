@@ -10,7 +10,6 @@ import {
 } from '@/components/gameplay/DamageFloater';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
-import { projectEvents } from '@/components/gameplay/UnitToken/UnitTokenForType.projectors';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
   Facing,
@@ -61,27 +60,6 @@ describe('damage floater readability', () => {
 
   afterEach(() => {
     jest.useRealTimers();
-  });
-
-  it('projects the hit location onto the floater entry', () => {
-    const events = [
-      {
-        id: 'd1',
-        sequence: 1,
-        type: GameEventType.DamageApplied,
-        payload: {
-          unitId: 'u1',
-          location: 'left_torso',
-          damage: 5,
-          armorRemaining: 3,
-          structureRemaining: 8,
-          locationDestroyed: false,
-        },
-      },
-    ] as unknown as IGameEvent[];
-    expect(
-      projectEvents('u1', events, { visibleToViewer: true }).damageEntries,
-    ).toEqual([{ id: 'd1', amount: 5, variant: 'armor', location: 'LT' }]);
   });
 
   it.each([

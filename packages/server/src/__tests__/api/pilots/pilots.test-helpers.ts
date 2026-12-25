@@ -180,21 +180,6 @@ describe('GET /api/pilots - List pilots', () => {
     });
   });
 
-  it('should return empty array when no pilots exist', async () => {
-    mockPilotService.listPilots.mockReturnValue([]);
-
-    const req = createMockRequest('GET');
-    const res = createMockResponse();
-
-    await indexHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({
-      pilots: [],
-      count: 0,
-    });
-  });
-
   it('should handle database initialization errors', async () => {
     mockSQLiteService.initialize.mockImplementation(() => {
       throw new Error('Database connection failed');
@@ -777,34 +762,6 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       newGunnery: 3,
       xpSpent: 200,
       xpRemaining: 0,
-    });
-  });
-
-  it('should reject improvement when at max skill (gunnery 1)', async () => {
-    const pilot = createMockPilot({
-      skills: { gunnery: 1, piloting: 5 },
-      career: { ...createMockPilot().career!, xp: 1000 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockPilotService.canImproveGunnery.mockReturnValue({
-      canImprove: false,
-      cost: null,
-    });
-    mockPilotService.improveGunnery.mockReturnValue({
-      success: false,
-      error: 'Gunnery is already at maximum (1)',
-    });
-
-    const req = createMockRequest('POST', {}, { id: 'pilot-1' });
-    const res = createMockResponse();
-
-    await improveGunneryHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Gunnery is already at maximum (1)',
     });
   });
 

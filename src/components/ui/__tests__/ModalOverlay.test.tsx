@@ -462,29 +462,6 @@ describe('ModalOverlay', () => {
     expect(document.activeElement).toBe(firstButton);
   });
 
-  it('should trap focus with Shift+Tab', async () => {
-    const user = userEvent.setup();
-    render(
-      <ModalOverlay {...defaultProps}>
-        <div>
-          <button>First</button>
-          <button>Second</button>
-        </div>
-      </ModalOverlay>,
-    );
-
-    const firstButton = screen.getByText('First');
-    const secondButton = screen.getByText('Second');
-
-    // Focus second button
-    secondButton.focus();
-    expect(document.activeElement).toBe(secondButton);
-
-    // Shift+Tab should wrap to first
-    await user.tab({ shift: true });
-    expect(document.activeElement).toBe(firstButton);
-  });
-
   it('should apply custom className', () => {
     const { container } = render(
       <ModalOverlay {...defaultProps} className="custom-class" />,

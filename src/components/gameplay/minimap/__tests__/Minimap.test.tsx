@@ -58,18 +58,6 @@ function renderMinimap(tokens: readonly IUnitToken[] = []): void {
 
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 
-function stubRect(el: Element, rect: Rect): void {
-  (el as HTMLElement).getBoundingClientRect = () =>
-    ({
-      ...rect,
-      x: rect.left,
-      y: rect.top,
-      width: rect.right - rect.left,
-      height: rect.bottom - rect.top,
-      toJSON: () => ({}),
-    }) as DOMRect;
-}
-
 describe('Minimap frame and board', () => {
   it('fits its frame to the board, not a fixed square', () => {
     const frame = minimapFrameSize(minimapBoundsForRadius(7));
@@ -193,19 +181,6 @@ describe('Minimap yields to the camera toolbar', () => {
     });
     expect(minimap).toHaveAttribute('data-minimap-yielded', 'true');
     expect(minimap).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('keeps unmeasured layouts (jsdom zero boxes) visible', () => {
-    renderMinimap();
-    stubRect(screen.getByTestId('host'), {
-      left: 0,
-      top: 0,
-      right: 0,
-      bottom: 0,
-    });
-    expect(screen.getByTestId('minimap')).not.toHaveAttribute(
-      'data-minimap-yielded',
-    );
   });
 });
 

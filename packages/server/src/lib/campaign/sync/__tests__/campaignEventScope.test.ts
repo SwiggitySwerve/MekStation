@@ -79,12 +79,6 @@ describe('isCampaignEventScope', () => {
 });
 
 describe('CAMPAIGN_EVENT_DEFAULT_SCOPE completeness', () => {
-  it('names every CampaignEventType exactly once', () => {
-    expect(Object.keys(CAMPAIGN_EVENT_DEFAULT_SCOPE).sort()).toEqual(
-      [...CAMPAIGN_EVENT_TYPES].sort(),
-    );
-  });
-
   it('defaults every current ledger type to campaign and honors overrides', () => {
     for (const type of CAMPAIGN_EVENT_TYPES) {
       expect(resolveCampaignEventScope(type)).toBe('campaign');

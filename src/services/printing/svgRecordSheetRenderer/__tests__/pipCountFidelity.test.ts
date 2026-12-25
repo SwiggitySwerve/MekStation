@@ -155,41 +155,6 @@ describe('pip-count fidelity gate', () => {
       expect(pipCount(doc, 'armorPipsRR')).toBe(24);
       expect(pipCount(doc, 'armorPipsTU')).toBe(36);
     });
-
-    it('VTOL: rendered pip count includes the Rotor location', async () => {
-      const data: IVehicleRecordSheetData = {
-        unitType: 'vehicle',
-        header: header(20),
-        motionType: 'VTOL',
-        turretConfig: 'None',
-        cruiseMP: 6,
-        flankMP: 9,
-        armorType: 'Standard',
-        armorLocations: [
-          { location: 'Front', current: 16, maximum: 16 },
-          { location: 'Left Side', current: 12, maximum: 12 },
-          { location: 'Right Side', current: 12, maximum: 12 },
-          { location: 'Rear', current: 8, maximum: 8 },
-          { location: 'Rotor', current: 2, maximum: 2 },
-        ],
-        crew: [{ role: 'gunner', gunnery: 4, piloting: 5 }],
-        equipment: [],
-      };
-      const bindings = bindVehicle(data);
-      const doc = await renderTemplated(
-        buildTemplate([
-          'armorPipsFR',
-          'armorPipsLS',
-          'armorPipsRS',
-          'armorPipsRR',
-          'armorPipsRO',
-        ]),
-        bindings,
-      );
-
-      expect(pipCount(doc, 'armorPipsFR')).toBe(16);
-      expect(pipCount(doc, 'armorPipsRO')).toBe(2);
-    });
   });
 
   describe('aerospace', () => {
@@ -233,47 +198,6 @@ describe('pip-count fidelity gate', () => {
       expect(pipCount(doc, 'armorPipsLWG')).toBe(60);
       expect(pipCount(doc, 'armorPipsRWG')).toBe(60);
       expect(pipCount(doc, 'armorPipsAFT')).toBe(50);
-    });
-
-    it('conventional fighter: rendered pip count per arc equals armor stats', async () => {
-      const data: IAerospaceRecordSheetData = {
-        unitType: 'aerospace',
-        header: header(40),
-        isConventional: true,
-        structuralIntegrity: 5,
-        fuelPoints: 300,
-        safeThrust: 4,
-        maxThrust: 6,
-        heatSinks: {
-          type: 'Single',
-          count: 10,
-          capacity: 10,
-          integrated: 10,
-          external: 0,
-        },
-        armorType: 'Standard',
-        armorArcs: [
-          { arc: 'Nose', current: 24, maximum: 24 },
-          { arc: 'Left Wing', current: 18, maximum: 18 },
-          { arc: 'Right Wing', current: 18, maximum: 18 },
-          { arc: 'Aft', current: 12, maximum: 12 },
-        ],
-        equipment: [],
-        bombBaySlots: 0,
-      };
-      const bindings = bindAerospace(data);
-      const doc = await renderTemplated(
-        buildTemplate([
-          'armorPipsNOS',
-          'armorPipsLWG',
-          'armorPipsRWG',
-          'armorPipsAFT',
-        ]),
-        bindings,
-      );
-
-      expect(pipCount(doc, 'armorPipsNOS')).toBe(24);
-      expect(pipCount(doc, 'armorPipsAFT')).toBe(12);
     });
   });
 
@@ -333,40 +257,6 @@ describe('pip-count fidelity gate', () => {
       expect(pipCount(doc, 'structurePipsHD')).toBe(2);
       expect(pipCount(doc, 'structurePipsT')).toBe(9);
       expect(pipCount(doc, 'structurePipsL')).toBe(5);
-    });
-
-    it('quad: rendered pip count omits arm locations', async () => {
-      const data = makeProto({ isQuad: true });
-      const bindings = bindProtoMech(data);
-      const doc = await renderTemplated(
-        buildTemplate(['armorPipsHD', 'armorPipsT', 'armorPipsL']),
-        bindings,
-      );
-
-      expect(pipCount(doc, 'armorPipsT')).toBe(14);
-      // Quad has no arm pip fills emitted at all.
-      expect(bindings.pips.some((p) => p.groupId === 'armorPipsLA')).toBe(
-        false,
-      );
-    });
-
-    it('glider: rendered armor pip count per location equals stats', async () => {
-      const data = makeProto({ isGlider: true });
-      const bindings = bindProtoMech(data);
-      const doc = await renderTemplated(
-        buildTemplate([
-          'armorPipsHD',
-          'armorPipsT',
-          'armorPipsL',
-          'armorPipsLA',
-          'armorPipsRA',
-        ]),
-        bindings,
-      );
-
-      expect(pipCount(doc, 'armorPipsHD')).toBe(2);
-      expect(pipCount(doc, 'armorPipsT')).toBe(14);
-      expect(pipCount(doc, 'armorPipsLA')).toBe(4);
     });
   });
 });

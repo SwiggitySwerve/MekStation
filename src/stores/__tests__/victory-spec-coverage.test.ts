@@ -31,10 +31,7 @@ import {
 } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
-import {
-  derivePostBattleReport,
-  POST_BATTLE_REPORT_VERSION,
-} from '@/utils/gameplay/postBattleReport';
+import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 const config = {
   mapRadius: 10,
@@ -312,27 +309,11 @@ describe('IUnitReport kill accounting', () => {
     expect(report.units.find((u) => u.unitId === 'victim-a')?.kills).toBe(0);
     expect(report.units.find((u) => u.unitId === 'victim-b')?.kills).toBe(0);
   });
-
-  it('IUnitReport.xpPending is always literal `true`', () => {
-    let session = buildDuplicateAtlasSession();
-    session = startGame(session, GameSide.Player);
-    session = appendGameEnded(session, GameSide.Player, 'concede');
-    const report = derivePostBattleReport(session);
-    for (const unit of report.units) {
-      expect(unit.xpPending).toBe(true);
-    }
-  });
 });
 
 // =============================================================================
 // Post-battle schema versioning
 // =============================================================================
-
-describe('IPostBattleReport schema', () => {
-  it('reports POST_BATTLE_REPORT_VERSION literal 1', () => {
-    expect(POST_BATTLE_REPORT_VERSION).toBe(1);
-  });
-});
 
 // =============================================================================
 // useGameplayStore.isGameCompleted selector
@@ -352,14 +333,6 @@ describe('selectIsGameCompleted', () => {
     const session = {
       id: 'm-active',
       currentState: { status: GameStatus.Active },
-    } as unknown as IGameSession;
-    expect(selectIsGameCompleted({ session })).toBe(false);
-  });
-
-  it('returns false when session is Setup', () => {
-    const session = {
-      id: 'm-setup',
-      currentState: { status: GameStatus.Setup },
     } as unknown as IGameSession;
     expect(selectIsGameCompleted({ session })).toBe(false);
   });

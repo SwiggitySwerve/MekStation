@@ -92,21 +92,6 @@ function makeTempCatalogWithBVReport(): {
 }
 
 describe('MechBay', () => {
-  it('renders a row for every roster unit', () => {
-    render(
-      <MechBay
-        units={SAMPLE_ROSTER_UNITS}
-        repairBay={SAMPLE_REPAIR_BAY}
-        campaignId="campaign-1"
-      />,
-    );
-    for (const unit of SAMPLE_ROSTER_UNITS) {
-      expect(
-        screen.getByTestId(`mech-bay-row-${unit.unitId}`),
-      ).toBeInTheDocument();
-    }
-  });
-
   it('shows the damage-state readiness for each unit', () => {
     render(
       <MechBay

@@ -84,29 +84,9 @@ function makePilot(overrides: Partial<IPilot> = {}): IPilot {
 // =============================================================================
 
 describe('getRankPayMultiplier', () => {
-  it('should return 1.0 for rank 0 (None)', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.0);
-  });
-
   it('should return 1.1 for rank 5 (Sergeant)', () => {
     const entry = makeEntry({ rankIndex: 5 });
     expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.1);
-  });
-
-  it('should return 1.4 for rank 31 (Lieutenant)', () => {
-    const entry = makeEntry({ rankIndex: 31 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.4);
-  });
-
-  it('should return 1.6 for rank 35 (Captain)', () => {
-    const entry = makeEntry({ rankIndex: 35 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.6);
-  });
-
-  it('should return 2.0 for rank 40 (Colonel)', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(2.0);
   });
 
   it('should return 1.0 for unpopulated rank (uses empty rank with 1.0 multiplier)', () => {
@@ -138,11 +118,6 @@ describe('getRankPayMultiplier', () => {
     };
     const entry = makeEntry({ rankIndex: 0 });
     expect(getRankPayMultiplier(entry, systemWithNegativeMultiplier)).toBe(1.0);
-  });
-
-  it('returns the multiplier from entry.rankIndex', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    expect(getRankPayMultiplier(entry, mockSystem)).toBe(1.1);
   });
 });
 

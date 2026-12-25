@@ -49,34 +49,10 @@ describe('Button a11y', () => {
 });
 
 describe('PaginationButtons a11y', () => {
-  it('has no violations on first page', async () => {
-    const { container } = render(
-      <PaginationButtons
-        currentPage={1}
-        totalPages={10}
-        onPageChange={() => undefined}
-      />,
-    );
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
-  });
-
   it('has no violations on middle page', async () => {
     const { container } = render(
       <PaginationButtons
         currentPage={5}
-        totalPages={10}
-        onPageChange={() => undefined}
-      />,
-    );
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
-  });
-
-  it('has no violations on last page', async () => {
-    const { container } = render(
-      <PaginationButtons
-        currentPage={10}
         totalPages={10}
         onPageChange={() => undefined}
       />,

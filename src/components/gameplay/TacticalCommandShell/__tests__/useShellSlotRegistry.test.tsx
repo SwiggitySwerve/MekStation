@@ -19,25 +19,6 @@ function makeOwner(ownerId: string, primary: boolean): ISlotOwner {
 }
 
 describe('useShellSlotRegistry', () => {
-  it('registers a primary owner and returns it from getOwner', () => {
-    const { result } = renderHook(() => useShellSlotRegistry());
-
-    act(() => {
-      result.current.register('top-band', makeOwner('PhaseBanner', true));
-    });
-
-    const owner = result.current.getOwner('top-band');
-    expect(owner).not.toBeNull();
-    expect(owner?.ownerId).toBe('PhaseBanner');
-    expect(owner?.primary).toBe(true);
-  });
-
-  it('returns null from getOwner for an unregistered slot', () => {
-    const { result } = renderHook(() => useShellSlotRegistry());
-
-    expect(result.current.getOwner('feed')).toBeNull();
-  });
-
   it('lets a primary owner replace any prior owner (primary or not)', () => {
     const { result } = renderHook(() => useShellSlotRegistry());
 

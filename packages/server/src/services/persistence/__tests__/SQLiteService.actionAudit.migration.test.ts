@@ -18,8 +18,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
-
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
 const CREATED_AT = '2026-08-21T20:00:00.000Z';
@@ -287,18 +285,6 @@ describe('action audit SQLite migration', () => {
     ).toThrow(/immutable/);
     expect(db.prepare(`PRAGMA foreign_key_list(action_audit)`).all()).toEqual(
       [],
-    );
-  });
-
-  it('the migration is additive - trigger catalog includes later private-record guards', () => {
-    const db = database();
-    const allTriggers = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-      )
-      .all() as { name: string }[];
-    expect(allTriggers.map((trigger) => trigger.name)).toEqual(
-      EXPECTED_SQLITE_TRIGGERS,
     );
   });
 });

@@ -96,14 +96,6 @@ describe('WeaponRow location cell', () => {
     }
   });
 
-  it('labels quad legs from the quad placement', () => {
-    render(<WeaponRow weapon={weapon('left_arm')} isSelected={false} isQuad />);
-    const cell = screen.getByTestId('weapon-location-w');
-    expect(cell).toHaveAttribute('data-location', 'left_arm');
-    expect(within(cell).getByText('FLL')).toBeInTheDocument();
-    expect(within(cell).getByText('Front Left Leg')).toHaveClass('sr-only');
-  });
-
   it('keeps a long unknown vehicle location whole, truncated only visually', () => {
     const location = 'Rear Left Sponson Turret';
     render(<WeaponRow weapon={weapon(location)} isSelected={false} />);

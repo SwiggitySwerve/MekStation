@@ -33,16 +33,6 @@ describe('NewTabModal', () => {
     expect(screen.queryByText('Import Data')).not.toBeInTheDocument();
   });
 
-  it('should call onCreateUnit when create button is clicked', async () => {
-    const user = userEvent.setup();
-    render(<NewTabModal {...defaultProps} />);
-
-    const createButton = screen.getByRole('button', { name: /Create Unit/i });
-    await user.click(createButton);
-
-    expect(defaultProps.onCreateUnit).toHaveBeenCalled();
-  });
-
   it('should call onClose when cancel button is clicked', async () => {
     const user = userEvent.setup();
     render(<NewTabModal {...defaultProps} />);

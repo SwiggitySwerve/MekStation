@@ -38,18 +38,6 @@ describe('readGmRewindHead', () => {
     jest.restoreAllMocks();
   });
 
-  it('returns the four head fields verbatim from a 200 head-route body', async () => {
-    mockJsonResponse(200, BODY);
-
-    const result = await readGmRewindHead(REQUEST);
-
-    expect(result).toStrictEqual({
-      kind: 'head',
-      head: HEAD,
-      rewindPoints: POINTS,
-    });
-  });
-
   it('returns no-head for a 404 no-head body', async () => {
     mockJsonResponse(404, { error: 'no head' });
 

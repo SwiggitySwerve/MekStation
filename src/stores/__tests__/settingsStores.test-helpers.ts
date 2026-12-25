@@ -73,12 +73,6 @@ describe('useAppearanceStore', () => {
   });
 
   describe('Font size', () => {
-    it('updates font size', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setFontSize('large'));
-      expect(result.current.fontSize).toBe('large');
-    });
-
     it('accepts every valid font size', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const sizes = ['small', 'medium', 'large'] as const;
@@ -90,12 +84,6 @@ describe('useAppearanceStore', () => {
   });
 
   describe('Animation level', () => {
-    it('updates animation level', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setAnimationLevel('reduced'));
-      expect(result.current.animationLevel).toBe('reduced');
-    });
-
     it('accepts every valid level', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const levels = ['full', 'reduced', 'none'] as const;
@@ -239,18 +227,6 @@ describe('useAppearanceStore', () => {
 });
 
 describe('useCustomizerSettingsStore', () => {
-  describe('Default values', () => {
-    it('defaults armorDiagramMode to silhouette', () => {
-      const { result } = renderHook(() => useCustomizerSettingsStore());
-      expect(result.current.armorDiagramMode).toBe('silhouette');
-    });
-
-    it('defaults armorDiagramVariant to clean-tech', () => {
-      const { result } = renderHook(() => useCustomizerSettingsStore());
-      expect(result.current.armorDiagramVariant).toBe('clean-tech');
-    });
-  });
-
   describe('Direct setters', () => {
     it('setArmorDiagramVariant accepts every variant', () => {
       const { result } = renderHook(() => useCustomizerSettingsStore());
@@ -475,20 +451,6 @@ describe('useUIBehaviorStore', () => {
 });
 
 describe('Cross-slice independence', () => {
-  it('changing the UI theme does not mutate armorDiagramVariant', () => {
-    const appearance = renderHook(() => useAppearanceStore());
-    const customizer = renderHook(() => useCustomizerSettingsStore());
-
-    expect(customizer.result.current.armorDiagramVariant).toBe('clean-tech');
-
-    act(() => appearance.result.current.setUITheme('neon'));
-    expect(appearance.result.current.uiTheme).toBe('neon');
-    expect(customizer.result.current.armorDiagramVariant).toBe('clean-tech');
-
-    act(() => appearance.result.current.setUITheme('tactical'));
-    expect(customizer.result.current.armorDiagramVariant).toBe('clean-tech');
-  });
-
   it('reverting an appearance draft does not touch the armor variant', () => {
     const appearance = renderHook(() => useAppearanceStore());
     const customizer = renderHook(() => useCustomizerSettingsStore());

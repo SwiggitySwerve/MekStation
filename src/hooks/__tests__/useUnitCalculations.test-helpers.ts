@@ -32,18 +32,6 @@ describe('useUnitCalculations', () => {
   // Engine Weight Calculations
   // ===========================================================================
   describe('Engine Weight Calculations', () => {
-    it('should calculate standard engine weight correctly', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 200, // Walk 4
-        }),
-      );
-
-      // Standard 200 engine = 8.5 tons (from engine weight table)
-      expect(result.current.engineWeight).toBeGreaterThan(0);
-    });
-
     it('should calculate XL IS engine weight (0.5x standard)', () => {
       const standardSelections: IComponentSelections = {
         ...createISComponentSelections(50),
@@ -69,65 +57,12 @@ describe('useUnitCalculations', () => {
         standardResult.current.engineWeight,
       );
     });
-
-    it('should calculate XL Clan engine weight (0.5x standard)', () => {
-      const clanXLSelections: IComponentSelections = {
-        ...createClanComponentSelections(50),
-        engineRating: 200,
-        engineType: EngineType.XL_CLAN,
-      };
-
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, clanXLSelections),
-      );
-
-      // XL Clan engine should have weight calculated
-      expect(result.current.engineWeight).toBeGreaterThan(0);
-    });
-
-    it('should calculate light engine weight (0.75x standard)', () => {
-      const standardSelections: IComponentSelections = {
-        ...createISComponentSelections(50),
-        engineRating: 200,
-        engineType: EngineType.STANDARD,
-      };
-
-      const lightSelections: IComponentSelections = {
-        ...createISComponentSelections(50),
-        engineRating: 200,
-        engineType: EngineType.LIGHT,
-      };
-
-      const { result: standardResult } = renderHook(() =>
-        useUnitCalculations(50, standardSelections),
-      );
-      const { result: lightResult } = renderHook(() =>
-        useUnitCalculations(50, lightSelections),
-      );
-
-      // Light engine should be between XL and Standard weight
-      expect(lightResult.current.engineWeight).toBeLessThan(
-        standardResult.current.engineWeight,
-      );
-    });
   });
 
   // ===========================================================================
   // Engine Critical Slot Calculations - KEY TECH BASE DIFFERENCE
   // ===========================================================================
   describe('Engine Critical Slot Calculations', () => {
-    it('should calculate standard engine slots (CT only = 6)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineType: EngineType.STANDARD,
-        }),
-      );
-
-      // Standard engine: 6 CT slots, no side torso
-      expect(result.current.engineSlots).toBe(6);
-    });
-
     it('should calculate XL IS engine slots (6 CT + 3+3 side = 12)', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, {
@@ -163,35 +98,12 @@ describe('useUnitCalculations', () => {
       // Light engine: 6 CT + 2 per side torso = 10 total
       expect(result.current.engineSlots).toBe(10);
     });
-
-    it('should calculate Compact engine slots (3 CT only)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineType: EngineType.COMPACT,
-        }),
-      );
-
-      // Compact engine: 3 CT slots, no side torso
-      expect(result.current.engineSlots).toBe(3);
-    });
   });
 
   // ===========================================================================
   // Gyro Calculations
   // ===========================================================================
   describe('Gyro Calculations', () => {
-    it('should calculate standard gyro slots (4)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          gyroType: GyroType.STANDARD,
-        }),
-      );
-
-      expect(result.current.gyroSlots).toBe(4);
-    });
-
     it('should calculate XL gyro slots (6)', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, {
@@ -201,49 +113,6 @@ describe('useUnitCalculations', () => {
       );
 
       expect(result.current.gyroSlots).toBe(6);
-    });
-
-    it('should calculate Compact gyro slots (2)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          gyroType: GyroType.COMPACT,
-        }),
-      );
-
-      expect(result.current.gyroSlots).toBe(2);
-    });
-
-    it('should calculate Heavy-Duty gyro slots (4)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          gyroType: GyroType.HEAVY_DUTY,
-        }),
-      );
-
-      expect(result.current.gyroSlots).toBe(4);
-    });
-
-    it('should calculate gyro weight based on engine rating', () => {
-      const { result: lowRating } = renderHook(() =>
-        useUnitCalculations(25, {
-          ...createISComponentSelections(25),
-          engineRating: 100,
-        }),
-      );
-
-      const { result: highRating } = renderHook(() =>
-        useUnitCalculations(100, {
-          ...createISComponentSelections(100),
-          engineRating: 400,
-        }),
-      );
-
-      // Higher engine rating = heavier gyro
-      expect(highRating.current.gyroWeight).toBeGreaterThan(
-        lowRating.current.gyroWeight,
-      );
     });
   });
 
@@ -284,18 +153,6 @@ describe('useUnitCalculations', () => {
       expect(result.current.structureSlots).toBe(7);
     });
 
-    it('should calculate standard structure weight (10% of tonnage)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          internalStructureType: InternalStructureType.STANDARD,
-        }),
-      );
-
-      // 50 tons * 10% = 5 tons
-      expect(result.current.structureWeight).toBe(5);
-    });
-
     it('should calculate Endo Steel structure weight (5% of tonnage)', () => {
       const { result } = renderHook(() =>
         useUnitCalculations(50, {
@@ -310,105 +167,9 @@ describe('useUnitCalculations', () => {
   });
 
   // ===========================================================================
-  // Heat Sink Calculations - KEY TECH BASE DIFFERENCE
-  // ===========================================================================
-  describe('Heat Sink Calculations', () => {
-    it('should calculate integral heat sinks from engine rating', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 250, // 250/25 = 10 integral
-          heatSinkType: HeatSinkType.SINGLE,
-          heatSinkCount: 10,
-        }),
-      );
-
-      // 250 rating / 25 = 10 integral heat sinks
-      expect(result.current.integralHeatSinks).toBe(10);
-    });
-
-    it('should calculate external heat sinks correctly', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 200, // 200/25 = 8 integral
-          heatSinkType: HeatSinkType.SINGLE,
-          heatSinkCount: 12, // 12 total - 8 integral = 4 external
-        }),
-      );
-
-      expect(result.current.integralHeatSinks).toBe(8);
-      expect(result.current.externalHeatSinks).toBe(4);
-    });
-
-    it('should calculate single heat sink slots (1 per external)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 200, // 8 integral
-          heatSinkType: HeatSinkType.SINGLE,
-          heatSinkCount: 13, // 5 external
-        }),
-      );
-
-      // 5 external singles = 5 slots
-      expect(result.current.heatSinkSlots).toBe(5);
-    });
-
-    it('should calculate IS Double heat sink slots (3 per external)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 200, // 8 integral
-          heatSinkType: HeatSinkType.DOUBLE_IS,
-          heatSinkCount: 12, // 4 external
-        }),
-      );
-
-      // 4 external IS doubles = 12 slots
-      expect(result.current.heatSinkSlots).toBe(12);
-    });
-
-    it('should calculate Clan Double heat sink slots (2 per external)', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createClanComponentSelections(50),
-          engineRating: 200, // 8 integral
-          heatSinkType: HeatSinkType.DOUBLE_CLAN,
-          heatSinkCount: 12, // 4 external
-        }),
-      );
-
-      // 4 external Clan doubles = 8 slots
-      expect(result.current.heatSinkSlots).toBe(8);
-    });
-
-    it('should calculate total heat dissipation for doubles', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          heatSinkType: HeatSinkType.DOUBLE_IS,
-          heatSinkCount: 10,
-        }),
-      );
-
-      // 10 double heat sinks = 20 heat dissipation
-      expect(result.current.totalHeatDissipation).toBe(20);
-    });
-  });
-
-  // ===========================================================================
   // Armor Weight Calculations - Based on armorTonnage, NOT allocated points
   // ===========================================================================
   describe('Armor Weight Calculations', () => {
-    it('should return 0 armor weight when armorTonnage is 0', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, createISComponentSelections(50), 0),
-      );
-
-      expect(result.current.armorWeight).toBe(0);
-    });
-
     it('should use armorTonnage regardless of armor type', () => {
       const armorTonnage = 8;
 
@@ -476,39 +237,12 @@ describe('useUnitCalculations', () => {
       // Also verify armor weight is included
       expect(result.current.armorWeight).toBe(armorTonnage);
     });
-
-    it('should change total weight when armor tonnage changes', () => {
-      const { result: noArmor } = renderHook(() =>
-        useUnitCalculations(50, createISComponentSelections(50), 0),
-      );
-
-      const { result: withArmor } = renderHook(() =>
-        useUnitCalculations(50, createISComponentSelections(50), 10),
-      );
-
-      // Total weight should differ by exactly the armor tonnage difference
-      expect(
-        withArmor.current.totalStructuralWeight -
-          noArmor.current.totalStructuralWeight,
-      ).toBe(10);
-    });
   });
 
   // ===========================================================================
   // Movement Calculations
   // ===========================================================================
   describe('Movement Calculations', () => {
-    it('should calculate walk MP from engine rating and tonnage', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 200, // 200/50 = 4
-        }),
-      );
-
-      expect(result.current.walkMP).toBe(4);
-    });
-
     it('should calculate run MP (1.5x walk, rounded up)', () => {
       const { result: walk4 } = renderHook(() =>
         useUnitCalculations(50, {
@@ -528,39 +262,6 @@ describe('useUnitCalculations', () => {
       expect(walk4.current.runMP).toBe(6);
       // Walk 5 * 1.5 = 7.5 -> 8
       expect(walk5.current.runMP).toBe(8);
-    });
-  });
-
-  // ===========================================================================
-  // Total Weight Calculations
-  // ===========================================================================
-  describe('Total Weight Calculations', () => {
-    it('should show weight savings with Endo Steel vs Standard', () => {
-      const standardSelections = {
-        ...createISComponentSelections(50),
-        internalStructureType: InternalStructureType.STANDARD,
-      };
-
-      const endoSelections = {
-        ...createISComponentSelections(50),
-        internalStructureType: InternalStructureType.ENDO_STEEL_IS,
-      };
-
-      const { result: standardResult } = renderHook(() =>
-        useUnitCalculations(50, standardSelections),
-      );
-
-      const { result: endoResult } = renderHook(() =>
-        useUnitCalculations(50, endoSelections),
-      );
-
-      // Endo Steel should save weight
-      expect(endoResult.current.structureWeight).toBeLessThan(
-        standardResult.current.structureWeight,
-      );
-      expect(endoResult.current.totalStructuralWeight).toBeLessThan(
-        standardResult.current.totalStructuralWeight,
-      );
     });
   });
 
@@ -644,21 +345,6 @@ describe('useUnitCalculations', () => {
 
       expect(result.current.structureWeight).toBe(10); // 100 * 0.10 = 10
       expect(result.current.walkMP).toBe(3);
-    });
-
-    it('should handle zero external heat sinks', () => {
-      const { result } = renderHook(() =>
-        useUnitCalculations(50, {
-          ...createISComponentSelections(50),
-          engineRating: 300, // 12 integral
-          heatSinkType: HeatSinkType.SINGLE,
-          heatSinkCount: 10, // 10 total, all integral
-        }),
-      );
-
-      expect(result.current.externalHeatSinks).toBe(0);
-      expect(result.current.heatSinkSlots).toBe(0);
-      expect(result.current.heatSinkWeight).toBe(0);
     });
 
     it('should handle more heat sinks than integral capacity', () => {

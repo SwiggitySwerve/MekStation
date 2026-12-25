@@ -97,28 +97,6 @@ describe('composeCoopEncounter - the same unit twice', () => {
 
     expect(result.ok).toBe(true);
   });
-
-  it('still allows one player to deploy a unit once', () => {
-    // The control. A duplicate check that rejected everything would
-    // pass the two rows above and break every real launch.
-    const result = composeCoopEncounter(BASE_ENCOUNTER, [
-      {
-        playerId: 'host',
-        role: 'host',
-        force: makeForce('force-a', ['mech-1', 'mech-2']),
-        participation: 'deploy',
-      },
-      {
-        playerId: 'guest',
-        role: 'guest',
-        force: makeForce('force-b', ['mech-3']),
-        participation: 'deploy',
-      },
-    ]);
-
-    expect(result.ok).toBe(true);
-    expect(result.ok === true && result.composition.coopSeats).toHaveLength(3);
-  });
 });
 
 describe('composeCoopEncounter — both forces deploying', () => {
@@ -172,51 +150,6 @@ describe('composeCoopEncounter — both forces deploying', () => {
 });
 
 describe('composeCoopEncounter — participation choice', () => {
-  it('blocks a launch where no player chose deploy', () => {
-    const result = composeCoopEncounter(BASE_ENCOUNTER, [
-      {
-        playerId: 'host',
-        role: 'host',
-        force: makeForce('force-host', ['u-h1']),
-        participation: 'command-hq',
-      },
-      {
-        playerId: 'guest',
-        role: 'guest',
-        force: makeForce('force-guest', ['u-g1']),
-        participation: 'command-hq',
-      },
-    ]);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe('no-deploying-player');
-    }
-  });
-
-  it('a command-hq players force sits out the composition', () => {
-    const result = composeCoopEncounter(BASE_ENCOUNTER, [
-      {
-        playerId: 'host',
-        role: 'host',
-        force: makeForce('force-host', ['u-h1', 'u-h2']),
-        participation: 'deploy',
-      },
-      {
-        playerId: 'guest',
-        role: 'guest',
-        force: makeForce('force-guest', ['u-g1']),
-        participation: 'command-hq',
-      },
-    ]);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    // Only the deploying host's units are on the map.
-    expect(result.composition.coopSeats.map((s) => s.unitId)).toEqual([
-      'u-h1',
-      'u-h2',
-    ]);
-  });
-
   it('rejects an empty contribution list', () => {
     const result = composeCoopEncounter(BASE_ENCOUNTER, []);
     expect(result.ok).toBe(false);

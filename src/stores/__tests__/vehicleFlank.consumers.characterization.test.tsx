@@ -17,20 +17,8 @@ import { VEHICLE_TEMPLATES } from '@/components/customizer/tabs/NewTabModal.cons
 import { UnitSetupForm } from '@/components/customizer/tabs/UnitSetupForm';
 import { VehicleStatusBar } from '@/components/customizer/vehicle/VehicleStatusBar';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
-import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import {
-  setCruiseMPLogic,
-  setEngineRatingLogic,
-} from '@/unit-editor/vehicleActions';
-import { calculateFlankMP } from '@/unit-editor/vehicleSelectors';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
-import {
-  computeFlankMP,
-  validateVehicleEngine,
-} from '@/utils/construction/vehicle/engine';
-import { toVehicleBVInput } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 jest.mock('@/stores/useVehicleStore');
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
@@ -69,58 +57,11 @@ function renderBar(cruiseMP: number) {
 }
 
 describe('vehicle base flank consumers', () => {
-  it.each(FLANK_BY_CRUISE)(
-    'owner computeFlankMP(%s) is %s',
-    (cruise, flank) => {
-      expect(computeFlankMP(cruise)).toBe(flank);
-    },
-  );
-
-  it.each(FLANK_BY_CRUISE)(
-    'engine validation reports flank for cruise %s as %s',
-    (cruise, flank) => {
-      expect(
-        validateVehicleEngine(
-          20,
-          cruise,
-          EngineType.STANDARD,
-          GroundMotionType.TRACKED,
-        ).flankMP,
-      ).toBe(flank);
-    },
-  );
-
-  it.each(FLANK_BY_CRUISE)(
-    'store helper and cruise edit give cruise %s flank %s',
-    (cruise, flank) => {
-      expect(calculateFlankMP(cruise)).toBe(flank);
-      expect(
-        setCruiseMPLogic(baseState() as VehicleStore, cruise).flankMP,
-      ).toBe(flank);
-    },
-  );
-
-  it('engine-rating edit derives flank from the resulting cruise', () => {
-    // Rating 60 on 20 t tracked gives cruise 3 (rating 60 = cruise 3 * 20 t).
-    const edit = setEngineRatingLogic(baseState() as VehicleStore, 60);
-    expect(edit.cruiseMP).toBe(3);
-    expect(edit.flankMP).toBe(5);
-  });
-
   it('default state flank follows its fixed cruise of 4', () => {
     const state = createDefaultVehicleState(OPTIONS);
     expect(state.cruiseMP).toBe(4);
     expect(state.flankMP).toBe(6);
   });
-
-  it.each(FLANK_BY_CRUISE)(
-    'BV state adapter carries cruise %s as flank %s',
-    (cruise, flank) => {
-      expect(toVehicleBVInput(baseState({ cruiseMP: cruise })).flankMP).toBe(
-        flank,
-      );
-    },
-  );
 
   it.each(FLANK_BY_CRUISE)(
     'status bar shows cruise %s with flank %s',

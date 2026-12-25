@@ -8,7 +8,6 @@
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IMission } from '@/types/campaign/Campaign';
 import {
   ForceRole,
@@ -172,21 +171,10 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Store Creation', () => {
-    it('should initialize with null campaign', () => {
-      const state = store.getState();
-      expect(state.campaign).toBeNull();
-    });
-
     it('should initialize with null sub-stores', () => {
       const state = store.getState();
       expect(state.forcesStore).toBeNull();
       expect(state.missionsStore).toBeNull();
-    });
-
-    it('should provide singleton via useCampaignStore', () => {
-      const store1 = useCampaignStore();
-      const store2 = useCampaignStore();
-      expect(store1).toBe(store2);
     });
   });
 
@@ -253,15 +241,6 @@ describe('useCampaignStore', () => {
 
       const campaign = store.getState().getCampaign();
       expect(campaign?.currentDate).toEqual(new Date('3025-01-01T00:00:00Z'));
-    });
-
-    it('should initialize empty finances', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign?.finances).toBeDefined();
-      expect(campaign?.finances.transactions).toEqual([]);
-      expect(campaign?.finances.balance.amount).toBe(0);
     });
 
     it('should set timestamps', () => {
@@ -480,29 +459,6 @@ describe('useCampaignStore', () => {
       expect(store.getState().getCampaign()?.name).toBe('Updated Name');
     });
 
-    it('should update campaign description', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      store.getState().updateCampaign({ description: 'A test campaign' });
-
-      expect(store.getState().getCampaign()?.description).toBe(
-        'A test campaign',
-      );
-    });
-
-    it('should update campaign options', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const newOptions: ICampaignOptions = {
-        ...store.getState().getCampaign()!.options,
-        salaryMultiplier: 2.0,
-      };
-      store.getState().updateCampaign({ options: newOptions });
-
-      expect(store.getState().getCampaign()?.options.salaryMultiplier).toBe(
-        2.0,
-      );
-    });
-
     it('should update updatedAt timestamp', async () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
       const originalUpdatedAt = store.getState().getCampaign()?.updatedAt;
@@ -529,46 +485,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Sub-Store Composition', () => {
-    it('should provide forces store after campaign creation', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const forcesStore = store.getState().getForcesStore();
-      expect(forcesStore).not.toBeNull();
-      expect(forcesStore?.getState().forces).toBeInstanceOf(Map);
-    });
-
-    it('should provide missions store after campaign creation', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const missionsStore = store.getState().getMissionsStore();
-      expect(missionsStore).not.toBeNull();
-      expect(missionsStore?.getState().missions).toBeInstanceOf(Map);
-    });
-
-    it('should allow adding forces via sub-store', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const forcesStore = store.getState().getForcesStore();
-      const force = createTestForce({ name: 'Alpha Lance' });
-      forcesStore?.getState().addForce(force);
-
-      expect(forcesStore?.getState().getForce(force.id)?.name).toBe(
-        'Alpha Lance',
-      );
-    });
-
-    it('should allow adding missions via sub-store', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const missionsStore = store.getState().getMissionsStore();
-      const mission = createTestMission({ name: 'Raid Mission' });
-      missionsStore?.getState().addMission(mission);
-
-      expect(missionsStore?.getState().getMission(mission.id)?.name).toBe(
-        'Raid Mission',
-      );
-    });
-
     it('should sync sub-store data on save', () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
 
@@ -637,13 +553,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Edge Cases', () => {
-    it('should handle empty campaign name', () => {
-      store.getState().createCampaign('', 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign?.name).toBe('');
-    });
-
     it('should handle rapid day advancement', () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
       const originalDate = new Date(

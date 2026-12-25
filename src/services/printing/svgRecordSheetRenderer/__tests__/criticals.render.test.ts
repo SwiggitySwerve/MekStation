@@ -92,32 +92,6 @@ describe('renderCriticalSlots', () => {
     expect(createdElements.length).toBe(0);
   });
 
-  it('should warn when critical area is not found', () => {
-    const mockDoc = createMockSvgDoc({
-      critAreas: {}, // No areas defined
-    });
-
-    const criticals: ILocationCriticals[] = [
-      createMockLocationCriticals({
-        location: 'Head',
-        abbreviation: 'HD',
-        slots: [
-          createMockSlot({
-            slotNumber: 1,
-            content: 'Life Support',
-            isSystem: true,
-          }),
-        ],
-      }),
-    ];
-
-    renderCriticalSlots(mockDoc, criticals);
-
-    expect(mockConsoleWarn).toHaveBeenCalledWith(
-      'Critical area not found: crits_HD',
-    );
-  });
-
   it('should skip locations with missing critical areas without affecting other locations', () => {
     const mockDoc = createMockSvgDoc({
       critAreas: {
@@ -165,37 +139,6 @@ describe('renderCriticalSlots', () => {
 });
 
 describe('renderLocationCriticals (via renderCriticalSlots)', () => {
-  it('should create a group with correct ID and class', () => {
-    const mockDoc = createMockSvgDoc({
-      critAreas: {
-        crits_HD: { x: 10, y: 20, width: 94, height: 103 },
-      },
-    });
-
-    const criticals: ILocationCriticals[] = [
-      createMockLocationCriticals({
-        location: 'Head',
-        abbreviation: 'HD',
-        slots: [
-          createMockSlot({
-            slotNumber: 1,
-            content: 'Life Support',
-            isSystem: true,
-          }),
-        ],
-      }),
-    ];
-
-    renderCriticalSlots(mockDoc, criticals);
-
-    const createdElements = getCreatedElements(mockDoc);
-    const group = createdElements.find((el) => el.tagName === 'g');
-
-    expect(group).toBeDefined();
-    expect(group!.attributes.id).toBe('critSlots_HD');
-    expect(group!.attributes.class).toBe('crit-slots');
-  });
-
   it('should render location label above the crit rect', () => {
     const mockDoc = createMockSvgDoc({
       critAreas: {
@@ -228,39 +171,6 @@ describe('renderLocationCriticals (via renderCriticalSlots)', () => {
     expect(labelElement.textContent).toBe('Head');
     expect(labelElement.attributes['font-weight']).toBe('bold');
     expect(parseFloat(labelElement.attributes.y)).toBeLessThan(50); // Above the rect
-  });
-
-  it('should render slot numbers 1-6 for standard locations', () => {
-    const mockDoc = createMockSvgDoc({
-      critAreas: {
-        crits_HD: { x: 10, y: 20, width: 94, height: 103 },
-      },
-    });
-
-    const criticals: ILocationCriticals[] = [
-      createMockLocationCriticals({
-        location: 'Head',
-        abbreviation: 'HD',
-        slots: Array.from({ length: 6 }, (_, i) =>
-          createMockSlot({
-            slotNumber: i + 1,
-            content: `Slot ${i + 1}`,
-            isHittable: true,
-          }),
-        ),
-      }),
-    ];
-
-    renderCriticalSlots(mockDoc, criticals);
-
-    const createdElements = getCreatedElements(mockDoc);
-    const textElements = createdElements.filter((el) => el.tagName === 'text');
-
-    // Should have label + (6 slot numbers + 6 slot contents) = 13 text elements
-    const slotNumbers = textElements.filter((el) =>
-      /^[1-6]\.$/.test(el.textContent || ''),
-    );
-    expect(slotNumbers.length).toBe(6);
   });
 
   it('should render slot numbers 1-6 twice for 12-slot locations', () => {

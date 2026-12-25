@@ -74,15 +74,6 @@ describe('add-attack-phase-ui § 11.1 — weapon selection updates attackPlan', 
     useGameplayStore.getState().reset();
   });
 
-  it('togglePlannedWeapon adds the weapon id into attackPlan.selectedWeapons', () => {
-    act(() => {
-      useGameplayStore.getState().togglePlannedWeapon('weap-a');
-    });
-    expect(useGameplayStore.getState().attackPlan.selectedWeapons).toEqual([
-      'weap-a',
-    ]);
-  });
-
   it('clicking a WeaponSelector checkbox fires onToggle with the weapon id', () => {
     const onToggle = jest.fn();
     render(

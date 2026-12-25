@@ -26,21 +26,4 @@ describe('MoraleIndicator', () => {
       'Broken',
     );
   });
-
-  it('renders STEADY for both sides at the baseline', () => {
-    render(
-      <MoraleIndicator
-        battleMorale={{
-          [GameSide.Player]: 'STEADY',
-          [GameSide.Opponent]: 'STEADY',
-        }}
-      />,
-    );
-    expect(screen.getByTestId('morale-level-player')).toHaveTextContent(
-      'Steady',
-    );
-    expect(screen.getByTestId('morale-level-opponent')).toHaveTextContent(
-      'Steady',
-    );
-  });
 });

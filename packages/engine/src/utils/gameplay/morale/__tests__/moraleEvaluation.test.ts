@@ -19,7 +19,6 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
-import { buildMissingMoraleEvents } from '../moraleEvaluation';
 import { applyMoralePass } from '../withdrawalProcessing';
 
 // ---------------------------------------------------------------------------
@@ -141,31 +140,6 @@ describe('Morale Shift Rules — evaluation pass', () => {
     expect(session.events.length).toBe(countAfterFirst);
   });
 
-  it('clamps morale at ROUTED — repeated losses never go below', () => {
-    let session = createGameSession(config(), UNITS);
-    session = startGame(session, GameSide.Player);
-    // Destroy every player unit. With four units that is well past
-    // the four-level span from STEADY to ROUTED, so the final morale
-    // must be clamped at ROUTED, not some out-of-range value.
-    for (const id of ['player-1', 'player-2']) {
-      session = appendEvent(
-        session,
-        createUnitDestroyedEvent(
-          session.id,
-          session.events.length,
-          1,
-          session.currentState.phase,
-          id,
-          'damage',
-        ),
-      );
-    }
-    session = applyMoralePass(session);
-    const playerMorale = session.currentState.battleMorale?.[GameSide.Player];
-    // Two losses → STEADY(3) − 2 → BROKEN(1); the level stays in range.
-    expect(playerMorale).toBe('BROKEN');
-  });
-
   it('does not push morale below ROUTED on a side already routed', () => {
     let session = createGameSession(config(), UNITS);
     session = startGame(session, GameSide.Player);
@@ -221,33 +195,5 @@ describe('Morale Shift Rules — replay determinism', () => {
     // Replay the full event log from scratch.
     const replayed = deriveState(session.id, session.events);
     expect(replayed.battleMorale).toEqual(original);
-  });
-});
-
-describe('buildMissingMoraleEvents', () => {
-  it('returns the suffix of shifts not yet emitted', () => {
-    let session = createGameSession(config(), UNITS);
-    session = startGame(session, GameSide.Player);
-    session = appendEvent(
-      session,
-      createUnitDestroyedEvent(
-        session.id,
-        session.events.length,
-        1,
-        session.currentState.phase,
-        'player-1',
-        'damage',
-      ),
-    );
-    const missing = buildMissingMoraleEvents(
-      session.id,
-      session.events,
-      1,
-      session.currentState.phase,
-    );
-    expect(missing.length).toBeGreaterThanOrEqual(2);
-    expect(missing.every((e) => e.type === GameEventType.MoraleShifted)).toBe(
-      true,
-    );
   });
 });

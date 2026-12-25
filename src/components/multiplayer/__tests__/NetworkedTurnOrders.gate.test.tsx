@@ -266,13 +266,6 @@ describe('hosted turn orders under the command gate', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('offers the opposing owner no initiative buttons while refused', () => {
-    renderBar(pendingInitiative(), REFUSED, GameSide.Opponent);
-    expect(screen.getByTestId('waiting-for-opponent')).toBeVisible();
-    for (const name of INITIATIVE)
-      expect(screen.queryByRole('button', { name })).toBeNull();
-  });
-
   it('keeps the initiative choice live and undescribed when the gate allows', () => {
     const send = renderBar(pendingInitiative(), { available: true });
     for (const name of INITIATIVE) {

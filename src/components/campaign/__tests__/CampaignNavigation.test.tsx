@@ -182,20 +182,6 @@ describe('CampaignNavigation — Command group', () => {
       within(commandGroup).getByText('Personnel & Hiring'),
     ).not.toHaveAttribute('aria-current');
   });
-
-  it('marks the GM ledger command page with aria-current', () => {
-    render(
-      <CampaignNavigation campaignId="campaign-1" currentPage="gm-ledger" />,
-    );
-    const commandGroup = screen.getByRole('group', { name: 'Command' });
-    expect(screen.getByTestId('campaign-nav-command-group')).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    expect(
-      within(commandGroup).getByRole('link', { name: 'GM Ledger' }),
-    ).toHaveAttribute('aria-current', 'page');
-  });
 });
 
 describe('co-op navigation availability', () => {

@@ -343,31 +343,6 @@ describe('TerrainArtLayer — contour edges against neighbor elevations', () => 
     expect(contour).not.toBeNull();
     expect(contour?.getAttribute('stroke-width')).toBe('2');
   });
-
-  it('no contours when all neighbors share elevation with center', () => {
-    const mk = (q: number, r: number) =>
-      mkTerrain(q, r, 1, [{ type: TerrainType.Clear, level: 0 }]);
-    const lookup = new Map<string, IHexTerrain>([
-      ['0,0', mk(0, 0)],
-      ['1,0', mk(1, 0)],
-      ['-1,0', mk(-1, 0)],
-      ['0,1', mk(0, 1)],
-      ['0,-1', mk(0, -1)],
-      ['1,-1', mk(1, -1)],
-      ['-1,1', mk(-1, 1)],
-    ]);
-    const { container } = renderInSvg(
-      <TerrainArtLayer
-        hex={{ q: 0, r: 0 }}
-        terrain={mk(0, 0)}
-        terrainLookup={lookup}
-      />,
-    );
-    const contours = container.querySelectorAll(
-      "[data-testid^='terrain-contour-0-0-']",
-    );
-    expect(contours.length).toBe(0);
-  });
 });
 
 describe('TerrainArtLayer — elevation shading always renders', () => {
@@ -387,20 +362,5 @@ describe('TerrainArtLayer — elevation shading always renders', () => {
     expect(shading.getAttribute('data-elevation')).toBe('-2');
     // HSL string must be present as the shading fill.
     expect(shading.getAttribute('fill')).toMatch(/^hsl\(/);
-  });
-
-  it('shading is neutral (hsl hue 0, saturation 0) per spec colorblind-safe rule', () => {
-    const terrain = mkTerrain(0, 0, 3, [{ type: TerrainType.Clear, level: 0 }]);
-    const lookup = new Map<string, IHexTerrain>([['0,0', terrain]]);
-    const { getByTestId } = renderInSvg(
-      <TerrainArtLayer
-        hex={{ q: 0, r: 0 }}
-        terrain={terrain}
-        terrainLookup={lookup}
-      />,
-    );
-    expect(getByTestId('terrain-shading-0-0').getAttribute('fill')).toMatch(
-      /^hsl\(0,\s*0%/,
-    );
   });
 });

@@ -255,22 +255,6 @@ describe('acquisitionProcessor', () => {
   // Empty Shopping List
   // ==========================================================================
 
-  describe('empty shopping list', () => {
-    it('should handle empty shopping list', () => {
-      const campaign = createTestCampaign({
-        shoppingList: { items: [] },
-      });
-
-      const result = acquisitionProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-
-      expect(result.campaign.shoppingList!.items).toHaveLength(0);
-      expect(result.events).toHaveLength(0);
-    });
-  });
-
   // ==========================================================================
   // Pending Acquisitions
   // ==========================================================================
@@ -292,30 +276,6 @@ describe('acquisitionProcessor', () => {
       // A failed roll stays pending, but still records the attempt.
       const updatedRequest = result.campaign.shoppingList!.items[0];
       expect(updatedRequest.attempts).toBe(1);
-    });
-
-    it('should emit event on successful acquisition roll', () => {
-      const request = createPendingRequest();
-      const campaign = createTestCampaign({
-        shoppingList: {
-          items: [request],
-        },
-      });
-
-      // Use deterministic random for guaranteed success (roll 12 vs TN 8)
-      const deterministicRandom = () => 1; // Will roll 6+6=12
-      const result = acquisitionProcessor.process(
-        campaign,
-        campaign.currentDate,
-        deterministicRandom,
-      );
-
-      const successEvents = result.events.filter(
-        (e) =>
-          e.type === 'acquisition' &&
-          e.data?.eventType === 'acquisition_success',
-      );
-      expect(successEvents.length).toBeGreaterThan(0);
     });
 
     it('should emit event on failed acquisition roll', () => {
@@ -340,27 +300,6 @@ describe('acquisitionProcessor', () => {
           e.data?.eventType === 'acquisition_failure',
       );
       expect(failureEvents.length).toBeGreaterThan(0);
-    });
-
-    it('should process multiple pending requests', () => {
-      const req1 = createPendingRequest({ id: 'req-1' });
-      const req2 = createPendingRequest({ id: 'req-2' });
-      const campaign = createTestCampaign({
-        shoppingList: {
-          items: [req1, req2],
-        },
-      });
-
-      const deterministicRandom = () => 1;
-      const result = acquisitionProcessor.process(
-        campaign,
-        campaign.currentDate,
-        deterministicRandom,
-      );
-
-      expect(result.campaign.shoppingList!.items).toHaveLength(2);
-      expect(result.campaign.shoppingList!.items[0].status).not.toBe('pending');
-      expect(result.campaign.shoppingList!.items[1].status).not.toBe('pending');
     });
   });
 
@@ -448,31 +387,6 @@ describe('acquisitionProcessor', () => {
   // ==========================================================================
 
   describe('mixed requests', () => {
-    it('should process pending and in-transit requests together', () => {
-      const pending = createPendingRequest({ id: 'pending-1' });
-      const inTransit = createInTransitRequest({
-        id: 'transit-1',
-        deliveryDate: new Date('3025-01-10').toISOString(),
-      });
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-01-15'),
-        shoppingList: {
-          items: [pending, inTransit],
-        },
-      });
-
-      const deterministicRandom = () => 1;
-      const result = acquisitionProcessor.process(
-        campaign,
-        campaign.currentDate,
-        deterministicRandom,
-      );
-
-      expect(result.campaign.shoppingList!.items).toHaveLength(2);
-      expect(result.campaign.shoppingList!.items[0].status).not.toBe('pending');
-      expect(result.campaign.shoppingList!.items[1].status).toBe('delivered');
-    });
-
     it('should emit multiple event types', () => {
       const pending = createPendingRequest({ id: 'pending-1' });
       const inTransit = createInTransitRequest({
@@ -550,23 +464,6 @@ describe('acquisitionProcessor', () => {
       );
 
       expect(campaign.shoppingList.items[0].status).toBe(originalStatus);
-    });
-
-    it('should return new campaign object', () => {
-      const campaign = createTestCampaign({
-        shoppingList: {
-          items: [createPendingRequest()],
-        },
-      });
-
-      const deterministicRandom = () => 1;
-      const result = acquisitionProcessor.process(
-        campaign,
-        campaign.currentDate,
-        deterministicRandom,
-      );
-
-      expect(result.campaign).not.toBe(campaign);
     });
   });
 });

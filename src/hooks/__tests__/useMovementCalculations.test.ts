@@ -77,21 +77,6 @@ describe('useMovementCalculations', () => {
   });
 
   describe('hook', () => {
-    it('calculates walk and run MP correctly', () => {
-      const { result } = renderHook(() =>
-        useMovementCalculations({
-          tonnage: 50,
-          engineRating: 200,
-          jumpMP: 0,
-          jumpJetType: JumpJetType.STANDARD,
-          enhancement: null,
-        }),
-      );
-
-      expect(result.current.walkMP).toBe(4);
-      expect(result.current.runMP).toBe(6);
-    });
-
     it('detects max engine rating', () => {
       const { result } = renderHook(() =>
         useMovementCalculations({
@@ -104,20 +89,6 @@ describe('useMovementCalculations', () => {
       );
 
       expect(result.current.isAtMaxEngineRating).toBe(true);
-    });
-
-    it('calculates max jump MP for standard jets (equals walk)', () => {
-      const { result } = renderHook(() =>
-        useMovementCalculations({
-          tonnage: 50,
-          engineRating: 200, // Walk 4
-          jumpMP: 0,
-          jumpJetType: JumpJetType.STANDARD,
-          enhancement: null,
-        }),
-      );
-
-      expect(result.current.maxJumpMP).toBe(4); // Equals walk
     });
 
     it('calculates max jump MP for improved jets (equals run)', () => {

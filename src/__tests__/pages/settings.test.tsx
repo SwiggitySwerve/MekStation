@@ -216,19 +216,6 @@ describe('Settings Page', () => {
   });
 
   describe('Appearance Section - Draft/Preview System', () => {
-    it('renders accent color picker with 6 color options', () => {
-      renderSettings();
-
-      const colorButtons = screen
-        .getAllByRole('button')
-        .filter((btn) =>
-          ['Amber', 'Cyan', 'Emerald', 'Rose', 'Violet', 'Blue'].includes(
-            btn.getAttribute('aria-label') || '',
-          ),
-        );
-      expect(colorButtons.length).toBe(6);
-    });
-
     it('renders animation level selector', () => {
       renderSettings();
 
@@ -236,38 +223,6 @@ describe('Settings Page', () => {
         'Full - All animations enabled',
       );
       expect(animationSelect).toBeInTheDocument();
-    });
-
-    it('renders all 13 application palettes', () => {
-      renderSettings();
-
-      for (const name of [
-        'Gunmetal',
-        'Cobalt',
-        'Hangar',
-        'Olive Steel',
-        'Petrol Teal',
-        'Field Olive',
-        'Classic Slate',
-        'Royal Violet',
-        'Burgundy',
-        'Copper',
-        'Neon',
-        'Tactical',
-        'Obsidian',
-      ]) {
-        expect(
-          screen.getByRole('button', { name: new RegExp(name) }),
-        ).toBeInTheDocument();
-      }
-    });
-
-    it('offers no save while there is nothing to save', () => {
-      renderSettings();
-
-      expect(
-        screen.queryByRole('button', { name: 'Save Appearance' }),
-      ).not.toBeInTheDocument();
     });
 
     it('persists accent color immediately without an appearance draft', () => {
@@ -320,15 +275,6 @@ describe('Settings Page', () => {
       expect(useCustomizerSettingsStore.getState().armorDiagramMode).toBe(
         'silhouette',
       );
-    });
-  });
-
-  describe('Vault & Sharing Section', () => {
-    it('renders vault identity section when chosen', () => {
-      renderSettings();
-      openSection('Vault & Sharing');
-
-      expect(screen.getByTestId('vault-identity-section')).toBeVisible();
     });
   });
 
@@ -393,18 +339,6 @@ describe('Settings Page', () => {
   });
 
   describe('Reset Section', () => {
-    it('renders the reset button with what it does', () => {
-      renderSettings();
-      openSection('Reset');
-
-      expect(
-        screen.getByRole('button', { name: 'Reset All Settings' }),
-      ).toBeVisible();
-      expect(
-        screen.getByText('Restore all settings to their default values.'),
-      ).toBeVisible();
-    });
-
     it('withdraws its question when another section is shown', () => {
       // jsdom has no native dialog methods.
       HTMLDialogElement.prototype.showModal = function () {

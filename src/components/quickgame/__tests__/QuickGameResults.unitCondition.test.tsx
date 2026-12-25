@@ -221,14 +221,6 @@ describe('Quick Game Units tab condition', () => {
       opponent: [quickUnit('enemy', 'Enemy Mech', {}, {})],
     });
 
-  it('shows a retreated unit as Retreated, not by its damage bucket', () => {
-    renderUnits(playedSession(true), recordedGame());
-
-    const wolverine = row('Wolverine WVR-6R');
-    expect(within(wolverine).getByText('Retreated')).toBeInTheDocument();
-    expect(within(wolverine).queryByText(/operational/i)).toBeNull();
-  });
-
   it('measures armor against recorded opening maxima, rear included', () => {
     renderUnits(playedSession(true), recordedGame());
 

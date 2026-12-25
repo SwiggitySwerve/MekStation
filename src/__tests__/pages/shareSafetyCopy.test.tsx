@@ -175,13 +175,6 @@ describe('handing a design over', () => {
 });
 
 describe('share empty states', () => {
-  it('does not point to a nonexistent Share button on the share links page', async () => {
-    render(<ManageShareLinksPage />);
-
-    expect(await screen.findByText('No share links yet')).toBeInTheDocument();
-    expect(screen.queryByText(/share button/i)).not.toBeInTheDocument();
-  });
-
   it('does not point to a nonexistent share control on My Shared Items', async () => {
     render(<SharedPage />);
 

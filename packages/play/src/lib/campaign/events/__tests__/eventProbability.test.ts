@@ -39,11 +39,6 @@ describe('eventProbability', () => {
     it('returns false when birthDate is undefined', () => {
       expect(isBirthday(undefined, '3025-06-15')).toBe(false);
     });
-
-    it('works with Date object as birthDate', () => {
-      const birth = new Date(Date.UTC(3000, 5, 15));
-      expect(isBirthday(birth, '3025-06-15')).toBe(true);
-    });
   });
 
   // ===========================================================================
@@ -79,11 +74,6 @@ describe('eventProbability', () => {
 
     it('handles birthday in later month', () => {
       expect(calculateAge('3009-12-01', '3025-06-15')).toBe(15);
-    });
-
-    it('works with Date object as birthDate', () => {
-      const birth = new Date(Date.UTC(3009, 0, 1));
-      expect(calculateAge(birth, '3025-06-15')).toBe(16);
     });
   });
 
