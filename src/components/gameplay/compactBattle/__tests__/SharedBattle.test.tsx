@@ -722,3 +722,28 @@ it('centers the map on the unit whose turn it is only when that setting is on', 
   const framed = await settled(false);
   expect(await settled(true)).not.toBe(framed);
 });
+
+it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
+  'says the hosted designs are loading, not unavailable, until they are known (%s)',
+  (phase) => {
+    size(1440, 900);
+    const props = hosted(reach(phase));
+    const missing = {
+      playerAdapted: undefined,
+      movementCapabilities: undefined,
+    };
+    const view = render(<NetworkedGameSurface {...props} {...missing} />);
+    expect(screen.getByText('Loading unit data')).toBeVisible();
+    expect(screen.queryByText(/Unit data unavailable/)).toBeNull();
+    // Slow loading must not hold the player's turn.
+    expect(
+      screen.getByRole('button', { name: 'Pass activation' }),
+    ).toBeEnabled();
+
+    view.rerender(
+      <NetworkedGameSurface {...props} {...missing} playerAdapted={[]} />,
+    );
+    expect(screen.queryByText('Loading unit data')).toBeNull();
+    expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
+  },
+);
