@@ -106,17 +106,17 @@ function DesktopSettingsDialogShell({
             />
           </TabPanel>
         </fieldset>
-        {dialog.resetStatus && (
+        {dialog.status && (
           <Notice
             tone={
-              dialog.resetStatus.error
+              dialog.status.error
                 ? 'error'
                 : dialog.isSaving
                   ? 'info'
                   : 'success'
             }
           >
-            {dialog.resetStatus.message}
+            {dialog.status.message}
           </Notice>
         )}
       </Dialog>
