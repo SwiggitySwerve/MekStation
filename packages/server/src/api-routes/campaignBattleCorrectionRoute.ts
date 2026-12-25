@@ -25,6 +25,7 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError,
 } from '@/api-routes/routeHelpers';
+import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { BattleCorrectionError } from '@/lib/campaign/battle/battleCorrection';
 import {
   correctableBattles,
@@ -54,7 +55,7 @@ const requestSchema = z.strictObject({
       ])
       .optional(),
     units: z.record(z.string(), z.enum(['spared', 'destroyed'])).optional(),
-    pilotHits: z.record(z.string(), z.int().min(0).max(6)).optional(),
+    pilotHits: z.record(z.string(), z.int().min(0).max(MAX_WOUNDS)).optional(),
   }),
 });
 

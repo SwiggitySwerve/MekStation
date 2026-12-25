@@ -20,6 +20,7 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
@@ -29,8 +30,6 @@ import { plural } from '@/utils/formatting/plural';
 
 import { CampaignFactList } from '../CampaignFactList';
 import { WINNERS, winnerOf } from './BattleCorrectionHistory';
-
-const DEADLY_HITS = 6;
 
 const day = (iso: string): string => iso.slice(0, 10);
 const messageOf = (error: unknown): string =>
@@ -45,7 +44,7 @@ interface IDraft {
 const AS_RECORDED: IDraft = { units: {}, pilotHits: {} };
 
 const hitsLabel = (hits: number): string =>
-  hits >= DEADLY_HITS ? 'Killed' : plural(hits, 'hit');
+  hits >= MAX_WOUNDS ? 'Killed' : plural(hits, 'hit');
 
 /** What the game master changes, in words. */
 function changesOf(battle: ICorrectableBattle, draft: IDraft): string[] {
@@ -151,7 +150,7 @@ function UnitRow({
             aria-label={`${pilotName}: hits`}
             value={String(draft.pilotHits[unitId] ?? pilotHits)}
             options={Array.from(
-              { length: DEADLY_HITS - lowest + 1 },
+              { length: MAX_WOUNDS - lowest + 1 },
               (_, index) => ({
                 value: String(lowest + index),
                 label: hitsLabel(lowest + index),
@@ -382,7 +381,7 @@ export function BattleCorrectionPanel({
             ))}
           </ul>
           <Input
-            label="Reason (Every Player Sees It)"
+            label="Reason (Shown In The GM Ledger)"
             value={reason}
             maxLength={500}
             onChange={({ target }) => setReason(target.value)}

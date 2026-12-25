@@ -395,6 +395,27 @@ it('refuses a correction it cannot make and changes nothing', async () => {
   expect(record()).toEqual(before);
 });
 
+it('refuses a campaign whose log marker is damaged, as a save does', async () => {
+  await put(first().body);
+  await count(lostBattle('battle-1'));
+  const before = record();
+  const marker = getSQLiteService()
+    .getDatabase()
+    .prepare('UPDATE campaign_authority_migration SET payload = ?');
+  expect(marker.run('{').changes).toBe(1);
+
+  const refused = await call<{ error: string }>(
+    correctionHandler,
+    'POST',
+    spare(before.version),
+  );
+  expect(refused).toMatchObject({
+    status: 422,
+    body: { error: expect.stringContaining('log is damaged') },
+  });
+  expect(record()).toEqual(before);
+});
+
 it('opens a database from version 37 unchanged, and corrects only battles counted from then on', async () => {
   await put(first().body);
   await count(lostBattle('battle-1'));

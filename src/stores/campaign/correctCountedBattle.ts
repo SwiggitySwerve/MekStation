@@ -23,6 +23,10 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
+/** Without a clear answer the server may have gone back already. */
+const ANSWER_LOST =
+  'The server gave no clear answer, so the campaign may have gone back already. Reload the page before you try again.';
+
 async function request<T>(campaignId: string, body?: unknown): Promise<T> {
   const { campaign } = getCampaignStore().getState();
   const response = await fetch(
@@ -39,14 +43,15 @@ async function request<T>(campaignId: string, body?: unknown): Promise<T> {
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     },
-  );
-  const answer = (await response.json().catch(() => null)) as
+  ).catch(() => null);
+  const answer = (await response?.json().catch(() => null)) as
     | (T & { readonly error?: string })
-    | null;
-  if (!response.ok || !answer)
-    throw new Error(
-      answer?.error ?? `The server answered ${response.status}. Try again.`,
-    );
+    | null
+    | undefined;
+  if (body !== undefined && (!response || !answer || response.status >= 500))
+    throw new Error(ANSWER_LOST);
+  if (!response?.ok || !answer)
+    throw new Error(answer?.error ?? 'The server did not answer. Try again.');
   return answer;
 }
 
@@ -61,7 +66,8 @@ export async function loadCorrectableBattles(
 
 /**
  * Go back to the save before the battle and count the corrected result there.
- * Throws with a sentence when nothing was changed. Once the campaign went
+ * Throws with a sentence when nothing was changed, or when the answer was lost
+ * and the campaign may have gone back. Once the campaign went
  * back, a result that cannot be counted at once keeps waiting like any
  * finished battle, and the returned sentence says why.
  */

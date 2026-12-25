@@ -152,6 +152,26 @@ it.each([
   },
 );
 
+it('says the campaign may have gone back when the answer is lost', async () => {
+  const { id } = await countedBattle();
+  const { version } = await loadCorrectableBattles(id);
+  const answered = global.fetch;
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    const response = await answered(String(url), init);
+    if (String(url).endsWith('/battle-corrections'))
+      throw new TypeError('gone');
+    return response;
+  }) as unknown as typeof fetch;
+  await expect(
+    correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'The line dropped.',
+      correction: { winner: 'draw' },
+    }),
+  ).rejects.toThrow('may have gone back already');
+});
+
 it('changes nothing when the campaign was saved since the game master looked', async () => {
   const { store, id, save } = await countedBattle();
   const { version } = await loadCorrectableBattles(id);

@@ -47,8 +47,11 @@ import {
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameSide } from '@/types/gameplay';
 
+import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
+
 import { getOrCreateHostInstanceId } from '../authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '../authority/campaignRecordJournalSave';
+import { resolveCampaignAuthorityFromStores } from '../authority/resolveCampaignAuthorityFromStores';
 
 /** The kept record as this version reads it. */
 function savedBody({ record }: ICampaignBattleSave): SerializedCampaignBody {
@@ -169,6 +172,20 @@ export async function correctCountedBattle({
     throw new BattleCorrectionError('This campaign cannot be read.');
   const current = stored.record;
   if (current.version !== baseVersion) return { kind: 'conflict', current };
+  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () =>
+    new Date().toISOString(),
+  );
+  const authority = await resolveCampaignAuthorityFromStores(
+    {
+      readMarker: (id) => readCampaignMigrationMarker(id, db),
+      journal: () => journal,
+    },
+    campaignId,
+  );
+  if (authority.kind === 'blocked')
+    throw new BattleCorrectionError(
+      "The campaign's log is damaged, so its battles cannot be corrected.",
+    );
   const save = current.body.processedBattleIds?.includes(matchId)
     ? readSaveBeforeBattle(db, campaignId, matchId)
     : null;
@@ -201,30 +218,26 @@ export async function correctCountedBattle({
     dropBattleSaves(db, campaignId, save.record.version);
   };
   const hostInstanceId = getOrCreateHostInstanceId(db);
-  const marker = readCampaignMigrationMarker(campaignId, db);
-  if (marker.kind === 'ok' && marker.marker.state === 'journal') {
-    const result = await saveCampaignRecordThroughJournal(
-      new SQLiteEventJournal(db, () => new Date().toISOString()),
-      {
-        purpose: 'checkpoint',
-        envelope,
-        baseVersion,
-        hostInstanceId,
-        occurredAt: nowIso,
-        goingBack: {
-          journalRevision: save.journalRevision,
-          before,
-          salvageChange: salvageChange(
-            db,
-            campaignId,
-            matchId,
-            save.outcomes.find((one) => one.matchId === matchId),
-            body.pendingBattleOutcomes?.find((one) => one.matchId === matchId),
-          ),
-        },
-        alongside: after,
+  if (authority.kind === 'journal') {
+    const result = await saveCampaignRecordThroughJournal(journal, {
+      purpose: 'checkpoint',
+      envelope,
+      baseVersion,
+      hostInstanceId,
+      occurredAt: nowIso,
+      goingBack: {
+        journalRevision: save.journalRevision,
+        before,
+        salvageChange: salvageChange(
+          db,
+          campaignId,
+          matchId,
+          save.outcomes.find((one) => one.matchId === matchId),
+          body.pendingBattleOutcomes?.find((one) => one.matchId === matchId),
+        ),
       },
-    );
+      alongside: after,
+    });
     if (result.kind === 'invalid-campaign-projection')
       throw new Error(`The earlier save does not fit: ${result.reason}`);
     return result;

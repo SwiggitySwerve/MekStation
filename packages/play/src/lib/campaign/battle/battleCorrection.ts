@@ -24,6 +24,7 @@ import type {
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
+import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import {
   CombatEndReason,
@@ -31,9 +32,6 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';
-
-/** Hits that kill a pilot. */
-const DEADLY_HITS = 6;
 
 /** A correction that cannot be made; the message is for the game master. */
 export class BattleCorrectionError extends Error {}
@@ -195,11 +193,11 @@ function withPilotHits(
   hits: number,
 ): IUnitCombatDelta {
   const before = delta.openingCondition?.pilotWounds ?? 0;
-  if (!Number.isInteger(hits) || hits < before || hits > DEADLY_HITS)
+  if (!Number.isInteger(hits) || hits < before || hits > MAX_WOUNDS)
     throw new BattleCorrectionError(
-      `A pilot ends the battle with ${before} to ${DEADLY_HITS} hits.`,
+      `A pilot ends the battle with ${before} to ${MAX_WOUNDS} hits.`,
     );
-  const killed = hits === DEADLY_HITS;
+  const killed = hits === MAX_WOUNDS;
   return {
     ...delta,
     pilotState: {
