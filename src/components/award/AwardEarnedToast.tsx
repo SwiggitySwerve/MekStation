@@ -17,6 +17,7 @@ import {
   getRarityGlowClass,
   getRarityBorderClass,
   getRarityAccentBg,
+  RARITY_LABELS,
 } from './awardRarityStyles';
 
 // =============================================================================
@@ -27,16 +28,10 @@ interface AwardEarnedToastProps {
   award: IAward;
   pilotName: string;
   onDismiss: () => void;
-  autoDismissMs?: number;
-  className?: string;
 }
 
-const RARITY_LABELS: Record<AwardRarity, string> = {
-  [AwardRarity.Common]: 'Common',
-  [AwardRarity.Uncommon]: 'Uncommon',
-  [AwardRarity.Rare]: 'Rare',
-  [AwardRarity.Legendary]: 'Legendary',
-};
+/** How long a card stays before it dismisses itself. */
+const AUTO_DISMISS_MS = 5000;
 
 // =============================================================================
 // Component
@@ -46,8 +41,6 @@ export function AwardEarnedToast({
   award,
   pilotName,
   onDismiss,
-  autoDismissMs = 5000,
-  className = '',
 }: AwardEarnedToastProps): React.ReactElement {
   const [isVisible, setIsVisible] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
@@ -76,14 +69,12 @@ export function AwardEarnedToast({
 
   // Auto-dismiss timer
   useEffect(() => {
-    if (autoDismissMs <= 0) return;
-
     const dismissTimer = setTimeout(() => {
       handleDismiss();
-    }, autoDismissMs);
+    }, AUTO_DISMISS_MS);
 
     return () => clearTimeout(dismissTimer);
-  }, [autoDismissMs, handleDismiss]);
+  }, [handleDismiss]);
 
   return (
     <div
@@ -91,7 +82,7 @@ export function AwardEarnedToast({
         isVisible && !isExiting
           ? 'translate-y-0 opacity-100'
           : 'translate-y-4 opacity-0'
-      } ${className} `}
+      } `}
     >
       <div
         className={`bg-surface-base/95 relative overflow-hidden border backdrop-blur-sm ${rarityBorder} rounded-xl shadow-2xl ${rarityGlow} `}
@@ -159,7 +150,7 @@ export function AwardEarnedToast({
                 className="bg-accent h-full transition-all duration-[5000ms] ease-linear"
                 style={{
                   width: isVisible ? '0%' : '100%',
-                  transitionDuration: `${autoDismissMs}ms`,
+                  transitionDuration: `${AUTO_DISMISS_MS}ms`,
                 }}
               />
             </div>

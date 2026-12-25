@@ -13,7 +13,6 @@ interface ActionMenuProps {
   /** Whose actions these are, for example "More Actions for Atlas". */
   label: string;
   items: readonly ActionMenuItem[];
-  className?: string;
 }
 
 /** Below the button if there is room, else above it, else to its left. */
@@ -77,7 +76,6 @@ function choosePlace(trigger: HTMLElement, menu: HTMLElement): Place {
 export function ActionMenu({
   label,
   items,
-  className = '',
 }: ActionMenuProps): React.ReactElement | null {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -125,7 +123,7 @@ export function ActionMenu({
 
   return (
     <div
-      className={`relative ${className}`}
+      className="relative"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}

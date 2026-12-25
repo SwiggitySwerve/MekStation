@@ -46,8 +46,6 @@ export interface SPABadgeProps {
   variant?: SPABadgeVariant;
   /** When true (default) hover/focus shows the SPATooltip overlay. */
   withTooltip?: boolean;
-  /** Additional CSS classes appended to the root. */
-  className?: string;
 }
 
 // =============================================================================
@@ -65,7 +63,6 @@ export function SPABadge({
   xpSpent,
   variant = 'compact',
   withTooltip = true,
-  className = '',
 }: SPABadgeProps): React.ReactElement | null {
   // Resolve once per render. The catalog is a frozen map so the lookup
   // is O(1); memoising guards against deep prop trees re-running the
@@ -85,7 +82,7 @@ export function SPABadge({
       data-testid={`spa-badge-${spa.id}`}
       data-category={spa.category}
       tabIndex={withTooltip ? 0 : -1}
-      className={`border-border-theme-subtle bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium focus:ring-2 focus:outline-none ${className}`}
+      className="border-border-theme-subtle bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium focus:ring-2 focus:outline-none"
     >
       <span
         aria-label={`Category: ${categoryLabel}`}

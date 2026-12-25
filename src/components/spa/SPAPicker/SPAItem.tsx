@@ -16,9 +16,9 @@ import type {
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { Button, Select } from '@/components/ui';
+import { getDesignationOptions } from '@/lib/spa/designation';
 
 import {
-  getDesignationOptions,
   SPA_CATEGORY_COLORS,
   SPA_CATEGORY_LABELS,
   type SPADesignation,
