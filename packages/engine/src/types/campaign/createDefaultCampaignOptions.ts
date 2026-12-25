@@ -195,6 +195,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     proneFireWithOneArm: false,
     ecmLineEndsOnly: false,
     probesSeeThroughWoods: false,
+    ghostTargets: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

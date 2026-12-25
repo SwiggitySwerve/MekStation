@@ -1,5 +1,6 @@
 {
   "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts": 7000,
+  "packages/engine/src/engine/__tests__/catalogGhostTargets.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts": 1200,
   "packages/engine/src/lib/battle-session/fogView/__tests__/fold.test.ts": 3500,
   "packages/engine/src/lib/battle-session/fogView/__tests__/stateView.test.ts": 1000,
@@ -961,6 +962,7 @@
   "src/components/gameplay/__tests__/GameplayLayout.ejection.test.tsx": 3500,
   "src/components/gameplay/__tests__/GameplayLayout.fogEventLog.test.tsx": 7210,
   "src/components/gameplay/__tests__/GameplayLayout.fogEvents.movementInvalid.test.tsx": 5690,
+  "src/components/gameplay/__tests__/GameplayLayout.ghostTargets.test.tsx": 5000,
   "src/components/gameplay/__tests__/GameplayLayout.gmIntervention.test.tsx": 3310,
   "src/components/gameplay/__tests__/GameplayLayout.mapPanel.traceOrigin.test.tsx": 4320,
   "src/components/gameplay/__tests__/GameplayLayout.mapTools.focus.test.tsx": 1400,

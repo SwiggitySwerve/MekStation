@@ -39,6 +39,29 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Atlas lights up Raven',
   ],
   [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
+    'Atlas makes no ghost target',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    {
+      unitId: 'a',
+      gear: 'ecm',
+      targetId: 'a',
+      protects: true,
+      targetNumber: 8,
+      roll: 9,
+      result: 'success',
+    },
+    'Atlas protects Atlas with a ghost target, +1 to hit, rolled 9 vs 8',
+  ],
+  [
+    GameEventType.GhostTargetRolled,
+    { targetId: 'a', protects: false, result: 'immune' },
+    'An unseen unit tries to jam Atlas with a ghost target: its probe sees through it',
+  ],
+  [
     GameEventType.SearchlightChecked,
     { unitId: 'a', location: 'left_torso', roll: 8, destroyed: true },
     'Atlas: searchlight hit, rolled 8, and was destroyed',

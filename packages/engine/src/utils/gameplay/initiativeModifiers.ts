@@ -162,8 +162,11 @@ export function calculateSideInitiativeModifier(
   const hqBonus = Math.max(
     0,
     ...activeUnits.map((unit) => unit.initiativeHQBonus ?? 0),
+    // Making ghost targets instead, they command nobody (Entity.java:15167-15183).
     ...activeUnits.map((unit) =>
-      calculateHQEquipmentInitiativeBonus(unit.initiativeEquipment),
+      unit.ghostTargetSwitches?.comms
+        ? 0
+        : calculateHQEquipmentInitiativeBonus(unit.initiativeEquipment),
     ),
   );
   const commandBonus = Math.max(

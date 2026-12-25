@@ -276,6 +276,8 @@ export interface ICampaignOptions
   readonly ecmLineEndsOnly?: boolean;
   /** Set to give -1 to hit through woods with an active probe in range. */
   readonly probesSeeThroughWoods?: boolean;
+  /** Set to let ECM suites, communications and consoles make ghost targets. */
+  readonly ghostTargets?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 
