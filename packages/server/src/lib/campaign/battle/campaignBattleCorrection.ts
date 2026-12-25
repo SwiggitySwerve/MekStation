@@ -29,6 +29,7 @@ import {
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
 import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { type SalvageDiceCampaign } from '@/lib/campaign/salvage/salvageEngine';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   dropBattleSaves,
@@ -125,7 +126,7 @@ export function correctableBattles(
  */
 function salvageChange(
   db: Database.Database,
-  campaignId: string,
+  campaign: SalvageDiceCampaign,
   matchId: string,
   before: ICombatOutcome | undefined,
   after: ICombatOutcome | undefined,
@@ -137,7 +138,7 @@ function salvageChange(
   const salvageOf = (outcome: ICombatOutcome) =>
     deriveCoopBattleConsequences({
       outcome,
-      campaignId,
+      campaign,
       playerSide: GameSide.Player,
       missionPayout: 0,
       designations: {},
@@ -230,7 +231,7 @@ export async function correctCountedBattle({
         before,
         salvageChange: salvageChange(
           db,
-          campaignId,
+          { id: campaignId, rngSeed: body.rngSeed },
           matchId,
           save.outcomes.find((one) => one.matchId === matchId),
           body.pendingBattleOutcomes?.find((one) => one.matchId === matchId),
