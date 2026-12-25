@@ -67,7 +67,6 @@ describe('MechToken — attack intent map encodings', () => {
       <MechToken
         token={
           makeToken({
-            side: undefined as never, // side irrelevant to the encoding
             attackInfeasibleReason: 'out of front arc',
           }) as IMechToken
         }
