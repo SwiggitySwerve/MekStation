@@ -28,10 +28,10 @@ import type {
 } from '@/lib/events/storeCapabilityPorts';
 
 import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
-
-export { TACTICAL_SEAT_LIMIT };
 import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+
+export { TACTICAL_SEAT_LIMIT };
 
 interface IRow {
   readonly campaign_id: string;

@@ -23,9 +23,9 @@ import {
   encodeSqliteTuple,
   encodeSqliteValue,
   hashSortedLines,
+  quoteIdent,
   sha256Hex,
 } from './sqliteCanonical';
-import { quoteIdent } from './sqliteCanonical';
 
 interface ITableListRow {
   readonly schema: string;

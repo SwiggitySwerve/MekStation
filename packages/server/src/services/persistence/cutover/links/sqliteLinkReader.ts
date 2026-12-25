@@ -11,9 +11,9 @@ import type Database from 'better-sqlite3';
 import {
   encodeSqliteTuple,
   hashSortedLines,
+  quoteIdent,
   sha256Hex,
 } from '../sqlite/sqliteCanonical';
-import { quoteIdent } from '../sqlite/sqliteCanonical';
 import {
   type ISqliteLinkTableDigest,
   type ISqliteRecordRef,
