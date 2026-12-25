@@ -1,13 +1,15 @@
 /**
- * What closing a changed unit does to its draft in the browser: only "No"
- * deletes it, for every kind of unit, and never while another window has the
- * unit open.
+ * What closing a unit does to its draft in the browser, for every kind of unit.
+ * A changed one loses it only by "No", an unchanged one only when the same
+ * design opens again without it, and none while another window has it open.
  */
 import type { StoreApi } from 'zustand';
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { holdOpenDrafts } from '@/components/customizer/shared/draftDiscard';
+import { getLibrarySaveEditor } from '@/components/customizer/tabs/MultiUnitTabsUnitState';
+import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import {
   createAndRegisterAerospace,
   getAerospaceStore,
@@ -129,9 +131,16 @@ const FAMILIES: ReadonlyArray<
   ],
 ];
 
+interface OpenUnit {
+  id: string;
+  isModified: boolean;
+  chassis: string;
+  librarySave?: { id: string; version: number; fingerprint: string };
+}
+
 /** Open a changed unit in a tab; its draft is in the browser afterwards. */
 function open([unitType, prefix, create]: (typeof FAMILIES)[number]) {
-  const store = create() as StoreApi<{ id: string; isModified: boolean }>;
+  const store = create() as StoreApi<OpenUnit>;
   store.setState({ isModified: true });
   const { id } = store.getState();
   act(() =>
@@ -158,6 +167,41 @@ async function closeWith(answer: 'Yes' | 'No' | 'Cancel'): Promise<void> {
   });
 }
 
+/** Leave the open unit as it is after a save to the library. */
+function save(store: StoreApi<OpenUnit>): void {
+  store.setState({
+    isModified: false,
+    librarySave: { id: 'saved', version: 1, fingerprint: '' },
+  });
+}
+
+type Persisted = StoreApi<OpenUnit> & {
+  persist: { rehydrate(): Promise<void> | void };
+};
+type Loaded = Awaited<ReturnType<typeof unitLoaderService.loadUnit>>;
+
+/** The library opens what the store holds now, with these differences. */
+function libraryOpens(store: StoreApi<OpenUnit>, other: object = {}) {
+  const state = { ...store.getState(), id: 'opened-anew', ...other };
+  const editor = getLibrarySaveEditor(state as never);
+  return jest
+    .spyOn(unitLoaderService, 'loadUnit')
+    .mockResolvedValue(
+      (editor.store === 'battlemech'
+        ? { success: true, state: editor.state }
+        : { success: true, familyState: editor }) as Loaded,
+    );
+}
+
+/** Close the tab of an unchanged unit: nothing is asked. */
+async function closeUnchanged(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Close / }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
 const openTabs = () => useTabManagerStore.getState().tabs.length;
 
 beforeEach(() => {
@@ -171,7 +215,10 @@ beforeEach(() => {
   });
   holdOpenDrafts();
 });
-afterEach(() => setLocks(undefined));
+afterEach(() => {
+  setLocks(undefined);
+  jest.restoreAllMocks();
+});
 
 it.each(FAMILIES)(
   'deletes the draft of a %s closed with No, and a late edit does not bring it back',
@@ -234,4 +281,140 @@ it('keeps the draft when the question is switched off', async () => {
 
   expect(openTabs()).toBe(0);
   expect(localStorage.getItem(key)).not.toBeNull();
+});
+
+describe('a unit without unsaved changes', () => {
+  it.each(FAMILIES)(
+    'loses its draft when a %s is closed, and nothing else',
+    async (...family) => {
+      const { id, key, store } = open(family);
+      save(store);
+      // As after a reload of the page.
+      await act(async () => (store as Persisted).persist.rehydrate());
+      const load = libraryOpens(store);
+      localStorage.setItem(`${key}-2`, 'another unit');
+
+      await closeUnchanged();
+
+      expect(load).toHaveBeenCalledWith('saved', 'custom', expect.any(String));
+      expect(openTabs()).toBe(0);
+      expect(localStorage.getItem(key)).toBeNull();
+      expect(localStorage.getItem(`${key}-2`)).toBe('another unit');
+      expect(family[3](id)).toBeUndefined();
+      store.setState({ chassis: 'Late' });
+      expect(localStorage.getItem(key)).toBeNull();
+    },
+  );
+
+  it('keeps it when no original is known, as after an import', async () => {
+    const { key, store } = open(FAMILIES[0]);
+    const load = libraryOpens(store);
+    store.setState({ isModified: false });
+    await closeUnchanged();
+    expect(load).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).not.toBeNull();
+  });
+
+  it('keeps it when the saved design is another one', async () => {
+    const { key, store } = open(FAMILIES[0]);
+    save(store);
+    libraryOpens(store, { chassis: 'Another' });
+    await closeUnchanged();
+    expect(localStorage.getItem(key)).not.toBeNull();
+  });
+
+  it.each<[string, () => Promise<Loaded>]>([
+    ['is gone', async () => ({ success: false, errorCode: 'not-found' })],
+    ['cannot be read', () => Promise.reject(new Error('offline'))],
+  ])('keeps it when the saved design %s', async (_what, load) => {
+    const { key, store } = open(FAMILIES[0]);
+    save(store);
+    jest.spyOn(unitLoaderService, 'loadUnit').mockImplementation(load);
+    await closeUnchanged();
+    expect(openTabs()).toBe(0);
+    expect(localStorage.getItem(key)).not.toBeNull();
+  });
+
+  it('keeps it when another window saved a draft of its own meanwhile', async () => {
+    const { key, store } = open(FAMILIES[0]);
+    save(store);
+    const opened = { success: true, state: store.getState() } as never;
+    const theirs = localStorage.getItem(key)!.replace('Changed', 'Theirs');
+    jest.spyOn(unitLoaderService, 'loadUnit').mockImplementation(async () => {
+      localStorage.setItem(key, theirs);
+      return opened;
+    });
+    await closeUnchanged();
+    expect(localStorage.getItem(key)).toBe(theirs);
+  });
+
+  it('keeps it while another window has the unit open', async () => {
+    const { id, key, store } = open(FAMILIES[0]);
+    save(store);
+    libraryOpens(store);
+    const name = [...holders.keys()].find((held) => held.endsWith(id))!;
+    holders.set(name, 2);
+    await closeUnchanged();
+    expect(localStorage.getItem(key)).not.toBeNull();
+  });
+
+  it('keeps changes another window left in it', async () => {
+    const { key, store } = open(FAMILIES[0]);
+    save(store);
+    libraryOpens(store);
+    const theirs = localStorage
+      .getItem(key)!
+      .replace('"isModified":false', '"isModified":true');
+    localStorage.setItem(key, theirs);
+    await closeUnchanged();
+    expect(localStorage.getItem(key)).toBe(theirs);
+  });
+
+  it('keeps another design that another window saved and left in it', async () => {
+    const { key, store } = open(FAMILIES[0]);
+    save(store);
+    libraryOpens(store);
+    const draft = JSON.parse(localStorage.getItem(key)!);
+    draft.state.chassis = 'Theirs';
+    draft.state.librarySave.id = 'deleted since';
+    const theirs = JSON.stringify(draft);
+    localStorage.setItem(key, theirs);
+    await closeUnchanged();
+    expect(openTabs()).toBe(0);
+    expect(localStorage.getItem(key)).toBe(theirs);
+  });
+
+  it('keeps it when the unit is open again by then', async () => {
+    const { id, key, store } = open(FAMILIES[0]);
+    save(store);
+    let answer = (_loaded: Loaded): void => undefined;
+    const opened = { success: true, state: store.getState() } as never;
+    jest
+      .spyOn(unitLoaderService, 'loadUnit')
+      .mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await closeUnchanged();
+    act(() =>
+      useTabManagerStore
+        .getState()
+        .addTab({ id, name: 'Again', unitType: UnitType.BATTLEMECH }),
+    );
+    await act(async () => answer(opened));
+    expect(localStorage.getItem(key)).not.toBeNull();
+    expect(getUnitStore(id)).toBe(store);
+  });
+});
+
+it('keeps the draft of a unit with unsaved changes, even if the library has the same', async () => {
+  useUIBehaviorStore.getState().setConfirmOnClose(false);
+  const { key, store } = open(FAMILIES[0]);
+  save(store);
+  store.setState({ isModified: true });
+  const draft = localStorage.getItem(key);
+  const load = libraryOpens(store);
+
+  await closeUnchanged();
+
+  expect(openTabs()).toBe(0);
+  expect(load).not.toHaveBeenCalled();
+  expect(localStorage.getItem(key)).toBe(draft);
 });

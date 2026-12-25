@@ -140,7 +140,7 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 - **The year check misses armor that differs by location.** It names no armor type that only some locations have, such as the Reactive armor (from 3063) of the Zeus-X ZEU-X of 3054. _Where:_ `getMechComponentIntroductionDates` in `packages/engine/src/services/validation/rules/battlemech/BattleMechIntroductionYear.ts`.
 - **The full tech-level check of a design is not built.** The customizer checks Introductory designs only; MegaMek checks at every level that the declared level covers the parts. _Where:_ "Introductory tech level legality" in `packages/engine/src/services/validation/rules/battlemech/BattleMechRules.RULES.md`.
 - **A type change beside read-only slots.** On a 'Mech whose armor or structure slots stayed read-only, changing the type away and back brings the read-only slots back and makes a full new set too, so some of the new ones find no room (Tomahawk II B: seven Endo-Composite slots, none placed). Undo repairs it. _Where:_ `packages/engine/src/utils/equipment/frameSlots.ts`, `keptSourceCells` in `packages/engine/src/services/construction/editableMechProjection.ts`.
-- **Old customizer drafts stay in the browser.** Closing a changed unit without saving deletes its draft. A unit closed without changes, a saved one and drafts from before keep their copy, so the storage still fills slowly. On a page without browser locks (plain http over the home network) the draft always stays. _Where:_ `src/components/customizer/shared/draftDiscard.ts`.
+- **Some customizer drafts stay in the browser.** Closing a unit deletes its draft when the player gives up the changes, or when there are none and the same design opens again from the library or the catalog. Drafts stay for a unit closed with unsaved changes while the question is switched off, for one no library or catalog has (imported or new), for one not opened since this was built, for a design that does not come back exactly the same after a save (421 of the 4,263 published 'Mechs), and on a page without browser locks (plain http over the home network). _Where:_ `src/components/customizer/shared/draftDiscard.ts`.
 
 ## Screens
 
@@ -148,6 +148,7 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 - **Backward leg on a phone.** On a move of one hex the facing arrow covers most of the dashed leg, so only the mark beside it says backwards. _Where:_ `src/components/gameplay/turnSequence/MovementTraces.tsx`.
 - **Orders on the shared battle board are bare icons.** The largest yellow button (Hold Position or Lock in Movement) shows its name only as a tooltip, which a phone does not have, and the posture and unit orders are icons with a number. _Where:_ `src/components/gameplay/MovementIntentComposer/BudgetResolver.tsx`, `PosturePalette.tsx` beside it.
 - **Weapon names are cut at the right edge of the shooting view.** The weapon button there shows "Submachi…" on a phone and "Submachin…" at 1440 px. _Where:_ `CompactShooting.module.css` in `src/components/gameplay/AttackIntentComposer/`.
+- **The help text of "Confirm Before Closing" is wrong.** It says that closing with the setting off discards the changes, but the draft stays in the browser. _Where:_ `src/components/settings/UIBehaviorSettings.tsx`.
 
 ## Desktop app and data
 
