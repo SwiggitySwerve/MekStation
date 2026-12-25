@@ -103,33 +103,6 @@ export function shakeOffSwarmMoveBlockedReason(
     : null;
 }
 
-/** A move as a player's screen declares it. */
-interface IDraftedMove {
-  readonly destination: IHexCoordinate;
-  readonly facing: Facing;
-  readonly movementType: MovementType;
-  readonly path: readonly IHexCoordinate[];
-  readonly backward?: true;
-  readonly backwardHexes?: readonly number[];
-  readonly stayProne?: true;
-}
-
-/**
- * The move that carries the order from what a player has drafted: that drive
- * at flank speed, or with nothing drafted a move that stays in the hex.
- */
-export function shakeOffSwarmMove(
-  drafted: IDraftedMove | null,
-  unit: Pick<IUnitGameState, 'position' | 'facing'>,
-): IDraftedMove {
-  const stays = {
-    destination: unit.position,
-    facing: unit.facing,
-    path: [unit.position],
-  };
-  return { ...(drafted ?? stays), movementType: MovementType.Run };
-}
-
 interface IShakeOffInput {
   readonly unitId: string;
   readonly grid?: IHexGrid;

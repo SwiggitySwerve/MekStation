@@ -3,10 +3,12 @@ import React, { useMemo, useState } from 'react';
 import type { IGameSession } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
-import { equipmentChoices, takenBack } from './gmEquipmentChoices';
+import { Disclosure } from '@/components/ui';
+
+import { equipmentChoices, noHitChosen, takenBack } from './gmEquipmentChoices';
 import { ChoiceField } from './TacticalActionDock.gmFields';
 
-/** One critical hit to take back, out of those that can be. */
+/** One critical hit to take back. The preview says why another one stays. */
 export function EquipmentEntry({
   session,
   onChange,
@@ -14,36 +16,50 @@ export function EquipmentEntry({
   readonly session: IGameSession;
   readonly onChange: (correction: GmCombatInterventionCorrection) => void;
 }): React.ReactElement | null {
-  const choices = useMemo(() => equipmentChoices(session), [session]);
-  const [chosen, setChosen] = useState('');
-  if (choices.length === 0) return null;
-  const held = choices.some(({ value }) => value === chosen) ? chosen : '';
+  const units = useMemo(() => equipmentChoices(session), [session]);
+  const [chosen, setChosen] = useState({ unit: '', hit: '' });
+  const unit = units.find(({ value }) => value === chosen.unit) ?? units[0];
+  if (!unit) return null;
+  const hit = unit.hits.find(({ value }) => value === chosen.hit);
 
   return (
     <>
+      <ChoiceField
+        name="hit-unit"
+        label="Unit"
+        value={unit.value}
+        options={units.map(({ value, label }) => ({ value, label }))}
+        onEdit={(value) => {
+          setChosen({ unit: value, hit: '' });
+          onChange(noHitChosen(value));
+        }}
+      />
       <div className="w-full">
         <ChoiceField
           name="equipment"
-          label="Equipment"
+          label="Critical Hit"
           wide
-          value={held}
+          value={hit?.value ?? ''}
           options={[
-            ...(held ? [] : [{ value: '', label: 'Choose Equipment' }]),
-            ...choices.map(({ value, label }) => ({ value, label })),
+            ...(hit ? [] : [{ value: '', label: 'Choose Critical Hit' }]),
+            ...unit.hits.map(({ value, label }) => ({ value, label })),
           ]}
           onEdit={(value) => {
-            setChosen(value);
-            const hit = choices.find((entry) => entry.value === value);
-            if (hit) onChange(takenBack(session, hit.unitId, hit.hitSequence));
+            setChosen({ unit: unit.value, hit: value });
+            onChange(takenBack(session, unit.value, Number(value)));
           }}
         />
       </div>
-      <p className="w-full">
-        The critical hit is taken back, so what it destroyed works again. A
-        piece that two hits destroyed needs both taken back. Heat, falls and
-        wounds stay as they are, and the battle statistics count the original
-        hit.
-      </p>
+      {!hit?.stays && <p className="w-full">What it destroyed works again.</p>}
+      <Disclosure
+        title="What Stays?"
+        className="border-border-theme-subtle w-full rounded border"
+      >
+        A hit stays when a fall, a shutdown, an explosion or a wound has
+        followed from it. A piece that two hits destroyed needs both taken back.
+        Heat stays as it is, and the battle statistics count the original hit. A
+        piloting roll that still waits because of the hit is dropped.
+      </Disclosure>
     </>
   );
 }

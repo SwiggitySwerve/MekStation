@@ -4,9 +4,9 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
   ALREADY_FOUGHT,
+  declineBattle,
   openBattles,
   orderBattle,
-  refuseBattle,
   waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
 import {
@@ -65,7 +65,7 @@ export function declineContractBattle(
     return {
       missions: new Map(campaign.missions).set(
         contractId,
-        refuseBattle(contract, battleId, campaign.currentDate),
+        declineBattle(contract, battleId, campaign.currentDate),
       ),
     };
   });

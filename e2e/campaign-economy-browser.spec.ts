@@ -260,9 +260,9 @@ async function seedPostBattleCampaign(page: Page): Promise<SeededCampaign> {
           side: 'opponent',
           destroyed: false,
           finalStatus: 'crippled',
-          armorRemaining: { CT: 3, LT: 0 },
-          internalsRemaining: { CT: 7, LT: 0 },
-          destroyedLocations: ['LT'],
+          armorRemaining: { center_torso: 3, left_torso: 0 },
+          internalsRemaining: { center_torso: 7, left_torso: 0 },
+          destroyedLocations: ['left_torso'],
           destroyedComponents: ['Medium Laser'],
           heatEnd: 8,
           ammoRemaining: { ac20: 2 },
@@ -438,6 +438,15 @@ test.describe('Campaign economy browser proof', () => {
           acceptedSalvageValue: 2_406_500,
           salvageStatuses: [['enemy-atlas', 'accepted']],
         });
+        // The accepted wreck brings repair orders for its own damage.
+        const ordersWithWreck = salvageSnapshot.repairPriorities;
+        expect(ordersWithWreck.slice(0, 2)).toEqual(repairPriorities);
+        expect(ordersWithWreck.slice(2).map(([ticketId]) => ticketId)).toEqual(
+          expect.arrayContaining([
+            'ticket-match-economy-1-enemy-atlas-armor-center_torso',
+            'ticket-match-economy-1-enemy-atlas-structure-left_torso',
+          ]),
+        );
         await expect
           .poll(() =>
             page.evaluate(() => {
@@ -543,7 +552,7 @@ test.describe('Campaign economy browser proof', () => {
           balance: advancedSnapshot.balance,
           currentDate: '3025-01-02',
           loanCount: 1,
-          repairPriorities,
+          repairPriorities: ordersWithWreck,
           salvageStatuses: [['enemy-atlas', 'accepted']],
         });
       }),

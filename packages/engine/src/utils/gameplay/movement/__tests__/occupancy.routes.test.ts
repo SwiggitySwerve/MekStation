@@ -218,7 +218,6 @@ it.each([
   { destroyed: true },
   { hasRetreated: true },
   { hasEjected: true },
-  { isPassenger: true },
   { isMakingDFA: true },
   { isAirborne: true, unitType: 'Aerospace' },
 ])('does not block a hex for an inactive or airborne occupant %j', (patch) => {

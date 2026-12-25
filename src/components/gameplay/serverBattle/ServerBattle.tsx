@@ -26,10 +26,11 @@ import {
   UNIT_ORDERS,
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
-import { podWeapons } from '@/utils/gameplay/aerospace/podWeapons';
+import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import {
   buildViewerVisibility,
@@ -139,7 +140,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const weaponsOf = useCallback(
     (id: string) => {
       const own = playerAdapted?.find((unit) => unit.id === id);
-      return own ? [...own.weapons, ...podWeapons(units[id])] : [];
+      return own ? weaponsNow(own.weapons, units[id]) : [];
     },
     [playerAdapted, units],
   );
@@ -204,11 +205,12 @@ function ProjectedBattle({
   const { source, display, tonnage, viewer } = useMemo(() => {
     // Catalog data belongs only to the seated side. Do not project a
     // remembered opposing loadout when seats change during reconnection.
+    const present = unitsPresent(state);
     const own = (playerAdapted ?? []).filter(
-      (u) => state.units[u.id]?.side === playerSide,
+      (u) => present[u.id]?.side === playerSide,
     );
     const mounts = new Map(
-      own.map((u) => [u.id, [...u.weapons, ...podWeapons(state.units[u.id])]]),
+      own.map((u) => [u.id, weaponsNow(u.weapons, state.units[u.id])]),
     );
     const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
     const grid = createRecoveredGridFromSession(session);
@@ -217,7 +219,7 @@ function ProjectedBattle({
       getSession: () => session,
       getState: () => state,
       getMovementCapability: (id) =>
-        state.units[id]?.side === playerSide
+        present[id]?.side === playerSide
           ? (movementByUnit.get(id) ?? movementCapabilities?.get(id) ?? null)
           : null,
       isGameOver: () => state.status === GameStatus.Completed,

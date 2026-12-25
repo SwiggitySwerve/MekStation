@@ -93,7 +93,7 @@ export interface INetworkedActionBarProps {
   /** What a teammate's units mean for this player's orders. */
   readonly crew?: Pick<
     ICrewCommand,
-    'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
+    'commandedBy' | 'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
   >;
   /** The custom objective's claim control, shown with Concede. */
   readonly resultClaim?: React.ReactNode;
@@ -190,6 +190,7 @@ export function NetworkedActionBar({
     targetUnitId,
     onSendIntent,
     commandGate,
+    commandedBy: crew?.commandedBy,
     recoveryAction,
   });
 

@@ -214,7 +214,7 @@ async function reloadAfterFailedCampaignSave(
     outcomeApplyErrors: {},
   });
   useCampaignRosterStore.setState({ pilots: [battleRosterEntry(pilotId)] });
-  usePilotStore.setState({ pilots: [] });
+  usePilotStore.setState({ pilots: [], vaultLoaded: false });
   const load = usePilotStore.getState().loadPilots();
   await drain(held);
   await load;

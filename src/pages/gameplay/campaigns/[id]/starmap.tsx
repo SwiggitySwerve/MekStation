@@ -163,7 +163,8 @@ function CampaignStarmap({
     if (!selectedSystemId || !travelPreview) return;
     dayWarnings.guard(
       travelPreview.elapsedDays,
-      () => void store.getState().travelToSystem(selectedSystemId),
+      (withoutPilots) =>
+        store.getState().travelToSystem(selectedSystemId, withoutPilots),
       travelPreview.travelFees,
     );
   };

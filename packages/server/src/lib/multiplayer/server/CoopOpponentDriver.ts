@@ -23,6 +23,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
@@ -42,7 +43,8 @@ interface IServerPlayedForces {
 }
 
 /**
- * A co-op mission gives the server the whole opponent side. A hosted lobby
+ * A co-op mission gives the server the whole opponent side and the employer's
+ * units beside the players. A hosted lobby
  * gives it the units of the computer seats.
  */
 function serverPlayedForces(
@@ -54,7 +56,8 @@ function serverPlayedForces(
       participants:
         meta.coopMission.deployingPlayerIds ??
         meta.sideAssignments.map((assignment) => assignment.playerId),
-      plays: (side) => side === GameSide.Opponent,
+      plays: (side, unitId) =>
+        side === GameSide.Opponent || isComputerPlayed(session, unitId),
       sides: new Set([GameSide.Opponent]),
     };
   }
@@ -216,9 +219,11 @@ export async function driveCoopOpponent(input: {
       const activation = serverActivation(ctx.session.getSession(), forces);
       const unitId = activation?.unitId ?? null;
       // Release 4 waits on the initiative winner's order choice before any
-      // unit is active; an automated side's pending choice is the server's work.
+      // unit is active; an automated side's pending choice is the server's work,
+      // and so is that of a side whose players are all out.
       const winner = pendingInitiativeWinner(ctx.session.getSession());
-      const pickingSide = winner && forces.sides.has(winner) ? winner : null;
+      const pickingSide =
+        winner && (alone || forces.sides.has(winner)) ? winner : null;
       if (activation === null && !pickingSide && !alone) break;
       const head = acceptedHead(ctx);
       const identity = JSON.stringify([ctx.matchId, ...head, unitId]);

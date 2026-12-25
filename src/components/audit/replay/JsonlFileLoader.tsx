@@ -2,11 +2,9 @@
  * JsonlFileLoader — drag-and-drop loader for swarm-produced
  * `<gameId>.jsonl` event-log files.
  *
- * Per `add-replay-viewer-from-ndjson` (quick-session delta — "Replay
- * Viewer Consumes Persisted NDJSON Files"): accepts a file via drag-drop
- * OR file picker, parses NDJSON line-by-line, validates each line as
- * `IGameEvent` via the type guard from `GameSessionInterfaces.ts`, and
- * promotes the resulting `readonly IGameEvent[]` to the host page via
+ * Accepts a file via drag-drop OR file picker, parses and validates it
+ * line by line with `loadReplayLibraryNdjson`, and promotes the resulting
+ * `readonly IGameEvent[]` to the host page via
  * `onEventsLoaded(events, filename)`. Per-line errors surface in the
  * UI; on ANY error, no events are promoted.
  *
@@ -34,9 +32,8 @@ import { plural } from '@/utils/formatting/plural';
 export interface JsonlLineError {
   readonly line: number;
   /**
-   * Replay-safety PR 18: the typed block reason from the load pipeline
-   * (adapter attribution code or quarantine reason), so evidence is
-   * preserved instead of the old two-string vocabulary.
+   * The typed block reason from the load pipeline (adapter attribution
+   * code or quarantine reason), with the event type when known.
    */
   readonly error: string;
 }
@@ -76,18 +73,17 @@ export interface JsonlFileLoaderProps {
  * Parse a UTF-8 NDJSON string into either a list of events OR a list
  * of per-line errors. Empty lines are tolerated (the runner does NOT
  * write a trailing newline, but we tolerate it). Any single error in
- * the file means no events are returned — the spec requires
- * all-or-nothing promotion so the user knows exactly what to fix.
+ * the file means no events are returned: promotion is all-or-nothing
+ * so the user knows exactly what to fix.
  */
 export function parseNdjsonEvents(
   contents: string,
 ):
   | { readonly ok: true; readonly events: readonly IGameEvent[] }
   | { readonly ok: false; readonly errors: readonly JsonlLineError[] } {
-  // Replay-safety PR 18: the drop zone rides the SAME pipeline as the
-  // API read - legacy adapter byte binding, composed baseline schemas,
-  // provenance, census projector - all-or-nothing with typed per-line
-  // reasons.
+  // The drop zone uses the SAME pipeline as the API read - legacy adapter byte
+  // binding, composed baseline schemas, provenance, census projector -
+  // all-or-nothing with typed per-line reasons.
   const result = loadReplayLibraryNdjson(contents, 'uploaded-file');
   if (result.kind === 'loaded') {
     return { ok: true, events: result.events };

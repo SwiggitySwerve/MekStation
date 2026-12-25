@@ -1,4 +1,17 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type {
+  IEnvironmentalConditions,
+  IGameCreatedPayload,
+  IUnitGameState,
+} from '@/types/gameplay';
+
+/** The opening of a battle in harmful air: see `IGameCreatedPayload.badAirGetsIn`. */
+export function badAirOpening({
+  environmentalConditions,
+}: {
+  readonly environmentalConditions?: IEnvironmentalConditions;
+}): Pick<IGameCreatedPayload, 'badAirGetsIn'> {
+  return environmentalConditions?.taintKind ? { badAirGetsIn: true } : {};
+}
 
 /** Atmosphere.java:47-49: lighter than thin air. */
 export function airTooThin(

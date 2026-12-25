@@ -20,10 +20,14 @@ import { parse } from 'yaml';
 import type {
   FactionForcesDesignRow,
   IFactionForcesFile,
+  IFactionForcesTables,
+  IRatedForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import type { IEnemyFactionsFile } from '../../packages/engine/src/constants/scenario/rats/ratTypes';
+import type { IFullUnit } from '../../packages/engine/src/services/units/CanonicalUnitService';
 import type { IStarMapFile } from '../../packages/play/src/lib/starmap/starMapFile';
 
+import { airDoom } from '../../packages/engine/src/engine/adapters/CompendiumAdapter.air';
 import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bvAdapter';
 import { buildFactionForces, type IForceFaction } from './build-faction-forces';
 import { createUnitMatcher, type ICatalogUnit } from './match-units';
@@ -35,6 +39,7 @@ const SEED = path.join(
   'packages/engine/src/constants/scenario/rats/seed',
 );
 const OUTPUT = path.join(SEED, 'faction-forces.json');
+const RATED_OUTPUT = path.join(SEED, 'faction-forces-rated.json');
 const ENEMIES_OUTPUT = path.join(SEED, 'enemy-factions.json');
 const CATALOG = path.join(REPO, 'public/data/units/battlemechs');
 const EQUIPMENT = path.join(REPO, 'public/data/equipment/official');
@@ -71,17 +76,20 @@ function introductoryEquipment(): ReadonlySet<string> {
 }
 
 /** One design and one weight row on each line, so a new version shows why. */
-function format(file: IFactionForcesFile): string {
+function format(file: IFactionForcesFile | IRatedForcesFile): string {
   const lines = (rows: readonly unknown[]): string =>
     rows.map((row) => JSON.stringify(row)).join(',\n');
-  const factions = Object.entries(file.factions).map(
-    ([code, value]) =>
-      `${JSON.stringify(code)}: ${
-        typeof value === 'string'
-          ? JSON.stringify(value)
-          : `[\n${lines(value)}\n]`
-      }`,
-  );
+  const factions = (tables: IFactionForcesTables): string =>
+    `{\n${Object.entries(tables)
+      .map(
+        ([code, value]) =>
+          `${JSON.stringify(code)}: ${
+            typeof value === 'string'
+              ? JSON.stringify(value)
+              : `[\n${lines(value)}\n]`
+          }`,
+      )
+      .join(',\n')}\n}`;
   return `{
 "notice": ${JSON.stringify(file.notice)},
 "source": ${JSON.stringify(file.source)},
@@ -89,8 +97,10 @@ function format(file: IFactionForcesFile): string {
 "designs": [
 ${lines(file.designs)}
 ],
-"factions": {
-${factions.join(',\n')}
+${
+  'factions' in file
+    ? `"factions": ${factions(file.factions)}`
+    : `"ratings": [\n${file.ratings.map(factions).join(',\n')}\n]`
 }
 }
 `;
@@ -101,6 +111,17 @@ type IFactionFile = ISourceFaction & {
   readonly name: string;
   readonly nameChanges?: Readonly<Record<string, string>>;
 };
+
+/**
+ * The lowest rating `contractEnemyEquipment` (enemySkill.ts) gives a faction: a
+ * Clan starts two steps above C and loses one at most, unless it is also one of
+ * those who field worse.
+ */
+const leastRatingOf = (tags: readonly string[]): number =>
+  tags.includes('CLAN') &&
+  !tags.some((tag) => ['PIRATE', 'REBEL', 'MINOR'].includes(tag))
+    ? 3
+    : 0;
 
 /** The playable factions that have a table, by code. */
 function enemyFactionsOf(
@@ -205,20 +226,23 @@ function main(): void {
       : tags.get(code)?.includes('CLAN')
         ? 'CLAN'
         : 'IS',
+    leastRating: leastRatingOf(tags.get(code) ?? []),
   }));
 
   const byId = new Map(catalog.map((unit) => [unit.id, unit]));
   const design = (id: string): FactionForcesDesignRow => {
     const unit = byId.get(id);
     if (!unit) throw new Error(`No catalog unit ${id}`);
-    return [
+    const file = readJson<IFullUnit>(path.join(CATALOG, unit.path));
+    const row = [
       id,
       unit.chassis,
       unit.model,
       unit.tonnage,
-      calculateUnitBV(readJson(path.join(CATALOG, unit.path))),
+      calculateUnitBV(file),
       unit.year,
-    ];
+    ] as const;
+    return airDoom(file).vacuumDoom ? [...row, 1] : row;
   };
 
   const notice = readFileSync(path.join(generatorFolder, '3049.xml'), 'utf8')
@@ -228,7 +252,7 @@ function main(): void {
     .split('\n')
     .map((line) => line.replace(/^# ?/, '').trimEnd());
 
-  const forces = buildFactionForces({
+  const { ordinary, rated } = buildFactionForces({
     commit,
     notice,
     source: { factions: factions.map((f) => f.faction), eras },
@@ -237,16 +261,17 @@ function main(): void {
     design,
   });
   const outputs: readonly (readonly [string, string])[] = [
-    [OUTPUT, format(forces)],
+    [OUTPUT, format(ordinary)],
+    [RATED_OUTPUT, format(rated)],
     [
       ENEMIES_OUTPUT,
       // Indented as oxfmt would leave it.
       `${JSON.stringify(
         {
           notice,
-          source: forces.source,
-          tableYears: { first: FIRST_YEAR, last: Math.max(...forces.years) },
-          factions: enemyFactionsOf(factionSources, forces.factions),
+          source: ordinary.source,
+          tableYears: { first: FIRST_YEAR, last: Math.max(...ordinary.years) },
+          factions: enemyFactionsOf(factionSources, ordinary.factions),
         } satisfies IEnemyFactionsFile,
         null,
         2,

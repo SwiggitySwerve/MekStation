@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
 
 import { stopEmbeddedServer } from './main.server';
 
@@ -8,6 +8,26 @@ interface IAppEventContext {
   readonly cleanup: () => Promise<void>;
   readonly createMainWindow: () => Promise<void>;
   readonly getMainWindow: () => BrowserWindow | null;
+}
+
+/** Asks at once: Electron waits for no later answer. */
+function closesBattle(contents: Electron.WebContents): boolean {
+  const options = {
+    type: 'question' as const,
+    title: 'MekStation',
+    message: 'Close the Running Battle?',
+    detail:
+      'The battle is saved. Continue it under Games. An order you are still choosing is lost.',
+    buttons: ['Stay', 'Close'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const window = BrowserWindow.fromWebContents(contents);
+  const answer = window
+    ? dialog.showMessageBoxSync(window, options)
+    : dialog.showMessageBoxSync(options);
+  return answer === 1;
 }
 
 export function registerAppEvents({
@@ -59,6 +79,16 @@ export function registerAppEvents({
         cleanupState = 'done';
         app.quit();
       });
+  });
+
+  // Only a running battle asks to stay. Electron would leave the window open
+  // without a word, so the player decides; but not once the app quits, because
+  // by then the server behind the page is gone.
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-prevent-unload', (event) => {
+      if (cleanupState !== 'idle' || closesBattle(contents))
+        event.preventDefault();
+    });
   });
 
   // Last line of defence: never leave the embedded server orphaned.

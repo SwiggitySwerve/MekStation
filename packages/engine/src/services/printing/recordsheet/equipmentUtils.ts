@@ -15,7 +15,6 @@ import {
   resolveRegistryId,
   preferRegistryEquipment,
 } from '@/utils/construction/equipmentBVCatalogData';
-import { isFrameSlotSheetName } from '@/utils/equipment/frameSlots';
 
 /**
  * Get damage type code based on weapon category
@@ -141,49 +140,4 @@ export function lookupAmmoShots(
   const exact = resolveRegistryId(id ?? name) ?? resolveRegistryId(name);
   const imported = ammunition.find((a) => a.id === exact);
   return preferRegistryEquipment(match, imported, id ?? name)?.shotsPerTon;
-}
-
-/**
- * Check if equipment name represents an unhittable slot
- * Unhittables include: Endo Steel, Ferro-Fibrous, TSM, and other non-damageable slots
- */
-export function isUnhittableEquipmentName(name: string): boolean {
-  if (isFrameSlotSheetName(name)) return true;
-  const lowerName = name.toLowerCase();
-
-  // Endo Steel variants (internal structure)
-  if (lowerName.includes('endo steel') || lowerName.includes('endo-steel')) {
-    return true;
-  }
-
-  // Ferro-Fibrous variants (armor)
-  if (lowerName.includes('ferro') || lowerName.includes('ferro-fibrous')) {
-    return true;
-  }
-
-  // Triple Strength Myomer
-  if (
-    lowerName.includes('triple strength') ||
-    lowerName.includes('tsm') ||
-    (lowerName.includes('myomer') && !lowerName.includes('standard'))
-  ) {
-    return true;
-  }
-
-  // Stealth armor
-  if (lowerName.includes('stealth')) {
-    return true;
-  }
-
-  // Reactive/Reflective armor
-  if (lowerName.includes('reactive') || lowerName.includes('reflective')) {
-    return true;
-  }
-
-  // Blue Shield
-  if (lowerName.includes('blue shield')) {
-    return true;
-  }
-
-  return false;
 }

@@ -181,7 +181,6 @@ export function buildEligibilityBaseInput(options: {
     targetDestroyed: target.destroyed,
     targetRetreated: target.hasRetreated,
     targetEjected: target.hasEjected,
-    targetIsPassenger: target.isPassenger,
     attackerBoardId: attacker.boardId,
     targetBoardId: target.boardId,
     targetIsSwarming: target.isSwarming,
