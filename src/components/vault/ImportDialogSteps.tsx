@@ -111,7 +111,7 @@ function FileSelectionStep({
         <AppIcon
           name="upload"
           size="hero"
-          className="mb-2"
+          className="mx-auto mb-2"
           aria-hidden="true"
         />
         <p>Drop a .mekbundle file here</p>
