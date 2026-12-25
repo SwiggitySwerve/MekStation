@@ -16,11 +16,8 @@ import { isContract } from '@/types/campaign/Mission';
 
 import type { IDayEvent } from '../dayPipeline';
 
-import {
-  addCampaignDays,
-  formatCampaignDate,
-  nextCampaignDay,
-} from '../campaignCalendar';
+import { addCampaignDays, nextCampaignDay } from '../campaignCalendar';
+import { campaignDay } from './contractBattles';
 import { newContractRules } from './contractCompletion';
 import { contractLengthToDays } from './contractLength';
 
@@ -164,7 +161,7 @@ export function moveUnreachedStarts(campaign: ICampaign): {
         : `the company is not at ${contract.systemId} yet`;
     events.push({
       type: 'contract_dates_moved',
-      description: `Contract "${contract.name}" now starts on ${formatCampaignDate(new Date(moved.startDate!))}, because ${why}. It lasts as long as before.`,
+      description: `Contract "${contract.name}" now starts on ${campaignDay(new Date(moved.startDate!))}, because ${why}. It lasts as long as before.`,
       severity: 'warning',
       data: { contractId: contract.id, startDate: moved.startDate },
     });

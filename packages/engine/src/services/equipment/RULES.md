@@ -73,10 +73,13 @@ Heat Sink and Jump Jet definitions remain excluded from this lookup because
 the BattleMech Structure tab configures them through dedicated equipment
 utilities. The underlying loader still exposes them to configuration callers.
 
-`getAllEquipment()` preserves the legacy inventory for validation, the catalog
-API, ammunition identity recovery and availability audits. Its Miscellaneous
+`getAllEquipment()` preserves the legacy inventory for the catalog API, ammunition identity recovery and availability audits. Its Miscellaneous
 and Unknown exclusions use record identity, since physical weapons can share
 their IDs. Rebuilding the source cache also rebuilds these exclusions.
+
+`getDesignEquipment()` is the list the 'Mech checks read: the legacy inventory
+plus every excluded record whose ID nothing in it has. Without them a Claw or
+CASE II, which the picker offers, had no first year to check.
 
 `getBrowserEquipment(unitType)` owns family picker admission. An explicit list
 admits only its members; an empty list admits none. An absent list preserves

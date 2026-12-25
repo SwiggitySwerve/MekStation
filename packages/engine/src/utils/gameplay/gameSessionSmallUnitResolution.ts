@@ -105,8 +105,9 @@ export function platoonLosses(
   {
     areaEffect,
     gas,
+    aboard,
     d6Roller,
-  }: Pick<INativeAttackHit, 'areaEffect' | 'gas' | 'd6Roller'>,
+  }: Pick<INativeAttackHit, 'areaEffect' | 'gas' | 'aboard' | 'd6Roller'>,
 ): number {
   const casualties = platoonCasualties({
     points,
@@ -114,6 +115,7 @@ export function platoonLosses(
     inOpen:
       areaEffect === 'open' ||
       (!gas &&
+        !aboard &&
         isPlatoonInOpen({
           terrainTypes: terrainFeaturesAt(grid, target.position).map(
             ({ type }) => type,

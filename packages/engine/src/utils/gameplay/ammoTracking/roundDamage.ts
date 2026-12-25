@@ -43,5 +43,7 @@ export function explosionDamagePerRound(
   if (getNativeAmmoBVGroup(bin.weaponType) === 'LONG_TOM:25') return 25;
   const weapon = weapons.find((candidate) => drawsFromBin(candidate, bin));
   if (!weapon || !(weapon.damage > 0)) return undefined;
-  return weapon.damage / roundsPerShot(weapon.id, weapon.name);
+  // Tandem-charge missiles for one size of rack: 3 points each, not 2.
+  const damage = weapon.damage * (isTandemChargeBin(bin) ? 1.5 : 1);
+  return damage / roundsPerShot(weapon.id, weapon.name);
 }

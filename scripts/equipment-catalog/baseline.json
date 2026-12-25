@@ -12745,14 +12745,14 @@
     "file": "weapons/missile-other.json",
     "index": 42,
     "id": "rl3",
-    "sha256": "1af22a3976d3a5d18484557e7e060bcb4d5ccfcfbaed3793af6a5e816ba0fd36",
+    "sha256": "6fd64443a67ff30375952067b78ce1a1de1e8a64ac9b0502e7cfbe7029186df6",
     "item": {
       "id": "rl3",
       "name": "Rocket Launcher 3",
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -12770,7 +12770,7 @@
       },
       "costCBills": 4500,
       "battleValue": 4,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -16792,7 +16792,7 @@
     "file": "weapons/physical.json",
     "index": 0,
     "id": "hatchet",
-    "sha256": "1cba2803007205f5e9decc704df0dfc918004f9e1df21d8015c8ffb33e726232",
+    "sha256": "3abe047fa556982342996a25209259939b64a1a840c0ef318defff4377261cce",
     "item": {
       "id": "hatchet",
       "type": "Hatchet",
@@ -16811,7 +16811,7 @@
       "requiresLowerArm": true,
       "requiresHand": true,
       "validLocations": ["Left Arm", "Right Arm"],
-      "introductionYear": 3022,
+      "introductionYear": 3010,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     }
   },
@@ -16819,7 +16819,7 @@
     "file": "weapons/physical.json",
     "index": 1,
     "id": "sword",
-    "sha256": "54bbbde9a33cd964dcbea416cf56bee0d76bb09ddd87a75cc54c559a0715e6ad",
+    "sha256": "81f128cce6a3225f8940ee737502f9accec5d9a2108107720bee6a88b871cc36",
     "item": {
       "id": "sword",
       "type": "Sword",
@@ -16839,7 +16839,7 @@
       "requiresLowerArm": true,
       "requiresHand": true,
       "validLocations": ["Left Arm", "Right Arm"],
-      "introductionYear": 3058,
+      "introductionYear": 3045,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     }
   },
@@ -16952,7 +16952,7 @@
     "file": "weapons/physical.json",
     "index": 6,
     "id": "retractable-blade",
-    "sha256": "6ad51bc76ecfa0cf9bc550ea5f7827089e2bb8eaa8ca688f8f46ca209c675c37",
+    "sha256": "4c0c72e9678d24751ef516c75066ae47fd5fe3898f5e75d095d33555cd0eb93d",
     "item": {
       "id": "retractable-blade",
       "type": "Retractable Blade",
@@ -16971,7 +16971,7 @@
       "requiresLowerArm": true,
       "requiresHand": false,
       "validLocations": ["Left Arm", "Right Arm"],
-      "introductionYear": 2420,
+      "introductionYear": 2395,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     }
   },
@@ -33233,7 +33233,7 @@
     "file": "miscellaneous/other.json",
     "index": 2,
     "id": "prototype-improved-jump-jet",
-    "sha256": "42e46fb29ebd9f6d45ae16b7413beb05b71799d65a86ea4ba2ab717a60cc633b",
+    "sha256": "df50f547ee12f7a7522a719ebf0b178f23a0f5c264447e2cb3b50f4b5bff27c3",
     "item": {
       "id": "prototype-improved-jump-jet",
       "name": "Prototype Improved Jump Jet",
@@ -33266,7 +33266,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3020,
+      "introductionYear": 3015,
       "special": ["Variable weight"],
       "extinctionYear": 3069
     }
@@ -33381,7 +33381,7 @@
     "file": "miscellaneous/other.json",
     "index": 6,
     "id": "protomek-myomer-booster",
-    "sha256": "0b84af12a4f2c804e929aa9b546caed7a5b984035e3ac236dc72ba98a627e5fa",
+    "sha256": "0c49e0e288986841a727a03d056d77e77a9a08e74bc70a93b906f9a32ce15d9e",
     "item": {
       "id": "protomek-myomer-booster",
       "name": "Protomek Myomer Booster",
@@ -33396,7 +33396,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3068,
+      "introductionYear": 3061,
       "special": ["Variable weight"]
     }
   },
@@ -33427,7 +33427,7 @@
     "file": "miscellaneous/other.json",
     "index": 8,
     "id": "protomechpartialwing",
-    "sha256": "ffeef2eb4b272f5523aa2371ded53effd3f3091f6632647ab12b265d43b22d02",
+    "sha256": "46f9ef8838d20dcaadf9311e0b3defe6392863c7f8c7941b05ccc71e34a7a037",
     "item": {
       "id": "protomechpartialwing",
       "name": "ProtoMech Partial Wing",
@@ -33442,7 +33442,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3085,
+      "introductionYear": 3067,
       "special": ["Variable weight"],
       "allowedUnitTypes": ["ProtoMech"]
     }
@@ -33522,7 +33522,7 @@
     "file": "miscellaneous/other.json",
     "index": 11,
     "id": "quadvee-wheels",
-    "sha256": "5895b7bf63b9472f11f03b5f1b4f10f19571f5da05c106b71061caea74294a1e",
+    "sha256": "f11580a30b4e32e7f3aa64d23092a6a06303f5e7149b45e26ce7b4f386d9988b",
     "item": {
       "id": "quadvee-wheels",
       "name": "QuadVee Wheels",
@@ -33537,7 +33537,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3135,
+      "introductionYear": 3125,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -33699,7 +33699,7 @@
     "file": "miscellaneous/other.json",
     "index": 18,
     "id": "ballistic-plate-concealed",
-    "sha256": "3666a42ddfd75894940432959d1e2c5460f2e49d451f13845627c0dd2cdf7da8",
+    "sha256": "6640950d1bebc1200c05e4abaad076f9a82e9833c3d22fe97bebeab4db9be57e",
     "item": {
       "id": "ballistic-plate-concealed",
       "name": "Ballistic Plate, Concealed",
@@ -33714,7 +33714,7 @@
       },
       "costCBills": 2880,
       "battleValue": 0,
-      "introductionYear": 2820,
+      "introductionYear": 2805,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34043,7 +34043,7 @@
     "file": "miscellaneous/other.json",
     "index": 32,
     "id": "myomer-suit",
-    "sha256": "5eb638b8996f5b207950377f23c92e3a3e335b7921708b3a574f5b8a36cd3c64",
+    "sha256": "aa3826af5a450b44cf70e622abe9483002a1fd668beeb05b3a062fe4372b47bd",
     "item": {
       "id": "myomer-suit",
       "name": "Myomer, Suit",
@@ -34058,7 +34058,7 @@
       },
       "costCBills": 5800,
       "battleValue": 0,
-      "introductionYear": 3047,
+      "introductionYear": 3040,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34067,7 +34067,7 @@
     "file": "miscellaneous/other.json",
     "index": 33,
     "id": "myomer-vest",
-    "sha256": "5e0ff68739de7dde96779e284e492039d7113bef1ea3e5cbc507ed7773059f2b",
+    "sha256": "ebd829f6fd270cabeacf2cfc188f177268bb63c52a1aea45cab7e489ae407424",
     "item": {
       "id": "myomer-vest",
       "name": "Myomer, Vest",
@@ -34082,7 +34082,7 @@
       },
       "costCBills": 1800,
       "battleValue": 0,
-      "introductionYear": 3045,
+      "introductionYear": 3039,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34091,7 +34091,7 @@
     "file": "miscellaneous/other.json",
     "index": 34,
     "id": "neo-chainmail",
-    "sha256": "1586ad5397846f4b11c87129a829be9aedefaee1c312767a8e56b08e7d46e702",
+    "sha256": "b665b946d3559e5ba2048e0bb6bd26bd59510a5c12935168475092daafcbcefc",
     "item": {
       "id": "neo-chainmail",
       "name": "Neo-Chainmail",
@@ -34106,7 +34106,7 @@
       },
       "costCBills": 920,
       "battleValue": 0,
-      "introductionYear": 3065,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34219,7 +34219,7 @@
     "file": "miscellaneous/other.json",
     "index": 39,
     "id": "capellan-confederation-armor-kit-3050",
-    "sha256": "a51d47fc9e0cbfb6c2d883b4ac14cba998fb1fc78c7ce9b2c3527ab85136c8bc",
+    "sha256": "05c57e54bb15f6042f34a23697dfa696ec5337535d036068b501fd6c9cb57102",
     "item": {
       "id": "capellan-confederation-armor-kit-3050",
       "name": "Capellan Confederation Armor Kit (3050)",
@@ -34234,7 +34234,7 @@
       },
       "costCBills": 450,
       "battleValue": 0,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34267,7 +34267,7 @@
     "file": "miscellaneous/other.json",
     "index": 41,
     "id": "comstar-infantry-kit",
-    "sha256": "4fbe357c183e79ee192be93d0610146f6cdc47f2fa38d4508aeaac13e74633fd",
+    "sha256": "a1f7722a3ea295d94067e41023ad0dae4c4d5dbeea1fb10ae38495412d63448e",
     "item": {
       "id": "comstar-infantry-kit",
       "name": "ComStar Infantry Kit",
@@ -34282,7 +34282,7 @@
       },
       "costCBills": 4280,
       "battleValue": 0,
-      "introductionYear": 2830,
+      "introductionYear": 2825,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34291,7 +34291,7 @@
     "file": "miscellaneous/other.json",
     "index": 42,
     "id": "draconis-combine-infantry-kit",
-    "sha256": "8939935fa8a2954937bd6a13da996a8d558ffaa2b818b95a92a6a3f1c6c1e9fd",
+    "sha256": "1addd1ac93df97aa9d98f8db9106193611ae91ea2330424473464098d1bffa65",
     "item": {
       "id": "draconis-combine-infantry-kit",
       "name": "Draconis Combine Infantry Kit",
@@ -34306,7 +34306,7 @@
       },
       "costCBills": 360,
       "battleValue": 0,
-      "introductionYear": 2625,
+      "introductionYear": 2620,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34315,7 +34315,7 @@
     "file": "miscellaneous/other.json",
     "index": 43,
     "id": "federated-suns-infantry-kit",
-    "sha256": "ccedb40d12618a532c88eb8edc83e4b5bb78f6aaaab5701ad015489c58d71822",
+    "sha256": "c616b3bc25f469a6d540e5a0a819f73430a1b447bc1d4a5b1488a14a32dd8e82",
     "item": {
       "id": "federated-suns-infantry-kit",
       "name": "Federated Suns Infantry Kit",
@@ -34330,7 +34330,7 @@
       },
       "costCBills": 750,
       "battleValue": 0,
-      "introductionYear": 2330,
+      "introductionYear": 2325,
       "special": [],
       "extinctionYear": 3035,
       "allowedUnitTypes": ["Infantry"]
@@ -34340,7 +34340,7 @@
     "file": "miscellaneous/other.json",
     "index": 44,
     "id": "fed-suns-fed-commonwealth-infantry-kit-3030-3066",
-    "sha256": "0b029135b6e36d07d5736357b006ab93b3cd4c1503619fd7b08f7cd1bac729ba",
+    "sha256": "0fd93ffb59137380c3b7755d867940ff97c0d8f637a6eb2b1df4d5385b4e584c",
     "item": {
       "id": "fed-suns-fed-commonwealth-infantry-kit-3030-3066",
       "name": "Fed Suns/Fed Commonwealth Infantry Kit (3030-3066)",
@@ -34355,7 +34355,7 @@
       },
       "costCBills": 1040,
       "battleValue": 0,
-      "introductionYear": 3030,
+      "introductionYear": 3025,
       "special": [],
       "extinctionYear": 3070,
       "allowedUnitTypes": ["Infantry"]
@@ -34365,7 +34365,7 @@
     "file": "miscellaneous/other.json",
     "index": 45,
     "id": "fed-suns-infantry-kit-3067",
-    "sha256": "b6fd17d194d10fff0c2f361a0cf78cd03a9c8e73f766f14a0ee780233c119bab",
+    "sha256": "d546cba90530efbdcc5d395792e1545d47e545713d476a998dcceb1757824994",
     "item": {
       "id": "fed-suns-infantry-kit-3067",
       "name": "Fed Suns Infantry Kit (3067+)",
@@ -34380,7 +34380,7 @@
       },
       "costCBills": 2080,
       "battleValue": 0,
-      "introductionYear": 3067,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34389,7 +34389,7 @@
     "file": "miscellaneous/other.json",
     "index": 46,
     "id": "free-rasalhague-republic-infantry-kit",
-    "sha256": "54c9e037972a0d6b81d188052cf34981069deda015645b36866339efbfdef420",
+    "sha256": "cf444012968660af17ed7ea8d9fb6639cd0be42e22def716d585d9b0736c5d5e",
     "item": {
       "id": "free-rasalhague-republic-infantry-kit",
       "name": "Free Rasalhague Republic Infantry Kit",
@@ -34404,7 +34404,7 @@
       },
       "costCBills": 360,
       "battleValue": 0,
-      "introductionYear": 3040,
+      "introductionYear": 3035,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34413,7 +34413,7 @@
     "file": "miscellaneous/other.json",
     "index": 47,
     "id": "free-worlds-league-infantry-kit",
-    "sha256": "24d3299af680835f4a99b8bb10b4b729d66343b482a1279b8d1fb0b5bd0ff33a",
+    "sha256": "fa1ed860a32c4aca9653d795c9cd3ad7dba686f39ac6cff5f768c45d8bb35fc5",
     "item": {
       "id": "free-worlds-league-infantry-kit",
       "name": "Free Worlds League Infantry Kit",
@@ -34428,7 +34428,7 @@
       },
       "costCBills": 950,
       "battleValue": 0,
-      "introductionYear": 2290,
+      "introductionYear": 2280,
       "special": [],
       "extinctionYear": 3050,
       "allowedUnitTypes": ["Infantry"]
@@ -34438,7 +34438,7 @@
     "file": "miscellaneous/other.json",
     "index": 48,
     "id": "free-worlds-league-infantry-kit-3035",
-    "sha256": "8ad1ac0696c9c82a7464baea179da2ca31f91ec79f01318aedd9eb6e7f39f999",
+    "sha256": "f7c16fd1dfdeeeb42cad0d5bd65fcad6c5526c9698c15c9849856286ccb7d5bc",
     "item": {
       "id": "free-worlds-league-infantry-kit-3035",
       "name": "Free Worlds League Infantry Kit (3035+)",
@@ -34453,7 +34453,7 @@
       },
       "costCBills": 1830,
       "battleValue": 0,
-      "introductionYear": 3035,
+      "introductionYear": 3030,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34462,7 +34462,7 @@
     "file": "miscellaneous/other.json",
     "index": 49,
     "id": "lyran-commonwealth-infantry-kit",
-    "sha256": "9a16591293c1ff7bf3b84b6be4065445e85f47cb201133e51997b937b8e2e2d3",
+    "sha256": "eb035afe6df0b7715efdb2d75405b3e391ab57bd0a3fb80cef4aa0264168d5f8",
     "item": {
       "id": "lyran-commonwealth-infantry-kit",
       "name": "Lyran Commonwealth Infantry Kit",
@@ -34477,7 +34477,7 @@
       },
       "costCBills": 650,
       "battleValue": 0,
-      "introductionYear": 2425,
+      "introductionYear": 2420,
       "special": [],
       "extinctionYear": 3067,
       "allowedUnitTypes": ["Infantry"]
@@ -34487,7 +34487,7 @@
     "file": "miscellaneous/other.json",
     "index": 50,
     "id": "lyran-alliance-lyran-commonwealth-3060-infantry-kit",
-    "sha256": "b8eac1b6480a75167885d33254ea0f2973ae9b1b75cebbe5329cd5d544d65a9b",
+    "sha256": "8eb254584a0afd07e74cfa045f09b023bc252f83a8e27bc2342eaf50389ff62c",
     "item": {
       "id": "lyran-alliance-lyran-commonwealth-3060-infantry-kit",
       "name": "Lyran Alliance/Lyran Commonwealth (3060+) Infantry Kit",
@@ -34502,7 +34502,7 @@
       },
       "costCBills": 730,
       "battleValue": 0,
-      "introductionYear": 3060,
+      "introductionYear": 3058,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34511,7 +34511,7 @@
     "file": "miscellaneous/other.json",
     "index": 51,
     "id": "magistracy-of-canopus-infantry-kit",
-    "sha256": "6865d88bd547170909c23149850409d8661c394ab3ddbd8d1dcc638d2542eb20",
+    "sha256": "db0dc42f9842616235ff924d0209728c4e1e8e324301e34c84959dab525ba4ff",
     "item": {
       "id": "magistracy-of-canopus-infantry-kit",
       "name": "Magistracy of Canopus Infantry Kit",
@@ -34526,7 +34526,7 @@
       },
       "costCBills": 400,
       "battleValue": 0,
-      "introductionYear": 2610,
+      "introductionYear": 2600,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34535,7 +34535,7 @@
     "file": "miscellaneous/other.json",
     "index": 52,
     "id": "marian-hegemony-infantry-kit",
-    "sha256": "c3d26a07f0175e00645fcd18be980543bb885442dc09a9b2cbbd1405a61b09a7",
+    "sha256": "e61510e72d41f7b141ec17a63e2e6ae15e4332c6fa076de464834b24cdf00e58",
     "item": {
       "id": "marian-hegemony-infantry-kit",
       "name": "Marian Hegemony Infantry Kit",
@@ -34550,7 +34550,7 @@
       },
       "costCBills": 1580,
       "battleValue": 0,
-      "introductionYear": 3049,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34583,7 +34583,7 @@
     "file": "miscellaneous/other.json",
     "index": 54,
     "id": "taurian-concordat-calderon-infantry-kit",
-    "sha256": "c16fb988a7204ca8174274b131f4f68d3f6a490b8b23f0b76dbf367ca6592366",
+    "sha256": "9bc2f00e684e96a6e22ce4643fb35aa3501e81570f6148ab03817d00d903c825",
     "item": {
       "id": "taurian-concordat-calderon-infantry-kit",
       "name": "Taurian Concordat/Calderon Infantry Kit",
@@ -34598,7 +34598,7 @@
       },
       "costCBills": 370,
       "battleValue": 0,
-      "introductionYear": 3047,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     }
@@ -34607,7 +34607,7 @@
     "file": "miscellaneous/other.json",
     "index": 55,
     "id": "word-of-blake-infantry-kit",
-    "sha256": "31936e6c79a29cbc74831deec1b7e3b8cb890f1e66979c86a000d7332059cbd5",
+    "sha256": "9dcd649f8bfbe8427afc690d25c8d32ab0f597d97b4ea3193cef0bf07be0471d",
     "item": {
       "id": "word-of-blake-infantry-kit",
       "name": "Word of Blake Infantry Kit",
@@ -34622,7 +34622,7 @@
       },
       "costCBills": 4300,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3053,
       "special": [],
       "extinctionYear": 3081,
       "allowedUnitTypes": ["Infantry"]
@@ -34694,7 +34694,7 @@
     "file": "miscellaneous/other.json",
     "index": 59,
     "id": "dest-infiltration-suit",
-    "sha256": "a5643504f69a6ccfaefb9fa23e1a6e7770e96957da4e23034469f9c3cfb58e16",
+    "sha256": "6e4a090f0d00905efdb7556f440ee2bc60ef8c737490dd9bc01002d266e7fb9d",
     "item": {
       "id": "dest-infiltration-suit",
       "name": "DEST Infiltration Suit",
@@ -34709,7 +34709,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2800,
+      "introductionYear": 2780,
       "special": [],
       "extinctionYear": 2845,
       "reintroductionYear": 3045,
@@ -34916,7 +34916,7 @@
     "file": "miscellaneous/other.json",
     "index": 68,
     "id": "chain-whip",
-    "sha256": "a5dd174d7cb046a7509416233168c3daee0a3f3d777cca5f0025575518b47324",
+    "sha256": "0c48da94ff8529927b2b55cbfb4c95d568ff7201e13308d2948fa5521c846cda",
     "item": {
       "id": "chain-whip",
       "name": "Chain Whip",
@@ -34931,7 +34931,7 @@
       },
       "costCBills": 120000,
       "battleValue": 5.175,
-      "introductionYear": 3084,
+      "introductionYear": 3071,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -34988,7 +34988,7 @@
     "file": "miscellaneous/other.json",
     "index": 71,
     "id": "hatchet",
-    "sha256": "ca344d5229f21a55968d8340e92572d564eda90612413c001c97565c5d44182e",
+    "sha256": "6fe44007bc0d8b51fc9e06b86456fa824b48f88fc9efbf13fbffd3a72d18d562",
     "item": {
       "id": "hatchet",
       "name": "Hatchet",
@@ -35003,7 +35003,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3022,
+      "introductionYear": 3010,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -35057,7 +35057,7 @@
     "file": "miscellaneous/other.json",
     "index": 74,
     "id": "retractable-blade",
-    "sha256": "74fc0bf86eace7cb2b168690a190d0490c9262b797e15e0864cfa32a85beb4a5",
+    "sha256": "ce51978d18b15c70a4c4729cbd01df68608f267b552e9643db9c673f6c755fe5",
     "item": {
       "id": "retractable-blade",
       "name": "Retractable Blade",
@@ -35072,7 +35072,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2420,
+      "introductionYear": 2395,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -35080,7 +35080,7 @@
     "file": "miscellaneous/other.json",
     "index": 75,
     "id": "smallshield",
-    "sha256": "2ff9067107fdc6a1f720aca1ca7921e1acfb788ffd10fb43d1191c2cd8f7bd07",
+    "sha256": "7587344236cd4a60081a08c0630e32e5c5e6a54983ce7f82e0f06cfecd6dc99b",
     "item": {
       "id": "smallshield",
       "name": "Shield (Small)",
@@ -35095,7 +35095,7 @@
       },
       "costCBills": 50000,
       "battleValue": 50,
-      "introductionYear": 3079,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35104,7 +35104,7 @@
     "file": "miscellaneous/other.json",
     "index": 76,
     "id": "mediumshield",
-    "sha256": "6ef297a117eef22eee995978156c9fea7efc50f6924a8fb7c4e40fb7ee053263",
+    "sha256": "958e977459d8ffc2dfd8f40a3e76fe5b113549451099ee5dcc05fc7e91e85db4",
     "item": {
       "id": "mediumshield",
       "name": "Shield (Medium)",
@@ -35119,7 +35119,7 @@
       },
       "costCBills": 100000,
       "battleValue": 135,
-      "introductionYear": 3079,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35128,7 +35128,7 @@
     "file": "miscellaneous/other.json",
     "index": 77,
     "id": "largeshield",
-    "sha256": "b13a322d7f2ea3abd0900b6aa6e95d39fe1445860d188e7919345fb09fd49770",
+    "sha256": "6a011306cc0f3aeaee6f7768a74bbe661b22dd627316848d6aa7b769eb69c378",
     "item": {
       "id": "largeshield",
       "name": "Shield (Large)",
@@ -35143,7 +35143,7 @@
       },
       "costCBills": 300000,
       "battleValue": 263,
-      "introductionYear": 3079,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35152,7 +35152,7 @@
     "file": "miscellaneous/other.json",
     "index": 78,
     "id": "spikes",
-    "sha256": "8e49657172d1768c7a63f73dffeedc8dad505e271505b23fde380b0202d0ea57",
+    "sha256": "103403a3531b878555332647fe4c9d833792627f06de60736dcff36a668689b2",
     "item": {
       "id": "spikes",
       "name": "Spikes",
@@ -35167,7 +35167,7 @@
       },
       "costCBills": 0,
       "battleValue": 4,
-      "introductionYear": 3082,
+      "introductionYear": 3051,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35176,7 +35176,7 @@
     "file": "miscellaneous/other.json",
     "index": 79,
     "id": "sword",
-    "sha256": "a8d5ead3e1e47e42f3254a2f84465404d971fa38fe54c38b080ed2c747361d1a",
+    "sha256": "753fc381b986a20a1b513a343c34c2b4c6579bc7a5313095aff270dce33b5a93",
     "item": {
       "id": "sword",
       "name": "Sword",
@@ -35191,7 +35191,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3058,
+      "introductionYear": 3045,
       "special": ["Variable weight", "Variable critical slots"]
     }
   },
@@ -35222,7 +35222,7 @@
     "file": "miscellaneous/other.json",
     "index": 81,
     "id": "smallvibroblade",
-    "sha256": "184824f8284bdc454522ed5efaffd5af4b4d40363b25ffce1e3b1c025c40aac2",
+    "sha256": "27ecf2191312ba9c626a6e2d47d3ed5bff5342ba0d747380a26408ad4f057cce",
     "item": {
       "id": "smallvibroblade",
       "name": "Vibroblade (Small)",
@@ -35237,7 +35237,7 @@
       },
       "costCBills": 150000,
       "battleValue": 12,
-      "introductionYear": 3091,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35246,7 +35246,7 @@
     "file": "miscellaneous/other.json",
     "index": 82,
     "id": "mediumvibroblade",
-    "sha256": "03caa2695f42fdf310bedb01df78e3977fe9560b1fca496f98281c3133a1868c",
+    "sha256": "026436148501cf160a0a4d2e0863549c7e31c3970e9ec0f418e9a0f45a4def19",
     "item": {
       "id": "mediumvibroblade",
       "name": "Vibroblade (Medium)",
@@ -35261,7 +35261,7 @@
       },
       "costCBills": 400000,
       "battleValue": 17,
-      "introductionYear": 3091,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35270,7 +35270,7 @@
     "file": "miscellaneous/other.json",
     "index": 83,
     "id": "largevibroblade",
-    "sha256": "19963724e24e0e975bf83b3ee889f94b81d3b93ba8945a2789302aaa06dd969b",
+    "sha256": "a2d4f6776e363fb89f31e6fe48984095c32a37531afb3abb6af6e41e0278b813",
     "item": {
       "id": "largevibroblade",
       "name": "Vibroblade (Large)",
@@ -35285,7 +35285,7 @@
       },
       "costCBills": 750000,
       "battleValue": 24,
-      "introductionYear": 3091,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -35363,7 +35363,7 @@
     "file": "miscellaneous/other.json",
     "index": 87,
     "id": "case",
-    "sha256": "3f6e2b84501e190a41f7a6350189cdfee8063262cb5b05f84d52414d56087acf",
+    "sha256": "8718fcb4cb33a95f160ac88dd3a06fafda7e12348399b71dcd865abaf0cc33a5",
     "item": {
       "id": "case",
       "name": "CASE",
@@ -35378,7 +35378,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2476,
+      "introductionYear": 2452,
       "special": [],
       "extinctionYear": 2840,
       "reintroductionYear": 3036,
@@ -35398,7 +35398,7 @@
     "file": "miscellaneous/other.json",
     "index": 88,
     "id": "case-p-prototype",
-    "sha256": "27858de800cb3fba5f87c489e4d6bcbc089aab6968b103263e2189861cb1c114",
+    "sha256": "95a0e7b07fee04a56c98a488e304b6bbe384ba0fc5a5a56a419d41ed27520238",
     "item": {
       "id": "case-p-prototype",
       "name": "CASE-P (Prototype)",
@@ -35413,7 +35413,7 @@
       },
       "costCBills": 150000,
       "battleValue": 0,
-      "introductionYear": 2452,
+      "introductionYear": 2447,
       "special": [],
       "extinctionYear": 2476,
       "allowedUnitTypes": [
@@ -35549,7 +35549,7 @@
     "file": "miscellaneous/other.json",
     "index": 93,
     "id": "babattlemechniu",
-    "sha256": "5d549d1def6db0a8a1ba3a34616d82faf54f0e23ea5db683f00febb499917a1f",
+    "sha256": "3954c7526c3588f14b06f56c7ce2a8304dda1e6ddb2ddfad7649a27cde8029ec",
     "item": {
       "id": "babattlemechniu",
       "name": "Direct Neural Interface Cockpit Modification",
@@ -35564,7 +35564,7 @@
       },
       "costCBills": 250000,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3052,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -35639,7 +35639,7 @@
     "file": "miscellaneous/other.json",
     "index": 96,
     "id": "remotedronecommandconsole",
-    "sha256": "a4e8d174228a4eb031abcf9c32c1198967ddaa39cdee84205b6ba572b6bfd054",
+    "sha256": "efbf3227d6973ab292ce0f39ee1666f5659647ff28ba2d4bbe6acf84265a63ac",
     "item": {
       "id": "remotedronecommandconsole",
       "name": "Remote Drone Command Console",
@@ -35654,7 +35654,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3140,
+      "introductionYear": 3120,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -36073,7 +36073,7 @@
     "file": "miscellaneous/other.json",
     "index": 107,
     "id": "directtacticalanalysissystem",
-    "sha256": "493f2f85d71aa12b33e5ba8529299414bd7672490d0d0aa3dbdb86335781b204",
+    "sha256": "e6cc8e302cafb629650e9430f708889c812561f38c443ce21aa49d0c2012055a",
     "item": {
       "id": "directtacticalanalysissystem",
       "name": "Direct Tactical Analysis Control (DTAC) System",
@@ -36088,7 +36088,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3072,
+      "introductionYear": 3067,
       "special": ["Variable weight"],
       "extinctionYear": 3078,
       "reintroductionYear": 3082,
@@ -36418,7 +36418,7 @@
     "file": "miscellaneous/other.json",
     "index": 118,
     "id": "prototyperemotesensordispenser",
-    "sha256": "555ed26b81b6bce41e8ecdabf3eb757a74ed0093eea265f5d1ec349ec69ac383",
+    "sha256": "a237c6b7960c573f876f814edb38bd8cc6c55d329fdeed6bab33c228749fe7e0",
     "item": {
       "id": "prototyperemotesensordispenser",
       "name": "Prototype Remote Sensors/Dispenser",
@@ -36433,7 +36433,7 @@
       },
       "costCBills": 60000,
       "battleValue": 0,
-      "introductionYear": 2586,
+      "introductionYear": 2581,
       "special": [],
       "extinctionYear": 2590,
       "allowedUnitTypes": [
@@ -36570,7 +36570,7 @@
     "file": "miscellaneous/other.json",
     "index": 121,
     "id": "hypersprectralimager",
-    "sha256": "e9c2c4c220e4b297dcfbb152478da3bc4602d3775e905abc243963a719079f56",
+    "sha256": "0311e2e42b97089fe5b703268d86b29c1e565876a9131698bbeb52507681c675",
     "item": {
       "id": "hypersprectralimager",
       "name": "Satellite Imager (Hyperspectral Imager)",
@@ -36585,7 +36585,7 @@
       },
       "costCBills": 550000,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3040,
       "special": [],
       "allowedUnitTypes": [
         "VTOL",
@@ -36710,7 +36710,7 @@
     "file": "miscellaneous/other.json",
     "index": 125,
     "id": "artemisiv",
-    "sha256": "de913aa3b478c2c7bf4f04f798315e3229d2e6b84f35a343f0e38ed6bcffcd89",
+    "sha256": "94c4f3e964cb86ea0c8b51350c4cd4f64711f6d441f5c63a0e85183d3a00807e",
     "item": {
       "id": "artemisiv",
       "name": "Artemis IV FCS",
@@ -36725,7 +36725,7 @@
       },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 2598,
+      "introductionYear": 2592,
       "special": [],
       "extinctionYear": 2855,
       "reintroductionYear": 3035,
@@ -36750,7 +36750,7 @@
     "file": "miscellaneous/other.json",
     "index": 126,
     "id": "artemisivproto",
-    "sha256": "b557a66a89597d18db4b2ffa9fec6e0a3109d8b60e1bec241ae7b854865ed22d",
+    "sha256": "60bda469c7dfdff396a9b999a4ef471c81f762f551952262d0578a38f68e7875",
     "item": {
       "id": "artemisivproto",
       "name": "Prototype Artemis IV FCS",
@@ -36765,7 +36765,7 @@
       },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 2592,
+      "introductionYear": 2587,
       "special": [],
       "extinctionYear": 2612,
       "reintroductionYear": 3035,
@@ -36828,7 +36828,7 @@
     "file": "miscellaneous/other.json",
     "index": 128,
     "id": "apollo",
-    "sha256": "6a67ebafc36c08370334fbf6a9232bacb0e233746a25e127378ffcfddc1ace70",
+    "sha256": "5907a6bd7e7d7842452934ea4acf34ed694a38950daa685d8c5b7b55e4e2728e",
     "item": {
       "id": "apollo",
       "name": "Apollo MRM FCS",
@@ -36843,7 +36843,7 @@
       },
       "costCBills": 125000,
       "battleValue": 0,
-      "introductionYear": 3071,
+      "introductionYear": 3060,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -36914,7 +36914,7 @@
     "file": "miscellaneous/other.json",
     "index": 131,
     "id": "1-compact-heat-sink",
-    "sha256": "675d1d2e744d87ef9ce989504d79088fe038c2d8bbdaee09358dddbfd5670b15",
+    "sha256": "1c5322097baa138c78ab8965dda9c275b8ad38f97b34d09f4c0241bd5b51595b",
     "item": {
       "id": "1-compact-heat-sink",
       "name": "1 Compact Heat Sink",
@@ -36929,7 +36929,7 @@
       },
       "costCBills": 3000,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3058,
       "special": []
     }
   },
@@ -36937,7 +36937,7 @@
     "file": "miscellaneous/other.json",
     "index": 132,
     "id": "2-compact-heat-sinks",
-    "sha256": "feaacc25efd52ca891b0cc545d2c5b6d746138f0441d67f11369a4809f0fda19",
+    "sha256": "6614efa56b9c694d10d9c2742004e5c346773595b2bd9f7b6264045260b5972f",
     "item": {
       "id": "2-compact-heat-sinks",
       "name": "2 Compact Heat Sinks",
@@ -36952,7 +36952,7 @@
       },
       "costCBills": 6000,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3058,
       "special": []
     }
   },
@@ -36960,7 +36960,7 @@
     "file": "miscellaneous/other.json",
     "index": 133,
     "id": "double-heat-sink-prototype",
-    "sha256": "11f9cd733b8d5108aa44093dab582d355ea68b1ca45e89f5112a0e971cfdc0b2",
+    "sha256": "7db216bc50d2d9c33eefb8553b1d2330589b720d15d2b3dd0d41ed8db41f0af9",
     "item": {
       "id": "double-heat-sink-prototype",
       "name": "Double Heat Sink Prototype",
@@ -36975,7 +36975,7 @@
       },
       "costCBills": 18000,
       "battleValue": 0,
-      "introductionYear": 2559,
+      "introductionYear": 2554,
       "special": [],
       "extinctionYear": 2567
     }
@@ -36984,7 +36984,7 @@
     "file": "miscellaneous/other.json",
     "index": 134,
     "id": "double-heat-sink-freezers",
-    "sha256": "1c8588fcf8a140a4e76995b1a825cd12ccfb581334edd1d5e2d630daf3aa138e",
+    "sha256": "25e86adaf1d1de04758eb096abe7f0401e95a4d83399e458354fea5283ed1d2b",
     "item": {
       "id": "double-heat-sink-freezers",
       "name": "Double Heat Sink (Freezers)",
@@ -36999,7 +36999,7 @@
       },
       "costCBills": 30000,
       "battleValue": 0,
-      "introductionYear": 3022,
+      "introductionYear": 3017,
       "special": [],
       "extinctionYear": 3040
     }
@@ -37008,7 +37008,7 @@
     "file": "miscellaneous/other.json",
     "index": 135,
     "id": "radical-heat-sink-system",
-    "sha256": "a2204808418aabd3c9660b5e9af99678b30837dbf6e022d7a608e9e4d0876a4f",
+    "sha256": "ccc00fb9ce8597cbbd8a810e4cb44af2bfb54f3cfcebbf1dd24d9f649a51beb3",
     "item": {
       "id": "radical-heat-sink-system",
       "name": "Radical Heat Sink System",
@@ -37023,7 +37023,7 @@
       },
       "costCBills": 250000,
       "battleValue": 0,
-      "introductionYear": 3122,
+      "introductionYear": 3090,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -38707,7 +38707,7 @@
     "file": "miscellaneous/other.json",
     "index": 186,
     "id": "harjel-repair-systems-harjel-ii",
-    "sha256": "0eca981bf26de1e61a42597a4105d59d8a63265adf0af9e9cf2ca0e4e16ab959",
+    "sha256": "a5fc36d1c8428a9e8ad525bc31bb5bb71cce0f4736b1770a3bd7ba24069a22a4",
     "item": {
       "id": "harjel-repair-systems-harjel-ii",
       "name": "HarJel Repair Systems (HarJel II)",
@@ -38722,7 +38722,7 @@
       },
       "costCBills": 240000,
       "battleValue": -1,
-      "introductionYear": 3120,
+      "introductionYear": 3115,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -38731,7 +38731,7 @@
     "file": "miscellaneous/other.json",
     "index": 187,
     "id": "harjel-repair-systems-harjel-iii",
-    "sha256": "a9aedbd3c19a8ec930bc18f4b6f1951b5979d9744cd08efc70db69a0be3352e4",
+    "sha256": "9f4fe9ef4e13b0698d9fe46a46da436baf9bb99ee06f8e34837762ac77e5f943",
     "item": {
       "id": "harjel-repair-systems-harjel-iii",
       "name": "HarJel Repair Systems (HarJel III)",
@@ -38746,7 +38746,7 @@
       },
       "costCBills": 360000,
       "battleValue": -2,
-      "introductionYear": 3137,
+      "introductionYear": 3132,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     }
@@ -38824,7 +38824,7 @@
     "file": "miscellaneous/other.json",
     "index": 190,
     "id": "mek-null-signature-system",
-    "sha256": "7b6afd8c58ecf06eaba60556d90b2649aa1437923c64b7a12f92524dd98dc3b4",
+    "sha256": "cfc9f41ae609682919226bde7fde4aca046711de8a96cb23b062ab4c67d8a63d",
     "item": {
       "id": "mek-null-signature-system",
       "name": "Null Signature System",
@@ -38839,7 +38839,7 @@
       },
       "costCBills": 1400000,
       "battleValue": 0,
-      "introductionYear": 2630,
+      "introductionYear": 2610,
       "special": [],
       "extinctionYear": 2790,
       "reintroductionYear": 3110
@@ -39120,7 +39120,7 @@
     "file": "miscellaneous/other.json",
     "index": 198,
     "id": "mek-void-signature-system",
-    "sha256": "2da81427660bf3e3f531a706ad2daa95843e9c85826a24fe255028864afbe7c5",
+    "sha256": "2d08d2421a3bd4ca9af3cd018ddedba4a358d9a02d23b1ecab1d0eee20b04b41",
     "item": {
       "id": "mek-void-signature-system",
       "name": "Void Signature System",
@@ -39135,7 +39135,7 @@
       },
       "costCBills": 2000000,
       "battleValue": 0,
-      "introductionYear": 3085,
+      "introductionYear": 3070,
       "special": []
     }
   },
@@ -39214,7 +39214,7 @@
     "file": "miscellaneous/other.json",
     "index": 201,
     "id": "protomech-melee-weapon",
-    "sha256": "96abc052bc230a7123f205f32f7a3f136113ce625aba7163cbbd2f45b704b9fd",
+    "sha256": "bf52b9d1a9ccd840f1b8efd8f7d9e97977edbbab04f261677cf557e8372a3178",
     "item": {
       "id": "protomech-melee-weapon",
       "name": "ProtoMech Melee Weapon",
@@ -39229,7 +39229,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3077,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["ProtoMech"]
     }
@@ -39238,7 +39238,7 @@
     "file": "miscellaneous/other.json",
     "index": 202,
     "id": "protomech-quad-melee-system",
-    "sha256": "ae89514646053099e2888128245889799f934adbad07071afb530c73dc72464d",
+    "sha256": "b74742adcc9fd3c2128a01fae0b9f39d8a117d7d1ae1c888f091109639d9cd94",
     "item": {
       "id": "protomech-quad-melee-system",
       "name": "ProtoMech Quad Melee System",
@@ -39253,7 +39253,7 @@
       },
       "costCBills": 70000,
       "battleValue": 0,
-      "introductionYear": 3072,
+      "introductionYear": 3061,
       "special": [],
       "allowedUnitTypes": ["ProtoMech"]
     }
@@ -39540,7 +39540,7 @@
     "file": "miscellaneous/other.json",
     "index": 212,
     "id": "industrial-triple-strength-myomer",
-    "sha256": "5decf8701076be03971260a11a189711b717433b8c4352c5f843e69b33f439ee",
+    "sha256": "7ad2acd1af1caf8d1c1b98c659f1f700a5a9d5e53c1c056b8c666c7c73ca8cd6",
     "item": {
       "id": "industrial-triple-strength-myomer",
       "name": "Industrial Triple Strength Myomer",
@@ -39555,7 +39555,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3045,
+      "introductionYear": 3030,
       "special": []
     }
   },
@@ -39563,7 +39563,7 @@
     "file": "miscellaneous/other.json",
     "index": 213,
     "id": "prototype-triple-strength-myomer",
-    "sha256": "1ae208c555b7b648d22a224d9bcd39159de1056615309c24efe4429d5fa1f221",
+    "sha256": "fdf844331bb5a091695b02df40a2ab420d64b5e63925e04c81e6b4e7fafde213",
     "item": {
       "id": "prototype-triple-strength-myomer",
       "name": "Prototype Triple Strength Myomer",
@@ -39578,7 +39578,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3028,
+      "introductionYear": 3023,
       "special": [],
       "extinctionYear": 3050
     }
@@ -40754,7 +40754,7 @@
     "file": "miscellaneous/other.json",
     "index": 257,
     "id": "babattleclaw",
-    "sha256": "98f20ac700d5ac9c62f8b68aa8dff6b7512738473b5f32daaf27ffd6aeae7e53",
+    "sha256": "0d41ec0816143d62e2b77c9b76df5fea072252ebd7d8abe5c5e8fa06d96082f0",
     "item": {
       "id": "babattleclaw",
       "name": "BA Manipulators [Battle Claw]",
@@ -40769,7 +40769,8 @@
       },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2860,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 2860,
       "special": []
     }
   },
@@ -41056,7 +41057,7 @@
     "file": "miscellaneous/other.json",
     "index": 269,
     "id": "vtol-ba",
-    "sha256": "f48ddd21f98417ebb7b2c01fa38704403c1ecb3b652865deb0ade0f29aeb9cc8",
+    "sha256": "38f9a6377139a8fd6839ceb4b3dca7219975a63bfcab78c5ae3733ef6ea28680",
     "item": {
       "id": "vtol-ba",
       "name": "VTOL [BA]",
@@ -41071,7 +41072,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3060,
+      "introductionYear": 3047,
       "special": []
     }
   },
@@ -41127,7 +41128,7 @@
     "file": "miscellaneous/other.json",
     "index": 272,
     "id": "magnetic-clamps-ba",
-    "sha256": "a50ebde1c6572ae6a10e5f5db2ecb1db7a140fa4da0e08a5f3ffb558aa567c37",
+    "sha256": "01ed9c9ae1b79c9f23db91fbae19c9f4fd2d0f7dc37847e2fe427a170597d3c1",
     "item": {
       "id": "magnetic-clamps-ba",
       "name": "Magnetic Clamps [BA]",
@@ -41142,7 +41143,7 @@
       },
       "costCBills": 2500,
       "battleValue": 1,
-      "introductionYear": 3062,
+      "introductionYear": 3052,
       "special": []
     }
   },
@@ -41196,7 +41197,7 @@
     "file": "miscellaneous/other.json",
     "index": 275,
     "id": "partial-wing-ba",
-    "sha256": "906cd0e1f7cb69a3f1efb14c107b07137c5d877cc2cb7a6a96a359a27780c80a",
+    "sha256": "81eaab981f85ad5bc7a9ced6e2604b8f7ba284f5dcc61ac7bbf45aa7c542ef25",
     "item": {
       "id": "partial-wing-ba",
       "name": "Partial Wing [BA]",
@@ -41211,7 +41212,7 @@
       },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3053,
+      "introductionYear": 3046,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -41385,7 +41386,7 @@
     "file": "miscellaneous/other.json",
     "index": 283,
     "id": "baminedispenser",
-    "sha256": "50819528e4be6be689eab7c52a5962f112daf1270073cdd48ae637067cb54b3c",
+    "sha256": "c477cb7062e785aa31bef3ff79d13d8215bc131d12afcbe98988a096cedf41df",
     "item": {
       "id": "baminedispenser",
       "name": "Mine Dispenser",
@@ -41400,7 +41401,7 @@
       },
       "costCBills": 20000,
       "battleValue": 8,
-      "introductionYear": 3062,
+      "introductionYear": 3052,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     }
@@ -43921,6 +43922,1262 @@
       "allowedUnitTypes": [],
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Light Air-to-Air (LAA) Missiles Ammo"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 82,
+    "id": "ammo-lrm-5-fragmentation",
+    "sha256": "3376563910af0b93528343e40844f354d8e568c120ae078d130532f12bc50e36",
+    "item": {
+      "id": "ammo-lrm-5-fragmentation",
+      "name": "LRM 5 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Fragmentation",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 83,
+    "id": "ammo-lrm-10-fragmentation",
+    "sha256": "653f69f94f0132f83f21806fea19398d08e94e1cc639fac13cce50def50745a3",
+    "item": {
+      "id": "ammo-lrm-10-fragmentation",
+      "name": "LRM 10 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Fragmentation",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 84,
+    "id": "ammo-lrm-15-fragmentation",
+    "sha256": "496c6f6a6fe87a4be27b01e801f9f2e10cfffc33c6c9435a48e4553692242ad3",
+    "item": {
+      "id": "ammo-lrm-15-fragmentation",
+      "name": "LRM 15 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Fragmentation",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 85,
+    "id": "ammo-lrm-20-fragmentation",
+    "sha256": "e6a2618e5c0b99eef1f57aaa7f62850b8d745918392248a69261f7881dfe6db6",
+    "item": {
+      "id": "ammo-lrm-20-fragmentation",
+      "name": "LRM 20 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Fragmentation",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 86,
+    "id": "clan-ammo-lrm-5-fragmentation",
+    "sha256": "f0ce4e0b45239107d47a0df1af070968abe6750284a5571a74cc9709e3b2f34d",
+    "item": {
+      "id": "clan-ammo-lrm-5-fragmentation",
+      "name": "LRM 5 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 87,
+    "id": "clan-ammo-lrm-10-fragmentation",
+    "sha256": "9b3df48d35c48b803c592eb18ff65df278180f3843d0ebb623d8ed03165f2980",
+    "item": {
+      "id": "clan-ammo-lrm-10-fragmentation",
+      "name": "LRM 10 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 88,
+    "id": "clan-ammo-lrm-15-fragmentation",
+    "sha256": "964f52240cdac9f4616aa6593bad1269d1a370ab216a6f1cf849556a20f0dbac",
+    "item": {
+      "id": "clan-ammo-lrm-15-fragmentation",
+      "name": "LRM 15 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 89,
+    "id": "clan-ammo-lrm-20-fragmentation",
+    "sha256": "487e0c48d5729e72f710b0d97f659a452b37f0e53b34641a25e59d84db5f8ef0",
+    "item": {
+      "id": "clan-ammo-lrm-20-fragmentation",
+      "name": "LRM 20 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 90,
+    "id": "ammo-lrm-5-swarm",
+    "sha256": "38af81dcd7d813f757124ecc3cbf235fa57882bd3a1267c6e43fa00e717a5411",
+    "item": {
+      "id": "ammo-lrm-5-swarm",
+      "name": "LRM 5 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Swarm",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 91,
+    "id": "ammo-lrm-10-swarm",
+    "sha256": "f47958053c2fc3fda5e0546314481f59dd26995d19a6bc119af6bacf70ad4569",
+    "item": {
+      "id": "ammo-lrm-10-swarm",
+      "name": "LRM 10 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Swarm",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 92,
+    "id": "ammo-lrm-15-swarm",
+    "sha256": "3c087909ee37f57c5e9929e020b646384781030d947bd7cbd62a52ce227311a4",
+    "item": {
+      "id": "ammo-lrm-15-swarm",
+      "name": "LRM 15 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Swarm",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 93,
+    "id": "ammo-lrm-20-swarm",
+    "sha256": "d9729787552125caa986c16274afa9b8a0987a0efd46087c300c13ea910aca6b",
+    "item": {
+      "id": "ammo-lrm-20-swarm",
+      "name": "LRM 20 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Swarm",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 94,
+    "id": "clan-ammo-lrm-5-swarm",
+    "sha256": "207e0fa7e7e656e1c1770773f6495985482d8a56e4c6f672bca2ed0795605b2f",
+    "item": {
+      "id": "clan-ammo-lrm-5-swarm",
+      "name": "LRM 5 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 95,
+    "id": "clan-ammo-lrm-10-swarm",
+    "sha256": "0c6492681014a42240689dd971dff3f305b72f2178f3f5a7acfa5a3f6780ceb3",
+    "item": {
+      "id": "clan-ammo-lrm-10-swarm",
+      "name": "LRM 10 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 96,
+    "id": "clan-ammo-lrm-15-swarm",
+    "sha256": "f786ec0498b049de097ff5cbbd3e674e4b871c82fd207b62612ea57fee20c415",
+    "item": {
+      "id": "clan-ammo-lrm-15-swarm",
+      "name": "LRM 15 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 97,
+    "id": "clan-ammo-lrm-20-swarm",
+    "sha256": "6b7b2600bb1a8762d24c97ac375b1db3b33abefce7f65ec6be61766d1f41364d",
+    "item": {
+      "id": "clan-ammo-lrm-20-swarm",
+      "name": "LRM 20 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 98,
+    "id": "ammo-lrm-5-thunder",
+    "sha256": "9f9f1672440d80b8110086f835cfd40068115e09e4eb8d1638e44a3b8d8b4ca1",
+    "item": {
+      "id": "ammo-lrm-5-thunder",
+      "name": "LRM 5 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Thunder",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 99,
+    "id": "ammo-lrm-10-thunder",
+    "sha256": "76b64a25ea6d12c0d05f4877a7d0a966a18a29b605d6e03be06f7b7b0eb2ea7c",
+    "item": {
+      "id": "ammo-lrm-10-thunder",
+      "name": "LRM 10 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Thunder",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 100,
+    "id": "ammo-lrm-15-thunder",
+    "sha256": "f68b6b61b0641a58f9b470f1132e51e94523861298c61bcd9aa75b6b32bce8d7",
+    "item": {
+      "id": "ammo-lrm-15-thunder",
+      "name": "LRM 15 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Thunder",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 101,
+    "id": "ammo-lrm-20-thunder",
+    "sha256": "63141e0d6106c542bff2cab2653f9f4dae80d8d07a30628855d9025c8cd32ba6",
+    "item": {
+      "id": "ammo-lrm-20-thunder",
+      "name": "LRM 20 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Thunder",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 102,
+    "id": "clan-ammo-lrm-5-thunder",
+    "sha256": "505b0e921ff20e47242a96689c0f9afc04d7f49343f3e4d05ae1a2bba0cedb71",
+    "item": {
+      "id": "clan-ammo-lrm-5-thunder",
+      "name": "LRM 5 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 103,
+    "id": "clan-ammo-lrm-10-thunder",
+    "sha256": "cb272b38577bf401e522a40d9cd3afd85817030e2fc3a7e94491bcd9d1d2dabe",
+    "item": {
+      "id": "clan-ammo-lrm-10-thunder",
+      "name": "LRM 10 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 104,
+    "id": "clan-ammo-lrm-15-thunder",
+    "sha256": "e9cbe2d0b78b89057570395bb93bec0229b062b2c82dc91bd939901186cb1686",
+    "item": {
+      "id": "clan-ammo-lrm-15-thunder",
+      "name": "LRM 15 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 105,
+    "id": "clan-ammo-lrm-20-thunder",
+    "sha256": "889f46b4422e6f13de94c0b46bc78b6913b921aef720c041329b77affc34a99e",
+    "item": {
+      "id": "clan-ammo-lrm-20-thunder",
+      "name": "LRM 20 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 45,
+    "id": "ammo-srm-2-inferno",
+    "sha256": "bb4627a02fab9d187eed444b9c14673addf8fa8cac815804f601776c49b00027",
+    "item": {
+      "id": "ammo-srm-2-inferno",
+      "name": "SRM 2 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Inferno",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 46,
+    "id": "ammo-srm-4-inferno",
+    "sha256": "0729a8e633d6a5064267e5439e5fb81df2dccbb17953fa40605ebfbcae257561",
+    "item": {
+      "id": "ammo-srm-4-inferno",
+      "name": "SRM 4 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Inferno",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 47,
+    "id": "ammo-srm-6-inferno",
+    "sha256": "a545c0e9179247216ecbeeaa9046bcb5bc14fa0eedf799eebae7e33d0fbff8cb",
+    "item": {
+      "id": "ammo-srm-6-inferno",
+      "name": "SRM 6 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Inferno",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 48,
+    "id": "clan-ammo-srm-2-inferno",
+    "sha256": "6135a075ea6cddafc4e844d19ff34fdc91d9f86bfd595924575be24fc556f7d9",
+    "item": {
+      "id": "clan-ammo-srm-2-inferno",
+      "name": "SRM 2 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 49,
+    "id": "clan-ammo-srm-4-inferno",
+    "sha256": "cd03410ec2d2ab5831332fdc13975217db5607d390cafeca61ac0b289abc2aa4",
+    "item": {
+      "id": "clan-ammo-srm-4-inferno",
+      "name": "SRM 4 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 50,
+    "id": "clan-ammo-srm-6-inferno",
+    "sha256": "c7e3e6367da1f098b45833d6eb83e13e7cd60eb06b545bbaba66a4c992588550",
+    "item": {
+      "id": "clan-ammo-srm-6-inferno",
+      "name": "SRM 6 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 51,
+    "id": "ammo-srm-2-fragmentation",
+    "sha256": "ce12aa83dca79d61da316eccf24d4b6ad730051702c088006282f57406ff36de",
+    "item": {
+      "id": "ammo-srm-2-fragmentation",
+      "name": "SRM 2 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Fragmentation",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 52,
+    "id": "ammo-srm-4-fragmentation",
+    "sha256": "150b630bbae72aefc9d0e83444a26f18fbcb129b1cf02df801fc35ffdca7bb36",
+    "item": {
+      "id": "ammo-srm-4-fragmentation",
+      "name": "SRM 4 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Fragmentation",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 53,
+    "id": "ammo-srm-6-fragmentation",
+    "sha256": "7e913e5597177a5c90b13d6ece3eb61bfa72264ffd63f260808dc9ec39f83f48",
+    "item": {
+      "id": "ammo-srm-6-fragmentation",
+      "name": "SRM 6 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Fragmentation",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 54,
+    "id": "clan-ammo-srm-2-fragmentation",
+    "sha256": "148cf5cfa32c6c111d2f50379fd4cf4ebb2d4c6bd5de077382103b775371af38",
+    "item": {
+      "id": "clan-ammo-srm-2-fragmentation",
+      "name": "SRM 2 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 55,
+    "id": "clan-ammo-srm-4-fragmentation",
+    "sha256": "4175be420f231f0552521c7abab1e9e675f7e2fe9ec2e98d259d96940899ace1",
+    "item": {
+      "id": "clan-ammo-srm-4-fragmentation",
+      "name": "SRM 4 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 56,
+    "id": "clan-ammo-srm-6-fragmentation",
+    "sha256": "fb66b1007fdb37e83b4d7c863ba02b27dea119410e7fa1dcdce0330baa19d86b",
+    "item": {
+      "id": "clan-ammo-srm-6-fragmentation",
+      "name": "SRM 6 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 57,
+    "id": "ammo-srm-2-tandem-charge",
+    "sha256": "8fa6a86c36382eebb83e86b676dca8b9249f8f6a76ca099c69d8ccbd5788aa7f",
+    "item": {
+      "id": "ammo-srm-2-tandem-charge",
+      "name": "SRM 2 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Tandem-Charge",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 58,
+    "id": "ammo-srm-4-tandem-charge",
+    "sha256": "b241d88c186f39299fd318374da11c292ca88763a6c4cf14a17527ecbae00f90",
+    "item": {
+      "id": "ammo-srm-4-tandem-charge",
+      "name": "SRM 4 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 10,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Tandem-Charge",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 59,
+    "id": "ammo-srm-6-tandem-charge",
+    "sha256": "4738563c199cf2e24eddf18cb6d7014f3f7f7a9dd4afbea1a90435b4b85c23d2",
+    "item": {
+      "id": "ammo-srm-6-tandem-charge",
+      "name": "SRM 6 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Tandem-Charge",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 60,
+    "id": "clan-ammo-srm-2-tandem-charge",
+    "sha256": "a644697cdadc5f9b17361321af667ad957322b155a19517530b6bff81caac73a",
+    "item": {
+      "id": "clan-ammo-srm-2-tandem-charge",
+      "name": "SRM 2 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 61,
+    "id": "clan-ammo-srm-4-tandem-charge",
+    "sha256": "d42105c979c6c3791894e84ec2ede2990371d24dec9a8378eb0e6e04bb426d71",
+    "item": {
+      "id": "clan-ammo-srm-4-tandem-charge",
+      "name": "SRM 4 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 10,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 62,
+    "id": "clan-ammo-srm-6-tandem-charge",
+    "sha256": "e0a3d4367de5515c664060f171666abe9c7c9a221058a2e63a52e62375591e3a",
+    "item": {
+      "id": "clan-ammo-srm-6-tandem-charge",
+      "name": "SRM 6 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/machinegun.json",
+    "index": 13,
+    "id": "clan-light-machine-gun-ammo-full",
+    "sha256": "8265809a6478e0d0ebcdebf442360f1fb3a10cdfd2fb82ad7445315e61e8af5b",
+    "item": {
+      "id": "clan-light-machine-gun-ammo-full",
+      "name": "Light Machine Gun Ammo (Clan) [Full]",
+      "category": "Machine Gun",
+      "variant": "Standard",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-light-machine-gun"],
+      "shotsPerTon": 200,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 500,
+      "battleValue": 1,
+      "isExplosive": true,
+      "introductionYear": 3060,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Full",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/machinegun.json",
+    "index": 14,
+    "id": "clan-light-machine-gun-ammo-half",
+    "sha256": "d60e1a8fd0d827853de7619f313ba7573f4398e7a9632778a0a6f753353f80ee",
+    "item": {
+      "id": "clan-light-machine-gun-ammo-half",
+      "name": "Light Machine Gun Ammo (Clan) [Half]",
+      "category": "Machine Gun",
+      "variant": "Standard",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-light-machine-gun"],
+      "shotsPerTon": 100,
+      "weight": 0.5,
+      "criticalSlots": 1,
+      "costPerTon": 250,
+      "battleValue": 0.5,
+      "isExplosive": true,
+      "introductionYear": 3060,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Half",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
       ]
     }
   }

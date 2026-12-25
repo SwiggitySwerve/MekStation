@@ -10,6 +10,7 @@ import {
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
+  formatPortableUnitExample,
   generatePortableUnitExamples,
   PORTABLE_EXAMPLE_SOURCES,
 } from '../../../../../../scripts/schema/generate-portable-unit-examples';
@@ -251,4 +252,11 @@ it('builds all seven catalog-derived examples deterministically, with portable r
       JSON.parse(serializePortableUnitDocument(document, reference)),
     ).toEqual(document);
   }
+});
+
+it('formats an example without changing the document', async () => {
+  const { vehicles } = await builtExamples();
+  const printed = formatPortableUnitExample('vehicles', vehicles);
+  expect(printed).toMatch(/\n$/);
+  expect(JSON.parse(printed)).toEqual(JSON.parse(vehicles));
 });

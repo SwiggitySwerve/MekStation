@@ -24,10 +24,9 @@ import {
 import { hexPath } from './renderHelpers';
 
 /**
- * Per `add-scenario-objective-engine` (D6 / task 6): control-state
- * styling for objective markers. `contested` is the visually-distinct
- * style for a hex occupied by both sides; it is derived per-render
- * from token positions, never stored on the marker.
+ * Control-state styling for objective markers. `contested` is the
+ * visually-distinct style for a hex occupied by both sides; it is derived
+ * per-render from token positions, never stored on the marker.
  */
 interface ObjectiveMarkersLayerProps {
   /** Objective markers keyed by canonical `"q,r"` hex key. */
@@ -60,7 +59,7 @@ function objectiveOwnerLabel(
 
 /**
  * Read-only SVG layer that renders every scenario objective marker.
- * Rendered above the terrain overlay and below unit tokens (D6). Each
+ * Rendered above the terrain overlay and below unit tokens. Each
  * marker is styled by `controlSide` (neutral / friendly / enemy) or by
  * the contested state when both sides occupy the hex. Capture markers
  * show `holdProgress` toward `holdTurnsRequired`.

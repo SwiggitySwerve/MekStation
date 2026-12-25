@@ -237,7 +237,10 @@ export function looseMissiles(
   )?.[1]?.toUpperCase();
 }
 
-export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
+/** Loose inferno missiles, counted one by one, for any standard SRM rack. */
+export function isLooseInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
@@ -246,6 +249,13 @@ export function isCoolantPodBin(
   bin: Pick<IAmmoSlotState, 'weaponType'>,
 ): boolean {
   return bin.weaponType.includes('coolant-pod');
+}
+
+/** Whether the bin holds infernos, loose or for one size of rack. */
+export function isInfernoBin(
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'>,
+): boolean {
+  return bin.munition === 'inferno' || isLooseInfernoBin(bin);
 }
 
 export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';

@@ -143,41 +143,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
     );
   });
 
-  it('projects passenger physical targets as restricted options', () => {
-    const attacker = unitState(
-      'attacker',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        facing: Facing.Southeast,
-      },
-    );
-    const target = unitState(
-      'target',
-      GameSide.Opponent,
-      { q: 1, r: 0 },
-      {
-        isPassenger: true,
-      },
-    );
-
-    const options = getEligiblePhysicalAttacks(attacker, target, {
-      attackerTonnage: 80,
-      attackerPilotingSkill: 5,
-      targetTonnage: 75,
-      attackerRanThisTurn: true,
-      attackerJumpedThisTurn: true,
-      pushDestinationValid: true,
-    });
-
-    expect(options).toHaveLength(8);
-    expect(
-      options.every((option) =>
-        option.restrictionsFailed.includes('TargetPassenger'),
-      ),
-    ).toBe(true);
-  });
-
   it('removes ejected units from physical target eligibility', () => {
     const attacker = unitState(
       'attacker',

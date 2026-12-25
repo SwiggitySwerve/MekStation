@@ -1,8 +1,9 @@
 /**
  * When a tired crew takes its +1 to piloting rolls and to hit: MegaMek
- * Crew.java:1529-1600 (TO:AR p.166). The count goes up once a round for a
- * deployed unit (Entity.java:8224), so it equals the round number here, where
- * every unit is on the map from round 1.
+ * Crew.java:1529-1600 (TO:AR p.166). The count goes up at the start of a
+ * round for a unit on the map (Entity.java:8224): it equals the round number
+ * from the first round on, and a late unit with `fromArrival` starts at 0 in
+ * the round it arrives.
  */
 import type { IUnitGameState } from '@/types/gameplay';
 import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';

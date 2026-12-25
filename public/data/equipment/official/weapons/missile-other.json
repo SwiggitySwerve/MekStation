@@ -1163,7 +1163,7 @@
       "category": "Missile",
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
-      "rulesLevel": "UNOFFICIAL",
+      "rulesLevel": "STANDARD",
       "damage": "1/missile",
       "heat": 0,
       "ranges": {
@@ -1178,7 +1178,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 4500,
       "battleValue": 4,
-      "introductionYear": 3064,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },

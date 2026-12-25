@@ -65,6 +65,7 @@ import {
   isMortar,
   needsIndirectAskedFor,
 } from './indirectFire';
+import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
@@ -77,7 +78,8 @@ type AttackerInoperableReason =
   | 'pilot_unconscious'
   | 'shutdown'
   | 'clearing_jam'
-  | 'came_off_host';
+  | 'came_off_host'
+  | 'laying_mines';
 
 interface IAttackerOperabilityCheck {
   readonly canAttack: boolean;
@@ -164,6 +166,12 @@ export function checkAttackerOperability(
   attacker: IUnitGameState,
 ): IAttackerOperabilityCheck {
   if (getUnitOperability(attacker).canAct) {
+    if (mineLayingBlockedReason(attacker))
+      return {
+        canAttack: false,
+        inoperableReason: 'laying_mines',
+        details: `Attacker '${attackerId}' laid mines this turn and cannot declare attacks`,
+      };
     if (!attacker.clearingJams) return { canAttack: true };
     return {
       canAttack: false,

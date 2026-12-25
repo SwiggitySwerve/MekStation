@@ -6,17 +6,23 @@
  * `ammoTracking` utility module (consumption / explosion logic).
  */
 
-/** What a bin's rounds are made to do, where that changes how they resolve. */
+/**
+ * What a bin's rounds are made to do. Those of `plainRoundNote`
+ * (`utils/equipment/roundBattleNote.ts`) still resolve as the standard round.
+ */
 export type AmmoMunition =
   | 'anti-armor'
   | 'armor-piercing'
   | 'artemis-capable'
   | 'artemis-v-capable'
   | 'fragmentation'
+  | 'inferno'
   | 'narc-capable'
   | 'precision'
   | 'semi-guided'
-  | 'tandem-charge';
+  | 'swarm'
+  | 'tandem-charge'
+  | 'thunder';
 
 /**
  * Construction data for initializing a single ammo bin at session start.

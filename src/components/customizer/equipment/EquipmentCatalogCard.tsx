@@ -2,7 +2,6 @@ import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge, TechBaseBadge } from '@/components/ui/Badge';
-import { isUnfiredRound } from '@/services/equipment/equipmentFamilyFit';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
@@ -12,6 +11,7 @@ import {
   equipmentRowName,
   equipmentTechLabel,
 } from '@/utils/equipment/equipmentTechSide';
+import { catalogRoundNote } from '@/utils/equipment/roundBattleNote';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -60,9 +60,9 @@ export function EquipmentCatalogCard({
 }: EquipmentCatalogCardProps): React.ReactElement {
   const detailId = useId();
   const weapon = useMemo(() => getWeaponById(equipment.id), [equipment.id]);
-  const shotsPerTon = getEquipmentLoader().getAmmunitionById(
-    equipment.id,
-  )?.shotsPerTon;
+  const round = getEquipmentLoader().getAmmunitionById(equipment.id);
+  const shotsPerTon = round?.shotsPerTon;
+  const roundNote = catalogRoundNote(round);
   // A battle armor bin holds single shots, not a ton of them.
   const capacity = isBattleArmorRound(equipment)
     ? `${shotsPerTon} ${shotsPerTon === 1 ? 'shot' : 'shots'}`
@@ -84,7 +84,6 @@ export function EquipmentCatalogCard({
       loader.getElectronicsById(equipment.id)?.special ??
       loader.getMiscEquipmentById(equipment.id)?.special,
   });
-  const unfired = isUnfiredRound(equipment.id);
   const weightExcess = getCatalogWeightExcess(equipment, remainingWeight);
   const weightNote =
     weightExcess === null
@@ -108,7 +107,10 @@ export function EquipmentCatalogCard({
   ];
   const statLines: StatField[][] =
     shotsPerTon !== undefined
-      ? [[plainField(capacity), ...sizeFields]]
+      ? [
+          [plainField(capacity), ...sizeFields],
+          ...(roundNote ? [[plainField(roundNote.label)]] : []),
+        ]
       : weapon
         ? [
             [
@@ -161,7 +163,7 @@ export function EquipmentCatalogCard({
           <span className="min-w-0 flex-1">
             {/* The badge drops below a name that would otherwise be cut. */}
             <span
-              className={`${techTwin || troop || unfired ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
+              className={`${techTwin || troop ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
             >
               <span
                 className="min-w-0 py-0.5 text-base leading-5 font-semibold break-words text-inherit lg:truncate lg:py-0 lg:text-sm"
@@ -184,13 +186,6 @@ export function EquipmentCatalogCard({
                   </Badge>
                 </span>
               )}
-              {unfired && (
-                <span className="shrink-0">
-                  <Badge variant="slate" size="sm">
-                    Not Fired in Battles Yet
-                  </Badge>
-                </span>
-              )}
               {/* Phones show no subtitle, so the count stays by the name. */}
               {mountedCount > 0 && (
                 <span className={`lg:hidden ${workbenchStyles.catalogMounted}`}>
@@ -204,6 +199,7 @@ export function EquipmentCatalogCard({
             >
               {equipment.category}
               {shotsPerTon !== undefined && ` · ${capacity}`}
+              {roundNote && ` · ${roundNote.label}`}
               {mountedCount > 0 && (
                 <>
                   {' · '}
@@ -291,6 +287,11 @@ export function EquipmentCatalogCard({
             />
             <Detail label="Battle Value" value={equipment.battleValue} />
           </dl>
+          {roundNote && (
+            <p className="text-text-theme-secondary col-span-full text-xs">
+              {roundNote.text}
+            </p>
+          )}
           {variable && (
             <p className="text-text-theme-secondary col-span-full text-xs">
               {equipment.variableEquipmentId

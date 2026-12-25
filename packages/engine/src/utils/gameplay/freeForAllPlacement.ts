@@ -89,7 +89,7 @@ export function freeForAllPlacements(
           hexDistance(cell, CENTER) <= mapRadius &&
           !taken.has(coordToKey(cell)),
       );
-    const hex = from && nearestHex(board, from, fits);
+    const hex = from && (fits(from) ? from : nearestHex(board, from, fits));
     if (!hex) throw new Error('Force does not fit its deployment zone');
     positions.set(index, hex);
     for (const cell of cells(index, hex)) taken.add(coordToKey(cell));

@@ -15,7 +15,7 @@
  * Only the pickers read it. Weight and legality checks read
  * `allowedUnitTypes`, so a stored design keeps every item it has. An item that
  * an official unit of the family carries is kept from that family only where
- * the editor cannot hold it yet; the last four groups say so.
+ * the editor cannot hold it yet; the last three groups say so.
  */
 
 import { type IEquipmentItem, EquipmentCategory } from '@/types/equipment';
@@ -51,9 +51,25 @@ const AMMO_EXCLUSIONS = byId([
     ammo-thunderbolt-5-semi-guided enhancedlrm10-semi-guided
     enhancedlrm15-semi-guided enhancedlrm20-semi-guided
     enhancedlrm5-semi-guided ac-2-ap-ammo ac-2-precision-ammo ac-5-ap-ammo
-    lb-2-x-ammo lb-5-x-ammo lrm-fragmentation-ammo lrm-swarm-ammo
-    lrm-thunder-ammo srm-fragmentation-ammo srm-inferno-ammo
-    srm-tandem-charge-ammo clan-ammo-iatm-3-iiw clan-ammo-iatm-6-iiw
+    lb-2-x-ammo lb-5-x-ammo
+    ammo-lrm-5-fragmentation ammo-lrm-10-fragmentation ammo-lrm-15-fragmentation
+    ammo-lrm-20-fragmentation clan-ammo-lrm-5-fragmentation
+    clan-ammo-lrm-10-fragmentation clan-ammo-lrm-15-fragmentation
+    clan-ammo-lrm-20-fragmentation ammo-lrm-5-swarm ammo-lrm-10-swarm
+    ammo-lrm-15-swarm ammo-lrm-20-swarm clan-ammo-lrm-5-swarm
+    clan-ammo-lrm-10-swarm clan-ammo-lrm-15-swarm clan-ammo-lrm-20-swarm
+    ammo-lrm-5-thunder ammo-lrm-10-thunder ammo-lrm-15-thunder
+    ammo-lrm-20-thunder clan-ammo-lrm-5-thunder clan-ammo-lrm-10-thunder
+    clan-ammo-lrm-15-thunder clan-ammo-lrm-20-thunder ammo-srm-2-inferno
+    ammo-srm-4-inferno ammo-srm-6-inferno clan-ammo-srm-2-inferno
+    clan-ammo-srm-4-inferno clan-ammo-srm-6-inferno ammo-srm-2-fragmentation
+    ammo-srm-4-fragmentation ammo-srm-6-fragmentation
+    clan-ammo-srm-2-fragmentation clan-ammo-srm-4-fragmentation
+    clan-ammo-srm-6-fragmentation ammo-srm-2-tandem-charge
+    ammo-srm-4-tandem-charge ammo-srm-6-tandem-charge
+    clan-ammo-srm-2-tandem-charge clan-ammo-srm-4-tandem-charge
+    clan-ammo-srm-6-tandem-charge
+    clan-ammo-iatm-3-iiw clan-ammo-iatm-6-iiw
     clan-ammo-iatm-9-iiw clan-ammo-iatm-12-iiw clan-ammo-iatm-3-imp
     clan-ammo-iatm-6-imp clan-ammo-iatm-9-imp clan-ammo-iatm-12-imp
     narc-explosivepods inarc-ecm-pods inarc-explosive-pods
@@ -74,7 +90,9 @@ const AMMO_EXCLUSIONS = byId([
     [...GROUND, ...AERO, UnitType.PROTOMECH, UnitType.BATTLE_ARMOR],
     `
     narc-pods atm-standard-ammo atm-er-ammo atm-he-ammo lrm-ammo mrm-ammo
-    srm-ammo streak-srm-ammo
+    srm-ammo streak-srm-ammo lrm-fragmentation-ammo lrm-swarm-ammo
+    lrm-thunder-ammo srm-fragmentation-ammo srm-inferno-ammo
+    srm-tandem-charge-ammo
     `,
   ],
   // Its record has no weight per shot, so a suit with it cannot be weighed.
@@ -196,15 +214,6 @@ const ITEM_EXCLUSIONS = byId([
     babattlemechniu mission-equipment-storage
     `,
   ],
-  // The suit weight looks an added item up by its name, and another record has
-  // the name of each of these.
-  [
-    [UnitType.BATTLE_ARMOR],
-    `
-    baisangelecmsuite-registry cl-ba-ecm-registry climprovedsensors-registry
-    isbaremotesensordispenser-registry
-    `,
-  ],
   // MegaMek has no such weapons (no name of theirs in EquipmentType), so a
   // unit's file would lose them. A saved design keeps its own.
   [
@@ -229,12 +238,6 @@ const ITEM_EXCLUSIONS = byId([
     `,
   ],
 ]);
-
-/** Rounds no launcher draws in a battle yet (docs/OPEN-WORK.md). */
-const UNFIRED_ROUNDS = idSet('lrm-swarm-ammo lrm-thunder-ammo');
-
-/** Whether the pickers say that this round does nothing in a battle yet. */
-export const isUnfiredRound = (id: string): boolean => UNFIRED_ROUNDS.has(id);
 
 function idSet(ids: string): ReadonlySet<string> {
   return new Set(ids.trim().split(/\s+/));

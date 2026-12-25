@@ -22,7 +22,7 @@ function requestOf(key: RequestKey): {
 
 /**
  * Stored-copy verdicts for the roster units a ready catalog no longer
- * lists (task 1.2.2). Listed units are never read, so a roster costs one
+ * lists. Listed units are never read, so a roster costs one
  * parallel request per catalog miss. Until those reads settle the misses
  * are `pending`, which readiness shows as loading.
  *

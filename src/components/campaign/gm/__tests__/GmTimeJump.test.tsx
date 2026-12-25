@@ -11,6 +11,7 @@ import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -285,7 +286,9 @@ describe('a game master time jump', () => {
 
     expect(
       screen.getByTestId('gm-ledger-preview-time-effect'),
-    ).toHaveTextContent('3025-01-20 → 3025-03-06 (45 days)');
+    ).toHaveTextContent(
+      `${formatCampaignDate('3025-01-20')} → ${formatCampaignDate('3025-03-06')} (45 days)`,
+    );
     expect(screen.getByTestId('gm-ledger-preview-costs')).toHaveTextContent(
       /: -[\d,]+ C-bills/,
     );
@@ -397,7 +400,9 @@ describe('a game master time jump', () => {
     await act(async () => arrive([VAULT_MIRA]));
     expect(
       screen.getByTestId('gm-ledger-preview-time-effect'),
-    ).toHaveTextContent('3025-01-20 → 3025-03-06 (45 days)');
+    ).toHaveTextContent(
+      `${formatCampaignDate('3025-01-20')} → ${formatCampaignDate('3025-03-06')} (45 days)`,
+    );
   });
 
   it.each([
@@ -426,7 +431,9 @@ describe('a game master time jump', () => {
       await act(async () => arrive());
       expect(
         screen.getByTestId('gm-ledger-preview-time-effect'),
-      ).toHaveTextContent('3025-01-20 → 3025-03-06 (45 days)');
+      ).toHaveTextContent(
+        `${formatCampaignDate('3025-01-20')} → ${formatCampaignDate('3025-03-06')} (45 days)`,
+      );
       await approve();
       expect(screen.getByTestId('gm-ledger-approval-status')).toHaveTextContent(
         'Approved and applied to campaign state.',

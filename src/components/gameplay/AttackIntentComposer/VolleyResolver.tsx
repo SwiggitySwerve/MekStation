@@ -1,6 +1,5 @@
 /**
- * VolleyResolver (change `attack-phase-intent-composer`, phase 2,
- * task 2.4).
+ * VolleyResolver
  *
  * The composed-volley summary + the two EXPLICIT commit controls:
  *  - Fire — commits the whole volley atomically (composed twist first,
