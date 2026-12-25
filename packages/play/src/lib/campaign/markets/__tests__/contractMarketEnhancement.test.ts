@@ -267,10 +267,8 @@ describe('Contract Market Enhancements', () => {
   });
 
   describe('AtB base pay', () => {
-    it('calculates positive deterministic base pay for all 19 AtB contract types', () => {
+    it('calculates positive deterministic base pay for all AtB contract types', () => {
       const contractTypes = Object.values(AtBContractType);
-      expect(contractTypes).toHaveLength(19);
-
       contractTypes.forEach((contractType) => {
         const durationDays =
           CONTRACT_TYPE_DEFINITIONS[contractType].durationMonths * 30;

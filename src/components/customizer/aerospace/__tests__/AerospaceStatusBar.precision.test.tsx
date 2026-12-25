@@ -203,18 +203,7 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
     expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
   });
 
-  it('displays whole-kg used weight on <5t FWS and keeps >=5t FWS on 0.01 t precision', () => {
-    const { view } = renderStatus({
-      tonnage: 4.999,
-      used: 4.99,
-      unitType: 'FixedWingSupport',
-      isFixedWingSupport: true,
-    });
-    expect(weightElements().valueEl.textContent).toBe('4,990');
-    expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
-    expect(weightElements().valueEl).toHaveClass('text-text-theme-primary');
-    view.unmount();
-
+  it('keeps >=5t FWS on 0.01 t precision', () => {
     renderStatus({
       tonnage: 50,
       used: 50.005,

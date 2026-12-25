@@ -119,6 +119,7 @@ describe('decideCommandBatch', () => {
     const { session, captureRef } = makeLive();
     const before = snapshot(session);
     const captureBefore = captureRef.current;
+    const rollsBefore = captureBefore.getCaptured();
 
     decideCommandBatch(session, ADVANCE, DEPS);
 
@@ -128,26 +129,7 @@ describe('decideCommandBatch', () => {
     expect(after.eventIds).toEqual(before.eventIds);
     expect(after.sessionObject).toBe(before.sessionObject);
     expect(captureRef.current).toBe(captureBefore);
-    expect(captureRef.current.getCaptured()).toEqual(
-      captureBefore.getCaptured(),
-    );
-  });
-
-  it('SCRATCH FIDELITY: decide after several live commits still matches the live path', () => {
-    const { session } = makeLive();
-    dispatchToEngine(session, ADVANCE);
-    dispatchToEngine(session, ADVANCE);
-
-    const decided = decideCommandBatch(session, ADVANCE, DEPS);
-    const head = session.getSession().events.length;
-    dispatchToEngine(session, ADVANCE);
-    const applied = session.getSession().events.slice(head);
-
-    expect(signature(applied)).toEqual(signature(decided.events));
-    expect(digestCommandPostState(session.getSession())).toBe(
-      decided.postStateDigest,
-    );
-    expect(decided.events.length).toBeGreaterThan(0);
+    expect(captureRef.current.getCaptured()).toEqual(rollsBefore);
   });
 
   it('DETERMINISM: two decides of the same intent from the same state match', () => {

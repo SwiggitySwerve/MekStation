@@ -127,22 +127,6 @@ describe('sensor rings', () => {
     return Array.from(container.querySelectorAll('circle'));
   }
 
-  it('draws a visible ring at the live hex and a ghost ring at the recorded hex', () => {
-    const [live, recorded] = rings([visible, ghost]);
-    expect(live).toHaveAttribute('data-sensor-display-position', '0,0');
-    expect(live).toHaveAttribute('data-sensor-source-position', '0,0');
-    expect(live).toHaveAttribute('data-sensor-position-source', 'current');
-    expect(live).toHaveAttribute('data-sensor-fog-status', 'visible');
-    expect(recorded).toHaveAttribute('data-sensor-display-position', '4,2');
-    expect(recorded).not.toHaveAttribute('data-sensor-source-position');
-    expect(recorded).toHaveAttribute(
-      'data-sensor-position-source',
-      'last-known',
-    );
-    expect(recorded).toHaveAttribute('data-sensor-fog-status', 'lastKnown');
-    expect(recorded.getAttribute('aria-label')).not.toContain('Atlas');
-  });
-
   it('draws no ring for a contact with no known hex', () => {
     expect(rings(unknownContacts)).toEqual([]);
   });

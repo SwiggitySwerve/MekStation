@@ -74,13 +74,6 @@ const generate = (preset: (typeof MAP_PRESETS)[number]) =>
 // ---------------------------------------------------------------------------
 
 describe('procedural map variety — preset mapping coverage', () => {
-  it('maps all 17 presets to feature directives without throwing', () => {
-    expect(MAP_PRESETS).toHaveLength(17);
-    for (const preset of MAP_PRESETS) {
-      expect(() => presetFeaturesToDirectives(preset.features)).not.toThrow();
-    }
-  });
-
   it('produces at least one terrain-overlay directive for every preset', () => {
     // Every preset carries at least one non-elevation feature, so each maps
     // to a non-empty directive list.

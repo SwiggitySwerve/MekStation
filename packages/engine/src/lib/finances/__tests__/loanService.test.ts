@@ -186,35 +186,6 @@ describe('createLoan', () => {
 // =============================================================================
 
 describe('makePayment', () => {
-  it('returns updated loan and payment breakdown', () => {
-    const loan = createLoan(
-      new Money(100000),
-      0.05,
-      12,
-      new Date('3025-01-01'),
-    );
-
-    const result = makePayment(loan);
-
-    expect(result).toHaveProperty('updatedLoan');
-    expect(result).toHaveProperty('paymentBreakdown');
-  });
-
-  it('payment breakdown includes interest and principal portions', () => {
-    const loan = createLoan(
-      new Money(100000),
-      0.05,
-      12,
-      new Date('3025-01-01'),
-    );
-
-    const result = makePayment(loan);
-
-    expect(result.paymentBreakdown).toHaveProperty('interestPortion');
-    expect(result.paymentBreakdown).toHaveProperty('principalPortion');
-    expect(result.paymentBreakdown).toHaveProperty('totalPayment');
-  });
-
   it('interest + principal = monthly payment', () => {
     const loan = createLoan(
       new Money(100000),

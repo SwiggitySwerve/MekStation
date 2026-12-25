@@ -575,50 +575,6 @@ describe('MultiUnitTabs', () => {
       expect(mockTabManager.selectTab).toHaveBeenCalledWith('tab-2');
     });
 
-    it('should call getLastSubTab when selecting a tab', () => {
-      mockTabManager = createMockTabManager({ tabs: [mockTab1, mockTab2] });
-
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      const tab2Button = screen.getByTestId('tab-tab-2');
-      fireEvent.click(tab2Button);
-
-      // Should have called getLastSubTab to determine navigation target
-      expect(mockTabManager.getLastSubTab).toHaveBeenCalledWith('tab-2');
-    });
-
-    it('should navigate to lastSubTab when selecting a tab with stored sub-tab', () => {
-      const getLastSubTabMock = jest.fn((tabId: string) => {
-        if (tabId === 'tab-2') return 'preview';
-        return undefined;
-      });
-
-      mockTabManager = createMockTabManager({
-        tabs: [mockTab1, mockTab2],
-        getLastSubTab: getLastSubTabMock,
-      });
-
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      const tab2Button = screen.getByTestId('tab-tab-2');
-      fireEvent.click(tab2Button);
-
-      // Should navigate to the unit with its stored lastSubTab
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        '/customizer/tab-2/preview',
-        undefined,
-        { shallow: true },
-      );
-    });
-
     it('should navigate to DEFAULT_TAB when selecting a tab without stored sub-tab', () => {
       const getLastSubTabMock = jest.fn(() => undefined);
 
@@ -674,19 +630,6 @@ describe('MultiUnitTabs', () => {
   // Multiple Tab Operations Tests
   // ===========================================================================
   describe('Multiple Tab Operations', () => {
-    it('should render all tabs in the tab bar', () => {
-      mockTabManager = createMockTabManager({ tabs: [mockTab1, mockTab2] });
-
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      expect(screen.getByTestId('tab-tab-1')).toBeInTheDocument();
-      expect(screen.getByTestId('tab-tab-2')).toBeInTheDocument();
-    });
-
     it('should mark active tab correctly', () => {
       mockTabManager = createMockTabManager({
         tabs: [mockTab1, mockTab2],

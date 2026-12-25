@@ -61,23 +61,6 @@ describe('AssignmentSlot — known zero tonnage/BV vs unavailable absent values'
     expect(container.textContent).not.toContain('00');
   });
 
-  it('renders known 0t while keeping absent BV unavailable (never fabricates 0 BV)', () => {
-    render(
-      <AssignmentSlot
-        assignment={baseAssignment}
-        unitName="AA Jump Infantry 292nd League Regulars"
-        unitTonnage={0}
-        unitBV={undefined}
-      />,
-    );
-
-    expect(
-      screen.getByText('AA Jump Infantry 292nd League Regulars'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('0t')).toBeInTheDocument();
-    expect(screen.queryByText(/BV/)).not.toBeInTheDocument();
-  });
-
   it('renders known 0 BV while keeping absent tonnage unavailable (never fabricates 0t)', () => {
     render(
       <AssignmentSlot

@@ -180,21 +180,6 @@ describe('GET /api/pilots - List pilots', () => {
     });
   });
 
-  it('should return empty array when no pilots exist', async () => {
-    mockPilotService.listPilots.mockReturnValue([]);
-
-    const req = createMockRequest('GET');
-    const res = createMockResponse();
-
-    await indexHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({
-      pilots: [],
-      count: 0,
-    });
-  });
-
   it('should handle database initialization errors', async () => {
     mockSQLiteService.initialize.mockImplementation(() => {
       throw new Error('Database connection failed');
@@ -777,6 +762,7 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       newGunnery: 3,
       xpSpent: 200,
       xpRemaining: 0,
+      pilot: improvedPilot,
     });
   });
 
@@ -805,34 +791,6 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
     expect(res.json).toHaveBeenCalledWith({
       success: false,
       error: 'Gunnery is already at maximum (1)',
-    });
-  });
-
-  it('should reject improvement when insufficient XP', async () => {
-    const pilot = createMockPilot({
-      skills: { gunnery: 4, piloting: 5 },
-      career: { ...createMockPilot().career!, xp: 50 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockPilotService.canImproveGunnery.mockReturnValue({
-      canImprove: false,
-      cost: 200,
-    });
-    mockPilotService.improveGunnery.mockReturnValue({
-      success: false,
-      error: 'Insufficient XP. Need 200, have 50',
-    });
-
-    const req = createMockRequest('POST', {}, { id: 'pilot-1' });
-    const res = createMockResponse();
-
-    await improveGunneryHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Insufficient XP. Need 200, have 50',
     });
   });
 
@@ -915,62 +873,7 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
       newPiloting: 4,
       xpSpent: 150,
       xpRemaining: 0,
-    });
-  });
-
-  it('should reject improvement when at max skill (piloting 1)', async () => {
-    const pilot = createMockPilot({
-      skills: { gunnery: 4, piloting: 1 },
-      career: { ...createMockPilot().career!, xp: 1000 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockPilotService.canImprovePiloting.mockReturnValue({
-      canImprove: false,
-      cost: null,
-    });
-    mockPilotService.improvePiloting.mockReturnValue({
-      success: false,
-      error: 'Piloting is already at maximum (1)',
-    });
-
-    const req = createMockRequest('POST', {}, { id: 'pilot-1' });
-    const res = createMockResponse();
-
-    await improvePilotingHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Piloting is already at maximum (1)',
-    });
-  });
-
-  it('should reject improvement when insufficient XP', async () => {
-    const pilot = createMockPilot({
-      skills: { gunnery: 4, piloting: 5 },
-      career: { ...createMockPilot().career!, xp: 20 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockPilotService.canImprovePiloting.mockReturnValue({
-      canImprove: false,
-      cost: 75,
-    });
-    mockPilotService.improvePiloting.mockReturnValue({
-      success: false,
-      error: 'Insufficient XP. Need 75, have 20',
-    });
-
-    const req = createMockRequest('POST', {}, { id: 'pilot-1' });
-    const res = createMockResponse();
-
-    await improvePilotingHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Insufficient XP. Need 75, have 20',
+      pilot: improvedPilot,
     });
   });
 

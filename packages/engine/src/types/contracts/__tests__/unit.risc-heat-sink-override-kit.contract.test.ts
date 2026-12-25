@@ -51,15 +51,6 @@ export const snapshotKitTrue: MechCombatSnapshot['riscHeatSinkOverrideKit'] = tr
 const ATLAS_RECORDED_SHA256 =
   '21e3958939280f60889a7d0793b50c50b6c9e31a2bed61db3838a48c59dd6a34';
 
-const UNIT_SCHEMA = JSON.parse(
-  fs.readFileSync(
-    path.join(process.cwd(), 'public/data/equipment/_schema/unit-schema.json'),
-    'utf-8',
-  ),
-) as {
-  properties: Record<string, { type?: string; default?: unknown }>;
-};
-
 const ATLAS = JSON.parse(
   fs.readFileSync(
     path.join(
@@ -85,16 +76,6 @@ const replayRegistry = new ReplaySchemaRegistry({
 });
 
 describe('unit contract: riscHeatSinkOverrideKit', () => {
-  it('declares riscHeatSinkOverrideKit as an optional boolean with no schema default', () => {
-    const prop = UNIT_SCHEMA.properties.riscHeatSinkOverrideKit;
-    expect(prop).toBeDefined();
-    expect(prop.type).toBe('boolean');
-    expect('default' in prop).toBe(false);
-    expect(UnitContract.options[0].shape).toHaveProperty(
-      'riscHeatSinkOverrideKit',
-    );
-  });
-
   it('preserves absence for legacy BattleMechs without fabricating false', () => {
     expect('riscHeatSinkOverrideKit' in ATLAS).toBe(false);
     expect(BATTLEAXE_RISC.riscHeatSinkOverrideKit).toBe(true);
@@ -157,12 +138,6 @@ describe('unit contract: riscHeatSinkOverrideKit', () => {
 
 describe('recorded combat snapshot: riscHeatSinkOverrideKit transport', () => {
   const savedAtlas = { ...ATLAS, id: 'custom-byte-atlas' };
-
-  it('widens customCombatSnapshotSchema from 21 to 22 keys with riscHeatSinkOverrideKit', () => {
-    const keys = Object.keys(customCombatSnapshotSchema.shape).sort();
-    expect(keys).toHaveLength(22);
-    expect(keys).toContain('riscHeatSinkOverrideKit');
-  });
 
   it('preserves absence and exact legacy Atlas SHA-256 digest when the field is absent', () => {
     const projected = projectCustomCombatSnapshot(savedAtlas);

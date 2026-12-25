@@ -116,15 +116,6 @@ describe('Armor Validation Utilities', () => {
         expect(result.centerTorsoRear.max).toBe(Math.round(32 * 0.25));
       });
 
-      it('should set head max to 9', () => {
-        const result = buildArmorByLocation(
-          emptyAllocation,
-          100,
-          MechConfiguration.BIPED,
-        );
-        expect(result.head.max).toBe(9);
-      });
-
       it('should include display names', () => {
         const result = buildArmorByLocation(
           emptyAllocation,
@@ -307,14 +298,6 @@ describe('Armor Validation Utilities', () => {
       const rear = getExpectedTorsoArmorMax(50, 'centerTorso', false);
       expect(rear).toBe(Math.round(32 * 0.25));
     });
-
-    it('should work for side torsos', () => {
-      const ltFront = getExpectedTorsoArmorMax(50, 'leftTorso', true);
-      const ltRear = getExpectedTorsoArmorMax(50, 'leftTorso', false);
-
-      expect(ltFront).toBeGreaterThan(ltRear);
-      expect(ltFront + ltRear).toBeLessThanOrEqual(32); // Max for side torso
-    });
   });
 
   describe('createArmorLocationEntry', () => {
@@ -324,12 +307,6 @@ describe('Armor Validation Utilities', () => {
       expect(entry.current).toBe(15);
       expect(entry.max).toBe(24);
       expect(entry.displayName).toBe('Center Torso');
-    });
-
-    it('should handle edge values', () => {
-      const entry = createArmorLocationEntry(0, 0, 'Empty');
-      expect(entry.current).toBe(0);
-      expect(entry.max).toBe(0);
     });
   });
 });

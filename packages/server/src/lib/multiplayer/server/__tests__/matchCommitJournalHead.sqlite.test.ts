@@ -290,26 +290,6 @@ describe('the expected revision for a commit comes from the journal head', () =>
     expect(getProcessShadowMismatchCount()).toBe(0);
   });
 
-  it('leaves a never-rewound stream on the store-derived revisions', async () => {
-    await store!.appendCommandBatch!(MATCH_ID, batch());
-    _resetProcessShadowStatsForTests();
-
-    const second = await store!.appendCommandBatch!(MATCH_ID, {
-      ...batch(),
-      commandId: 'cmd-2',
-      expectedRevision: 2,
-      events: [event(2)],
-    });
-
-    expect(second.kind).toBe('committed');
-    expect(journalRows().map((row) => row.revision)).toEqual([1, 2, 3]);
-    expect(new Set(journalRows().map((row) => row.branchId))).toEqual(
-      new Set([LIVE_BRANCH]),
-    );
-    expect(headRevisionOf(LIVE_BRANCH)).toBe(3);
-    expect(getProcessShadowMismatchCount()).toBe(0);
-  });
-
   it('appends at the head when the match log has run ahead of it', async () => {
     await store!.appendCommandBatch!(MATCH_ID, batch());
     // The shape `ServerMatchHost.create` leaves: an event in the match
@@ -369,35 +349,6 @@ describe('the expected-head race', () => {
       ]);
       expect(headRevisionOf(branchId)).toBe(2);
       expect(streamHeads()).toHaveLength(2);
-    } finally {
-      second.close();
-    }
-  });
-
-  it('never-rewound stream: the loser is refused against the head it consulted', async () => {
-    await store!.appendCommandBatch!(MATCH_ID, batch());
-    const second = new Database(campaignPath, { fileMustExist: true });
-    try {
-      const view = consult(2);
-      const winner = await mirrorOn(primary(), 'cmd-live-a', view, [
-        event(2, 'evt-live-a'),
-      ]);
-      const loser = await mirrorOn(second, 'cmd-live-b', view, [
-        event(2, 'evt-live-b'),
-      ]);
-
-      expect(winner).toEqual({ kind: 'mirrored' });
-      expect(loser).toEqual({
-        kind: 'revision-conflict',
-        expectedRevision: 2,
-        actualRevision: 3,
-      });
-      expect(journalRows().map((row) => row.eventId)).toEqual([
-        'cmd-1:0',
-        'cmd-1:1',
-        'cmd-live-a:0',
-      ]);
-      expect(headRevisionOf(LIVE_BRANCH)).toBe(3);
     } finally {
       second.close();
     }

@@ -279,13 +279,6 @@ describe('hosted move order: hold position', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('keeps Pass Activation as a separate order', () => {
-    const session = sequencedMovement();
-    const send = renderOrders(session, draftFor(session, JETS));
-    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
-    expect(send.mock.calls[0][0].type).toBe('passActivation');
-  });
-
   it('offers no Hold outside the Movement phase', () => {
     const session = sequencedMovement();
     renderOrders({

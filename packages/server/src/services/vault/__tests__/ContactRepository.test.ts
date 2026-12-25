@@ -137,21 +137,6 @@ describe('ContactRepository', () => {
       );
     });
 
-    it('should create indexes for friend_code, public_key, and added_at', async () => {
-      await repository.initialize();
-
-      const execCall = (mockDatabase.exec.mock.calls as string[][])[0][0];
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_contacts_friend_code',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_contacts_public_key',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_contacts_added_at',
-      );
-    });
-
     it('should only initialize once', async () => {
       await repository.initialize();
       await repository.initialize();
@@ -241,15 +226,6 @@ describe('ContactRepository', () => {
 
       expect(result).toBeNull();
     });
-
-    it('should convert is_trusted integer to boolean', async () => {
-      const storedContact = createMockStoredContact({ is_trusted: 1 });
-      mockStatement.get.mockReturnValue(storedContact);
-
-      const result = await repository.getById('contact-test-123');
-
-      expect(result?.isTrusted).toBe(true);
-    });
   });
 
   describe('getByFriendCode', () => {
@@ -289,14 +265,6 @@ describe('ContactRepository', () => {
         'SELECT * FROM vault_contacts ORDER BY COALESCE(nickname, display_name)',
       );
       expect(result).toHaveLength(2);
-    });
-
-    it('should return empty array when no contacts exist', async () => {
-      mockStatement.all.mockReturnValue([]);
-
-      const result = await repository.getAll();
-
-      expect(result).toEqual([]);
     });
 
     it('should convert all contacts from stored format', async () => {

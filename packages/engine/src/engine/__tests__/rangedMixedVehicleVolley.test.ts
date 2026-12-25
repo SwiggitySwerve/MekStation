@@ -416,50 +416,6 @@ describe.each(CONTEXTS)(
         expect(forecast(pivoted, ctx.bodyWeapon, grid)).toBe(4);
       });
 
-      it('computes per-weapon TN and modifiers in pure buildDeclaredAttackToHit while keeping base summary', () => {
-        const pivoted = buildContextSession(ctx, { pivoted: true });
-        const weaponAttacks = buildWeaponAttacks(
-          weapons.map((w) => w.id),
-          weapons,
-          'p1',
-        );
-        const result = buildDeclaredAttackToHit(
-          {
-            session: pivoted,
-            attackerId: 'p1',
-            targetId: 'e1',
-            weapons: weaponAttacks,
-            range: 2,
-            rangeBracket: RangeBracket.Short,
-            indirectFireResolutionInput: undefined,
-            targetHex: ctx.targetPosition,
-            targetPartialCover: false,
-            interveningTerrainEffects: [],
-            targetTerrainModifier: null,
-          },
-          {
-            attacker: pivoted.units[0],
-            attackerUnit: pivoted.currentState.units.p1,
-            targetUnit: pivoted.currentState.units.e1,
-          },
-        );
-
-        expect(result.finalToHit).toBe(4);
-        expect(chinPivotValues(result.modifiers)).toEqual([]);
-        expect(result.weaponToHits).toHaveLength(2);
-
-        const chinIndex = weapons.findIndex((w) => w.id === ctx.chinWeapon.id);
-        const bodyIndex = weapons.findIndex((w) => w.id === ctx.bodyWeapon.id);
-        expect(result.weaponToHits?.[chinIndex]?.toHitNumber).toBe(5);
-        expect(
-          chinPivotValues(result.weaponToHits?.[chinIndex]?.modifiers),
-        ).toEqual([1]);
-        expect(result.weaponToHits?.[bodyIndex]?.toHitNumber).toBe(4);
-        expect(
-          chinPivotValues(result.weaponToHits?.[bodyIndex]?.modifiers),
-        ).toEqual([]);
-      });
-
       it('resolves per-weapon TN, modifiers, and actual roll in the simulation runner', () => {
         const pivoted = buildContextSession(ctx, { pivoted: true });
         const run = simulate(

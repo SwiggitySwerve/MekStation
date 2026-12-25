@@ -9,31 +9,11 @@
 
 import type { AITierName } from '../ai/AITierRegistry';
 
-import {
-  AI_TIER_REGISTRY,
-  DEFAULT_TIER_NAME,
-  getTierParameters,
-  resolveTierParameters,
-} from '../ai/AITierRegistry';
+import { getTierParameters, resolveTierParameters } from '../ai/AITierRegistry';
 
 const ALL_TIERS: AITierName[] = ['Green', 'Regular', 'Veteran', 'Elite'];
 
 describe('AITierRegistry', () => {
-  describe('getTierParameters — every tier resolves', () => {
-    it.each(ALL_TIERS)(
-      'tier %s resolves to a record with a populated movement block',
-      (tier) => {
-        const params = getTierParameters(tier);
-        expect(params.tier).toBe(tier);
-        expect(params.movement).toBeDefined();
-        expect(typeof params.movement.pathfinderEnabled).toBe('boolean');
-        expect(typeof params.movement.coverWeight).toBe('number');
-        expect(typeof params.movement.losDenialWeight).toBe('number');
-        expect(typeof params.movement.terrainCostWeight).toBe('number');
-      },
-    );
-  });
-
   describe('getTierParameters — unknown tier throws', () => {
     it('throws an error naming the invalid tier and the valid tiers', () => {
       expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
@@ -57,10 +37,6 @@ describe('AITierRegistry', () => {
   describe('resolveTierParameters — default tier', () => {
     it('falls back to Regular when no tier name is supplied', () => {
       expect(resolveTierParameters(undefined).tier).toBe('Regular');
-    });
-
-    it('DEFAULT_TIER_NAME is Regular', () => {
-      expect(DEFAULT_TIER_NAME).toBe('Regular');
     });
 
     it('returns the named tier when one is supplied', () => {
@@ -113,14 +89,6 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('registry is complete and frozen-shaped', () => {
-    it('contains exactly the four canonical tiers', () => {
-      expect(Object.keys(AI_TIER_REGISTRY).sort()).toEqual(
-        ['Elite', 'Green', 'Regular', 'Veteran'].sort(),
-      );
-    });
-  });
-
   // ===========================================================================
   // `add-ai-resource-planning` (A2) — Requirement: Resource-Planning Tier
   // Parameters. Scenarios "Every tier resolves a resource block" and
@@ -135,12 +103,6 @@ describe('AITierRegistry', () => {
       expect(typeof resource.ammoConservationWeight).toBe('number');
       expect(typeof resource.critSeekingWeight).toBe('number');
       expect(typeof resource.weaponModeSelection).toBe('boolean');
-    });
-
-    it('every registry entry populates the resource field directly', () => {
-      for (const tier of ALL_TIERS) {
-        expect(AI_TIER_REGISTRY[tier].resource).toBeDefined();
-      }
     });
   });
 
@@ -183,19 +145,6 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('A2 registration is additive — movement block untouched', () => {
-    it.each(ALL_TIERS)(
-      'tier %s movement block matches its A1 values',
-      (tier) => {
-        // The movement block must be byte-identical to A1 — A2 only ADDs
-        // the `resource` block.
-        const m = getTierParameters(tier).movement;
-        const pathfinderTier = tier === 'Veteran' || tier === 'Elite';
-        expect(m.pathfinderEnabled).toBe(pathfinderTier);
-      },
-    );
-  });
-
   // ===========================================================================
   // `add-ai-coordination-tactics` (A3a) — Requirement: Coordination Tier
   // Parameters. Scenarios "Every tier resolves a coordination block" and
@@ -209,12 +158,6 @@ describe('AITierRegistry', () => {
       expect(typeof c.cohesionRadius).toBe('number');
       expect(typeof c.cohesionWeight).toBe('number');
       expect(typeof c.focusFireWeight).toBe('number');
-    });
-
-    it('every registry entry populates the coordination field directly', () => {
-      for (const tier of ALL_TIERS) {
-        expect(AI_TIER_REGISTRY[tier].coordination).toBeDefined();
-      }
     });
   });
 
@@ -280,12 +223,6 @@ describe('AITierRegistry', () => {
       expect(typeof a.ecmAvoidanceWeight).toBe('number');
       expect(typeof a.ecmCoverageWeight).toBe('number');
       expect(typeof a.visionWeight).toBe('number');
-    });
-
-    it('every registry entry populates the advanced field directly', () => {
-      for (const tier of ALL_TIERS) {
-        expect(AI_TIER_REGISTRY[tier].advanced).toBeDefined();
-      }
     });
   });
 

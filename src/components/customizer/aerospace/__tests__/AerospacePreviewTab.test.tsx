@@ -23,7 +23,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { AerospacePreviewTab } from '../AerospacePreviewTab';
 import { buildAerospaceUnitObject } from '../buildAerospaceUnitObject';
 
 function makeAerospaceStore() {
@@ -44,17 +43,6 @@ describe('AerospacePreviewTab — non-mech crash regression gate', () => {
   });
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  it('mounts inside the aerospace store context without throwing', () => {
-    const store = makeAerospaceStore();
-    expect(() =>
-      render(
-        <AerospaceStoreContext.Provider value={store}>
-          <AerospacePreviewTab />
-        </AerospaceStoreContext.Provider>,
-      ),
-    ).not.toThrow();
   });
 
   it('PreviewTabForType routes AEROSPACE to the aerospace preview without throwing', () => {

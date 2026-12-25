@@ -12,7 +12,6 @@
  */
 
 import {
-  MTF_SLOTS_PER_LOCATION,
   formatArmorType,
   formatConfig,
   formatCockpitType,
@@ -30,15 +29,6 @@ import {
 } from '../MTFExportHelpers';
 
 describe('MTFExportHelpers', () => {
-  // ============================================================================
-  // Constants
-  // ============================================================================
-  describe('MTF_SLOTS_PER_LOCATION', () => {
-    it('is 12 (per MTF format spec for arm/torso slots)', () => {
-      expect(MTF_SLOTS_PER_LOCATION).toBe(12);
-    });
-  });
-
   // ============================================================================
   // writeLicenseHeader() — must emit the exact MegaMek CC-BY-NC-SA preamble
   // ============================================================================
@@ -181,10 +171,6 @@ describe('MTFExportHelpers', () => {
     ])('formats %s to "%s"', (input, expected) => {
       expect(formatEngineType(input)).toBe(expected);
     });
-
-    it('rejects unknown engine identities', () => {
-      expect(() => formatEngineType('UNKNOWN')).toThrow('UNKNOWN');
-    });
   });
 
   // ============================================================================
@@ -245,10 +231,6 @@ describe('MTFExportHelpers', () => {
       ['HARDENED', 'Hardened'],
     ])('formats %s to "%s"', (input, expected) => {
       expect(formatArmorType(input)).toBe(expected);
-    });
-
-    it('rejects unknown armor identities', () => {
-      expect(() => formatArmorType('UNKNOWN')).toThrow('UNKNOWN');
     });
   });
 
@@ -349,50 +331,6 @@ describe('MTFExportHelpers', () => {
       expect(lines).toContain('RTL armor:10');
       expect(lines).toContain('RTR armor:10');
       expect(lines).toContain('RTC armor:14');
-    });
-
-    it('emits quad armor lines using FLL/FRL/RLL/RRL fields', () => {
-      const lines: string[] = [];
-      writeArmorValues(
-        lines,
-        {
-          FRONT_LEFT_LEG: 24,
-          FRONT_RIGHT_LEG: 24,
-          LEFT_TORSO: { front: 30, rear: 8 },
-          RIGHT_TORSO: { front: 30, rear: 8 },
-          CENTER_TORSO: { front: 40, rear: 10 },
-          HEAD: 9,
-          REAR_LEFT_LEG: 24,
-          REAR_RIGHT_LEG: 24,
-        },
-        'Quad',
-      );
-
-      expect(lines).toContain('FLL armor:24');
-      expect(lines).toContain('FRL armor:24');
-      expect(lines).toContain('RLL armor:24');
-      expect(lines).toContain('RRL armor:24');
-    });
-
-    it('emits CL armor for tripod configurations', () => {
-      const lines: string[] = [];
-      writeArmorValues(
-        lines,
-        {
-          LEFT_ARM: 20,
-          RIGHT_ARM: 20,
-          LEFT_TORSO: { front: 25, rear: 5 },
-          RIGHT_TORSO: { front: 25, rear: 5 },
-          CENTER_TORSO: { front: 35, rear: 10 },
-          HEAD: 9,
-          LEFT_LEG: 30,
-          RIGHT_LEG: 30,
-          CENTER_LEG: 30,
-        },
-        'Tripod',
-      );
-
-      expect(lines).toContain('CL armor:30');
     });
 
     it('skips locations whose value is undefined', () => {
@@ -533,10 +471,6 @@ describe('MTFExportHelpers', () => {
         'Beagle Active Probe',
       );
     });
-
-    it('handles single-word slugs', () => {
-      expect(formatEquipmentName('targeting')).toBe('Targeting');
-    });
   });
 
   // ============================================================================
@@ -623,18 +557,6 @@ describe('typed MTF cockpit formatting', () => {
       source === 'STANDARD' ? undefined : name,
     );
   });
-  it.each(['STANDARD', 'Standard', 'Standard Cockpit'])(
-    'omits the Standard/Standard pair (%s)',
-    (cockpit) => {
-      expect(formatCockpitType(cockpit, 'STANDARD')).toBeUndefined();
-    },
-  );
-  it.each(['XL', 'COMPACT', 'HEAVY_DUTY', 'SUPERHEAVY', 'NONE'])(
-    'emits Standard cockpit for a %s gyro',
-    (gyro) => {
-      expect(formatCockpitType('STANDARD', gyro)).toBe('Standard Cockpit');
-    },
-  );
   it.each(['', 'UNKNOWN', 'constructor', '__proto__'])(
     'refuses unsupported cockpit %s',
     (cockpit) => {

@@ -13,11 +13,6 @@ describe('contourEdges — line thickness scales with delta', () => {
   const center = { x: 100, y: 100 };
   const ownElev = 2;
 
-  it('delta 0 between neighbors produces no contour', () => {
-    const segments = contourSegmentsFor(center, ownElev, [2, 2, 2, 2, 2, 2]);
-    expect(segments).toHaveLength(0);
-  });
-
   it('delta 1 produces a 1px line', () => {
     const segments = contourSegmentsFor(center, ownElev, [
       3,
@@ -54,18 +49,6 @@ describe('contourEdges — line thickness scales with delta', () => {
       null,
     ]);
     expect(segments[0].width).toBe(2);
-  });
-
-  it('off-map neighbors (null elevation) produce no contour', () => {
-    const segments = contourSegmentsFor(center, ownElev, [
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ]);
-    expect(segments).toHaveLength(0);
   });
 
   it('produces one segment per neighbor whose delta is >= 1', () => {

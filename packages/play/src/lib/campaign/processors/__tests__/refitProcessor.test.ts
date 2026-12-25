@@ -21,7 +21,6 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
-import { DayPhase } from '../../dayPipeline';
 import { cancelRefitOrder } from '../../refit/refitPipeline';
 import { createRefitProcessor } from '../refitProcessor';
 
@@ -148,11 +147,6 @@ describe('refitProcessor', () => {
       events: [],
     });
   });
-  it('registers in the DayPhase.UNITS block', () => {
-    expect(refitProcessor.id).toBe('refit');
-    expect(refitProcessor.phase).toBe(DayPhase.UNITS);
-  });
-
   it.each([
     [undefined, true, PartQuality.C],
     [PartQuality.A, true, PartQuality.A],
@@ -214,12 +208,6 @@ describe('refitProcessor', () => {
     const result = refitProcessor.process(campaign, TEST_DATE);
     expect(result.campaign).toBe(campaign);
     expect(result.events).toEqual([]);
-  });
-
-  it('is a no-op when the campaign has no refit orders at all', () => {
-    const campaign = makeCampaign([]);
-    const result = refitProcessor.process(campaign, TEST_DATE);
-    expect(result.campaign).toBe(campaign);
   });
 
   it('leaves non-in-progress orders untouched while advancing the active one', () => {

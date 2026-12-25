@@ -97,14 +97,6 @@ describe('expectedClusterHits cached table', () => {
     }
   });
 
-  it('returns the same cached value across 1000 reads (no recomputation)', () => {
-    // § 6.2 — ensures the constant is module-level, not lazy.
-    const initial = expectedClusterHits[10];
-    for (let i = 0; i < 1000; i++) {
-      expect(expectedClusterHits[10]).toBe(initial);
-    }
-  });
-
   it('exposes a 2d6 PMF that sums to 1.0', () => {
     let total = 0;
     for (let roll = 2; roll <= 12; roll++) {

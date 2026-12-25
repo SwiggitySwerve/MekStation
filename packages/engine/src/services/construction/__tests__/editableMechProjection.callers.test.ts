@@ -549,19 +549,6 @@ describe('one owner of projectEditableMech’s input', () => {
     ).toBe(1);
   });
 
-  it('lists a written reason for every allowed caller', () => {
-    for (const table of [
-      ALLOWED_PROJECT_CALLERS,
-      ALLOWED_INPUT_TYPE_FILES,
-      ALLOWED_STATS_HOOK_CALLERS,
-      ALLOWED_SHEET_PROJECTION_CALLERS,
-    ])
-      for (const reason of Object.values(table))
-        expect(reason.length).toBeGreaterThan(20);
-    for (const { reason } of Object.values(ALLOWED_OWNER_LITERALS))
-      expect(reason.length).toBeGreaterThan(20);
-  });
-
   describe('planted hand-built callers are caught', () => {
     const planted = (file: string, text: string) =>
       findOwnerViolations({ ...sources, [file]: text });

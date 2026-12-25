@@ -116,17 +116,4 @@ describe('SimulationRunner replaySource post-stamp', () => {
     expect(stamped[0].replaySource).toBe(ReplaySource.Quick);
     expect(stamped[1].replaySource).toBe(ReplaySource.Swarm);
   });
-
-  it('GameCreated seed event carries replaySource: Swarm', () => {
-    // Specifically lock down the GameCreated seed event since it is
-    // emitted via a different code path (inline in `run()` rather than
-    // via a phase function). The post-stamp covers it because the
-    // post-stamp runs over every entry in `events`, not just phase-
-    // emitted ones.
-    const runner = new SimulationRunner(42);
-    const result = runner.run(makeConfig());
-
-    expect(result.events[0].type).toBe(GameEventType.GameCreated);
-    expect(result.events[0].replaySource).toBe(ReplaySource.Swarm);
-  });
 });

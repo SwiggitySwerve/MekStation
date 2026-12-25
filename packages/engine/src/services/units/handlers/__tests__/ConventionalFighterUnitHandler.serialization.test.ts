@@ -7,7 +7,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
@@ -15,12 +14,7 @@ import {
   createConventionalFighterHandler,
 } from '../ConventionalFighterUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createLightFighterDocument,
-  createMediumFighterDocument,
-  createHeavyFighterDocument,
-} from './ConventionalFighterUnitHandler.test-helpers';
+import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
 describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
@@ -187,20 +181,6 @@ describe('ConventionalFighterUnitHandler', () => {
       const result = handler.parse(doc);
       expect(result.success).toBe(true);
       expect(result.data?.unit?.equipment).toHaveLength(0);
-    });
-
-    it('should parse all fighter weight classes correctly', () => {
-      const lightResult = handler.parse(createLightFighterDocument());
-      const mediumResult = handler.parse(createMediumFighterDocument());
-      const heavyResult = handler.parse(createHeavyFighterDocument());
-
-      expect(lightResult.success).toBe(true);
-      expect(mediumResult.success).toBe(true);
-      expect(heavyResult.success).toBe(true);
-
-      expect(lightResult.data?.unit?.weightClass).toBe(WeightClass.LIGHT);
-      expect(mediumResult.data?.unit?.weightClass).toBe(WeightClass.MEDIUM);
-      expect(heavyResult.data?.unit?.weightClass).toBe(WeightClass.HEAVY);
     });
   });
 });

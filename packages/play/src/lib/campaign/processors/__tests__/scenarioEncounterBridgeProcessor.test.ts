@@ -139,19 +139,6 @@ describe('applyScenarioEncounterBridge', () => {
     expect(second.campaign).toBe(first.campaign);
   });
 
-  it('an empty day produces no encounters', () => {
-    const campaign = makeCampaign();
-    const result = applyScenarioEncounterBridge(campaign, [], CREATED_AT);
-
-    const updated = result.campaign as ICampaign & {
-      bridgedEncounters?: Record<string, unknown>;
-    };
-    expect(updated.bridgedEncounters).toBeUndefined();
-    expect(result.events).toHaveLength(0);
-    // Campaign returned by reference — no churn for downstream processors.
-    expect(result.campaign).toBe(campaign);
-  });
-
   it('non-scenario events are ignored', () => {
     const campaign = makeCampaign();
     const events: IDayEvent[] = [

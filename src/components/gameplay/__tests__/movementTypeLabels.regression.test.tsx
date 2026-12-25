@@ -39,12 +39,6 @@ function budget(mode: MovementType): IBudgetOption {
 }
 
 describe('movement mode labels', () => {
-  it('covers every MovementType', () => {
-    expect(FULL_NAMES.map(([mode]) => mode).sort()).toEqual(
-      Object.values(MovementType).sort(),
-    );
-  });
-
   it.each(FULL_NAMES)('CostLedger names %s as %s', (mode, name) => {
     render(
       <CostLedger

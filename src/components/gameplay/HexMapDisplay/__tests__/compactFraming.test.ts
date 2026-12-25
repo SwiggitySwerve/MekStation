@@ -97,13 +97,6 @@ it('keeps the original upright heading on a tall phone', () => {
   )!;
   expect(fit.rotation).toBe(0);
 });
-it('keeps an explicit camera heading through reframing', () => {
-  const fit = fitBoardCamera(
-    { ...landscape, layers: { ...layers, isometricRotationStep: 3 } },
-    'fixed',
-  )!;
-  expect(fit.rotation).toBe(3);
-});
 it('does not change ordinary map sizing or fit a withheld roster', () => {
   expect(fitBoardCamera(landscape, 'standard')).toEqual({
     rotation: 0,

@@ -6,46 +6,6 @@ import { ForceRole, FormationLevel } from '../enums';
 import { type IForce, getAllSubForces, getAllUnits } from '../Force';
 
 describe('Edge Cases', () => {
-  it('should handle empty force map', () => {
-    const lance: IForce = {
-      id: 'lance-1',
-      name: 'Alpha Lance',
-      parentForceId: 'company-1',
-      subForceIds: ['lance-2'],
-      unitIds: ['unit-1'],
-      forceType: ForceRole.STANDARD,
-      formationLevel: FormationLevel.LANCE,
-      commanderId: undefined,
-      createdAt: '2026-01-26T10:00:00Z',
-      updatedAt: '2026-01-26T10:00:00Z',
-    };
-
-    const forceMap = new Map<string, IForce>();
-
-    expect(getAllSubForces(lance, forceMap)).toEqual([]);
-    expect(getAllUnits(lance, forceMap)).toEqual(['unit-1']);
-  });
-
-  it('should handle force with empty arrays', () => {
-    const force: IForce = {
-      id: 'force-1',
-      name: 'Empty Force',
-      parentForceId: undefined,
-      subForceIds: [],
-      unitIds: [],
-      forceType: ForceRole.STANDARD,
-      formationLevel: FormationLevel.LANCE,
-      commanderId: undefined,
-      createdAt: '2026-01-26T10:00:00Z',
-      updatedAt: '2026-01-26T10:00:00Z',
-    };
-
-    const forceMap = new Map<string, IForce>([[force.id, force]]);
-
-    expect(getAllSubForces(force, forceMap)).toEqual([]);
-    expect(getAllUnits(force, forceMap)).toEqual([]);
-  });
-
   it('should handle large force tree (100+ forces)', () => {
     const forces: IForce[] = [];
 

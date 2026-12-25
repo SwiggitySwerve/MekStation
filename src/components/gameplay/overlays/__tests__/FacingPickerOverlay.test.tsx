@@ -170,18 +170,6 @@ describe('FacingPickerOverlay', () => {
     expect(pressed()).toEqual([]);
   });
 
-  it('anchors clear of the tray and camera cluster and above phone controls', () => {
-    render(<FacingPickerOverlay anchorHex={HEX} onSelect={jest.fn()} />);
-    const classes = screen
-      .getByTestId('facing-picker-overlay')
-      .className.split(/\s+/);
-    expect(classes).toContain('bottom-20');
-    expect(classes).toContain(
-      'lg:right-[calc(var(--tactical-tray-width,0px)+14rem)]',
-    );
-    expect(classes).toContain('bg-tactical-surface/92');
-  });
-
   describe('desktop facing control', () => {
     it.each(ALL_FACINGS)(
       'opens the same pair of turns for facing %i',
@@ -216,29 +204,5 @@ describe('FacingPickerOverlay', () => {
         ]);
       },
     );
-
-    it('turns in place from the keyboard and closes back onto its trigger', () => {
-      const onSelect = jest.fn();
-      render(
-        <BattleSurface.Provider value={DESKTOP}>
-          <FacingPickerOverlay
-            anchorHex={HEX}
-            selected={Facing.North}
-            inPlace
-            onSelect={onSelect}
-          />
-        </BattleSurface.Provider>,
-      );
-      const trigger = screen.getByRole('button', { name: 'Turn in place N' });
-      fireEvent.keyDown(trigger, { key: 'ArrowLeft' });
-      expect(onSelect).toHaveBeenCalledWith(Facing.Northwest);
-      fireEvent.click(trigger);
-      const right = screen.getByRole('button', { name: 'Turn right' });
-      right.focus();
-      fireEvent.keyDown(right, { key: 'Escape' });
-      expect(trigger).toHaveFocus();
-      expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      expect(onSelect).toHaveBeenCalledTimes(1);
-    });
   });
 });

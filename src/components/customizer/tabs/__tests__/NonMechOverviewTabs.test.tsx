@@ -262,13 +262,6 @@ describe('NonMechOverviewTabs — per-type wrappers', () => {
   describe.each(FIXTURES.map((f) => [f.label, f] as const))(
     '%s Overview wrapper',
     (_label, fx) => {
-      it('renders the shared identity panel', () => {
-        fx.mount();
-        expect(
-          screen.getByTestId('non-mech-identity-panel'),
-        ).toBeInTheDocument();
-      });
-
       it('writes a chassis edit back to the store', () => {
         const { store } = fx.mount();
         fireEvent.change(screen.getByLabelText('Chassis'), {

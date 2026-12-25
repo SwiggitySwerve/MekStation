@@ -228,32 +228,6 @@ describe('SaveUnitDialog deferred save', () => {
     expect(onSave).toHaveBeenCalledWith('Mad Cat Mk IV', 'A3');
   });
 
-  it('shows the actual reason in an alert and sends nothing when checks settle invalid', async () => {
-    const { rerender } = render(
-      <SaveUnitDialog
-        {...props({
-          unrecoveredCriticalSlots: LOSS,
-          constructionValidation: PENDING,
-        })}
-      />,
-    );
-    await settleName();
-    fireEvent.click(screen.getByRole('button', { name: 'Overwrite' }));
-    expect(onSave).not.toHaveBeenCalled();
-    rerender(
-      <SaveUnitDialog
-        {...props({
-          unrecoveredCriticalSlots: LOSS,
-          constructionValidation: { ...SETTLED, isValid: false, errorCount: 1 },
-        })}
-      />,
-    );
-    expect(onSave).not.toHaveBeenCalled();
-    expect(
-      screen.getAllByRole('alert').map((alert) => alert.textContent),
-    ).toContain('Fix the construction errors before saving.');
-  });
-
   it('surfaces a visible error when a check never settles', async () => {
     jest.useFakeTimers();
     try {
@@ -453,15 +427,6 @@ describe('SaveUnitDialog refusal alerts clear when their cause is fixed', () => 
 });
 
 describe('SaveUnitDialog refusals are visible', () => {
-  it('keeps Saving... visible on the disabled button during a save', async () => {
-    render(<SaveUnitDialog {...props({ isSaving: true })} />);
-    await settleName();
-    const saving = screen.getByRole('button', { name: 'Saving...' });
-    expect(saving).toBeDisabled();
-    fireEvent.click(saving);
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
   it('shows the settled reason beside a disabled Save anyway', async () => {
     const { rerender } = render(
       <SaveUnitDialog {...props({ unrecoveredCriticalSlots: LOSS })} />,

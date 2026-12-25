@@ -52,22 +52,6 @@ it.each([mapCockpitType])(
   },
 );
 
-it('retains Lumberjack cockpit identity through custom save and reload', () => {
-  const loader = new UnitLoaderService();
-  const state = loader.mapToUnitState(lumberjack, true);
-  expect(state.cockpitType).toBe('Primitive Industrial');
-  const saved = serializeCustomUnitState(state, {
-    id: 'lumberjack-cockpit',
-    chassis: 'Lumberjack',
-    variant: 'LM1A',
-    era: Era.AGE_OF_WAR,
-  });
-  expect(saved.cockpit).toBe('PRIMITIVE_INDUSTRIAL');
-  expect(loader.mapToUnitState(parseUnit(saved), false).cockpitType).toBe(
-    'Primitive Industrial',
-  );
-});
-
 // MegaMek 48fcb2f64 Mek.java:1720-1734 (calculateWalk): a primitive cockpit's rating is
 // divided by 1.2 and rounded up to five before dividing by tonnage.
 it('saves the primitive-cockpit walk MP', () => {

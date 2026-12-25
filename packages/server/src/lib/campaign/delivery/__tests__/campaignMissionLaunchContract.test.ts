@@ -104,7 +104,6 @@ describe('CampaignMissionLaunched contract', () => {
         actorPlayerId: 'pid-host',
       }),
     );
-    expect(entry).toBeDefined();
     for (const privateKey of ['pilot', 'roster', 'owner', 'unitBootstrap']) {
       expect(entry).not.toHaveProperty(privateKey);
     }

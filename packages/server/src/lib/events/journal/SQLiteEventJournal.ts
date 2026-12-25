@@ -1,3 +1,5 @@
+import type Database from 'better-sqlite3';
+
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
@@ -19,6 +21,13 @@ export class SQLiteEventJournal<TPayload = unknown>
     input: Journal.IReadStreamQuery,
   ): Promise<readonly Journal.IStoredEvent<TPayload>[]> {
     return this.readStreamPage(input);
+  }
+
+  /** Runs a synchronous read of this journal's own connection. */
+  public withConnection<TResult>(
+    read: (db: Database.Database) => TResult,
+  ): TResult {
+    return read(this.db);
   }
 
   /** Same validation and digest checks inside a synchronous SQLite transaction. */

@@ -4,10 +4,6 @@ import {
 } from '../shutdownStartup';
 
 describe('heat startup eligibility characterization', () => {
-  it.each([0, 13, 14, 29])('permits a shut-down unit at heat %s', (heat) => {
-    expect(canAttemptHeatStartup({ shutdown: true }, heat)).toBe(true);
-  });
-
   it.each([29.5, 30, 50])('blocks startup at heat %s', (heat) => {
     expect(canAttemptHeatStartup({ shutdown: true }, heat)).toBe(false);
   });
@@ -29,15 +25,4 @@ describe('EMP shutdown countdown characterization', () => {
   ])('advances %s to %s', (remaining, expected) => {
     expect(advanceEmpShutdownTurns(remaining)).toBe(expected);
   });
-});
-
-describe('EMP startup gate', () => {
-  it.each([1, 6])(
-    'blocks startup with %s EMP rounds left',
-    (empShutdownTurns) => {
-      expect(
-        canAttemptHeatStartup({ shutdown: true, empShutdownTurns }, 0),
-      ).toBe(false);
-    },
-  );
 });

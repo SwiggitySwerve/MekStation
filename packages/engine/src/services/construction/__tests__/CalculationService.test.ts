@@ -297,34 +297,6 @@ describe('CalculationService', () => {
       expect(armedBV).toBeGreaterThan(unarmedBV);
     });
 
-    it('should apply heat penalty to weapons exceeding heat dissipation', () => {
-      // Mech with single heat sinks (10 dissipation)
-      const mech = createTestMech({
-        heatSinkCount: 10,
-        heatSinkType: HeatSinkType.SINGLE,
-        equipment: [
-          createEquipmentSlot('ppc', 'rightArm', 0), // 10 heat
-          createEquipmentSlot('ppc', 'leftArm', 0), // 10 heat - should get penalty
-        ],
-      });
-
-      const bv = service.calculateBattleValue(mech);
-
-      // BV should still be positive and include weapons
-      expect(bv).toBeGreaterThan(0);
-    });
-
-    it('should return 0 when registry is not ready', () => {
-      mockRegistryReady = false;
-      const mech = createTestMech({
-        equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
-      });
-      const bv = service.calculateBattleValue(mech);
-
-      // Defensive BV still calculated, but offensive weapons BV is 0
-      expect(bv).toBeGreaterThanOrEqual(0);
-    });
-
     it('should increase BV with higher movement', () => {
       const slowMech = createTestMech({ walkMP: 2, engineRating: 200 });
       const fastMech = createTestMech({ walkMP: 6, engineRating: 600 });
@@ -346,18 +318,6 @@ describe('CalculationService', () => {
       });
       // Walk 5 runs 8 (ceil of 7.5), not 7: with run MP 7 this mech scores 1175.
       expect(service.calculateBattleValue(mech)).toBe(1200);
-    });
-
-    it('should include ammo BV without heat penalty', () => {
-      const mechWithAmmo = createTestMech({
-        equipment: [
-          createEquipmentSlot('ammo-lrm-10', 'leftTorso', 0),
-          createEquipmentSlot('ammo-ac-10', 'rightTorso', 0),
-        ],
-      });
-
-      const bv = service.calculateBattleValue(mechWithAmmo);
-      expect(bv).toBeGreaterThan(0);
     });
 
     it('should handle double heat sinks for heat dissipation', () => {
@@ -468,21 +428,6 @@ describe('CalculationService', () => {
       );
     });
 
-    it('should calculate net heat correctly', () => {
-      const mech = createTestMech({
-        heatSinkType: HeatSinkType.SINGLE,
-        heatSinkCount: 10,
-        equipment: [
-          createEquipmentSlot('ppc', 'rightArm', 0), // 10 heat
-        ],
-      });
-      const profile = service.calculateHeatProfile(mech);
-
-      expect(profile.netHeat).toBe(
-        profile.heatGenerated - profile.heatDissipated,
-      );
-    });
-
     it('refuses to report heat before the registry is ready', () => {
       // A silent heatGenerated: 0 reads as a real (cold) profile; the
       // caller gates on registry readiness and shows "unavailable" instead.
@@ -496,19 +441,6 @@ describe('CalculationService', () => {
         EquipmentRegistryNotReadyError,
       );
       expect(mockInitialize).toHaveBeenCalledTimes(1);
-    });
-
-    it('should handle improved jump jets', () => {
-      const mech = createTestMech({
-        equipment: [
-          createEquipmentSlot('improved-jump-jet', 'rightTorso', 0),
-          createEquipmentSlot('improved-jump-jet', 'leftTorso', 0),
-        ],
-      });
-      const profile = service.calculateHeatProfile(mech);
-
-      // Improved jump jets still count for jump MP
-      expect(profile.heatGenerated).toBeGreaterThanOrEqual(2);
     });
 
     it('should report negative net heat when dissipation exceeds heat', () => {

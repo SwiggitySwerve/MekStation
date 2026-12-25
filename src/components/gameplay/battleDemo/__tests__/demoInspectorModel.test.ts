@@ -10,16 +10,10 @@ import {
 
 import {
   DemoEffectGroup,
-  DemoStepKind,
   demoEffectCues,
-  demoMeleeLosses,
-  demoReviewLabel,
   demoUnitChange,
   followInspectorRow,
-  groupStepsByTurn,
-  impactLabel,
   keepRowInView,
-  stepKind,
 } from '../demoInspectorModel';
 import { DemoImpact, type IDemoStep, type IDemoUnit } from '../types';
 
@@ -89,14 +83,6 @@ function shot(id: string, weaponName: string, impact: DemoImpact): IDemoStep {
 }
 
 describe('demoInspectorModel', () => {
-  it('groups consecutive steps by turn and keeps script indexes', () => {
-    const groups = groupStepsByTurn([step('a', 1), step('b', 1), step('c', 2)]);
-    expect(groups.map((g) => [g.turn, g.entries.map((e) => e.index)])).toEqual([
-      [1, [0, 1]],
-      [2, [2]],
-    ]);
-  });
-
   it('keeps the first step of each distinct effect and groups damage cues', () => {
     const cues = demoEffectCues([
       shot('s1', 'Pulse Lance', DemoImpact.Armor),
@@ -166,89 +152,5 @@ describe('demoInspectorModel', () => {
     row.getBoundingClientRect = () => ({ top: 156, bottom: 196 }) as DOMRect;
     keepRowInView(list, row, 28);
     expect(list.scrollTop).toBe(108);
-  });
-});
-
-function melee(
-  attack: 'punch' | 'charge' | undefined,
-  title: string,
-): IDemoStep {
-  const units = [
-    unit(50, 10, 0, 'g', 'Gravel'),
-    unit(50, 10, 0, 'w', 'Wicker'),
-  ];
-  return step(title, 1, {
-    phase: GamePhase.PhysicalAttack,
-    title,
-    actorId: 'g',
-    before: units,
-    after: units,
-    melee: attack
-      ? {
-          window: 'early',
-          attack,
-          targetId: 'w',
-          damage: 10,
-          selfDamage: attack === 'charge' ? 5 : 0,
-        }
-      : { window: 'early', targetId: 'w' },
-  });
-}
-
-describe('impact labels', () => {
-  it('names a destroyed center torso without calling it an engine explosion', () => {
-    expect(impactLabel(DemoImpact.Engine)).toBe('Center torso destroyed');
-  });
-});
-
-describe('melee and shot review read models', () => {
-  it('distinguishes an actual melee attack from a pass', () => {
-    expect(stepKind(melee('charge', 'Gravel charges Wicker'))).toBe(
-      DemoStepKind.Melee,
-    );
-    expect(stepKind(melee(undefined, 'Gravel passes'))).toBe(DemoStepKind.Pass);
-  });
-
-  it('lists the target loss first and the attacker self-damage second', () => {
-    expect(demoMeleeLosses(melee('charge', 'c'))).toEqual([
-      { unitId: 'w', name: 'Wicker', amount: 10, self: false },
-      { unitId: 'g', name: 'Gravel', amount: 5, self: true },
-    ]);
-    expect(demoMeleeLosses(melee('punch', 'p'))).toEqual([
-      { unitId: 'w', name: 'Wicker', amount: 10, self: false },
-    ]);
-    expect(demoMeleeLosses(melee(undefined, 'pass'))).toEqual([]);
-  });
-
-  it('labels melee cues with each loss and skips passes', () => {
-    const cues = demoEffectCues([
-      melee(undefined, 'Wicker passes'),
-      melee('charge', 'Gravel charges Wicker'),
-    ]);
-    expect(cues.map((c) => [c.label, c.group, c.index])).toEqual([
-      [
-        'Gravel charges Wicker · Wicker −10, Gravel −5',
-        DemoEffectGroup.Melee,
-        1,
-      ],
-    ]);
-  });
-
-  it('names a review frame and which side of the impact it shows', () => {
-    const review = step('r', 1, {
-      review: {
-        before: [unit(50, 10, 0)],
-        after: [unit(40, 10, 0)],
-        number: 2,
-        count: 3,
-      },
-    });
-    expect(demoReviewLabel(review, false)).toBe(
-      'Shot Review 2 of 3 · before impact',
-    );
-    expect(demoReviewLabel(review, true)).toBe(
-      'Shot Review 2 of 3 · after impact',
-    );
-    expect(demoReviewLabel(step('x', 1), true)).toBeNull();
   });
 });

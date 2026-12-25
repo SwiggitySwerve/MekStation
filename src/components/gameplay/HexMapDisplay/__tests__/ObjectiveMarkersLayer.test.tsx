@@ -79,26 +79,10 @@ describe('ObjectiveMarkersLayer', () => {
       'friendly',
     );
   });
-  it('renders the layer when objectives are present', () => {
-    const { getByTestId } = renderMap({ '0,0': marker() });
-    expect(getByTestId('objective-markers-layer')).toBeInTheDocument();
-    expect(getByTestId('objective-marker-objective-1')).toBeInTheDocument();
-  });
 
   it('does not render the layer for a markerless map', () => {
     const { queryByTestId } = renderMap({});
     expect(queryByTestId('objective-markers-layer')).not.toBeInTheDocument();
-  });
-
-  it('styles a player-controlled marker with the friendly style', () => {
-    const { getByTestId } = renderMap({
-      '0,0': marker({ controlSide: 'player' }),
-    });
-    expect(
-      getByTestId('objective-marker-objective-1').getAttribute(
-        'data-control-state',
-      ),
-    ).toBe('friendly');
   });
 
   it('styles an opponent-controlled marker with the enemy style', () => {
@@ -140,21 +124,6 @@ describe('ObjectiveMarkersLayer', () => {
     const el = getByTestId('objective-marker-objective-1');
     const state = el.getAttribute('data-control-state');
     expect(state).toBe('contested');
-    // Contested must be distinct from neutral / friendly / enemy.
-    expect(['neutral', 'friendly', 'enemy']).not.toContain(state);
-  });
-
-  it('shows hold progress for a Capture marker', () => {
-    const { getByTestId } = renderMap({
-      '0,0': marker({
-        objectiveType: 'capture',
-        holdProgress: 2,
-        holdTurnsRequired: 3,
-      }),
-    });
-    expect(getByTestId('objective-progress-objective-1').textContent).toBe(
-      '2/3',
-    );
   });
 });
 

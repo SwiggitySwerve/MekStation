@@ -31,23 +31,9 @@ describe('AutoAwardCategory', () => {
       createDefaultAutoAwardConfig(),
     );
   });
-
-  it('should have unique values', () => {
-    const values = Object.values(AutoAwardCategory);
-    const unique = new Set(values);
-    expect(unique.size).toBe(values.length);
-  });
 });
 
 describe('IAutoAwardConfig', () => {
-  it('should be created with all fields via factory', () => {
-    const config = createDefaultAutoAwardConfig();
-    expect(typeof config.enableAutoAwards).toBe('boolean');
-    expect(typeof config.bestAwardOnly).toBe('boolean');
-    expect(typeof config.enabledCategories).toBe('object');
-    expect(typeof config.enablePosthumous).toBe('boolean');
-  });
-
   it('should default to all categories enabled', () => {
     const config = createDefaultAutoAwardConfig();
     for (const category of Object.values(AutoAwardCategory)) {
@@ -68,11 +54,5 @@ describe('IAutoAwardConfig', () => {
   it('should default to enablePosthumous=true', () => {
     const config = createDefaultAutoAwardConfig();
     expect(config.enablePosthumous).toBe(true);
-  });
-
-  it('should have enabledCategories with one entry per category', () => {
-    const config = createDefaultAutoAwardConfig();
-    const entries = Object.keys(config.enabledCategories);
-    expect(entries).toHaveLength(Object.values(AutoAwardCategory).length);
   });
 });

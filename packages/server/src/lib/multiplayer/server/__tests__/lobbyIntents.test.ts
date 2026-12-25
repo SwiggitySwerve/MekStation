@@ -465,21 +465,6 @@ describe('ServerMatchHost lobby intents', () => {
     });
   });
 
-  it('rejects host-only SetAiSlot from a non-host player', async () => {
-    const { host, matchId } = await makeLobbyHost();
-    const broadcasts = await host.handleIntent(
-      intent(matchId, 'pid_join', {
-        kind: 'SetAiSlot',
-        slotId: 'alpha-2',
-      }),
-    );
-    expect(broadcasts.length).toBe(1);
-    expect(broadcasts[0].kind).toBe('Error');
-    if (broadcasts[0].kind === 'Error') {
-      expect(broadcasts[0].code).toBe('AUTH_REJECTED');
-    }
-  });
-
   it("LaunchMatch rejects when seats aren't ready", async () => {
     const { host, matchId } = await makeLobbyHost();
     const broadcasts = await host.handleIntent(

@@ -10,10 +10,6 @@ import {
   findBestSpotter,
   type ISpotterCandidate,
 } from '../indirectFire';
-import {
-  resolveSemiGuidedLRM,
-  ISemiGuidedContext,
-} from '../indirectFireSemiGuided';
 
 // =============================================================================
 // Helpers

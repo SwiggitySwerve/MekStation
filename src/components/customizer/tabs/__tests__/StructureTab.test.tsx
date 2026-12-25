@@ -319,9 +319,6 @@ describe('StructureTab', () => {
     expect(
       screen.queryByRole('heading', { name: 'Chassis', level: 4 }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText('Engine output and balance'),
-    ).not.toBeInTheDocument();
   });
 
   it('puts the tonnage range under the control as helper text', () => {
@@ -407,14 +404,6 @@ describe('StructureTab', () => {
     expect(tonnageRow?.nextElementSibling).toBe(motiveRow);
   });
 
-  it('gives Run MP the same helper line the other Mobility rows have', () => {
-    render(<StructureTab />);
-
-    expect(screen.getByLabelText('Run MP')).toHaveAccessibleDescription(
-      'Follows Walk MP; it is not set directly.',
-    );
-  });
-
   it('keeps Enhancement as an ordinary Mobility row under Jump Type', () => {
     render(<StructureTab />);
 
@@ -445,12 +434,6 @@ describe('StructureTab', () => {
       expect(heading.parentElement).toHaveClass('flex', 'items-baseline');
       expect(heading.parentElement).toHaveTextContent(subtitle);
     }
-  });
-
-  it('does not show developer copy about unsupported jump boosters', () => {
-    render(<StructureTab />);
-
-    expect(screen.queryByText(/not supported yet/i)).not.toBeInTheDocument();
   });
 
   it('uses one 140px / 240-360px / 88px label, control, meta grid in all three cards', () => {

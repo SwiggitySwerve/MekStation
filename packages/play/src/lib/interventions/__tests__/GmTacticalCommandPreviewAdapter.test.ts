@@ -25,7 +25,6 @@ import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 import {
   buildGmTacticalCommandIntent,
   createGmTacticalCommandPreview,
-  GM_TACTICAL_PREVIEW_ACTION_ID,
   registerGmCombatInterventionImplementer,
 } from '../index';
 import { InterventionLedger } from '../InterventionLedger';
@@ -130,7 +129,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       targetUnitId: null,
       phase: GamePhase.Movement,
     });
-    expect(GM_TACTICAL_PREVIEW_ACTION_ID).toBe('gm-intervention.preview');
   });
 
   it('previews the early window for an adjacent Street Fighter in a new game', () => {

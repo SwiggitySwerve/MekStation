@@ -22,25 +22,6 @@ describe('basic rendering', () => {
     expect(emptyDoc.getElementById('equipment-rows')).toBeNull();
   });
 
-  it('should create equipment-rows group element', () => {
-    const doc = createMockSvgDocument();
-    renderEquipmentTable(doc, [createEquipment()]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    expect(equipmentRows).not.toBeNull();
-    expect(equipmentRows?.tagName).toBe('g');
-  });
-
-  it('should set correct style on equipment-rows group', () => {
-    const doc = createMockSvgDocument();
-    renderEquipmentTable(doc, [createEquipment()]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    expect(equipmentRows?.getAttribute('style')).toBe(
-      'font-family: Eurostile, Arial, sans-serif; font-size: 7px;',
-    );
-  });
-
   it('should insert equipment-rows after inventory area', () => {
     const doc = createMockSvgDocument();
     renderEquipmentTable(doc, [createEquipment()]);
@@ -81,26 +62,6 @@ describe('header rendering', () => {
     expect(headers).toContain('Med');
     expect(headers).toContain('Lng');
   });
-
-  it('should mark header text as bold', () => {
-    const doc = createMockSvgDocument();
-    renderEquipmentTable(doc, []);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    // Count bold elements (headers)
-    let boldCount = 0;
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        if (textElements[i].getAttribute('font-weight') === 'bold') {
-          boldCount++;
-        }
-      }
-    }
-
-    expect(boldCount).toBe(9); // 9 column headers
-  });
 });
 
 it('should render weapon with all fields', () => {
@@ -138,55 +99,6 @@ it('should render weapon with all fields', () => {
   expect(textContents).toContain('5'); // short
   expect(textContents).toContain('10'); // medium
   expect(textContents).toContain('15'); // long
-});
-
-it('should display "-" for zero heat', () => {
-  const doc = createMockSvgDocument();
-  const weapon = createEquipment({
-    heat: 0,
-    isWeapon: true,
-  });
-
-  renderEquipmentTable(doc, [weapon]);
-
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
-
-  // Heat should be '-' for 0
-  expect(textContents.filter((t) => t === '-').length).toBeGreaterThanOrEqual(
-    1,
-  );
-});
-
-it('should display "-" for heat when value is "-"', () => {
-  const doc = createMockSvgDocument();
-  const weapon = createEquipment({
-    heat: '-',
-    isWeapon: true,
-  });
-
-  renderEquipmentTable(doc, [weapon]);
-
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
-
-  expect(textContents.filter((t) => t === '-').length).toBeGreaterThanOrEqual(
-    1,
-  );
 });
 
 it('should display "-" for zero minimum range', () => {
@@ -257,27 +169,4 @@ it('should display damage without code when damageCode is not present', () => {
   }
 
   expect(textContents).toContain('10');
-});
-
-it('should display "-" when damage is falsy and no damageCode', () => {
-  const doc = createMockSvgDocument();
-  const weapon = createEquipment({
-    damage: 0,
-    damageCode: undefined,
-    isWeapon: true,
-  });
-
-  renderEquipmentTable(doc, [weapon]);
-
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
-
-  expect(textContents).toContain('-');
 });

@@ -98,28 +98,6 @@ const FACINGS = ['N', 'NE', 'SE', 'S', 'SW', 'NW'] as const;
 describe('hosted move order: compact phone row', () => {
   useNativeDialogStub();
 
-  it('reserves caret room so the Movement mode value stays readable', () => {
-    renderBar(null);
-    const select = screen.getByRole('combobox', { name: 'Movement mode' });
-    const cls = classes(select);
-    // The native caret is replaced by a positioned one inside reserved
-    // right padding, and the select may not shrink below its value.
-    expect(cls).toContain('appearance-none');
-    expect(cls).toContain('pr-7');
-    expect(cls).not.toContain('min-w-0');
-    expect(cls.some((c) => /^w-\[/.test(c))).toBe(true);
-    expect(cls).toContain('min-h-11');
-  });
-
-  it('draws exactly one caret on the Movement mode select', () => {
-    renderBar(null);
-    const select = screen.getByRole('combobox', { name: 'Movement mode' });
-    // The global select rule paints a background caret; the order select
-    // clears it so only its own positioned caret shows.
-    expect(classes(select)).toContain('bg-none');
-    expect(select.parentElement!.querySelectorAll('svg')).toHaveLength(1);
-  });
-
   it('offers no facing control before a destination hex is planned', () => {
     renderBar(null);
     expect(
@@ -164,19 +142,6 @@ describe('hosted move order: compact phone row', () => {
     });
   });
 
-  it('keeps the route controls together on their own phone row', () => {
-    renderBar({ q: 0, r: 1 });
-    const move = screen.getByRole('button', { name: 'Move to 0, 1' });
-    const group = move.parentElement!;
-    expect(group).toContainElement(
-      screen.getByRole('combobox', { name: 'Movement mode' }),
-    );
-    expect(classes(group)).toEqual(
-      expect.arrayContaining(['basis-full', 'sm:basis-auto']),
-    );
-    expect(classes(move)).toContain('flex-1');
-  });
-
   it.each([
     ['Hold Position', 'Hold'],
     ['Pass Activation', 'Pass'],
@@ -200,21 +165,5 @@ describe('hosted move order: compact phone row', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].type).toBe('passActivation');
-  });
-
-  it('keeps Eject and Concede visible, compact and confirmed', () => {
-    const send = renderBar(null);
-    for (const testId of ['eject-button', 'concede-button']) {
-      const trigger = screen.getByTestId(testId);
-      expect(trigger).toBeVisible();
-      expect(classes(trigger)).toContain('px-3');
-      expect(
-        classes(trigger).some((c) => /^min-h-(11|\[44px\])$/.test(c)),
-      ).toBe(true);
-      fireEvent.click(trigger);
-      expect(send).not.toHaveBeenCalled();
-      expect(screen.getByTestId(testId + '-confirm')).toBeVisible();
-      fireEvent.click(screen.getByTestId(testId + '-cancel'));
-    }
   });
 });

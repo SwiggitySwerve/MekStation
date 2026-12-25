@@ -78,12 +78,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendAndPersistInteractiveSessionEvent (InteractiveSession.sessionEvents.ts)',
   },
-  'packages/engine/src/engine/__tests__/InteractiveSession.torsoTwist.test.ts':
-    {
-      category: 'fixture-fold-diverges',
-      reason:
-        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: torsoTwist (gameSessionTorsoTwist.ts)',
-    },
   'packages/engine/src/engine/__tests__/interactiveTerrainPsr.wiring.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
@@ -383,5 +377,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 0,
   'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 48,
+  'fixture-fold-diverges': 47,
 };

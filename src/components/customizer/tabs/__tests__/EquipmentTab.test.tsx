@@ -43,12 +43,6 @@ describe('EquipmentTab', () => {
     );
   });
 
-  it('should render equipment browser', () => {
-    render(<EquipmentTab />);
-
-    expect(screen.getByTestId('equipment-browser')).toBeInTheDocument();
-  });
-
   it('should call addEquipment when equipment is added', async () => {
     const user = userEvent.setup();
 

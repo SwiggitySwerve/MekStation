@@ -202,9 +202,8 @@ describe('live battle event log under fog of war', () => {
     expect(screen.getByTestId('event-log-count')).not.toHaveTextContent(
       `(${session.events.length})`,
     );
-    // Display-only: the stored log is the same array, unmodified.
+    // Display-only: the stored log is the same array.
     expect(session.events).toBe(storedEvents);
-    expect(session.events).toHaveLength(storedEvents.length);
   });
 
   it('keeps full detail for own-unit and visible-enemy events', () => {

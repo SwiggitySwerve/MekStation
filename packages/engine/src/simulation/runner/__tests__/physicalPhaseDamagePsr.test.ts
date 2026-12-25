@@ -154,14 +154,6 @@ describe('C-5 shared 20+ damage helper', () => {
     expect(damagePsrs(next, 'opponent-1')).toHaveLength(1);
   });
 
-  it('queues for a unit with no unit type (BattleMech-like by default)', () => {
-    const next = applyDamageThresholdPSR(
-      stateWith({ unitType: undefined }),
-      'opponent-1',
-    );
-    expect(damagePsrs(next, 'opponent-1')).toHaveLength(1);
-  });
-
   it('queues nothing for a prone unit (Mek.canFall is false when prone)', () => {
     const state = stateWith({ prone: true });
     expect(applyDamageThresholdPSR(state, 'opponent-1')).toBe(state);

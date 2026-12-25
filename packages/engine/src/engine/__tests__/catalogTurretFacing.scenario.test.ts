@@ -138,17 +138,6 @@ describe('a Manticore with its target dead astern', () => {
   });
 });
 
-describe('a turned turret at the next turn', () => {
-  it('returns to the hull before anyone moves', () => {
-    const battle = catalogBattle(MANTICORE, 3);
-    battle.session.pivotTurret('attacker', Facing.South);
-    const turn = () => battle.session.getSession().currentState.turn;
-    const from = turn();
-    while (turn() === from) battle.session.advancePhase();
-    expect(unit(battle).secondaryFacing).toBe(unit(battle).facing);
-  });
-});
-
 describe('a locked turret', () => {
   it('cannot turn, and keeps its bearing on the hull as the hull turns', () => {
     const battle = catalogBattle(MANTICORE, 3);

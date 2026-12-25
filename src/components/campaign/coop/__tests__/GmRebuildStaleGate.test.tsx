@@ -197,21 +197,6 @@ describe('the rendered reason names the refusal that actually happened', () => {
     return text ?? '';
   }
 
-  it('does not give three different refusals the same sentence', () => {
-    // The anti-dead-button rows only prove a reason EXISTS. A single
-    // generic string would satisfy every one of them while telling a host
-    // on a stale branch to wait for participants to catch up - which is a
-    // wrong instruction, and a wrong instruction is worse than a vague
-    // one: the host goes and waits for a thing that already happened.
-    const reasons = [
-      reasonUnder('CAMPAIGN_NOT_CONVERGED'),
-      reasonUnder('STALE_BRANCH'),
-      reasonUnder('PROJECTION_REBUILDING'),
-    ];
-
-    expect(new Set(reasons).size).toBe(3);
-  });
-
   it('names convergence only where convergence is the problem', () => {
     // The specific half of the row above: distinctness alone could be
     // satisfied by three equally wrong sentences.

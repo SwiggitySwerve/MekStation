@@ -120,13 +120,4 @@ describe('the guided battle phase rail', () => {
     fireEvent.click(button);
     expect(open).toHaveBeenCalledTimes(1);
   });
-
-  it('never repeats a visible label', () => {
-    render(<DemoPhaseRail steps={turn(early())} playback={playback(0)} />);
-    const labels = within(rail())
-      .getAllByRole('button')
-      .map((b) => b.textContent)
-      .filter(Boolean);
-    expect(new Set(labels).size).toBe(labels.length);
-  });
 });

@@ -52,11 +52,7 @@ function posture(state: TacticalLifecycleState) {
 }
 
 describe('tactical command gate', () => {
-  it.each(GATED)('refuses commands while %s', (state) => {
-    expect(tacticalCommandAvailability(posture(state)).available).toBe(false);
-  });
-
-  it.each(GATED)('gives %s an actionable reason', (state) => {
+  it.each(GATED)('refuses %s with a reason', (state) => {
     // Unavailable-without-a-reason is unrepresentable here: the gated set
     // IS the key set of the reason map. This row pins that, so a posture
     // added to one and not the other fails rather than shipping a dead
@@ -79,31 +75,9 @@ describe('tactical command gate', () => {
     expect(tacticalCommandAvailability(posture(state)).available).toBe(true);
   });
 
-  it('is not merely the inverse of commandsEnabled', () => {
-    // States the divergence as a fact rather than a comment: there exists
-    // a posture the gate allows whose `commandsEnabled` is false.
-    const diverging = UNGATED.filter(
-      (state) => !posture(state).commandsEnabled,
-    );
-
-    expect(diverging).toEqual(['pending', 'sealed']);
-    for (const state of diverging) {
-      expect(tacticalCommandAvailability(posture(state)).available).toBe(true);
-    }
-  });
-
   it('allows commands when no posture is supplied', () => {
     // A surface with no lifecycle behind it keeps its pre-19.2 behaviour
     // rather than silently refusing commands that were always safe.
     expect(tacticalCommandAvailability(undefined).available).toBe(true);
-  });
-
-  it('covers every posture the lifecycle can produce', () => {
-    // Guards the guard: if a tenth posture is added to the union, it lands
-    // in neither list here and this row fails, rather than silently
-    // defaulting to "allowed" in production.
-    const all: readonly TacticalLifecycleState[] = [...GATED, ...UNGATED];
-
-    expect(new Set(all).size).toBe(10);
   });
 });

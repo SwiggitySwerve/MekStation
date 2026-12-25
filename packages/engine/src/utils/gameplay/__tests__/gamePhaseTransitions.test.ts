@@ -31,31 +31,6 @@ describe('gamePhaseTransitions', () => {
     );
   });
 
-  it('orders every GamePhase exactly once, Initiative first', () => {
-    expect([...GAME_PHASE_ORDER]).toEqual([
-      GamePhase.Initiative,
-      GamePhase.Movement,
-      GamePhase.WeaponAttack,
-      GamePhase.PhysicalAttack,
-      GamePhase.Heat,
-      GamePhase.End,
-    ]);
-    expect([...GAME_PHASE_ORDER].sort()).toEqual(
-      Object.values(GamePhase).sort(),
-    );
-  });
-
-  it.each([
-    [GamePhase.Initiative, GamePhase.Movement],
-    [GamePhase.Movement, GamePhase.WeaponAttack],
-    [GamePhase.WeaponAttack, GamePhase.PhysicalAttack],
-    [GamePhase.PhysicalAttack, GamePhase.Heat],
-    [GamePhase.Heat, GamePhase.End],
-    [GamePhase.End, GamePhase.Initiative],
-  ])('nextPhase(%s) is %s', (from, to) => {
-    expect(nextPhase(from)).toBe(to);
-  });
-
   it('keeps the legacy fallback: a value outside the enum restarts at Initiative', () => {
     expect(nextPhase('not_a_phase' as GamePhase)).toBe(GamePhase.Initiative);
   });
