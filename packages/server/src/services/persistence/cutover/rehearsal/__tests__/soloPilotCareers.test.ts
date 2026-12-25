@@ -11,8 +11,7 @@
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
@@ -43,7 +42,7 @@ import {
   SqliteHistoryKind,
 } from '../../histories';
 import { rehearseCutover } from '../rehearseCutover';
-import { makeCopies } from './rehearsalFixture';
+import { makeCopies, memoryDir } from './rehearsalFixture';
 
 type Flow = 'workspace' | 'headless';
 
@@ -118,7 +117,7 @@ async function stage(flow: Flow, mode: SoloMode): Promise<ISample> {
 }
 
 beforeAll(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'solo-pilot-careers-'));
+  dir = memoryDir('solo-pilot-careers-');
   for (const flow of ['workspace', 'headless'] as const)
     for (const mode of ['snapshot', 'journal'] as const)
       samples.set(key(flow, mode), await stage(flow, mode));
@@ -175,10 +174,9 @@ function mutated(
 }
 
 async function rehearse(sample: ISample, file: string) {
-  const fixture = await makeCopies();
+  const fixture = await makeCopies(file);
   try {
     const { input } = fixture;
-    copyFileSync(file, input.campaign);
     const sources = [input.campaign, input.matches];
     const before = sources.map(sha);
     const { report } = await rehearseCutover(
