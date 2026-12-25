@@ -53,6 +53,8 @@ export interface IRefitPart {
     readonly quantity: number;
     /** Only a lot that came off a unit of this weight fits. */
     readonly unitTonnage?: number;
+    /** Rounds in a ton of ammunition, which is bought by the ton. */
+    readonly soldBy?: number;
   };
 }
 
@@ -100,6 +102,7 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
               partId: looseRoundsId(partId),
               name: `${name} Rounds`,
               quantity: Math.round(shots * weight),
+              soldBy: shots,
             },
           }),
         };

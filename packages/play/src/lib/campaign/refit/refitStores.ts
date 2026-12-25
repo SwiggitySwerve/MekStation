@@ -11,6 +11,7 @@ import type {
   IPartsInventory,
   IPartsInventoryItem,
 } from '@/types/campaign/PartsInventory';
+import type { IRefitSpare } from '@/types/campaign/Refit';
 
 import type { IRefitPart } from './refitParts';
 
@@ -33,6 +34,8 @@ export interface IRefitSupply {
   }[];
   /** What orders on their way to stores supply, each part once. */
   readonly onTheWay: IRefitSupply['fromStores'];
+  /** Rounds of the bought tons that no bin of the design holds. */
+  readonly leftOver: readonly IRefitSpare[];
 }
 
 /** The lots that fit a unit of this weight; all lots when none is asked for. */
@@ -56,9 +59,58 @@ export function refitSupply(
   const stored = supplyFrom(parts, inventory);
   const underway = supplyFrom(stored.rest, incoming);
   return {
-    toBuy: underway.rest,
+    ...inWholeTons(underway.rest),
     fromStores: stored.taken,
     onTheWay: underway.taken,
+  };
+}
+
+/**
+ * Missing rounds of one kind are bought together, in whole tons
+ * (Refit.java:1229-1237); what the bins do not hold goes into stores with the
+ * finished refit (java:2358-2363).
+ */
+function inWholeTons(
+  parts: readonly IRefitPart[],
+): Pick<IRefitSupply, 'toBuy' | 'leftOver'> {
+  const toBuy = new Map<string | IRefitPart, IRefitPart>();
+  for (const part of parts) {
+    const { stock, value } = part;
+    const key = stock?.soldBy ? partIdFor(stock.partId) : part;
+    const same = toBuy.get(key);
+    toBuy.set(
+      key,
+      stock && same?.stock
+        ? {
+            ...same,
+            value: same.value + value,
+            stock: {
+              ...stock,
+              quantity: same.stock.quantity + stock.quantity,
+            },
+          }
+        : part,
+    );
+  }
+  const leftOver: IRefitSpare[] = [];
+  return {
+    toBuy: Array.from(toBuy.values(), (part) => {
+      const { stock, value } = part;
+      if (!stock?.soldBy) return part;
+      const quantity = Math.ceil(stock.quantity / stock.soldBy) * stock.soldBy;
+      if (quantity > stock.quantity)
+        leftOver.push({
+          partId: partIdFor(stock.partId),
+          partName: stock.name,
+          quantity: quantity - stock.quantity,
+        });
+      return {
+        ...part,
+        value: (value * quantity) / stock.quantity,
+        stock: { ...stock, quantity },
+      };
+    }),
+    leftOver,
   };
 }
 

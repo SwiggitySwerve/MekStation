@@ -623,6 +623,31 @@ describe('with PPCs on their way to stores', () => {
   });
 });
 
+it('buys a ton of ammunition for a short bin, and stores what is left', async () => {
+  const rounds = 'ammo-stores-0-ammo-lrm-20';
+  await orderRefit(saveRefitDesign(), {
+    ...WORK,
+    parts: [
+      {
+        partId: 'ammo-lrm-20',
+        value: 5_000,
+        stock: {
+          partId: rounds,
+          name: 'LRM 20 Ammo Rounds',
+          quantity: 1,
+          soldBy: 6,
+        },
+      },
+    ],
+  });
+  expect(live().refitOrders![0].price).toBe(30_000);
+  expect(live().shoppingList?.items).toMatchObject([{ quantity: 6 }]);
+  await workRefit();
+  expect(live().partsInventory).toMatchObject([
+    { partId: rounds, quantity: 5, source: 'refit' },
+  ]);
+});
+
 it('puts the gyro it took off into stores when it is done, and not before', async () => {
   const gyro = {
     partId: 'standard-gyro-3-tons',

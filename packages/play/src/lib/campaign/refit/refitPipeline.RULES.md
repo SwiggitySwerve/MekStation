@@ -104,6 +104,9 @@ keep their old class, price and time.
   (`takenOver`), is not paid for again and is waited for. Cancelled before work
   starts, it is an ordinary order again, or a spare in stores if it has
   arrived. An order still looked for is not taken.
+- Ammunition that is still missing is bought in whole tons of each kind. The
+  rounds the new bins do not hold go into stores with the finished refit, as in
+  MekHQ (`Refit.java` 1229-1237, 2358-2363).
 - The bought parts go on the campaign's shopping list, one order for each kind,
   rated as parts nothing else rates and marked with the refit
   ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like

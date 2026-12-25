@@ -114,7 +114,7 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
     campaign.currentDate,
     campaign.partsInventory,
   );
-  const { toBuy, fromStores, onTheWay } = refitSupply(
+  const { toBuy, fromStores, onTheWay, leftOver } = refitSupply(
     work.parts,
     campaign.partsInventory,
     sparesOnTheWay(list),
@@ -143,6 +143,7 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
     toBuy,
     fromStores,
     onTheWay,
+    leftOver,
     list,
     estimatedCost,
     price,
@@ -316,8 +317,16 @@ export async function commitRefitOrder(
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
       return { applied: false, reason: 'Refit order was not saved.' };
     }
-    const { price, estimatedCost, fromStores, onTheWay, toBuy, list, refusal } =
-      supplyRefit(latest, params.work);
+    const {
+      price,
+      estimatedCost,
+      fromStores,
+      onTheWay,
+      leftOver,
+      toBuy,
+      list,
+      refusal,
+    } = supplyRefit(latest, params.work);
     if (refusal) return { applied: false, reason: refusal };
     live = latest;
     const { inventory, lots } = takeFromStores(
@@ -329,7 +338,9 @@ export async function commitRefitOrder(
       estimatedCost,
       ...(price > 0 ? { price } : {}),
       ...(lots.length > 0 ? { storedParts: lots } : {}),
-      ...(toStores.length > 0 ? { toStores } : {}),
+      ...(toStores.length + leftOver.length > 0
+        ? { toStores: [...toStores, ...leftOver] }
+        : {}),
       ...(refitCostsQuality(refitClass) && { costsQuality: true }),
       difficulty: refitDifficulty(refitClass),
       targetDesign: {
