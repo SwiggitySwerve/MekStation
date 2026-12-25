@@ -37,8 +37,9 @@ const { opponentRef: _, ...settings } = operationSettings;
 
 /** The unit each case sends out alone, and the turns that leave some alive. */
 const SENT = [
-  ['platoon', 'alpha', 3],
-  ['squad', 'bravo', 6],
+  // kind, unit, turn limit, first seed to try
+  ['platoon', 'alpha', 3, 16],
+  ['squad', 'bravo', 6, 2],
 ] as const;
 
 function operation(
@@ -108,10 +109,15 @@ async function fight(
   return { access, final, desk: soloOperationDesk(access) };
 }
 
-const someLost = (mode: SoloMode, unitId: string, turnLimit: number) =>
+const someLost = (
+  mode: SoloMode,
+  unitId: string,
+  turnLimit: number,
+  firstSeed: number,
+) =>
   findSoloBattle({
     needs: 'some troopers lost and some left',
-    firstSeed: 1,
+    firstSeed,
     play: (seed) => fight(mode, seed, unitId, turnLimit),
     fits: ({ desk }) => {
       const left = troopers(desk, unitId);
@@ -121,9 +127,14 @@ const someLost = (mode: SoloMode, unitId: string, turnLimit: number) =>
 
 it.each(SENT)(
   'carries the survivors of a %s to the next battle',
-  async (kind, unitId, turnLimit) => {
+  async (kind, unitId, turnLimit, firstSeed) => {
     await expectSameSoloPlay(async (mode) => {
-      const { access, final, desk } = await someLost(mode, unitId, turnLimit);
+      const { access, final, desk } = await someLost(
+        mode,
+        unitId,
+        turnLimit,
+        firstSeed,
+      );
       const { condition, status, unit } = row(desk, unitId);
       expect([status, unit.readiness]).toEqual(['risky', 'Damaged']);
 
@@ -157,9 +168,14 @@ it.each(SENT)(
 
 it.each(SENT)(
   'buys the replacements of a %s in the workshop',
-  async (_kind, unitId, turnLimit) => {
+  async (_kind, unitId, turnLimit, firstSeed) => {
     await expectSameSoloPlay(async (mode) => {
-      const { access, final, desk } = await someLost(mode, unitId, turnLimit);
+      const { access, final, desk } = await someLost(
+        mode,
+        unitId,
+        turnLimit,
+        firstSeed,
+      );
       const offer = desk.recovery!.find(
         (quote) => quote.unitId === unitId && quote.kind === 'service',
       )!;

@@ -18,11 +18,6 @@ describe('MatchLogService database initialization', () => {
   });
 
   afterEach(() => {
-    try {
-      getSQLiteService().close();
-    } catch {
-      // The test intentionally exercises uninitialized startup paths.
-    }
     resetSQLiteService();
     rmSync(tempDir, { recursive: true, force: true });
   });

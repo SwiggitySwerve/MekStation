@@ -84,7 +84,10 @@ function makeOutcome(overrides?: Partial<ICombatOutcome>): ICombatOutcome {
     scenarioId: null,
     endReason: CombatEndReason.ObjectiveMet,
     // Every persisted outcome carries the session log; exits are read from it.
-    report: { log: [] } as unknown as ICombatOutcome['report'],
+    report: {
+      winner: GameSide.Player,
+      log: [],
+    } as unknown as ICombatOutcome['report'],
     unitDeltas: [],
     capturedAt: '2026-04-17T00:00:00Z',
     ...overrides,
@@ -129,7 +132,7 @@ describe('salvage compatibility bytes', () => {
       later.has(key) ? undefined : value,
     );
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '6224f3213bbed376211f2495045b24f786f618369896cbd29de9af465dff0881',
+      '6d305c4fcd0761d26316bae08922b48fbdb9f3ad4a88ee2d4ba98cfff00c2fde',
     );
   });
 });
@@ -513,7 +516,7 @@ describe('aggregateSalvageCandidates', () => {
     expect(pool.candidates.length).toBe(1);
   });
 
-  it('skips INTACT and EJECTED enemies', () => {
+  it('takes every enemy on the field, in any condition', () => {
     const outcome = makeOutcome({
       unitDeltas: [
         makeDelta({
@@ -531,8 +534,11 @@ describe('aggregateSalvageCandidates', () => {
       ],
     });
     const pool = aggregateSalvageCandidates(outcome);
-    expect(pool.candidates.length).toBe(1);
-    expect(pool.candidates[0].unitId).toBe('enemy-damaged');
+    expect(pool.candidates.map(({ unitId }) => unitId)).toEqual([
+      'enemy-intact',
+      'enemy-ejected',
+      'enemy-damaged',
+    ]);
   });
 
   it('emits both unit candidate (recovery 0) and salvageable parts for DESTROYED', () => {

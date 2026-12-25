@@ -9,10 +9,6 @@
  * @module campaign/contracts/contractTypes
  */
 
-// =============================================================================
-// Contract Type Enum
-// =============================================================================
-
 /**
  * 19 Against the Bot contract types organized into 4 groups.
  *
@@ -51,10 +47,6 @@ export enum AtBContractType {
   MOLE_HUNTING = 'mole_hunting',
 }
 
-// =============================================================================
-// Contract Group Type
-// =============================================================================
-
 /**
  * Contract groups for organizing contract types.
  *
@@ -62,10 +54,6 @@ export enum AtBContractType {
  * const group: ContractGroup = 'garrison';
  */
 export type ContractGroup = 'garrison' | 'raid' | 'guerrilla' | 'special';
-
-// =============================================================================
-// Contract Type Definition Interface
-// =============================================================================
 
 /**
  * Definition of a contract type with operational parameters.
@@ -95,10 +83,6 @@ export interface IContractTypeDefinition {
     readonly max: number;
   };
 }
-
-// =============================================================================
-// Contract Type Definitions
-// =============================================================================
 
 /**
  * Complete definitions for all 19 contract types.
@@ -282,10 +266,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     opsTempo: { min: 1.2, max: 1.2 },
   },
 };
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 /**
  * Gets all contract types in a specific group.

@@ -368,3 +368,17 @@ it('leaves Space and navigation keys with focused replay controls', () => {
   expect(spies.goToEnd).not.toHaveBeenCalled();
   expect(currentIndex()).toBe(0);
 });
+
+// Every frame of a transition makes the browser sort the whole board into
+// layers again, so a step may not start one.
+it('grows a marker over time only under the pointer', () => {
+  const { container } = render(
+    <TimelineHarness spies={makeSpies()} recording={events} />,
+  );
+  const drawn = Array.from(container.querySelectorAll('[data-replay-marker]'));
+  expect(drawn).toHaveLength(EVENT_COUNT);
+  for (const marker of drawn) {
+    expect(marker).toHaveClass('hover:transition-all');
+    expect(marker.className).not.toMatch(/(^|\s)transition/);
+  }
+});

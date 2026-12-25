@@ -37,6 +37,7 @@ import { requestAIMovement, type IAIPlayer } from '../../ai/IAIPlayer';
 import { applyMovementEvent } from '../SimulationRunnerState';
 import {
   createMovementCapability,
+  recordedOpening,
   toAIUnitState,
 } from '../SimulationRunnerSupport';
 import {
@@ -132,6 +133,7 @@ export function runMovementUnitTurn(
   );
   if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
+  const opening = recordedOpening(events);
   const moveEvent = requestAIMovement(
     botPlayer,
     aiUnit,
@@ -139,7 +141,9 @@ export function runMovementUnitTurn(
     capabilityContext.capability,
     Object.values(currentState.units)
       .filter((other) => other.side !== unit.side)
-      .map((other) => toAIUnitState(other, weaponsByUnit?.get(other.id)))
+      .map((other) =>
+        toAIUnitState(other, weaponsByUnit?.get(other.id), opening),
+      )
       .filter((other) => !other.destroyed),
     {
       environmentalConditions,

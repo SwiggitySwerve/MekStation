@@ -39,7 +39,6 @@ import {
   openContextPage,
   passActivations,
   type IMatchHandle as Match,
-  type IMatchToken as Token,
 } from './helpers/gmTwoPlayerMatchFlow';
 import {
   expectServerRestarted,
@@ -133,12 +132,11 @@ async function openLiveMatch(
   hostPage: Page;
   guestPage: Page;
   match: Match;
-  hostToken: Token;
   identities: string[];
 }> {
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
-  const { match, hostToken, identityIds } = await launchOneVersusOne({
+  const { match, identityIds } = await launchOneVersusOne({
     browser,
     request,
     hostPage,
@@ -152,7 +150,6 @@ async function openLiveMatch(
     hostPage,
     guestPage,
     match,
-    hostToken,
     identities: [...identityIds],
   };
 }
