@@ -199,6 +199,7 @@ it.each([
   ['parafoil', [BATTLE_ARMOR]],
   ['camo-system-registry', [BATTLE_ARMOR]],
   ['is-ba-ecm-registry', [BATTLE_ARMOR]],
+  ['baisangelecmsuite-registry', [BATTLE_ARMOR]],
   ['angel-ecm', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
 ])('offers %s to every family that can mount it', (id, families) => {
   expect(offeredTo(id)).toEqual(families);
@@ -225,9 +226,6 @@ it.each([
   // The customizer cannot size these yet.
   ['liquid-storage', BATTLEMECH],
   ['extended-fuel-tank', VEHICLE],
-  // The suit weight would find another record by the name of these.
-  ['baisangelecmsuite-registry', BATTLE_ARMOR],
-  ['cl-ba-ecm-registry', BATTLE_ARMOR],
   // Its size cannot be set, and this round has no weight per shot.
   ['mission-equipment-storage', BATTLE_ARMOR],
   ['clan-torpedo-lrm5', BATTLE_ARMOR],

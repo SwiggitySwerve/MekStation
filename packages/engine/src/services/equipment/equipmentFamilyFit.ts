@@ -15,7 +15,7 @@
  * Only the pickers read it. Weight and legality checks read
  * `allowedUnitTypes`, so a stored design keeps every item it has. An item that
  * an official unit of the family carries is kept from that family only where
- * the editor cannot hold it yet; the last four groups say so.
+ * the editor cannot hold it yet; the last three groups say so.
  */
 
 import { type IEquipmentItem, EquipmentCategory } from '@/types/equipment';
@@ -194,15 +194,6 @@ const ITEM_EXCLUSIONS = byId([
     [UnitType.BATTLE_ARMOR],
     `
     babattlemechniu mission-equipment-storage
-    `,
-  ],
-  // The suit weight looks an added item up by its name, and another record has
-  // the name of each of these.
-  [
-    [UnitType.BATTLE_ARMOR],
-    `
-    baisangelecmsuite-registry cl-ba-ecm-registry climprovedsensors-registry
-    isbaremotesensordispenser-registry
     `,
   ],
   // MegaMek has no such weapons (no name of theirs in EquipmentType), so a
