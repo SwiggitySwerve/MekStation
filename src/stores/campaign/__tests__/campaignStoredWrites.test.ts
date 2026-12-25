@@ -38,7 +38,12 @@ function watchWrites() {
 }
 
 const result = (matchId: string) =>
-  ({ matchId, contractId: null, scenarioId: 's' }) as unknown as ICombatOutcome;
+  ({
+    matchId,
+    contractId: null,
+    scenarioId: 's',
+    unitDeltas: [],
+  }) as unknown as ICombatOutcome;
 
 /** The queued battle results a reload of the page finds. */
 function queuedAfterReload(): string[] {
@@ -107,7 +112,7 @@ it('stores a battle result with the next change after a full storage refused it'
   expect(queuedAfterReload()).toEqual(['m1']);
 });
 
-it('refuses a day before it starts while a battle result does not fit', async () => {
+it('refuses a day while a battle result does not fit, and keeps the result', async () => {
   const { store } = storedCampaign();
   const day = store.getState().campaign!.currentDate;
   const { refused } = watchWrites();
