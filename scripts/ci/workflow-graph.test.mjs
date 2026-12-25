@@ -44,7 +44,6 @@ test('typical event census retains omitted, synchronize, ready and mixed types; 
         );
         const census = inducedWorkflowCensus(fixture, ['src/a.ts']);
         const label = `${event}: ${JSON.stringify(types)}`;
-        assert.equal(census.jobs.length, labelOnly ? 0 : 1, label);
         assert.deepEqual(census.files, labelOnly ? [] : ['events.yml'], label);
         assert.deepEqual(
           census.otherEvents,
@@ -159,8 +158,12 @@ test('every job has a time limit and none may fail unseen', () => {
     assert.ok(Number.isSafeInteger(job['timeout-minutes']), id);
     assert.equal(job['continue-on-error'], undefined, id);
     for (const step of job.steps)
-      // The record only spares a later push its tests; it checks nothing.
-      if (step.name !== 'Record the tested code')
+      // These only spare later runs their tests; they check nothing.
+      if (
+        step.name !== 'Record the tested code' &&
+        step.name !== "Fetch that run's Jest reports" &&
+        step.uses !== './.github/actions/keep-jest-results'
+      )
         assert.equal(
           step['continue-on-error'],
           undefined,

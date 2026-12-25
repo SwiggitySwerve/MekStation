@@ -1,5 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
+import type { IPSRBatchResult } from '@/utils/gameplay/pilotingSkillRolls';
 
 import {
   GameEventType,
@@ -21,10 +22,7 @@ import {
   DEFAULT_PILOTING,
 } from '../SimulationRunnerConstants';
 import { emitPsrResolvedEvents } from './postCombatPsrEvents';
-import {
-  type IRunnerPSRBatchResult,
-  resolveRunnerPSRs,
-} from './psrEdgeRerolls';
+import { resolveRunnerPSRs } from './psrEdgeRerolls';
 import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
 import { createD6Roller, createGameEvent } from './utils';
 
@@ -42,7 +40,7 @@ function applyPsrStuckResult(options: {
   readonly state: IGameState;
   readonly runtime: IPsrPhaseRuntime;
   readonly unitId: string;
-  readonly batchResult: IRunnerPSRBatchResult;
+  readonly batchResult: IPSRBatchResult;
 }): IGameState {
   const { batchResult, runtime, state, unitId } = options;
   const failedPsr = batchResult.failedResult;
@@ -55,7 +53,7 @@ function applyPsrStuckResult(options: {
     units: {
       ...state.units,
       [unitId]: {
-        ...batchResult.unit,
+        ...entryAt(state.units, unitId),
         isStuck: true,
         ...eligibility,
         pendingPSRs: [],
@@ -89,40 +87,32 @@ function applyPsrFallResult(options: {
   readonly state: IGameState;
   readonly runtime: IPsrPhaseRuntime;
   readonly unitId: string;
-  readonly batchResult: IRunnerPSRBatchResult;
+  readonly batchResult: IPSRBatchResult;
 }): IGameState {
   const { batchResult, runtime, state, unitId } = options;
   const failedPsr = batchResult.failedResult;
-  const currentUnit = batchResult.unit;
+  const currentUnit = entryAt(state.units, unitId);
 
-  return applyRunnerUnitFall(
-    { ...state, units: { ...state.units, [unitId]: currentUnit } },
-    runtime,
-    {
-      unitId,
-      pilotingTarget: (failedPsr?.modifiers ?? []).reduce(
-        (target, modifier) => target + modifier.value,
-        currentUnit.piloting ?? DEFAULT_PILOTING,
-      ),
-      d6Roller: runtime.d6Roller,
-      drop: failedPsr?.psr.fallDrop,
-      reason: failedPsr?.psr.reason,
-      reasonCode: failedPsr?.psr.reasonCode,
-    },
-  );
+  return applyRunnerUnitFall(state, runtime, {
+    unitId,
+    pilotingTarget: (failedPsr?.modifiers ?? []).reduce(
+      (target, modifier) => target + modifier.value,
+      currentUnit.piloting ?? DEFAULT_PILOTING,
+    ),
+    d6Roller: runtime.d6Roller,
+    drop: failedPsr?.psr.fallDrop,
+    reason: failedPsr?.psr.reason,
+    reasonCode: failedPsr?.psr.reasonCode,
+  });
 }
 
-function applyPsrPassResult(
-  state: IGameState,
-  unitId: string,
-  batchResult: IRunnerPSRBatchResult,
-): IGameState {
+function applyPsrPassResult(state: IGameState, unitId: string): IGameState {
   return {
     ...state,
     units: {
       ...state.units,
       [unitId]: {
-        ...batchResult.unit,
+        ...entryAt(state.units, unitId),
         pendingPSRs: [],
       },
     },
@@ -133,7 +123,7 @@ function applyPsrBatchResult(options: {
   readonly state: IGameState;
   readonly runtime: IPsrPhaseRuntime;
   readonly unitId: string;
-  readonly batchResult: IRunnerPSRBatchResult;
+  readonly batchResult: IPSRBatchResult;
 }): IGameState {
   const { batchResult, runtime, state, unitId } = options;
   if (batchResult.unitStuck) {
@@ -142,7 +132,7 @@ function applyPsrBatchResult(options: {
   if (batchResult.unitFell) {
     return applyPsrFallResult({ state, runtime, unitId, batchResult });
   }
-  return applyPsrPassResult(state, unitId, batchResult);
+  return applyPsrPassResult(state, unitId);
 }
 
 export function runPSRPhase(options: {

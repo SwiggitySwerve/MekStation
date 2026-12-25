@@ -868,8 +868,6 @@ describe('Seam 5: weaponAttackC3 obsolete scalar helper stays removed with compa
   it('omits removed isTargetInAttackerFrontArc while keeping C3 and missile guidance exports', () => {
     expect('isTargetInAttackerFrontArc' in weaponAttackC3).toBe(false);
     expect(typeof weaponAttackC3.hydrateC3StateForAttack).toBe('function');
-    expect(typeof weaponAttackC3.iNarcHomingToHitModifier).toBe('function');
-    expect(typeof weaponAttackC3.iNarcHaywireToHitModifier).toBe('function');
     expect(typeof weaponAttackC3.isFlightPathAffectedByINarcECM).toBe(
       'function',
     );

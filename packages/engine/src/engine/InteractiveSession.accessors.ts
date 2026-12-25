@@ -1,11 +1,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
-  IGameSession,
-  IGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
-import type {
   IHexCoordinate,
-  IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
@@ -18,18 +13,6 @@ import type { IAvailableActions } from './types';
 
 import { computeIndirectFireContext as computeIndirectFireContextImpl } from './InteractiveSession.indirectFire';
 import { getAvailableActionsForState } from './InteractiveSession.queries';
-
-export function getInteractiveSessionState(
-  context: IInteractiveSessionRuntimeContext,
-): IGameState {
-  return context.getSession().currentState;
-}
-
-export function getInteractiveSessionSession(
-  context: IInteractiveSessionRuntimeContext,
-): IGameSession {
-  return context.getSession();
-}
 
 /**
  * Surface the cached engine weapons for a unit so display surfaces (record
@@ -53,12 +36,6 @@ export function getInteractiveSessionMovementCapability(
   return unit
     ? (resolveRuntimeMovementCapability(unit, capability) ?? capability)
     : capability;
-}
-
-export function getInteractiveSessionGrid(
-  context: IInteractiveSessionRuntimeContext,
-): IHexGrid {
-  return context.grid;
 }
 
 export function getInteractiveSessionAvailableActions(

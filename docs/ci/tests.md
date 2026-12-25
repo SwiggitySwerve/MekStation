@@ -51,7 +51,7 @@ npm run test:engine -- shooting toHit      # within the section, only files whos
 On a pull request, PR Checks tests each changed package and every package that may import it. [`ci-changes.mjs`](../../scripts/ci/ci-changes.mjs) decides. Shared configuration, pushes to main and the daily run test everything.
 
 - **Drafts** run Detect Changes and Static Checks only. The tests start when the pull request is marked ready.
-- **A push to main** skips the tests when a ready pull request already passed them on exactly this code: the same files on the same main commit. [`tested-tree.mjs`](../../scripts/ci/tested-tree.mjs) decides, and any doubt runs everything. The daily run never skips.
+- **A push to main** skips the tests when a ready pull request already passed them on exactly this code: the same files on the same main commit. [`tested-tree.mjs`](../../scripts/ci/tested-tree.mjs) decides, and any doubt runs everything. Main then saves that run's test results as its own ([`keep-jest-results.mjs`](../../scripts/ci/keep-jest-results.mjs)), so the next pull request can reuse them. The daily run never skips.
 - **Simulation Checks and Linux Pack** runs on a pull request only for desktop, packaging, compiler and simulation changes. Main and the daily run cover the rest.
 - **The play tests** share a job with the catalog, combat and model tests.
 - **Windows and macOS packs** are built every day by Desktop Packs. A pull request builds the Windows pack when it changes what is packed, and the macOS pack only when it changes `desktop/` or `electron-builder.yml`.

@@ -4,16 +4,9 @@
  * Type definitions for the indirect-fire combat pipeline: spotter election,
  * NARC/iNarc beacon overrides, semi-guided TAG, forward-observer SPA, and
  * the four event payload variants emitted during resolution.
- *
- * Extracted from CombatInterfaces.ts (PR-types-split — G9) to pre-empt the
- * 1000+ LOC threshold before Wave 9 aero-combat additions land.
  */
 
 import type { IHexCoordinate } from './HexGridInterfaces';
-
-// =============================================================================
-// Indirect Fire System
-// =============================================================================
 
 /**
  * Discriminator for how an indirect-fire resolution was established.
@@ -110,10 +103,6 @@ export interface IIndirectFireResolution {
   /** Human-readable reason when permitted=false. */
   readonly reason?: string;
 }
-
-// =============================================================================
-// Indirect Fire Event Variants
-// =============================================================================
 
 /**
  * Shared payload fields carried by every indirect-fire event.
