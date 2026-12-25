@@ -1,13 +1,8 @@
-import type {
-  IPilot,
-  IPilotAbilityDesignation,
-  ISPADesignation,
-} from '@/types/pilot';
+import type { IPilot, IPilotAbilityDesignation } from '@/types/pilot';
 
 import {
   getSPADefinition,
   hasSPA,
-  resolveSPAId,
   spaCreationRefusal,
   spaOfferRefusal,
 } from '@/lib/spa';
@@ -104,18 +99,6 @@ export function removePilotSPA(
   }
 
   return { success: true, id: pilotId };
-}
-
-export function getPilotSPADesignation(
-  pilot: IPilot,
-  spaId: string,
-): ISPADesignation | undefined {
-  const canonical = resolveSPAId(spaId);
-  if (!canonical) return undefined;
-  const ref = pilot.abilities.find(
-    (a) => resolveSPAId(a.abilityId) === canonical,
-  );
-  return ref?.designation;
 }
 
 function validateDesignation(

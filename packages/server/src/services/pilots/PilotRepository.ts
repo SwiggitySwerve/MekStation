@@ -23,8 +23,6 @@ import {
 } from '@/services/pilots/pilotStatus';
 import {
   type IPilot,
-  type IKillRecord,
-  type IMissionRecord,
   type IPilotAbilityDesignation,
   type IPilotWithHistory,
   type ICreatePilotOptions,
@@ -107,14 +105,6 @@ export interface IPilotRepository {
    * and an undone purchase should not inflate the lifetime counter.
    */
   refundXp(pilotId: string, amount: number): IPilotOperationResult;
-  recordKill(
-    pilotId: string,
-    kill: Omit<IKillRecord, 'date'>,
-  ): IPilotOperationResult;
-  recordMission(
-    pilotId: string,
-    mission: Omit<IMissionRecord, 'date'>,
-  ): IPilotOperationResult;
   addXp(pilotId: string, amount: number): IPilotOperationResult;
   spendXp(pilotId: string, amount: number): IPilotOperationResult;
 }
@@ -380,20 +370,6 @@ export class PilotRepository implements IPilotRepository {
     } catch (error) {
       return databaseFailure('remove ability', error);
     }
-  };
-
-  recordKill = (
-    pilotId: string,
-    kill: Omit<IKillRecord, 'date'>,
-  ): IPilotOperationResult => {
-    return careerOps.recordKill(pilotId, kill, this.exists.bind(this));
-  };
-
-  recordMission = (
-    pilotId: string,
-    mission: Omit<IMissionRecord, 'date'>,
-  ): IPilotOperationResult => {
-    return careerOps.recordMission(pilotId, mission, this.exists.bind(this));
   };
 
   addXp = (pilotId: string, amount: number): IPilotOperationResult => {
