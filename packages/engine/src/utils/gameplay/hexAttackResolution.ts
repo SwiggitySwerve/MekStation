@@ -61,6 +61,7 @@ import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
 import { drawHexShotAmmo, drawsInfernos } from './hexAttack';
 import {
   ignitionNumber,
+  laySmoke,
   lightHex,
   rollAccidentalIgnition,
   rollIgnition,
@@ -422,6 +423,8 @@ export function resolveLandedShells<Log extends ICombatLog>(
         sourceUnitId: attackerId,
         grid,
       });
+    if (payload.round === 'smoke')
+      return laySmoke(board, landed, attackerId, grid);
     const struck = payload.homing && payload.hit && payload.homing.targetId;
     const direct = struck
       ? homingHitEvents(board, attackerId, struck, payload.damage, {

@@ -8,9 +8,7 @@ const of = (kind: string) =>
   ['long-tom', 'sniper', 'thumper'].map((gun) => `${kind}-${gun}-ammo`);
 
 export const ROUNDS_WITHOUT_RULE: ReadonlySet<string> = new Set([
-  ...['smoke', 'cluster', 'flechette'].flatMap(of),
-  'arrow-iv-smoke-ammo',
-  'clan-arrow-iv-smoke-ammo',
+  ...['cluster', 'flechette'].flatMap(of),
   // Its rule is built, but the catalog has no standard round of this size to
   // carry beside it (docs/OPEN-WORK.md, TAG and Narc leftovers).
   'is-ammo-sg-mortar-4',

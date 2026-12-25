@@ -155,6 +155,31 @@ describe('the end of a turn with a fire', () => {
     ]);
   });
 
+  it('ends the smoke of a shell with its last turn, without Starting Fires', () => {
+    const shell = (id: string, untilTurn: number, level = 2) =>
+      ({
+        type: Smoke,
+        level,
+        smokeClouds: [{ id, level, untilTurn }],
+      }) satisfies ITerrainFeature;
+    const rules: string[] = [];
+    // The turn is 3: a cloud made now rolls nothing.
+    const fresh = shell('3:7:0,0', 6);
+    expect(endTurn([at(0, 0, fresh)], [], { rules }).features(0, 0)).toEqual([
+      fresh,
+    ]);
+    const thins = endTurn([at(0, 0, shell('1:7:0,0', 4))], [1, 6, 5], {
+      rules,
+    });
+    expect(thins.features(0, 0)).toEqual([shell('1:7:0,0', 4, 1)]);
+    const over = endTurn([at(0, 0, shell('0:7:0,0', 3))], [1], { rules });
+    expect(over.types(0, 0)).toEqual([TerrainType.Clear]);
+    // A fire of the map itself does nothing without the rule.
+    expect(
+      endTurn([at(0, 0, woods, fire)], [], { rules }).after.events,
+    ).toEqual([]);
+  });
+
   it('drifts smoke with the wind and thins it out', () => {
     const smoke = (level: number): ITerrainFeature => ({
       type: Smoke,

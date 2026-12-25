@@ -258,8 +258,11 @@ it('fires homing rounds when the player picks them', () => {
   });
 });
 
-it('lays mines with FASCAM rounds instead of showing a blast', () => {
-  const { live, grid } = battle(0, 'Sniper', 'fascam-sniper-ammo');
+it.each([
+  ['fascam', 'FASCAM Mines', /lays mines in the hex/],
+  ['smoke', 'Smoke', /six around it in heavy smoke/],
+] as const)('fires %s rounds without showing a blast', (round, name, hint) => {
+  const { live, grid } = battle(0, 'Sniper', `${round}-sniper-ammo`);
   const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
   const hex = [...grid.hexes.values()]
     .map(({ coord }) => coord)
@@ -270,7 +273,7 @@ it('lays mines with FASCAM rounds instead of showing a blast', () => {
         attackerId: 'attacker',
         hex: coord,
         targetKind: 'artillery',
-        round: 'fascam',
+        round,
         unitWeapons: weapons,
       }).weapons.some(({ shot }) => shot),
     )!;
@@ -278,12 +281,12 @@ it('lays mines with FASCAM rounds instead of showing a blast', () => {
   fireEvent.click(screen.getByText('click hex'));
   expect(screen.getByText('Out of ammunition')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Homing' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'FASCAM Mines' }));
-  expect(screen.getByText(/lays mines in the hex/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name }));
+  expect(screen.getByText(hint)).toBeInTheDocument();
   expect(screen.queryByTestId('artillery-blast')).toBeNull();
   fireEvent.click(screen.getByTestId('hex-attack-fire'));
   expect(declared(live)[0]?.payload).toMatchObject({
-    weaponAttacks: [{ round: 'fascam', damage: 0 }],
+    weaponAttacks: [{ round, damage: 0 }],
   });
 });
 

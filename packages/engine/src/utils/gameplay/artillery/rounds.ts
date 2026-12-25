@@ -16,12 +16,13 @@ interface IRoundChoice {
 }
 
 const SPECIAL = new RegExp(
-  `(?:^|-)(${ARTILLERY_ROUNDS.join('|')})-(?:long-tom|sniper|thumper)-ammo`,
+  `(?:^|-)(${ARTILLERY_ROUNDS.join('|')})-(?:long-tom|sniper|thumper)-ammo|arrow-iv-(smoke)-ammo`,
 );
 
-/** The special round of a bin by its name, `fascam-sniper-ammo`; none for any other. */
+/** The special round of a bin by its name, `fascam-sniper-ammo` or `arrow-iv-smoke-ammo`; none for any other. */
 function specialRound({ binId }: Bin): ArtilleryRound | undefined {
-  return SPECIAL.exec(binId)?.[1] as ArtilleryRound | undefined;
+  const [, tube, missile] = SPECIAL.exec(binId) ?? [];
+  return (tube ?? missile) as ArtilleryRound | undefined;
 }
 
 /**
@@ -67,7 +68,10 @@ export function binsForShot(
   );
 }
 
-/** What a special round does where it lands. */
-export function roundDamage(round: ArtilleryRound, shell: number): number {
-  return { fascam: 0 }[round] ?? shell;
-}
+/** Mines and smoke do no damage and clear no mines. */
+export const isHarmless = (round: ArtilleryRound): boolean =>
+  round === 'fascam' || round === 'smoke';
+
+/** The damage of a special round where it lands. */
+export const roundDamage = (round: ArtilleryRound, shell: number): number =>
+  isHarmless(round) ? 0 : shell;

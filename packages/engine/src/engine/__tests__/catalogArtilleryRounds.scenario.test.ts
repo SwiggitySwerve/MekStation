@@ -8,14 +8,21 @@ import {
   type IHexAttackResolvedPayload,
   type IHexCoordinate,
   type IMinefieldChangedPayload,
+  TerrainType,
 } from '@/types/gameplay';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
+import { hexNeighbors } from '@/utils/gameplay/hexMath';
+import {
+  effectiveSessionGrid,
+  terrainFeaturesAt,
+} from '@/utils/gameplay/sessionTerrain';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import {
   catalogBattle,
   type ICatalogBattle,
   type ICatalogBattleSetting,
+  readCatalogUnit,
 } from './catalogBattle';
 import { tubeCarrier, type TubeGun } from './tubeCarrier';
 
@@ -144,5 +151,59 @@ describe('FASCAM rounds', () => {
     expect(() => order(without, targetHex(without), 'fascam')).toThrow(
       'no gun can fire that',
     );
+  });
+});
+
+/** The level of the smoke over a hex; 0 without any. */
+function smokeAt({ session }: ICatalogBattle, hex: IHexCoordinate) {
+  const board = effectiveSessionGrid(
+    session.getSession(),
+    createMinimalGrid(20),
+  );
+  return (
+    terrainFeaturesAt(board, hex).find(({ type }) => type === TerrainType.Smoke)
+      ?.level ?? 0
+  );
+}
+
+// TWGameManager.java:7164-7195, FireProcessor.java:540-565.
+describe('smoke rounds', () => {
+  const arrowIV = (from: string, to: string) =>
+    JSON.parse(
+      JSON.stringify(
+        readCatalogUnit('battlemechs/3-succession-wars/experimental/Atlas C 3'),
+      ).replaceAll(from, to),
+    ) as ReturnType<typeof tubeCarrier>;
+
+  it.each([
+    ['Long Tom', tubeCarrier('Long Tom', 'Smoke')],
+    ['Sniper', tubeCarrier('Sniper', 'Smoke')],
+    ['Thumper', tubeCarrier('Thumper', 'Smoke')],
+    ['Clan Arrow IV', arrowIV('CLArrowIVHomingAmmo', 'CLArrowIVSmokeAmmo')],
+  ])(
+    'of the %s cover seven hexes in heavy smoke and hurt nobody',
+    (_gun, file) => {
+      const battle = catalogBattle(file, 10);
+      const hex = targetHex(battle);
+      order(battle, hex, 'smoke');
+      const { events } = battle.fire([], [6, 6]);
+      expect(bin(events)).toMatch(/smoke/);
+      expect(shot(events)).toMatchObject({ round: 'smoke', damage: 0 });
+      expect(damage(events)).toEqual([]);
+      for (const each of [hex, ...hexNeighbors(hex)])
+        expect(smokeAt(battle, each)).toBe(2);
+    },
+  );
+
+  it('last for three more turns, without Starting Fires', () => {
+    const battle = battleWith('Sniper', 'Smoke');
+    const hex = targetHex(battle);
+    order(battle, hex, 'smoke');
+    battle.fire([], [6, 6]);
+    const seen = [1, 2, 3, 4].map(() => {
+      battle.nextWeaponPhase();
+      return smokeAt(battle, hex) > 0;
+    });
+    expect(seen).toEqual([true, true, true, false]);
   });
 });

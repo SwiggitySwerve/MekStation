@@ -49,10 +49,17 @@ it('says that a homing round found no mark', () => {
   expect(row(false, homing).text).toContain('no unit marked by TAG nearby');
 });
 
-it('says that a FASCAM round laid mines, not that it did damage', () => {
-  const mines = { targetKind: 'artillery', round: 'fascam' } as const;
-  expect(row(true, mines).text).toMatch(/0,3 and laid mines/);
-});
+it.each([
+  ['fascam', 'mines'],
+  ['smoke', 'smoke'],
+] as const)(
+  'says that a %s round laid %s, not that it did damage',
+  (round, laid) => {
+    expect(row(true, { targetKind: 'artillery', round }).text).toContain(
+      `0,3 and laid ${laid}`,
+    );
+  },
+);
 
 it('names the aircraft a shell burst at', () => {
   const flak = {

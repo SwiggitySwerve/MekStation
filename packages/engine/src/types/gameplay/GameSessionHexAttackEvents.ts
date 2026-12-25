@@ -18,7 +18,7 @@ export type HexTargetKind =
   | 'artillery';
 
 /** Special rounds of the tube artillery an order may name; FASCAM lays mines. */
-export const ARTILLERY_ROUNDS = ['fascam'] as const;
+export const ARTILLERY_ROUNDS = ['fascam', 'smoke'] as const;
 export type ArtilleryRound = (typeof ARTILLERY_ROUNDS)[number];
 
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
