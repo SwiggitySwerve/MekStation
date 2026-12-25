@@ -228,6 +228,7 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
     lastSeq: -1,
     mirrorSession: status === 'active' ? mirror : null,
     mirrorEvents: status === 'active' ? events : [],
+    wentBackTo: null,
     mirrorBlocked: null,
     sendGameIntent: jest.fn(() => true),
     intentError: null,

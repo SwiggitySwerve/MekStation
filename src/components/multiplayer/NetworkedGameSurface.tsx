@@ -35,6 +35,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { BattleEventAnnouncer } from '@/components/gameplay/BattleEventAnnouncer';
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
@@ -178,6 +179,8 @@ export interface INetworkedGameSurfaceProps {
   readonly onReconnect?: (() => void) | null;
   /** Most recent non-fatal server `Error` envelope (D3). */
   readonly intentError: IMultiplayerError | null;
+  /** Where the game master last went back to, for the battle log. */
+  readonly wentBackTo?: IWentBackTo | null;
   /** Clear the non-fatal intent error (toast dismiss). */
   readonly onClearIntentError: () => void;
   /** Forward a player action to the server (D3). */
@@ -301,6 +304,7 @@ function NetworkedBattle({
   closedInfo,
   onReconnect,
   intentError,
+  wentBackTo,
   onClearIntentError,
   onSendGameIntent,
   hostPlayerId,
@@ -830,6 +834,7 @@ function NetworkedBattle({
             mode="hosted"
             viewerId={playerId}
             paused={paused}
+            wentBackTo={wentBackTo}
             details={
               <aside
                 data-testid="networked-surface-side"
@@ -900,7 +905,11 @@ function NetworkedBattle({
       paused={Boolean(pauseNotice)}
       guidance={guidance}
       history={
-        <NetworkedBattleHistory session={mirrorSession} events={mirrorEvents} />
+        <NetworkedBattleHistory
+          session={mirrorSession}
+          events={mirrorEvents}
+          wentBackTo={wentBackTo}
+        />
       }
       lifecycle={tacticalLifecycle}
       onReconnect={onReconnect}

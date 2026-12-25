@@ -257,6 +257,7 @@ export function GameplayLayoutView(
       floating={!!liveControls || !isNarrow}
       locatedUnitIds={controls.locatedUnitIds}
       onCenterUnit={controls.centerOnUnit}
+      wentBackTo={view.serverBattle?.wentBackTo}
     />
   );
   const supplemental = {

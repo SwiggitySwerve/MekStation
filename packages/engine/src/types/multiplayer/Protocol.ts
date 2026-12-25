@@ -828,6 +828,18 @@ export function isCampaignClientMessage(
 }
 
 /**
+ * Where the last rewind of a battle led: the turn and phase it goes on from,
+ * and when the game master went back, which also tells two rewinds apart. The
+ * same for every viewer, so it says nothing about hidden units.
+ */
+const WentBackToSchema = z.object({
+  turn: z.number().int().nonnegative(),
+  phase: z.enum(GamePhase),
+  at: tsSchema,
+});
+export type IWentBackTo = z.infer<typeof WentBackToSchema>;
+
+/**
  * ReplayStart / ReplayChunk / ReplayEnd — the replay stream the server
  * sends right after a successful `SessionJoin`. The chunked shape lets
  * us stream large match histories without a single megabyte payload.
@@ -863,6 +875,8 @@ const ReplayStartSchema = z.object({
    * The server stamps this marker after the viewer publication guard.
    */
   replacesStream: z.literal(true).optional(),
+  /** Present once the battle was rewound. An older page ignores it. */
+  wentBackTo: WentBackToSchema.optional(),
 });
 export type IReplayStart = z.infer<typeof ReplayStartSchema>;
 

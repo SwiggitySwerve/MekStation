@@ -6,8 +6,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/multiplayerNotices';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
-import { PENDING_ORDERS_CLEARED_NOTICE } from '@/hooks/useMultiplayerSession.helpers';
 
 import { IntentErrorToast } from '../NetworkedGameSurface.overlays';
 
