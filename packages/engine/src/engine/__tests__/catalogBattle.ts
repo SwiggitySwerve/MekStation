@@ -13,6 +13,7 @@ import type {
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  ITerrainFeature,
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
@@ -132,6 +133,10 @@ export interface ICatalogBattleSetting {
   readonly water?: readonly (IHexCoordinate & { readonly depth?: number })[];
   /** Hexes with a one-story building of this construction factor. */
   readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
+  /** Hexes with any other terrain. */
+  readonly terrain?: readonly (IHexCoordinate & {
+    readonly features: readonly ITerrainFeature[];
+  })[];
   /** Pilot abilities by unit id. */
   readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
@@ -156,6 +161,7 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     water = [],
     hills = [],
     buildings = [],
+    terrain: others = [],
   } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
@@ -164,6 +170,10 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     ...lightWoods.map((at) => [at, TerrainType.LightWoods] as const),
     ...water.map(
       ({ q, r, depth = 1 }) => [{ q, r }, waterTerrain(depth)] as const,
+    ),
+    ...others.map(
+      ({ q, r, features }) =>
+        [{ q, r }, terrainStringFromFeatures(features)] as const,
     ),
     ...buildings.map(
       ({ q, r, cf }) =>

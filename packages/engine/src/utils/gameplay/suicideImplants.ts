@@ -23,11 +23,10 @@ import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { appendCrewKilledByImplants, detonateCrew } from './crewImplants';
-import { computeBuildingDamageTerrainChange } from './damageableCover';
-import { buildingStands } from './demolitionCharges';
+import { structureIn } from './demolitionCharges';
+import { damageStructure } from './fuelTankBlast';
 import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
-import { createTerrainChangedEvent } from './gameEvents/status';
 import { appendEvent } from './gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
@@ -50,7 +49,6 @@ import {
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
 } from './nativeAttackHitEvents';
-import { effectiveSessionGrid } from './sessionTerrain';
 
 /** What setting off a unit's suicide implants reaches. */
 export interface IDetonation {
@@ -59,8 +57,8 @@ export interface IDetonation {
   readonly troopers: number;
   /** The other units the blast reaches, friend or foe. */
   readonly unitIds: readonly string[];
-  /** A building stands there and is damaged. */
-  readonly building: boolean;
+  /** What stands there and is damaged. */
+  readonly structure: ReturnType<typeof structureIn>;
 }
 
 interface IImplantDice {
@@ -205,14 +203,14 @@ export function detonationForecast(
     kind,
     troopers: mostDetonating(unit),
     unitIds: blast ? sharingHex(log, unitId).map(({ id }) => id) : [],
-    building: blast && buildingStands(log, unit.position),
+    structure: blast ? structureIn(log, unit.position) : undefined,
   };
 }
 
 /**
  * Set off this turn's ordered detonations, of as many troopers as the order
  * says. A platoon does 0.57 damage a trooper to every unit in its hex and half
- * their number to a building there; a squad only kills its own
+ * their number to a building or bridge there; a squad only kills its own
  * (SuicideImplantsAttackAction.java:54-58,146-148), and a crew itself.
  */
 export function resolveDetonations<Log extends ICombatLog>(
@@ -253,26 +251,17 @@ export function resolveDetonations<Log extends ICombatLog>(
     if (unit.combatState?.kind === 'platoon' && damage > 0) {
       for (const { id } of sharingHex(next, unitId))
         next = strike(next, unitId, id, damage, dice);
-      const board = effectiveSessionGrid(next, dice.grid);
-      const building =
-        board &&
-        computeBuildingDamageTerrainChange({
-          grid: board,
-          coord: unit.position,
+      next = damageStructure(
+        next,
+        {
+          hex: unit.position,
           damage: Math.floor(troopers / 2),
           attackerId: unitId,
-        });
-      if (building)
-        next = appendEvent(
-          next,
-          createTerrainChangedEvent(
-            next.id,
-            next.events.length,
-            turn,
-            next.currentState.phase,
-            building,
-          ),
-        );
+        },
+        { d6Roller: dice.d6Roller, grid: dice.grid },
+      );
+      // A fuel tank may have killed them all.
+      if (entryAt(next.currentState.units, unitId).destroyed) continue;
     }
     next = removeTroopers(next, unitId, troopers);
   }
