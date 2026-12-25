@@ -23,8 +23,8 @@ export {
   calculateAerospaceOffensiveBV,
   getAerospaceSubTypeMultiplier,
   calculateAerospaceBV,
-  getAerospacePilotMultiplier,
 } from './aerospaceBVCalculator';
+export { getAerospacePilotMultiplier } from './aerospaceBVCalculations';
 export type { AerospaceBVDispatchInput } from './aerospaceBVUnitAdapter';
 export {
   buildAerospaceBVInputFromUnit,

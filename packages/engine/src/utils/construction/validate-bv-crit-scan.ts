@@ -354,7 +354,6 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           lo,
           loc,
           ml,
-          unitTechBase: unit.techBase,
         });
 
         // ISC3Sensors — ammo for C3 Remote Sensor Launcher (crit name "ISC3Sensors",
