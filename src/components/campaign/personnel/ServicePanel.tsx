@@ -222,7 +222,8 @@ export function ServicePanel({
               value={`${contractEnd > campaign.currentDate ? 'Until' : 'Ended'} ${formatCampaignDate(contractEnd)}`}
             />
           )}
-          {campaign.options.useToughness && (
+          {/* A guest through the home door has no seed to work the score out from. */}
+          {campaign.options.useToughness && !guest && (
             <StatRow
               mono={false}
               label="Toughness"
