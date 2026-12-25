@@ -40,7 +40,7 @@ import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanni
 import { GameplayLayout } from '../GameplayLayout';
 import { advanceLabel } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
-import { useServerOrders } from './useServerOrders';
+import { serverOrderKey, useServerOrders } from './useServerOrders';
 
 export interface IServerBattleProps {
   readonly session: IGameSession;
@@ -84,15 +84,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     state.units[activeUnitId]?.side === playerSide
       ? activeUnitId
       : null;
-  const key = JSON.stringify([
-    session.id,
-    playerSide,
-    state.turn,
-    state.phase,
-    state.activationIndex,
-    activeUnitId,
-    winner,
-  ]);
+  const key = serverOrderKey(session, playerSide, activeUnitId);
   const send = useCallback(
     (order: CampaignAction) => {
       if (watching || !gate.available || !inSync || !active) return;
