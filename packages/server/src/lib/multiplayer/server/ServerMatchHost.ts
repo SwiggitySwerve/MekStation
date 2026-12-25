@@ -87,6 +87,7 @@ import {
 } from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
 import {
   migrateHostIfNeeded,
+  returnToFirstHost,
   type IHostMigrationResult,
 } from '@/lib/multiplayer/server/reconnection/HostMigration';
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
@@ -1286,6 +1287,33 @@ export class ServerMatchHost {
     );
   }
 
+  /**
+   * The first host has the role again when they are back in time. Too late,
+   * their page is told who hosts now.
+   */
+  private async settleReturnedHost(
+    socket: IMatchSocket,
+    playerId: string,
+  ): Promise<void> {
+    const hostPlayerId = await returnToFirstHost(
+      {
+        matchId: this.matchId,
+        store: this.store,
+        connectedSince: () => this.lifecycle.snapshotConnectedSince(),
+        broadcast: (message) => this.broadcast(message),
+      },
+      playerId,
+    );
+    if (hostPlayerId !== null)
+      this.safeSend(socket, {
+        kind: 'HostMigrated',
+        matchId: this.matchId,
+        ts: nowIso(),
+        previousHostPlayerId: playerId,
+        hostPlayerId,
+      });
+  }
+
   /** Resolve the pause when the last pending peer reconnects. */
   private maybeResume(): boolean {
     return maybeResume({
@@ -1622,6 +1650,7 @@ export class ServerMatchHost {
             await this.store.getMatchMeta(this.matchId),
             playerId,
           );
+        if (!catchUp) await this.settleReturnedHost(socket, playerId);
         // Fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =

@@ -1183,6 +1183,10 @@ export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
  * NOT abort — authority always lived on the server, so this is a
  * privilege reassignment, not a state transfer. `previousHostPlayerId`
  * lets the UI explain the change ("X dropped — Y is now host").
+ *
+ * `reason: 'first-host-returned'`: the first host came back in time and has
+ * the role again. A first host who comes back too late gets one frame without
+ * a reason, for them alone, that names the current host.
  */
 const HostMigratedSchema = z.object({
   kind: z.literal('HostMigrated'),
@@ -1190,6 +1194,7 @@ const HostMigratedSchema = z.object({
   ts: tsSchema,
   previousHostPlayerId: z.string().min(1),
   hostPlayerId: z.string().min(1),
+  reason: z.literal('first-host-returned').optional(),
 });
 
 const CampaignSnapshotMessageSchema = z.object({
