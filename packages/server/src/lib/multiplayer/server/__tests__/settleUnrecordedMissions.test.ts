@@ -12,7 +12,10 @@ import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign
 
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import campaignRoute from '@/pages/api/campaigns/[id]';
-import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  deleteCampaign,
+  readCampaign,
+} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -244,6 +247,16 @@ it.each<[string, () => Promise<unknown> | void]>([
 
   expect(counted()).toEqual([]);
   expect(getCampaignHostRegistry().size()).toBe(0);
+});
+
+it('has no work left by a campaign that was deleted', async () => {
+  await finishCutShort('campaigns');
+  await restart();
+  expect(hasWork()).toBe(false);
+
+  deleteCampaign(fixture.entry.campaignId);
+
+  expect(hasWork()).toBe(false);
 });
 
 it('counts a battle that waits before its session is ended', async () => {

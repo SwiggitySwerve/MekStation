@@ -28,6 +28,8 @@ const HAS_ENDING_SQL = `
   SELECT 1 FROM mp_matches AS m WHERE m.match_id = ? AND ${hasGameEndedSql('m')}
 `;
 
+const CAMPAIGN_EXISTS_SQL = 'SELECT 1 FROM campaigns WHERE id = ?';
+
 const COUNTED_BATTLES_SQL = `
   SELECT value FROM campaigns, json_each(campaigns.payload, '$.body.processedBattleIds')
   WHERE campaigns.id = ?
@@ -40,9 +42,10 @@ export interface IUnrecordedMission {
 
 /**
  * Missions with a stored ending that are not on their campaign. Left out are
- * those the server never records: of a campaign without a shared log, of a
- * session its host ended, and results the game master withdrew. Reads each
- * campaign once, and events only of missions that are not counted.
+ * those the server never records: of a campaign that is deleted or has no
+ * shared log, of a session its host ended, and results the game master
+ * withdrew. Reads each campaign once, and events only of missions that are not
+ * counted.
  */
 export function listUnrecordedMissions(
   matches: Database.Database,
@@ -60,7 +63,10 @@ export function listUnrecordedMissions(
     if (known !== undefined) return known;
     const read = readCampaignMigrationMarker(campaignId, main);
     const counted =
-      read.kind === 'ok' && read.marker.state === 'journal'
+      read.kind === 'ok' &&
+      read.marker.state === 'journal' &&
+      // A deleted campaign leaves its marker behind.
+      main.prepare(CAMPAIGN_EXISTS_SQL).get(campaignId) !== undefined
         ? new Set(main.prepare(COUNTED_BATTLES_SQL).pluck().all(campaignId))
         : null;
     countedBattles.set(campaignId, counted);

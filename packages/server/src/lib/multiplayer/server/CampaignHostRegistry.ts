@@ -477,10 +477,11 @@ export class CampaignHostRegistry {
    * from the session is being fought: its result still has to come back.
    */
   endSession = async (matchId: string): Promise<EndCampaignSessionResult> => {
-    if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
     // An ended session is not opened again, so a battle that waits goes first.
     const { settleSessionMissions } = await import('./coopBattleSettlement');
     await settleSessionMissions(this.matches(), matchId);
+    // Last before the write: a mission can be launched while that settles.
+    if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
     await this.matches().updateMatchMeta(matchId, {
       status: 'completed',
       roomCode: null,
