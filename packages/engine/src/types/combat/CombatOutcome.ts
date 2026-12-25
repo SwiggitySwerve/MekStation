@@ -157,6 +157,12 @@ export interface IUnitCombatDelta {
      */
     readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
   };
+  /**
+   * `pilotState` as the battle left it, once a game master corrected the
+   * pilot's hits. The correction is the pilot's alone, so the rest of the crew
+   * read this. Omitted when nothing was corrected.
+   */
+  readonly crewState?: IUnitCombatDelta['pilotState'];
 }
 
 /**

@@ -76,10 +76,10 @@ export function mayOfferContractBattle(campaign: ICampaign): boolean {
 /**
  * Gravity, air and extreme temperature of the planet a contract is fought on,
  * as MekHQ e7adc2c6f sets them (AtBDynamicScenarioFactory.java:2135-2142,
- * Planet.java:641-678): 1 G and standard air where nobody recorded them. Gravity stays within what a battle
- * can be set up with, very high pressure counts as high, and air that only
- * burns is left out because it harms nothing a battle here has. Needs the star
- * map (loadStarMap).
+ * Planet.java:641-678): 1 G and standard air where nobody recorded them.
+ * Gravity stays within what a battle can be set up with, very high pressure
+ * counts as high, and air that only burns is left out because it harms nothing
+ * a battle here has. Needs the star map (loadStarMap).
  */
 export function contractPlanetConditions(
   { systemId }: Pick<IContract, 'systemId'>,
