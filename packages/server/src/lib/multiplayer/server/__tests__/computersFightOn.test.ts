@@ -70,6 +70,25 @@ it('goes on to its end by itself when the person concedes', async () => {
   await playOn(() => battle.state.turn > 1);
   const answer = await battle.order('host', { kind: 'Concede', side: Player });
   expect(refusals(answer)).toEqual([]);
+  await battle.host.whenIdle();
+  await expectEnded();
+});
+
+it('lets a page join while the computers fight on', async () => {
+  await open('ffa-4', ['host', null, null, null], { ...SMALL, mapRadius: 8 });
+  await battle.order('host', { kind: 'Concede', side: Player });
+  const socket = await battle.join('host');
+  expect(socket.kinds()).toContain('ReplayEnd');
+  expect(battle.state.status).toBe(GameStatus.Active);
+  await battle.host.whenIdle();
+  await expectEnded();
+});
+
+it('fights on when the person who conceded closes the page', async () => {
+  await open('ffa-4', ['host', null, null, null], SMALL);
+  await battle.order('host', { kind: 'Concede', side: Player });
+  await battle.drop('host');
+  await battle.host.whenIdle();
   await expectEnded();
 });
 

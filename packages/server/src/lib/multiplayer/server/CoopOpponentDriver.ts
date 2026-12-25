@@ -167,6 +167,8 @@ export async function driveCoopOpponent(input: {
   readonly crewConnected: () => boolean | null;
   /** Whether no player has a unit left, so that nobody ends the phases. */
   readonly onlyComputersFight: () => boolean;
+  /** Has the next step of such a battle played, behind what waits. */
+  readonly playOn: () => void;
   readonly bindCampaign: (sessionId: string) => Promise<void>;
   readonly halt: () => void;
 }): Promise<readonly IServerMessage[]> {
@@ -186,33 +188,38 @@ export async function driveCoopOpponent(input: {
   if (!forces) return [];
 
   const messages: IServerMessage[] = [];
+  /** Whether nobody but the server moves this battle on from here. */
+  const playsOn = (ctx: IServerMatchHostIntentContext) =>
+    !(ctx.closed || ctx.isPaused || ctx.rollbackBlockReason) &&
+    ctx.session.getSession().currentState.status === GameStatus.Active &&
+    input.onlyComputersFight();
+  let stuck = false;
   try {
     if (meta.coopMission) await input.bindCampaign(meta.coopMission.sessionId);
     const ready = () =>
       input.current() &&
       (input.crewConnected() ?? forces.participants.every(input.connected));
     // At most this phase's remaining units: a player ends the phase. Once only
-    // computers fight, the server ends it too, up to the end of the battle.
+    // computers fight, the server ends it too and plays the battle on one step
+    // at a time, so that joins and orders get their turn: on a large map a
+    // single move can take seconds.
     for (
       let left = initial.session.getSession().units.length;
-      ready();
+      left > 0 && ready();
       left -= 1
     ) {
       const ctx = input.context();
       if (ctx.closed || ctx.isPaused || ctx.rollbackBlockReason) break;
-      const playsOn =
-        ctx.session.getSession().currentState.status === GameStatus.Active &&
-        input.onlyComputersFight();
-      if (left <= 0 && !playsOn) break;
-      // A whole battle in one go: let other matches and requests in between.
-      if (playsOn) await new Promise((resolve) => setTimeout(resolve, 0));
+      const alone = playsOn(ctx);
+      // No player's order comes in between: let other matches and requests in.
+      if (alone) await new Promise((resolve) => setTimeout(resolve, 0));
       const activation = serverActivation(ctx.session.getSession(), forces);
       const unitId = activation?.unitId ?? null;
       // Release 4 waits on the initiative winner's order choice before any
       // unit is active; an automated side's pending choice is the server's work.
       const winner = pendingInitiativeWinner(ctx.session.getSession());
       const pickingSide = winner && forces.sides.has(winner) ? winner : null;
-      if (activation === null && !pickingSide && !playsOn) break;
+      if (activation === null && !pickingSide && !alone) break;
       const head = acceptedHead(ctx);
       const identity = JSON.stringify([ctx.matchId, ...head, unitId]);
       const digest = createHash('sha256').update(identity).digest('hex');
@@ -266,17 +273,18 @@ export async function driveCoopOpponent(input: {
       );
       messages.push(...result.messages);
       if (result.recovery) input.halt();
-      if (
-        result.recovery ||
+      stuck =
+        result.recovery != null ||
         result.messages.some((message) => message.kind === 'Error') ||
-        input.context().session === ctx.session
-      )
-        break;
+        input.context().session === ctx.session;
+      if (stuck || alone) break;
     }
   } catch (cause) {
     // Infrastructure details and hidden AI inputs never become wire reasons.
     const stale =
       cause instanceof Error && cause.message === 'opponent-command-stale';
+    // A drop or a pause in mid-command only interrupts; anything else stays.
+    stuck = !stale || input.current();
     if (!stale) {
       logger.error('[CoopOpponentDriver] command failed', cause);
       input.halt();
@@ -289,5 +297,6 @@ export async function driveCoopOpponent(input: {
     initial.sendRefusal(error);
     messages.push(error);
   }
+  if (!stuck && playsOn(input.context())) input.playOn();
   return messages;
 }
