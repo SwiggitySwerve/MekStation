@@ -12,7 +12,7 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import { hitOn, isBroken } from '../maintenance/maintenanceDamage';
+import { hitOn, isBroken, isHitOn } from '../maintenance/maintenanceDamage';
 import { ammoBinPlace } from './partDisplayName';
 
 /**
@@ -66,6 +66,31 @@ export function withNewHits(
     else next[index] = { ...held, hits: [...(held.hits ?? []), hit] };
   }
   return next;
+}
+
+/**
+ * A battle's hits without those that ask for nothing new in the locations it
+ * cost the unit. Blowing a limb off hits every slot in it: a heat sink three
+ * times, and structure as well. There each mounted part counts once, and only
+ * if the record does not list it yet. Hits on a system of the whole unit stay.
+ */
+export function hitsOnParts(
+  hits: readonly CarriedCriticalHit[],
+  state: IUnitCombatState,
+  lost: readonly string[],
+  limits: IUnitMaxState | undefined,
+): readonly CarriedCriticalHit[] {
+  const mounted = limits?.mountedParts;
+  if (!mounted || lost.length === 0) return hits;
+  const listed = new Set(mounted.filter((part) => isBroken(state, part)));
+  return hits.filter((hit) => {
+    if (!lost.includes(hit.location) || WHOLE_UNIT_PARTS.has(hit.componentType))
+      return true;
+    const part = mounted.find((one) => isHitOn(one, hit));
+    if (!part || listed.has(part)) return false;
+    listed.add(part);
+    return true;
+  });
 }
 
 /**
