@@ -29,6 +29,7 @@ import { UnitStateBadges } from '@/components/campaign/RosterStateCards';
 import { RollText } from '@/components/gameplay/RollText';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { maintenanceDamageText } from '@/lib/campaign/maintenance/maintenanceDamageText';
 import {
   maintenanceDamagesOf,
@@ -88,7 +89,7 @@ function maintenanceText(kept: IUnitMaintenance, reversed?: boolean): string {
   const damage = damages.length
     ? `, ${maintenanceDamageText(damages, unitLocationDisplayLabel)}`
     : '';
-  return `${quality} Last check ${check.date}: rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}.${quirks}`;
+  return `${quality} Last check ${formatCampaignDate(check.date)}: rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}.${quirks}`;
 }
 
 /**

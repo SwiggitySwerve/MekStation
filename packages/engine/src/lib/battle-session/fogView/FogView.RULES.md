@@ -35,6 +35,9 @@ tell that the other side has entries.
   host may set `fogDetail`, the last step a match allows.
 - A unit out of sight keeps the mark where it was last seen, as it was then.
   When that hex comes into sight and the unit is not there, the mark goes.
+- Who sees a carrier sees who rides in it, as far as the carrier is known; how
+  much room each takes is for `exact`. Boarding or getting off out of sight
+  changes nothing: the old mark stays, and none appears.
 - Nothing that happens to a unit out of sight is told: not its moves, its
   damage, nor its destruction. A wreck is learned of by seeing it.
 - An aircraft in sight shows its speed, its altitude and its turns. Its thrust,

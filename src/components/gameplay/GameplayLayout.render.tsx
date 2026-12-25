@@ -299,6 +299,7 @@ export function GameplayLayoutView(
         visibleEvents={visibleEvents}
         heatToCome={id && !contact ? heatToCome(session, id) : 0}
         roster={session.units}
+        passengers={session.currentState.passengers}
       />
     );
     return (

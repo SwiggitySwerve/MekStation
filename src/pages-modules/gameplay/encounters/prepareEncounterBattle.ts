@@ -106,6 +106,7 @@ export async function prepareEncounterBattle({
       shared && encounterId ? encounterAllies(shared, encounterId) : undefined,
     arrivals: mapConfig?.arrivals,
     onGround: mapConfig?.onGround,
+    aboard: mapConfig?.aboard,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');

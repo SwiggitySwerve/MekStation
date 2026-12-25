@@ -240,6 +240,37 @@ describe('buildPreparedBattleData', () => {
     expect(JSON.stringify(prepared.playerAdapted)).not.toContain('roster-');
   });
 
+  it('names the vehicle a unit starts in by its id in the battle', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) =>
+      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+    );
+    const force = makeForceWithAssignments([
+      { unitId: 'platoon', pilotId: null },
+      { unitId: 'apc', pilotId: null },
+    ]);
+    const prepared = await buildPreparedBattleData({
+      playerForce: force,
+      opponentForce: makeForceWithAssignments([
+        { unitId: 'squad', pilotId: null },
+      ]),
+      pilots: [],
+      arrivals: { 'apc-assignment': 3 },
+      // A vehicle of the other force is none to start in.
+      aboard: {
+        'platoon-assignment': 'apc-assignment',
+        'squad-assignment': 'apc-assignment',
+      },
+    });
+
+    expect(
+      prepared.gameUnits.map(({ id, startAboard }) => [id, startAboard]),
+    ).toEqual([
+      ['player-1-platoon', 'player-2-apc'],
+      ['player-2-apc', undefined],
+      ['opponent-1-squad', undefined],
+    ]);
+  });
+
   it('threads adapted heat sink count and type into GameCreated unit seeds', async () => {
     adaptUnitMock.mockImplementation(async (unitId, options) => {
       const side = options?.side ?? GameSide.Player;

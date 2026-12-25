@@ -1,104 +1,21 @@
-import { EventEmitter } from 'node:events';
-
 /**
  * A swarm attack in a hosted match: the orders go through the server's intent
  * handling, and both players' mirrors follow the squad or platoon onto the
  * 'Mech, its damage and its letting go.
  */
-import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
-
-import { rulesFingerprint } from '@/constants/appVersion';
 import { adapted, pilot } from '@/engine/__tests__/catalogBattle';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   declareMovementIntent,
   declarePhysicalIntent,
-  endPhaseIntent,
   passActivationIntent,
-  toServerIntent,
 } from '@/lib/multiplayer/gameIntentMap';
-import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
-import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost } from '../ServerMatchHost';
-import { headOf, quotingHead } from './viewerHead.test-helpers';
-
-const HOST = 'pid_host';
-const GUEST = 'pid_guest';
-const MATCH = 'mp-swarm';
-
-/** Keeps what the server sends one player, and passes on what he sends. */
-class WireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  /** Tells the server how far this client has read, as the game page does. */
-  ack(): void {
-    const read = this.sent.map((frame) => {
-      if (frame.kind === 'Event') return frame.deliverySequence ?? 0;
-      return frame.kind === 'ReplayChunk'
-        ? Math.max(0, ...(frame.deliverySequences ?? []))
-        : 0;
-    });
-    this.emit(
-      'message',
-      JSON.stringify({
-        kind: 'DeliveryAck',
-        matchId: MATCH,
-        ts: new Date().toISOString(),
-        streamGeneration: headOf(this.sent).streamGeneration,
-        deliverySequence: Math.max(0, ...read),
-      }),
-    );
-  }
-
-  /** What this player's client folds from the events it was sent. */
-  mirror() {
-    const events = this.sent.flatMap((frame) => {
-      if (frame.kind === 'Event') {
-        return [
-          { sequence: frame.deliverySequence, ...(frame.event as object) },
-        ];
-      }
-      return frame.kind === 'ReplayChunk'
-        ? frame.events.map((event, index) => ({
-            sequence: frame.deliverySequences?.[index],
-            ...(event as object),
-          }))
-        : [];
-    });
-    const mirror = buildMirrorSession(events);
-    if (!mirror) throw new Error('No mirror');
-    return mirror;
-  }
-}
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 4; i += 1) {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  }
-};
+import { GUEST, HOST, openHostedBattle } from './hostedBattle.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const ELEMENTALS = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -112,144 +29,16 @@ it.each([
   "carries a %s's swarm from %s onto %s to both players",
   async (kind, source, hostSource) => {
     const vehicle = hostSource !== ATLAS;
-    const store = new InMemoryMatchStore({ quiet: true });
-    const now = new Date().toISOString();
-    const players = { 'alpha-1': HOST, 'bravo-1': GUEST } as const;
-    await store.createMatch({
-      matchId: MATCH,
-      hostPlayerId: HOST,
-      playerIds: [HOST, GUEST],
-      sideAssignments: [
-        { playerId: HOST, side: 'player' },
-        { playerId: GUEST, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: now,
-      updatedAt: now,
-      config: {
-        mapRadius: 8,
-        turnLimit: 20,
-        fogOfWar: false,
-        optionalRules: [],
-      },
-      layout: '1v1',
-      seats: defaultSeats('1v1').map((seat) => ({
-        ...seat,
-        occupant: {
-          playerId: players[seat.slotId as keyof typeof players],
-          displayName: seat.slotId,
-        },
-        ready: true,
-      })),
-    });
-    const host = ServerMatchHost.create(MATCH, store, {
-      mapRadius: 8,
-      turnLimit: 20,
-      random: new SeededRandom(42),
-      diceSeed: 42,
-      // Lobby matches play alternating turns (matchUnitBootstrap.ts).
-      sequencedTurns: true,
-      grid: createMinimalGrid(8),
-      playerUnits: [adapted(source, GameSide.Player, 'squad')],
-      opponentUnits: [adapted(hostSource, GameSide.Opponent, 'atlas')],
-      // A piloting skill of 0 needs a 2, so the squad cannot miss.
-      gameUnits: [
-        { ...pilot('squad', GameSide.Player), piloting: 0 },
-        pilot('atlas', GameSide.Opponent),
-      ],
-    });
-    await flush();
-    const sockets = new Map<string, WireSocket>();
-    for (const playerId of [HOST, GUEST]) {
-      const socket = new WireSocket();
-      sockets.set(playerId, socket);
-      await bindMultiplayerSocketConnection({
-        socket,
-        registry: { getOrCreate: async () => host },
-        matchId: MATCH,
-        verifiedPlayerId: playerId,
-        logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
+    const { host, session, phase, send, advanceTo, mirrors } =
+      await openHostedBattle({
+        playerUnits: [adapted(source, GameSide.Player, 'squad')],
+        opponentUnits: [adapted(hostSource, GameSide.Opponent, 'atlas')],
+        // A piloting skill of 0 needs a 2, so the squad cannot miss.
+        gameUnits: [
+          { ...pilot('squad', GameSide.Player), piloting: 0 },
+          pilot('atlas', GameSide.Opponent),
+        ],
       });
-      socket.emit(
-        'message',
-        JSON.stringify({
-          kind: 'SessionJoin',
-          matchId: MATCH,
-          ts: new Date().toISOString(),
-          playerId,
-          token: playerId,
-          replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
-          rulesFingerprint: rulesFingerprint(),
-        }),
-      );
-    }
-    await flush();
-    const session = () => host.getSessionForTests();
-    const phase = () => session().currentState.phase;
-
-    // Each order comes a second after the last, inside the server's rate limit.
-    let clock = Date.now();
-    jest.spyOn(Date, 'now').mockImplementation(() => clock);
-    let sent = 0;
-    const send = async (
-      playerId: string,
-      intent: IGameIntent,
-    ): Promise<void> => {
-      const wire = toServerIntent(intent);
-      if (!wire) throw new Error(`No wire form of ${intent.type}`);
-      sent += 1;
-      clock += 1000;
-      const socket = sockets.get(playerId)!;
-      socket.emit(
-        'message',
-        JSON.stringify(
-          quotingHead(
-            {
-              kind: 'Intent',
-              matchId: MATCH,
-              ts: new Date().toISOString(),
-              playerId,
-              intent: wire,
-              intentId: `intent-${sent}`,
-            },
-            socket.sent,
-          ),
-        ),
-      );
-      await flush();
-      sockets.forEach((socket) => socket.ack());
-      await flush();
-    };
-    const advanceTo = async (target: GamePhase): Promise<void> => {
-      for (let step = 0; phase() !== target; step += 1) {
-        if (step > 20) throw new Error(`Stuck in ${phase()} before ${target}`);
-        // A unit whose turn it is stands still, or passes its fire or melee.
-        const active = getActivePhaseUnitId(session());
-        if (active) {
-          const owner = active === 'atlas' ? GUEST : HOST;
-          const { position } = session().currentState.units[active];
-          await send(
-            owner,
-            phase() === GamePhase.Movement
-              ? declareMovementIntent(owner, {
-                  unitId: active,
-                  to: position,
-                  facing: Facing.South,
-                  movementType: 'stationary',
-                })
-              : passActivationIntent(owner, active),
-          );
-          continue;
-        }
-        // The initiative winner must first say who moves first.
-        const winner = pendingInitiativeWinner(session());
-        const playerId = winner === GameSide.Opponent ? GUEST : HOST;
-        await send(
-          playerId,
-          endPhaseIntent(playerId, winner ? GameSide.Player : undefined),
-        );
-      }
-    };
     const order = async (attackType: 'swarm' | 'stop-swarm'): Promise<void> => {
       // The Atlas passes if the turns give it the first order.
       if (getActivePhaseUnitId(session()) === 'atlas') {
@@ -294,8 +83,6 @@ it.each([
       }
       await advanceTo(GamePhase.WeaponAttack);
     };
-    const mirrors = () =>
-      [...sockets.values()].map((socket) => socket.mirror());
     const expectLink = (squad?: string, hostId?: string): void => {
       for (const mirror of mirrors()) {
         const { units } = mirror.currentState;

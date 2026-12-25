@@ -1,4 +1,4 @@
-/** The turn each unit arrives, set on the pre-battle page. */
+/** The turn each unit arrives and what it starts in, set on the pre-battle page. */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
@@ -105,4 +105,59 @@ it('only names the late units where the turns are not to be changed', () => {
   expect(screen.getByTestId('arrival-b')).toHaveTextContent(
     'Arrives on Turn 6',
   );
+});
+
+describe('the vehicle a unit starts in', () => {
+  const RIDES = { a: ['b'], b: [] };
+
+  function Rides({ onChange }: { readonly onChange: (next: object) => void }) {
+    const [aboard, setAboard] = useState<Readonly<Record<string, string>>>({});
+    return (
+      <ForceCard
+        title="Player Force"
+        forceRef={forceRef}
+        force={force}
+        side="player"
+        onArrivals={jest.fn()}
+        rides={RIDES}
+        aboard={aboard}
+        onAboard={(next) => {
+          setAboard(next);
+          onChange(next);
+        }}
+      />
+    );
+  }
+
+  it('is offered to a unit that may ride, which then has no turn of its own', () => {
+    const onChange = jest.fn();
+    render(<Rides onChange={onChange} />);
+    expect(screen.queryByLabelText('Slot 2: Starts')).toBeNull();
+    const starts = screen.getByLabelText('Slot 1: Starts');
+    expect(starts).toHaveDisplayValue('On the Map');
+    fireEvent.change(starts, { target: { value: 'b' } });
+    expect(onChange).toHaveBeenLastCalledWith({ a: 'b' });
+    expect(starts).toHaveDisplayValue('Aboard Slot 2');
+    expect(screen.queryByLabelText('Slot 1: Arrives on Turn')).toBeNull();
+    expect(screen.getByLabelText('Slot 2: Arrives on Turn')).toBeVisible();
+    fireEvent.change(starts, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith({});
+  });
+
+  it('shows the map where the battle would refuse the vehicle', () => {
+    render(
+      <ForceCard
+        title="Player Force"
+        forceRef={forceRef}
+        force={force}
+        side="player"
+        rides={RIDES}
+        aboard={{ a: 'gone' }}
+        onAboard={jest.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('Slot 1: Starts')).toHaveDisplayValue(
+      'On the Map',
+    );
+  });
 });

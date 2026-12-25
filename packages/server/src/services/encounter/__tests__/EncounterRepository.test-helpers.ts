@@ -197,6 +197,19 @@ describe('EncounterRepository', () => {
       expect(store([])).not.toHaveProperty('onGround');
     });
 
+    it('keeps who starts in which vehicle, until it is taken away', () => {
+      const { id } = repository.createEncounter({ name: 'Aboard' });
+      const store = (aboard: Record<string, string> | null) => {
+        repository.updateEncounter(id!, { mapConfig: { aboard } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      const aboard = { 'slot-1': 'slot-2' };
+      expect(store(aboard)).toMatchObject({ radius: 6, aboard });
+      expect(store({})).not.toHaveProperty('aboard');
+      expect(store(aboard)).toHaveProperty('aboard');
+      expect(store(null)).not.toHaveProperty('aboard');
+    });
+
     it('should use template defaults when template is specified', () => {
       const result = repository.createEncounter({
         name: 'Duel Encounter',

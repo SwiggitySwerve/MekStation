@@ -284,6 +284,7 @@ function adaptConstruction(
     ...(vehicle ? vehicleOrFighterEquipment(fullUnit, weapons) : {}),
     ...(conversionMode !== undefined ? { conversionMode } : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
+    ...(vehicle?.troopRooms ? { troopRooms: vehicle.troopRooms } : {}),
     ...(pods.length > 0 ? { vehiclePods: pods } : {}),
     side,
     position,

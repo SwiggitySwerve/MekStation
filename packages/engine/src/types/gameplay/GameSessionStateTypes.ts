@@ -248,6 +248,38 @@ export type PpcCapacitorCharge =
   | 'discharging'
   | 'fired';
 
+/** One place for infantry in a vehicle. */
+export interface ITroopRoom {
+  readonly kind: 'compartment' | 'infantryBay' | 'battleArmorBay';
+  /** Tons; squads in a battle armor bay. */
+  readonly space: number;
+}
+
+/** What a platoon or squad takes up aboard, in tons. */
+export interface ITransportMass {
+  readonly perTrooper: number;
+  /** Counted whatever the losses: ammunition, mounts, a whole squad. */
+  readonly fixed: number;
+  /** Each field gun, counted while its crew lives. */
+  readonly guns?: readonly number[];
+  /** Space in an infantry bay, which has quarters for a whole platoon. */
+  readonly cubicle: number;
+}
+
+/** A place inside a carrier. */
+export interface IPlaceAboard {
+  readonly carrierId: string;
+  /** Index into the carrier's `troopRooms`. */
+  readonly room: number;
+  /** What it takes of that room, by its strength when it went in. */
+  readonly space: number;
+}
+
+/** A unit aboard another. */
+export interface IPassenger extends IPlaceAboard {
+  readonly unit: IUnitGameState;
+}
+
 export interface IUnitGameState {
   /** Unit ID */
   readonly id: string;
@@ -286,12 +318,6 @@ export interface IUnitGameState {
    * legacy fixtures without torso/arm posture state.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Whether this unit is currently transported as a passenger. Explicit true
-   * blocks source-backed physical targetability; undefined preserves legacy
-   * fixtures without transport state.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Whether this unit is currently conducting a swarm attack against another
    * unit. Explicit true blocks source-backed physical targetability;
@@ -864,7 +890,10 @@ export interface IUnitGameState {
   };
   /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
   readonly sitsOutPhase?: GamePhase;
-  /** Infantry that came off a living host this turn does nothing more in it. */
+  /**
+   * Infantry that came off a living host, or got off its carrier, this turn does
+   * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
+   */
   readonly cameOffHost?: boolean;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
@@ -902,6 +931,15 @@ export interface IUnitGameState {
    * amphibious one floats on water.
    */
   readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
+  /** Room for infantry inside the vehicle, in the order of its record. */
+  readonly troopRooms?: readonly ITroopRoom[];
+  /**
+   * How many units ride in it; absent for none. Counted from the state's
+   * `passengers` by their owner, `gameState/passengerState.ts`.
+   */
+  readonly passengersAboard?: number;
+  /** What a platoon or squad takes up aboard; absent: nobody can carry it. */
+  readonly transportMass?: ITransportMass;
   /**
    * Battle armor that closes its own holes, or a vehicle without sealing;
    * recorded only in harmful air.
@@ -1146,7 +1184,8 @@ export interface IGameState {
   };
   /**
    * Units still on their way, as they will arrive, the turn they are due and
-   * the hex their side chose for them.
+   * the hex their side chose for them. One that comes inside a vehicle has its
+   * place there instead of a hex.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
@@ -1156,9 +1195,15 @@ export interface IGameState {
         readonly turn: number;
         readonly unit: IUnitGameState;
         readonly hex?: IHexCoordinate;
+        readonly aboard?: IPlaceAboard;
       }
     >
   >;
+  /**
+   * Units aboard another, as they went in; the position is the carrier's when
+   * it is needed. Absent when none is. Owner: `gameState/passengerState.ts`.
+   */
+  readonly passengers?: Readonly<Record<string, IPassenger>>;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
   /** Only in a fogged battle's view on a player's device. */

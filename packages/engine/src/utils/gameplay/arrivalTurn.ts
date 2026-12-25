@@ -70,15 +70,20 @@ export const arrivalTurnsSchema = z.record(
   z.number().int().min(2).max(LAST_ARRIVAL_TURN),
 );
 
+/** Who starts in which vehicle, both by their slot id. */
+export const startAboardSchema = z.record(z.string(), z.string());
+
 /**
  * The turns of one side's slots. A side never starts with nobody on the map:
- * when all of its units would come later, the first of them start on it.
+ * when all of its units would come later, the first of them start on it. A unit
+ * inside a vehicle (`carriers`, by slot) comes with it.
  */
 export function arrivalsOfSide(
   slotIds: readonly string[],
   arrivals: Readonly<Record<string, number>> | null | undefined,
+  carriers?: Readonly<Record<string, string>> | null,
 ): (slotId: string) => { readonly arrivesOnTurn?: number } {
-  const turnOf = (id: string) => arrivals?.[id] ?? 1;
+  const turnOf = (id: string) => arrivals?.[carriers?.[id] ?? id] ?? 1;
   const first = Math.min(...slotIds.map(turnOf));
   return (id) => {
     const turn = turnOf(id);

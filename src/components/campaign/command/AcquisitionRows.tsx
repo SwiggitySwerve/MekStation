@@ -9,6 +9,7 @@ import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button } from '@/components/ui';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -37,10 +38,6 @@ function StatusSign({
   const word = status.replace('_', ' ');
   const kind: LogKind | undefined = STATUS_KIND[status];
   return kind ? <KindSign kind={kind} word={word} /> : <>{word}</>;
-}
-
-function formatDate(value: string): string {
-  return new Date(value).toISOString().slice(0, 10);
 }
 
 function oddsText({ needed, who, where }: ISearchOdds): string {
@@ -92,11 +89,11 @@ export function AcquisitionRequestRow({
             </CampaignFact>
           ) : null}
           {request.orderedDate ? (
-            <span>Ordered: {formatDate(request.orderedDate)}</span>
+            <span>Ordered: {formatCampaignDate(request.orderedDate)}</span>
           ) : null}
           {request.deliveryDate ? (
             <span className="text-text-theme-primary font-semibold">
-              Arrives: {formatDate(request.deliveryDate)}
+              Arrives: {formatCampaignDate(request.deliveryDate)}
             </span>
           ) : null}
         </>
@@ -161,7 +158,7 @@ export function InventoryRow({
       facts={
         <>
           <CampaignFact icon="calendar" word="Acquired">
-            {new Date(item.acquiredAt).toISOString().slice(0, 10)}
+            {formatCampaignDate(item.acquiredAt)}
           </CampaignFact>
         </>
       }

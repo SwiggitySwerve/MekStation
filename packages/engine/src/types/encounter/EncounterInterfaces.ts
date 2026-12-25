@@ -171,6 +171,12 @@ export interface IMapConfiguration {
    */
   readonly onGround?: readonly string[] | null;
   /**
+   * The vehicle each unit starts in, both by their slot in the same force.
+   * Absent: everyone starts on the map. An update sends all of them, or `null`
+   * for none.
+   */
+  readonly aboard?: Readonly<Record<string, string>> | null;
+  /**
    * A loaded board file. It replaces the terrain preset and decides the
    * radius. `null` only appears in an update, to take a stored board away.
    */
