@@ -12,6 +12,10 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import {
   exportSavedUnitDesign,
@@ -328,6 +332,39 @@ describe('caveats name what does not survive', () => {
     expect(result.checked.join(' ')).toMatch(/trooper and anti-personnel/i);
     expect(result.caveats).toEqual([]);
     expect(result.readBackMatches).toBe(true);
+  });
+
+  // The claws of a new suit are settings; the file mounts them.
+  it('does not call the claws of a new suit misplaced', async () => {
+    const suit = serializeCustomSmallUnitState(
+      createDefaultBattleArmorState({
+        name: 'Probe A',
+        techBase: TechBase.INNER_SPHERE,
+      }),
+      {
+        id: 'saved-design-1',
+        chassis: 'Probe',
+        variant: 'A',
+        era: Era.CLAN_INVASION,
+      },
+    );
+    jest.mocked(customUnitApiService.getById).mockResolvedValue({
+      ...suit,
+      currentVersion: SHOWN_VERSION,
+    } as unknown as IFullUnit);
+    const result = expectReady(
+      await exportSavedUnitDesign({
+        id: suit.id,
+        chassis: String(suit.chassis),
+        variant: 'A',
+        unitType: suit.unitType,
+        currentVersion: SHOWN_VERSION,
+      }),
+    );
+    expect(result.file.content).toContain('BABattleClaw:LA');
+    expect(result.caveats).not.toContainEqual(
+      expect.stringContaining('Equipment'),
+    );
   });
 
   it('still names what a BA file does not carry once its mounts read back', async () => {
