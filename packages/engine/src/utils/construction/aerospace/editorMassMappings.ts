@@ -12,11 +12,7 @@ import type { EngineType } from '@/types/construction/EngineType';
 import type { ISmallCraftCrew } from '@/types/unit/AerospaceInterfaces';
 import type { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
 
-import {
-  DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-  parseCapitalTransporterString,
-  type ITransportBayTypeRule,
-} from '@/services/units/handlers/transportBayParsing';
+import { parseCapitalTransporterString } from '@/services/units/handlers/transportBayParsing';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import {
   AerospaceCockpitType,
@@ -79,12 +75,6 @@ export function resolveActiveEngineType(
   return resolveAerospaceActiveEngineType(state, isClanChassis);
 }
 
-const SMALL_CRAFT_BAY_RULES: readonly ITransportBayTypeRule[] = [
-  { tokens: ['battlearmor'], type: BayType.BATTLE_ARMOR },
-  { tokens: ['infantry', 'troopspace'], type: BayType.INFANTRY },
-  ...DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-];
-
 /** True when a raw BLK `<transporters>` line declares crew/passenger quarters. */
 export function isQuartersTransporterLine(line: string): boolean {
   return itemAt(line.split(':'), 0).trim().toLowerCase().includes('quarters');
@@ -100,15 +90,14 @@ export function mapAerospaceTransporterBays(
   return transporters
     .filter((line) => !isQuartersTransporterLine(line))
     .flatMap(
-      (line, index) =>
-        parseCapitalTransporterString(line, index + 1, SMALL_CRAFT_BAY_RULES) ??
-        [],
+      (line, index) => parseCapitalTransporterString(line, index + 1) ?? [],
     );
 }
 
 /**
  * True when live editor `bays` still match the non-quarters bay lines derived
- * from raw BLK `transporters` (no bay added, removed, or edited).
+ * from raw BLK `transporters` (no bay added, removed, or edited). Designs saved
+ * before `mekbay` was read as a Mech bay hold it as cargo; that is no edit.
  */
 export function baysMatchRawTransporters(
   bays: readonly ITransportBay[],
@@ -122,7 +111,10 @@ export function baysMatchRawTransporters(
       Number.isNaN(bay.doors) && Number.isNaN(ref.doors)
         ? true
         : bay.doors === ref.doors;
-    return bay.type === ref.type && bay.capacity === ref.capacity && doorsMatch;
+    const typesMatch =
+      bay.type === ref.type ||
+      (ref.type === BayType.MECH && bay.type === BayType.CARGO);
+    return typesMatch && bay.capacity === ref.capacity && doorsMatch;
   });
 }
 

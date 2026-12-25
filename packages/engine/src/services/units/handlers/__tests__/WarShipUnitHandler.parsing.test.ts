@@ -7,7 +7,11 @@
 import { TechBase, RulesLevel } from '@/types/enums';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { CapitalArc, KFDriveType } from '@/types/unit/CapitalShipInterfaces';
+import {
+  BayType,
+  CapitalArc,
+  KFDriveType,
+} from '@/types/unit/CapitalShipInterfaces';
 
 import {
   type WarShipUnitHandler,
@@ -24,6 +28,31 @@ describe('WarShipUnitHandler', () => {
   });
 
   describe('parse', () => {
+    // Every transporter name MegaMek's BLKFile.java reads that BayType can name.
+    it.each([
+      ['mekbay:4.0:2', BayType.MECH],
+      ['mechbay:4.0:2', BayType.MECH],
+      ['lightvehiclebay:4.0:2', BayType.VEHICLE],
+      ['heavyvehiclebay:4.0:2', BayType.VEHICLE],
+      ['infantrybay:4.0:2', BayType.INFANTRY],
+      ['troopspace:12.0', BayType.INFANTRY],
+      ['battlearmorbay:4.0:2', BayType.BATTLE_ARMOR],
+      ['asfbay:2.0:2', BayType.FIGHTER],
+      ['artsasfbay:2.0:2', BayType.FIGHTER],
+      ['smallcraftbay:2.0:2', BayType.SMALL_CRAFT],
+      ['cargobay:74.5:2', BayType.CARGO],
+      ['liquidcargobay:74.5:2', BayType.CARGO],
+      ['protomekbay:5.0:1', BayType.CARGO],
+    ])('reads the WarShip transporter %s as %s', (line, type) => {
+      const result = handler.parse(
+        createMockBlkDocument({ transporters: [line] }),
+      );
+
+      expect(result.data?.unit?.transportBays.map((b) => b.type)).toEqual([
+        type,
+      ]);
+    });
+
     it('should parse basic WarShip successfully', () => {
       const doc = createMockBlkDocument();
       const result = handler.parse(doc);

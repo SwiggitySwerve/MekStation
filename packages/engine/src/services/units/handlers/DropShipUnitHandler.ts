@@ -14,12 +14,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   type IDropShip,
   DropShipDesignType,
-  BayType,
   CapitalArc,
 } from '@/types/unit/CapitalShipInterfaces';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
-
-import type { ITransportBayTypeRule } from './transportBayParsing';
 
 import {
   AbstractUnitTypeHandler,
@@ -47,20 +44,6 @@ import {
   pushTonnageRangeErrors,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-const DROPSHIP_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule[] = [
-  { tokens: ['mech'], type: BayType.MECH },
-  { tokens: ['vehicle', 'light'], type: BayType.VEHICLE },
-  { tokens: ['infantry'], type: BayType.INFANTRY },
-  { tokens: ['battlearmor', 'ba'], type: BayType.BATTLE_ARMOR },
-  { tokens: ['fighter', 'asf'], type: BayType.FIGHTER },
-  { tokens: ['smallcraft'], type: BayType.SMALL_CRAFT },
-  { tokens: ['cargo'], type: BayType.CARGO },
-];
 
 // ============================================================================
 // DropShip Unit Handler
@@ -118,10 +101,7 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
     const crewConfiguration = buildCapitalCrewConfiguration(document, 2);
 
     // Transport bays
-    const transportBays = parseCapitalTransportBays(
-      document,
-      DROPSHIP_TRANSPORT_BAY_RULES,
-    );
+    const transportBays = parseCapitalTransportBays(document);
 
     // Crew quarters
     const quarters = parseCapitalCrewQuarters(document);
