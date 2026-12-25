@@ -273,6 +273,7 @@ export default function PersonnelPage(): React.ReactElement {
       subtitle={campaign.name}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={campaign.id}

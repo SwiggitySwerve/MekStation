@@ -542,6 +542,7 @@
   "packages/engine/src/engine/__tests__/phase1Capstone.test.ts": 3000,
   "src/__tests__/integration/phase3RoundTrip.test.ts": 650,
   "src/__tests__/integration/phase4CampaignRoundTrip.test.ts": 1130,
+  "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.corrections.test.ts": 8000,
   "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.test.ts": 7600,
   "packages/server/src/lib/multiplayer/server/__tests__/fogStreams.freeForAll.test.ts": 20000,
   "packages/server/src/lib/multiplayer/server/__tests__/phase4Multiplayer.test.ts": 1110,

@@ -154,6 +154,13 @@ it('hits nobody for what the pilot came in with', () => {
   expect(hitsOf(wounds)).toBe(1);
 });
 
+it('hits only the rest aboard a lost craft whose pilot came in with hits', () => {
+  const { wounds } = settle({ destroyed: true, openingWounds: 2 });
+  // Four of six; the pilot shows the old wounds whether drawn or not.
+  const others = crewIds.filter((id) => (wounds[id] ?? 0) > 0).length;
+  expect([3, 4]).toContain(others);
+});
+
 it('leaves a pilot alone aboard with the hits of the battle', () => {
   expect(settle({ wounds: 2 }, []).wounds).toEqual({ pilot: 2 });
   expect(settle({ destroyed: true }, []).wounds).toEqual({ pilot: 0 });

@@ -74,7 +74,11 @@ function vesselPeople(
 /**
  * How each person aboard a small craft came out, by id; undefined for every
  * other unit and for a pilot alone, who takes the battle's hits. Its loss counts
- * as six hits, and hits the pilot came in with do not count.
+ * as six hits, and hits the pilot came in with do not count, also not then
+ * (:1360-1373).
+ *
+ * MekHQ takes the casualties from the full crew and lets some fall on unnamed
+ * people. Here an empty seat has nobody in it, so they come from those aboard.
  */
 export function vesselCrewStates(
   campaign: ICampaign,
@@ -86,7 +90,7 @@ export function vesselCrewStates(
   if (!people) return undefined;
   const { wounds } = delta.crewState ?? delta.pilotState;
   const before = delta.openingCondition?.pilotWounds ?? 0;
-  const hits = isLost(delta) ? MAX_WOUNDS : Math.max(0, wounds - before);
+  const hits = Math.max(0, (isLost(delta) ? MAX_WOUNDS : wounds) - before);
   const casualties = Math.ceil((people.length * hits) / MAX_WOUNDS);
   const drawn = people
     .map((id) => ({

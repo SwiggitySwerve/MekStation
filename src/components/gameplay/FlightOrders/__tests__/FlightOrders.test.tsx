@@ -80,7 +80,9 @@ describe('FlightOrders', () => {
     expect(screen.getByTestId('flight-summary')).toHaveTextContent('of 6 safe');
     press('Increase HE Bombs');
     press('Increase Cluster Bombs');
-    expect(screen.getByText(/2 of 2 bombs aboard/)).toBeInTheDocument();
+    expect(screen.getByText(/2 of 2 bombs aboard/)).toHaveTextContent(
+      'They add 25 to its Battle Value.',
+    );
     expect(
       screen.getByRole('button', { name: 'Increase HE Bombs' }),
     ).toBeDisabled();
@@ -89,6 +91,30 @@ describe('FlightOrders', () => {
     expect(fly).toHaveBeenCalledWith(
       'fighter',
       expect.objectContaining({ bombs: { he: 1, cluster: 1 } }),
+    );
+  });
+
+  it('loads the bomb bay of an aircraft with the quirk, at no thrust', () => {
+    const { fly } = open(
+      { bayCapacity: 2, flight: undefined },
+      { unitQuirks: ['internal_bomb'] },
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Increase HE Bombs' }),
+    ).toBeNull();
+    press('Increase Bay: HE Bombs');
+    press('Increase Bay: HE Bombs');
+    expect(screen.getByText(/2 of 2 in the bomb bay/)).toHaveTextContent(
+      'They add 24 to its Battle Value.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Increase Bay: Cluster Bombs' }),
+    ).toBeDisabled();
+    expect(screen.getByTestId('flight-summary')).toHaveTextContent('of 6 safe');
+    press('Fly');
+    expect(fly).toHaveBeenCalledWith(
+      'fighter',
+      expect.objectContaining({ bayBombs: { he: 2, cluster: 0 } }),
     );
   });
 
@@ -104,7 +130,7 @@ describe('FlightOrders', () => {
         screen.getByRole('button', { name: `Increase ${type} Bombs` }),
       ).toBeDisabled();
     expect(
-      screen.getByText(/stores hold 1 HE and 0 cluster bombs/),
+      screen.getByText(/stores hold 1 HE Bombs, 0 Cluster Bombs\./),
     ).toBeInTheDocument();
   });
 

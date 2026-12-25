@@ -167,6 +167,29 @@ describe('a mission with hidden information', () => {
       expect(sent(player)).toContain(ENEMY);
   });
 
+  it('lets only the host at headquarters correct the battle', async () => {
+    const correct = (playerId: string) =>
+      battle.order(playerId, {
+        kind: 'GmCorrection',
+        correction: { family: 'heat', unitId: 'opponent-unit', heat: 7 },
+      });
+    await open({ separateGm: true, meta: named });
+    expect(refusals(await correct('guest'))).toHaveLength(1);
+    expect(refusals(await correct('gm'))).toEqual([]);
+    expect(battle.state.units['opponent-unit'].heat).toBe(7);
+    expect(sent('gm')).toContain('"heat":7');
+    for (const player of ['host', 'guest', 'ally'])
+      expect(sent(player)).not.toContain(ENEMY);
+    await battle.dispose();
+
+    // A host who deploys would learn the enemy from the refusals.
+    await open({ meta: named });
+    const answer = await correct('host');
+    expect(refusals(answer)).toHaveLength(1);
+    expect(JSON.stringify(answer)).toContain('takes no corrections');
+    expect(battle.state.units['opponent-unit'].heat).toBe(0);
+  });
+
   it('keeps the enemy hidden over a reconnect and a restart', async () => {
     await open({ separateGm: true, meta: named });
     await fightOn();

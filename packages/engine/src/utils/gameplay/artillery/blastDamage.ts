@@ -1,6 +1,6 @@
 /**
- * What an artillery blast does to the board: woods, buildings and every unit
- * in it, friend or foe. Rules: RULES.md. MegaMek 48fcb2f64a1b.
+ * What an artillery blast does to the board: woods, ice, buildings and every
+ * unit in it, friend or foe. Rules: RULES.md. MegaMek 48fcb2f64a1b.
  */
 import type {
   IGameEvent,
@@ -19,13 +19,13 @@ import type { IBlastCell } from '../blastShape';
 import type { D6Roller } from '../diceTypes';
 import type { IArtilleryWeapon } from './artilleryWeapons';
 
-import { computeBuildingDamageTerrainChange } from '../damageableCover';
 import { struckInGroupsEvents } from '../fallOnUnit';
 import { calculateFiringArc } from '../firingArc';
 import { createTerrainChangedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionCore';
 import { coordToKey, hexEquals } from '../hexMath';
-import { damagedWoodsTerrain } from '../hexTarget';
+import { computeHexTargetTerrainChange } from '../hexTarget';
+import { dropThroughIce } from '../iceBreak';
 import { maximumBuildingHeight } from '../lineOfSight.terrain';
 import { splitPhysicalDamageIntoClusters } from '../physicalAttacks';
 import {
@@ -97,38 +97,31 @@ function occupies(unit: IUnitGameState, hex: IHexCoordinate): boolean {
     : hexEquals(unit.position, hex);
 }
 
-/** What one cell of the blast does to the hex: woods take double. */
+const BLASTED = ['woods', 'ice', 'building'] as const;
+
+/** What one cell of the blast does to `kind` in the hex: woods and ice take double. */
 function terrainChange(
+  kind: (typeof BLASTED)[number],
   { sourceId }: IBlast,
   cell: IBlastCell,
   hex: IHex,
   grid: IHexGrid,
 ): ITerrainChangedPayload | undefined {
   const height = maximumBuildingHeight(terrainFeaturesFromString(hex.terrain));
-  if (height > 0) {
-    // The blast below ground meets no basement here.
-    return cell.level >= hex.elevation && cell.level < hex.elevation + height
-      ? computeBuildingDamageTerrainChange({
-          grid,
-          coord: cell.hex,
-          damage: cell.damage * cell.toBuilding,
-          attackerId: sourceId,
-        })
-      : undefined;
-  }
-  if (cell.level !== hex.elevation) return undefined;
-  const terrain = damagedWoodsTerrain(hex.terrain, cell.damage * 2);
-  return terrain === undefined
-    ? undefined
-    : {
+  // The blast below ground meets no basement here.
+  const reached =
+    kind === 'building'
+      ? cell.level >= hex.elevation && cell.level < hex.elevation + height
+      : height === 0 && cell.level === hex.elevation;
+  return reached
+    ? computeHexTargetTerrainChange({
+        grid,
         hex: cell.hex,
-        terrain,
-        elevation: hex.elevation,
-        previousTerrain: hex.terrain,
-        previousElevation: hex.elevation,
-        reason: 'weapons_fire',
-        sourceUnitId: sourceId,
-      };
+        kind,
+        damage: cell.damage * (kind === 'building' ? cell.toBuilding : 2),
+        attackerId: sourceId,
+      })
+    : undefined;
 }
 
 /**
@@ -150,15 +143,15 @@ export function artilleryBlastEvents(
   for (const cell of flak
     ? flakBlast(shell, center, impact, flak)
     : shellBlast(shell, center, impact)) {
-    const now = effectiveSessionGrid(current, grid);
-    const hex = now?.hexes.get(coordToKey(cell.hex));
-    if (!now || !hex) continue;
-    const { turn, phase, units } = current.currentState;
     // Flak at an aircraft leaves the ground alone (TWGameManager.java:32114).
-    const change = flak?.aircraft
-      ? undefined
-      : terrainChange(blast, cell, hex, now);
-    if (change)
+    for (const kind of flak?.aircraft ? [] : BLASTED) {
+      // Read again for each kind: one hex may hold woods and ice.
+      const before = effectiveSessionGrid(current, grid);
+      const target = before?.hexes.get(coordToKey(cell.hex));
+      const change =
+        before && target && terrainChange(kind, blast, cell, target, before);
+      if (!change) continue;
+      const { turn, phase } = current.currentState;
       current = appendEvent(
         current,
         createTerrainChangedEvent(
@@ -169,6 +162,13 @@ export function artilleryBlastEvents(
           change,
         ),
       );
+      if (kind === 'ice')
+        current = dropThroughIce(current, cell.hex, { d6Roller, grid });
+    }
+    const now = effectiveSessionGrid(current, grid);
+    const hex = now?.hexes.get(coordToKey(cell.hex));
+    if (!now || !hex) continue;
+    const { units } = current.currentState;
     for (const id of Object.keys(units)) {
       const unit = entryAt(units, id);
       if (

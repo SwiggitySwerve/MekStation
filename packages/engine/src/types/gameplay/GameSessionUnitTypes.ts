@@ -573,6 +573,8 @@ export interface IGameUnit {
     readonly spheroid?: true;
     /** Bombs it can be loaded with; absent for none. */
     readonly bombCapacity?: number;
+    /** Bombs its bomb bay holds; absent without the quirk for it. */
+    readonly bayCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   /**

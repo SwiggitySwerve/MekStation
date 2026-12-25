@@ -68,6 +68,11 @@ export enum PSRTrigger {
   ControlledSideslip = 'controlled_sideslip',
   FlankingAndTurning = 'flanking_and_turning',
   OutOfControl = 'out_of_control',
+  // An aircraft's thrust in one hex, on its structure and on its pilot
+  StructuralStress = 'structural_stress',
+  GForces = 'g_forces',
+  // Fire from the ground on an open bomb bay; the bay blows up at the target
+  BombBayHit = 'bomb_bay_hit',
 
   // Collapse/failure triggers
   BuildingCollapse = 'building_collapse',

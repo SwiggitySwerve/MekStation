@@ -848,7 +848,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     await open();
     expect(setting()).toHaveValue('');
     expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
-      /it cannot be corrected or rewound/,
+      /it cannot be rewound/,
     );
     fireEvent.change(setting(), { target: { value: pick } });
     // A reload keeps the choice.

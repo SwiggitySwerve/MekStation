@@ -88,21 +88,25 @@ export function fogAccess(
   return side as GameSide;
 }
 
+type LedMatch = Parameters<typeof fogAccess>[0];
+
+/**
+ * Whether `playerId` is the host and holds no side: they sit with the watchers
+ * or, in a co-op mission, which has no seats for them, deploy nothing.
+ */
+export function hostsAsWatcher(meta: LedMatch, playerId: string): boolean {
+  if (meta.hostPlayerId !== playerId) return false;
+  return meta.coopMission
+    ? !hostDeploys(meta)
+    : isSpectatorPlayer(meta.seats ?? [], playerId);
+}
+
 /**
  * Whether `playerId` leads a match with hidden information without a side:
  * the only one who may tell a side what the other one hides.
  */
-export function leadsFoggedMatch(
-  meta: Parameters<typeof fogAccess>[0],
-  playerId: string,
-): boolean {
-  return (
-    meta.config.fogOfWar === true &&
-    meta.hostPlayerId === playerId &&
-    (meta.coopMission
-      ? !hostDeploys(meta)
-      : isSpectatorPlayer(meta.seats ?? [], playerId))
-  );
+export function leadsFoggedMatch(meta: LedMatch, playerId: string): boolean {
+  return meta.config.fogOfWar === true && hostsAsWatcher(meta, playerId);
 }
 
 /**
