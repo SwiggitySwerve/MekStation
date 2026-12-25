@@ -139,7 +139,9 @@ export function ActiveContractCard({
           word="Time Left"
           data-testid="active-contract-days-remaining"
         >
-          {plural(contract.daysRemaining, 'day')} remaining
+          {contract.startsInDays === undefined
+            ? `${plural(contract.daysRemaining, 'day')} remaining`
+            : `Starts in ${plural(contract.startsInDays, 'day')}`}
         </CampaignFact>
       </p>
       <div className="text-text-theme-secondary mt-2 text-xs">

@@ -89,7 +89,7 @@ describe('who searches', () => {
   it('rolls against the skill and availability of the person named', () => {
     // Regular technician 6, availability D -1.
     expect(run({ partSearchSkill: 'anyTech' }).text).toEqual([
-      'Acquisition successful: a (1x). Ann rolled 12, needed 5.',
+      'Acquisition successful: a (1x), arrives 3025-05-02. Ann rolled 12, needed 5.',
     ]);
     expect(
       run(
@@ -234,7 +234,7 @@ describe('other planets', () => {
     expect(text).toEqual([
       'Searched for a (1x). Home: Ann rolled 12, needed 25.',
       'Searched for a (1x). Galatea: Ann rolled 12, needed 5.',
-      'Acquisition successful: a (1x). Found on Galatea. Ann rolled 12, needed 5.',
+      'Acquisition successful: a (1x), arrives 3025-01-22. Found on Galatea. Ann rolled 12, needed 5.',
     ]);
     expect(items[0].deliveryDate?.slice(0, 10)).toBe('3025-01-22');
     expect(items[0].attempts).toBe(1);

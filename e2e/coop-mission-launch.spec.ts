@@ -141,7 +141,7 @@ async function correctRecordsBeforeGuest(
     0,
   );
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');
@@ -310,7 +310,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     const setting = host.getByTestId('coop-mission-hidden');
     await setting.locator('summary').click();
     await setting.getByRole('combobox').selectOption('identified');
-    await expect(setting).toContainText('cannot be corrected or rewound');
+    await expect(setting).toContainText('cannot be rewound');
     await setting.scrollIntoViewIfNeeded();
     await both(host, 'launch');
 
@@ -358,6 +358,19 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     for (const other of enemies.slice(1))
       await expect(token(guest, other.unitId)).toHaveCount(0);
     await both(guest, 'revealed');
+
+    // A host who deploys nothing may also correct a value.
+    const form = host.getByTestId('networked-gm-correction');
+    if (!(await form.isVisible()))
+      await host.getByRole('button', { name: /Reveal or Correct/ }).click();
+    await form.getByText('Correct a Value').click();
+    await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
+    await form.getByLabel('Unit', { exact: true }).selectOption(unitId);
+    await form.getByLabel('Heat', { exact: true }).fill('3');
+    await form.getByTestId('gm-correction-apply').click();
+    await expect(form.getByTestId('gm-correction-status')).toHaveText(
+      'Corrected. Each side is told only what it may know.',
+    );
 
     // Both come back to the same picture, and the host ends the battle.
     await Promise.all([host.reload(), guest.reload()]);

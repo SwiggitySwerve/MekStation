@@ -33,6 +33,7 @@ import {
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
 import {
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
@@ -151,10 +152,7 @@ const DeliveryAckSchema = z.object({
  * broadcasts the resulting events or replies with an `Error` envelope.
  */
 const orderHex = z.object({ q: z.number().int(), r: z.number().int() });
-const bombLoad = z.object({
-  he: z.number().int().min(0).max(100),
-  cluster: z.number().int().min(0).max(100),
-});
+const bombLoad = z.object(bombLoadShape(z.number().int().min(0).max(100)));
 export const MoveIntentSchema = z.object({
   kind: z.literal('Move'),
   unitId: z.string().min(1),
@@ -260,6 +258,7 @@ export const FlyIntentSchema = z.object({
         .optional(),
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
+      bayBombs: bombLoad.strict().optional(),
     })
     .strict(),
 });

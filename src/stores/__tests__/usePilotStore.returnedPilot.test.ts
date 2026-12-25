@@ -8,7 +8,11 @@
  */
 import type { IPilotAward } from '@/types/award/AwardInterfaces';
 
+import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
+import { edgeCost } from '@/lib/campaign/medical/doctorAbilities';
+import { tradeCost } from '@/lib/campaign/personnel/tradeTraining';
 import { outcomesAwaitPilotVault } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { commandSkillTraining } from '@/lib/campaign/turnover/commandSkills';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -120,8 +124,8 @@ const identity = { name: 'Kilo' };
 
 type Ids = Record<string, string>;
 
-const pay = async (id: string, route: string, request: object) =>
-  (await store().payFromPilot(id, route, request)).success;
+const pay = async (id: string, route: string, request: object, cost: number) =>
+  (await store().payFromPilot(id, route, request, cost)).success;
 
 const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
   [
@@ -161,21 +165,40 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
   ['purchaseSPA', (ids) => store().purchaseSPA(ids.Zulu, FLAW)],
   [
     'payFromPilot, Leadership',
-    (ids) => pay(ids.Zulu, 'train-leadership', { level: 0 }),
+    (ids) =>
+      pay(
+        ids.Zulu,
+        'train-command-skill',
+        { skill: 'leadership', level: 0 },
+        commandSkillTraining('leadership', {}, {})!.cost,
+      ),
   ],
   [
     'payFromPilot, a trade',
     (ids) =>
-      pay(ids.Zulu, 'learn-trade', {
-        trade: CampaignPersonnelRole.VEHICLE_DRIVER,
-        person: { primaryRole: CampaignPersonnelRole.PILOT },
-      }),
+      pay(
+        ids.Zulu,
+        'learn-trade',
+        {
+          trade: CampaignPersonnelRole.VEHICLE_DRIVER,
+          person: { primaryRole: CampaignPersonnelRole.PILOT },
+        },
+        tradeCost(
+          { primaryRole: CampaignPersonnelRole.PILOT },
+          CampaignPersonnelRole.VEHICLE_DRIVER,
+          { gunnery: 4, piloting: 5 },
+          {},
+        ),
+      ),
   ],
-  ['payFromPilot, Edge', (ids) => pay(ids.Zulu, 'buy-edge', { edge: 0 })],
+  [
+    'payFromPilot, Edge',
+    (ids) => pay(ids.Zulu, 'buy-edge', { edge: 0 }, edgeCost({})),
+  ],
   ['deletePilot', (ids) => store().deletePilot(ids.Zulu)],
 ];
 
-/** The list load fails: the connection was cut, or it took too long. */
+/** The request fails: the connection was cut, or it took too long. */
 async function cut(request: HeldRequest): Promise<void> {
   request.done = true;
   request.fail(new TypeError('Failed to fetch'));
@@ -228,6 +251,50 @@ describe.each(CHANGES)('%s', (_name, change) => {
   });
 });
 
+describe.each(CHANGES)('%s, when the connection drops', (_name, change) => {
+  const changesSent = (held: HeldRequest[]) =>
+    held.filter(({ method }) => method !== 'GET');
+
+  it('counts as saved when the server stored it, and is sent once', async () => {
+    const { held, ids } = await buildLoadedVault();
+    skipPauses();
+    const result = change(ids);
+    await flush();
+    await serve(held[0]);
+    await cut(held[0]);
+    // The connection is still down when the page first asks what was stored.
+    await cut(held[1]);
+    expect(store().error).toMatch(/did not answer/);
+    await drain(held);
+
+    expect(await result).toBeTruthy();
+    expect(changesSent(held)).toHaveLength(1);
+    expectStoreEqualsServer();
+    expect(store()).toMatchObject({ error: null, isLoading: false });
+  });
+
+  it('counts as refused when it never arrived, and can be sent again', async () => {
+    const { held, ids } = await buildLoadedVault();
+    skipPauses();
+    const before = serverList();
+    const result = change(ids);
+    await flush();
+    await cut(held[0]);
+    await drain(held);
+
+    expect(await result).toBeFalsy();
+    expect(serverList()).toEqual(before);
+    expectStoreEqualsServer();
+    expect(store().isLoading).toBe(false);
+
+    const again = change(ids);
+    await drain(held);
+    expect(await again).toBeTruthy();
+    expect(changesSent(held)).toHaveLength(2);
+    expectStoreEqualsServer();
+  });
+});
+
 it('gives back an ability as a full load would', async () => {
   const { held, ids } = await buildLoadedVault();
   const bought = store().purchaseSPA(ids.Zulu, FLAW);
@@ -258,7 +325,7 @@ it('charges the second purchase from what the first one left', async () => {
 it('passes a refused price on without the store’s error', async () => {
   const { held, ids } = await buildLoadedVault();
   const before = store().pilots;
-  const paid = store().payFromPilot(ids.Zulu, 'learn-trade', {});
+  const paid = store().payFromPilot(ids.Zulu, 'learn-trade', {}, 0);
   await drain(held);
 
   expect(await paid).toMatchObject({
@@ -267,16 +334,6 @@ it('passes a refused price on without the store’s error', async () => {
   });
   expect(store()).toMatchObject({ pilots: before, error: null });
   expect(held).toHaveLength(1);
-});
-
-it('throws when the answer to a payment is lost', async () => {
-  const { held, ids } = await buildLoadedVault();
-  const paid = store().payFromPilot(ids.Zulu, 'train-leadership', { level: 0 });
-  await flush();
-  const lost = expect(paid).rejects.toThrow('Failed to fetch');
-  await cut(held[0]);
-  await lost;
-  expect(store().error).toBeNull();
 });
 
 describe('two changes to one pilot at the same time', () => {

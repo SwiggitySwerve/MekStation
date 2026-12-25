@@ -37,6 +37,8 @@ export interface IFlownMove {
   readonly entered?: true;
   /** The bombs it was loaded with, on its first flight only. */
   readonly bombs?: IBombLoad;
+  /** Bombs loaded into its bomb bay before this first flight. */
+  readonly bayBombs?: IBombLoad;
 }
 
 /**

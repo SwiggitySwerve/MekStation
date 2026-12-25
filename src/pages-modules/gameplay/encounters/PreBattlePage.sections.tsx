@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
@@ -23,6 +24,7 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { settingLabel } from './settingLabel';
+import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -92,11 +94,13 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps {
+interface ForceCardProps extends SlotArrivals {
   title: string;
   forceRef: IForceReference;
   force: IForce | undefined;
   side: 'player' | 'opponent';
+  /** Units the employer sends; `forceRef` counts them. */
+  allies?: readonly IBriefedAlly[];
 }
 
 export function ForceCard({
@@ -104,6 +108,9 @@ export function ForceCard({
   forceRef,
   force,
   side,
+  arrivals,
+  onArrivals,
+  allies = [],
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
   const accentColor = isOpponent ? 'red' : 'cyan';
@@ -147,14 +154,19 @@ export function ForceCard({
           <div className="space-y-2" data-testid={`${side}-unit-list`}>
             {force.assignments
               .filter((assignment) => assignment.unitId)
+              .map((assignment) => ({
+                ...assignment,
+                name:
+                  resolveAssignedUnitName(unitNameById, assignment.unitId) ??
+                  `Slot ${assignment.slot}`,
+              }))
               .map((assignment) => (
                 <div
                   key={assignment.id}
-                  className="bg-surface-raised border-border-theme-subtle flex items-center justify-between rounded-lg border p-2"
+                  className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
                 >
-                  <div className="text-text-theme-primary text-sm">
-                    {resolveAssignedUnitName(unitNameById, assignment.unitId) ??
-                      `Slot ${assignment.slot}`}
+                  <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                    {assignment.name}
                     {assignment.pilotId && (
                       <span
                         className="text-text-theme-muted ml-2 text-xs"
@@ -167,8 +179,32 @@ export function ForceCard({
                   <div className="text-text-theme-muted text-xs">
                     {titleWords(assignment.position)}
                   </div>
+                  <SlotArrival
+                    slotId={assignment.id}
+                    unitName={assignment.name}
+                    arrivals={arrivals}
+                    onArrivals={onArrivals}
+                  />
                 </div>
               ))}
+            {allies.map(({ name, battleValue }, index) => (
+              <div
+                key={`${name}-${index}`}
+                data-testid="ally-row"
+                className="border-border-theme flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-2"
+              >
+                <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                  {name}
+                  <span className="text-text-theme-muted block text-xs">
+                    Employer, played by the computer
+                  </span>
+                </div>
+                <div className="text-text-theme-muted text-xs">
+                  {battleValue.toLocaleString()} BV
+                </div>
+              </div>
+            ))}
+            {onArrivals && <ArrivalNote />}
           </div>
         ) : (
           <p className="text-text-theme-muted text-sm">

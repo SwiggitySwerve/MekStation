@@ -90,6 +90,7 @@ import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules'
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { CAMPAIGN_SAVE_BODY_LIMIT } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { dayPilotRecordsSchema } from '@/lib/campaign/personnel/dayPilotRecords';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
 import { savedRefitCheck } from '@/lib/campaign/refit/savedRefitCheck';
@@ -325,15 +326,13 @@ function sendAuthorityRefusal(
 }
 
 /**
- * A campaign carries the event log of each battle that awaits review or was
- * applied in the last 31 days, so it soon passes Next's 1 MB default and
- * every save was refused 413. Same ceiling as the battle routes. The browser
+ * A campaign carries the event log of each battle that awaits review, so it
+ * soon passes Next's 1 MB default and every save was refused 413. The browser
  * sends its saves packed, so the handler reads the body, not Next.
  */
-const BODY_LIMIT = '16mb';
 export const config: PageConfig = { api: { bodyParser: false } };
 
-export default acceptPackedBody(BODY_LIMIT, handler);
+export default acceptPackedBody(CAMPAIGN_SAVE_BODY_LIMIT, handler);
 
 /** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
 async function handler(

@@ -18,7 +18,7 @@ export const fighter = adapted(
 );
 
 /** Stand the units where the test wants them; deployment picks its own hexes. */
-function place(
+export function place(
   session: InteractiveSession,
   places: Readonly<Record<string, IHexCoordinate>>,
 ): void {
@@ -49,6 +49,8 @@ export function overflown(
     readonly bombs?: IBombLoad;
     /** Another unit in place of the foe's 'Mech. */
     readonly foe?: string;
+    /** A spheroid in place of the fighter; it drifts eight hexes north. */
+    readonly flier?: string;
     readonly flyByComputer?: boolean;
   } = {},
 ): InteractiveSession {
@@ -57,7 +59,10 @@ export function overflown(
     mapRadius: 8,
     turnLimit: 8,
   }).createInteractiveSession(
-    [fighter, adapted(MECH, GameSide.Player, 'friend')],
+    [
+      extras.flier ? adapted(extras.flier, GameSide.Player, STRAFER) : fighter,
+      adapted(MECH, GameSide.Player, 'friend'),
+    ],
     [
       adapted(extras.foe ?? MECH, GameSide.Opponent, 'foe'),
       adapted(MECH, GameSide.Opponent, 'far'),
@@ -80,9 +85,10 @@ export function overflown(
   if (extras.flyByComputer) session.runAITurn(GameSide.Player);
   else
     session.fly('fighter', {
-      velocity: 1,
+      velocity: extras.flier ? 0 : 1,
       altitude,
       turns: [],
+      ...(extras.flier ? { hexes: 8 } : {}),
       ...(extras.bombs ? { bombs: extras.bombs } : {}),
     });
   reach(GamePhase.WeaponAttack);

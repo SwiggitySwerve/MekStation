@@ -12,6 +12,9 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
+import { arrivalTurnsSchema } from '@/utils/gameplay/arrivalTurn';
+
+import type { MissionArrivals } from '../missionArrivals';
 
 import { enemyForceName, selectBattleOpponents } from '../battleOpponents';
 import { battleSetup } from '../buildEncounterFromScenario';
@@ -120,7 +123,12 @@ it('still fields one unit against a force lighter than any table entry', () => {
   ).toHaveLength(1);
 });
 
-it('opens a new encounter with the battle’s map, goal and enemy', async () => {
+/** Launches BATTLE with so many Marauders, and what the server was asked. */
+async function launched(
+  units: number,
+  arrivals?: MissionArrivals,
+  battle: IContractBattle = BATTLE,
+) {
   const contract = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -150,13 +158,13 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
           id: `force-${++forces}`,
           force: {
             id: `force-${forces}`,
-            assignments: Array.from({ length: 12 }, (_, i) => ({
+            assignments: Array.from({ length: 36 }, (_, i) => ({
               id: `slot-${forces}-${i}`,
             })),
           },
         };
       if (url === '/api/forces/force-1')
-        payload = { force: { stats: { totalBV: 1300 } } };
+        payload = { force: { stats: { totalBV: 1300 * units } } };
       if (url === '/api/encounters')
         payload = { success: true, id: 'enc-battle' };
       return { ok: true, status: 200, json: async () => payload } as Response;
@@ -166,21 +174,24 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
   const result = await materializeCampaignMissionEncounter({
     campaign: { ...campaign, refitOrders: [] },
     missionId: contract.id,
-    battle: BATTLE,
-    rosterUnits: [
-      {
-        unitId: 'u1',
-        unitName: 'Marauder',
-        chassisVariant: 'MAD-3R',
-        pilotId: 'p1',
-        unitRef: 'marauder-mad-3r',
-        readiness: 'Ready',
-      },
-    ],
+    battle,
+    arrivals,
+    rosterUnits: Array.from({ length: units }, (_, index) => ({
+      unitId: `u${index + 1}`,
+      unitName: 'Marauder',
+      chassisVariant: 'MAD-3R',
+      pilotId: `p${index + 1}`,
+      unitRef: 'marauder-mad-3r',
+      readiness: 'Ready' as const,
+    })),
     catalog: readyCanonicalCatalog(['marauder-mad-3r']),
     fetchImpl: fetchImpl as unknown as typeof fetch,
   });
+  return { result, calls };
+}
 
+it('opens a new encounter with the battle’s map, goal and enemy', async () => {
+  const { result, calls } = await launched(1);
   expect(result).toMatchObject({ encounterId: 'enc-battle', reused: false });
   const kurita = factionForceEntries('DC', 3025).map(
     ({ sourceUnitId }) => sourceUnitId,
@@ -203,6 +214,106 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
       { type: 'turn_limit', turnLimit: 10 },
     ],
   });
+});
+
+it('sends a whole company, against more than twelve, on a larger map', async () => {
+  const { calls } = await launched(12);
+  const sent = (slots: string) =>
+    calls.filter(({ url }) =>
+      url.startsWith(`/api/forces/assignments/${slots}`),
+    ).length;
+  expect(sent('slot-1-')).toBe(12);
+  expect(sent('slot-2-')).toBeGreaterThan(12);
+  expect(
+    calls
+      .filter(({ url }) => url === '/api/forces')
+      .map(({ body }) => body.forceType),
+  ).toEqual(['company', 'battalion']);
+  expect(
+    calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
+  ).toMatchObject({ mapConfig: { radius: 9 } });
+});
+
+it.each([0, 1])(
+  'makes room on the map for %i of the employer’s units, which bring no enemy',
+  async (count) => {
+    const allies = Array.from({ length: count }, () => ({
+      unitRef: 'griffin-grf-1n',
+      name: 'Griffin GRF-1N',
+    }));
+    const { calls } = await launched(9, undefined, { ...BATTLE, allies });
+    const alone = await launched(9);
+    expect(
+      calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
+    ).toMatchObject({ mapConfig: { radius: 8 + count } });
+    const sent = (all: typeof calls) =>
+      all.filter(({ url }) => url.startsWith('/api/forces/assignments/'));
+    expect(sent(calls)).toEqual(sent(alone.calls));
+  },
+);
+
+it('adds four trucks to the enemy of an interdiction, over a longer road', async () => {
+  const { calls } = await launched(4, undefined, {
+    ...BATTLE,
+    scenarioType: 'convoy_interdiction',
+    isAttacker: true,
+  });
+  const enemiesOf = (all: typeof calls) =>
+    all
+      .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2-'))
+      .map(({ body }) => body.unitId);
+  // The forces are as strong as without the trucks.
+  expect(enemiesOf(calls)).toEqual([
+    ...enemiesOf((await launched(4)).calls),
+    ...Array.from({ length: 4 }, () => 'vehicles:flatbed-truck'),
+  ]);
+  const encounter = calls.find(
+    ({ url }) => url === '/api/encounters/enc-battle',
+  )!.body;
+  expect(encounter).toMatchObject({ mapConfig: { radius: 12 } });
+  expect(encounter.victoryConditions).toEqual([
+    { type: 'mission', mission: { kind: 'convoy', attacker: 'opponent' } },
+  ]);
+});
+
+it('stores when the late units arrive, and brings their share of the enemy later', async () => {
+  const late = { turn: 7, delayed: false };
+  const { calls } = await launched(
+    8,
+    new Map([
+      ['u5', late],
+      ['u6', late],
+      ['u7', late],
+      ['u8', { turn: 16, delayed: true }],
+    ]),
+  );
+  const { mapConfig } = calls.find(
+    ({ url }) => url === '/api/encounters/enc-battle',
+  )!.body as { mapConfig: { arrivals: Record<string, number> } };
+  const arrivals = Object.entries(arrivalTurnsSchema.parse(mapConfig.arrivals));
+  expect(arrivals.filter(([slot]) => slot.startsWith('slot-1-'))).toEqual([
+    ['slot-1-4', 7],
+    ['slot-1-5', 7],
+    ['slot-1-6', 7],
+    ['slot-1-7', 16],
+  ]);
+  const enemies = calls.filter(({ url }) =>
+    url.startsWith('/api/forces/assignments/slot-2-'),
+  ).length;
+  const lateEnemies = arrivals.filter(([slot]) => slot.startsWith('slot-2-'));
+  expect(lateEnemies).toHaveLength(Math.floor(enemies / 2));
+  // Each answers one of the player's and comes on the same turn.
+  expect(new Set(lateEnemies.map(([, turn]) => turn))).toEqual(
+    new Set([7, 16]),
+  );
+});
+
+it('stores no arrivals when everybody starts on the map', async () => {
+  const { calls } = await launched(4);
+  expect(
+    calls.find(({ url }) => url === '/api/encounters/enc-battle')!.body
+      .mapConfig,
+  ).not.toHaveProperty('arrivals');
 });
 
 it.each([
@@ -232,14 +343,21 @@ it('keeps the goal of a base attack offered before missions', () => {
 });
 
 it.each([
-  ['the same units', ['u1'], 'marauder-mad-3r', true],
-  ['fewer units', ['u1', 'u2'], 'marauder-mad-3r', false],
-  ['other units', ['u2'], 'marauder-mad-3r', false],
-  ['a unit from before its refit', ['u1'], 'marauder-mad-3d', false],
-  ['units not taken from the roster', [undefined], 'atlas-as7-d', true],
+  ['the same units', ['u1'], 'marauder-mad-3r', true, undefined],
+  ['fewer units', ['u1', 'u2'], 'marauder-mad-3r', false, undefined],
+  ['other units', ['u2'], 'marauder-mad-3r', false, undefined],
+  ['a unit from before its refit', ['u1'], 'marauder-mad-3d', false, undefined],
+  [
+    'units not taken from the roster',
+    [undefined],
+    'atlas-as7-d',
+    true,
+    undefined,
+  ],
+  ['a unit that then came later', ['u1'], 'marauder-mad-3r', false, 5],
 ])(
   'opened again for %s: the unfought encounter is kept only when it fields them',
-  async (_name, held, unitId, reused) => {
+  async (_name, held, unitId, reused, turn) => {
     const opened = { ...BATTLE, encounterId: 'enc-old' };
     const contract = createContract({
       id: 'contract-1',
@@ -254,13 +372,19 @@ it.each([
         const url = String(input);
         let payload: unknown = { success: true };
         if (url === '/api/encounters/enc-old')
-          payload = { encounter: { playerForce: { forceId: 'force-old' } } };
+          payload = {
+            encounter: {
+              playerForce: { forceId: 'force-old' },
+              mapConfig: turn ? { arrivals: { 'old-0': turn } } : {},
+            },
+          };
         if (url === '/api/encounters/enc-old/validate')
           payload = { validation: { valid: true, errors: [], warnings: [] } };
         if (url === '/api/forces/force-old')
           payload = {
             force: {
-              assignments: held.map((rosterUnitId) => ({
+              assignments: held.map((rosterUnitId, index) => ({
+                id: `old-${index}`,
                 rosterUnitId,
                 unitId,
               })),
