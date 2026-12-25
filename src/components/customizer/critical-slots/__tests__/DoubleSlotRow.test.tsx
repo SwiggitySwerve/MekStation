@@ -43,3 +43,34 @@ it('selects and unassigns a shared slot from the keyboard', () => {
   fireEvent.keyDown(cell, { key: 'Delete' });
   expect(onRemove).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['one bin', undefined, 'Unassign AC/10 Ammo'],
+  ['two bins', ammo(0, 'SRM 6 Ammo'), 'Unassign Both'],
+])(
+  'offers a button to unassign a selected slot with %s',
+  (_, secondary, name) => {
+    const onClick = jest.fn();
+    const onRemove = jest.fn();
+    render(
+      <DoubleSlotRow
+        entry={{
+          index: 0,
+          primary: ammo(0, 'AC/10 Ammo'),
+          secondary,
+          isDoubleSlot: true,
+        }}
+        isAssignable={false}
+        isSelected
+        isPairable={false}
+        onClick={onClick}
+        onDrop={jest.fn()}
+        onRemove={onRemove}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+  },
+);

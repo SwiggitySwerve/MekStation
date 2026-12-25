@@ -15,9 +15,8 @@
  * and additive.
  *
  * Key invariants (mirror of `IMatchStore`):
- *   - `appendEvent` is transactional all-or-nothing — a sequence
- *     collision MUST reject with `CampaignEventSequenceCollisionError`
- *     and leave the log untouched.
+ *   - `appendCommandBatch` is transactional all-or-nothing — a sequence
+ *     collision answers `sequence-conflict` and leaves the log untouched.
  *   - `getEvents(campaignId, fromSeq?)` returns events with
  *     `sequence >= fromSeq`, ascending, with no gaps.
  */
@@ -32,7 +31,7 @@ import type {
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 /**
- * Thrown when an `appendEvent` call uses a `sequence` number that
+ * Thrown when a combat outcome's batch uses a `sequence` number that
  * already exists for the campaign. The campaign-tier analogue of
  * `MatchStoreSequenceCollisionError`. A hard error — the host treats it
  * as a server bug (two concurrent writers to the same campaign).
@@ -264,14 +263,6 @@ export interface ICampaignEventStore
       readonly expectedPostStateDigest: string;
     },
   ) => Promise<CampaignCombatOutcomeInboxResult>;
-
-  /**
-   * Append a single campaign event. Sequence collisions MUST reject
-   * with `CampaignEventSequenceCollisionError`. Implementations are
-   * responsible for transactional all-or-nothing behaviour — exactly
-   * one of two same-sequence appends succeeds.
-   */
-  appendEvent(campaignId: string, event: ICampaignEvent): Promise<void>;
 
   /**
    * Return all events for `campaignId` with `sequence >= fromSeq`

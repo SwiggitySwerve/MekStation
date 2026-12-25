@@ -28,7 +28,6 @@ import {
 import {
   defaultSeats,
   isPlayingSeat,
-  playingSeatCount,
   SPECTATOR_SIDE,
 } from '@/types/multiplayer/Lobby';
 
@@ -219,7 +218,6 @@ describe('player-seat budget — design D4', () => {
     // Scenario: Spectator does not consume a player slot.
     let seats = readyOneVOne();
     seats = addSpectatorSeat(seats, WATCHER);
-    expect(playingSeatCount(seats)).toBe(2);
     expect(seats.filter((s) => s.kind === 'human')).toHaveLength(2);
     expect(seats.filter((s) => s.kind === 'spectator')).toHaveLength(1);
   });

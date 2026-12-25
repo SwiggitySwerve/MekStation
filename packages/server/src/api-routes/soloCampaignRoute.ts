@@ -37,6 +37,7 @@ import {
   newSoloCredential,
 } from '@/services/campaignPersistence/SoloCampaignStore';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { logger } from '@/utils/logger';
 
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
@@ -115,7 +116,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'ENROLLMENT_REFUSED', error: error.message });
-  if (error instanceof SoloDeploymentCapacityError)
+  if (
+    error instanceof SoloDeploymentCapacityError ||
+    error instanceof UnsupportedBattleUnitError
+  )
     return res
       .status(422)
       .json({ code: 'DEPLOYMENT_REFUSED', error: error.message });

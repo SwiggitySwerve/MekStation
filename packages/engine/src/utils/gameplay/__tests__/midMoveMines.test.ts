@@ -7,6 +7,7 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
   IGameSession,
+  IMovementDeclaredPayload,
   IMovementInterruptedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
@@ -18,6 +19,8 @@ import {
 import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMovementBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
+import { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
 import {
   GameEventType,
@@ -28,6 +31,7 @@ import {
 } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
 /** Both leg structures are hurt, and 20 damage comes together. */
@@ -287,83 +291,195 @@ it('keeps the order of a battle recorded before', () => {
   );
 });
 
-/** A computer that orders the walk of four hexes. */
-const walker = ({ mover, ahead }: ReturnType<typeof scene>) =>
-  ({
-    playMovementPhase: () => ({
-      type: GameEventType.MovementDeclared,
-      payload: {
-        unitId: 'attacker',
-        from: ahead(0),
-        to: ahead(4),
-        facing: mover().facing,
-        movementType: MovementType.Walk,
-        path: [0, 1, 2, 3, 4].map(ahead),
-        mpUsed: 4,
-        heatGenerated: 1,
-      },
-    }),
-  }) as never;
+/**
+ * A computer that orders the walk of four hexes, and what it likes after a
+ * mine on the way. It sees no enemy and no weapons, which the two drivers
+ * describe differently, so the same seed picks the same move in both.
+ */
+const walker = ({ mover, ahead }: ReturnType<typeof scene>, seed = 1) => {
+  const bot = new BotPlayer(new SeededRandom(seed));
+  return {
+    playMovementPhase: (
+      ...[unit, grid, capability]: Parameters<BotPlayer['playMovementPhase']>
+    ) =>
+      unit.mpSpent
+        ? bot.playMovementPhase(
+            { ...unit, heat: 0, weapons: [] },
+            grid,
+            capability,
+            [],
+          )
+        : {
+            type: GameEventType.MovementDeclared,
+            payload: {
+              unitId: 'attacker',
+              from: ahead(0),
+              to: ahead(4),
+              facing: mover().facing,
+              movementType: MovementType.Walk,
+              path: [0, 1, 2, 3, 4].map(ahead),
+              mpUsed: 4,
+              heatGenerated: 1,
+            },
+          },
+  } as never;
+};
 
-it.each([
-  ['stays up', UP, 4, false],
-  ['falls', DOWN, 1, true],
-] as const)(
-  'plays the same for the computer and the simulator when it %s',
-  (_name, roll, hexes, fell) => {
+const CAPABILITY = { walkMP: 8, runMP: 12, jumpMP: 8 };
+
+/** The same first order given by the computer and by the simulator. */
+function bothDrivers(
+  made: ReturnType<typeof scene>,
+  roll: readonly number[],
+  { capability = CAPABILITY, seed = 1 } = {},
+) {
+  const movementByUnit = new Map([['attacker', capability]]);
+  const grid = gridWithUnitOccupants(
+    made.battle.session.getGrid(),
+    made.session().currentState.units,
+    made.mover(),
+    movementByUnit,
+    made.session().currentState,
+  );
+  /** The simulator's die reads one die, not a pair. */
+  const dice = (rolled: readonly number[]) => {
+    const queue = [...BLAST, ...rolled];
+    return () => queue.shift() ?? 6;
+  };
+  const { session } = made;
+  const acted = executeAuthoritativeAIMovement({
+    session: session(),
+    grid,
+    movementByUnit,
+    unitId: 'attacker',
+    unit: made.mover(),
+    capability,
+    botPlayer: walker(made, seed),
+    weaponsByUnit: new Map(),
+    gunneryByUnit: new Map(),
+    d6Roller: dice(roll),
+  });
+  const simulated: IGameEvent[] = [];
+  const after = runMovementUnitTurn({
+    currentState: session().currentState,
+    unitId: 'attacker',
+    botPlayer: walker(made, seed),
+    grid,
+    events: simulated,
+    gameId: session().id,
+    movementCapabilitiesByUnit: movementByUnit,
+    d6Roller: dice(roll.slice(0, roll.length / 2)),
+  });
+  return {
+    acted,
+    played: acted.events.slice(session().events.length),
+    simulated,
+    after,
+  };
+}
+
+it('has the computer and the simulator stand up again after a fall', () => {
+  const made = scene({ field: LIGHTER });
+  const { acted, played, simulated, after } = bothDrivers(made, DOWN);
+
+  expect(stops(played)[0]).toMatchObject({
+    cause: 'fall',
+    at: made.ahead(1),
+    mpSpent: 1,
+  });
+  expect(stops(simulated)[0]).toEqual(stops(played)[0]);
+  const stood = { prone: false, position: made.ahead(1) };
+  expect(acted.currentState.units.attacker).toMatchObject({
+    ...stood,
+    lockState: LockState.Locked,
+  });
+  expect(after.units.attacker).toMatchObject(stood);
+  expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
+});
+
+const orders = (events: readonly IGameEvent[]) =>
+  of(events, GameEventType.MovementDeclared).map(
+    (event) => event.payload as IMovementDeclaredPayload,
+  );
+
+// MegaMek gives the unit another turn, which its computer plays like any
+// other: BotClient.java:883-886, Princess.java:4005.
+it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  'has the computer and the simulator run on past a mine, seed %i',
+  (seed) => {
     const made = scene({ field: LIGHTER });
-    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
-    const movementByUnit = new Map([['attacker', capability]]);
-    const grid = made.battle.session.getGrid();
-    /** The simulator's die reads one die, not a pair. */
-    const dice = (rolled: readonly number[]) => {
-      const queue = [...BLAST, ...rolled];
-      return () => queue.shift() ?? 6;
+    const { acted, played, simulated, after } = bothDrivers(made, UP, { seed });
+
+    expect(stops(played)).toEqual([
+      expect.objectContaining({ cause: 'mine', at: made.ahead(4), mpSpent: 4 }),
+    ]);
+    const [, second, ...more] = orders(played);
+    expect(more).toEqual([]);
+    expect(second.from).toEqual(made.ahead(4));
+    expect(second.to).not.toEqual(made.ahead(4));
+    // It cannot jump, and the MP of the first order counts.
+    expect([MovementType.Walk, MovementType.Run]).toContain(
+      second.movementType,
+    );
+    expect(second.mpUsed).toBeGreaterThan(4);
+    expect(second.mpUsed).toBeLessThanOrEqual(
+      second.movementType === MovementType.Walk ? 8 : 12,
+    );
+    expect(second).toMatchObject({ afterFall: true });
+    expect(second.hexesMoved).toBeGreaterThan(4);
+
+    expect(orders(simulated)[1]).toMatchObject(second);
+    const ended = {
+      position: second.to,
+      hexesMovedThisTurn: second.hexesMoved,
+      movementThisTurn: second.movementType,
     };
-    const { session } = made;
-
-    const acted = executeAuthoritativeAIMovement({
-      session: session(),
-      grid,
-      movementByUnit,
-      unitId: 'attacker',
-      unit: made.mover(),
-      capability,
-      botPlayer: walker(made),
-      weaponsByUnit: new Map(),
-      gunneryByUnit: new Map(),
-      d6Roller: dice(roll),
-    });
-    const simulated: IGameEvent[] = [];
-    const after = runMovementUnitTurn({
-      currentState: session().currentState,
-      unitId: 'attacker',
-      botPlayer: walker(made),
-      grid,
-      events: simulated,
-      gameId: session().id,
-      movementCapabilitiesByUnit: movementByUnit,
-      d6Roller: dice(roll.slice(0, roll.length / 2)),
-    });
-
-    const played = acted.events.slice(session().events.length);
-    const [stop] = stops(played);
-    expect(stop).toMatchObject({
-      cause: fell ? 'fall' : 'mine',
-      at: made.ahead(hexes),
-      mpSpent: hexes,
-    });
-    expect(stops(simulated)[0]).toEqual(stop);
-    // A computer stands up with what is left, or ends its move.
     expect(acted.currentState.units.attacker).toMatchObject({
-      prone: false,
+      ...ended,
       lockState: LockState.Locked,
-      position: made.ahead(hexes),
     });
-    expect(after.units.attacker).toMatchObject({
-      prone: false,
-      position: made.ahead(hexes),
-    });
+    expect(after.units.attacker).toMatchObject(ended);
     expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
   },
 );
+
+it('has the computer run on when the first order used its walk', () => {
+  const made = scene({ field: LIGHTER });
+  const { played, simulated } = bothDrivers(made, UP, {
+    capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+  });
+
+  const [, second] = orders(played);
+  expect(second).toMatchObject({ movementType: MovementType.Run });
+  expect(orders(simulated)[1]).toMatchObject(second);
+});
+
+it('ends the move of a computer that has no hex left to go to', () => {
+  const made = scene({ field: LIGHTER });
+  const session = made.session();
+  const bot: BotPlayer = walker(made);
+  const nowhere = {
+    playMovementPhase: (...input: Parameters<BotPlayer['playMovementPhase']>) =>
+      input[0].mpSpent ? null : bot.playMovementPhase(...input),
+  } as never;
+  const queue = [...BLAST, ...UP];
+
+  const acted = executeAuthoritativeAIMovement({
+    session,
+    grid: made.battle.session.getGrid(),
+    movementByUnit: new Map([['attacker', CAPABILITY]]),
+    unitId: 'attacker',
+    unit: made.mover(),
+    capability: CAPABILITY,
+    botPlayer: nowhere,
+    weaponsByUnit: new Map(),
+    gunneryByUnit: new Map(),
+    d6Roller: () => queue.shift() ?? 6,
+  });
+
+  expect(acted.currentState.units.attacker).toMatchObject({
+    position: made.ahead(4),
+    hexesMovedThisTurn: 4,
+    lockState: LockState.Locked,
+  });
+});

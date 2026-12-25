@@ -4,6 +4,7 @@
  * so the start actions load this file on demand.
  */
 
+import type { IAutomaticBattle } from '@/engine/createLiveBattleEngine';
 import type { GameEngine } from '@/engine/GameEngine';
 
 import { withBatteredForce } from '@/constants/scenario/modifiers/batteredForce';
@@ -26,6 +27,7 @@ import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 
 import { adaptUnits } from './useQuickGameStore.units';
 
+export { playBattleInWorker } from '@/lib/encounters/playRunsInWorker';
 export { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 export { useGameplayStore } from '@/stores/useGameplayStore';
 
@@ -85,12 +87,11 @@ function buildGameUnits(
 // the engine's dice seed; `null`/`undefined` (absent/invalid query value)
 // falls back to `Date.now()`, matching pre-change behavior exactly. The same
 // seed lays the mines and damages a Battered Force, so the units to fight
-// with come back with the engine.
-export function createEngineForQuickGame(
-  game: IQuickGameInstance,
-  { playerAdapted, gameUnits }: QuickGameBattleSetup,
+// with come back with the engine's settings.
+export function automaticQuickGame(
+  { game, playerAdapted, opponentAdapted, gameUnits }: QuickGameBattleSetup,
   seedOverride?: number | null,
-): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
+): IAutomaticBattle {
   const mapRadius = game.scenario?.mapPreset.radius ?? 7;
   const grid = game.scenario?.generatedMap
     ? createGridFromGeneratedMap(
@@ -104,7 +105,7 @@ export function createEngineForQuickGame(
     : undefined;
 
   const seed = seedOverride ?? Date.now();
-  const engine = createLiveBattleEngine({
+  const engineConfig = {
     seed,
     mapRadius,
     turnLimit: game.scenario?.turnLimit,
@@ -117,9 +118,11 @@ export function createEngineForQuickGame(
       grid ?? createMinimalGrid(mapRadius),
       seed,
     ),
-  });
+  };
   return {
-    engine,
+    engineConfig,
+    playerUnits: playerAdapted,
+    opponentUnits: opponentAdapted,
     gameUnits: withBatteredForce(
       game.scenario?.modifiers ?? [],
       gameUnits,
@@ -127,4 +130,13 @@ export function createEngineForQuickGame(
       resolveBattleSeed(seed),
     ),
   };
+}
+
+/** The same battle with its engine, to be played one order at a time. */
+export function createEngineForQuickGame(
+  setup: QuickGameBattleSetup,
+  seedOverride?: number | null,
+): { engine: GameEngine; gameUnits: readonly IGameUnit[] } {
+  const { engineConfig, gameUnits } = automaticQuickGame(setup, seedOverride);
+  return { engine: createLiveBattleEngine(engineConfig), gameUnits };
 }
