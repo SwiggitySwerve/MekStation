@@ -9,6 +9,7 @@ import { request } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
+import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
 import {
   startRewindableDuel,
@@ -95,8 +96,29 @@ const newGames = () =>
     askMs: ASK_MS,
   });
 
-const join = (code = openDoor().code) =>
-  games.join({ address: `${HOST}:3816`, code, name: 'Robin' });
+/** Moves the battle on; `playerId` takes its second seat. */
+const setBattle = (status: 'lobby' | 'active', playerId = 'nobody') =>
+  leader
+    .getDatabase()
+    .prepare(
+      `UPDATE mp_matches SET status = ?, meta_json = json_set(meta_json,
+         '$.status', ?, '$.seats[1].occupant.playerId', ?) WHERE match_id = ?`,
+    )
+    .run(status, status, playerId, MATCH);
+
+/** Joins; the first to do so in the lobby takes the seat and it begins. */
+async function join(code = openDoor().code) {
+  const joined = await games.join({
+    address: `${HOST}:3816`,
+    code,
+    name: 'Robin',
+  });
+  const { status } = await leader.getMatchMeta(MATCH);
+  const [playerId] = guestIds();
+  if (joined.ok && joined.value.kind === 'battle' && status === 'lobby')
+    setBattle('active', String(playerId));
+  return joined;
+}
 
 const rows = (store: DurableMatchStore): unknown[] =>
   store
@@ -151,6 +173,7 @@ beforeEach(async () => {
   leader = new DurableMatchStore({ path: own });
   friend = new DurableMatchStore({ path: file() });
   _setDefaultMatchStoreForTests(leader);
+  setBattle('lobby');
   saved = [];
   campaign = record();
   games = newGames();
@@ -219,6 +242,29 @@ it('asks for the new code when the door was opened again, and is the same player
   await join();
   expect(guestIds()).toEqual([first]);
   await until(() => games.list()[0]?.state === 'following');
+});
+
+it('comes back to a running battle after the host restarts, and no stranger does', async () => {
+  await join();
+  const [first] = guestIds();
+  await door.close();
+  const { name } = leader.getDatabase();
+  leader.close();
+  leader = new DurableMatchStore({ path: name });
+  _setDefaultMatchStoreForTests(leader);
+  await openFor();
+  await expect(join()).resolves.toMatchObject({ ok: true });
+  expect(guestIds()).toEqual([first]);
+  await expect(games.wayIn(MATCH)).resolves.toMatchObject({ ok: true });
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+
+  const stranger = connect({ host: HOST, port: 3816 });
+  await expect(
+    stranger.join({ code: openDoor().code, name: 'Eve' }),
+  ).resolves.toMatchObject({ reason: 'started', message: BATTLE_STARTED });
+  expect(guestIds()).toEqual([first]);
 });
 
 const guestIds = (): unknown[] =>

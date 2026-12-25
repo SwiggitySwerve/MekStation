@@ -2975,6 +2975,7 @@
   "packages/server/src/lib/server/__tests__/homeDoorDesigns.test.ts",
   "packages/server/src/lib/server/__tests__/homeDoorGameOver.test.ts",
   "packages/server/src/lib/server/__tests__/homeDoorGuests.test.ts",
+  "packages/server/src/lib/server/__tests__/homeDoorPlayers.test.ts",
   "packages/server/src/lib/server/__tests__/homeDoorPolicy.test.ts",
   "packages/server/src/lib/server/__tests__/homeDoorRouteTable.test.ts",
   "packages/server/src/lib/server/__tests__/homeDoorServer.test.ts",
