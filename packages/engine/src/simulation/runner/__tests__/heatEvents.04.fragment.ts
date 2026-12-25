@@ -41,6 +41,7 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
+import { TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -202,7 +203,10 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
         center_torso: 10,
       },
     };
-    const state = makeMinimalState({ 'player-1': unit });
+    const state: IGameState = {
+      ...makeMinimalState({ 'player-1': unit }),
+      ...TORSO_LOSS_OPENING,
+    };
     const events: IGameEvent[] = [];
 
     const newState = runHeatPhase({
@@ -229,8 +233,8 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     expect(events.some((e) => e.type === GameEventType.TransferDamage)).toBe(
       false,
     );
-    expect(newState.units['player-1'].armor.right_torso).toBe(12);
-    expect(newState.units['player-1'].armor.right_torso_rear).toBe(6);
+    expect(newState.units['player-1'].armor.right_torso).toBe(0);
+    expect(newState.units['player-1'].armor.right_torso_rear).toBe(0);
     expect(newState.units['player-1'].structure.right_torso).toBe(0);
     expect(newState.units['player-1'].structure.center_torso).toBe(10);
   });

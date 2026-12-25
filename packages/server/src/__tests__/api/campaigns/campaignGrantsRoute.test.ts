@@ -39,7 +39,8 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 const CAMPAIGN_ID = 'campaign-grants-route';
 const PUBLIC_KEY = 'dGVzdC1wdWJsaWMta2V5LWJhc2U2NA==';
-const EXPIRES_AT = '2026-12-31T00:00:00.000Z';
+// Read against the real clock, so a fixed date would one day be in the past.
+const EXPIRES_AT = new Date(Date.now() + 86_400_000).toISOString();
 const SCOPED_CAMPAIGN_ID = 'campaign-grants-scoped';
 const SCOPED_MATCH_ID = 'match-grants-scoped';
 /** Earlier than the default seat time, so ordering cannot do the refusing. */

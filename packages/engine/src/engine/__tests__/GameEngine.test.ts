@@ -555,6 +555,7 @@ describe('GameEngine', () => {
         expect(current.events[0].payload).toEqual({
           ...historical,
           replayFidelityVersion: 3,
+          wholeTorsoLoss: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
         const facts = (log: typeof session.events) =>
