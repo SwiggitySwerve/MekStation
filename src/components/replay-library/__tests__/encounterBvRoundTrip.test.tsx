@@ -43,7 +43,9 @@ import ReplayLibraryPage from '../ReplayLibraryPage';
 // The enemy is drawn from the faction tables, loaded with the star map.
 beforeAll(loadStarMap);
 
-jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('next/router', () => ({
+  useRouter: () => ({ query: {}, push: jest.fn() }),
+}));
 jest.mock('@/components/quickgame/QuickGameReplayPanel', () => ({
   QuickGameReplayPanel: () => <div>Replay content</div>,
 }));
@@ -270,7 +272,13 @@ it.each(['encounter', 'mission'] as const)(
         const entries = await readReplayIndex({ cwd });
         const row = entries.find((entry) => entry.id === session.id)!;
         expect(row.replaySource).toBe('encounter');
-        render(<ReplayRow entry={row} onWatch={() => undefined} />);
+        render(
+          <ReplayRow
+            entry={row}
+            onWatch={() => undefined}
+            onDelete={() => undefined}
+          />,
+        );
         expect(screen.getByTestId('replay-bv-total')).toHaveTextContent(
           '1,197',
         );

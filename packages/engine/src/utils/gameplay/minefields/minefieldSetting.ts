@@ -4,10 +4,15 @@
  */
 import { z } from 'zod';
 
-import type { IHexGrid, IRepresentedMinefieldState } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  IRepresentedMinefieldState,
+} from '@/types/gameplay';
 
 import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployRows';
 
+import { hexDistance } from '../hexMath';
 import { randomMinefields } from './randomMinefields';
 
 export interface IMinefieldSetting {
@@ -36,7 +41,7 @@ export const MINEFIELD_OPTIONS: readonly {
 ];
 
 export const MINEFIELD_HELP =
-  'Hidden fields between the two sides. A unit that enters one can set it off and take damage.';
+  'Hidden fields between the sides. A unit that enters one can set it off and take damage.';
 
 function findChoice(setting: IMinefieldSetting | null | undefined) {
   return MINEFIELD_CHOICES.find(
@@ -76,13 +81,16 @@ export const minefieldSettingSchema = z
 /**
  * The fields a battle opens with: random hexes drawn from the battle's seed,
  * on their own random stream, clear of both deployment rows and the row in
- * front of each. Undefined, with nothing drawn, without a setting.
+ * front of each. A free-for-all has no rows: its fields keep clear of the
+ * `starts` and the hexes around them. Undefined, with nothing drawn, without
+ * a setting.
  */
 export function layMinefields(
   grid: IHexGrid,
   seed: number,
   setting: IMinefieldSetting | null | undefined,
   deployRow = PLAYER_DEPLOY_ROW,
+  starts?: readonly IHexCoordinate[],
 ): Record<string, IRepresentedMinefieldState> | undefined {
   if (!setting) return undefined;
   const { radius } = grid.config;
@@ -91,7 +99,11 @@ export function layMinefields(
   const nearDeployment = Array.from(
     grid.hexes.values(),
     ({ coord }) => coord,
-  ).filter(({ r }) => r >= playerRow - 1 || r <= 1 - playerRow);
+  ).filter((hex) =>
+    starts
+      ? starts.some((start) => hexDistance(hex, start) <= 1)
+      : hex.r >= playerRow - 1 || hex.r <= 1 - playerRow,
+  );
   return randomMinefields(
     grid,
     seed,

@@ -192,11 +192,14 @@ export const BATTLE_RULES = {
     winner: 'open',
     movesFirst: 'open',
     rolls: COMMAND_DICE,
+    // Only with more than two sides, where nothing is hidden.
+    sideRolls: () => undefined,
   } satisfies Record<keyof IInitiativeRolledPayload, Field>),
   [GameEventType.InitiativeOrderSet]: publicRule({
     winner: 'open',
     firstMover: 'open',
     secondMover: 'open',
+    order: 'open',
   } satisfies Record<keyof IInitiativeOrderSetPayload, Field>),
   [GameEventType.TerrainChanged]: terrainRule,
   [GameEventType.MinefieldChanged]: minefieldRule,

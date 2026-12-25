@@ -204,6 +204,7 @@ export default function ContractMarketPage(): React.ReactElement {
       {feedback ?? (
         <ContractMarketPanel
           offers={offers}
+          campaign={campaign}
           onAccept={handleAccept}
           onDecline={(offerId) => void handleDecline(offerId)}
           onNegotiate={

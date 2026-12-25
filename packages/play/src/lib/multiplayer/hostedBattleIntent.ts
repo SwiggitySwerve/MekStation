@@ -31,9 +31,7 @@ export function hostedBattleIntent(
     case 'Pass':
       return passActivationIntent(peer, order.unitId);
     case 'Concede':
-      return concedeIntent(peer, {
-        side: order.side === 'player' ? GameSide.Player : GameSide.Opponent,
-      });
+      return concedeIntent(peer, { side: order.side as GameSide });
     case 'RequestSpot': {
       const { unitId, targetId } = order;
       return requestSpotIntent(peer, { unitId, targetId });

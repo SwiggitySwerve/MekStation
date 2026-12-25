@@ -13,6 +13,7 @@ import {
 import {
   battleFacts,
   contractProgress,
+  contractSalvageShare,
   formatContractSalvageShare,
 } from '../missionContractDisplay';
 
@@ -79,4 +80,22 @@ describe('formatContractSalvageShare', () => {
   it('displays the salvage percentage for non-zero shares', () => {
     expect(formatContractSalvageShare(43)).toBe('43%');
   });
+});
+
+it('shows the share in cash when the employer keeps Clan salvage', () => {
+  const contract = {
+    ...old,
+    employerId: 'Davion',
+    targetId: 'Wolf',
+    salvageRights: 'Integrated',
+    salvagePercent: 40,
+  } as typeof old;
+  const share = (useClanSalvageClause: boolean, day = '3050-06-15') =>
+    contractSalvageShare(contract, {
+      options: { useClanSalvageClause },
+      currentDate: new Date(day),
+    } as never);
+  expect(share(true)).toBe('40% in Cash');
+  expect(share(false)).toBe('40%');
+  expect(share(true, '3053-01-01')).toBe('40%');
 });
