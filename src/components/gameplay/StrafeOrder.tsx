@@ -1,5 +1,5 @@
 /**
- * Fly a strafing run: choose the hexes and the weapons. Whom it hits, every
+ * Fly a strafing run: choose the hexes and the weapons. What it hits, every
  * target number and every refusal come from the engine's `planStrafe`, the
  * same declaration the order makes.
  */
@@ -64,6 +64,10 @@ function StrafeDialog({
   const { units } = session.currentState;
   const own = units[attackerId];
   const aptitude = hasGunneryAptitude(own?.abilities);
+  const odds = (toHitNumber: number) =>
+    toHitNumber > 12
+      ? 'Cannot be hit'
+      : `To hit ${Math.max(2, toHitNumber)}+ (${getTwoD6HitProbability(toHitNumber, aptitude)}%)`;
   const nameOf = (id: string) =>
     session.units.find((unit) => unit.id === id)?.name ?? 'Unknown Unit';
   const [first] = hexes;
@@ -140,7 +144,7 @@ function StrafeDialog({
           </div>
         </div>
         {planned.ok ? (
-          <ul aria-label="Units in the Run" className="flex flex-col gap-1">
+          <ul aria-label="Targets in the Run" className="flex flex-col gap-1">
             {planned.shots.map(({ targetId, toHitNumber }) => (
               <li
                 key={targetId}
@@ -153,9 +157,21 @@ function StrafeDialog({
                   )}
                 </span>
                 <span className="text-text-theme-secondary">
-                  {toHitNumber > 12
-                    ? 'Cannot be hit'
-                    : `To hit ${Math.max(2, toHitNumber)}+ (${getTwoD6HitProbability(toHitNumber, aptitude)}%)`}
+                  {odds(toHitNumber)}
+                </span>
+              </li>
+            ))}
+            {planned.terrain.map(({ hex, targetKind, weaponAttacks }) => (
+              <li
+                key={`${targetKind} ${coordToKey(hex)}`}
+                className="flex flex-wrap justify-between gap-x-3 text-sm"
+              >
+                <span className="text-text-theme-primary font-medium">
+                  {targetKind === 'building' ? 'Building' : 'Woods'} {hex.q},{' '}
+                  {hex.r}
+                </span>
+                <span className="text-text-theme-secondary">
+                  {odds(weaponAttacks[0]?.toHitNumber ?? 2)}
                 </span>
               </li>
             ))}
@@ -165,7 +181,7 @@ function StrafeDialog({
         )}
         <p className="text-text-theme-secondary text-xs">
           Heat {heat}. Each weapon fires at every unit in these hexes, friends
-          too, and at nothing else this turn.
+          too, at their woods and buildings, and at nothing else this turn.
         </p>
         <div className="flex flex-col gap-2">
           {rows.map(({ weapon, alone }) => (

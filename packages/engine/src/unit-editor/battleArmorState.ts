@@ -35,9 +35,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 
-// =============================================================================
 // Battle Armor Mounted Equipment
-// =============================================================================
 
 /**
  * Create mounted equipment instance for Battle Armor
@@ -67,9 +65,7 @@ export function createBattleArmorMountedEquipment(
   };
 }
 
-// =============================================================================
 // Battle Armor State Interface
-// =============================================================================
 
 /**
  * Complete state for a single Battle Armor unit (squad)
@@ -78,9 +74,7 @@ export interface BattleArmorState
   extends IUnitSaveMetadata, IUnitTechBaseIdentity, ICarriedQuirks {
   /** Original catalog facts not expressible by the editor. */
   librarySource?: IUnitContract;
-  // =========================================================================
   // Identity
-  // =========================================================================
 
   /** Unique unit identifier */
   readonly id: string;
@@ -103,9 +97,7 @@ export interface BattleArmorState
   /** Rules level */
   rulesLevel: RulesLevel;
 
-  // =========================================================================
   // Classification
-  // =========================================================================
 
   /** Tech base */
   techBase: TechBase;
@@ -122,9 +114,7 @@ export interface BattleArmorState
   /** Weight per trooper in kg */
   weightPerTrooper: number;
 
-  // =========================================================================
   // Squad Configuration
-  // =========================================================================
 
   /** Number of troopers in squad (typically 4-6) */
   squadSize: number;
@@ -144,9 +134,7 @@ export interface BattleArmorState
   /** UMU MP (underwater maneuvering unit) */
   umuMP: number;
 
-  // =========================================================================
   // Manipulators
-  // =========================================================================
 
   /** Left arm manipulator */
   leftManipulator: ManipulatorType;
@@ -154,9 +142,7 @@ export interface BattleArmorState
   /** Right arm manipulator */
   rightManipulator: ManipulatorType;
 
-  // =========================================================================
   // Armor
-  // =========================================================================
 
   /** Armor type code (legacy numeric; use baArmorType for typed access) */
   armorType: number;
@@ -170,9 +156,7 @@ export interface BattleArmorState
   /** Armor points per trooper */
   armorPerTrooper: number;
 
-  // =========================================================================
   // Mount Options
-  // =========================================================================
 
   /** Has anti-personnel weapon mount */
   hasAPMount: boolean;
@@ -195,9 +179,7 @@ export interface BattleArmorState
   /** Native Clan exoskeleton without HarJel flag (`BLKBattleArmorFile.java:73-79`). */
   clanExoWithoutHarJel?: boolean;
 
-  // =========================================================================
   // Special Systems
-  // =========================================================================
 
   /** Has stealth system */
   hasStealthSystem: boolean;
@@ -211,16 +193,12 @@ export interface BattleArmorState
   /** Has fire-resistant armor */
   hasFireResistantArmor: boolean;
 
-  // =========================================================================
   // Equipment
-  // =========================================================================
 
   /** Equipment mounted on this BA */
   equipment: IBattleArmorMountedEquipment[];
 
-  // =========================================================================
   // Derived
-  // =========================================================================
 
   /**
    * Latest BV breakdown derived from the construction inputs above.
@@ -236,9 +214,7 @@ export interface BattleArmorState
    */
   bvBreakdown?: IBABreakdown;
 
-  // =========================================================================
   // Metadata
-  // =========================================================================
 
   /** Unit has been modified from original */
   isModified: boolean;
@@ -250,9 +226,7 @@ export interface BattleArmorState
   lastModifiedAt: number;
 }
 
-// =============================================================================
 // Battle Armor Store Actions
-// =============================================================================
 
 /**
  * Actions available on a Battle Armor store
@@ -308,6 +282,8 @@ export interface BattleArmorStoreActions
   setEquipmentAPMount: (instanceId: string, isAPMount: boolean) => void;
   setEquipmentTurretMount: (instanceId: string, isTurret: boolean) => void;
   setEquipmentModular: (instanceId: string, isModular: boolean) => void;
+  /** Set how many shots an ammunition bin holds. */
+  setEquipmentShots: (instanceId: string, shots: number) => void;
   clearAllEquipment: () => void;
 
   // Metadata Actions
@@ -319,9 +295,7 @@ export interface BattleArmorStoreActions
  */
 export type BattleArmorStore = BattleArmorState & BattleArmorStoreActions;
 
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Options for creating a new Battle Armor

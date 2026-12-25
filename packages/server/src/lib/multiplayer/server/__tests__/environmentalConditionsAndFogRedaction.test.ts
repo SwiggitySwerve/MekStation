@@ -31,10 +31,7 @@ import {
 } from '@/lib/api/securitySchemas';
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-} from '@/lib/multiplayer/server/fogOfWar';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import {
   GameEventType,
   GamePhase,
@@ -536,10 +533,10 @@ describe('Phase 2: fog-of-war redaction of weaponLocationById and ammoConstructi
     );
 
     // Gated client mirror replay accepts the redacted GameCreated cleanly.
-    const spectatorCreated = filterEventForSpectator(event, state, {
+    const strangerCreated = filterEventForPlayer(event, 'stranger', state, {
       fogOfWar: true,
     }) as IGameEvent;
-    const mirrored = buildMirrorSessionGated([spectatorCreated, ammoConsumed]);
+    const mirrored = buildMirrorSessionGated([strangerCreated, ammoConsumed]);
     expect(mirrored.kind).toBe('session');
   });
 });

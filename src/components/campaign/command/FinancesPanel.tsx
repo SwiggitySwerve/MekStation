@@ -20,6 +20,7 @@ import type { Transaction } from '@/types/campaign/Transaction';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button, EmptyState, Input } from '@/components/ui';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { Money } from '@/types/campaign/Money';
@@ -122,7 +123,7 @@ function OutstandingLoans({
         title="No Outstanding Loans"
         message={
           canBorrow
-            ? 'The campaign has no debt. Take a loan below to raise money.'
+            ? 'The campaign has no debt.'
             : 'The campaign has no debt. Loans are off in Options.'
         }
         data-testid="command-empty"
@@ -319,7 +320,9 @@ export function FinancesPanel({
       </section>
 
       {loanRate === null ? null : (
-        <TakeLoanForm defaultRate={loanRate} onTakeLoan={onTakeLoan} />
+        <HostOnly to="take a loan">
+          <TakeLoanForm defaultRate={loanRate} onTakeLoan={onTakeLoan} />
+        </HostOnly>
       )}
 
       <FinanceSummarySection

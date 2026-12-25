@@ -1,7 +1,7 @@
 /**
  * A breached location keeps its armor and structure but everything mounted
  * there stops working, as if each slot had taken a critical (MegaMek 48fcb2f64
- * TWGameManager.java:23843-23860).
+ * TWGameManager.java:23843-23860). One that `held` only cost a point of Edge.
  */
 import type {
   IGameState,
@@ -19,10 +19,15 @@ const letters = (location: string) =>
 
 export function applyLocationBreached(
   state: IGameState,
-  { unitId, location }: ILocationBreachedPayload,
+  { unitId, location, held, edgePointsRemaining }: ILocationBreachedPayload,
 ): IGameState {
-  const stored = state.units[unitId];
-  if (!stored) return state;
+  const before = state.units[unitId];
+  if (!before) return state;
+  const stored =
+    edgePointsRemaining === undefined
+      ? before
+      : { ...before, edgePointsRemaining };
+  if (held) return { ...state, units: { ...state.units, [unitId]: stored } };
   const damage = stored.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   const unit: IUnitGameState = {
     ...stored,

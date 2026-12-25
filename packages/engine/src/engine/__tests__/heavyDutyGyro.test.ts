@@ -347,10 +347,16 @@ describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
         state: session.currentState.units[TARGET]!,
         unit: roster(session),
         optionalRules: session.config.optionalRules,
+        ground: null,
       }),
     'extreme gravity in the battle': (session) =>
       rolled(
-        extremeGravityEvents(session, { unitId: TARGET, check, d6Roller: six }),
+        extremeGravityEvents(session, {
+          unitId: TARGET,
+          check,
+          d6Roller: six,
+          grid: board,
+        }),
       ),
     'extreme gravity in the simulator': (session) =>
       inSimulator(session, (state, context) =>
@@ -380,6 +386,7 @@ describe('a roll with a damaged heavy-duty gyro under playtest 3', () => {
         walk,
         'normal',
         session.config.optionalRules,
+        board,
       );
       return impossibleReason ? undefined : targetNumber;
     },

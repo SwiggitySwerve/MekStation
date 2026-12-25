@@ -1,7 +1,7 @@
 /**
  * Co-op post-battle reconciliation (CO2).
  *
- * Per design D8, when a co-op encounter resolves its campaign-level
+ * When a co-op encounter resolves its campaign-level
  * consequences — salvage, funds change, roster change, pilot XP — are
  * reconciled into the shared campaign by emitting CO1 campaign events
  * (`SalvageAllocated`, `FundsChanged`, `RosterUnitChanged`, …) through
@@ -9,14 +9,14 @@
  *
  * Because both players' campaign views are CO1 mirrors fed by the same
  * event log, the deploying player and the `command-hq` player converge
- * on the same post-battle campaign state (design D8 / spec scenario
+ * on the same post-battle campaign state (spec scenario
  * "Both players converge on the post-battle state").
  *
  * The co-op combat event log (from `ServerMatchHost`) and the campaign
  * event log stay SEPARATE — they are linked only by id. This module
  * never merges combat events into the campaign log: it derives a small
  * set of campaign intents from the `ICombatOutcome` and commits them
- * through the host's authoritative path (design D8 / spec scenario
+ * through the host's authoritative path (spec scenario
  * "Combat and campaign logs stay separate").
  *
  * @module lib/campaign/coop/reconcileCoopBattle
@@ -33,6 +33,10 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { isSalvageFor } from '@/lib/battle-session/outcome/deltaExitReason';
+import {
+  squadWreckIsLost,
+  type SalvageDiceCampaign,
+} from '@/lib/campaign/salvage/salvageEngine';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
 /**
@@ -65,7 +69,7 @@ export interface ICoopReconciliationResult {
  * then saw the payout applied and the salvage still missing. The batch
  * door takes the write lock once and hands this walk the unlocked
  * bodies, so the events stay contiguous on the shared campaign log and
- * both players' mirrors converge (design D8).
+ * both players' mirrors converge.
  *
  * The commit order is deterministic: funds, then salvage, then roster
  * changes. A `command-hq` player and a deploying player both receive
@@ -103,7 +107,7 @@ export async function reconcileCoopBattle(
  * The funds -> salvage -> roster walk, already inside the host's write
  * lock. Extracted so the ordering has one home and the batch door has
  * one body; the order is deterministic so both players' mirrors receive
- * exactly these events, in this order, and converge (design D8).
+ * exactly these events, in this order, and converge.
  */
 async function walkReconciliationDoors(
   host: ICampaignHostBatchDoors,
@@ -155,8 +159,7 @@ async function walkReconciliationDoors(
   // 3. Roster changes — each damaged / destroyed unit is committed as a
   //    `RosterUnitChanged` status change so both mirrors converge on the
   //    post-battle roster. A destroyed unit is kept with status destroyed,
-  //    not removed, as the production outcome inbox records it (owner
-  //    decision OD-u35g-coop-outcome-rewrites-record).
+  //    not removed, as the production outcome inbox records it.
   for (const change of consequences.rosterChanges) {
     const result = await host.applyRosterUnitChange(
       consequences.campaignId,
@@ -190,20 +193,20 @@ async function walkReconciliationDoors(
  * OpFor is not on the campaign roster.
  *
  * @param outcome - the resolved co-op combat outcome
- * @param campaignId - the shared campaign id
+ * @param campaign - the shared campaign, whose seed decides which wiped-out
+ *   squads left a wreck, the same as when its salvage is settled
  * @param playerSide - the `GameSide` both co-op forces fought on
  * @param missionPayout - net C-bill mission payout (caller-supplied)
  * @param designations - unit id → display designation lookup
  */
 export function deriveCoopBattleConsequences(input: {
   readonly outcome: ICombatOutcome;
-  readonly campaignId: string;
+  readonly campaign: SalvageDiceCampaign;
   readonly playerSide: GameSide;
   readonly missionPayout: number;
   readonly designations: Readonly<Record<string, string>>;
 }): ICoopBattleConsequences {
-  const { outcome, campaignId, playerSide, missionPayout, designations } =
-    input;
+  const { outcome, campaign, playerSide, missionPayout, designations } = input;
 
   // Roster changes — every player-side unit that took damage or was
   // destroyed. An intact unit produces no change event.
@@ -227,13 +230,16 @@ export function deriveCoopBattleConsequences(input: {
             ? 'destroyed'
             : 'damaged',
       });
-    } else if (isSalvageFor(playerSide, outcome, delta)) {
+    } else if (
+      isSalvageFor(playerSide, outcome, delta) &&
+      !squadWreckIsLost(delta, outcome.matchId, campaign)
+    ) {
       salvageValue += PER_WRECK_SALVAGE;
     }
   }
 
   return {
-    campaignId,
+    campaignId: campaign.id,
     matchId: outcome.matchId,
     outcomeVersion: outcome.version,
     fundsDelta: missionPayout,

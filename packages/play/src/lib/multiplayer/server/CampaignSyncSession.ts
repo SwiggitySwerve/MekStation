@@ -16,8 +16,8 @@
  *   - `resyncGuest` reconnects a guest and streams ONLY the missing
  *     tail; when the gap is larger than `RESYNC_SNAPSHOT_GAP` the host
  *     sends a fresh snapshot and resumes live streaming from there.
- *   - `hostDisconnected` pauses the session — the guest mirror is
- *     frozen and stays read-only; no campaign-tier host migration.
+ *   - `noteGmDisconnected` pauses the session until the GM returns; no
+ *     campaign-tier host migration.
  *   - `evaluateScenarioLaunch` decides whether PROGRESSION (not
  *     delivery) may happen: active branch, completed correction saga,
  *     verified replacement artifacts, then every retained participant
@@ -261,7 +261,7 @@ export class CampaignSyncSession {
     return this.roomCode;
   };
 
-  /** Whether the session is paused (host disconnected). */
+  /** Whether the session is paused (the GM is away). */
   isPaused = this.pause.isPaused;
 
   /**
@@ -281,10 +281,9 @@ export class CampaignSyncSession {
   /**
    * The GM's connection dropped. The session pauses; nobody is promoted.
    *
-   * Distinct from `hostDisconnected`, which is TERMINAL - it closes the
-   * host, so nothing can resume afterwards. This is the recoverable
-   * case: authority stays with the absent GM and waits for them, which
-   * is the whole point of not promoting anyone.
+   * Recoverable, unlike closing the host: authority stays with the absent
+   * GM and waits for them, which is the whole point of not promoting
+   * anyone.
    *
    * A no-op when no GM connection is attached, so a stray close from a
    * connection that never held GM authority cannot pause the session.
@@ -960,18 +959,6 @@ export class CampaignSyncSession {
    */
   private currentRevision = async (): Promise<number> => {
     return Math.max(0, (await this.host.getEventLog().nextSequence()) - 1);
-  };
-
-  /**
-   * The host disconnected. The session pauses: the room code stops
-   * resolving for new joins, the host is closed (rejecting any further
-   * intent with `session-closed`), and the guest mirror — already
-   * read-only — is frozen. No campaign-tier host migration (design D6).
-   */
-  hostDisconnected = (): void => {
-    this.pause.setPaused(true);
-    this.roomCode = null;
-    this.host.close();
   };
 
   /**

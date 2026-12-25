@@ -8,9 +8,17 @@ import { formatUnitReference } from '@/types/unit/UnitIndex';
 
 import type { IUnitMarketDesign } from './unitMarketDesigns';
 
+/** What the unit files of each kind call themselves. */
+const UNIT_TYPE = {
+  fighter: 'Aerospace',
+  conventionalFighter: 'Conventional Fighter',
+  smallCraft: 'Small Craft',
+  civilian: 'Support Vehicle',
+} as const;
+
 /** A row for a design outside the 'Mech and combat vehicle lists. */
-const craft = (
-  kind: 'fighter' | 'civilian',
+export const craft = (
+  kind: keyof typeof UNIT_TYPE,
   id: string,
   chassis: string,
   model: string,
@@ -18,9 +26,9 @@ const craft = (
   baseCost: number,
   clan: boolean,
 ): IUnitMarketDesign => ({
-  id: formatUnitReference(id, kind === 'fighter' ? 'aerospace' : 'vehicles'),
+  id: formatUnitReference(id, kind === 'civilian' ? 'vehicles' : 'aerospace'),
   kind,
-  unitType: kind === 'fighter' ? 'Aerospace' : 'Support Vehicle',
+  unitType: UNIT_TYPE[kind],
   techBase: clan ? 'CLAN' : 'INNER_SPHERE',
   name: model ? `${chassis} ${model}` : chassis,
   variant: model || 'Standard',

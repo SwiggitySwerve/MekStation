@@ -458,7 +458,7 @@ describe('QuickGameResults', () => {
       const panel = await openTimeline();
 
       expect(panel).toHaveTextContent(/Atlas AS7-D destroyed/);
-      expect(panel).toHaveTextContent(/Game ended · Player wins/);
+      expect(panel).toHaveTextContent(/Game ended Player wins/);
       expect(screen.getByRole('heading', { name: 'Turn 3' })).toBeVisible();
       expect(screen.getByRole('heading', { name: 'Turn 5' })).toBeVisible();
     });

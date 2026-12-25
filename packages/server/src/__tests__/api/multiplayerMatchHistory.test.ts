@@ -459,6 +459,152 @@ describe('a second visit to Match History', () => {
     expect(await ids(host.wire)).toEqual(['battle']);
   });
 
+  it('checks every signature of a new battle on the thread pool', async () => {
+    await fight('battle');
+    const entries = (await store.getEvents('battle')).length;
+    const verify = jest.spyOn(crypto, 'verify');
+    expect(await ids(host.wire)).toEqual(['battle']);
+    const inPool = verify.mock.calls
+      .filter(([, data]) =>
+        String(data).startsWith('mekstation-match-entry-v1'),
+      )
+      .map((args: unknown[]) => typeof args[4] === 'function');
+    expect(inPool).toEqual(Array.from({ length: entries }, () => true));
+  });
+
+  it('checks a battle once for two visitors at the same time', async () => {
+    await fight('battle');
+    const entries = (await store.getEvents('battle')).length;
+    const verify = jest.spyOn(crypto, 'verify');
+    const seen = await Promise.all([ids(host.wire), ids(guest.wire)]);
+    expect(seen).toEqual([['battle'], ['battle']]);
+    const checks = verify.mock.calls.filter(([, data]) =>
+      String(data).startsWith('mekstation-match-entry-v1'),
+    );
+    expect(checks).toHaveLength(entries);
+  });
+
+  const otherKey = generateKeyPairSync('ed25519')
+    .publicKey.export({ format: 'der', type: 'spki' })
+    .toString('base64');
+  const copyRow = (sequence: string) =>
+    `INSERT INTO mp_match_events
+       (match_id, sequence, event_json, digest, state_digest, signer, signature)
+     SELECT match_id, ${sequence}, json_set(event_json, '$.sequence', ${sequence}),
+            digest, state_digest, signer, signature
+       FROM mp_match_events ORDER BY sequence DESC LIMIT 1`;
+  const set = (column: string, value: string, where = 'sequence = 1') =>
+    `UPDATE mp_match_events SET ${column} = ${value} WHERE ${where}`;
+
+  it.each([
+    [
+      'a changed event',
+      [set('event_json', "json_set(event_json, '$.turn', 9)")],
+    ],
+    [
+      'a changed ending',
+      [
+        set(
+          'event_json',
+          "json_set(event_json, '$.payload.winner', 'player')",
+          "event_json LIKE '%game_ended%'",
+        ),
+      ],
+    ],
+    ['a missing event', ['DELETE FROM mp_match_events WHERE sequence = 1']],
+    [
+      'a missing first event',
+      ['DELETE FROM mp_match_events WHERE sequence = 0'],
+    ],
+    ['an extra event', [copyRow('sequence + 1')]],
+    [
+      'swapped events',
+      [
+        set('sequence', '-1'),
+        set('sequence', '1', 'sequence = 2'),
+        set('sequence', '2', 'sequence = -1'),
+      ],
+    ],
+    ['another digest', [set('digest', "'other'")]],
+    ['no digest', [set('digest', 'NULL')]],
+    ['another state digest', [set('state_digest', "'other'")]],
+    ['no state digest', [set('state_digest', 'NULL')]],
+    [
+      'another signature',
+      [
+        set(
+          'signature',
+          '(SELECT signature FROM mp_match_events WHERE sequence = 0)',
+        ),
+      ],
+    ],
+    ['no signature', [set('signature', 'NULL')]],
+    ['a signature that is not one', [set('signature', "'x'")]],
+    ['another key', [set('signer', `'${otherKey}'`)]],
+    ['no key', [set('signer', 'NULL')]],
+    ['a key that is not one', [set('signer', "'x'")]],
+    [
+      'other names',
+      [
+        "UPDATE mp_match_records SET header_json = json_set(header_json, '$.gmPlayerId', 'x')",
+      ],
+    ],
+    [
+      'a longer record',
+      ['UPDATE mp_match_records SET last_sequence = last_sequence + 1'],
+    ],
+    [
+      'a shorter record',
+      ['UPDATE mp_match_records SET last_sequence = last_sequence - 1'],
+    ],
+  ])('shows no battle with %s on the first visit', async (_what, edits) => {
+    const errors = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    await fight('battle');
+    for (const sql of edits) edit(sql);
+    const damage = store.checkMatchRecord('battle');
+    if (damage.kind !== 'broken') throw new Error('The edit did no damage');
+    expect(await ids(host.wire)).toEqual([]);
+    expect(errors.mock.calls).toEqual([
+      [
+        `[matchCompletion] the record of match battle is damaged: ${damage.message}`,
+      ],
+    ]);
+  });
+
+  it.each([
+    ['damaged', set('event_json', "json_set(event_json, '$.turn', 9)")],
+    ['made longer', copyRow('sequence + 1')],
+    ['deleted', 'DELETE FROM mp_matches'],
+  ])('leaves out a battle %s during its check', async (_what, sql) => {
+    jest.spyOn(logger, 'error').mockImplementation(() => {});
+    await fight('battle');
+    const ahead = store.checkMatchRecordAhead;
+    store.checkMatchRecordAhead = (matchId) => {
+      const checked = ahead(matchId);
+      edit(sql);
+      return checked;
+    };
+    expect(await ids(host.wire)).toEqual([]);
+    store.checkMatchRecordAhead = ahead;
+    expect(await ids(host.wire)).toEqual([]);
+  });
+
+  it('shows the new ending of a battle rewound during its check', async () => {
+    await fight('battle');
+    const end = (await store.getEvents('battle')).at(-1)!;
+    const ahead = store.checkMatchRecordAhead;
+    store.checkMatchRecordAhead = async (matchId) => {
+      const checked = ahead(matchId);
+      await store.supersedeFrom('battle', end.sequence, nowIso());
+      await store.appendEvent('battle', {
+        ...end,
+        payload: { ...end.payload, winner: GameSide.Player },
+      } as typeof end);
+      return checked;
+    };
+    expect((await list(host.wire)).matches[0]?.result).toEqual({ kind: 'won' });
+  });
+
   it('lets other work run between battles and leaves out one deleted meanwhile', async () => {
     await fight('older');
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -553,7 +699,10 @@ describe('DELETE /api/multiplayer/history/:id', () => {
       failed: 0,
     });
     expect(errors).not.toHaveBeenCalled();
-    expect(warnings).not.toHaveBeenCalled();
+    // The units here are invented, so the kept match has no Battle Value.
+    expect(warnings.mock.calls.map(([text]) => text)).toEqual([
+      '[match-replay] no Battle Value for match kept',
+    ]);
     expect((await list(host.wire)).matches.map((m) => m.matchId)).toEqual([
       'kept',
     ]);

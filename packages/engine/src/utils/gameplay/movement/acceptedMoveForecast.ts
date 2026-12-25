@@ -102,6 +102,7 @@ export function forecastAcceptedMove({
       capability,
       standUpMode ?? 'normal',
       session.config.optionalRules,
+      grid,
     );
   if (stand?.impossibleReason) {
     return { blockedReason: stand.impossibleReason, checks: [] };

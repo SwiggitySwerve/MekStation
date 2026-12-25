@@ -17,6 +17,7 @@ import {
   type IBombOrder,
 } from '@/utils/gameplay/bombAttack';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
 
 import type { InteractiveSession } from '../InteractiveSession';
@@ -221,4 +222,50 @@ it('harms every trooper of a squad and twice as many of a platoon', () => {
   );
   // 10 points, doubled for the blast and again on open ground.
   expect(harmTo(platoon.events, 'foe')).toBeGreaterThan(20);
+});
+
+it('goes off at the level of an enemy over a building', () => {
+  // A VTOL over a building of two levels.
+  const battle = armed(4, 'vehicles/Balac Strike VTOL');
+  const start = declareBombing(
+    battle.getSession(),
+    order('dive-bomb', { hex: FOE, he: 1 }),
+  );
+  const { foe } = start.currentState.units;
+  const grid = battle.getGrid();
+  const tile = grid.hexes.get('0,0');
+  if (foe?.combatState?.kind !== 'vehicle' || !tile) throw new Error('No VTOL');
+  const { state } = foe.combatState;
+  const drop = (altitude: number) => {
+    const currentState = {
+      ...start.currentState,
+      units: {
+        ...start.currentState.units,
+        foe: {
+          ...foe,
+          combatState: {
+            kind: 'vehicle' as const,
+            state: { ...state, altitude },
+          },
+        },
+      },
+    };
+    stampFoldRevision(currentState, start.events);
+    const terrain = JSON.stringify([
+      { type: 'building', level: 2, buildingId: 'b', constructionFactor: 40 },
+    ]);
+    const { events } = resolveHexAttacks({ ...start, currentState }, dice(), {
+      ...grid,
+      hexes: new Map(grid.hexes).set('0,0', { ...tile, terrain }),
+    });
+    return {
+      vtol: harmTo(events, 'foe') > 0,
+      building: events.some(
+        ({ type }) => type === GameEventType.TerrainChanged,
+      ),
+    };
+  };
+  expect(drop(3)).toEqual({ vtol: true, building: false });
+  // Too high for that: it goes off on the ground.
+  expect(drop(4)).toEqual({ vtol: false, building: true });
 });

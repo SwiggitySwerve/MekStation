@@ -6,6 +6,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { FIRE_CHECK_REASON } from '@/utils/gameplay/unitsInFire';
 
 import { replayLog } from '../replayLogRows';
 
@@ -72,6 +73,40 @@ it('puts a cluster volley and all its damage on one row', () => {
   // A second equal hit was not part of the volley.
   events.push(event(5, T.DamageApplied, groups[0]));
   expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT', 'Damaged: 5 LA']);
+});
+
+it('shows a critical hit taken back beside the hit, with the icon of a repair', () => {
+  const hit = {
+    unitId: 'o1',
+    location: 'left_arm',
+    slotIndex: 5,
+    componentType: 'weapon',
+    componentName: 'Medium Laser',
+    effect: 'Weapon destroyed',
+    destroyed: true,
+  };
+  const events = [
+    opening,
+    event(1, T.CriticalHitResolved, hit),
+    event(2, T.GmCorrectionApplied, {
+      family: 'equipment',
+      unitId: 'o1',
+      hitSequence: 1,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: { weaponsDestroyed: [] },
+      gear: {},
+      slots: [],
+    }),
+  ];
+  expect(rows(events)).toEqual([
+    'Medium Laser destroyed: LA',
+    'Medium Laser: hit taken back (GM): LA',
+  ]);
+  expect(replayLog(events).at(-1)!.rows.at(-1)).toMatchObject({
+    sign: 'repair',
+    actor: { id: 'o1' },
+  });
 });
 
 it('shows a corrected attack as a shot marked GM, beside the shot as rolled', () => {
@@ -170,11 +205,17 @@ it('says how a move went, what a slide covered and which roll shook a squad off'
       reason: SHAKE_OFF_SWARM_REASON,
       passed: false,
     }),
+    event(4, T.PSRResolved, {
+      unitId: 'p1',
+      reason: FIRE_CHECK_REASON,
+      passed: false,
+    }),
   ];
   expect(rows(events)).toEqual([
     'Walked partly backwards: 3 MP',
     'Skidded: 5 hexes',
     'Shake off swarm: Failed',
+    'Fire check: Failed',
   ]);
 });
 

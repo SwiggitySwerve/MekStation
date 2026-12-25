@@ -40,8 +40,6 @@ jest.mock('@/services/encounter/EncounterRepository', () => ({
   getEncounterRepository: () => ({
     getEncounterById: (id: string) => mockEncounters.get(id) ?? null,
     getAllEncounters: () => Array.from(mockEncounters.values()),
-    getEncountersByStatus: (status: EncounterStatus) =>
-      Array.from(mockEncounters.values()).filter((e) => e.status === status),
     initialize: jest.fn(),
   }),
   EncounterRepository: class {},

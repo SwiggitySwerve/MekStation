@@ -15,6 +15,8 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import { battleXP } from '@/lib/campaign/progression/xpAwards';
 import {
   createDefaultCampaignOptions,
@@ -42,21 +44,29 @@ export interface PilotXpPanelProps {
 
 function pilotStatusBadge(status: PilotFinalStatus): {
   variant: 'emerald' | 'amber' | 'orange' | 'red' | 'slate';
-  label: string;
+  label: React.ReactNode;
 } {
   switch (status) {
     case PilotFinalStatus.Active:
-      return { variant: 'emerald', label: 'Active' };
+      return {
+        variant: 'emerald',
+        label: <KindSign kind="intact" word="Active" />,
+      };
     case PilotFinalStatus.Wounded:
-      return { variant: 'amber', label: 'Wounded' };
+      return { variant: 'amber', label: <KindSign kind="wounded" /> };
     case PilotFinalStatus.Unconscious:
-      return { variant: 'orange', label: 'Unconscious' };
+      return {
+        variant: 'orange',
+        label: (
+          <LogSign icon="unconscious" word="Unconscious" title="Unconscious" />
+        ),
+      };
     case PilotFinalStatus.KIA:
-      return { variant: 'red', label: 'KIA' };
+      return { variant: 'red', label: <KindSign kind="killed" /> };
     case PilotFinalStatus.MIA:
-      return { variant: 'slate', label: 'MIA' };
+      return { variant: 'slate', label: <KindSign kind="missing" /> };
     case PilotFinalStatus.Captured:
-      return { variant: 'slate', label: 'Captured' };
+      return { variant: 'slate', label: <KindSign kind="captured" /> };
     default:
       return { variant: 'slate', label: status };
   }
@@ -145,7 +155,8 @@ function PilotRow({
           </div>
         )}
         <div className="text-text-theme-secondary mt-1 text-xs">
-          XP Gain: <span className="text-emerald-400">+{xp}</span>
+          <KindSign kind="experience" word="XP Gain:" />{' '}
+          <span className="text-emerald-400">+{xp}</span>
         </div>
       </div>
       <Badge

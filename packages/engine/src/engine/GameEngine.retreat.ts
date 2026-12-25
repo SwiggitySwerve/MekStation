@@ -4,11 +4,13 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import { createRetreatTriggeredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 
-import { canUnitAct } from './GameEngine.phaseGuards';
+import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
 /**
- * The log with a `RetreatTriggered` event for each of the units that can act
- * and that the computer now withdraws.
+ * The log with a `RetreatTriggered` event for each of the units on the board
+ * that the computer now withdraws. One that is shut down or out cold is on its
+ * way too, so what is shot at it meanwhile counts
+ * (ForcedWithdrawalTracker.java:79-94).
  */
 export function withRetreats<Log extends ICombatLog>(
   log: Log,
@@ -18,7 +20,7 @@ export function withRetreats<Log extends ICombatLog>(
   let updated = log;
   for (const unitId of unitIds) {
     const unit = updated.currentState.units[unitId];
-    if (!unit || !canUnitAct(unit)) continue;
+    if (!unit || !canUnitBeTargeted(unit)) continue;
     const order = botPlayer.evaluateRetreat(
       {
         unitId,

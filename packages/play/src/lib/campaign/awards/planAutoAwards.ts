@@ -52,7 +52,7 @@ export interface IAutoAwardInput {
  * Check whether a pilot already has the given award.
  *
  * NPC behavior: SKIP — pilot===null means NPC with no vault identity;
- * treated as never having earned any award (vault-only per Council #2).
+ * treated as never having earned any award (vault-only).
  *
  * @param pilot - vault pilot (PC) or null (NPC)
  * @param awardId - award definition ID to check
@@ -75,7 +75,7 @@ function getBestAward(awards: IAward[]): IAward {
  * Return roster entries eligible for auto-award evaluation.
  *
  * pilotsByPilotId is pre-joined once by the caller; NPCs whose pilotId has
- * no vault counterpart resolve to null (SKIP per Council #2 NPC matrix).
+ * no vault counterpart resolve to null (SKIP).
  *
  * Eligibility: active non-civilians + posthumous (KIA) if config enables it.
  *

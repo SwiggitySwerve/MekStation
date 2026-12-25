@@ -1,6 +1,5 @@
 /**
- * Authoritative history branch records and their typed refusals
- * (add-authoritative-history-branches tasks 1.1 / 1.2; design D1).
+ * Authoritative history branch records and their typed refusals.
  *
  * The storage constraints in `SQLiteService.historyBranches.migration`
  * are the coarse net - they hold even against a writer that bypasses the
@@ -17,13 +16,10 @@
  *   terminal, and re-admitting it would let a branch that was rejected
  *   become authoritative without a fresh build. The transition table below
  *   is what actually decides.
- * - **Branch creation is off in production.** PR 1 ships branch STORAGE
- *   and the prior-head resolver; nothing in production may mint a second
- *   branch until candidate build and atomic activation land (PR 2). The
- *   creation path therefore requires an explicit seam object, and the
- *   production seam refuses. This is a capability, not a boolean flag read
- *   from ambient state: a caller cannot create a branch without visibly
- *   holding the thing that permits it.
+ * - **The production seam refuses branch creation.** The creation path
+ *   requires an explicit seam object. This is a capability, not a boolean
+ *   flag read from ambient state: a caller cannot create a branch without
+ *   visibly holding the thing that permits it.
  */
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
@@ -95,7 +91,7 @@ export const EVENT_HISTORY_BRANCH_TRANSITIONS: Readonly<
   superseded: Object.freeze([] as const),
 });
 
-/** One immutable branch record (design D1). */
+/** One immutable branch record. */
 export interface IEventHistoryBranch {
   readonly streamType: string;
   readonly streamId: string;
@@ -146,7 +142,7 @@ export interface IEventHistoryStreamRef {
 }
 
 export type EventHistoryBranchErrorCode =
-  /** Production asked to mint a branch; only PR 2's seam may. */
+  /** Branch creation was asked for with a seam that refuses it. */
   | 'branch-creation-disabled'
   /** Parent missing, in another stream, at the wrong depth, or self. */
   | 'invalid-ancestry'
@@ -194,7 +190,7 @@ export interface IBranchCreationSeam {
 export const PRODUCTION_BRANCH_CREATION_SEAM: IBranchCreationSeam =
   Object.freeze({ allowsBranchCreation: false });
 
-/** Test-only: the seam PR 2's authorized build path will one day hold. */
+/** Test-only: a seam that permits branch creation. */
 export function _branchCreationSeamForTests(): IBranchCreationSeam {
   return Object.freeze({ allowsBranchCreation: true });
 }

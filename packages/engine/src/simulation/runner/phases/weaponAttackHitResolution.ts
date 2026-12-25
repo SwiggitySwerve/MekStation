@@ -40,7 +40,10 @@ import {
   determineCalledHitLocation,
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
-import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
+import {
+  getPrototypeCriticalHitModifier,
+  resolveLowProfileGlancingHit,
+} from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -191,9 +194,19 @@ export function resolveWeaponHit(options: {
     currentState = sheltered.state;
     return sheltered.damages[0] ?? damage;
   };
-  const native = entryAt(currentState.units, targetId).combatState;
-  const reaching = native ? shelter(weapon.damage) : weapon.damage;
-  if (native && reaching === 0 && weapon.damage > 0) {
+  const { combatState: native, unitQuirks } = entryAt(
+    currentState.units,
+    targetId,
+  );
+  const glancing = resolveLowProfileGlancingHit({
+    targetQuirks: unitQuirks,
+    attackRoll,
+    toHitNumber,
+    damage: weapon.damage,
+    projectileResolved: projectileCount !== undefined,
+  });
+  const reaching = native ? shelter(glancing.damage) : weapon.damage;
+  if (native && reaching === 0 && glancing.damage > 0) {
     appendAttackResolvedEvent({
       events,
       gameId,
@@ -225,6 +238,7 @@ export function resolveWeaponHit(options: {
     ...options,
     currentState,
     weapon: { ...weapon, damage: reaching },
+    glancingModifier: glancing.criticalHitModifier,
   });
   if (nativeState) return nativeState;
 
@@ -355,7 +369,7 @@ export function resolveWeaponHit(options: {
     currentState.units[unitId]?.position,
   );
 
-  // Per `add-combat-fidelity-suite` Phase 3: thread a
+  // Thread a
   // `criticalContext` into the damage state so `resolveDamage`
   // dispatches `resolveCriticalHits` per location where the
   // 2d6 trigger crosses 8+. The context bundles the resolver's
@@ -583,7 +597,7 @@ export function resolveWeaponHit(options: {
     jam: mount.jam,
   });
 
-  // Per `add-combat-fidelity-suite` Phase 3: emit the crit chain
+  // Emit the crit chain
   // produced by `resolveCriticalHits` (via `resolveDamage`). Causal
   // ordering: AFTER the full damage chain (DamageApplied →
   // LocationDestroyed → TransferDamage) and BEFORE the `UnitDestroyed`
@@ -605,10 +619,9 @@ export function resolveWeaponHit(options: {
     critDestructionCause = emitted.destructionCause;
   }
 
-  // Per `add-combat-fidelity-suite` Phase 4 (`ammo-explosion-system`
-  // delta): when the resolver flagged an ammo slot as destroyed, emit
-  // `AmmoExplosion` and cascade the explosion damage through the
-  // canonical transfer chain. May itself destroy the unit.
+  // When the resolver flagged an ammo slot as destroyed, emit `AmmoExplosion`
+  // and cascade the explosion damage through the canonical transfer chain. May
+  // itself destroy the unit.
   const ammoExplosionResult = applyCritAmmoExplosions({
     currentState,
     events,

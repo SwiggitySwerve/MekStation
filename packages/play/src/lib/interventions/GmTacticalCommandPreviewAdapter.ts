@@ -13,17 +13,12 @@ import type {
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
-import { plural } from '@/utils/formatting/plural';
 import { nextPhase } from '@/utils/gameplay/gamePhaseTransitions';
 
 import type { InterventionLedger } from './InterventionLedger';
 
-import { ammoBinLabel } from '../campaign/repair/partDisplayName';
 import { createGmCascadePreview } from './GmCascadePreviewPipeline';
-import {
-  GM_ROLL_INITIATIVE_PUBLIC_SUMMARY,
-  planGmSequencedAdvancePhase,
-} from './GmSequencedAdvancePhasePlan';
+import { planGmSequencedAdvancePhase } from './GmSequencedAdvancePhasePlan';
 
 export const GM_TACTICAL_PREVIEW_ACTION_ID = 'gm-intervention.preview';
 
@@ -35,6 +30,7 @@ export const GM_TACTICAL_COMMAND_IDS = [
   'gm.set-initiative',
   'gm.set-lifecycle',
   'gm.correct-attack',
+  'gm.restore-equipment',
   'gm.set-objective',
 ] as const;
 
@@ -43,7 +39,6 @@ export type GmTacticalCommandId = (typeof GM_TACTICAL_COMMAND_IDS)[number];
 type CombatCorrectionBuilder = <TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ) => GmCombatInterventionCorrection;
-type PublicSummaryBuilder = (unitName: string) => string;
 
 export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly ledger: InterventionLedger<TState>;
@@ -55,6 +50,8 @@ export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly session?: IGameSession;
   readonly reason?: string;
   readonly combatCorrection?: GmCombatInterventionCorrection;
+  /** What the players read, for a correction of values. */
+  readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
   readonly interventionId?: string;
 }
@@ -98,37 +95,22 @@ const DEFAULT_COMBAT_CORRECTION_BUILDERS: Record<
     hit: false,
     changes: [],
   }),
+  'gm.restore-equipment': (input) => ({
+    family: 'equipment-restore',
+    unitId: selectedOrActiveUnitId(input.ctx),
+    hitSequence: 0,
+    location: '',
+    componentName: '',
+    componentDamage: {},
+    gear: {},
+    slots: [],
+  }),
   'gm.set-objective': () => ({
     family: 'objective-state',
   }),
 };
-const DEFAULT_REASON_BY_COMMAND: Record<GmTacticalCommandId, string> = {
-  'gm.advance-phase': 'GM requested a tactical phase correction.',
-  'gm.set-position-facing':
-    'GM requested a tactical position or facing correction.',
-  'gm.set-damage': 'GM requested a tactical damage correction.',
-  'gm.set-heat-ammo': 'GM requested a tactical heat or ammunition correction.',
-  'gm.set-initiative':
-    'GM requested a tactical initiative or turn-order correction.',
-  'gm.set-lifecycle': 'GM requested a tactical unit lifecycle correction.',
-  'gm.correct-attack': 'GM requested a tactical attack-resolution correction.',
-  'gm.set-objective': 'GM requested a tactical objective-state correction.',
-};
-const DEFAULT_PUBLIC_SUMMARY_BY_COMMAND: Record<
-  GmTacticalCommandId,
-  PublicSummaryBuilder
-> = {
-  'gm.advance-phase': () => 'GM advanced the battle to the next phase.',
-  'gm.set-position-facing': (unitName) =>
-    `GM correction of position and facing for ${unitName}.`,
-  'gm.set-damage': (unitName) => `GM correction of damage for ${unitName}.`,
-  'gm.set-heat-ammo': (unitName) => `GM correction of heat for ${unitName}.`,
-  'gm.set-initiative': () => 'GM correction of initiative.',
-  'gm.set-lifecycle': (unitName) => `GM marked ${unitName} as rescued.`,
-  'gm.correct-attack': (unitName) =>
-    `GM correction of an attack on ${unitName}.`,
-  'gm.set-objective': () => 'GM correction of an objective marker.',
-};
+/** The ledger asks for a reason; the tools of a battle have no field for one. */
+const DEFAULT_REASON = 'A game master correction.';
 
 export function buildGmTacticalCommandIntent(
   commandId: GmTacticalCommandId,
@@ -198,7 +180,7 @@ function buildCombatCommand<TState>(
     payload: {
       correction,
       privateMetadata: buildPrivateMetadata(input),
-      publicSummary: defaultPublicSummary(input, correction),
+      publicSummary: input.publicSummary ?? advanceSummary(input),
       visibleToPlayerIds,
     },
   };
@@ -231,6 +213,7 @@ function targetRefsForCombatCorrection(
     case 'heat-ammo':
     case 'lifecycle':
     case 'attack-resolution':
+    case 'equipment-restore':
       return [`unit:${correction.unitId}`];
     case 'turn-order':
       return [`game:${gameId}`, `game:${gameId}:turn-order`];
@@ -248,40 +231,19 @@ function buildPrivateMetadata<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): IGmPrivateMetadata {
   return {
-    reason: input.reason ?? DEFAULT_REASON_BY_COMMAND[input.commandId],
+    reason: input.reason ?? DEFAULT_REASON,
   };
 }
 
-function defaultPublicSummary<TState>(
-  input: ICreateGmTacticalCommandPreviewInput<TState>,
-  correction: GmCombatInterventionCorrection,
-): string {
-  if (
-    input.commandId === 'gm.advance-phase' &&
-    planGmSequencedAdvancePhase(input.session)?.kind === 'roll-initiative'
-  ) {
-    return GM_ROLL_INITIATIVE_PUBLIC_SUMMARY;
-  }
-  // The one command corrects heat or a bin, so a bin is named here.
-  if (correction.family === 'heat-ammo' && correction.ammoState) {
-    const bins = Object.values(correction.ammoState).map(
-      (bin) => `${ammoBinLabel(bin)}, ${plural(bin.remainingRounds, 'round')}`,
-    );
-    return `GM correction of ammunition for ${unitNameForSummary(input.session, correction.unitId)}: ${bins.join('; ')}.`;
-  }
-  return DEFAULT_PUBLIC_SUMMARY_BY_COMMAND[input.commandId](
-    'unitId' in correction
-      ? unitNameForSummary(input.session, correction.unitId)
-      : 'the combat state',
-  );
-}
-
-/** Summaries reach the screen, so they name the unit and never its id. */
-function unitNameForSummary(
-  session: IGameSession | undefined,
-  unitId: string,
-): string {
-  return session?.units.find((unit) => unit.id === unitId)?.name ?? 'the unit';
+/** What an advance does; any other correction comes with its own summary. */
+function advanceSummary<TState>({
+  commandId,
+  session,
+}: ICreateGmTacticalCommandPreviewInput<TState>): string | undefined {
+  if (commandId !== 'gm.advance-phase') return undefined;
+  return planGmSequencedAdvancePhase(session)?.kind === 'roll-initiative'
+    ? 'Initiative is rolled. The winning side then chooses who acts first.'
+    : 'The battle moves on to the next phase.';
 }
 
 function selectedOrActiveUnitId(ctx: ITacticalCommandContext): string {

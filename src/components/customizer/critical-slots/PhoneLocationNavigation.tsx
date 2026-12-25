@@ -42,7 +42,16 @@ export function PhoneLocationNavigation({
   const [activeLocation, setActiveLocation] = useState(defaultLocation);
   if (selection !== selectedEquipmentId) {
     setSelection(selectedEquipmentId);
-    setActiveLocation(defaultLocation());
+    // Equipment picked elsewhere opens a location with room for it. A tap on a
+    // slot shown here, or letting go of it, leaves the view where it is.
+    const mountedHere = getLocationData(activeLocation).slots.some((slot) =>
+      [slot, slot.secondary].some(
+        (half) => half?.equipmentId === selectedEquipmentId,
+      ),
+    );
+    if (selectedEquipmentId && !mountedHere) {
+      setActiveLocation(defaultLocation());
+    }
   }
 
   const summaries = locations.map((location) => {

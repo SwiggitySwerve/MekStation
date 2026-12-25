@@ -13,6 +13,7 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -188,7 +189,7 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
   it('reads damaged player units and OpFor wreck salvage', () => {
     const consequences = deriveCoopBattleConsequences({
       outcome: outcomeWith(),
-      campaignId: CAMPAIGN_ID,
+      campaign: { id: CAMPAIGN_ID },
       playerSide: GameSide.Player,
       missionPayout: 400_000,
       designations: { 'player-damaged': 'Atlas AS7-D' },
@@ -205,11 +206,42 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
     expect(consequences.matchId).toBe('match-derive-1');
   });
 
+  it('credits a wiped-out squad only when the campaign finds its wreck', () => {
+    const base = outcomeWith();
+    const squad: ICombatOutcome = {
+      ...base,
+      unitDeltas: base.unitDeltas
+        .filter(({ side }) => side === GameSide.Opponent)
+        .map((delta) => ({
+          ...delta,
+          internalsRemaining: { trooper_1: 0, trooper_2: 0 },
+        })),
+    };
+    const rolls = Array.from({ length: 100 }, (_, rngSeed) => {
+      const campaign = { id: CAMPAIGN_ID, rngSeed };
+      return {
+        credited: deriveCoopBattleConsequences({
+          outcome: squad,
+          campaign,
+          playerSide: GameSide.Player,
+          missionPayout: 0,
+          designations: {},
+        }).salvageValue,
+        wrecks: aggregateSalvageCandidates(squad, {
+          campaign,
+        }).candidates.filter(({ source }) => source === 'unit').length,
+      };
+    });
+    expect(new Set(rolls.map(({ wrecks }) => wrecks))).toEqual(new Set([0, 1]));
+    for (const { credited, wrecks } of rolls)
+      expect(credited).toBe(wrecks * 50_000);
+  });
+
   it('feeds the derived consequences through reconciliation', async () => {
     const { host } = await makeHost(stateWith({ balance: 1_000_000 }));
     const consequences = deriveCoopBattleConsequences({
       outcome: outcomeWith(),
-      campaignId: CAMPAIGN_ID,
+      campaign: { id: CAMPAIGN_ID },
       playerSide: GameSide.Player,
       missionPayout: 400_000,
       designations: {},

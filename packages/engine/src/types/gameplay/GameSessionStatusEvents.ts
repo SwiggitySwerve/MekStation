@@ -84,8 +84,10 @@ import type {
   IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
 import type {
+  IComponentDamageState,
   INarcPodType,
   IRepresentedMinefieldState,
+  IUnitGameState,
 } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
@@ -292,12 +294,21 @@ export interface ILocationDestroyedPayload {
   readonly blownOff?: true;
 }
 
-/** A hull breach. The roll is absent when bare armor or a lost arm settled it. */
+/**
+ * A hull breach, or with `held` one that Edge rolled away. The roll is absent
+ * when bare armor or a lost arm settled it.
+ */
 export interface ILocationBreachedPayload {
   readonly unitId: string;
   readonly location: string;
   readonly roll?: number;
   readonly target?: number;
+  /** Present when Edge replaced a first roll that breached the hull. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
+  /** The second roll kept the location whole: only the point is gone. */
+  readonly held?: true;
 }
 
 /**
@@ -624,6 +635,53 @@ export type IGmCorrectionAppliedPayload =
         readonly location: string;
         readonly armor: number;
         readonly structure: number;
+      }[];
+    }
+  | {
+      /**
+       * One critical hit taken back, so that what it destroyed works again.
+       * The event of the hit stays as it was rolled; the rest holds the values
+       * the unit has from here on, where they change.
+       */
+      readonly family: 'equipment';
+      readonly unitId: string;
+      /** The sequence of the event that recorded the hit. */
+      readonly hitSequence: number;
+      readonly location: string;
+      readonly componentName: string;
+      readonly componentDamage: Partial<
+        Pick<
+          IComponentDamageState,
+          | 'weaponsDestroyed'
+          | 'heatSinksDestroyed'
+          | 'jumpJetsDestroyed'
+          | 'superCooledMyomerHits'
+          | 'emergencyCoolantSystemDamaged'
+          | 'playtestAutocannonFirstCrits'
+          | 'breachedLocations'
+          | 'vehicleCriticalsByLocation'
+        >
+      >;
+      readonly gear: Partial<
+        Pick<
+          IUnitGameState,
+          | 'destroyedEquipment'
+          | 'destroyedArtemisFcs'
+          | 'leftArmHasClaw'
+          | 'rightArmHasClaw'
+          | 'leftArmHasTalons'
+          | 'rightArmHasTalons'
+          | 'leftLegHasTalons'
+          | 'rightLegHasTalons'
+          | 'targetingComputerEquipment'
+          | 'partialWingJumpBonus'
+          | 'ppcCapacitors'
+        >
+      >;
+      /** The critical slots that work again. */
+      readonly slots: readonly {
+        readonly location: string;
+        readonly slotIndex: number;
       }[];
     };
 

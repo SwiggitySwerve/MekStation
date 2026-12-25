@@ -587,17 +587,26 @@ async function dispatchCampaignEnvelope({
         );
         return;
       }
-      // No correlation id: the proposal envelope carries an opaque
-      // `proposal`, and inventing a field to correlate against would be
-      // a protocol claim this refusal does not need to make.
-      if (refusedWhilePaused(entry, socket, matchId)) {
+      // Names the proposal, so the guest's page can send it again when the
+      // game master is back.
+      if (
+        refusedWhilePaused(
+          entry,
+          socket,
+          matchId,
+          readStringField(envelope.proposal, 'proposalId') ?? undefined,
+        )
+      ) {
         return;
       }
       // Refuse before dispatch so a proposal cannot commit into a rebuilding
       // stream.
       if (
-        refusedWhileCampaignRebuilding(entry.campaignId, matchId, (message) =>
-          send(socket, message),
+        refusedWhileCampaignRebuilding(
+          entry.campaignId,
+          matchId,
+          (message) => send(socket, message),
+          readStringField(envelope.proposal, 'proposalId') ?? undefined,
         )
       ) {
         return;
@@ -1010,20 +1019,8 @@ async function revalidateSessionBattles(sessionId: string): Promise<void> {
   }
 }
 
-async function handleCampaignJoin({
-  envelope,
-  socket,
-  entry,
-  matchId,
-  verifiedPlayerId,
-  cleanup,
-  cleanupFns,
-  grantChannel,
-  grantLiveSource,
-  replicaStore,
-  roomCodeGrantIssuer,
-  membership,
-}: {
+/** Everything one `CampaignJoin` is answered from. */
+interface ICampaignJoinRequest {
   envelope: Extract<ICampaignClientMessage, { kind: 'CampaignJoin' }>;
   socket: IWireCampaignSocket;
   entry: ICampaignHostRegistryEntry;
@@ -1036,7 +1033,64 @@ async function handleCampaignJoin({
   replicaStore?: SQLiteCampaignReplicaStore | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
-}): Promise<void> {
+}
+
+/** Tells one player whether the game master is connected to the campaign. */
+function sendGmPresence(
+  socket: IWireCampaignSocket,
+  matchId: string,
+  away: boolean,
+): void {
+  const frame = { matchId, ts: nowIso() };
+  send(
+    socket,
+    away
+      ? {
+          kind: 'MatchPaused',
+          ...frame,
+          reason: 'gm-absent',
+          pendingSlots: [],
+        }
+      : { kind: 'MatchResumed', ...frame },
+  );
+}
+
+/**
+ * A member whom only the pause keeps out: says so and answers the same join
+ * once the game master is back.
+ */
+function joinWhenGmReturns(join: ICampaignJoinRequest): void {
+  const { entry, socket, matchId, cleanupFns } = join;
+  sendGmPresence(socket, matchId, true);
+  const stop = entry.syncSession.onPauseChanged((paused) => {
+    if (paused) return;
+    stop();
+    cleanupFns.delete(stop);
+    void handleCampaignJoin(join).catch((error: unknown) => {
+      serverLogger.error(
+        `[campaign-sync] waiting join failed matchId=${matchId}`,
+        error,
+      );
+    });
+  });
+  cleanupFns.add(stop);
+}
+
+async function handleCampaignJoin(join: ICampaignJoinRequest): Promise<void> {
+  const {
+    envelope,
+    socket,
+    entry,
+    matchId,
+    verifiedPlayerId,
+    cleanup,
+    cleanupFns,
+    grantChannel,
+    grantLiveSource,
+    replicaStore,
+    roomCodeGrantIssuer,
+    membership,
+  } = join;
   // Durable membership decides first: a REVOKED participant is refused even
   // holding a valid room code, and a returning member needs none.
   if (membership?.isRevoked(entry.campaignId, matchId, verifiedPlayerId)) {
@@ -1058,6 +1112,13 @@ async function handleCampaignJoin({
     });
     cleanupFns.add(
       admitNotices(entry, matchId, socket, verifiedPlayerId, membership),
+    );
+    if (role === 'host') return;
+    sendGmPresence(socket, matchId, entry.syncSession.isPaused());
+    cleanupFns.add(
+      entry.syncSession.onPauseChanged((paused) =>
+        sendGmPresence(socket, matchId, paused),
+      ),
     );
   };
   if (role === 'host') {
@@ -1137,6 +1198,13 @@ async function handleCampaignJoin({
     // Fall through rather than fail: a durable member whose live session
     // cannot take them right now is not an authorization problem, and
     // the paths below report the real reason.
+    if (
+      entry.syncSession.isPaused() &&
+      !roomCodeAdmitsGuest(entry, envelope.roomCode)
+    ) {
+      joinWhenGmReturns(join);
+      return;
+    }
   }
 
   const resolvedChannel = resolveGrantChannel(grantChannel);
@@ -1215,6 +1283,10 @@ async function handleCampaignJoin({
       },
       verifiedPlayerId,
     );
+    if (!resync.ok && entry.syncSession.isPaused()) {
+      joinWhenGmReturns(join);
+      return;
+    }
     if (!resync.ok) {
       send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'resync-unavailable'));
       return;
@@ -1225,19 +1297,23 @@ async function handleCampaignJoin({
     return;
   }
 
-  const join = await entry.syncSession.joinGuest(
+  const joined = await entry.syncSession.joinGuest(
     envelope.roomCode ?? '',
     (event) => {
       sendCampaignEvent(socket, matchId, event);
     },
     verifiedPlayerId,
   );
-  if (!join.ok) {
+  if (!joined.ok && entry.syncSession.isPaused()) {
+    joinWhenGmReturns(join);
+    return;
+  }
+  if (!joined.ok) {
     send(socket, errorFrame(matchId, 'UNKNOWN_MATCH', 'unknown-room-code'));
     return;
   }
   addSocketToMatch(matchId, socket);
-  cleanupFns.add(join.disconnect);
+  cleanupFns.add(joined.disconnect);
   acknowledge();
 }
 

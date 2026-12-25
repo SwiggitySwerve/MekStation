@@ -23,7 +23,6 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { createInjury } from '@/types/campaign/Person';
 
 import { GmCampaignInterventionControlPlane } from '../GmCampaignInterventionControlPlane';
 
@@ -83,14 +82,15 @@ function open(campaign: ICampaign): void {
     rankIndex: 0,
     hireDate: new Date('3024-01-01T00:00:00.000Z'),
     injuries: [
-      createInjury({
+      {
         id: 'injury-1',
         type: 'Concussion',
         location: 'Head',
         severity: 1,
         daysToHeal: 3,
+        permanent: false,
         acquired: START,
-      }),
+      },
     ],
   });
 }
@@ -217,8 +217,8 @@ describe('a game master time jump', () => {
     expect(shown).toContain(live().finances.balance.format());
     const playerLog = within(screen.getByTestId('gm-ledger-player-log'));
     expect(
-      playerLog.getByText(/Campaign time corrected by 45 days/),
-    ).toBeInTheDocument();
+      playerLog.getByTitle(/Campaign time corrected by 45 days/),
+    ).toHaveTextContent(/Campaign time corrected by 45 days/);
     expect(playerLog.queryByText(/Mira Holt|Table ruling/)).toBeNull();
   });
 

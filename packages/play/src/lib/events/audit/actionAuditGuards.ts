@@ -1,9 +1,9 @@
 /**
- * Action-audit insert/row guards (authority-audit PR 4).
+ * Action-audit insert/row guards.
  *
  * Closed-set and identity law live here so the SQLite adapter stays a
  * persistence seam. Safe reason codes are id-free; private free-text
- * belongs in PR 5 (design D4).
+ * belongs in the private-record store (`IPrivateRecordRepository`).
  */
 
 import {

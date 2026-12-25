@@ -1,7 +1,5 @@
 /**
- * Durable entity-link derivation for campaign journal events
- * (design-campaign-authority-and-sync task 5.3 — absorbed adopt PR 3,
- * journal lineage only).
+ * Durable entity-link derivation for campaign journal events.
  *
  * Every appended campaign event carries the entity refs its payload
  * names, so the journal's `readEntityHistory` resolves the same durable

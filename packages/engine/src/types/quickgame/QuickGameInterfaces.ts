@@ -14,9 +14,7 @@ import {
 } from '../gameplay';
 import { Era } from '../temporal/Era';
 
-// =============================================================================
 // Enums
-// =============================================================================
 
 /**
  * Quick game setup wizard steps.
@@ -41,9 +39,7 @@ export interface IQuickGameTacticalSession {
   readonly mode: QuickGameTacticalMode;
 }
 
-// =============================================================================
 // Unit Instance Interfaces
-// =============================================================================
 
 /**
  * Temporary unit instance for quick games.
@@ -118,9 +114,7 @@ export interface IQuickGameUnitRequest {
   readonly maxStructure: Record<string, number>;
 }
 
-// =============================================================================
 // Quick Game State Interfaces
-// =============================================================================
 
 /**
  * Player force configuration for quick game.
@@ -243,9 +237,7 @@ export interface IQuickGameState {
   seedOverride: number | null;
 }
 
-// =============================================================================
 // Action Interfaces
-// =============================================================================
 
 /**
  * Quick game store actions.
@@ -281,8 +273,10 @@ export interface IQuickGameActions {
    * three start actions below via `createEngineForQuickGame`.
    */
   setSeedOverride: (seed: number | null) => void;
-  /** Run auto-resolved battle via GameEngine */
+  /** Play the whole battle without the player and record its result */
   startBattle: () => Promise<void>;
+  /** Give up the battle `startBattle` is still playing; nothing is recorded */
+  stopBattle: () => void;
   /** Launch spectator mode (AI vs AI) via InteractiveSession */
   startSpectatorMode: () => Promise<void>;
   /** Launch a human-controlled skirmish via InteractiveSession */
@@ -303,10 +297,6 @@ export interface IQuickGameActions {
   /** Clear error */
   clearError: () => void;
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 /**
  * Create a new quick game instance.

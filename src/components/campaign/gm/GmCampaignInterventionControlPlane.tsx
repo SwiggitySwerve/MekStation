@@ -59,7 +59,6 @@ import {
   type GmCampaignPreview,
   type GmCampaignUpdate,
   type GmLedgerPreview,
-  type GmLedgerPublicEffect,
   type GmLedgerRow,
   type GmTimeCascadePreview,
   type PlayerLedgerRow,
@@ -69,11 +68,7 @@ import {
   LedgerProjection,
 } from './GmCampaignLedgerProjection';
 import { GmCampaignLedgerStatusCards } from './GmCampaignLedgerStatusCards';
-import {
-  GmPreviewPanel,
-  ManualTakeoverPanel,
-  type IGmPreviewBase,
-} from './GmCampaignPreviewPanels';
+import { GmPreviewPanel, type IGmPreviewBase } from './GmCampaignPreviewPanels';
 import { useGmControlPlane, viewGmControl } from './gmControlPlaneState';
 
 interface GmCampaignInterventionControlPlaneProps {
@@ -118,7 +113,7 @@ export function GmCampaignInterventionControlPlane({
       campaign.updatedAt,
     ],
   );
-  // Preview, approve and manual takeover are one token-guarded state (K11):
+  // Preview and approve are one token-guarded state (K11):
   // a stale or duplicate control action is refused by `dispatch`.
   const [{ control }, dispatch] = useGmControlPlane();
   const view = viewGmControl(control);
@@ -379,50 +374,6 @@ export function GmCampaignInterventionControlPlane({
     );
   };
 
-  /**
-   * Records one manual takeover for a conflicted preview. The dispatch is the
-   * guard: once it is accepted the preview is in `manual`, so a repeat click
-   * is refused before anything is appended.
-   */
-  const handleManualTakeover = (): void => {
-    if (control.kind !== 'previewed' || !control.preview.privateMetadata) {
-      return;
-    }
-    const { token, preview } = control;
-    const accepted = dispatch({
-      type: 'manual-recorded',
-      token,
-      conflicts: preview.conflicts.map((conflict) => conflict.message),
-    });
-    if (!accepted) return;
-    const createdAt = now();
-    const targetLedger =
-      preview.domain === 'time' ? timeLedger : campaignLedger;
-    const manualRecord = targetLedger.appendApprovedRecord({
-      // The canned preview id repeats across previews; the token does not.
-      id: `${preview.interventionId}:manual:${token}`,
-      domain: preview.domain,
-      kind: preview.kind,
-      status: 'manual',
-      actorId: preview.actorId,
-      targetRefs: preview.targetRefs,
-      causedBy: preview.causedBy,
-      supersedes: preview.supersedes,
-      privateMetadata: {
-        ...preview.privateMetadata,
-        manualTakeoverNotes:
-          'Manual takeover selected because projected effects conflict with the current cascade state.',
-      },
-      publicEffect: buildManualPublicEffect(preview, campaign),
-      domainPayload: preview.domainPayload,
-      createdAt,
-      approvedAt: createdAt,
-    });
-
-    actionLedger.appendGmInterventionRecord(manualRecord);
-    refreshSessionRows();
-  };
-
   return (
     <section
       className="space-y-6"
@@ -441,11 +392,9 @@ export function GmCampaignInterventionControlPlane({
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}
         canApprove={view.canApprove}
-        canTakeManualControl={view.canTakeManualControl}
         onPreview={handlePreview}
         onInputsChanged={() => dispatch({ type: 'inputs-changed' })}
         onApprove={handleApprove}
-        onManualTakeover={handleManualTakeover}
       />
 
       {preview ? (
@@ -455,10 +404,6 @@ export function GmCampaignInterventionControlPlane({
           approvalReason={view.reason}
           approvedApplied={view.approvedApplied}
         />
-      ) : null}
-
-      {view.manualTakeover ? (
-        <ManualTakeoverPanel manualTakeover={view.manualTakeover} />
       ) : null}
 
       <BattleCorrectionPanel campaign={campaign} />
@@ -488,29 +433,4 @@ function withBattleQueue(campaign: ICampaign): IGmTimeCascadeInterventionState {
         live.processedBattleIds,
       )
     : campaign;
-}
-
-function buildManualPublicEffect(
-  preview: GmLedgerPreview,
-  campaign: ICampaign,
-): GmLedgerPublicEffect {
-  if (preview.domain === 'time') {
-    const currentDate = campaign.currentDate.toISOString();
-    return {
-      summary: 'GM manual review opened. No campaign state changed.',
-      family: 'time-advance',
-      days: 0,
-      fromDate: currentDate,
-      toDate: currentDate,
-      fromSystemId: campaign.currentSystemId,
-      toSystemId: campaign.currentSystemId,
-      changedStateRefs: [],
-    };
-  }
-
-  return {
-    summary: 'GM manual review opened. No campaign state changed.',
-    family: 'funds-transaction',
-    changedStateRefs: [],
-  };
 }

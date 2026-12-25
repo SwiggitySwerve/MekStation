@@ -93,7 +93,7 @@ const show = (
 ) => render(<BattleLosses report={report} />);
 const row = (name: string) => screen.getByRole('listitem', { name });
 const figure = (name: string, label: string) =>
-  within(row(name)).getByText(label).nextElementSibling;
+  within(row(name)).getByText(label).closest('dt')!.nextElementSibling;
 
 describe('BattleLosses', () => {
   it('separates damage taken, armor and structure lost, and excess', () => {

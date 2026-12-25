@@ -1,4 +1,8 @@
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+
 import {
+  missionMap,
   missionRouteIdFromPath,
   routeParam,
   searchParam,
@@ -39,5 +43,41 @@ describe('missionLaunchPage.helpers', () => {
       ),
     ).toBeNull();
     expect(searchParam('?unit=atlas', 'customizerResult')).toBeNull();
+  });
+
+  it("fights on the weather's ground unless the host chooses another", () => {
+    const battle = {
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'probe',
+      conditions: { weather: 'sandstorm', gravity: 0.8 },
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+    } as const;
+    const own = missionMap(battle);
+    expect(own).toMatchObject({
+      radius: 8,
+      terrain: TerrainPreset.Rough,
+      conditions: { gravity: 0.8 },
+    });
+    expect(missionMap(battle, { terrain: TerrainPreset.Urban })).toEqual({
+      ...own,
+      terrain: TerrainPreset.Urban,
+    });
+    const board: IImportedBoard = {
+      name: 'Lakes',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 0,
+      hexes: [],
+      leftOut: [],
+      simplified: [],
+    };
+    // The weather stays; only the ground is the board's.
+    expect(missionMap(battle, { board })).toEqual({ ...own, radius: 5, board });
   });
 });

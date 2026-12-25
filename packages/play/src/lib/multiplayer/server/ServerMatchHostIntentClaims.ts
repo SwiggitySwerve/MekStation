@@ -1,6 +1,5 @@
 /**
- * What an intent payload CLAIMS, read off the wire (umbrella 18.2
- * extraction; no behaviour change).
+ * What an intent payload CLAIMS, read off the wire.
  *
  * Split out of `ServerMatchHostIntent` when the rejection-audit wiring
  * pushed that module past the file-size budget. These four functions

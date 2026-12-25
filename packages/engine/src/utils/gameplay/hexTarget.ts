@@ -20,6 +20,7 @@ import {
 } from '@/types/gameplay';
 import { type RangedRules } from '@/types/gameplay/HouseRules';
 import { computeBuildingDamageTerrainChange } from '@/utils/gameplay/damageableCover';
+import { foliageLevel, isFoliage } from '@/utils/gameplay/foliage';
 import { firesCanStart, isBurning } from '@/utils/gameplay/hexFire';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isFuelTankFeature } from '@/utils/gameplay/lineOfSight.terrain';
@@ -35,16 +36,14 @@ import { calculateHexTargetTerrainModifier } from './toHit/environmentModifiers'
 /** What a gun is aimed at; artillery has its own rules (artillery/RULES.md). */
 export type TerrainTargetKind = Exclude<HexTargetKind, 'artillery'>;
 
-/** Terrain factor of untouched woods (Terrains.java:591-598). */
-const LIGHT_WOODS_FACTOR = 50;
-const HEAVY_WOODS_FACTOR = 90;
+/** Terrain factors of untouched foliage, light first (Terrains.java:591-606). */
+const WOODS_FACTORS = [50, 90] as const;
+const JUNGLE_FACTORS = [60, 100, 130] as const;
 
-function isWoods(feature: ITerrainFeature): boolean {
-  return (
-    feature.type === TerrainType.LightWoods ||
-    feature.type === TerrainType.HeavyWoods
-  );
-}
+/** The level foliage thins to at this factor: 50 or less is light, 90 or less
+ * at most heavy. */
+const thinnedLevel = (level: number, factor: number): number =>
+  Math.min(level, factor <= 50 ? 1 : factor <= 90 ? 2 : 3);
 
 /** A building that can be damaged. Fuel tanks explode and are not targets yet. */
 export function isTargetableBuilding(feature: ITerrainFeature): boolean {
@@ -67,7 +66,7 @@ export function hexTargetKinds(
   if (!hex) return [];
   const features = terrainFeaturesFromString(hex.terrain);
   const building = features.some(isTargetableBuilding);
-  const woods = features.some(isWoods);
+  const woods = features.some(isFoliage);
   return [
     ...(building ? (['building'] as const) : []),
     ...(woods ? (['woods'] as const) : []),
@@ -80,22 +79,22 @@ export function hexTargetKinds(
 }
 
 /**
- * The hex's terrain after `damage` to its woods, or undefined with no woods.
- * The damage adds up across shots in the feature's terrain factor. At 0 the
- * woods become rough; heavy woods at 50 or less become light
- * (TWGameManager.java:12079-12115).
+ * The hex's terrain after `damage` to its woods or jungle, or undefined with
+ * neither. The damage adds up across shots in the feature's terrain factor. At 0
+ * they become rough; on the way there they thin out
+ * (TWGameManager.java:12079-12150).
  */
 export function damagedWoodsTerrain(
   terrain: string,
   damage: number,
 ): string | undefined {
   const features = terrainFeaturesFromString(terrain);
-  const woods = features.find(isWoods);
+  const woods = features.find(isFoliage);
   if (!woods || !(damage > 0)) return undefined;
-  const heavy = woods.type === TerrainType.HeavyWoods;
-  const factor =
-    (woods.terrainFactor ?? (heavy ? HEAVY_WOODS_FACTOR : LIGHT_WOODS_FACTOR)) -
-    damage;
+  const jungle = woods.type === TerrainType.Jungle;
+  const level = foliageLevel(woods);
+  const untouched = (jungle ? JUNGLE_FACTORS : WOODS_FACTORS)[level - 1] ?? 0;
+  const factor = (woods.terrainFactor ?? untouched) - damage;
   const others = features.filter((feature) => feature !== woods);
   if (factor <= 0) {
     return terrainStringFromFeatures(
@@ -104,14 +103,18 @@ export function damagedWoodsTerrain(
         : [...others, { type: TerrainType.Rough, level: 1 }],
     );
   }
-  const lighter = heavy && factor <= LIGHT_WOODS_FACTOR;
+  const thinned = thinnedLevel(level, factor);
+  const lighter = thinned < level && {
+    type: jungle ? TerrainType.Jungle : TerrainType.LightWoods,
+    level: thinned,
+  };
   return terrainStringFromFeatures(
     features.map((feature) =>
       feature !== woods
         ? feature
         : {
             ...woods,
-            ...(lighter ? { type: TerrainType.LightWoods, level: 1 } : {}),
+            ...lighter,
             terrainFactor: factor,
           },
     ),
@@ -194,11 +197,13 @@ export function hexTargetToHit(input: {
   readonly minRange?: number;
   readonly weaponId?: string;
   readonly interveningTerrain: readonly IToHitModifier[];
+  /** What a strafing run adds. It hits no building without a roll. */
+  readonly flight?: IToHitModifier;
 }): {
   readonly toHitNumber: number;
   readonly modifiers: readonly IToHitModifier[];
 } {
-  if (isAdjacentBuilding(input.kind, input.range, input.hex)) {
+  if (!input.flight && isAdjacentBuilding(input.kind, input.range, input.hex)) {
     return {
       toHitNumber: 2,
       modifiers: [
@@ -234,6 +239,7 @@ export function hexTargetToHit(input: {
       description,
     })),
     ...(ownTerrain ? [ownTerrain] : []),
+    ...(input.flight ? [input.flight] : []),
     ...input.interveningTerrain,
   ];
   return { toHitNumber: rangedTargetNumber(modifiers), modifiers };

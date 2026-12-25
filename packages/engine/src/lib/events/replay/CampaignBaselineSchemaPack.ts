@@ -1,5 +1,5 @@
 /**
- * Campaign baseline schema pack (replay-safety PR 3).
+ * Campaign baseline schema pack.
  *
  * Strict concrete v1 payload schemas for every `CampaignEventType`
  * variants, registered at baseline v1 with no transitions. The nested
@@ -19,6 +19,7 @@ import { z } from 'zod';
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';
 
+import { BATTLE_RESULTS } from '@/types/gameplay/BattleResult';
 import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
@@ -122,6 +123,7 @@ const CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS = {
   BattleResultRecorded: z
     .object({
       battleId: z.string(),
+      result: z.enum(BATTLE_RESULTS).optional(),
       contractPay: z.number().finite(),
       pilots: z.array(
         z

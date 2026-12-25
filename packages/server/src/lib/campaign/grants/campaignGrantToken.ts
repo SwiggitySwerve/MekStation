@@ -1,5 +1,5 @@
 /**
- * Campaign grant tokens (design D5, task 2.1).
+ * Campaign grant tokens.
  *
  * The scope set MUST be inside the signed payload. Verification is
  * signature-valid AND store-says-active. A signature cannot be un-signed,

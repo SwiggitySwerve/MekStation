@@ -66,6 +66,7 @@ function wallCost(move: IMove, unit: IAIUnitState, grid: IHexGrid): number {
         state,
         unit: { piloting: state.piloting ?? DEFAULT_PILOTING },
         optionalRules: undefined,
+        ground: null,
       });
       const fails =
         target === undefined

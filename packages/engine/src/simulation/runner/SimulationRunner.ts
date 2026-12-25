@@ -127,7 +127,7 @@ export class SimulationRunner {
    * @param detectorConfig       Optional anomaly-detector config.
    * @param aiPlayerFactory      Optional factory for the AI player. When omitted the
    *                             runner uses `BotPlayer` with `DEFAULT_BEHAVIOR` —
-   *                             preserving exact pre-Phase-3 battle traces. When
+   *                             preserving existing battle traces. When
    *                             provided, the factory is called once per `run()` with
    *                             the per-run `SeededRandom` and the `DEFAULT_BEHAVIOR`
    *                             so callers can inject alternative implementations
@@ -140,8 +140,8 @@ export class SimulationRunner {
    *                             `aiPlayerFactory` and `aiPlayerFactoryBySide` are
    *                             supplied, `aiPlayerFactoryBySide` takes precedence.
    * @param hydration             Optional per-unit hydration map keyed by runner unit
-   *                             id (`player-1`, `opponent-2`, …). When present
-   *                             (Phase 1 of `add-combat-fidelity-suite`), the runner
+   *                             id (`player-1`, `opponent-2`, …). When present,
+   *                             the runner
    *                             builds initial state from real catalog `IFullUnit`
    *                             data — per-location armor, internal structure, and
    *                             a per-mount `IWeapon[]` snapshot for the AI. When
@@ -159,7 +159,7 @@ export class SimulationRunner {
     this.seed = seed;
     this.invariantRunner = invariantRunner ?? new InvariantRunner();
     this.detectorConfig = detectorConfig ?? {};
-    // Per design D3: factory defaults to BotPlayer so every existing callsite
+    // Factory defaults to BotPlayer so every existing callsite
     // continues to produce identical behavior. When aiPlayerFactoryBySide is
     // provided it takes precedence: wrap side A + B factories via SideKeyedAIPlayer
     // so each unit receives the correct variant without changing runner internals.
@@ -255,7 +255,7 @@ export class SimulationRunner {
 
     appendNativeRunnerDeploymentEvents(state, events, gameId);
 
-    // Per Phase 3: construct the AI player through the injected factory so
+    // Construct the AI player through the injected factory so
     // tests and the swarm harness can swap implementations without changing
     // BotPlayer's runtime behavior. DEFAULT_BEHAVIOR is passed so the
     // factory can thread the correct preset into BotPlayer (or any other
@@ -512,7 +512,7 @@ export class SimulationRunner {
       );
       violations.push(...this.invariantRunner.runAll(currentState));
 
-      // Per `add-scenario-objective-engine` (D7 / task 7.2): run the
+      // Run the
       // objective control-detection pass once per turn at the End
       // phase. It resolves control + hold progress from unit positions
       // and emits `ObjectiveCaptured` / `ObjectiveLost` /
@@ -543,7 +543,7 @@ export class SimulationRunner {
         ),
       );
 
-      // Per `add-scenario-objective-engine` (task 5): an objective win
+      // An objective win
       // detected by the End-phase control pass ends the match
       // immediately — even with units alive on both sides.
       if (isGameOver(currentState, settings.turnLimit)) {
@@ -576,7 +576,7 @@ export class SimulationRunner {
       haltedByCriticalAnomaly,
     );
 
-    // Phase 0.5 — engine-layer match terminal state. Survivor counts are
+    // Engine-layer match terminal state. Survivor counts are
     // derived from the same `isUnitOperable` predicate used by
     // `determineWinner` to keep the two classifications consistent.
     // The existing winner includes objectives; the effective limit and halt
@@ -633,15 +633,13 @@ export class SimulationRunner {
 
     violations.push(...convertAnomaliesToViolations(anomalies));
 
-    // Per `add-replay-library` PR 4 design (game-event-system delta —
-    // "Event Envelope Replay Source Discriminator"): every IGameEvent
-    // emitted by the swarm runner SHALL carry `replaySource: Swarm` on
-    // the envelope. Threading the discriminator through every one of the
-    // 30+ `createGameEvent` callsites in `SimulationRunner.run()` and
-    // `phases/{movement,physicalAttack,postCombat}.ts` would be a
-    // mechanical churn of comparable size to the rest of this PR; the
-    // post-stamp pattern below applies the discriminator at the runner
-    // boundary right before the events leave `run()` so consumers
+    // "Event Envelope Replay Source Discriminator": every IGameEvent emitted by
+    // the swarm runner SHALL carry `replaySource: Swarm` on the envelope.
+    // Threading the discriminator through every one of the 30+
+    // `createGameEvent` callsites in `SimulationRunner.run()` and
+    // `phases/{movement,physicalAttack,postCombat}.ts` would be a large
+    // mechanical churn; the post-stamp pattern below applies the discriminator
+    // at the runner boundary right before the events leave `run()` so consumers
     // (NDJSON writers, manifest builders, scenario tests) see the field
     // populated everywhere it matters.
     //
@@ -656,7 +654,7 @@ export class SimulationRunner {
         : { ...event, replaySource: ReplaySource.Swarm },
     );
 
-    // Per design D7: stamp schemaVersion: 1 on the default (non-swarm) path so
+    // Stamp schemaVersion: 1 on the default (non-swarm) path so
     // downstream consumers can branch on the schema explicitly. BatchRunner.runBatch
     // overrides this to schemaVersion: 2 when a participants[] payload is supplied.
     return {

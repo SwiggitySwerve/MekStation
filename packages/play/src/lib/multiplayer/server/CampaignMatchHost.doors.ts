@@ -1,5 +1,5 @@
 /**
- * Locked door bodies for `CampaignMatchHost` (finding #78).
+ * Locked door bodies for `CampaignMatchHost`.
  *
  * WHY THEY LIVE HERE. The host file is the public door surface and the
  * single-writer lock. Adding the reconcile batch door pushed it past

@@ -3,7 +3,7 @@
  *
  * Pure function that walks an `IGameSession` (events + current state)
  * and produces an `ICombatOutcome` for the campaign layer to consume.
- * Composes the existing Phase 1 `derivePostBattleReport` rather than
+ * Composes the existing `derivePostBattleReport` rather than
  * duplicating its event-walk logic, then layers per-unit deltas
  * (armor/internals/heat/ammo/pilot) on top.
  *
@@ -48,6 +48,7 @@ import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -55,12 +56,11 @@ import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 /** Options consumed by `deriveCombatOutcome`. */
 export interface IDeriveCombatOutcomeOptions {
   /**
-   * Campaign contract this match resolved. Wave 5 wiring will pass this
-   * from the contract orchestrator; the engine itself never knows it.
+   * Campaign contract this match resolved.
    */
   readonly contractId?: string;
   /**
-   * Scenario instance this match represents. Same Wave 5 wiring story.
+   * Scenario instance this match represents.
    */
   readonly scenarioId?: string;
   /**
@@ -72,11 +72,10 @@ export interface IDeriveCombatOutcomeOptions {
 }
 
 /**
- * Map the Phase 1 `IPostBattleReport.reason` string union onto the
- * Phase 3 `CombatEndReason` enum. The Phase 1 report does not yet
- * carry `withdrawal`, so the engine never produces it through this
- * path — it stays available for direct outcome construction by Wave 5
- * code paths that resolve withdrawal explicitly.
+ * Map the `IPostBattleReport.reason` string union onto the
+ * `CombatEndReason` enum. The report does not carry `withdrawal`, so
+ * this path never produces it — it stays available for direct outcome
+ * construction by code paths that resolve withdrawal explicitly.
  */
 function toCombatEndReason(
   reason: 'destruction' | 'concede' | 'turn_limit' | 'objective' | 'aborted',
@@ -93,7 +92,7 @@ function toCombatEndReason(
     case 'aborted':
       return CombatEndReason.Aborted;
     default: {
-      // Exhaustiveness guard — remove if Phase 1 expands the union.
+      // Exhaustiveness guard: fails to compile if the union grows.
       const _exhaustive: never = reason;
       return _exhaustive;
     }
@@ -235,7 +234,8 @@ function lastingCriticalHits(
   };
   const lastStruck = new Map<string, string>();
   const jammedTurrets = new Set<string>();
-  for (const { type, payload } of events) {
+  const taken = hitsTakenBack(events);
+  for (const { type, payload, sequence } of events) {
     if (type === GameEventType.DamageApplied) {
       const damage = payload as IDamageAppliedPayload;
       lastStruck.set(damage.unitId, damage.location);
@@ -260,7 +260,8 @@ function lastingCriticalHits(
         ]);
       continue;
     }
-    if (type !== GameEventType.CriticalHitResolved) continue;
+    if (type !== GameEventType.CriticalHitResolved || taken.has(sequence))
+      continue;
     const hit = payload as ICriticalHitResolvedPayload;
     if (PASSING_EFFECTS.has(hit.effect)) continue;
     // A turret's first jam ends with the battle (Tank.java:1974); a second one
@@ -362,7 +363,7 @@ function unitToDelta(
     ...(unit.customUnitDefinition !== undefined
       ? { unitSource: 'custom' as const }
       : {}),
-    // Design D9 (`add-campaign-fast-forward-api`): populate the pilot
+    // Populate the pilot
     // linkage from the unit already in hand at derivation time —
     // `IGameUnit.pilotRef` carries the vault pilot id through the launch
     // path (`preBattleSessionBuilder.ts`'s `buildGameUnits`) all the way
@@ -428,7 +429,7 @@ export function deriveUnitCombatDeltas(
 
 /**
  * Pure derivation of `ICombatOutcome` from a session. Reuses
- * `derivePostBattleReport` for the UI-compatible Phase 1 shape and adds
+ * `derivePostBattleReport` for the UI-compatible shape and adds
  * the per-unit `IUnitCombatDelta[]` plus contract / scenario linkage.
  */
 export function deriveCombatOutcome(

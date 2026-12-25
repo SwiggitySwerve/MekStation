@@ -1,6 +1,5 @@
 /**
- * Affected-artifact impact derivation (add-authoritative-history-branches
- * task 2.3; design D2).
+ * Affected-artifact impact derivation.
  *
  * The manifest tables (migration 25) record WHAT an activation would
  * invalidate, and the verification seam proves the candidate replays. This

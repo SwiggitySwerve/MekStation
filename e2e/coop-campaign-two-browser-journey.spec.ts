@@ -10,6 +10,8 @@
  *   - guest mirror updates from rendered UI and survives reload
  *   - guest sees the campaign's name and House, also one named later
  *   - guest on Forces and Missions follows the days the host advances
+ *   - guest is told while the host is away, also after a reload, and may
+ *     propose again when they are back
  *   - a saved GM rule change invalidates both reviews and persists on reload
  *
  * Mission launch/post-battle browser proof is intentionally bounded here:
@@ -320,6 +322,14 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
   await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
     0,
   );
+  await expect(
+    page.getByText('Only the host can advance the day.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /^(Advance|Generate Mission|Save Now|Delete Campaign)/,
+    }),
+  ).toHaveCount(0);
 }
 
 async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
@@ -373,6 +383,24 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   await expect(hostPanel).toContainText(
     'Every member has reviewed these rules.',
   );
+}
+
+/** The guest is on Finances; the host's page leaves the campaign and returns. */
+async function followGmAbsence(host: Page, guest: Page): Promise<void> {
+  const campaignUrl = host.url();
+  const banner = guest.getByTestId('campaign-sync-state');
+  const spend = guest.getByTestId('guest-action-SpendFunds');
+  const away = 'The game master is away. Proposals wait until they are back.';
+  await host.goto('about:blank');
+  await expect(banner).toHaveText(away, { timeout: 20_000 });
+  await expect(spend).toBeDisabled();
+  await guest.reload();
+  await expect(banner).toHaveText(away, { timeout: 20_000 });
+  await host.goto(campaignUrl);
+  await expect(banner).toHaveAttribute('data-sync-state', 'live', {
+    timeout: 20_000,
+  });
+  await expect(spend).toBeEnabled();
 }
 
 test.describe('live co-op campaign two-browser journey', () => {
@@ -578,6 +606,8 @@ test.describe('live co-op campaign two-browser journey', () => {
         guestPage.getByTestId('guest-proposal-committed'),
       ).toBeVisible({ timeout: 20_000 });
 
+      await followGmAbsence(hostPage, guestPage);
+
       await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
       await expectGuestDashboardSynced(guestPage);
       await expect
@@ -622,7 +652,7 @@ test.describe('live co-op campaign two-browser journey', () => {
       expect(await readGuestMirrorSalvage(guestPage)).toBe(0);
 
       await enqueueCoopBattleOutcome(hostPage, {
-        matchId: 'e2e-coop-reconcile-1',
+        matchId: `e2e-coop-reconcile-1-${guestCampaignId}`,
         playerDestroyed: false,
         playerFinalStatus: 'damaged',
         opponentUnitId: 'e2e-coop-opfor-1',
@@ -639,7 +669,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         .toBe(sharedBalance);
 
       await enqueueCoopBattleOutcome(hostPage, {
-        matchId: 'e2e-coop-reconcile-2',
+        matchId: `e2e-coop-reconcile-2-${guestCampaignId}`,
         playerDestroyed: true,
         playerFinalStatus: 'destroyed',
         opponentUnitId: 'e2e-coop-opfor-2',

@@ -1,7 +1,7 @@
 /**
  * DECIDE -> APPEND-AT-REVISION -> APPLY-COMMITTED-BATCH -> VERIFY -> PUBLISH.
  * Apply consumes the committed envelope; mismatch rebuilds from the journal.
- * Failures fold into one host-side recovery result (task 2.4).
+ * Failures fold into one host-side recovery result.
  */
 
 import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';

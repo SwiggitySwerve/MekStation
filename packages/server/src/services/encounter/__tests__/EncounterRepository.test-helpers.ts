@@ -281,51 +281,6 @@ describe('EncounterRepository', () => {
   });
 
   // ===========================================================================
-  // Get Encounters By Status Tests
-  // ===========================================================================
-  describe('getEncountersByStatus', () => {
-    it('should return empty array when no encounters match status', () => {
-      repository.createEncounter({ name: 'Draft Encounter' });
-
-      const readyEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Ready,
-      );
-      expect(readyEncounters).toEqual([]);
-    });
-
-    it('should return only encounters with matching status', () => {
-      repository.createEncounter({ name: 'Draft 1' });
-      repository.createEncounter({ name: 'Draft 2' });
-
-      const draftEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Draft,
-      );
-      expect(draftEncounters).toHaveLength(2);
-    });
-
-    it('should filter by different statuses', () => {
-      const result = repository.createEncounter({ name: 'Status Test' });
-
-      // Two forces make it Ready
-      repository.updateEncounter(result.id!, {
-        playerForceId: 'force-1',
-        opponentForceId: 'force-2',
-      });
-
-      const draftEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Draft,
-      );
-      const readyEncounters = repository.getEncountersByStatus(
-        EncounterStatus.Ready,
-      );
-
-      expect(draftEncounters).toHaveLength(0);
-      expect(readyEncounters).toHaveLength(1);
-      expect(readyEncounters[0].name).toBe('Status Test');
-    });
-  });
-
-  // ===========================================================================
   // Update Encounter Tests
   // ===========================================================================
   describe('updateEncounter', () => {

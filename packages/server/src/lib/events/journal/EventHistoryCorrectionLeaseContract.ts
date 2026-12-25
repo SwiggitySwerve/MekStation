@@ -1,6 +1,5 @@
 /**
- * Durable correction-lease records and their typed refusals
- * (add-authoritative-history-branches task 2.1; design D2).
+ * Durable correction-lease records and their typed refusals.
  *
  * A correction lease is the durable permission to rebuild one stream's
  * history: an opaque id, the owner holding it, an expiry, a monotonically

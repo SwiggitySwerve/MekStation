@@ -1,25 +1,14 @@
 /**
- * K13 PR1: one day advance at a time, an answer deadline on the co-op host
- * intent, and no local advance on a guest mirror.
+ * K13 PR1: one day advance at a time, and no local advance on a guest mirror.
  *
- * The co-op host's AdvanceDay resolves on the first CampaignDayAdvanced frame
- * of the campaign. Before the lock a second call made while the first was
- * waiting resumed on that same frame, so the day pipeline ran twice from one
- * stale capture over a roster the first run had already patched. The host
- * intent id derives from the campaign's current date, so the host journal
- * replays a duplicate rather than committing two days: the double effect is
- * the client's, and only the client can stop it.
+ * A co-op day waits for its save. A second call made meanwhile would run the
+ * day pipeline again over stores the first run has already changed, so it is
+ * refused; and a campaign opened meanwhile is not touched by the answer.
  */
 
-import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import {
-  _resetCampaignSyncTransportsForTest,
-  registerCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
+import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -27,7 +16,6 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
-import { COOP_ADVANCE_TIMEOUT_MS } from '@/stores/campaign/coopDayAdvance';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,
@@ -51,6 +39,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface IFakeServer {
   record: SerializedCampaign | null;
+  /** Called as each save arrives. */
+  onSave?: () => void;
+  /** While set, a request waits until the test lets it through. */
+  holds?: 'PUT' | 'GET';
+  /** Let the waiting requests through; `false` makes them fail. */
+  readonly waiting: ((isAnswered: boolean) => void)[];
+  puts: number;
 }
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -65,8 +60,19 @@ function jsonResponse(status: number, body: unknown): Response {
 function stubServer(server: IFakeServer): void {
   global.fetch = jest.fn(
     async (_url: unknown, init?: { method?: string; body?: string }) => {
-      if (init?.method === 'PUT') {
-        const body = JSON.parse(init.body ?? '{}') as {
+      const method = init?.method === 'PUT' ? 'PUT' : 'GET';
+      if (method === 'PUT') {
+        server.puts += 1;
+        server.onSave?.();
+      }
+      if (server.holds === method) {
+        const isAnswered = await new Promise<boolean>((resolve) =>
+          server.waiting.push(resolve),
+        );
+        if (!isAnswered) throw new TypeError('Failed to fetch');
+      }
+      if (method === 'PUT') {
+        const body = JSON.parse(init?.body ?? '{}') as {
           envelope: SerializedCampaign;
           baseVersion: number;
         };
@@ -85,97 +91,6 @@ function stubServer(server: IFakeServer): void {
         : jsonResponse(404, {});
     },
   ) as unknown as typeof fetch;
-}
-
-interface IControlledHost {
-  readonly transport: ICampaignSyncTransport;
-  readonly sent: ICampaignIntent[];
-  readonly listenerCount: () => number;
-  /** Called inside each sendHostIntent, before the host answers. */
-  onIntent: (sent: ICampaignIntent) => void;
-  /** The host commits the latest intent: record, event, then the ack. */
-  readonly commit: () => void;
-  readonly throwOnSend: (error: Error) => void;
-}
-
-/** A host transport that answers only when the test says so. */
-function controlledHost(server: IFakeServer): IControlledHost {
-  const handlers = new Set<(message: IServerMessage) => void>();
-  const sent: ICampaignIntent[] = [];
-  let sendError: Error | null = null;
-  const host: IControlledHost = {
-    sent,
-    listenerCount: () => handlers.size,
-    onIntent: () => undefined,
-    throwOnSend: (error) => {
-      sendError = error;
-    },
-    commit: () => {
-      const ts = new Date().toISOString();
-      const record = server.record as SerializedCampaign;
-      server.record = {
-        ...record,
-        version: record.version + 1,
-        body: {
-          ...record.body,
-          currentDate: new Date(
-            Date.parse(record.body.currentDate) + DAY_MS,
-          ).toISOString(),
-          owedDayWork: [
-            ...(record.body.owedDayWork ?? []),
-            record.body.currentDate,
-          ],
-        },
-      };
-      const last = sent[sent.length - 1];
-      const message = {
-        kind: 'CampaignEvent',
-        matchId: MATCH_ID,
-        ts,
-        event: {
-          sequence: 3,
-          campaignId: last.campaignId,
-          ts,
-          authorPlayerId: 'host-player',
-          type: 'CampaignDayAdvanced',
-          scope: 'campaign',
-          payload: { newDay: sent.length },
-        },
-      } as IServerMessage;
-      const ack = {
-        kind: 'IntentAck',
-        matchId: MATCH_ID,
-        ts,
-        intentId: last.intentId,
-      } as IServerMessage;
-      [message, ack].forEach((frame) =>
-        [...handlers].forEach((handler) => handler(frame)),
-      );
-    },
-    transport: {
-      matchId: MATCH_ID,
-      playerId: 'host-player',
-      role: 'host',
-      sendProposal: jest.fn(),
-      sendDecision: jest.fn(),
-      sendParticipation: jest.fn(),
-      sendHostIntent: (intent) => {
-        if (sendError) throw sendError;
-        sent.push(intent as ICampaignIntent);
-        host.onIntent(intent as ICampaignIntent);
-      },
-      onFrame: (handler) => {
-        handlers.add(handler);
-        return () => {
-          handlers.delete(handler);
-        };
-      },
-      onError: () => () => undefined,
-      close: jest.fn(),
-      lastSeq: () => -1,
-    },
-  };
-  return host;
 }
 
 function resetWorld(): void {
@@ -197,20 +112,26 @@ const toastMessages = (): string[] =>
 const dayMs = (): number =>
   getCampaignStore().getState().campaign?.currentDate.getTime() ?? NaN;
 
-/** A saved co-op host campaign with a host that answers only on command. */
+/** Wait until the server holds a request. */
+async function heldRequest(server: IFakeServer): Promise<void> {
+  while (server.waiting.length === 0)
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** A saved co-op host campaign whose next save is answered on command. */
 async function coopHostCampaign() {
   const store = getCampaignStore();
   store.getState().createCampaign('K13 Day Co.', 'mercenary', undefined, {
     coopSession: createHostCoopSession('ROOM13', MATCH_ID),
   });
-  const server: IFakeServer = { record: null };
+  const server: IFakeServer = { record: null, waiting: [], puts: 0 };
   stubServer(server);
   installCampaignPersistenceWiring();
   useCampaignPersistenceStore.getState().markDirty();
   await useCampaignPersistenceStore.getState().saveCampaign();
-  const host = controlledHost(server);
-  registerCampaignSyncTransport(host.transport);
-  return { store, server, host };
+  server.puts = 0;
+  server.holds = 'PUT';
+  return { store, server };
 }
 
 beforeAll(loadStarMap);
@@ -219,22 +140,23 @@ describe('K13 single-flight day advance', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('(T1) a second advanceDay while the host is answering returns null and the pipeline runs once', async () => {
-    const { store, host } = await coopHostCampaign();
+  it('(T1) a second advanceDay while the save is out returns null and the pipeline runs once', async () => {
+    const { store, server } = await coopHostCampaign();
     const processDay = jest.spyOn(getDayPipeline(), 'processDay');
     const start = dayMs();
 
     const first = store.getState().advanceDay();
     const second = store.getState().advanceDay();
+    await heldRequest(server);
 
     expect(second).toBeNull();
     expect(store.getState().dayAdvanceInFlight).toBe(true);
-    expect(host.sent).toHaveLength(1);
+    expect(server.puts).toBe(1);
     expect(
       toastMessages().filter((m) => /already advancing/i.test(m)),
     ).toHaveLength(1);
 
-    host.commit();
+    server.waiting[0](true);
     const report = await first;
 
     expect(report).not.toBeNull();
@@ -243,17 +165,20 @@ describe('K13 single-flight day advance', () => {
     expect(store.getState().dayAdvanceInFlight).toBe(false);
   });
 
-  it('(T2) the flag clears after success, a refusal, a failed send and a throwing pipeline', async () => {
-    const { store, host } = await coopHostCampaign();
+  it('(T2) the flag clears after success, a lost save and a throwing pipeline', async () => {
+    const { store, server } = await coopHostCampaign();
 
     const ok = store.getState().advanceDay();
-    host.commit();
-    await ok;
+    await heldRequest(server);
+    server.waiting[0](true);
+    expect(await ok).not.toBeNull();
     expect(store.getState().dayAdvanceInFlight).toBe(false);
 
-    host.throwOnSend(new Error('socket closed'));
-    const failed = await store.getState().advanceDay();
-    expect(failed).toBeNull();
+    server.waiting.length = 0;
+    const lost = store.getState().advanceDay();
+    await heldRequest(server);
+    server.waiting[0](false);
+    expect(await lost).toBeNull();
     expect(store.getState().dayAdvanceInFlight).toBe(false);
 
     resetWorld();
@@ -268,22 +193,20 @@ describe('K13 single-flight day advance', () => {
   });
 
   it('(T3) advanceDays holds the lock across every day of the run', async () => {
-    const { store, host } = await coopHostCampaign();
+    const { store, server } = await coopHostCampaign();
     const processDay = jest.spyOn(getDayPipeline(), 'processDay');
+    server.holds = undefined;
     const raced: unknown[] = [];
-    const flagAtIntent: boolean[] = [];
-    host.onIntent = () => {
-      flagAtIntent.push(store.getState().dayAdvanceInFlight);
+    const flagAtSave: boolean[] = [];
+    server.onSave = () => {
+      flagAtSave.push(store.getState().dayAdvanceInFlight);
       raced.push(store.getState().advanceDay());
     };
 
-    const run = store.getState().advanceDays(2);
-    host.commit();
-    const reports = await run;
+    const reports = await store.getState().advanceDays(2);
 
     expect(reports).toHaveLength(2);
-    expect(host.sent).toHaveLength(1);
-    expect(flagAtIntent).toEqual([true]);
+    expect(flagAtSave).toEqual([true]);
     expect(raced).toEqual([null]);
     expect(processDay).toHaveBeenCalledTimes(2);
     expect(store.getState().dayAdvanceInFlight).toBe(false);
@@ -304,140 +227,44 @@ describe('K13 single-flight day advance', () => {
   });
 });
 
-describe('K13 host intent deadline', () => {
+describe('K13 switching campaigns while a day is saved', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('(T5) an unanswered AdvanceDay times out, drops its listeners, saves nothing and a retry reuses the intent id', async () => {
-    const { store, host, server } = await coopHostCampaign();
-    const putsBefore = (global.fetch as jest.Mock).mock.calls.filter(
-      (call) => call[1]?.method === 'PUT',
-    ).length;
-    jest.useFakeTimers();
+  it.each([
+    ['its save is out', false],
+    ['the record is read after the answer was lost', true],
+  ])(
+    '(T7) switching while %s leaves the new campaign alone',
+    async (_when, isAnswerLost) => {
+      const { store, server } = await coopHostCampaign();
+      const processDay = jest.spyOn(getDayPipeline(), 'processDay');
+      const original = store.getState().campaign!;
+      const pending = store.getState().advanceDay();
+      await heldRequest(server);
+      if (isAnswerLost) {
+        server.holds = 'GET';
+        server.waiting.splice(0)[0](false);
+        await heldRequest(server);
+      }
 
-    const pending = store.getState().advanceDay();
-    expect(host.listenerCount()).toBeGreaterThan(0);
-    await jest.advanceTimersByTimeAsync(COOP_ADVANCE_TIMEOUT_MS);
+      store.getState().switchCampaign({
+        ...original,
+        id: 'other-campaign',
+        coopSession: undefined,
+      });
+      const switched = store.getState().campaign;
+      server.holds = undefined;
+      server.waiting[0](true);
+      await pending;
 
-    expect(await pending).toBeNull();
-    expect(host.listenerCount()).toBe(0);
-    expect(store.getState().dayAdvanceInFlight).toBe(false);
-    expect(
-      (global.fetch as jest.Mock).mock.calls.filter(
-        (call) => call[1]?.method === 'PUT',
-      ),
-    ).toHaveLength(putsBefore);
-    // The re-read record owes no day, so nothing was committed; the retry
-    // sends the same intent id, which the host never applies twice.
-    const expiry = toastMessages().find((m) =>
-      /didn't confirm the day advance/i.test(m),
-    );
-    expect(expiry).toBeDefined();
-    expect(expiry).toMatch(/a day is never applied twice/i);
-
-    jest.useRealTimers();
-    const retry = store.getState().advanceDay();
-    host.commit();
-    expect(await retry).not.toBeNull();
-    expect(host.sent).toHaveLength(2);
-    expect(host.sent[1].intentId).toBe(host.sent[0].intentId);
-    expect(server.record?.version).toBeGreaterThan(1);
-  });
-
-  it('(T6) an answer that arrives after the deadline is ignored', async () => {
-    const { store, host } = await coopHostCampaign();
-    const processDay = jest.spyOn(getDayPipeline(), 'processDay');
-    const start = dayMs();
-    const before = store.getState().campaign;
-    const puts = (): number =>
-      (global.fetch as jest.Mock).mock.calls.filter(
-        (call) => call[1]?.method === 'PUT',
-      ).length;
-    const putsBefore = puts();
-    jest.useFakeTimers();
-
-    const pending = store.getState().advanceDay();
-    await jest.advanceTimersByTimeAsync(COOP_ADVANCE_TIMEOUT_MS);
-    expect(await pending).toBeNull();
-    host.commit();
-    await jest.advanceTimersByTimeAsync(50);
-
-    // T6 (C8): the day is computed once before the intent is sent, and the
-    // timeout discards it; the late answer runs nothing more. Nothing is
-    // installed, saved or sent again.
-    expect(processDay).toHaveBeenCalledTimes(1);
-    expect(dayMs()).toBe(start);
-    expect(store.getState().campaign).toBe(before);
-    expect(puts()).toBe(putsBefore);
-    expect(host.sent).toHaveLength(1);
-  });
-
-  it('(T7) switching campaigns while the host answers leaves the new campaign alone', async () => {
-    const { store, host } = await coopHostCampaign();
-    const processDay = jest.spyOn(getDayPipeline(), 'processDay');
-    const original = store.getState().campaign!;
-    const puts = (): number =>
-      (global.fetch as jest.Mock).mock.calls.filter(
-        (call) => call[1]?.method === 'PUT',
-      ).length;
-    const putsBefore = puts();
-
-    const pending = store.getState().advanceDay();
-    const other = { ...original, id: 'other-campaign', coopSession: undefined };
-    store.getState().switchCampaign(other);
-    const switched = store.getState().campaign;
-    host.commit();
-
-    expect(await pending).toBeNull();
-    expect(store.getState().campaign?.id).toBe('other-campaign');
-    expect(store.getState().campaign?.currentDate).toBe(original.currentDate);
-    // T6 (C8): computed once before the send, then discarded: nothing is
-    // installed on the new campaign, saved, or sent again.
-    expect(processDay).toHaveBeenCalledTimes(1);
-    expect(store.getState().campaign).toBe(switched);
-    expect(puts()).toBe(putsBefore);
-    expect(host.sent).toHaveLength(1);
-  });
-
-  it('(T7b) switching campaigns while the committed record is being read, and the read failing, leaves the new campaign alone', async () => {
-    const { store, host } = await coopHostCampaign();
-    const processDay = jest.spyOn(getDayPipeline(), 'processDay');
-    const original = store.getState().campaign!;
-    let releaseRead: () => void = () => undefined;
-    let reading = false;
-    global.fetch = jest.fn(
-      async (_url: unknown, init?: { method?: string }) => {
-        if (init?.method !== 'PUT') {
-          reading = true;
-          await new Promise<void>((resolve) => {
-            releaseRead = resolve;
-          });
-        }
-        return jsonResponse(500, {});
-      },
-    ) as unknown as typeof fetch;
-
-    const pending = store.getState().advanceDay();
-    host.commit();
-    while (!reading) await new Promise((resolve) => setTimeout(resolve, 0));
-    const other = { ...original, id: 'other-campaign', coopSession: undefined };
-    store.getState().switchCampaign(other);
-    const switched = store.getState().campaign;
-    releaseRead();
-
-    expect(await pending).toBeNull();
-    expect(store.getState().campaign?.id).toBe('other-campaign');
-    // T6 (C8): computed once before the send, then discarded: nothing is
-    // installed on the new campaign, saved, or sent again.
-    expect(processDay).toHaveBeenCalledTimes(1);
-    expect(store.getState().campaign).toBe(switched);
-    expect(
-      (global.fetch as jest.Mock).mock.calls.filter(
-        (call) => call[1]?.method === 'PUT',
-      ),
-    ).toHaveLength(0);
-    expect(host.sent).toHaveLength(1);
-  });
+      expect(store.getState().campaign).toBe(switched);
+      expect(switched?.currentDate).toBe(original.currentDate);
+      expect(processDay).toHaveBeenCalledTimes(1);
+      expect(server.puts).toBe(1);
+      expect(store.getState().dayAdvanceInFlight).toBe(false);
+    },
+  );
 });
 
 describe('K13 guest advance', () => {
@@ -476,7 +303,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   const full = jest
     .spyOn(Storage.prototype, 'setItem')
     .mockImplementation(() => {
-      throw new Error('exceeded the quota');
+      throw new DOMException('exceeded the quota', 'QuotaExceededError');
     });
 
   let report: unknown;
@@ -491,7 +318,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   expect(store.getState().dayAdvanceInFlight).toBe(false);
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: expect.stringMatching(/not saved.*exceeded the quota/),
+      message: expect.stringMatching(/storage is full.*Nothing was lost/),
     }),
   );
   expect(await store.getState().advanceDay()).not.toBeNull();

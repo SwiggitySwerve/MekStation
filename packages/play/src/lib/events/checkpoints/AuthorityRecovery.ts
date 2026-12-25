@@ -1,5 +1,5 @@
 /**
- * The authority recovery port (umbrella task 15.3).
+ * The authority recovery port.
  *
  * Every authority in this codebase rebuilds state the same way - read the
  * whole log, fold it - and each one does it at its own call site, with its
@@ -43,7 +43,7 @@ export type AuthorityRecoveryBlockedReason =
   /** An authority that must hold events holds none. */
   | 'empty-history'
   /**
-   * The four corruption classes (task 15.4). Each names authority data
+   * The four corruption classes. Each names authority data
    * that is WRONG, not merely absent, and each quarantines the session
    * it came from - see `AuthorityQuarantine`.
    */

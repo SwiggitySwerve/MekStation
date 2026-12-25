@@ -22,6 +22,8 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 
+import { flightAttackModifier } from './aerospace/flightAttack';
+import { isStrafing } from './aerospace/strafing';
 import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { isInfernoBin } from './ammoTracking/state';
 import { platoonAmmunition } from './ammoTracking/weapons';
@@ -108,6 +110,10 @@ import {
 } from './toHit';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { frontTurretFacingOf } from './vehicleFiringArc';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from './viewerVisibility';
 import { volleyFireBlockedReason } from './volleyFire';
 import { buildWeaponAttacks } from './weaponAttackBuilder';
 import {
@@ -116,7 +122,8 @@ import {
 } from './weaponMountFiringArc';
 
 /** The log hex fire reads: a player's battle or the simulator's copy. */
-export type IHexFireLog = ICombatLog & Partial<Pick<IGameSession, 'units'>>;
+export type IHexFireLog = ICombatLog &
+  Partial<Pick<IGameSession, 'units' | 'sideOwners'>>;
 
 export interface IHexAttackOrder {
   readonly attackerId: string;
@@ -126,6 +133,8 @@ export interface IHexAttackOrder {
   readonly weaponIds: readonly string[];
   /** Fire rounds that follow a TAG mark, from the bins that hold them. */
   readonly homing?: true;
+  /** The enemy such a round follows if TAG marks several. */
+  readonly homingTargetId?: string;
   /** The unit's other weapons still get a target of their own. */
   readonly keepsFiring?: true;
   /** Turn the torso, or a tank's main turret, to this facing before firing. */
@@ -261,7 +270,8 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
   const unit = session.currentState.units[attackerId];
   if (idle || !unit) return idle ?? 'This unit cannot fire';
   const kind = unit.combatState?.kind;
-  if (kind === 'aero') return 'Aircraft cannot shoot at a hex';
+  if (kind === 'aero' && !isStrafing(unit))
+    return 'Aircraft only bomb or strafe a hex';
   if (
     (unit.combatState?.kind === 'platoon' ||
       unit.combatState?.kind === 'squad') &&
@@ -305,7 +315,11 @@ function weaponBlockedReason(
   if (context.targetKind === 'artillery' || context.homing) {
     if (!artillery) return NOT_ARTILLERY;
   } else if (artillery) return ARTILLERY_ONLY_AT_HEX;
-  if (declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId))
+  // A strafing run fires each weapon at everything in its hexes.
+  if (
+    !isStrafing(unit) &&
+    declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId)
+  )
     return 'Already declared this turn';
   const ams = amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName);
   if (ams) return ams;
@@ -500,13 +514,17 @@ export function previewHexAttack(
     roster: unitWeapons,
   };
   // A second target costs as much when it is a hex (Compute.java:2648-2785).
-  const secondary = secondaryTargetForPosition(
-    attackerArcContextFromUnitState(attackerId, unit),
-    hex,
-    coordToKey(hex),
-    fireTargetsThisTurn(session, attackerId),
-    primaryTargetLimit(unit),
-  );
+  const strafes = isStrafing(unit);
+  const secondary = strafes
+    ? undefined
+    : secondaryTargetForPosition(
+        attackerArcContextFromUnitState(attackerId, unit),
+        hex,
+        coordToKey(hex),
+        fireTargetsThisTurn(session, attackerId),
+        primaryTargetLimit(unit),
+      );
+  const flight = strafes ? flightAttackModifier(unit, {}) : null;
   const tile = grid.hexes.get(coordToKey(hex));
   const features = terrainFeaturesFromString(tile?.terrain ?? '');
   const lightingModifier = ignitionModifier(
@@ -582,7 +600,12 @@ export function previewHexAttack(
     const indirect = artillery && firesIndirectly(artillery, distance);
     let toHit;
     if (targetKind !== 'artillery')
-      toHit = hexTargetToHit({ ...aim, kind: targetKind, hex: tile });
+      toHit = hexTargetToHit({
+        ...aim,
+        kind: targetKind,
+        hex: tile,
+        ...(flight && { flight }),
+      });
     else if (homing) toHit = HOMING_TO_HIT;
     else if (indirect)
       toHit = artilleryIndirectToHit({
@@ -666,7 +689,30 @@ export function appendHexAttack<Log extends IHexFireLog>(
   grid: IHexGrid,
   tonnage?: number,
 ): Log {
-  const { attackerId, hex, targetKind, weaponIds, homing } = order;
+  const { attackerId, hex, targetKind, weaponIds, homing, homingTargetId } =
+    order;
+  const { units } = session.currentState;
+  if (homingTargetId !== undefined) {
+    const own = units[attackerId]?.side;
+    const side = units[homingTargetId]?.side;
+    // An enemy in the fog is refused like one that does not exist, so the
+    // answer cannot give it away.
+    if (
+      !homing ||
+      !own ||
+      !side ||
+      side === own ||
+      isUnitHiddenFromViewer(
+        buildViewerVisibility(
+          { ...session, units: session.units ?? [] },
+          grid,
+          own,
+        ),
+        homingTargetId,
+      )
+    )
+      throw new GameplayActionRefused('Homing rounds follow an enemy unit');
+  }
   const preview = previewHexAttack({
     session,
     grid,
@@ -681,7 +727,10 @@ export function appendHexAttack<Log extends IHexFireLog>(
   const shots = weaponIds.map((id) => {
     const strike = preview.strikes.find((each) => each.id === id);
     if (strike) return strike.reasons.length ? undefined : strikeShot(strike);
-    return preview.weapons.find((weapon) => weapon.weaponId === id)?.shot;
+    const shot = preview.weapons.find((weapon) => weapon.weaponId === id)?.shot;
+    return shot && homingTargetId !== undefined
+      ? { ...shot, homingTargetId }
+      : shot;
   });
   const accepted = shots.filter((shot) => shot !== undefined);
   if (

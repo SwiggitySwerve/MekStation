@@ -51,6 +51,13 @@ function ejects(state: Partial<IUnitGameState>): boolean {
   return left;
 }
 
+it('leaves a wreck at its edge too, since only one that can walk leaves by it', () => {
+  const { mapRadius } = catalogBattle(ATLAS, 5, ATLAS).session.getSession()
+    .config;
+  const position = { q: 0, r: -mapRadius };
+  expect(ejects({ ...LEAVING, ...NO_GYRO, position })).toBe(true);
+});
+
 it.each<[string, Partial<IUnitGameState>, boolean]>([
   ['cannot stand up again', { ...LEAVING, ...NO_GYRO }, true],
   ['needs a 10 to stand up', { ...LEAVING, prone: true, piloting: 10 }, true],

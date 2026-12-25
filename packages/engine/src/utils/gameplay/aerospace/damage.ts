@@ -29,9 +29,7 @@ import {
 } from './events';
 import { getArcArmor, setArcArmor, type IAerospaceCombatState } from './state';
 
-// ============================================================================
 // Public result shape
-// ============================================================================
 
 export interface IAerospaceDamageResult {
   /** The updated combat state (armor / SI / flags). */
@@ -50,9 +48,7 @@ export interface IAerospaceDamageResult {
   readonly events: readonly AerospaceEvent[];
 }
 
-// ============================================================================
 // Configuration for a damage call
-// ============================================================================
 
 export interface IAerospaceResolveDamageParams {
   /** Unit-id string used in events. */
@@ -74,15 +70,15 @@ export interface IAerospaceResolveDamageParams {
    * no location roll placed has no critical.
    */
   readonly location?: IAerospaceLocationRoll;
+  /** What a glancing blow adds to the critical rolls. */
+  readonly criticalModifier?: number;
   /** The struck unit's guns, pilot and CASE, for a critical. */
   readonly unit?: IStruckAircraft;
   /** Injectable d6 roller for crit dice. */
   readonly diceRoller?: D6Roller;
 }
 
-// ============================================================================
 // Resolver
-// ============================================================================
 
 /**
  * Apply aerospace damage to arc armor then SI. Returns a new combat state plus
@@ -166,6 +162,7 @@ export function aerospaceResolveDamage(
       arc,
       state,
       location: params.location!,
+      modifier: params.criticalModifier,
       unit,
       diceRoller: roller,
     });

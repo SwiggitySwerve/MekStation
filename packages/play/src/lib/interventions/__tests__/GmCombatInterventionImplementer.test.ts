@@ -370,7 +370,7 @@ describe('GM combat intervention implementer', () => {
     expect(unit.ammo.ac20).toBe(2);
     expect(unit.ammoState?.ac20Bin.remainingRounds).toBe(2);
     expect(playerRecord.publicEffect.summary).toBe(
-      'Unit atlas-1 heat/ammo corrected by the GM.',
+      'The game master corrected the battle.',
     );
     expect(JSON.stringify(playerRecord)).not.toContain('defaultOutcome');
     expect(JSON.stringify(playerRecord)).not.toContain('hiddenNotes');
@@ -453,7 +453,7 @@ describe('GM combat intervention implementer', () => {
 
       expect(result.state.units['atlas-1']).toMatchObject(expectedPatch);
       expect(result.record.publicEffect.summary).toBe(
-        `Unit atlas-1 lifecycle state corrected to ${lifecycle}.`,
+        'The game master corrected the battle.',
       );
     },
   );
@@ -507,6 +507,35 @@ describe('GM combat intervention implementer', () => {
     expect(preview.conflicts).toContainEqual(
       expect.objectContaining({ code: 'combat-attack-resolution-invalid' }),
     );
+  });
+
+  it('previews and applies equipment that works again', () => {
+    const result = approveCommand(
+      makeCommand(
+        payload(
+          {
+            family: 'equipment-restore',
+            unitId: 'atlas-1',
+            hitSequence: 12,
+            location: 'left_arm',
+            componentName: 'Medium Laser',
+            componentDamage: { weaponsDestroyed: ['ac-20-1'] },
+            gear: { destroyedEquipment: ['ECM'] },
+            slots: [{ location: 'left_arm', slotIndex: 5 }],
+          },
+          'Medium Laser, Left Arm: hit taken back',
+        ),
+      ),
+    );
+    expect(result.state.units['atlas-1']).toMatchObject({
+      componentDamage: { weaponsDestroyed: ['ac-20-1'], engineHits: 0 },
+      destroyedEquipment: ['ECM'],
+    });
+    const seen = projectInterventionRecordForPlayer(result.record);
+    expect(seen.publicEffect.summary).toBe(
+      'Medium Laser, Left Arm: hit taken back',
+    );
+    expect(JSON.stringify(seen)).not.toContain('Hidden GM');
   });
 
   it('previews and applies objective marker state corrections', () => {

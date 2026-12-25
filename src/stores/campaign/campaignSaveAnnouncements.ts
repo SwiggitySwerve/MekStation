@@ -20,8 +20,8 @@ function openChannel(): BroadcastChannel | null {
   if (channel === null && typeof BroadcastChannel !== 'undefined') {
     channel = new BroadcastChannel(CHANNEL_NAME);
     channel.onmessage = (event: MessageEvent<ICampaignSaveAnnouncement>) => {
-      if (typeof event.data?.campaignId !== 'string') return;
-      [...listeners].forEach((listener) => listener(event.data));
+      if (typeof event.data?.campaignId === 'string')
+        hearCampaignSave(event.data);
     };
   }
   return channel;
@@ -32,7 +32,15 @@ export function announceCampaignSave(saved: ICampaignSaveAnnouncement): void {
   openChannel()?.postMessage(saved);
 }
 
-/** Calls `listener` for each save another window announces. */
+/**
+ * Acts on a save made elsewhere: one another window announced, or one the
+ * server named when it refused this window as out of date.
+ */
+export function hearCampaignSave(saved: ICampaignSaveAnnouncement): void {
+  [...listeners].forEach((listener) => listener(saved));
+}
+
+/** Calls `listener` for each save made elsewhere that this window hears of. */
 export function onCampaignSavedElsewhere(
   listener: (saved: ICampaignSaveAnnouncement) => void,
 ): () => void {

@@ -1,5 +1,6 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
+import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -248,7 +249,7 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(
+export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
   sides: readonly GameSide[],
@@ -285,6 +286,11 @@ function gmCorrectionText(
         ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
         : `Attack${by} corrected`;
     }
+    case 'equipment':
+      // Hidden information can cut which piece it was.
+      return p.componentName && p.location
+        ? `${p.componentName}, ${humanLocation(p.location)}: hit taken back`
+        : 'Critical hit taken back';
   }
 }
 
@@ -363,6 +369,9 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  // Under fog the lighter may be missing; the units it lit are then our own.
+  if (!p.unitId)
+    return `An unseen unit lights up ${(p.litUnitIds ?? []).map(name).join(' and ')}`;
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);
@@ -564,7 +573,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.LocationBreached]: condition<ILocationBreachedPayload>(
     'Hull breach',
     (p) =>
-      `${humanLocation(p.location)} breached${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
+      `${humanLocation(p.location)} ${p.held ? 'held' : 'breached'}${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
   ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',
@@ -575,8 +584,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation and a field a probe revealed are public. Laying and
-  // clearing mines stays unspecific so the row cannot give a hidden field away.
+  // Only a detonation, a field a probe revealed and one a shell cleared in the
+  // open are public. Anything else stays unspecific so the row cannot give a
+  // hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
     (p) =>
@@ -585,7 +595,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : p.reason === 'detection' && p.minefield?.revealed && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
-          : 'Minefield changed',
+          : clearedInTheOpen(p) && p.hex
+            ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
+            : 'Minefield changed',
   ),
   [GameEventType.EmpMinefieldEffectApplied]:
     condition<IEmpMinefieldEffectAppliedPayload>(

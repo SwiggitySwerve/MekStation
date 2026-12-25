@@ -8,11 +8,11 @@ import {
   formatAuditTimestamp,
 } from '@/components/audit/auditEventFormatters';
 import { ActionMenu } from '@/components/ui/ActionMenu';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { LogSign } from '@/components/ui/Log';
 import { KindSign, LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
 import { GameSide, ReplaySource } from '@/types/gameplay';
-import { plural } from '@/utils/formatting/plural';
 
 export type SourceFilter = 'all' | ReplaySource;
 
@@ -27,6 +27,14 @@ const SOURCE_LABELS: Readonly<Record<ReplaySource, string>> = {
   [ReplaySource.PvP]: 'Multiplayer',
   [ReplaySource.Campaign]: 'Campaign',
   [ReplaySource.Encounter]: 'Encounter',
+};
+
+/** A row shows its mode as an icon; a swarm run has none and keeps its word. */
+const SOURCE_ICONS: Partial<Record<ReplaySource, AppIconName>> = {
+  [ReplaySource.Quick]: 'quick',
+  [ReplaySource.PvP]: 'players',
+  [ReplaySource.Campaign]: 'campaign',
+  [ReplaySource.Encounter]: 'encounter',
 };
 
 /**
@@ -99,8 +107,9 @@ function matchWinner(
 }
 
 /**
- * The result as the player saw it. A swarm run has no player, and a match
- * between players may be watched from either side, so both name the winner.
+ * The result as the player saw it. A swarm run has no player, so it names the
+ * winning side. A match between players may be watched from either side; its
+ * winner is named in the details line.
  */
 function resultOf(entry: IReplayManifestEntry): {
   readonly kind: LogKind;
@@ -110,8 +119,7 @@ function resultOf(entry: IReplayManifestEntry): {
   const named =
     entry.replaySource === ReplaySource.PvP && entry.winnerName !== undefined;
   if (!winner && !named) return { kind: 'draw', word: 'No Winner' };
-  if (entry.replaySource === ReplaySource.PvP)
-    return { kind: 'victory', word: `${matchWinner(entry)} wins` };
+  if (entry.replaySource === ReplaySource.PvP) return { kind: 'battle' };
   const won = winner === GameSide.Player;
   return {
     kind: won ? 'victory' : 'defeat',
@@ -168,18 +176,18 @@ function ReplayDetails({
     case ReplaySource.Campaign:
       return (
         <span data-testid="replay-meta-campaign">
-          Difficulty{' '}
+          <KindSign kind="difficulty" />{' '}
           <span data-testid="replay-difficulty">
             {formatAuditEventType(entry.difficulty)}
           </span>
         </span>
       );
     case ReplaySource.PvP:
-      return (
+      return entry.winner || entry.winnerName !== undefined ? (
         <span data-testid="replay-meta-pvp">
-          {entry.winner ? `${matchWinner(entry)} wins` : 'No Winner'}
+          {matchWinner(entry)} <KindSign kind="victory" word="wins" />
         </span>
-      );
+      ) : null;
   }
 }
 
@@ -196,6 +204,7 @@ export function ReplayRow({
   const { kind, word = LOG_KINDS[kind].word } = resultOf(entry);
   const title = replayTitle(entry);
   const source = SOURCE_LABELS[libraryTab(entry)];
+  const sourceIcon = SOURCE_ICONS[libraryTab(entry)];
   return (
     <li
       className="border-border-theme-subtle flex items-center gap-3 border-b py-2"
@@ -217,7 +226,11 @@ export function ReplayRow({
               className="text-text-theme-secondary text-xs"
               data-testid="replay-source"
             >
-              {source}
+              {sourceIcon ? (
+                <LogSign icon={sourceIcon} word={source} title={source} />
+              ) : (
+                source
+              )}
             </span>
           )}
         </div>
@@ -229,7 +242,13 @@ export function ReplayRow({
             {formatAuditTimestamp(entry.createdAt)}
           </span>{' '}
           ·{' '}
-          <span data-testid="replay-turns">{plural(entry.turns, 'turn')}</span>
+          <span data-testid="replay-turns">
+            {entry.turns}{' '}
+            <KindSign
+              kind="turns"
+              word={entry.turns === 1 ? 'turn' : 'turns'}
+            />
+          </span>
           {entry.bvTotal !== null && (
             <>
               {' '}

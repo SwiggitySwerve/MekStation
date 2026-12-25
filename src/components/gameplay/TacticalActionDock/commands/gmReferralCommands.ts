@@ -26,6 +26,7 @@ export function buildGmReferralCommands(): readonly ITacticalCommand[] {
     GmSetInitiativeCommand,
     GmSetLifecycleCommand,
     GmCorrectAttackCommand,
+    GmRestoreEquipmentCommand,
     GmSetObjectiveCommand,
   ];
 }
@@ -66,7 +67,7 @@ const GmSetDamageCommand: ITacticalCommand = {
 const GmSetHeatAmmoCommand: ITacticalCommand = {
   id: 'gm.set-heat-ammo',
   category: 'gm',
-  label: 'Set Heat or Ammo (GM)',
+  label: 'Set Heat and Ammo (GM)',
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,
@@ -105,6 +106,17 @@ const GmCorrectAttackCommand: ITacticalCommand = {
   undoable: true,
   availability: alwaysAvailable,
   commit: commitGmPreviewIntent('gm.correct-attack'),
+};
+
+const GmRestoreEquipmentCommand: ITacticalCommand = {
+  id: 'gm.restore-equipment',
+  category: 'gm',
+  label: 'Restore Equipment (GM)',
+  phaseConstraints: ALL_GAME_PHASES,
+  requiresConfirmation: true,
+  undoable: true,
+  availability: alwaysAvailable,
+  commit: commitGmPreviewIntent('gm.restore-equipment'),
 };
 
 const GmSetObjectiveCommand: ITacticalCommand = {

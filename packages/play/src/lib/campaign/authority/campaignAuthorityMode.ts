@@ -1,5 +1,5 @@
 /**
- * Which log is authoritative for ONE campaign (task 5.7; design D10).
+ * Which log is authoritative for ONE campaign.
  *
  * Campaigns migrate one at a time: a global switch would also move the ones
  * whose parity has not been proven. Authority is therefore read per campaign
@@ -29,6 +29,8 @@ import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCu
 export const CAMPAIGN_AUTHORITY_BLOCKED_REASONS = {
   /** Marker says journal, journal has nothing. Never a fresh log. */
   journalStreamMissing: 'journal-authority-without-stream',
+  /** An event of the log is missing or was changed after it was stored. */
+  journalDamaged: 'journal-damaged',
   /** The marker itself recorded a block (shadow-parity mismatch, D10). */
   markerBlocked: 'marker-blocked',
   /** The stored marker could not be read; guessing would be worse. */
@@ -44,6 +46,8 @@ export type CampaignAuthorityMode =
   | {
       readonly kind: 'blocked';
       readonly reason: CampaignAuthorityBlockedReason | string;
+      /** For the player: what is wrong with the log. */
+      readonly detail?: string;
     };
 
 export interface ICampaignAuthorityModeInput {
@@ -58,6 +62,8 @@ export interface ICampaignAuthorityModeInput {
   readonly markerUnreadable?: boolean;
   /** True when this campaign has at least one event in the journal. */
   readonly journalHasStream: boolean;
+  /** For the player: what is wrong with the stream. Absent when it is whole. */
+  readonly journalDamage?: string;
 }
 
 /**
@@ -88,6 +94,13 @@ export function resolveCampaignAuthorityMode(
       // parity passes - that is what makes shadowing safe to enter.
       return { kind: 'snapshot' };
     case 'journal':
+      if (input.journalDamage !== undefined) {
+        return {
+          kind: 'blocked',
+          reason: CAMPAIGN_AUTHORITY_BLOCKED_REASONS.journalDamaged,
+          detail: input.journalDamage,
+        };
+      }
       if (!input.journalHasStream) {
         return {
           kind: 'blocked',

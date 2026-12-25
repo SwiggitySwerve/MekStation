@@ -556,3 +556,86 @@ test.describe('touch drag', () => {
     expect(before).not.toContain(11);
   });
 });
+
+test.describe('touch without shortcuts', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('a tapped slot shows a button that empties it @customizer', async ({
+    page,
+  }) => {
+    const route = await loadStock(page);
+    const editor = route.split('/').slice(0, 3).join('/');
+    await page.goto(`${editor}/criticals`);
+    const laser = page
+      .getByRole('gridcell', { name: 'Slot 6: Medium Laser' })
+      .locator('visible=true');
+    const unassign = page
+      .getByRole('button', { name: 'Unassign Medium Laser' })
+      .locator('visible=true');
+    await expect(laser).toBeVisible();
+    await expect(unassign).toHaveCount(0);
+
+    await laser.tap();
+    const box = (await unassign.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await unassign.tap();
+
+    await expect(
+      page
+        .getByRole('gridcell', { name: 'Empty slot 6' })
+        .locator('visible=true'),
+    ).toBeVisible();
+    await expect(laser).toHaveCount(0);
+  });
+
+  test('a long name ends before the unassign icon @customizer', async ({
+    page,
+  }) => {
+    const route = await loadStock(page, 'Kingfisher X', 'X');
+    await page.goto(`${route.split('/').slice(0, 3).join('/')}/criticals`);
+    const laser = page
+      .getByRole('gridcell', {
+        name: 'Slot 4: Improved Heavy Medium Laser (Clan)',
+      })
+      .locator('visible=true');
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const icon = laser.getByRole('button', { name: /^Unassign / });
+      if (!(await icon.isVisible())) await laser.tap();
+      const text = (await laser
+        .getByTitle('Improved Heavy Medium Laser (Clan)')
+        .boundingBox())!;
+      const glyph = (await icon.locator('svg').boundingBox())!;
+      expect(text.x + text.width).toBeLessThanOrEqual(glyph.x);
+    }
+  });
+
+  test('battle armor equipment is reached and mounted from the Squad section @customizer', async ({
+    page,
+  }) => {
+    await loadStock(page, 'Fenrir Battle Armor [ERML]', '[ERML](Sqd5)');
+    await page
+      .getByRole('button', { name: /\d of \d/ })
+      .first()
+      .tap();
+    const sections = page.getByRole('tablist', {
+      name: 'Unit configuration tabs',
+    });
+    await expect(sections).toBeVisible();
+    // Every section shows, so none hides below the edge of the menu.
+    expect(
+      await sections.evaluate((list) => list.scrollHeight - list.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    await sections.getByRole('tab', { name: 'Squad' }).tap();
+
+    const mounted = page.getByRole('button', { name: /^Remove / });
+    const before = await mounted.count();
+    await page
+      .getByRole('button', { name: 'Add Advanced SRM 1', exact: true })
+      .tap();
+    await expect.poll(() => mounted.count()).toBeGreaterThan(before);
+  });
+});
