@@ -1,3 +1,4 @@
+import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { IUnitContract } from '@/types/contracts';
 import type { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import type {
@@ -23,6 +24,7 @@ import { toBattleArmorCatalogWeightClassToken } from '@/utils/construction/battl
 
 type BattleArmorProjectionInput = Pick<
   IBattleArmor,
+  | 'techBase'
   | 'squadSize'
   | 'chassisType'
   | 'motionType'
@@ -42,7 +44,8 @@ type BattleArmorProjectionInput = Pick<
   readonly baArmorType?: BAArmorType;
   readonly sourceArmorTech?: number;
   readonly isModified?: boolean;
-  readonly librarySource?: Pick<IUnitContract, 'armor'>;
+  readonly librarySource?: Pick<IUnitContract, 'armor' | 'techBase'>;
+  readonly techBaseMode?: TechBaseMode;
   readonly turretSize?: number;
   readonly hasModularTurret?: boolean;
   readonly isExoskeleton?: boolean;
