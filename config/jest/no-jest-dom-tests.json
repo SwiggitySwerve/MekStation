@@ -603,6 +603,7 @@
   "packages/engine/src/services/units/__tests__/UnitSearchService.familyIdentity.test.ts",
   "packages/engine/src/services/units/__tests__/UnitSearchService.test.ts",
   "packages/engine/src/services/units/__tests__/UnitTypeRegistry.test.ts",
+  "packages/engine/src/services/units/__tests__/artilleryRounds.savedDesign.test.ts",
   "packages/engine/src/services/units/__tests__/battleArmorCatalog.test.ts",
   "packages/engine/src/services/units/__tests__/battleMechRegeneration.test.tsx",
   "packages/engine/src/services/units/__tests__/canonicalIndexUnitType.test.ts",
