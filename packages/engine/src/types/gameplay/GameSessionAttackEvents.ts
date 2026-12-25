@@ -575,7 +575,7 @@ export type IPSRTriggeredPayload = {
   readonly triggerSource: string;
   /**
    * The unit's pilot piloting skill BEFORE per-trigger and cumulative
-   * modifiers (i.e. the raw value from `IGameUnit.piloting`). Consumers
+   * modifiers (the raw skill of who drives at that moment). Consumers
    * use this to render the full PSR target-number arithmetic
    * (`basePilotingSkill + additionalModifier + cumulative-mods = TN`)
    * without separately joining to the unit record. Optional for

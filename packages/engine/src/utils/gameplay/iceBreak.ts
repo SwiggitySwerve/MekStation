@@ -15,6 +15,7 @@ import { TerrainType } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
+import { skillsInBattle } from './crewSeats';
 import { appendUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionEvents';
 import { iceFall } from './gameSessionPhysicalFalls';
@@ -78,10 +79,7 @@ export function dropThroughIce<Log extends ICombatLog>(
       });
       continue;
     }
-    const piloting =
-      next.units?.find((each) => each.id === id)?.piloting ??
-      unit.piloting ??
-      5;
+    const { piloting = 5 } = skillsInBattle(next, id);
     next = unitFallEvents(next, {
       ...iceFall(
         {

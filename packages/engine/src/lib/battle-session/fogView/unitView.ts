@@ -169,6 +169,8 @@ const STATE_FIELDS = {
   pilotToughness: 'exact',
   pilotConscious: 'exact',
   crewSeats: 'exact',
+  crewSkills: 'exact',
+  seatAtControls: 'exact',
   damageThisPhase: 'exact',
   componentDamage: 'exact',
   canUnstickByJumping: 'exact',

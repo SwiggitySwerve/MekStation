@@ -192,7 +192,7 @@ export function runAttackPhase(
 
     const spared = sparedBy(updatedSession, unit.side);
     const weapons = weaponsByUnit.get(unitId) ?? [];
-    const gunnery = gunneryByUnit.get(unitId) ?? 4;
+    const gunnery = unit.gunnery ?? gunneryByUnit.get(unitId) ?? 4;
     // An aircraft fires, and is fired at, where it passes.
     const { session: shown, mayTarget } = sessionFireChoice(
       updatedSession,

@@ -61,7 +61,8 @@ export interface IInteractiveSessionUnitMaps {
 /**
  * Build the per-unit lookup maps from the adapted units (weapons +
  * movement capability + tonnage) and the game units (gunnery +
- * piloting). Movement capability and represented tonnage come from their
+ * piloting). A crew's skills can change in the battle, so readers take the
+ * unit's state first. Movement capability and represented tonnage come from their
  * one owner, `projectAdaptedUnits`, which the solo battle board also reads.
  * Current adapted units carry catalog tonnage when available;
  * missing/legacy fixtures still fall back to the 65t stand-in.

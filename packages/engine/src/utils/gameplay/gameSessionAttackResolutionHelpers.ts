@@ -19,6 +19,7 @@ import type { IUnitDamageState } from './damage';
 import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { skillsInBattle } from './crewSeats';
 import { cowlArmorAgainst } from './damage/cowl';
 import {
   createComponentDestroyedEvent,
@@ -128,9 +129,6 @@ export function emitCriticalEvents<Log extends ICombatLog>(
       // (piloting-skill-rolls delta — PSRTriggered Carries Base Skill):
       // pass the unit's base piloting skill so consumers can render the
       // full PSR target-number arithmetic.
-      const psrUnit = currentSession.units?.find(
-        (u) => u.id === payload.unitId,
-      );
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent({
@@ -142,7 +140,8 @@ export function emitCriticalEvents<Log extends ICombatLog>(
           reason: payload.reason,
           additionalModifier: payload.additionalModifier,
           triggerSource: payload.triggerSource,
-          basePilotingSkill: psrUnit?.piloting,
+          basePilotingSkill: skillsInBattle(currentSession, payload.unitId)
+            .piloting,
           reasonCode: payload.reasonCode,
         }),
       );
