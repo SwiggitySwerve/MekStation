@@ -21,9 +21,7 @@
  * Every screen loops the same four sweep viewports, asserting at each width:
  * no horizontal overflow, no overlap among the declared check-target group,
  * the viewport-applicable primary affordance is clickable, and (where
- * declared) the canvas locator renders non-blank. Screens flagged
- * `remountPerViewport` re-navigate at every width instead of resizing in
- * place (design R3 -- mount-bound viewport branching).
+ * declared) the canvas locator renders non-blank.
  *
  * Quarantine entries (design D5) convert a documented pre-existing violation
  * into a visible, annotated skip of exactly the named check at the named
@@ -245,26 +243,15 @@ test.describe('Viewport layout sweep', () => {
     test(`${entry.label} [${entry.id}]`, async ({ page }) => {
       test.setTimeout(60_000);
 
-      if (!entry.remountPerViewport) {
-        await page.goto(entry.goto, { waitUntil: 'domcontentloaded' });
-        await waitForPageReady(page);
-      }
+      await page.goto(entry.goto, { waitUntil: 'domcontentloaded' });
+      await waitForPageReady(page);
 
       for (const viewport of SWEEP_VIEWPORTS) {
-        if (entry.remountPerViewport) {
-          await page.setViewportSize({
-            width: viewport.width,
-            height: viewport.height,
-          });
-          await page.goto(entry.goto, { waitUntil: 'domcontentloaded' });
-          await waitForPageReady(page);
-        } else {
-          await page.setViewportSize({
-            width: viewport.width,
-            height: viewport.height,
-          });
-          await page.waitForTimeout(VIEWPORT_SETTLE_MS);
-        }
+        await page.setViewportSize({
+          width: viewport.width,
+          height: viewport.height,
+        });
+        await page.waitForTimeout(VIEWPORT_SETTLE_MS);
 
         await runViewportChecks(page, entry, viewport);
       }

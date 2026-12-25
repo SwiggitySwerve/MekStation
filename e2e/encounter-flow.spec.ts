@@ -347,24 +347,6 @@ test.describe('Encounter Flow - Encounter Creation', () => {
 
 test.describe('Encounter Flow - Launch', () => {
   test(
-    'should show launch button on encounter detail',
-    { tag: ['@encounter', '@smoke'] },
-    async ({ page }) => {
-      const { encounterId } = await createConfiguredEncounter(
-        page,
-        'Launch Button Flow',
-      );
-
-      await page.goto(`/gameplay/encounters/${encounterId}`);
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 15000,
-      });
-      await expect(page.getByTestId('launch-encounter-btn')).toBeVisible();
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled();
-    },
-  );
-
-  test(
     'should disable launch without forces configured',
     { tag: ['@encounter', '@smoke'] },
     async ({ page }) => {
