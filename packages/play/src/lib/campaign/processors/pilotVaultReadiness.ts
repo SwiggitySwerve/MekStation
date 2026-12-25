@@ -23,10 +23,10 @@ export function writesPilotVault(campaign: ICampaign): boolean {
 }
 
 /**
- * True when applying `outcomes` now would read a vault that never loaded: no
- * list load has applied, the vault is empty, and a delta resolves to a roster
- * entry. A vault that loaded empty has applied a list, so it is ready; a vault
- * holding pilots got them from a load, which replaces the whole list.
+ * True when applying `outcomes` now would miss a pilot's record: no list load
+ * has applied, and a delta resolves to a roster entry whose pilot the vault
+ * does not hold. A vault that loaded empty has applied a list, so it is ready;
+ * one that never loaded may hold only the pilots changed on this page.
  */
 export function outcomesAwaitPilotVault(
   campaign: ICampaign,
@@ -35,14 +35,16 @@ export function outcomesAwaitPilotVault(
 ): boolean {
   if (!writesPilotVault(campaign)) return false;
   const { vaultLoaded, pilots } = stores.vault.getState();
-  if (vaultLoaded || pilots.length > 0) return false;
+  if (vaultLoaded) return false;
+  const held = new Set(pilots.map(({ id }) => id));
   const rostered = new Set(
     stores.roster.getState().pilots.map((entry) => entry.pilotId),
   );
   return outcomes.some((outcome) =>
-    outcome.unitDeltas.some((delta) =>
-      rostered.has(delta.pilotRef ?? delta.unitId),
-    ),
+    outcome.unitDeltas.some((delta) => {
+      const pilotId = delta.pilotRef ?? delta.unitId;
+      return rostered.has(pilotId) && !held.has(pilotId);
+    }),
   );
 }
 

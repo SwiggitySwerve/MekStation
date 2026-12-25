@@ -66,9 +66,11 @@ export function spendPilotXp<T>(
   if (typeof price === 'string') return refuse(400, price);
   const spent = repository.spendXp(id, price);
   if (!spent.success) return refuse(400, spent.error ?? sale.failed);
+  const updated = repository.getById(id);
   res.status(200).json({
     success: true,
     xpSpent: price,
-    xpRemaining: repository.getById(id)?.career?.xp ?? 0,
+    xpRemaining: updated?.career?.xp ?? 0,
+    pilot: updated ?? undefined,
   });
 }
