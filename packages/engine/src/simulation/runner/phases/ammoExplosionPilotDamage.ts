@@ -92,6 +92,7 @@ export function applyAmmoExplosionPilotDamage(
           pilotDamage.result.consciousnessCheckRequired,
         consciousnessCheckPassed: pilotDamage.result.conscious,
         knockedOutRoles: pilotDamage.result.knockedOutRoles,
+        pilotExtraHits: pilotDamage.result.pilotExtraHits,
         edgeReroll: pilotDamage.result.edgeReroll,
         edgeSuperseded: pilotDamage.result.edgeSuperseded,
         edgeTrigger: pilotDamage.result.edgeTrigger,

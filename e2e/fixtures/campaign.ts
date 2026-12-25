@@ -313,3 +313,32 @@ export async function deleteCampaign(
     }
   }, campaignId);
 }
+
+/** The parts of a saved campaign that browser tests about money read. */
+export interface SavedCampaignBody {
+  readonly currentDate: string;
+  readonly finances: {
+    readonly balance: number;
+    readonly transactions: readonly {
+      readonly type: string;
+      readonly amount: number;
+      readonly description: string;
+    }[];
+  };
+  readonly [field: string]: unknown;
+}
+
+/**
+ * The campaign as the server has it. A screen shows a change before the server
+ * has it, so poll this until the change is there, then reload.
+ */
+export async function savedCampaign(
+  page: Page,
+  campaignId: string,
+): Promise<SavedCampaignBody> {
+  const response = await page.request.get(`/api/campaigns/${campaignId}`, {
+    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+  });
+  expect(response.status(), 'the server SHALL have the campaign').toBe(200);
+  return ((await response.json()) as { body: SavedCampaignBody }).body;
+}

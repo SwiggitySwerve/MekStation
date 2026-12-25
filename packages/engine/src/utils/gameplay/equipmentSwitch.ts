@@ -18,6 +18,7 @@ import {
 import {
   type IBlueShieldCheckedPayload,
   ammoDumpOrderId,
+  CREW_SWAP_ORDER_ID,
   RADICAL_HEAT_SINKS_ORDER_ID,
   vibrobladeOrderId,
   shieldOrderId,
@@ -32,6 +33,7 @@ import { ammoFeedOrders } from './ammoFeedChoice';
 import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
 import { bloodStalkerOrders } from './bloodStalker';
+import { crewSwapOrders } from './crewSeats';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
@@ -59,7 +61,7 @@ import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
-import { litByOrder, searchlightOrders } from './searchlights';
+import { litByOrder, searchlightOrders } from './searchlightOrders';
 import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
@@ -291,6 +293,7 @@ function activationOrders(
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),
     ...vibrobladeOrders(unit),
+    ...crewSwapOrders(unit),
     ...aiming,
   ];
 }
@@ -341,8 +344,9 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
-    // Only the roll tells the other side of a ghost target.
-    ...(ghostTargetOrder(weaponId)
+    // Only the roll tells the other side of a ghost target, and nothing tells
+    // it of a swap of seats that is still to come (Crew.java:1883).
+    ...(ghostTargetOrder(weaponId) || weaponId === CREW_SWAP_ORDER_ID
       ? { visibility: 'actor-only' as const }
       : {}),
     payload: {

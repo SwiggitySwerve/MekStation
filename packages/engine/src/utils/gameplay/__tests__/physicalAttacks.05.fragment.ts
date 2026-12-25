@@ -113,14 +113,14 @@ describe('physicalAttacks', () => {
   describe('underwater halving', () => {
     it('should halve punch damage underwater', () => {
       const damage = calculatePunchDamage(
-        makeInput({ attackerTonnage: 80, isUnderwater: true }),
+        makeInput({ attackerTonnage: 80, attackerWaterDepth: 2 }),
       );
       expect(damage).toBe(4); // floor(8/2)
     });
 
     it('should halve kick damage underwater', () => {
       const damage = calculateKickDamage(
-        makeInput({ attackerTonnage: 80, isUnderwater: true }),
+        makeInput({ attackerTonnage: 80, attackerWaterDepth: 2 }),
       );
       expect(damage).toBe(8); // floor(16/2)
     });

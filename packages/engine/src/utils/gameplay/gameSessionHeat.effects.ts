@@ -288,6 +288,7 @@ function appendPilotHeatDamageIfNeeded(
     edgeTrigger: consciousnessCheck.edgeTrigger,
     edgeSuperseded: consciousnessCheck.edgeSuperseded,
     knockedOutRoles: consciousnessCheck.knockedOutRoles,
+    pilotExtraHits: consciousnessCheck.pilotExtraHits,
     edgeReroll: consciousnessCheck.edgeReroll,
   };
 

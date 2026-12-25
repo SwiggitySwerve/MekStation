@@ -34,7 +34,6 @@ import {
   _resetCoopRuntimeSessions,
   openCoopRuntimeSession,
 } from '@/lib/campaign/coop/coopRuntimeSession';
-import { buildCoopCampaignAuthorityProjection } from '@/lib/command-screen';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   resetCampaignStore,
@@ -172,10 +171,6 @@ describe('GuestProposalSurface — rendering', () => {
     return (
       <GuestProposalSurface
         api={api}
-        authorityProjection={buildCoopCampaignAuthorityProjection({
-          mode: 'guest',
-          routeId: 'finances',
-        })}
         actions={[
           {
             kind: 'SpendFunds',
@@ -221,21 +216,44 @@ describe('GuestProposalSurface — rendering', () => {
     expect(screen.getByTestId('guest-action-SpendFunds')).toBeDisabled();
   });
 
-  it('shows proposal authority without host-only GM controls', () => {
-    const { transport } = deferredTransport();
-    render(<ProbeSurface transport={transport} />);
+  it('keeps the answer on screen when the action is no longer offered', async () => {
+    const { transport, resolveWith } = deferredTransport();
+    function Shrinking({ offered }: { offered: boolean }): React.ReactElement {
+      const api = useGuestProposals(transport, 'guest-player');
+      return (
+        <GuestProposalSurface
+          api={api}
+          actions={
+            offered
+              ? [
+                  {
+                    kind: 'SpendFunds',
+                    label: 'Spend Funds',
+                    buildIntent: () => SPEND_INTENT,
+                  },
+                ]
+              : []
+          }
+          note={offered ? undefined : 'Too little money.'}
+        />
+      );
+    }
+    const { rerender } = render(<Shrinking offered />);
+    await act(async () => {
+      screen.getByTestId('guest-action-SpendFunds').click();
+    });
+    await act(async () => {
+      resolveWith({
+        status: 'committed',
+        proposalId: 'proposal-intent-spend',
+        events: [],
+      });
+    });
+    rerender(<Shrinking offered={false} />);
 
-    expect(
-      screen.getByTestId('guest-command-authority-projection'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('guest-command-authority-summary'),
-    ).toHaveTextContent('Guest proposal path');
-    expect(
-      screen.getByTestId('guest-command-authority-public-only'),
-    ).toHaveTextContent('Public results');
-    expect(screen.queryAllByTestId(/^approve-/)).toHaveLength(0);
-    expect(screen.queryAllByTestId(/^gm-correction-/)).toHaveLength(0);
+    expect(screen.getByTestId('guest-proposal-committed')).toBeVisible();
+    expect(screen.getByText('Too little money.')).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('renders a veto distinctly from a mechanical rejection', async () => {
@@ -332,7 +350,10 @@ describe('CampaignCoopRouteSurfaceConnected runtime proposal transport', () => {
       payload: {
         matchId: 'match-1',
         revision: 0,
-        state: createEmptyCampaignState('campaign-1'),
+        state: {
+          ...createEmptyCampaignState('campaign-1'),
+          balance: 1_000_000,
+        },
       },
     } as never);
 

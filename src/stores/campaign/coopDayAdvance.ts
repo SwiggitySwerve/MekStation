@@ -6,6 +6,7 @@
  */
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 
 import { toast } from '@/components/shared/Toast';
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
@@ -27,13 +28,12 @@ import {
   errorMessage,
   installDays,
   toastNotSaved,
-  type IAppliedDay,
 } from './campaignDayCommit';
 import { computeDays } from './campaignDayCompute';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
-import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
+import { readPilotsAfterLostDay } from './lostDayAwards';
 import { finishOwedDays } from './owedDayCommit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
@@ -42,7 +42,7 @@ type DaySaveFailure =
   /** The server took nothing; `code` names a typed refusal. */
   | { readonly kind: 'refused'; readonly code?: string }
   /** No answer came, and the record could not be read either. */
-  | { readonly kind: 'unconfirmed'; readonly sent: ICampaign | null }
+  | { readonly kind: 'unconfirmed' }
   /** The record had moved on; the server's copy is live now. */
   | { readonly kind: 'conflict' };
 
@@ -74,45 +74,36 @@ export async function advanceCoopDay(
     // The record the refusal brought back can owe a day's work.
     return finishIfOwed(set, get, campaign, asked);
   }
+  await readPilotsAfterLostDay(campaign.id);
   // The player can switch campaigns during each wait.
   const base = get().campaign;
   if (!base || base.id !== campaign.id) return null;
 
   let failure: DaySaveFailure | undefined;
   let report: { reason: string; restoreFailure: string | null } | undefined;
-  let events: IAppliedDay['events'] = [];
   const snapshot = captureDayAdvanceSnapshot(get, base);
   const saved = await commitDay(
     set,
     get,
     snapshot,
-    () => {
-      const day = installDays(
+    () =>
+      installDays(
         set,
         get,
         computeDays(get, base, snapshot, asked),
         snapshot,
         asked,
-      );
-      events = day.events;
-      return day;
-    },
+      ),
     (reason, restoreFailure) => {
       report = { reason, restoreFailure };
     },
-    () =>
-      saveDay(set, get, (why) => {
+    (pilotRecords) =>
+      saveDay(set, get, pilotRecords, (why) => {
         failure = why;
       }),
   );
-  if (!report) {
-    // The day stands and has sent its awards.
-    dropLostDayAwards(campaign.id);
-    return saved;
-  }
+  if (!report) return saved;
   const { reason, restoreFailure } = report;
-  if (failure?.kind === 'unconfirmed' && failure.sent)
-    keepLostDayAwards(failure.sent, snapshot, events);
   if (restoreFailure || !failure) {
     toastNotSaved(get, asked.name, reason, restoreFailure);
     return null;
@@ -141,9 +132,10 @@ export async function advanceCoopDay(
 async function saveDay(
   set: CampaignSet,
   get: CampaignGet,
+  pilotRecords: readonly IDayPilotRecords[],
   failed: (why: DaySaveFailure) => void,
 ): Promise<CampaignCommitResult> {
-  const saving = get().saveCampaign({ quiet: true });
+  const saving = get().saveCampaign({ quiet: true, pilotRecords });
   const sent = get().campaign;
   const result = await saving;
   if (result.committed) return result;
@@ -157,7 +149,7 @@ async function saveDay(
     return { committed: false, reason: result.reason };
   }
   if (!sent || get().campaign?.id !== sent.id) {
-    failed({ kind: 'unconfirmed', sent });
+    failed({ kind: 'unconfirmed' });
     return result;
   }
   let isRead = false;
@@ -178,7 +170,7 @@ async function saveDay(
       ? { kind: 'conflict' }
       : isRead
         ? { kind: 'refused' }
-        : { kind: 'unconfirmed', sent },
+        : { kind: 'unconfirmed' },
   );
   return result;
 }
@@ -192,6 +184,7 @@ async function finishIfOwed(
 ): Promise<DayReport | null> {
   const live = get().campaign;
   if (live?.id !== campaign.id) return null;
+  await readPilotsAfterLostDay(campaign.id);
   return (await finishOwedDays(set, get, live, run)) ?? null;
 }
 

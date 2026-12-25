@@ -15,19 +15,16 @@ import {
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
-import { isOffMap } from '@/utils/gameplay/aerospace/flightState';
+import { isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   canPlayerSeeUnit,
   type VisibilityState,
 } from '@/utils/gameplay/visibility';
 
 export type SideKnowledge = Readonly<Record<string, IFogContact>>;
-const SIDES = [GameSide.Player, GameSide.Opponent] as const;
-/** Only a battle of two sides hides information (`canHideInformation`). */
-type FogSide = (typeof SIDES)[number];
-export type FogKnowledge = Readonly<
-  Record<FogSide, SideKnowledge> & Partial<Record<GameSide, SideKnowledge>>
->;
+/** One entry for each side of the battle, in seat order. */
+export type FogKnowledge = Readonly<Partial<Record<GameSide, SideKnowledge>>>;
 
 export const NO_KNOWLEDGE: FogKnowledge = {
   [GameSide.Player]: {},
@@ -74,11 +71,17 @@ function nextDetail(detail: FogDetail, most: FogDetail): FogDetail {
     : (FOG_DETAILS[FOG_DETAILS.indexOf(detail) + 1] ?? detail);
 }
 
-/** What the game master tells of `unitId` with this event, if anything. */
-function toldBy(event: IGameEvent, unitId: string): FogDetail | undefined {
+/** What the game master tells `side` of `unitId` with this event, if anything. */
+function toldBy(
+  event: IGameEvent,
+  side: GameSide,
+  unitId: string,
+): FogDetail | undefined {
   if (event.type !== GameEventType.UnitRevealed) return undefined;
   const payload = event.payload as IUnitRevealedPayload;
-  return payload.unitId === unitId ? payload.detail : undefined;
+  return payload.unitId === unitId && (payload.toSide ?? side) === side
+    ? payload.detail
+    : undefined;
 }
 
 function contactAfter(
@@ -136,37 +139,62 @@ export function knowledgeAfter(
   most: FogDetail = 'exact',
   tells = true,
 ): FogKnowledge {
-  const known = (side: FogSide): SideKnowledge =>
+  const known = (side: GameSide): SideKnowledge =>
     Object.fromEntries(
       Object.values(state.units).flatMap((unit) => {
         if (unit.side === side) return [];
         const contact = contactAfter(
-          before[side][unit.id],
+          before[side]?.[unit.id],
           side,
           unit.id,
           event,
           state,
           most,
-          tells ? toldBy(event, unit.id) : undefined,
+          tells ? toldBy(event, side, unit.id) : undefined,
         );
         return contact ? [[unit.id, contact]] : [];
       }),
     );
+  return Object.fromEntries(
+    battleSides(state.units).map((side) => [side, known(side)]),
+  );
+}
+
+/**
+ * What two sides both know of a unit: the lesser step, and a place only if both
+ * hold the same one.
+ */
+function bothKnow(one: IFogContact, other: IFogContact): IFogContact {
+  const same =
+    JSON.stringify(one.lastKnown) === JSON.stringify(other.lastKnown);
   return {
-    [GameSide.Player]: known(GameSide.Player),
-    [GameSide.Opponent]: known(GameSide.Opponent),
+    detail:
+      further(one.detail, other.detail) === one.detail
+        ? other.detail
+        : one.detail,
+    seen: one.seen && other.seen,
+    turn: Math.min(one.turn, other.turn),
+    ...(one.lastKnown && same ? { lastKnown: one.lastKnown } : {}),
   };
 }
 
 /**
- * The contacts of an audience. A side always knows its own units, so what
- * both sides know of a unit is what the other side knows of it.
+ * The contacts of an audience. Watchers know of a unit what every side but its
+ * own knows of it: a side has no contact of its own units.
  */
 export function contactsOf(
   knowledge: FogKnowledge,
   audience: FogAudience,
 ): SideKnowledge {
-  return audience === 'watcher'
-    ? Object.assign({}, ...SIDES.map((side) => knowledge[side]))
-    : (knowledge[audience] ?? {});
+  if (audience !== 'watcher') return knowledge[audience] ?? {};
+  const sides = Object.values(knowledge);
+  const ids = new Set(sides.flatMap((known) => Object.keys(known)));
+  return Object.fromEntries(
+    [...ids].flatMap((id) => {
+      const known = sides.flatMap((side) => side[id] ?? []);
+      return known.length === sides.length - 1
+        ? [[id, known.reduce(bothKnow)]]
+        : [];
+    }),
+  );
 }

@@ -284,6 +284,19 @@ describe('launchMissionFromPage', () => {
     }
   });
 
+  it('says how to make room when the browser storage is full', async () => {
+    jest
+      .mocked(syncCampaignPilotRecords)
+      .mockRejectedValueOnce(new Error("this browser's storage is full"));
+    const input = coopInput();
+    await launchMissionFromPage(input);
+    expect(input.setLaunchError).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^Mission could not be launched: this browser's storage is full\. Keep this page open and make room: .* Then try again\.$/,
+      ),
+    );
+  });
+
   beforeEach(() => {
     useCampaignRosterStore.setState({
       campaignId: 'campaign-1',
@@ -626,7 +639,7 @@ describe('launchMissionFromPage', () => {
     for (const [code, words] of [
       [
         'COOP_MISSION_ROSTER_LIMIT',
-        'A co-op battle holds at most 24 units, enemies included. Deploy fewer units and try again.',
+        'A co-op battle holds at most 60 units, enemies included. Deploy fewer units and try again.',
       ],
       [
         'COOP_MISSION_PARTICIPATION_REQUIRED',

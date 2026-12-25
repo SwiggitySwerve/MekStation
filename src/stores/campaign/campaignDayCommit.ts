@@ -9,11 +9,13 @@
 
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
+import { withoutSurplusCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
 import { isStorageFull } from '@/stores/utils/clientSafeStorage';
@@ -40,9 +42,12 @@ import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
+  dayPilotRecords,
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { exportFinancialYears } from './financialYearExport';
+import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
 import { isPromiseLike } from './maybePromise';
 import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
@@ -145,7 +150,9 @@ export function sendDayAwards(events: readonly IDayEvent[]): void {
  * units that are due. Returns the day report
  * once the save committed, or null; a day that is not saved is rolled back
  * to `snapshot` and reported with a toast. `save` puts the campaign in the
- * store as it is sent before it first waits.
+ * store as it is sent before it first waits, and sends what the day gave its
+ * pilots with it. What a co-op save without an answer gave them is kept
+ * (lostDayAwards).
  */
 export function commitDay(
   set: CampaignSet,
@@ -153,18 +160,23 @@ export function commitDay(
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
-  save: () => MaybePromise<CampaignCommitResult> = () => get().saveCampaign(),
+  save: (
+    pilotRecords: readonly IDayPilotRecords[],
+  ) => MaybePromise<CampaignCommitResult> = (pilotRecords) =>
+    get().saveCampaign({ pilotRecords }),
 ): MaybePromise<DayReport | null> {
   const fail = (reason: string): null => {
     notSaved(reason, rollbackDayAdvance(set, get, snapshot));
     return null;
   };
   let day: IAppliedDay;
+  let pilotRecords: readonly IDayPilotRecords[];
   let saveResult: MaybePromise<CampaignCommitResult>;
   try {
     day = install();
+    pilotRecords = dayPilotRecords(snapshot);
     try {
-      saveResult = save();
+      saveResult = save(pilotRecords);
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
@@ -179,12 +191,19 @@ export function commitDay(
     // save once the player renews it, so the day stands. It is not committed,
     // so no report is returned.
     if (!result.committed && !result.recoverable) {
-      return fail(result.reason ?? 'the save was refused');
+      const failed = fail(result.reason ?? 'the save was refused');
+      if (!result.refusalCode && !result.isConflict)
+        keepLostDayAwards(snapshot, pilotRecords, () =>
+          sendDayAwards(day.events),
+        );
+      return failed;
     }
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
+    dropLostDayAwards(snapshot.campaign.id);
     sendDayAwards(day.events);
+    exportFinancialYears(get().campaign, day.events);
     if (!result.committed) return null;
     day.saved?.();
     // Bought units that are due join once the day is saved.
@@ -201,20 +220,29 @@ export function commitDay(
 /**
  * Move each unit whose refit finished on any of the advance's days to its new
  * design in the live roster, noted on `snapshot` so a rollback takes it back.
+ * Whoever sat in a seat the new design lacks is left without a unit.
  */
 function installFinishedRefits(
   snapshot: IDayAdvanceSnapshot,
   campaign: ICampaign,
 ): void {
-  const { units, replaceUnitsForCampaign } = useCampaignRosterStore.getState();
+  const { units, pilots, replaceUnitsForCampaign, replacePilotsForCampaign } =
+    useCampaignRosterStore.getState();
   const refitted = rosterAfterRefits(
     units,
     snapshot.campaign.refitOrders,
     campaign.refitOrders,
   );
   if (refitted === units) return;
-  replaceUnitsForCampaign(campaign.id, refitted);
-  snapshot.appliedRosterUnits = refitted;
+  const roster = withoutSurplusCrew(
+    { units: refitted, pilots },
+    campaign.unitMaxStates,
+  );
+  snapshot.appliedRosterUnits = [...roster.units];
+  replaceUnitsForCampaign(campaign.id, snapshot.appliedRosterUnits);
+  if (roster.pilots === pilots) return;
+  snapshot.appliedRosterPilots = [...roster.pilots];
+  replacePilotsForCampaign(campaign.id, snapshot.appliedRosterPilots);
 }
 
 /**

@@ -97,10 +97,11 @@ export function commitTacticalCommand(
     ITacticalCommandDispatchInputs,
     'ctx' | 'commandGate' | 'onAction'
   >,
+  amount?: number,
 ): void {
   if (!resolveAvailability(command, inputs.ctx, inputs.commandGate).available)
     return;
-  const result = command.commit(inputs.ctx);
+  const result = command.commit(inputs.ctx, amount);
   if (result.payload === undefined) inputs.onAction(result.actionId);
   else inputs.onAction(result.actionId, result.payload);
 }

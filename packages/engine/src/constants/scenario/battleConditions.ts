@@ -226,20 +226,32 @@ const labelOf = <T extends string>(
   chosen: T,
 ) => options.find(({ value }) => value === chosen)?.label;
 
-/** What a planet's gravity and air have out of the ordinary; empty for none. */
+/** What a planet's gravity, air and temperature have out of the ordinary; empty for none. */
 export function describePlanetConditions({
   gravity = 1,
   atmosphere = 'standard',
   taint,
+  taintKind,
+  temperature = 'normal',
 }: Partial<
-  Pick<IEnvironmentalConditions, 'gravity' | 'atmosphere' | 'taint'>
+  Pick<
+    IEnvironmentalConditions,
+    'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
+  >
 >): string {
   return [
     gravity !== 1 && `${gravity} G`,
     atmosphere === 'thin'
       ? 'Thin Air'
       : atmosphere !== 'standard' && labelOf(ATMOSPHERE_OPTIONS, atmosphere),
-    taint && (taint === 'toxic' ? 'Toxic Air' : 'Tainted Air'),
+    taint &&
+      [
+        taintKind && (taintKind === 'poison' ? 'Poisonous' : 'Caustic'),
+        taint === 'toxic' ? 'Toxic Air' : 'Tainted Air',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    temperature !== 'normal' && labelOf(TEMPERATURE_OPTIONS, temperature),
   ]
     .filter(Boolean)
     .join(', ');
@@ -249,16 +261,27 @@ export function describePlanetConditions({
 export function describeBattleConditions(
   conditions: Partial<IEnvironmentalConditions> | undefined,
 ): string {
-  const { light, wind, gravity, atmosphere, taint, temperature, ...weather } =
-    battleConditions(conditions ?? {});
+  const {
+    light,
+    wind,
+    gravity,
+    atmosphere,
+    taint,
+    taintKind,
+    temperature,
+    ...weather
+  } = battleConditions(conditions ?? {});
   const parts = [
     labelOf(LIGHT_OPTIONS, chosenLight(light)),
     labelOf(WEATHER_OPTIONS, chosenWeather(weather)),
     ...(wind === 'none' ? [] : [labelOf(WIND_OPTIONS, wind)]),
-    describePlanetConditions({ gravity, atmosphere, taint }),
-    ...(temperature === 'normal'
-      ? []
-      : [labelOf(TEMPERATURE_OPTIONS, temperature)]),
+    describePlanetConditions({
+      gravity,
+      atmosphere,
+      taint,
+      taintKind,
+      temperature,
+    }),
   ];
   return parts.filter(Boolean).join(', ');
 }

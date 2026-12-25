@@ -6,7 +6,6 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
-import { assertPlatoonCanFight } from '../../../../types/unit/CombatUnitFamily';
 import { createEnvironmentalConditions } from '../../environmentalModifiers';
 import { withBattleConditions } from '../../pilotingSkillRolls/weatherModifiers';
 import { getMaxMP } from '../movementCapability';
@@ -135,12 +134,5 @@ describe('air pressure and temperature on MP', () => {
     const cold = { temperature: 'extreme_cold' } as const;
     expect(mp(troops('platoon'), onFoot, cold)).toBe(1);
     expect(mp(troops('platoon', { xct: true }), onFoot, cold)).toBe(3);
-  });
-
-  it('refuses an infantry platoon only in extreme temperatures', () => {
-    expect(() => assertPlatoonCanFight('Rifles', 'normal')).not.toThrow();
-    expect(() => assertPlatoonCanFight('Rifles', 'extreme_cold')).toThrow(
-      /cannot fight in extreme heat or cold/,
-    );
   });
 });

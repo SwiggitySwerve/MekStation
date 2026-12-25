@@ -91,6 +91,15 @@ async function hostCampaign(
   };
 }
 
+/** The window owes the server nothing. */
+async function expectSaved(page: Page): Promise<void> {
+  await expect(
+    page.getByTestId('campaign-save-status-card').getByText('Saved', {
+      exact: true,
+    }),
+  ).toBeVisible();
+}
+
 test('a save in one window shows in the other, and unsaved work is kept', async ({
   context,
   page: first,
@@ -144,21 +153,29 @@ test("the host's other windows are the host too", async ({
     await expect(second.getByTestId('end-coop-session-btn')).toBeVisible();
     await expect(second.getByTestId('sign-in-coop-session-btn')).toHaveCount(0);
 
-    // Days pass in either window; both show them and the server has them. The
-    // other window's next day is asked for while this one's is being saved.
+    // Days pass in either window; both show them and the server has them. A
+    // day reaches the other window with its save, never before, and a click
+    // there meanwhile does not add a second one.
     for (const [acting, watching] of [
       [second, first],
       [first, second],
     ]) {
       const heldSave = await holdSaves(acting, campaignId);
+      const before = await campaignDateText(watching);
       const day = await advanceDayInUi(acting);
-      await expect.poll(() => campaignDateText(watching)).toBe(day);
       await heldSave.reached;
+      expect(await campaignDateText(watching)).toBe(before);
+      await watching.getByTestId('advance-day-btn').click();
+      await heldSave.release();
+      await expect(
+        watching.getByText(/already advanced/i).first(),
+      ).toBeVisible();
+      for (const page of [acting, watching]) {
+        await expect.poll(() => campaignDateText(page)).toBe(day);
+        await expectSaved(page);
+      }
       const saved = savedInWindow(watching, campaignId);
       await watching.getByTestId('advance-day-btn').click();
-      await expect(watching.getByTestId('advance-day-btn')).toBeDisabled();
-      expect(await campaignDateText(watching)).toBe(day);
-      await heldSave.release();
       expect((await saved).status()).toBe(200);
       await expect.poll(() => campaignDateText(watching)).not.toBe(day);
       await expect
@@ -168,6 +185,7 @@ test("the host's other windows are the host too", async ({
         await expect(page.getByTestId('advance-day-btn')).toBeEnabled();
         await expect(page.getByTestId('campaign-save-refused')).toHaveCount(0);
         await expect(page.getByTestId('campaign-save-conflict')).toHaveCount(0);
+        await expectSaved(page);
       }
     }
 

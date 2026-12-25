@@ -8,8 +8,11 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { RefitClass } from '@/types/campaign/Refit';
@@ -23,6 +26,7 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 
 import { cancelRefitOrder } from '../../refit/refitPipeline';
 import { createRefitProcessor } from '../refitProcessor';
+import { makeRosterPilot } from './campaignDays.test-helpers';
 
 let pilots: ICampaignRosterEntry[] = [];
 const refitProcessor = createRefitProcessor({
@@ -340,6 +344,38 @@ describe('the technician’s roll at the end', () => {
     const { campaign } = finish({ difficulty: -4 });
     expect(campaign.refitOrders?.[0]?.status).toBe('completed');
   });
+});
+
+it('rolls with the skill of each refit’s own technician', () => {
+  const tech = (id: string, experienceLevel: MarketExperienceLevel) =>
+    makeRosterPilot(id, {
+      primaryRole: CampaignPersonnelRole.MEK_TECH,
+      experienceLevel,
+    });
+  const elite = tech('elite', MarketExperienceLevel.ELITE);
+  const green = tech('green', MarketExperienceLevel.GREEN);
+  pilots = [elite, green];
+  // No two dice reach either number, so both failures name it.
+  const order = (id: string) =>
+    makeOrder({
+      id,
+      unitId: `unit-${id}`,
+      estimatedHours: 8,
+      difficulty: 20,
+      technicianId: id,
+    });
+  const { events } = refitProcessor.process(
+    makeCampaign([order('green'), order('elite')]),
+    TEST_DATE,
+  );
+  pilots = [];
+  const needed = events.flatMap(
+    ({ description }) => description.match(/needed (\d+)/)?.[1] ?? [],
+  );
+  expect(needed.map(Number)).toEqual([
+    20 + technicianTarget(green),
+    20 + technicianTarget(elite),
+  ]);
 });
 
 it('leaves no armor where the new design has none', () => {

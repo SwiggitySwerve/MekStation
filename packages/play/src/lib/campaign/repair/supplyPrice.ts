@@ -225,28 +225,8 @@ export interface IUnitPartOrder {
   readonly refusal?: string;
 }
 
-/**
- * An order names no unit, so a part priced by the unit takes the dearest price
- * among the units whose open repairs need it, and is refused when no open
- * repair does. An empty answer is the ordinary price (`orderedPartPrice`): for
- * a part that needs no unit, a campaign that pays nothing for repairs, a save
- * without part prices, and a needed part its unit cannot price either, which
- * the repair buys at the same stand-in.
- */
-export function unitPartOrder(
-  { options, repairQueue, unitMaxStates }: Orderer,
-  part: string,
-): IUnitPartOrder {
-  const partId = partIdFor(part);
-  if (
-    !options.payForRepairs ||
-    partId === REPLACEMENT_TROOPER ||
-    supplyKindOf(partId) === 'ammo' ||
-    !isStandInPrice(partId) ||
-    !Object.values(unitMaxStates ?? {}).some((one) => one.newPrice?.partPrices)
-  )
-    return {};
-  const needing = (repairQueue ?? []).filter(
+const needingTickets = ({ repairQueue }: Orderer, partId: string) =>
+  (repairQueue ?? []).filter(
     (ticket) =>
       isActiveRepairTicket(ticket) &&
       ticket.partsRequired.some(
@@ -256,6 +236,47 @@ export function unitPartOrder(
           partIdFor(need.partId) === partId,
       ),
   );
+
+/**
+ * The tons an ordered actuator is for, which a refit asks a stored one for
+ * (MekHQ e7adc2c6f MekActuator.java:130-133): those of the unit that prices it
+ * or, where the campaign pays nothing, of the heaviest that needs it.
+ */
+export function forUnitOf(
+  campaign: Orderer,
+  part: string,
+): { readonly unitTonnage?: number } {
+  const partId = partIdFor(part);
+  if (!/-actuator$/.test(partId)) return {};
+  const tons = needingTickets(campaign, partId).map(
+    ({ unitId }) => campaign.unitMaxStates?.[unitId]?.newPrice?.upkeep?.tons,
+  );
+  const unitTonnage =
+    unitPartOrder(campaign, partId).unit?.upkeep?.tons ??
+    Math.max(0, ...tons.map((one) => one ?? 0));
+  return unitTonnage > 0 ? { unitTonnage } : {};
+}
+
+/**
+ * An order names no unit, so a part priced by the unit takes the dearest price
+ * among the units whose open repairs need it, and is refused when no open
+ * repair does. An empty answer is the ordinary price (`orderedPartPrice`): for
+ * a part that needs no unit, a campaign that pays nothing for repairs, a save
+ * without part prices, and a needed part its unit cannot price either, which
+ * the repair buys at the same stand-in.
+ */
+export function unitPartOrder(campaign: Orderer, part: string): IUnitPartOrder {
+  const { options, unitMaxStates } = campaign;
+  const partId = partIdFor(part);
+  if (
+    !options.payForRepairs ||
+    partId === REPLACEMENT_TROOPER ||
+    supplyKindOf(partId) === 'ammo' ||
+    !isStandInPrice(partId) ||
+    !Object.values(unitMaxStates ?? {}).some((one) => one.newPrice?.partPrices)
+  )
+    return {};
+  const needing = needingTickets(campaign, partId);
   if (needing.length === 0)
     return {
       refusal:
