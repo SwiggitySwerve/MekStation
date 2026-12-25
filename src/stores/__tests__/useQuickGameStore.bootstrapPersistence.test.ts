@@ -43,7 +43,7 @@ jest.mock('@/stores/useGameplayStore', () => ({
   },
 }));
 
-jest.mock('@/stores/useQuickGameStore.helpers', () => ({
+jest.mock('@/stores/useQuickGameStore.units', () => ({
   adaptUnits: jest.fn(async () => []),
 }));
 

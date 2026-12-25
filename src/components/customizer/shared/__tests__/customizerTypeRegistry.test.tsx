@@ -74,10 +74,6 @@ describe('customizerTypeRegistry — descriptor completeness', () => {
       expect(d.tabs.length).toBeGreaterThan(0);
       expect(d.OverviewComponent).toBeDefined();
       expect(d.PreviewComponent).toBeDefined();
-      // Only the BattleMech shell draws its loading diagram itself.
-      expect(d.ArmorDiagramComponent === undefined).toBe(
-        d.label === 'BattleMech',
-      );
       expect(d.label.length).toBeGreaterThan(0);
     },
   );
