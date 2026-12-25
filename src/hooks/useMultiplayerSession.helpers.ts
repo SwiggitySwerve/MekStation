@@ -119,7 +119,6 @@ export function connectMultiplayerSession(
     reconnect: params.options.reconnect ?? true,
     maxReconnectAttempts: params.options.maxReconnectAttempts,
     socketFactory: params.options.socketFactory,
-    lastSeq: params.options.lastSeq,
   });
   params.clientRef.current = client;
   params.setClientLifecycle(client.lifecycle());

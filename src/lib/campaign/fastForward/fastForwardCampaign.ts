@@ -5,15 +5,8 @@
  * runs the registered day pipeline (`registerBuiltinProcessors()` +
  * `getDayPipeline().processDay(campaign)`, `useCampaignStore.dayActions.ts:
  * 181-252`) with the store's combat-outcome-bus subscription and
- * `pendingBattleOutcomes` drain wired in. `packages/play/src/lib/campaign/dayAdvancement.ts`'s
- * top-level `advanceDay`/`advanceDays` are an explicitly-documented
- * "registry-free fallback" for callers that bypass the store — driving a
- * multi-day campaign run through fast-forward via that fallback would skip
- * `scenarioEncounterBridgeProcessor`, `postBattleProcessor`, and every other
- * registered processor, defeating the entire point of this capability. This
- * module therefore imports nothing from `dayAdvancement.ts` (task 2.2's grep
- * gate enforces the absence literally) and loops `useCampaignStore().advanceDay()`
- * instead.
+ * `pendingBattleOutcomes` drain wired in, so this module loops
+ * `useCampaignStore().advanceDay()`.
  *
  * Two hard rules this driver implements:
  *

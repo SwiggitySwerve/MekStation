@@ -35,11 +35,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
-import {
-  buildTicketsFromUnitState,
-  matchPartsAgainstSalvage,
-  type ISalvagePool,
-} from '../repair/repairQueueBuilder';
+import { buildTicketsFromUnitState } from '../repair/repairQueueBuilder';
 import {
   cancelSurplusRepairTickets,
   subtractOutstandingRepairWork,
@@ -48,16 +44,6 @@ import {
 // =============================================================================
 // Campaign Extension (Wave 2 / 3a / 3b shared)
 // =============================================================================
-
-/**
- * Minimal pending-outcome shape — Wave 1 (combat-outcome-model) owns
- * the canonical ICombatOutcome. We declare only the bits we read so
- * the processor compiles independently.
- */
-interface IPendingBattleOutcome {
-  readonly matchId: string;
-  readonly unitIds?: readonly string[];
-}
 
 /**
  * Campaign extension fields written by Wave 2 (post-battle processor),
@@ -74,7 +60,6 @@ export interface ICampaignWithBattleState extends ICampaign {
   readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
   readonly processedBattleIds?: readonly string[];
   readonly unitMaxStates?: Record<string, IUnitMaxState>;
-  readonly salvagePool?: ISalvagePool;
   readonly repairQueue?: readonly IRepairTicket[];
 }
 
@@ -100,7 +85,7 @@ function existingTicketIds(
  */
 function processOutcomeUnit(
   campaign: ICampaignWithBattleState,
-  outcome: IPendingBattleOutcome,
+  outcome: ICombatOutcome,
   unitId: string,
   alreadyQueued: ReadonlySet<string>,
   createdAt: string,
@@ -119,12 +104,7 @@ function processOutcomeUnit(
     createdAt,
   });
 
-  // Apply parts matching against salvage pool, then drop dupes.
-  const matchedTickets = tickets.map((t) =>
-    matchPartsAgainstSalvage(t, campaign.salvagePool),
-  );
-
-  return matchedTickets.filter((t) => !alreadyQueued.has(t.ticketId));
+  return tickets.filter((t) => !alreadyQueued.has(t.ticketId));
 }
 
 /**
@@ -133,9 +113,8 @@ function processOutcomeUnit(
  *
  * Runs in DayPhase.UNITS (alongside repair/maintenance work). Wave 5
  * (final integration) may re-order relative to other Wave 2/3a/3b
- * processors — this processor is order-tolerant as long as
- * `unitCombatStates` and (optionally) `salvagePool` are populated by
- * the time it runs.
+ * processors: this one is order-tolerant as long as `unitCombatStates` is
+ * populated by the time it runs.
  */
 export const repairQueueBuilderProcessor: IDayProcessor = {
   id: 'repair-queue-builder',
@@ -192,10 +171,7 @@ function buildRepairQueue(
 ): IDayProcessorResult {
   // Narrow to extended campaign (all extension fields are optional).
   const extended = campaign as ICampaignWithBattleState & {
-    readonly recentlyAppliedOutcomes?: readonly (
-      | ICombatOutcome
-      | IPendingBattleOutcome
-    )[];
+    readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
   };
   // Per `wire-encounter-to-campaign-round-trip`: the canonical source
   // is `recentlyAppliedOutcomes` (postBattleProcessor stages outcomes
@@ -219,23 +195,14 @@ function buildRepairQueue(
 
   for (const outcome of outcomes) {
     let perOutcomeCount = 0;
-    // Real `ICombatOutcome` (Wave 1) carries `unitDeltas` — derive the
-    // ROSTER unit ids from there through the launch manifest (T1);
-    // opponent, not-on-roster and unmapped deltas have no roster unit
-    // to repair. Fall back to the stripped-down
-    // `IPendingBattleOutcome.unitIds` when present (legacy callers).
-    const outcomeAny = outcome as IPendingBattleOutcome &
-      Partial<Pick<ICombatOutcome, 'unitDeltas'>>;
-    const manifest = outcomeAny.unitDeltas
-      ? battleUnitManifestFor(extended, outcome as ICombatOutcome)?.units
-      : undefined;
-    const unitIds: readonly string[] =
-      outcomeAny.unitDeltas?.flatMap((delta) => {
-        const resolution = resolveDeltaRosterUnit(delta, manifest);
-        return resolution.kind === 'roster' ? [resolution.rosterUnitId] : [];
-      }) ??
-      outcomeAny.unitIds ??
-      [];
+    // Derive the ROSTER unit ids from the unit deltas through the launch
+    // manifest (T1); opponent, not-on-roster and unmapped deltas have no
+    // roster unit to repair.
+    const manifest = battleUnitManifestFor(extended, outcome)?.units;
+    const unitIds = outcome.unitDeltas.flatMap((delta) => {
+      const resolution = resolveDeltaRosterUnit(delta, manifest);
+      return resolution.kind === 'roster' ? [resolution.rosterUnitId] : [];
+    });
     for (const unitId of unitIds) {
       const ticketsForUnit = processOutcomeUnit(
         extended,

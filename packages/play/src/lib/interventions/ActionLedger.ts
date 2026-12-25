@@ -1,6 +1,5 @@
 import type {
   ActionLedgerInterventionRecordInput,
-  ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
   IActionLedgerNormalActionInput,
@@ -93,16 +92,6 @@ export class ActionLedger {
     TDomainPayload = unknown,
   >(): IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload>[] {
     return this.records.map((record) => this.toGmProjection(record));
-  }
-
-  project<TPublic = unknown, TPrivate = unknown, TDomainPayload = unknown>(
-    visibility: ActionLedgerProjectionVisibility,
-  ):
-    | IPlayerVisibleActionLedgerRecord<TPublic>[]
-    | IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload>[] {
-    return visibility === 'public'
-      ? this.projectForPlayer<TPublic>()
-      : this.projectForGm<TPublic, TPrivate, TDomainPayload>();
   }
 
   getRecords(): readonly IActionLedgerRecord[] {

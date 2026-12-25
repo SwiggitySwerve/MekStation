@@ -182,12 +182,7 @@ describe('performSurgery', () => {
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
     const options = createMockOptions();
 
-    let callCount = 0;
-    const random = () => {
-      callCount++;
-      if (callCount === 1) return 0.83;
-      return 0.83;
-    };
+    const random = () => 0.83;
 
     const result = performSurgery(
       patient,

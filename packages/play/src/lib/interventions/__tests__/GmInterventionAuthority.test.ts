@@ -104,12 +104,6 @@ function makeLedger(preview: jest.Mock): InterventionLedger<TestState> {
     apply(_record, state): TestState {
       return state;
     },
-    projectPublic(record): IGmPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 
   return new InterventionLedger<TestState>().register(implementer);

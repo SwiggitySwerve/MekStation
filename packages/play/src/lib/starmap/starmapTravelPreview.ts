@@ -226,7 +226,6 @@ export function buildStarmapTravelPreview(
       deadlineWarnings: [],
       progressSummary: emptyProgress,
       generatedEvents: [],
-      routeAssumptions: rules.routeAssumptions,
       generatedAt,
     };
   }
@@ -276,7 +275,6 @@ export function buildStarmapTravelPreview(
     deadlineWarnings,
     progressSummary,
     generatedEvents: projection.events,
-    routeAssumptions: rules.routeAssumptions,
     generatedAt,
   };
 }
@@ -394,7 +392,6 @@ function buildProgressSummary(
       (event) => event.type === 'repair_completed',
     ).length,
     repairBlockedUnits: units('repair_blocked'),
-    medicalProjection: 'external-roster',
     medicalSummary:
       'Pilots recover during the journey; this estimate does not show it.',
   };
@@ -431,7 +428,6 @@ function blockedPreview(input: {
     deadlineWarnings: [],
     progressSummary: input.progressSummary,
     generatedEvents: [],
-    routeAssumptions: input.rules.routeAssumptions,
     generatedAt: input.generatedAt,
   };
 }

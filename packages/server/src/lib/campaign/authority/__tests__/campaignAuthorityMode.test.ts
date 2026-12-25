@@ -16,10 +16,7 @@ import {
   createLegacyMarker,
 } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import { CAMPAIGN_AUTHORITY_BLOCKED_REASONS } from '@/lib/campaign/authority/campaignAuthorityMode';
-import {
-  campaignAcceptsCommands,
-  resolveCampaignAuthorityMode,
-} from '@/lib/campaign/authority/campaignAuthorityMode';
+import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 
 const CAMPAIGN_ID = 'campaign-cutover';
 
@@ -96,7 +93,7 @@ describe('per-campaign authority', () => {
     // already been superseded, so writes would land on a log the marker
     // no longer considers authoritative.
     expect(mode.kind).not.toBe('snapshot');
-    expect(campaignAcceptsCommands(mode)).toBe(false);
+    expect(mode.kind).toBe('blocked');
   });
 
   it('carries the marker its own recorded block reason', () => {
@@ -121,13 +118,5 @@ describe('per-campaign authority', () => {
       kind: 'blocked',
       reason: CAMPAIGN_AUTHORITY_BLOCKED_REASONS.markerUnreadable,
     });
-  });
-
-  it('accepts commands in every state that names an authority', () => {
-    expect(campaignAcceptsCommands({ kind: 'snapshot' })).toBe(true);
-    expect(campaignAcceptsCommands({ kind: 'journal' })).toBe(true);
-    expect(campaignAcceptsCommands({ kind: 'blocked', reason: 'x' })).toBe(
-      false,
-    );
   });
 });

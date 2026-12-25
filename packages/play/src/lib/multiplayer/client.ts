@@ -128,8 +128,6 @@ export interface IConnectOptions {
   reconnect?: boolean;
   /** Optional cap for consecutive reconnect attempts before terminal close. */
   maxReconnectAttempts?: number;
-  /** Legacy display seed; no longer sent as a SessionJoin resume hint. */
-  lastSeq?: number;
 }
 
 // =============================================================================
@@ -798,7 +796,7 @@ export function connect(
     appliedIdentityByDelivery: new Map(),
     appliedIdentities: new Map(),
     blockedBySequenceCollision: false,
-    lastSeq: options.lastSeq ?? -1,
+    lastSeq: -1,
     lastAppliedDelivery: -1,
     reconnectAttempt: 0,
     reconnectTimer: null,

@@ -54,7 +54,6 @@ import {
 import { ToastProvider } from '@/components/shared/Toast';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import * as auth from '@/lib/multiplayer/server/auth';
 import {
@@ -211,7 +210,6 @@ describe('CAMPAIGN-LIVE-WRITE-1 who may save or delete a campaign a live co-op h
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it("(LW01) the host's own window saves after a reload: the same stored bearer is taken twice and adopted", async () => {
@@ -871,7 +869,6 @@ describe('CAMPAIGN-LIVE-WRITE-1 F1 on the dashboard', () => {
     jest.restoreAllMocks();
     resetClient();
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   it.each(['missing', 'expired'] as const)(

@@ -11,8 +11,6 @@ export type ActionLedgerActorRole = 'player' | 'gm' | 'system';
 
 export type ActionLedgerRecordStatus = 'committed' | 'approved' | 'manual';
 
-export type ActionLedgerProjectionVisibility = 'public' | 'gm-private';
-
 export interface IActionLedgerAppendInput<
   TPublic = unknown,
   TPrivate = unknown,

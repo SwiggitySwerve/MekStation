@@ -119,12 +119,6 @@ export function createGmCampaignInterventionImplementer(
         projectCampaignEffectsForRecord(record as CampaignRecord),
       );
     },
-    projectPublic(record): IGmCampaignPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 }
 
@@ -144,9 +138,8 @@ export function registerGmCampaignInterventionImplementer(
 
 export function registerGmCampaignInterventionImplementers(
   ledger: InterventionLedger<IGmCampaignInterventionState>,
-  domains: readonly GmCampaignInterventionDomain[] = CAMPAIGN_INTERVENTION_DOMAINS,
 ): InterventionLedger<IGmCampaignInterventionState> {
-  domains.forEach((domain) =>
+  CAMPAIGN_INTERVENTION_DOMAINS.forEach((domain) =>
     registerGmCampaignInterventionImplementer(ledger, domain),
   );
   return ledger;

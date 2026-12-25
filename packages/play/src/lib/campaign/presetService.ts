@@ -9,7 +9,6 @@ import {
   PRESET_FULL,
   PRESET_CUSTOM,
   type IPresetDefinition,
-  ALL_PRESETS,
 } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
@@ -27,10 +26,6 @@ export function getPresetDefinition(preset: CampaignPreset): IPresetDefinition {
     default:
       return PRESET_CUSTOM;
   }
-}
-
-export function getAllPresets(): readonly IPresetDefinition[] {
-  return ALL_PRESETS;
 }
 
 export function getCampaignTypeDefaults(

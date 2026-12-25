@@ -141,13 +141,3 @@ export class ViewerProjectionError extends Error {
     return { name: this.name, code: this.code, message: this.message };
   }
 }
-
-/**
- * True only for ViewerProjectionError instances. Structural `{code}`
- * clones are not this error, matching the gate's typed-error law.
- */
-export function isViewerProjectionError(
-  candidate: unknown,
-): candidate is ViewerProjectionError {
-  return candidate instanceof ViewerProjectionError;
-}

@@ -30,7 +30,6 @@ import {
   type IDayProcessorResult,
   DayPhase,
   type IDayEvent,
-  getDayPipeline,
 } from '../dayPipeline';
 
 const processorId = 'acquisition';
@@ -143,7 +142,6 @@ export function createAcquisitionProcessor(
         date,
         campaign.partsInventory,
       );
-      // oxlint-disable-next-line @typescript-eslint/no-unsafe-member-access
       if (
         !shoppingList ||
         !shoppingList.items ||
@@ -153,7 +151,6 @@ export function createAcquisitionProcessor(
       }
 
       const allEvents: IDayEvent[] = [];
-      // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
       let updatedList = shoppingList;
 
       // The retry wait spaces out rolls, so it applies only when rolling.
@@ -209,7 +206,3 @@ export function createAcquisitionProcessor(
 }
 
 export const acquisitionProcessor = createAcquisitionProcessor();
-
-export function registerAcquisitionProcessor(): void {
-  getDayPipeline().register(acquisitionProcessor);
-}

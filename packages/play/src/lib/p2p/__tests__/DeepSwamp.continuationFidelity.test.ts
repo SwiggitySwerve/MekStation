@@ -456,7 +456,6 @@ it('preserves all four interactive swamp draws and replays every later turn', as
   const seeded = new SeededD6Roller(8);
   const dice: number[] = [];
   let command = -1;
-  let mutated = false;
   const draw = (): number => {
     const value = seeded.rollD6();
     dice.push(value);
@@ -471,19 +470,7 @@ it('preserves all four interactive swamp draws and replays every later turn', as
     [adapted[1]],
     units,
     {},
-    () => {
-      // Test-only falsifier: advance the REAL source once extra at the swamp
-      // End command. The ordinary fidelity assertions must fail, not adapt.
-      if (
-        process.env.D8_SWAMP_DRAW_MUTANT === 'duplicate' &&
-        command === oldRolls.swamp.command &&
-        !mutated
-      ) {
-        mutated = true;
-        draw();
-      }
-      return draw();
-    },
+    draw,
     [],
     ['elimination'],
     8,

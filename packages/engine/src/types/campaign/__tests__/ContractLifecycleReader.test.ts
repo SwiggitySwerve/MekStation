@@ -6,7 +6,6 @@ import {
   SHIPPED_LIFECYCLE_READER,
   contractInertReason,
   isContractInert,
-  parseLifecycleReaderHeader,
   readLifecycleReaderHeader,
   requiredLifecycleReaderVersion,
 } from '../ContractLifecycleRules';
@@ -42,7 +41,6 @@ describe('contract lifecycle reader floor (S1b)', () => {
     ['2, 2', 1, false],
     [['2', '2'], 1, false],
   ])('reads header %p as level %p (declared %p)', (raw, level, declared) => {
-    expect(parseLifecycleReaderHeader(raw)).toBe(level);
     expect(readLifecycleReaderHeader(raw)).toEqual({ level, declared });
   });
 
