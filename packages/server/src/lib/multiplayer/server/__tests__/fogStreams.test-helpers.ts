@@ -9,7 +9,6 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import { hostedFogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -24,13 +23,6 @@ export const RED = 'red-player';
 export const GREEN = 'green-player';
 export const EYES = 'watching-player';
 export const NOW = '2026-12-24T00:00:00.000Z';
-
-/** A recording as a match with hidden information would hold it. */
-export function hiddenRecord(
-  events: readonly IGameEvent[],
-): readonly IGameEvent[] {
-  return hostedFogBattle(MATCH, events);
-}
 
 export interface IRecordedSocket extends IMatchSocket {
   readonly sent: string[];

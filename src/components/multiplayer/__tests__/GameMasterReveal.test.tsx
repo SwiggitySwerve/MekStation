@@ -11,7 +11,7 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import {
   fogBattle,
-  threeSidedBattle,
+  severalSidedBattle,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { GameEventType } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -129,9 +129,12 @@ describe('the board of the game master', () => {
   });
 
   it('tells one side of three, each with a list of its own', () => {
-    const { element, onRevealUnit } = board(hiddenOpening(threeSidedBattle()), {
-      layout: 'ffa-3',
-    });
+    const { element, onRevealUnit } = board(
+      hiddenOpening(severalSidedBattle(3)),
+      {
+        layout: 'ffa-3',
+      },
+    );
     render(element);
     openPanel();
     for (const name of ['Alpha', 'Bravo', 'Charlie'])

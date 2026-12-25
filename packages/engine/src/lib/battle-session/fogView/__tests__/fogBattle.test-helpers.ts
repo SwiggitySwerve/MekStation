@@ -127,11 +127,34 @@ export function fogBattle(): readonly IGameEvent[] {
   return recorded;
 }
 
-let recordedOfThree: readonly IGameEvent[] | undefined;
+/** A recording as a match with hidden information would hold it. */
+export function hostedFogBattle(
+  gameId: string,
+  battle = fogBattle(),
+): readonly IGameEvent[] {
+  return battle.map((event) => {
+    const {
+      aiDraws: _ai,
+      diceDraws: _dice,
+      localBatchSize: _batch,
+      ...payload
+    } = event.payload as unknown as Record<string, unknown>;
+    if (event.type === GameEventType.GameCreated)
+      payload.config = { ...(payload.config as object), fogOfWar: true };
+    return {
+      ...event,
+      gameId,
+      payload: payload as unknown as IGameEvent['payload'],
+    };
+  });
+}
 
-/** Everyone against everyone, from three corners of an open map. */
-export function threeSidedBattle(): readonly IGameEvent[] {
-  if (recordedOfThree) return recordedOfThree;
+const recordedOf = new Map<number, readonly IGameEvent[]>();
+
+/** Everyone against everyone, from as many corners of an open map. */
+export function severalSidedBattle(sides: 3 | 4): readonly IGameEvent[] {
+  const held = recordedOf.get(sides);
+  if (held) return held;
   const at = { q: 0, r: 0 };
   const mine = ['blue-1', 'blue-2'].map((id) =>
     fighter(id, GameSide.Player, at),
@@ -139,10 +162,13 @@ export function threeSidedBattle(): readonly IGameEvent[] {
   const others = [
     ...['red-1', 'red-2'].map((id) => fighter(id, GameSide.Opponent, at)),
     ...['green-1', 'green-2'].map((id) => fighter(id, GameSide.Third, at)),
+    ...(sides === 4
+      ? ['gold-1', 'gold-2'].map((id) => fighter(id, GameSide.Fourth, at))
+      : []),
   ];
   const random = new SeededRandom(7);
   const recorder = new LocalRandomRecorder(random, new SeededRandom(7));
-  recordedOfThree = finishSpectatorBattle(
+  const { events } = finishSpectatorBattle(
     new InteractiveSession(
       12,
       16,
@@ -161,34 +187,13 @@ export function threeSidedBattle(): readonly IGameEvent[] {
       {
         sequencedTurns: true,
         suppressOutcomePublication: true,
-        hidden: { deployRow: hiddenDeployRow(12, 3) },
+        hidden: { deployRow: hiddenDeployRow(12, sides) },
       },
       recorder,
     ),
-  ).events;
-  return recordedOfThree;
-}
-
-/** A recording as a match with hidden information would hold it. */
-export function hostedFogBattle(
-  gameId: string,
-  recording = fogBattle(),
-): readonly IGameEvent[] {
-  return recording.map((event) => {
-    const {
-      aiDraws: _ai,
-      diceDraws: _dice,
-      localBatchSize: _batch,
-      ...payload
-    } = event.payload as unknown as Record<string, unknown>;
-    if (event.type === GameEventType.GameCreated)
-      payload.config = { ...(payload.config as object), fogOfWar: true };
-    return {
-      ...event,
-      gameId,
-      payload: payload as unknown as IGameEvent['payload'],
-    };
-  });
+  );
+  recordedOf.set(sides, events);
+  return events;
 }
 
 export const AUDIENCES: readonly FogAudience[] = [
