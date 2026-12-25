@@ -6,6 +6,7 @@ import { entryAt } from '@/utils/indexed';
 import type { IMineHost } from './mineEntry';
 
 import { isSmallUnit } from '../infantry/identity';
+import { squadAltitude } from '../movement/squadFlight';
 import { hasSPA } from '../spaModifiers/canonicalize';
 
 /** The motion a platoon or squad was built with, when it matters to a mine. */
@@ -17,12 +18,12 @@ function motionOf({ combatState }: IUnitGameState): string | undefined {
 
 /**
  * Whether infantry is in the air, where no mine reaches it
- * (TWGameManager.java:7961-7964). Flying infantry never lands here. A game
- * state does not know the air, so powered-flight wings count without any too.
+ * (TWGameManager.java:7961-7964). A game state does not know the air, so
+ * powered-flight wings count without any too.
  */
 export function infantryFlies(unit: IUnitGameState): boolean {
   return (
-    motionOf(unit) === 'vtol' ||
+    (motionOf(unit) === 'vtol' && squadAltitude(unit) !== 0) ||
     (unit.combatState?.kind === 'platoon' &&
       hasSPA(unit.abilities ?? [], 'pl_flight'))
   );

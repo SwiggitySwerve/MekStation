@@ -13,6 +13,7 @@ import { deriveState } from '@/utils/gameplay/gameState';
 const FOOT = 'infantry/foot-platoon-rifle';
 const HOVER = 'infantry/clan-mechanized-hover-point-er-laser-advanced';
 const SQUAD = 'battlearmor/Achileus Light Battle Armor [David](Sqd4)';
+const SYLPH = 'battlearmor/Sylph Battle Armor (Sqd4)';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
 
 const FIELD: IRepresentedMinefieldState = {
@@ -150,6 +151,21 @@ describe('infantry in a minefield', () => {
 
   it('flies over it', () => {
     expect(trips(FOOT, [6, 6], { abilities: ['pl_flight'] })).toBe(false);
+  });
+
+  // TWGameManager.java:7961-7964 asks for the elevation, not the motion.
+  it('sets it off once a flying squad has landed', () => {
+    expect(trips(SYLPH, [6, 6])).toBe(false);
+    const landed = minedBattle(SYLPH);
+    landed.battle.session.applyRuntimeMovementState('attacker', {
+      source: 'altitude_control_action',
+      vehicleAltitude: 0,
+      altitudeControlStepCount: 1,
+      altitudeControlMpCost: 1,
+    });
+    expect(damageTo(landed.walkIn([6, 6]), 'attacker').length).toBeGreaterThan(
+      0,
+    );
   });
 
   // TWDamageManager.java:2739-2825.
