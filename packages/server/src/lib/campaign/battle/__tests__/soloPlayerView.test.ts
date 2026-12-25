@@ -66,7 +66,9 @@ function finalized(declaration: IGameEvent, events: readonly IGameEvent[]) {
 }
 
 function withheld(battle: ICampaignBattle) {
-  const { events, units } = battle.session;
+  const { events, units, currentState } = battle.session;
+  // A finished battle keeps no order sealed.
+  if (currentState.status === GameStatus.Completed) return [];
   const opponent = new Set(
     units.filter((unit) => unit.side !== GameSide.Player).map((u) => u.id),
   );
@@ -371,7 +373,7 @@ describe('soloPlayerView', () => {
     expect(review(final, events)).toEqual(view.session.currentState);
   });
 
-  it('keeps a declaration sealed when the player concedes before its reveal', async () => {
+  it('opens a sealed declaration when the player concedes before its reveal', async () => {
     const { access, battle: opened } = await launch();
     let live = opened;
     while (!withheld(live).length) {
@@ -389,8 +391,9 @@ describe('soloPlayerView', () => {
     expect(ended.session.currentState.status).toBe(GameStatus.Completed);
     const { view, hidden } = checkView(ended, access.credential);
     expect(view.activeUnitId).toBeNull();
-    expect(hidden.map((event) => event.id)).toEqual(
-      pending.map((event) => event.id),
+    expect(hidden).toEqual([]);
+    expect(view.session.events.map((event) => event.id)).toEqual(
+      expect.arrayContaining(pending.map((event) => event.id)),
     );
     expect(view.session.currentState.status).toBe(GameStatus.Completed);
     expect(view.session.currentState.result).toEqual(
