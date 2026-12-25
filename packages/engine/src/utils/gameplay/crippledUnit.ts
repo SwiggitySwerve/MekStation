@@ -58,9 +58,17 @@ function hasInternalDamage(unit: IUnitGameState, location: string): boolean {
   );
 }
 
-/** A raised shield and a chain whip grip both end: the weapons are not lost. */
+/**
+ * A raised shield, a chain whip grip and a charging capacitor all end: the
+ * weapons are not lost.
+ */
 function withoutPassingBlocks(unit: IUnitGameState): IUnitGameState {
-  return { ...unit, shieldModes: undefined, isChainWhipGrappled: undefined };
+  return {
+    ...unit,
+    shieldModes: undefined,
+    isChainWhipGrappled: undefined,
+    ppcCapacitors: undefined,
+  };
 }
 
 const VIABLE_DAMAGE = 5;

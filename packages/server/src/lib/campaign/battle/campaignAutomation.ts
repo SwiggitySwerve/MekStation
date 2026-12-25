@@ -40,6 +40,7 @@ import {
   GamePhase,
   GameStatus,
   MovementType,
+  type IGameSession,
   type IRetreatTriggeredPayload,
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
@@ -49,6 +50,11 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+import {
+  clearableWeaponJams,
+  mayOrderWeaponJamCleared,
+} from '@/utils/gameplay/vehicleWeaponJam';
 import { entryAt } from '@/utils/indexed';
 
 import {
@@ -56,6 +62,19 @@ import {
   type ICampaignBattle,
   resolveCampaignAction,
 } from './campaignBattle';
+
+/** What a unit that does not fire does instead (`lockHeldFire`). */
+function clearedJam(
+  session: IGameSession,
+  unitId: string,
+): CampaignAction | undefined {
+  if (mayOrderTurretJamCleared(session, unitId))
+    return { kind: 'ClearTurretJam', unitId };
+  const weaponId = clearableWeaponJams(
+    entryAt(session.currentState.units, unitId),
+  ).find((id) => mayOrderWeaponJamCleared(session, unitId, id));
+  return weaponId ? { kind: 'ClearWeaponJam', unitId, weaponId } : undefined;
+}
 
 export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const { session, deployment } = battle;
@@ -153,7 +172,8 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(path ? { path: [...path] } : {}),
     };
   }
-  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId)) return pass;
+  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId))
+    return clearedJam(session, unitId) ?? pass;
   if (phase === GamePhase.WeaponAttack) {
     const bombing = chooseAIBombing(session, unitId, grid);
     if (bombing)
@@ -189,7 +209,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
         weaponIds: [...guns],
       };
     }
-    if (!proposal) return pass;
+    if (!proposal) return clearedJam(session, unitId) ?? pass;
     const {
       targetId,
       weapons: weaponIds,
