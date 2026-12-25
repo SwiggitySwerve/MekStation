@@ -286,6 +286,91 @@ describe('effects when a battle opens', () => {
     expect(playedSoon()).toEqual(VOLLEY_EFFECTS);
   });
 
+  describe('a log told again under other ids', () => {
+    /** As the record of a match with hidden information: more in it, too. */
+    const record = (events: readonly IGameEvent[]) =>
+      events.map((event) => ({
+        ...event,
+        id: `recorded-${event.id}`,
+        payload: Object.assign({ untold: true }, event.payload),
+      }));
+    const saved = [created, ...volley(1)];
+    const log = [...saved, ...volley(20)];
+    /** What the viewer was not told, before the last hit they saw. */
+    const hidden = volley(10);
+    const full = [...saved, ...hidden, ...volley(20)];
+
+    it('plays nothing of it, not even what had been hidden', () => {
+      const { rerender } = render(frame(saved));
+      rerender(frame(log));
+      advance(2000);
+      queued.length = 0;
+      rerender(frame(record(full)));
+      expect(playedSoon()).toEqual([]);
+      expect(queued).toEqual([]);
+    });
+
+    it('lets each effect in the air run on and end once', () => {
+      const { rerender } = render(frame(saved));
+      rerender(frame(log));
+      advance(60);
+      const before = playing();
+      expect(before).toEqual(expect.arrayContaining(['attack', 'pilot']));
+      rerender(frame(record(full)));
+      expect(playing()).toEqual(before);
+      expect(playedSoon()).toEqual(VOLLEY_EFFECTS);
+      expect(playing()).toEqual([]);
+      expect(queued).toEqual(['attack-effect:battle:attack_resolved-20']);
+    });
+
+    it('plays what comes after it, then and later, and once', () => {
+      const { rerender } = render(frame(saved));
+      rerender(frame(log));
+      advance(2000);
+      queued.length = 0;
+      rerender(frame(record([...full, ...volley(30)])));
+      expect(playedSoon()).toEqual(VOLLEY_EFFECTS);
+      rerender(frame(record([...full, ...volley(30), ...volley(40)])));
+      expect(playedSoon()).toEqual(VOLLEY_EFFECTS);
+      rerender(frame(record([...full, ...volley(30), ...volley(40)])));
+      expect(playedSoon()).toEqual([]);
+      expect(queued).toEqual([
+        'attack-effect:battle:recorded-attack_resolved-30',
+        'attack-effect:battle:recorded-attack_resolved-40',
+      ]);
+    });
+
+    it('tells events of the same moment apart by what they say', () => {
+      const at = (events: readonly IGameEvent[], who: string) =>
+        events.map((event) => ({
+          ...event,
+          id: `${who}-${event.id}`,
+          timestamp: '2026-04-29T00:00:09.000Z',
+          payload: {
+            ...event.payload,
+            ...('attackerId' in event.payload ? { attackerId: who } : {}),
+          } as IGameEvent['payload'],
+        }));
+      const one = at(volley(1).slice(0, 1), 'attacker');
+      const other = at(volley(1).slice(0, 1), 'target');
+      // The other shot fell in the same millisecond and was not told yet.
+      const playedOf = (full: readonly IGameEvent[]) => {
+        const { rerender, unmount } = render(frame([created]));
+        rerender(frame([created, ...one]));
+        advance(2000);
+        queued.length = 0;
+        rerender(frame(record(full)));
+        advance(2000);
+        unmount();
+        return [...queued];
+      };
+      expect(playedOf([created, ...one, ...other])).toEqual([
+        'attack-effect:battle:recorded-target-attack_resolved-1',
+      ]);
+      expect(playedOf([created, ...other, ...one])).toEqual([]);
+    });
+  });
+
   describe('replay', () => {
     const log = [created, ...volley(1), ...volley(11)];
     /** The replay screens pass the prefix up to and including the cursor. */

@@ -2,6 +2,8 @@
  * The layout of seed/star-map.json, written by scripts/star-map. A timeline
  * is a flat list of day (yyyymmdd, 0 for "when the map begins") and value.
  */
+import type { PlanetPressure, PlanetTaint } from '@/types/starmap/StarSystem';
+
 import { itemAt } from '@/utils/indexed';
 
 export type StarMapTimeline = readonly number[];
@@ -57,6 +59,8 @@ export type StarMapWorldRow = readonly [
   star: StarMapStar,
   /** 1 while a recharge station stands at either jump point, else 0. */
   stations: StarMapTimeline,
+  /** Left out where the main planet's air is standard and breathable. */
+  air?: readonly [pressure: PlanetPressure | 'standard', taint?: PlanetTaint],
 ];
 
 /** What the rules of who fights whom read of a faction (universe/factions). */

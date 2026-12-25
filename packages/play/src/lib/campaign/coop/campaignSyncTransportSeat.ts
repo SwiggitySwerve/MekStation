@@ -100,8 +100,15 @@ export function waitForSeatCampaignSnapshot(
       else reject(error ?? new Error('Campaign sync error'));
     };
     const cancel = (): void => settle(new Error('Campaign join cancelled'));
+    let gmAway = false;
     const timeout = setTimeout(() => {
-      settle(new Error('Timed out waiting for the host campaign snapshot'));
+      settle(
+        new Error(
+          gmAway
+            ? 'The game master is away. Join again when they are back.'
+            : 'Timed out waiting for the host campaign snapshot',
+        ),
+      );
     }, timeoutMs);
     const stopFollowing = followCampaignSyncSeat(seat, (transport) => {
       const offFrame = transport.onFrame((message) => {
@@ -113,6 +120,8 @@ export function waitForSeatCampaignSnapshot(
           );
           return;
         }
+        if (message.kind === 'MatchPaused') gmAway = true;
+        if (message.kind === 'MatchResumed') gmAway = false;
         const snapshot = campaignSnapshotFromMessage(message);
         if (!snapshot) return;
         const ours =

@@ -31,13 +31,38 @@ construction factor (CF) does any of this.
   up, and the infantry inside is harmed (`gameSessionBuildingEntry.ts`,
   `TWGameManager.java:28570-28700`). A ProtoMech does 1 point and rolls nothing.
   Infantry uses the door. A building left with nothing falls on the unit at once.
+- A unit shoved into a building breaks the wall the same way
+  (`breakWallsOfShoves`, `TWGameManager.java:9737-9771`), and still rolls for
+  the shove. If the roof is two or more levels below where it came from, it falls
+  onto the roof and breaks nothing. Shoved in melee, it brings the building down
+  only at the end of the phase.
+- A unit that skids into a building goes through the wall without a roll
+  (`gameSessionSlideWall.ts`, `TWGameManager.java:5253-5335`). The building
+  takes the damage of its charge, the unit a tenth of its own weight in one blow
+  on the side that hits, and the infantry inside its share of the charge. A
+  building still standing ends the skid inside; one left with nothing falls at
+  once and the skid goes on over the rubble. If the unit charges another in
+  there and hits, that unit is shielded as in any charge, and neither building
+  nor slider takes the wall's damage. A flyer that sideslips into a building
+  strikes it too, harms nobody inside and crashes in front of it
+  (`AirborneVehicleCrashHandler.java:192-243`).
+- Infantry in that building which has already moved also takes a fifth of the
+  skidding unit's weight in one blow, as MegaMek's code does
+  (`TWGameManager.java:5198-5222`). The comment there says the opposite: that
+  infantry inside gets no such hit, only its share through the building.
+- A roof that cannot carry the 'Mech that jumps onto it gives way without a
+  roll: the building falls on those inside, and the 'Mech falls through all its
+  floors (`gameSessionRoofLanding.ts`, `BuildingCollapseHandler.java:200-478`).
 
 Limits. The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 `TWGameManager.java:29040`). It records no basements,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
-or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes, and a weakened
-floor is not checked against the weight on it. Fuel tanks do none of this.
+or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes. A roof
+is checked only when a 'Mech jumps onto it, against that 'Mech's weight alone:
+others on the roof do not count, and a roof weakened later holds, as does one a
+unit skids over. Shoved
+infantry uses the door too. Fuel tanks do none of this.
 Inferno rounds do not reach infantry inside. The damage a forecast shows and the
 computer counts is what the building lets through (`shelterAbsorption`), with
 ATM salvos in groups of five; the computer does not weigh it when it moves, and
@@ -48,7 +73,6 @@ the infantry inside more than its best volley costs anyone
 arms and directional mounts for that shot as for any other
 (`FireControl.java:3085-3155`). It does not count a collapse; MegaMek's
 Princess does not either.
-A unit pushed into a building breaks no wall (`TWGameManager.java:9751-9771`).
 The computer weighs the walls on its way when it picks where to go
 (`simulation/ai/AIWalls.ts`): the chance to fail, the damage and a building it
 brings down on itself. Where its MP reach the same hex and facing round the

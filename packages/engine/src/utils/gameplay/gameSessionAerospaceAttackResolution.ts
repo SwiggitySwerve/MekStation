@@ -1,4 +1,8 @@
-import { GamePhase, type IUnitGameState } from '@/types/gameplay';
+import {
+  GamePhase,
+  type IHexGrid,
+  type IUnitGameState,
+} from '@/types/gameplay';
 import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -33,6 +37,13 @@ import { tracksHeat } from './damage/plasmaCannon';
 import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect, infernoTriples, isInfernoShot } from './damage/targetHeat';
 import {
+  hasAutomaticSeat,
+  recordedBattlefield,
+  recordedRules,
+  recordEjection,
+  resolveEjection,
+} from './ejection';
+import {
   createAttackResolvedEvent,
   createComponentDestroyedEvent,
   createCriticalHitResolvedEvent,
@@ -45,7 +56,8 @@ import { isDropShipUnit } from './unitFootprint';
  * Inferno missiles on a conventional fighter: every third one of the turn takes
  * a point of structure, past the armor and without a critical
  * (TWGameManager.java:7651-7689). No location is rolled there; the damage is
- * recorded on the nose, whose armor stays as it is.
+ * recorded on the nose, whose armor stays as it is. With the last point the
+ * pilot ejects, if the seat fires by itself.
  */
 function burnFighter(
   input: INativeAttackHit,
@@ -61,6 +73,15 @@ function burnFighter(
   const newSI = Math.max(0, state.currentSI - triples);
   const destroyed = newSI === 0;
   const unitId = input.targetId;
+  if (
+    destroyed &&
+    hasAutomaticSeat(input.targetState, recordedRules(output.history))
+  )
+    emitEjection(
+      input.targetState,
+      { diceRoller: input.d6Roller, grid: input.grid },
+      output,
+    );
   output.emit(
     createDamageAppliedEvent({
       gameId: output.gameId,
@@ -193,7 +214,9 @@ export function emitAerospaceAttackHit(
           ),
       luckyHit: input.attackRollTotal === 12 && !input.laterHit,
       location: { direction: hit.direction, total: hit.roll.total },
+      criticalModifier: input.glancingModifier,
       unit: input.targetState,
+      grid: input.grid,
       diceRoller,
     },
     output,
@@ -205,10 +228,31 @@ export function emitAerospaceDamage(
   params: IAerospaceResolveDamageParams & {
     readonly sourceUnitId: string;
     readonly unit?: IUnitGameState;
+    readonly grid?: IHexGrid;
   },
   output: INativeHitEventWriter,
 ): 'damage' | 'pilot_death' | undefined {
   const resolved = aerospaceResolveDamage(params);
+  let unit = params.unit && { ...params.unit, ...pointsLeft(resolved.edge) };
+  let killed = false;
+  const hurtPilot = () => {
+    for (const { pilotHit } of resolved.criticals) {
+      if (pilotHit === undefined || unit === undefined) continue;
+      const pilot = emitPilotHit(pilotHit, unit, output, params.diceRoller);
+      unit = pilot.unit;
+      killed ||= pilot.killed;
+    }
+  };
+  // The pilot is hit first and leaves before the wreck is one
+  // (TWGameManager.java:24690-24712, TWDamageManager.java:1371-1376).
+  const seatFires =
+    unit !== undefined &&
+    firesSeat(resolved) &&
+    hasAutomaticSeat(unit, recordedRules(output.history));
+  if (seatFires) {
+    hurtPilot();
+    if (unit && !killed) unit = emitEjection(unit, params, output);
+  }
   output.emit(
     createDamageAppliedEvent({
       gameId: output.gameId,
@@ -223,27 +267,72 @@ export function emitAerospaceDamage(
       locationDestroyed: resolved.destroyedThisHit,
       aerospaceState: resolved.state,
       aerospaceEvents: resolved.events,
-      edge: resolved.edge,
+      edge: resolved.edge && {
+        ...resolved.edge,
+        // The ejection may have cost a point too.
+        edgePointsRemaining:
+          unit?.edgePointsRemaining ?? resolved.edge.edgePointsRemaining,
+      },
     }),
   );
-  let unit = params.unit && { ...params.unit, ...pointsLeft(resolved.edge) };
-  let killed = false;
   let sinks = 0;
   for (const critical of resolved.criticals) {
     emitLostParts(critical, { ...params, unit }, output, sinks);
     if (critical.category === 'heatSink') sinks += 1;
-    if (critical.pilotHit === undefined || unit === undefined) continue;
-    const pilot = emitPilotHit(
-      critical.pilotHit,
-      unit,
-      output,
-      params.diceRoller,
-    );
-    unit = pilot.unit;
-    killed ||= pilot.killed;
   }
+  if (!seatFires) hurtPilot();
   if (resolved.destroyedThisHit) return 'damage';
   return killed ? 'pilot_death' : undefined;
+}
+
+/**
+ * What fires a fighter's seat: a gun or the fuel going off, or the end of the
+ * structure (TWDamageManager.java:1371-1376, :1477-1483,
+ * TWGameManager.java:21464-21472). A lost engine does not.
+ */
+function firesSeat({ criticals, events }: IAerospaceDamageResult): boolean {
+  return (
+    criticals.some(({ pilotHit }) => pilotHit === 'ammo_explosion') ||
+    events.some(
+      (event) =>
+        event.type === AerospaceEventType.UNIT_DESTROYED &&
+        event.cause !== 'engine_destroyed',
+    )
+  );
+}
+
+/** The pilot leaves; returns the unit with what the landing cost them. */
+function emitEjection(
+  unit: IUnitGameState,
+  {
+    diceRoller,
+    grid,
+  }: { readonly diceRoller?: D6Roller; readonly grid?: IHexGrid },
+  output: INativeHitEventWriter,
+): IUnitGameState {
+  const recorded = recordedBattlefield(output.history, {});
+  const ejection = resolveEjection(unit, {
+    ...recorded,
+    grid: grid ?? recorded.grid,
+    reason: 'automatic',
+    turn: output.turn,
+    d6Roller: diceRoller,
+  });
+  if (!ejection) return unit;
+  recordEjection(ejection, {
+    gameId: output.gameId,
+    sequence: output.nextSequence,
+    turn: output.turn,
+    phase: GamePhase.WeaponAttack,
+  }).forEach(output.emit);
+  return {
+    ...unit,
+    hasEjected: true,
+    edgePointsRemaining:
+      ejection.pilotHit?.edgePointsRemaining ??
+      ejection.ejected.edgePointsRemaining ??
+      unit.edgePointsRemaining,
+  };
 }
 
 /** The pilot's points after Edge was spent on the hit. */

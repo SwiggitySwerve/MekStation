@@ -10,6 +10,7 @@ export type {
   GmCombatInterventionCorrection,
   IGmCombatAttackResolutionCorrection,
   IGmCombatDamageCriticalCorrection,
+  IGmCombatEquipmentRestoreCorrection,
   IGmCombatHeatAmmoCorrection,
   IGmCombatInterventionCommandPayload,
   IGmCombatInterventionDomainPayload,

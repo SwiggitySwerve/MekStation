@@ -2,6 +2,7 @@ import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import { reconcileMissionCopy } from '@/lib/campaign/missionStatusMachine';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   ACTIVITY_LOG_MAX_ENTRIES,
   type IActivityLogEntry,
@@ -31,6 +32,7 @@ import {
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import {
+  CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
@@ -50,10 +52,20 @@ function commitResultFromPersistence(
     return {
       committed: false,
       reason: result.errorMessage,
-      ...(result.refusal ? { recoverable: true } : {}),
+      ...(result.refusal
+        ? {
+            // The player can do nothing that lets a blocked campaign save.
+            recoverable: result.refusal.code !== CAMPAIGN_BLOCKED,
+            refusalCode: result.refusal.code,
+          }
+        : {}),
     };
   }
-  return { committed: false, reason: 'campaign save conflict' };
+  return {
+    committed: false,
+    reason: 'campaign save conflict',
+    isConflict: true,
+  };
 }
 
 function createRootForce(rootForceId: string, name: string): IForce {
@@ -76,7 +88,8 @@ function initializeChildStores(campaignId: string, rootForce: IForce) {
 /**
  * The campaign's forces and missions as stores, added to what this browser
  * stored for it. A server install replaces that instead: the browser's copy can
- * hold a force or mission the server refused.
+ * hold a force or mission the server refused. A copy that does not fit in the
+ * browser storage is left out: the campaign holds them too.
  */
 function initializeChildStoresFromCampaign(
   campaign: ICampaign,
@@ -85,14 +98,14 @@ function initializeChildStoresFromCampaign(
   const forcesStore = createForcesStore(campaign.id);
   const missionsStore = createMissionsStore(campaign.id);
   if (pendingSource === 'server') {
-    forcesStore.getState().clear();
-    missionsStore.getState().clear();
+    writeIfRoom(() => forcesStore.getState().clear());
+    writeIfRoom(() => missionsStore.getState().clear());
   }
   campaign.forces.forEach((force) => {
-    forcesStore.getState().addForce(force);
+    writeIfRoom(() => forcesStore.getState().addForce(force));
   });
   campaign.missions.forEach((mission) => {
-    missionsStore.getState().addMission(mission);
+    writeIfRoom(() => missionsStore.getState().addMission(mission));
   });
   return { forcesStore, missionsStore };
 }
@@ -195,6 +208,11 @@ function createGuestMirrorCampaignAction(
   };
 }
 
+/**
+ * Installs a campaign that something else already keeps: the server's record,
+ * or the one a refused change started from. So it is opened although its copy
+ * does not fit in the browser storage.
+ */
 function switchCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
@@ -204,11 +222,13 @@ function switchCampaignAction(
       campaign,
       pendingSource,
     );
-    set({
-      ...hydrateCampaignBattleState(campaign, get(), pendingSource),
-      forcesStore,
-      missionsStore,
-    });
+    writeIfRoom(() =>
+      set({
+        ...hydrateCampaignBattleState(campaign, get(), pendingSource),
+        forcesStore,
+        missionsStore,
+      }),
+    );
   };
 }
 
@@ -252,7 +272,7 @@ function saveCampaignAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['saveCampaign'] {
-  return () => {
+  return (options) => {
     const { campaign } = get();
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
@@ -273,7 +293,7 @@ function saveCampaignAction(
     if (updatedCampaign.coopSession) {
       return useCampaignPersistenceStore
         .getState()
-        .saveCampaign()
+        .saveCampaign(options)
         .then(commitResultFromPersistence);
     }
     return { committed: true };

@@ -23,6 +23,7 @@ import { isSupportShot } from './artillery/artillerySupport';
 import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
+import { flakAt } from './artillery/flak';
 import { HOMING_SPLASH } from './artillery/homing';
 import {
   landArtillery,
@@ -40,12 +41,14 @@ import {
   missSpendsAmmoAndHeat,
   weaponClusterModifier,
 } from './clusterWeapons';
+import { plasmaTerrainDamage } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { struckInGroupsEvents } from './fallOnUnit';
 import { calculateFiringArc } from './firingArc';
+import { isFoliage } from './foliage';
 import {
   createAmmoConsumedEvent,
   createTerrainChangedEvent,
@@ -56,12 +59,20 @@ import { appendEvent } from './gameSessionEvents';
 import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
 import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
 import { drawHexShotAmmo, drawsInfernos } from './hexAttack';
-import { ignitionNumber, lightHex, rollIgnition } from './hexFire';
+import {
+  ignitionNumber,
+  lightHex,
+  rollAccidentalIgnition,
+  rollIgnition,
+} from './hexFire';
 import { coordToKey } from './hexMath';
+import { isHotGun, meltHex, rollMelting } from './hexMelting';
 import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
+  isTargetableBuilding,
 } from './hexTarget';
+import { dropThroughIce } from './iceBreak';
 import { clearMinesByBlast } from './minefields/blastClearing';
 import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
@@ -69,6 +80,7 @@ import { effectiveSessionGrid } from './sessionTerrain';
 import { smallUnitDamageGroups } from './smallUnitFire';
 import { hasSPA } from './spaModifiers';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
+import { terrainFeaturesFromString } from './terrainEncoding';
 import { weaponTypeText } from './weaponTypeText';
 
 /**
@@ -93,11 +105,20 @@ function hexShotDamage(input: {
       holdsCharge(attacker.ppcCapacitors?.[weaponId]),
     ),
   );
+  const facts = attacker.smallUnitWeaponsById?.[weaponId];
+  const plasma =
+    facts === undefined
+      ? plasmaTerrainDamage(
+          { id: weaponId, name: weaponName, damage },
+          d6RollerFromDice(input.diceRoller),
+        )
+      : undefined;
+  if (plasma !== undefined) return plasma;
   const small = smallUnitDamageGroups({
     attacker,
     // A hex is no unit: neither a platoon's nor a squad's rules apply to it.
     target: {},
-    facts: attacker.smallUnitWeaponsById?.[weaponId],
+    facts,
     weapon: { id: weaponId, name: weaponName, damage },
     shotsFired: 1,
     clusterRound: false,
@@ -155,7 +176,7 @@ function resolveHexShot<Log extends ICombatLog>(
   const attacker = entryAt(start.currentState.units, attackerId);
   const drawn = isSupportShot(shot)
     ? undefined
-    : drawHexShotAmmo(attackerId, attacker, weaponId, weaponName, shot.homing);
+    : drawHexShotAmmo(attackerId, attacker, weaponId, weaponName, shot);
   // The bin was emptied or destroyed after the declaration: nothing fires.
   if (drawn && !drawn.length) return start;
   const spendAmmo = (log: Log): Log =>
@@ -229,6 +250,9 @@ function resolveHexShot<Log extends ICombatLog>(
     );
   }
   if (session !== intact) hit = false;
+  const flyer = shot.flakTargetId
+    ? start.currentState.units[shot.flakTargetId]
+    : undefined;
 
   const spends = hit || missSpendsAmmoAndHeat(weaponId, weaponName);
   const shell =
@@ -270,10 +294,24 @@ function resolveHexShot<Log extends ICombatLog>(
         ),
         diceRoller,
       }) * (inferno && targetKind !== 'building' ? 2 : 1);
-  // Only a shot at the hex to light it, or an inferno, starts a fire
-  // (WeaponHandler.java:1887-1891, TWGameManager.java:7458-7490).
+  // A hit meant to light the hex and an inferno start a fire
+  // (TWGameManager.java:7458-7490). So may, by accident, a shot to clear a hex
+  // with a building in it (WeaponHandler.java:1887-1894); a strafing run clears
+  // each of its hexes, wooded or not (FiringDisplay.java:1488-1492). Without
+  // woods to clear, that shot rides on the one at the building: both have the
+  // same target number.
+  const features = terrainFeaturesFromString(
+    board?.hexes.get(coordToKey(hex))?.terrain ?? '',
+  );
+  const clears =
+    targetKind === 'woods' ||
+    targetKind === 'ice' ||
+    (targetKind === 'building' &&
+      attacker.combatState?.kind === 'aero' &&
+      !features.some(isFoliage));
+  const accident = clears && !inferno && features.some(isTargetableBuilding);
   const number =
-    hit && (lights || inferno)
+    hit && (lights || inferno || accident)
       ? ignitionNumber(
           weaponId,
           weaponName,
@@ -281,10 +319,18 @@ function resolveHexShot<Log extends ICombatLog>(
           attacker.smallUnitWeaponsById?.[weaponId],
         )
       : undefined;
+  const melts =
+    hit &&
+    (inferno || (lights && isHotGun(weaponId, weaponName))) &&
+    rollMelting(session, hex, inferno, d6, grid);
   const ignition =
-    number === undefined
+    number === undefined || melts
       ? undefined
-      : rollIgnition(session, hex, number, d6, grid);
+      : accident
+        ? rollAccidentalIgnition(session, hex, number, 5, d6, grid)
+        : rollIgnition(session, hex, number, d6, grid);
+  // The shot that lights the hex by accident clears none of it.
+  if (accident && ignition?.lit && targetKind !== 'building') damage = 0;
   session = appendEvent(session, {
     ...createEventBase(
       session.id,
@@ -307,6 +353,7 @@ function resolveHexShot<Log extends ICombatLog>(
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
       ...(landed && { landed }),
+      ...(flyer && { flak: flakAt(flyer) }),
       ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
       ...(ignition ? { ignitionNumber: ignition.needed } : {}),
     },
@@ -333,6 +380,8 @@ function resolveHexShot<Log extends ICombatLog>(
         ),
       )
     : session;
+  if (targetKind === 'ice' && change)
+    session = dropThroughIce(session, hex, { d6Roller: d6, grid });
   // An attack on the building, not one to light it, reaches the infantry inside
   // (WeaponHandler.java:1897-1922). Infernos burn them by their own rules,
   // which do not exist here.
@@ -342,6 +391,7 @@ function resolveHexShot<Log extends ICombatLog>(
       { hex, attackerId, damage, weaponId, weaponName, board },
       d6,
     );
+  if (melts) return meltHex(session, hex, attackerId, { d6Roller: d6, grid });
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 
@@ -379,6 +429,7 @@ export function resolveLandedShells<Log extends ICombatLog>(
         center: landed,
         sourceId: attackerId,
         ...(struck && { spares: struck }),
+        ...(payload.flak && { flak: payload.flak }),
       },
       { d6Roller, grid },
     ).reduce(appendEvent, direct);

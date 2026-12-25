@@ -853,6 +853,42 @@ describe('AI movement hull-down exit and prone stand-up', () => {
   );
 
   it.each([
+    ['GameEngine.phases', runComplete, MovementType.Walk],
+    ['InteractiveSession.ai', runInteractive, MovementType.Walk],
+    ['GameEngine.phases', runComplete, MovementType.Jump],
+    ['InteractiveSession.ai', runInteractive, MovementType.Jump],
+  ])(
+    '%s stands a prone unit up in place when the move it chose is refused (%#)',
+    (_label, runRoute, movementType) => {
+      const session = createMovementSession({ prone: true });
+      const from = session.currentState.units['unit-player'].position;
+      const south1 = hexNeighbor(from, Facing.South);
+      const south2 = hexNeighbor(south1, Facing.South);
+      const { turn } = session.currentState;
+      // 2 MP to stand and 2 hexes cost more than the 3 MP it has, and no unit
+      // jumps while prone.
+      const next = runRoute(
+        session,
+        openOnlyGrid(session, [south1, south2]),
+        { walkMP: 3, runMP: 3, jumpMP: 3 },
+        new ScriptedMoveBot('unit-player', {
+          to: south2,
+          facing: Facing.South,
+          movementType,
+        }),
+        countingD6Roller(6).roller,
+      );
+      expect(movementPayloadsForTurn(next, turn)).toMatchObject([
+        { to: from, mpUsed: 2, standUpSucceeded: true, hexesMoved: 0 },
+      ]);
+      expect(next.currentState.units['unit-player']).toMatchObject({
+        position: from,
+        prone: false,
+      });
+    },
+  );
+
+  it.each([
     ['GameEngine.phases', runComplete],
     ['InteractiveSession.ai', runInteractive],
   ])(
@@ -1083,7 +1119,7 @@ describe('AI movement hull-down exit and prone stand-up', () => {
     ['GameEngine.phases', runComplete],
     ['InteractiveSession.ai', runInteractive],
   ])(
-    '%s blocks impossible stand-up (stuck, destroyed gyro, leg+both arms, 0 walk MP, non-Mek, prone Jump, over-budget) with 0 dice draws',
+    '%s blocks impossible stand-up (stuck, destroyed gyro, leg+both arms, 0 walk MP, non-Mek) with 0 dice draws',
     (_label, runRoute) => {
       const walk4: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
@@ -1160,48 +1196,6 @@ describe('AI movement hull-down exit and prone stand-up', () => {
         expect(next.currentState.units['unit-player'].prone).toBe(true);
         expect(next.currentState.units['unit-player'].position).toEqual(from);
       }
-
-      // Scripted prone Jump and scripted over-budget move rejected with 0 dice draws.
-      const proneSession = createMovementSession({ prone: true });
-      const from = proneSession.currentState.units['unit-player'].position;
-      const north1 = hexNeighbor(from, Facing.North);
-      const north2 = hexNeighbor(north1, Facing.North);
-      const grid = openOnlyGrid(proneSession, [north1, north2]);
-      const turn = proneSession.currentState.turn;
-
-      const jumpDice = countingD6Roller(6);
-      const proneJump = runRoute(
-        proneSession,
-        grid,
-        { walkMP: 4, runMP: 6, jumpMP: 4 },
-        new ScriptedMoveBot('unit-player', {
-          to: north1,
-          facing: Facing.North,
-          movementType: MovementType.Jump,
-        }),
-        jumpDice.roller,
-      );
-      expect(jumpDice.calls()).toBe(0);
-      expect(movementPayloadsForTurn(proneJump, turn)).toEqual([]);
-      expect(proneJump.currentState.units['unit-player'].prone).toBe(true);
-
-      const overBudgetDice = countingD6Roller(6);
-      const proneOverBudget = runRoute(
-        proneSession,
-        grid,
-        { walkMP: 3, runMP: 3, jumpMP: 0 },
-        new ScriptedMoveBot('unit-player', {
-          to: north2,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-        }),
-        overBudgetDice.roller,
-      );
-      expect(overBudgetDice.calls()).toBe(0);
-      expect(movementPayloadsForTurn(proneOverBudget, turn)).toEqual([]);
-      expect(proneOverBudget.currentState.units['unit-player'].prone).toBe(
-        true,
-      );
     },
   );
 

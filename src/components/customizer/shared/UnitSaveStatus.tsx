@@ -3,6 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 import type { SaveState } from '@/unit-editor/unitSaveState';
 
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getUnitSaveState } from '@/unit-editor/unitSaveState';
 import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 
@@ -89,6 +90,44 @@ export function libraryNeedsSave(state: LibraryState): boolean {
 
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 
+type LibrarySaveStoreState = ReturnType<
+  NonNullable<ReturnType<typeof getLibrarySaveStore>>['getState']
+>;
+
+/** The store's save state as one string: "none" or "changed:3". */
+function readLibrarySnapshot(state: LibrarySaveStoreState): string {
+  if (!state.librarySave) return 'none';
+  let library: SaveState['library'];
+  try {
+    library = getEditorSaveState(getLibrarySaveEditor(state)).library;
+  } catch {
+    // Invalid intermediate native drafts cannot match a confirmed design.
+    // Keep classification in the owner without asking a serializer to accept
+    // incomplete editor input. Valid canonical fingerprints are JSON objects.
+    library = getUnitSaveState(state, '', undefined).library;
+  }
+  return library.state === 'none'
+    ? 'none'
+    : `${library.state}:${library.receipt.version}`;
+}
+
+const keptSnapshots = new WeakMap<LibrarySaveStoreState, string>();
+
+/**
+ * React asks for the snapshot many times per edit, and each reading writes out
+ * the whole design, so it is kept with its state object: the unit stores make a
+ * new one for every change. The design is written with names from the equipment
+ * catalog, so nothing is kept before that has loaded.
+ */
+function getLibrarySnapshot(state: LibrarySaveStoreState | undefined): string {
+  if (!state) return 'none';
+  const kept = keptSnapshots.get(state);
+  if (kept !== undefined) return kept;
+  const snapshot = readLibrarySnapshot(state);
+  if (getEquipmentRegistry().isReady()) keptSnapshots.set(state, snapshot);
+  return snapshot;
+}
+
 /**
  * The draft's last known library save and whether the draft still matches
  * it. Snapshots are strings so unrelated store changes do not re-render.
@@ -107,23 +146,7 @@ export function useLibrarySaveState(
   );
   const snapshot = useSyncExternalStore(
     store ? subscribe : NO_SUBSCRIPTION,
-    () => {
-      const state = store?.getState();
-      const save = state?.librarySave;
-      if (!state || !save) return 'none';
-      let library: SaveState['library'];
-      try {
-        library = getEditorSaveState(getLibrarySaveEditor(state)).library;
-      } catch {
-        // Invalid intermediate native drafts cannot match a confirmed design.
-        // Keep classification in the owner without asking a serializer to accept
-        // incomplete editor input. Valid canonical fingerprints are JSON objects.
-        library = getUnitSaveState(state, '', undefined).library;
-      }
-      return library.state === 'none'
-        ? 'none'
-        : `${library.state}:${library.receipt.version}`;
-    },
+    () => getLibrarySnapshot(store?.getState()),
     () => 'none',
   );
   return useMemo(() => {

@@ -36,6 +36,7 @@ export {
   createRubblePSR,
   createBackwardLevelPSR,
   createRunningRoughTerrainPSR,
+  createIceLandingPSR,
   createIcePSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
@@ -43,7 +44,6 @@ export {
   createSwampBogDownPSR,
   createSwampUnstuckPSR,
   createAirMekLandingPSR,
-  createBuildingCollapsePSR,
   createEnteringBuildingPSR,
 } from './environmentFactories';
 

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
 import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
@@ -344,6 +345,11 @@ const NO_SEAT_REASONS: readonly string[] = [
   REPLACED_REASON,
 ];
 
+/** True from the launch on. A finished battle stays: its result is read here. */
+function hasLaunched(lobby: ILobbyUpdated | null): boolean {
+  return lobby !== null && lobby.status !== 'lobby';
+}
+
 /**
  * True when the server refused a player without a seat: a newcomer, or one the
  * host replaced. While the match is a lobby it does so only when no seat is open.
@@ -354,7 +360,7 @@ function isLobbyFull(
 ): boolean {
   return (
     resolution?.status === 'lobby' &&
-    session.lobbyState?.status !== 'active' &&
+    !hasLaunched(session.lobbyState) &&
     session.closedInfo?.code === 'AUTH_REJECTED' &&
     NO_SEAT_REASONS.includes(session.closedInfo.reason ?? '')
   );
@@ -491,7 +497,7 @@ export default function LobbyPage(): React.ReactElement {
   const endedByHost = session.closedInfo?.reason === 'Match closed';
   if (
     session.status === 'closed' &&
-    session.lobbyState?.status !== 'active' &&
+    !hasLaunched(session.lobbyState) &&
     (endedByHost || session.closedInfo?.code === 'UNKNOWN_MATCH')
   )
     return <LobbyClosedState byHost={endedByHost} />;
@@ -515,7 +521,7 @@ export default function LobbyPage(): React.ReactElement {
 
   // Room navigation lives in the menu while the map fills the viewport. Pregame
   // keeps the narrow lobby column and the application navigation.
-  if (session.lobbyState.status === 'active') {
+  if (hasLaunched(session.lobbyState)) {
     return (
       <LobbyMatchFrame notice={sessionNotice}>
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />

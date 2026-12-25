@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, Notice } from '@/components/ui';
 import { exportPreset } from '@/lib/campaign/presetService';
 import { loadCampaignPresetFile } from '@/stores/campaign/campaignPresetFile';
@@ -56,13 +57,15 @@ export function CampaignPresetFileControls(): React.ReactElement {
         <Button type="button" variant="secondary" onClick={save}>
           Save Preset To File
         </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => input.current?.click()}
-        >
-          Load Preset From File
-        </Button>
+        <HostOnly to="load a preset">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => input.current?.click()}
+          >
+            Load Preset From File
+          </Button>
+        </HostOnly>
         <input
           ref={input}
           type="file"

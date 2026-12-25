@@ -11,7 +11,7 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import {
   fogBattle,
-  threeSidedBattle,
+  severalSidedBattle,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { GameEventType } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -116,9 +116,9 @@ describe('the board of the game master', () => {
     expect(told.type).toBe(GameEventType.UnitRevealed);
     render(board([...OPENING, told]).element);
     openPanel();
-    expect(
-      row('red-1').getByText(`Seen on Turn ${turn}: Rough Condition`),
-    ).toBeInTheDocument();
+    const known = row('red-1').getByText('Seen on Turn').closest('summary');
+    expect(known).toHaveTextContent(`Seen on Turn ${turn}: Rough Condition`);
+    expect(known!.querySelector('[data-icon-name="clock"]')).not.toBeNull();
     expect(
       row('red-1')
         .getAllByRole('button')
@@ -129,9 +129,12 @@ describe('the board of the game master', () => {
   });
 
   it('tells one side of three, each with a list of its own', () => {
-    const { element, onRevealUnit } = board(hiddenOpening(threeSidedBattle()), {
-      layout: 'ffa-3',
-    });
+    const { element, onRevealUnit } = board(
+      hiddenOpening(severalSidedBattle(3)),
+      {
+        layout: 'ffa-3',
+      },
+    );
     render(element);
     openPanel();
     for (const name of ['Alpha', 'Bravo', 'Charlie'])

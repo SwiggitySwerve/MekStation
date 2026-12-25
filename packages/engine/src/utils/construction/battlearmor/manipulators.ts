@@ -6,6 +6,7 @@
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import {
+  BattleArmorChassisType,
   type IBattleArmor,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
@@ -295,4 +296,37 @@ export function battleArmorManipulatorSheetNames(
       ? 'None'
       : (BA_MANIPULATOR_SHORT_NAMES.get(internal) ?? internal);
   return { left: shortName(leftArm), right: shortName(rightArm) };
+}
+
+/**
+ * The manipulators a biped has only as settings, as the lines a file mounts
+ * them with. A loaded suit has them among its mounts, a new one does not. The
+ * weight, the export and the check of a download all add these.
+ */
+export function unmountedManipulators(
+  unit: Pick<
+    IBattleArmor,
+    'chassisType' | 'leftManipulator' | 'rightManipulator'
+  >,
+  mounts: Parameters<typeof battleArmorArmManipulators>[0],
+): { arm: string; type: ManipulatorType; line: string }[] {
+  if (unit.chassisType !== BattleArmorChassisType.BIPED) return [];
+  const mounted = battleArmorArmManipulators(mounts);
+  return [
+    {
+      arm: 'Left arm',
+      type: unit.leftManipulator,
+      inArm: mounted.leftArm,
+      tag: ':LA',
+    },
+    {
+      arm: 'Right arm',
+      type: unit.rightManipulator,
+      inArm: mounted.rightArm,
+      tag: ':RA',
+    },
+  ].flatMap(({ arm, type, inArm, tag }) => {
+    const name = inArm === null ? manipulatorTypeToContractName(type) : null;
+    return name === null ? [] : [{ arm, type, line: name + tag }];
+  });
 }

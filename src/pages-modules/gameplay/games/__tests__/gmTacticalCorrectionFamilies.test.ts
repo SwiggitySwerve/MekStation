@@ -15,7 +15,10 @@ import type {
 } from '@/types/interventions';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
+import { takenBack } from '@/components/gameplay/TacticalActionDock/gmEquipmentChoices';
+import { currentValueCorrection } from '@/components/gameplay/TacticalActionDock/gmPlannedCorrection';
 import { recordEvent } from '@/engine/__tests__/recordEvent';
+import { recordPayload } from '@/engine/__tests__/recordHit';
 import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyGmCombatProjectedEffects } from '@/lib/interventions/GmCombatInterventionProjection';
@@ -29,7 +32,6 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { useGmTacticalInterventionSurface } from '../gmTacticalInterventionSurface';
-import { currentValueCorrection } from '../gmTacticalValueCorrections';
 
 const ARMOR = { head: 9, center_torso: 20, center_torso_rear: 6, left_arm: 10 };
 const STRUCTURE = { head: 3, center_torso: 16, left_arm: 8 };
@@ -477,6 +479,46 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     expect(approve(value)).toMatchObject({ family: 'attack', hit: false });
     engine.advancePhase();
     expect(engine.getState().units.a.armor).toEqual(ARMOR);
+  });
+
+  it('restores what a critical hit destroyed', () => {
+    expect(mount().preview('gm.restore-equipment')).toMatchObject({
+      status: 'blocked',
+      reason: expect.stringMatching(/^No equipment of this battle/),
+    });
+    const battle = liveBattle();
+    const hitSequence = recordPayload(
+      battle,
+      GameEventType.CriticalHitResolved,
+      {
+        unitId: 'a',
+        location: 'left_arm',
+        slotIndex: 5,
+        componentType: 'jump_jet',
+        componentName: 'Jump Jet',
+        effect: 'Jump jet destroyed',
+        destroyed: true,
+      },
+    );
+    const { engine, preview, approve } = mount(battle);
+    // Nothing is chosen for the game master.
+    expect(preview('gm.restore-equipment')).toMatchObject({
+      status: 'blocked',
+      reason: 'Choose equipment that a critical hit destroyed.',
+    });
+    const value = preview(
+      'gm.restore-equipment',
+      takenBack(battle.getSession(), 'a', hitSequence),
+    );
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Jump Jet, Left Arm: hit taken back',
+    );
+    expect(approve(value)).toMatchObject({ family: 'equipment', hitSequence });
+    engine.advancePhase();
+    expect(engine.getState().units.a.componentDamage?.jumpJetsDestroyed).toBe(
+      0,
+    );
   });
 
   it('says when no attack of this turn can be corrected', () => {

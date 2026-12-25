@@ -1,6 +1,9 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
+import {
+  clearedInTheOpen,
+  isMinefieldFound,
+} from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -119,8 +122,10 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   battlefield_wreckage: 'Wreckage left',
   damageable_cover_hit: 'Cover damaged',
   weapons_fire: 'Terrain damaged',
+  ice_broken: 'Ice broke',
   fire: 'Fire',
   smoke: 'Smoke changed',
+  melted: 'Snow or ice melted',
 };
 
 /** Whether a hit meant to light the hex did, with its roll. */
@@ -178,6 +183,7 @@ function condition<TPayload>(
 
 const HEX_TARGET: Record<HexTargetKind, string> = {
   woods: 'woods at',
+  ice: 'ice at',
   building: 'building at',
   ignite: 'hex',
   artillery: 'hex',
@@ -188,6 +194,7 @@ function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
   if (p.homing && !p.hit) return '';
   if (p.hit) return ` for ${p.damage}`;
+  if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
   return p.targetKind === 'artillery' ? ' and landed off the map' : '';
 }
@@ -287,6 +294,11 @@ export function gmCorrectionText(
         ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
         : `Attack${by} corrected`;
     }
+    case 'equipment':
+      // Hidden information can cut which piece it was.
+      return p.componentName && p.location
+        ? `${p.componentName}, ${humanLocation(p.location)}: hit taken back`
+        : 'Critical hit taken back';
   }
 }
 
@@ -495,7 +507,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
-          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.flak ? `${name(p.flak.targetId)} over` : `the ${HEX_TARGET[p.targetKind]}`} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
@@ -580,8 +592,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation, a field a probe revealed and one a shell cleared in the
-  // open are public. Anything else stays unspecific so the row cannot give a
+  // Only a detonation, a field the viewer's side found and a known one that a
+  // shell cleared are told. Anything else stays unspecific so the row cannot give a
   // hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
@@ -589,12 +601,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
       p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
-        : p.reason === 'detection' && p.minefield?.revealed && p.hex
+        : isMinefieldFound(p) && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
-          : p.reason === 'clearing' &&
-              p.minefield &&
-              !isUnknownMinefield(p.minefield) &&
-              p.hex
+          : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
             : 'Minefield changed',
   ),

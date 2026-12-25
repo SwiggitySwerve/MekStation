@@ -178,6 +178,11 @@ it('shows every player what replaced what', () => {
   );
   const row = screen.getByTestId('battle-correction-row');
   expect(row).toHaveTextContent('The Enemy Won → Draw pilots killed 1 → 0');
+  expect(
+    Array.from(row.querySelectorAll('[data-icon-name]'), (icon) =>
+      icon.getAttribute('data-icon-name'),
+    ),
+  ).toEqual(['edit', 'defeat', 'draw', 'pilot', 'destroyed']);
   expect(row).toHaveTextContent('Wrong table state.');
   expect(row).toHaveTextContent('1 later battle no longer counts');
 });

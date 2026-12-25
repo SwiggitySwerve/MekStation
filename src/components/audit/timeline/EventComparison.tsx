@@ -4,8 +4,10 @@ import { useEffect, useRef } from 'react';
 import type { IFinances } from '@/types/campaign/IFinances';
 
 import { formatAuditDay } from '@/components/audit/auditEventFormatters';
-import { eventTypeLabel } from '@/components/audit/timeline/EventTimelineItem';
-import { Button, Card, StatList, StatRow } from '@/components/ui';
+import { EventCountRow } from '@/components/audit/timeline/EventTimelineItem';
+import { Button, Card } from '@/components/ui';
+import { LogRow } from '@/components/ui/Log';
+import { KindLogRow } from '@/components/ui/LogKind';
 import { campaignDateOf } from '@/hooks/audit/useEventTimeline';
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { summarizeFinancePeriod } from '@/lib/campaign/finances/financePeriodSummary';
@@ -82,38 +84,52 @@ export function EventComparison({
       </div>
       <div className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
         {money && (
-          <StatList>
-            <StatRow
-              label="Days Between"
-              value={campaignDaysBetween(new Date(from!), new Date(to!))}
+          <div>
+            <LogRow
+              text="Days Between"
+              title="Days Between"
+              result={String(
+                campaignDaysBetween(new Date(from!), new Date(to!)),
+              )}
             />
-            <StatRow
-              label="Balance Then"
-              value={formatCBills(money.openingBalance.amount)}
+            <KindLogRow
+              kind="balance"
+              text="Then"
+              title="Balance Then"
+              result={formatCBills(money.openingBalance.amount)}
             />
-            <StatRow
-              label="Balance Later"
-              value={formatCBills(money.closingBalance.amount)}
+            <KindLogRow
+              kind="balance"
+              text="Later"
+              title="Balance Later"
+              result={formatCBills(money.closingBalance.amount)}
             />
-            <StatRow
-              label="Money In"
-              value={formatCBills(money.income.add(money.loansReceived).amount)}
+            <KindLogRow
+              kind="moneyIn"
+              word="Money In"
+              result={formatCBills(
+                money.income.add(money.loansReceived).amount,
+              )}
             />
-            <StatRow
-              label="Money Out"
-              value={formatCBills(money.costs.add(money.loanPayments).amount)}
+            <KindLogRow
+              kind="moneyOut"
+              word="Money Out"
+              result={formatCBills(money.costs.add(money.loanPayments).amount)}
             />
-          </StatList>
+          </div>
         )}
-        <StatList>
-          <StatRow
-            label="Events Between"
-            value={[...between.values()].reduce((sum, one) => sum + one, 0)}
+        <div>
+          <LogRow
+            text="Events Between"
+            title="Events Between"
+            result={String(
+              [...between.values()].reduce((sum, one) => sum + one, 0),
+            )}
           />
           {[...between].map(([type, count]) => (
-            <StatRow key={type} label={eventTypeLabel(type)} value={count} />
+            <EventCountRow key={type} type={type} count={count} />
           ))}
-        </StatList>
+        </div>
       </div>
     </Card>
   );

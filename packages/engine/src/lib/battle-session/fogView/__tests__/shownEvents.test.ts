@@ -25,6 +25,7 @@ function audience({
   const owns = (id: string): boolean => id.startsWith('own-');
   return {
     audience: GameSide.Player,
+    sides: [GameSide.Player, GameSide.Opponent],
     owns,
     sees: (id) => owns(id) || id in seen,
     saw: (id) => owns(id) || before.includes(id),
@@ -518,11 +519,12 @@ describe('a unit and its moves', () => {
     });
   });
 
-  it('tells nothing of an unseen unit destroyed, fallen or ejected', () => {
+  it('tells nothing of an unseen unit destroyed, fallen, ejected or on its way out', () => {
     for (const type of [
       GameEventType.UnitDestroyed,
       GameEventType.UnitFell,
       GameEventType.UnitEjected,
+      GameEventType.RetreatTriggered,
       GameEventType.UnitRetreated,
     ]) {
       expect(shown(type, { unitId: 'foe-unseen' })).toBeNull();
@@ -782,6 +784,22 @@ describe('facts of the whole battle', () => {
       unitId: 'foe-seen',
       attackerId: 'own-1',
       weaponId: 'laser',
+    });
+    // A critical hit taken back names a recorded event and what was lost.
+    const restored = {
+      family: 'equipment',
+      unitId: 'foe-seen',
+      hitSequence: 41,
+      location: 'head',
+      componentName: 'Small Laser',
+      componentDamage: { weaponsDestroyed: [] },
+      gear: {},
+      slots: [{ location: 'head', slotIndex: 3 }],
+    };
+    expect(told(restored, {})).toBeNull();
+    expect(told(restored, { 'foe-seen': 'contact' })).toEqual({
+      family: 'equipment',
+      unitId: 'foe-seen',
     });
     // Its own unit, hit by somebody it does not see.
     const { attackSequence: _number, ...known } = attack;

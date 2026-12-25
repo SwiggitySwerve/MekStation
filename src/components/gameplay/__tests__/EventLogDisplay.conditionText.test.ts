@@ -186,6 +186,25 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.GmCorrectionApplied,
     {
+      family: 'equipment',
+      unitId: 'a',
+      hitSequence: 4,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    },
+    'Medium Laser, Left Arm: hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'equipment', unitId: 'a' },
+    'Critical hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
       family: 'objective',
       objectiveId: 'o',
       controlSide: 'neutral',
@@ -343,11 +362,18 @@ it('does not say who laid or found a minefield', () => {
 });
 
 it.each([
-  [{ damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
-  [{ damagePerLeg: 6, hidden: true }, 'Minefield changed'],
-])('a shell clears the minefield %j', (minefield, expected) => {
+  ['remove', { damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
+  ['remove', { damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+  [
+    'remove',
+    { damagePerLeg: 6, hidden: true, detectedBySides: ['player'] },
+    'Shell cleared the minefield at 1,2',
+  ],
+  // The field is thinner, not gone.
+  ['set', { damagePerLeg: 4 }, 'Minefield changed'],
+])('a shell changes the minefield: %s %j', (operation, minefield, expected) => {
   const { text } = line(GameEventType.MinefieldChanged, {
-    operation: 'remove',
+    operation,
     reason: 'clearing',
     hex: { q: 1, r: 2 },
     minefield,
@@ -355,12 +381,19 @@ it.each([
   expect(text).toBe(expected);
 });
 
-it('says where an active probe found a minefield', () => {
-  const { text } = line(GameEventType.MinefieldChanged, {
-    operation: 'set',
-    reason: 'detection',
-    hex: { q: 1, r: 2 },
-    minefield: { damagePerLeg: 0, hidden: false, revealed: true },
-  });
-  expect(text).toBe('Active probe found a minefield at 1,2');
-});
+it.each([
+  ['detect', { damagePerLeg: 0, hidden: true }],
+  // A battle from before a find was the finder's alone.
+  ['set', { damagePerLeg: 0, hidden: false, revealed: true }],
+])(
+  'says where an active probe found a minefield: %s',
+  (operation, minefield) => {
+    const { text } = line(GameEventType.MinefieldChanged, {
+      operation,
+      reason: 'detection',
+      hex: { q: 1, r: 2 },
+      minefield,
+    });
+    expect(text).toBe('Active probe found a minefield at 1,2');
+  },
+);

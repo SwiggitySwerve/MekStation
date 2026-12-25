@@ -10,6 +10,7 @@ import {
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import {
+  defaultSeats,
   hasTwoSides,
   seatLayoutSpec,
   TeamLayoutSchema,
@@ -20,6 +21,7 @@ import {
   UnitPickSchema,
 } from '@/types/multiplayer/UnitPick';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
@@ -229,6 +231,8 @@ const CreateMultiplayerMatchObjectSchema = z
       .optional(),
     layout: TeamLayoutSchema.optional(),
     aiSlots: z.array(z.string().trim().min(1).max(64)).max(8).optional(),
+    /** The seats played at the host's computer. Absent: the first free one. */
+    hostSlots: z.array(z.string().trim().min(1).max(64)).max(8).optional(),
     hostSeatKind: z.enum(['human', 'spectator']).optional(),
     coopCampaign: CoopCampaignRegistrationSchema.optional(),
   })
@@ -245,6 +249,46 @@ export const CreateMultiplayerMatchBodySchema =
     .refine((body) => body.layout !== undefined || body.aiSlots === undefined, {
       message: 'aiSlots require a layout',
       path: ['aiSlots'],
+    })
+    .refine(
+      ({ layout, hostSlots, aiSlots = [], hostSeatKind, coopCampaign }) =>
+        hostSlots === undefined ||
+        (layout !== undefined &&
+          coopCampaign === undefined &&
+          hostSeatKind !== 'spectator' &&
+          new Set([...hostSlots, ...aiSlots]).size ===
+            hostSlots.length + aiSlots.length &&
+          hostSlots.every((slotId) =>
+            defaultSeats(layout).some((seat) => seat.slotId === slotId),
+          )),
+      {
+        message: 'hostSlots name seats of the layout, each once',
+        path: ['hostSlots'],
+      },
+    )
+    .superRefine((body, ctx) => {
+      const { layout, hostSlots = [], sideAssignments = [], config } = body;
+      const held = (playerId: string) => ({ playerId, displayName: playerId });
+      // Without a layout the sides are named player by player.
+      const message = oneSideEachRefusal(
+        layout === undefined
+          ? sideAssignments.map(({ playerId, side }) => ({
+              side,
+              occupant: held(playerId),
+            }))
+          : defaultSeats(layout).map((seat) =>
+              hostSlots.includes(seat.slotId)
+                ? { ...seat, occupant: held('host') }
+                : seat,
+            ),
+        config,
+      );
+      if (message)
+        ctx.addIssue({
+          code: 'custom',
+          message,
+          path: [layout === undefined ? 'sideAssignments' : 'hostSlots'],
+        });
     })
     .refine(
       ({ layout, unitBootstrap = [] }) => {

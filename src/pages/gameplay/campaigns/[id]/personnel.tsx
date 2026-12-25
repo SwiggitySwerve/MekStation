@@ -23,6 +23,7 @@ import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { CapturedPeopleCard } from '@/components/campaign/personnel/CapturedPeopleCard';
 import { PersonnelSidePanel } from '@/components/campaign/personnel/PersonnelSidePanel';
 import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
@@ -284,10 +285,12 @@ export default function PersonnelPage(): React.ReactElement {
         routeId="personnel"
       />
       {intent === 'assign-pilot' && typeof intentUnitId === 'string' && (
-        <UnitPilotPicker
-          unitId={intentUnitId}
-          badgeOf={(pilot) => <FatigueBadge level={fatigueOf(pilot)} />}
-        />
+        <HostOnly to="assign pilots">
+          <UnitPilotPicker
+            unitId={intentUnitId}
+            badgeOf={(pilot) => <FatigueBadge level={fatigueOf(pilot)} />}
+          />
+        </HostOnly>
       )}
       <CapturedPeopleCard campaign={campaign} />
       <PrisonersCard campaign={campaign} />

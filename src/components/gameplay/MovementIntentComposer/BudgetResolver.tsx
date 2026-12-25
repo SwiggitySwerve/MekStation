@@ -371,26 +371,26 @@ export function BudgetResolver({
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
             aria-label={lockInLabel}
-            // On the board the button is a bare icon.
+            // Where the board has room only for a round button, its name is
+            // left out (MoveTools.module.css, CompactBattle.module.css).
             title={effortStops ? lockInLabel : undefined}
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
-            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto min-h-11 shrink-0 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
+            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
               lockInDisabled
                 ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
                 : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
             }`}
           >
-            {effortStops ? (
+            {effortStops && (
               <AppIcon
                 name={stationaryLockIn ? 'pause' : 'check'}
                 className="size-6"
               />
-            ) : stationaryLockIn ? (
-              'Hold Position'
-            ) : (
-              'Lock In'
             )}
+            <span data-commit-name>
+              {stationaryLockIn ? 'Hold Position' : 'Lock In'}
+            </span>
           </button>
         </BattleOutlet>
       </div>

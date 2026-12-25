@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { IGameState } from '@/types/gameplay';
+import type { GameSide, IGameState } from '@/types/gameplay';
 
 import { MAP_MINE_PAINT } from '@/constants/mapOverlays';
 import { keyToCoord } from '@/utils/gameplay/hexMath';
@@ -8,16 +8,22 @@ import { keyToCoord } from '@/utils/gameplay/hexMath';
 import { MapHexTab } from './MapHexTab';
 
 /**
- * The minefields everyone knows of: those that went off and can again. A
- * hidden field is never drawn, whoever looks, and a spent one is harmless.
+ * The minefields the viewer knows of: those that went off and can again, and
+ * those a unit of `side` found. No other hidden field is drawn, whoever looks,
+ * and a spent one is harmless.
  */
 export function MapMinesLayer({
   minefields,
+  side,
 }: {
   readonly minefields: IGameState['minefields'];
+  /** Left out for a watcher, who has no finds of their own. */
+  readonly side?: GameSide;
 }): React.ReactElement | null {
   const known = Object.entries(minefields ?? {}).filter(
-    ([, field]) => !field.hidden && !field.detonated,
+    ([, field]) =>
+      !field.detonated &&
+      (!field.hidden || (side && field.detectedBySides?.includes(side))),
   );
   if (known.length === 0) return null;
   return (

@@ -1,11 +1,13 @@
 import type {
   IGameState,
+  IMovementDeclaredPayload,
   IHexCoordinate,
   IHexGrid,
   IMinefieldChangedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
+import { MovementType } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,
@@ -34,6 +36,19 @@ const MINIMUM_REPRESENTED_MINEFIELD_DENSITY = 5;
 const MINEFIELD_DENSITY_DEPLETED = 0;
 
 /**
+ * Whether this move meets its mines on the way. A jump meets only the one it
+ * lands on, after which its rolls wait for the end of the phase (MegaMek
+ * 48fcb2f64 MovePathHandler.java:4087). In a battle recorded before this, every
+ * mine goes off after the move.
+ */
+export function minesMetOnTheWay(
+  state: Pick<IGameState, 'minesMetOnTheWay'>,
+  { movementType }: Pick<IMovementDeclaredPayload, 'movementType'>,
+): boolean {
+  return state.minesMetOnTheWay === true && movementType !== MovementType.Jump;
+}
+
+/**
  * What a detonation does to the field in `coord`: thin it, remove it or mark it
  * spent. Returns undefined when the field stays as it was.
  */
@@ -49,12 +64,18 @@ export function minefieldAfterDetonation(options: {
     reason: 'movement_detonation',
     sourceUnitId: unitId,
   } as const;
+  // Everybody is told of a field that is gone, so the event names it.
+  const removal = {
+    operation: 'remove',
+    minefield: revealRepresentedMinefield(minefield),
+    ...detonation,
+  } as const;
   // An EMP field goes off once (TWGameManager.java:8569-8580).
-  if (minefield.type === 'emp') return { operation: 'remove', ...detonation };
+  if (minefield.type === 'emp') return removal;
   const reduced = reduceRepresentedMinefieldDensity(minefield, d6Roller);
   if (reduced) {
     return isRepresentedDepletedMinefield(reduced)
-      ? { operation: 'remove', ...detonation }
+      ? removal
       : {
           operation: 'set',
           minefield: revealRepresentedMinefield(reduced),

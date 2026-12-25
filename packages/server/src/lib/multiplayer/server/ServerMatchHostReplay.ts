@@ -17,6 +17,7 @@ import type {
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import {
+  NO_SIDE,
   openingHidesMinefields,
   playerMinefieldEvents,
 } from '@/lib/battle-session/hiddenMinefields';
@@ -347,9 +348,9 @@ export async function handleReconnectRequest(
     matchId: ctx.matchId,
     metadata,
     channel,
-    // Both peers of this channel are players.
+    // Both peers of this channel hear every answer, so no side's finds go in it.
     getEventsFromSeq: async (seq) =>
-      playerMinefieldEvents(await getEventsFromSeq(ctx, 0)).filter(
+      playerMinefieldEvents(await getEventsFromSeq(ctx, 0), NO_SIDE).filter(
         (event) => event.sequence >= seq,
       ),
   });

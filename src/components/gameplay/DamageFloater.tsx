@@ -109,8 +109,12 @@ export function DamageFloater({
   const playhead = useContext(DamagePlayheadContext);
   const [floaters, setFloaters] = useState<readonly ActiveFloater[]>([]);
   const isPast = usePastEvents();
-  // Null until the first run, which takes over the hits already drawn.
-  const seen = useRef<ReadonlySet<string> | null>(null);
+  // Null until the first run, which takes over the hits already drawn. So does
+  // the first run after the map opened its log again.
+  const seen = useRef<{
+    readonly ids: ReadonlySet<string>;
+    readonly isPast: typeof isPast;
+  } | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
@@ -125,12 +129,12 @@ export function DamageFloater({
       playhead === null
         ? entries
         : entries.filter((entry) => entry.id === playhead);
-    const before = seen.current;
+    const before = seen.current?.isPast === isPast ? seen.current.ids : null;
     const fresh = eligible.filter(({ id }) =>
       before ? !before.has(id) : !isPast(id),
     );
     // Forget hits the playhead moved off, so reaching them again shows them.
-    seen.current = new Set(eligible.map((entry) => entry.id));
+    seen.current = { ids: new Set(eligible.map(({ id }) => id)), isPast };
 
     fresh.forEach((entry, index) =>
       later(() => {
@@ -157,8 +161,7 @@ export function DamageFloater({
       timers.current.clear();
       seen.current = null;
     },
-    // Another battle on the same map starts over.
-    [isPast],
+    [],
   );
 
   // A rewind can undo a hit whose number is still up.

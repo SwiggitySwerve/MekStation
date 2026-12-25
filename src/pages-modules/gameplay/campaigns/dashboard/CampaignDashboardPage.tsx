@@ -12,6 +12,7 @@ import {
 } from '@/components/campaign/coop';
 import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
@@ -518,9 +519,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
         contracts={liveCampaign?.missions}
       />
 
-      <CampaignSaveStatusCard
-        onResynced={() => setResyncs((count) => count + 1)}
-      />
+      <HostOnly>
+        <CampaignSaveStatusCard
+          onResynced={() => setResyncs((count) => count + 1)}
+        />
+      </HostOnly>
 
       {!campaign.coopSession && sharePanel}
 
@@ -532,13 +535,15 @@ export default function CampaignDashboardPage(): React.ReactElement {
         <p className="text-text-theme-secondary text-sm">
           Created {new Date(campaign.createdAt).toLocaleDateString()}
         </p>
-        <Button
-          variant="danger"
-          onClick={() => setShowDeleteConfirm(true)}
-          data-testid="delete-campaign-btn"
-        >
-          Delete Campaign
-        </Button>
+        <HostOnly to="delete this campaign">
+          <Button
+            variant="danger"
+            onClick={() => setShowDeleteConfirm(true)}
+            data-testid="delete-campaign-btn"
+          >
+            Delete Campaign
+          </Button>
+        </HostOnly>
       </div>
       <ConfirmDialog
         isOpen={showDeleteConfirm}

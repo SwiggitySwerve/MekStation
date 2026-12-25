@@ -90,15 +90,15 @@ describe('BlkExportInfantry — detached & edited editor round-trips', () => {
       expect(trooperLines(freshParsed)).toEqual([]);
       expect(fieldGunLines(freshParsed)).toEqual([]);
 
-      // Fresh draft with Flak armor kit writes canonical MegaMek kit name without duplicating Troopers Equipment
+      // Fresh draft with Flak armor kit writes canonical MegaMek kit name once, with the troopers' equipment
       const flakDraft: InfantryState = {
         ...fresh,
         armorKit: InfantryArmorKit.FLAK,
       };
       const flakBlk = exportBlkOrThrow(flakDraft);
       const flakParsed = parseBlkOrThrow(flakBlk);
-      expect(flakParsed.armorKit).toBe('Flak, Standard');
-      expect(trooperLines(flakParsed)).toEqual([]);
+      expect(flakParsed.armorKit).toBeUndefined();
+      expect(trooperLines(flakParsed)).toEqual(['Flak, Standard']);
 
       // Fresh draft with dermal_armor augmentation at default damageDivisor (1) succeeds without bogus armordivisor
       const dermalDraft: InfantryState = {

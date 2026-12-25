@@ -44,10 +44,21 @@ export interface IPlanetaryRatings {
   readonly output: PlanetaryRating;
 }
 
+/** MegaMek 48fcb2f64 Atmosphere.java, without the standard pressure. */
+export type PlanetPressure = 'vacuum' | 'trace' | 'thin' | 'high' | 'very_high';
+
+/** MegaMek 48fcb2f64 AtmosphericTaint.java, without breathable air. */
+export type PlanetTaint =
+  `${'tainted' | 'toxic'}_${'caustic' | 'poison' | 'flame'}`;
+
 /** What the source knows about a system's main planet on one day. */
 export interface IPlanetFacts {
   /** In G. Absent when the source does not say. */
   readonly gravity?: number;
+  /** Absent at standard pressure and when the source does not say. */
+  readonly pressure?: PlanetPressure;
+  /** Absent in breathable air and when the source does not say. */
+  readonly taint?: PlanetTaint;
   /** Absent when nobody has rated the planet. */
   readonly ratings?: IPlanetaryRatings;
 }

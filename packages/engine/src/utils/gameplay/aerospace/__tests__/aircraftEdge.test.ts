@@ -54,6 +54,7 @@ function struck(
     {
       gameId: 'game',
       turn: 1,
+      history: [],
       get nextSequence() {
         return events.length;
       },
@@ -96,7 +97,8 @@ describe('Edge in an aircraft', () => {
     const lost = struck(
       owning('edge_when_aero_explosion', { edgePointsRemaining: 0 }),
       fuel,
-      [4, 4, 6, 6],
+      // The explosion throws the pilot clear, on a 12.
+      [4, 4, 6, 6, 6, 6],
     );
     expect(lost.state.destroyed).toBe(true);
   });
