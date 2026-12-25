@@ -1,10 +1,10 @@
 /**
  * The campaign's five contract multipliers (MekHQ e7adc2c,
- * AbstractContract.java:1104-1162). An offer takes them once, when it is made,
- * and keeps them: MekHQ reads the current option for support, battle loss and
- * salvage, we do not. Pay is multiplied into `fullPay`; the other four are
- * saved with the terms and scale what a step is worth. Bargaining stays on the
- * steps, as in NegotiationStepMath.java:75-78.
+ * AbstractContract.java:1104-1162). A new offer multiplies pay into `fullPay`
+ * and saves the other four with its terms. Pay and transport keep what the
+ * offer had; support, battle loss and salvage are read from the campaign again
+ * when used (`termsUnderOptions`). Bargaining stays on the steps, as in
+ * NegotiationStepMath.java:75-78.
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type {
@@ -38,7 +38,29 @@ export function withContractPayOptions(
   };
 }
 
-/** A step's share under the offer's multiplier, never more than the whole. */
+/**
+ * A contract's terms with support, battle loss and salvage under the campaign's
+ * options of today, so a change counts for running contracts. MekHQ reads the
+ * current option each time it uses one (AbstractContract.java:1133-1143,
+ * ContractSupportPayments.java:216, ResolveScenarioTracker.java:2202,
+ * SalvageSettlement.java:110). Its pay
+ * and transport pay are amounts saved when the contract is made
+ * (AbstractContractDeterminationPay.java:100-110), so those keep the offer's.
+ */
+export const termsUnderOptions = (
+  options: Partial<ICampaignOptions>,
+  terms: IContractTerms,
+): IContractTerms => ({
+  ...terms,
+  multipliers: {
+    ...terms.multipliers,
+    support: options.contractSupportMultiplier ?? 1,
+    battleLoss: options.contractBattleLossMultiplier ?? 1,
+    salvage: options.contractSalvageMultiplier ?? 1,
+  },
+});
+
+/** A step's share under the terms' multiplier, never more than the whole. */
 export const scaledShare = (
   terms: Pick<IContractTerms, 'multipliers'> | undefined,
   term: ScaledContractShare,

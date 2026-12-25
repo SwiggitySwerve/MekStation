@@ -54,6 +54,7 @@ const CUSTOM_MECH_ID = 'custom-alias-atlas';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
+    getIndex: async () => [],
     getById: jest.fn(async (id: string) => {
       if (id === 'atlas-as7-d' || id === 'battlemechs:atlas-as7-d') {
         return { ...atlas, id: 'atlas-as7-d' };

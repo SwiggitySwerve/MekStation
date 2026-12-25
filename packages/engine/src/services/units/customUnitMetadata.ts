@@ -145,6 +145,7 @@ export function mapCustomUnitRowToIndexEntry(
     ...unitTechFields(row.tech_base),
     // The list shows the year's era; the record keeps the saved string.
     era: getUnitEra(row.year, row.era as Era) as Era,
+    ...(typeof row.year === 'number' ? { year: row.year } : {}),
     rulesLevel: row.rules_level as RulesLevel,
     unitType: row.unit_type,
     weightClass: getSavedCustomUnitWeightClass({

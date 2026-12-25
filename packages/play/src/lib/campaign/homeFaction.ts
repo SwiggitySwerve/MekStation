@@ -24,6 +24,12 @@ export const homeFaction = ({
     ? factionId
     : undefined;
 
+/** Its MegaMek codes; empty when none is named. */
+export const homeFactionCodes = (campaign: Named): readonly string[] => {
+  const home = homeFaction(campaign);
+  return home === undefined ? [] : factionCodesOf(home);
+};
+
 export interface IHomeFactionChoice {
   /** What the campaign keeps. */
   readonly name: string;

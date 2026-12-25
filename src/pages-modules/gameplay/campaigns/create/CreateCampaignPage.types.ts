@@ -11,6 +11,8 @@ export interface SelectedUnit {
   sourceVersion?: number;
   name: string;
   tonnage: number;
+  /** The year the design is first built; a saved design may name none. */
+  year?: number;
 }
 
 export interface SelectedPilot {
@@ -57,7 +59,10 @@ export interface RosterStepProps {
     unitRef: string,
     unitSource?: RosterUnitSource,
     sourceVersion?: number,
+    year?: number,
   ) => void;
+  /** `YYYY-MM-DD`; units built after its year are not offered. */
+  startDate: string;
   loadSavedDesignIndex?: () => Promise<readonly unknown[]>;
   enrollmentRefusal?: string | null;
   onRemoveUnit: (unitId: string) => void;
