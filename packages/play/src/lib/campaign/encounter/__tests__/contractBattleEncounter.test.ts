@@ -241,6 +241,30 @@ it.each([0, 1])(
   },
 );
 
+it('adds four trucks to the enemy of an interdiction, over a longer road', async () => {
+  const { calls } = await launched(4, undefined, {
+    ...BATTLE,
+    scenarioType: 'convoy_interdiction',
+    isAttacker: true,
+  });
+  const enemiesOf = (all: typeof calls) =>
+    all
+      .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2-'))
+      .map(({ body }) => body.unitId);
+  // The forces are as strong as without the trucks.
+  expect(enemiesOf(calls)).toEqual([
+    ...enemiesOf((await launched(4)).calls),
+    ...Array.from({ length: 4 }, () => 'vehicles:flatbed-truck'),
+  ]);
+  const encounter = calls.find(
+    ({ url }) => url === '/api/encounters/enc-battle',
+  )!.body;
+  expect(encounter).toMatchObject({ mapConfig: { radius: 12 } });
+  expect(encounter.victoryConditions).toEqual([
+    { type: 'mission', mission: { kind: 'convoy', attacker: 'opponent' } },
+  ]);
+});
+
 it('stores when the late units arrive, and brings their share of the enemy later', async () => {
   const late = { turn: 7, delayed: false };
   const { calls } = await launched(

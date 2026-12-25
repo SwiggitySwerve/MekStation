@@ -30,7 +30,7 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
-import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import {
   deployedAirRefusal,
   opponentCanFight,
@@ -66,6 +66,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
   projectAssignedPilotAbilities,
@@ -397,7 +398,7 @@ export function admitCoopMission(
     );
     // A crewed unit fights with its crew's skills.
     const { unitMaxStates } = campaign.record.body;
-    learnMechCrews(mission.campaignId, [unit], unitMaxStates);
+    learnSeats(mission.campaignId, [unit], unitMaxStates);
     const limits = unitMaxStates?.[unitId];
     const crewSkills = launchCrewSkills(
       unit,
@@ -495,7 +496,7 @@ export function admitCoopMission(
   const { rngSeed } = campaign.record.body;
   if (body.config?.fogOfWar && rngSeed === undefined)
     throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
-  const opponents = selectBattleOpponents({
+  const enemies = selectBattleOpponents({
     battle:
       battle ??
       missionBattleTerms(
@@ -511,7 +512,8 @@ export function admitCoopMission(
     seed: body.config?.fogOfWar
       ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
       : drawnFrom,
-  }).map(
+  });
+  const opponents = [...enemies, ...convoyTrucksIn(battle)].map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
         .update(JSON.stringify([mission.campaignId, mission.missionId, index]))

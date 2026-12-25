@@ -50,7 +50,16 @@ it is and no build that does not know it acts on it.
   destroyed takes 1 from the contract's score (`destroyedAllies`). In a
   breakthrough they count among the units that must leave the map.
 - **An engagement of the player's own** can still be launched while no battle is
-  open, and counts like any other.
+  open, and counts like any other. Nothing limits how many are fought in a day.
+- **A convoy to interdict** (`convoyInterdiction.ts`) is ordered by the player
+  where an engagement of their own can be launched, on a contract with weekly
+  battles. It is then a battle like the others, against an enemy as strong as
+  the units sent and four Flatbed Trucks on top, and is won once three trucks
+  are destroyed. Two that leave over the far edge lose it. Both sides start on
+  opposite edges, as in MekHQ, and a road crosses the map. There is no turn
+  limit, calling it off costs nothing, and ordering it again on the same day
+  brings the same battle. MekHQ e7adc2c starts it only by the player's order too
+  (`StratConRulesManager.startInterdictionScenario`).
 - **Enemy morale** is checked on the 1st of the month
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after
@@ -87,6 +96,16 @@ Solo operations close after one battle and keep the old rules.
   The company may give up four steps on at most two terms, and two steps buy one
   raise, twice at most. One administrator may haggle once for each offer. A
   contract without `terms` keeps the salvage it was signed with.
+  - **Reputation** (`../reputation/companyReputation.ts`) pays for raises before
+    steps do: one for each point above 0, two at most, each on another term
+    (ContractNegotiationDialog.java:231-233, :1045-1065). The points are not
+    used up. MekHQ allows one raise for each term in all; here the raises paid
+    with steps may still go to one term. The option `reputationInBargaining` is
+    on in new campaigns and off in a save without it.
+  - The score is never saved. It is MekHQ's default system
+    (ChaosReputation.java), read from finished contracts, loans, noticed
+    executions and hire dates. A finished contract without a known result or
+    date counts for nothing, and the dashboard says so.
   - Each term of an offer is non-negotiable one time in four
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
     lowered, and haggling does not move it. The one attempt can go to an

@@ -9,7 +9,13 @@ import { itemAt } from '@/utils/indexed';
 import { isNativeMegaMekWeaponMount } from '../catalogWeight';
 import { getCapitalEquipmentBVFacts } from '../equipmentBV/catalogLoader';
 import { getEquipmentEntry } from '../equipmentBVResolver';
-import { advanced, large, sourceMountLines, type Source } from './sourceWeight';
+import {
+  advanced,
+  large,
+  mountToken,
+  sourceMountLines,
+  type Source,
+} from './sourceWeight';
 
 // Smaller craft keep no minimum crew (TestSmallCraft.java:69,340-342).
 const MINIMUM_CREW_THRESHOLD_TONS = 25;
@@ -46,12 +52,16 @@ function equipmentCrew(id: string, token: string): number {
  * (Compute.java:7517-7519,7547-7566). A `(B)` line is a weapon of its bay, not
  * an extra one.
  */
-function equipmentNeeds(s: Source): { gunners: number; extraCrew: number } {
+function equipmentNeeds(tokens: readonly string[]): {
+  gunners: number;
+  extraCrew: number;
+  drone: boolean;
+} {
   let capital = 0;
   let standard = 0;
   let extraCrew = 0;
   let drone = false;
-  for (const { token } of sourceMountLines(s)) {
+  for (const token of tokens) {
     const entry = getEquipmentEntry(itemAt(token.split(':'), 0));
     if (!entry) continue;
     if (entry.id === 'droneoperatingsystem') drone = true;
@@ -69,7 +79,24 @@ function equipmentNeeds(s: Source): { gunners: number; extraCrew: number } {
   return {
     gunners: drone ? 0 : capital + Math.ceil(standard / 6),
     extraCrew,
+    drone,
   };
+}
+
+/** Pilots of a small craft (Compute.java:7822-7824). */
+export const SMALL_CRAFT_PILOTS = 3;
+
+/**
+ * The gunners and further crew the mounts of a small craft design ask for, from
+ * their ids; null for a drone, which seats nobody (Compute.java:7751-7754).
+ */
+export function smallCraftMountCrew(
+  mountIds: readonly string[],
+): { readonly gunners: number; readonly crew: number } | null {
+  const { gunners, extraCrew, drone } = equipmentNeeds(
+    mountIds.map(mountToken),
+  );
+  return drone ? null : { gunners, crew: extraCrew };
 }
 
 /**
@@ -81,14 +108,16 @@ export function aerospaceCrewErrors(s: Source, bayPersonnel: number): string[] {
   const vessel = advanced(s);
   if (!vessel && !(large(s) && s.tonnage > MINIMUM_CREW_THRESHOLD_TONS))
     return [];
-  const { gunners, extraCrew } = equipmentNeeds(s);
+  const { gunners, extraCrew } = equipmentNeeds(
+    sourceMountLines(s).map(({ token }) => token),
+  );
   let base: number;
   if (vessel) {
     base = /^(warship|space\s?station)$/i.test(s.unitType)
       ? 45 + Math.ceil(s.tonnage / 5000)
       : 6 + Math.ceil(s.tonnage / 20000);
   } else {
-    base = 3;
+    base = SMALL_CRAFT_PILOTS;
     if (/^dropship$/i.test(s.unitType)) {
       // A craft without a design type is military (Aero.java:439).
       base += Math.ceil(s.tonnage / 5000) + ((s.designType ?? 1) === 1 ? 1 : 0);

@@ -1,5 +1,5 @@
 /** Who commands a force and, for a lance, which company it is part of. */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -12,18 +12,17 @@ import {
   type ICommandRoster,
   isCompany,
 } from '@/lib/campaign/campaignForces';
+import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import {
   getRankName,
   namedRankIndexes,
 } from '@/lib/campaign/ranks/rankService';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
-import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import {
   moveLanceUnder,
   setForceCommander,
 } from '@/stores/campaign/campaignForceActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { FormationLevel } from '@/types/campaign/enums';
 
 /**
@@ -33,22 +32,11 @@ import { FormationLevel } from '@/types/campaign/enums';
 export function useCommandRoster(needsSkills = true): ICommandRoster {
   const units = useCampaignRosterStore((state) => state.units);
   const pilots = useCampaignRosterStore((state) => state.pilots);
-  const vaultPilots = usePilotStore((state) => state.pilots);
-  useEffect(() => {
-    const vault = usePilotStore.getState();
-    // Every force on the page asks; only the first request goes out.
-    if (
-      needsSkills &&
-      pilots.length > 0 &&
-      !vault.vaultLoaded &&
-      !vault.isLoading
-    )
-      void vault.loadPilots();
-  }, [needsSkills, pilots.length]);
-  return useMemo(() => {
-    const vault = buildPilotLookup(vaultPilots);
-    return { units, pilots, vaultPilot: (id) => vault.get(id) ?? null };
-  }, [units, pilots, vaultPilots]);
+  const vault = useVaultPilots(needsSkills);
+  return useMemo(
+    () => ({ units, pilots, vaultPilot: (id) => vault.get(id) ?? null }),
+    [units, pilots, vault],
+  );
 }
 
 export function ForceCommand({

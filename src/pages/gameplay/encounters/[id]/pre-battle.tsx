@@ -71,6 +71,7 @@ import {
   buildPreBattleForceSummaries,
   type IBriefedAlly,
 } from '@/utils/gameplay/forceSummaryBuilder';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { logger } from '@/utils/logger';
 
 function usePreBattleInitialization(
@@ -515,6 +516,7 @@ export default function PreBattlePage(): React.ReactElement {
             <SkirmishLauncher
               encounterId={encounter.id}
               mapConfig={encounter.mapConfig}
+              mission={recordedMission(launchGameConfig?.victoryConditions)}
               pilots={pilots}
               playerUnits={skirmishPlayerUnits}
               opponentUnits={skirmishOpponentUnits}

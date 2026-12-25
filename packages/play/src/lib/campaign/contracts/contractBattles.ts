@@ -99,6 +99,25 @@ export function offerBattle(
     : { ...contract, battles: [...battles, battle] };
 }
 
+/** Adds a battle the player ordered, or opens it again after it was called off. */
+export function orderBattle(
+  contract: IContract,
+  battle: IContractBattle,
+): IContract {
+  const others = (contract.battles ?? []).filter(({ id }) => id !== battle.id);
+  const before = contract.battles?.find(({ id }) => id === battle.id);
+  return {
+    ...contract,
+    battles: [
+      ...others,
+      // The encounter opened for it stays its own.
+      before?.encounterId
+        ? { ...battle, encounterId: before.encounterId }
+        : battle,
+    ],
+  };
+}
+
 /** Unchanged when the battle is not open. */
 export function refuseBattle<T extends IMission>(
   mission: T,

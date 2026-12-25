@@ -34,6 +34,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContractButton';
+import { InterdictConvoyButton } from '@/pages-modules/gameplay/campaigns/InterdictConvoyButton';
 import {
   contractProgress,
   contractSalvageShare,
@@ -190,9 +191,7 @@ export function MissionCard({
             ? [
                 {
                   label: 'Scenarios',
-                  value: battleOpen
-                    ? mission.scenarioIds.length
-                    : `${mission.scenarioIds.length} (deployment available)`,
+                  value: mission.scenarioIds.length,
                 },
               ]
             : []),
@@ -214,6 +213,9 @@ export function MissionCard({
               <EndContractButton contract={contract} battleOpen={battleOpen} />
             )}
             {contract && <RentFacilitiesButton contract={contract} />}
+            {contract && !battleOpen && (
+              <InterdictConvoyButton contract={contract} />
+            )}
             {openBattles(mission).length === 0 && !battleOpen && (
               <Link
                 prefetch={false}

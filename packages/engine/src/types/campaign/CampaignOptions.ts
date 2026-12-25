@@ -200,6 +200,8 @@ export interface ICampaignOptions
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
   readonly useNonNegotiableTerms?: boolean;
+  /** The company's reputation pays for raises when bargaining. */
+  readonly reputationInBargaining?: boolean;
   readonly repaySalvageOverage?: boolean;
   readonly useClanSalvageClause?: boolean;
   /** A running contract makes parts harder or easier to find. */
