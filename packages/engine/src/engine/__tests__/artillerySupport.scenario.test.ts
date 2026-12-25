@@ -4,6 +4,7 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
+  type IArtilleryFiredPayload,
   type IDamageAppliedPayload,
   type IHexAttackResolvedPayload,
 } from '@/types/gameplay';
@@ -14,8 +15,14 @@ import {
 } from '@/utils/gameplay/artillery/artillerySupport';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 
+import { GameEngine } from '../GameEngine';
 import { createMinimalGrid } from '../GameEngine.helpers';
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import {
+  adapted,
+  catalogBattle,
+  type ICatalogBattle,
+  pilot,
+} from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const OURS = SUPPORT_RULES[GameSide.Player];
@@ -102,6 +109,33 @@ describe('Artillery Support', () => {
     }
     battle.nextWeaponPhase();
     expect(shot(battle)).toBeUndefined();
+  });
+
+  it('lands every shell of a battle that resolves itself', () => {
+    const { events, currentState } = new GameEngine({
+      seed: 7,
+      turnLimit: 4,
+      mapRadius: 12,
+      optionalRules: [OURS],
+    }).runToCompletion(
+      [adapted(ATLAS, GameSide.Player, 'ours')],
+      [adapted(ATLAS, GameSide.Opponent, 'theirs')],
+      [pilot('ours', GameSide.Player), pilot('theirs', GameSide.Opponent)],
+    );
+    const due = events
+      .filter(({ type }) => type === GameEventType.ArtilleryFired)
+      .map(({ payload }) => (payload as IArtilleryFiredPayload).landsTurn)
+      .filter((turn) => turn <= currentState.turn);
+    const landed = events.filter(
+      ({ type, payload }) =>
+        type === GameEventType.HexAttackResolved &&
+        (payload as IHexAttackResolvedPayload).firedTurn !== undefined,
+    );
+    expect(due.length).toBeGreaterThan(0);
+    expect(landed.map(({ turn }) => turn)).toEqual(due);
+    expect(new Set(landed.map(({ phase }) => phase))).toEqual(
+      new Set([GamePhase.Movement]),
+    );
   });
 
   it('is corrected for every caller once a friend saw a shell land', () => {
