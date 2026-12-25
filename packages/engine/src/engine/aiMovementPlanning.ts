@@ -14,6 +14,7 @@ import type {
 
 import { missionGoalFor } from '@/simulation/ai/AIMissionGoal';
 import { openingOf } from '@/simulation/ai/AIUnitProjection';
+import { withoutBuildings } from '@/simulation/ai/AIWalls';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
@@ -166,9 +167,12 @@ interface IAIMovementProposal {
   readonly capability: IMovementCapability;
 }
 
-/** The proposal as it is planned (see `backwardMove.ts`). */
-function plannedProposal(input: IAIMovementProposal): IAIMovementProposal {
-  const { capability, moveEvent, unit } = input;
+/** The proposal as it is planned (see `backwardMove.ts` and `AIWalls.ts`). */
+function plannedProposal(proposal: IAIMovementProposal): IAIMovementProposal {
+  const { capability, moveEvent, unit } = proposal;
+  const input = moveEvent.payload.avoidsBuildings
+    ? { ...proposal, grid: withoutBuildings(proposal.grid, unit.position) }
+    : proposal;
   if (!moveEvent.payload.backward) return input;
   const { backward: _, ...payload } = moveEvent.payload;
   return {

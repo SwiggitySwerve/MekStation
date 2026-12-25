@@ -22,6 +22,8 @@ export interface IMovementEvent {
     movementType: MovementType;
     /** The unit walks there backwards. */
     backward?: true;
+    /** It takes the way round the buildings (`withoutBuildings`). */
+    avoidsBuildings?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];
@@ -86,7 +88,7 @@ export interface IRetreatEvent {
   payload: {
     unitId: string;
     edge: 'north' | 'south' | 'east' | 'west';
-    reason: 'structural_threshold' | 'vital_crit';
+    reason: 'crippled';
   };
 }
 

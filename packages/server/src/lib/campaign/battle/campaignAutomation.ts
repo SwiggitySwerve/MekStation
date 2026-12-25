@@ -2,16 +2,22 @@
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
  */
+import { abandonsUnit } from '@/engine/aiAbandon';
 import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
 import { chooseAIBombing } from '@/engine/aiBombing';
 import { chooseAIFlight } from '@/engine/aiFlight';
 import { giveGearOrder } from '@/engine/aiGearOrders';
-import { chooseAIMovement } from '@/engine/aiMovementPlanning';
+import { holdsFireToLeave } from '@/engine/aiHoldFire';
+import {
+  chooseAIMovement,
+  planAuthoritativeAIMovement,
+} from '@/engine/aiMovementPlanning';
 import {
   chooseAIPhysicalAttack,
   shouldAIDodge,
 } from '@/engine/aiPhysicalAttack';
 import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
+import { withRetreats } from '@/engine/GameEngine.retreat';
 import {
   buildEnemyAIUnits,
   chooseInteractiveAntiMekOrder,
@@ -30,7 +36,12 @@ import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
-import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameStatus,
+  MovementType,
+  type IRetreatTriggeredPayload,
+} from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -73,6 +84,16 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
+  // A crippled unit is told to withdraw first; its turn goes on after that.
+  const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(
+    session.events.length,
+  );
+  if (order) {
+    const { edge } = order.payload as IRetreatTriggeredPayload;
+    return { kind: 'Withdraw', unitId, edge };
+  }
+  if (abandonsUnit(session, unitId, { ...maps, grid }))
+    return { kind: 'Eject', unitId };
   if (phase === GamePhase.Movement && isInFlight(unit)) {
     // A pass flies the aircraft straight on.
     const orders = chooseAIFlight(session, unitId, grid);
@@ -116,7 +137,12 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       };
     }
     if (!proposal) return pass;
-    const { to, facing, movementType, backward } = proposal.payload;
+    const { to, facing, movementType, backward, avoidsBuildings } =
+      proposal.payload;
+    // The shortest way would lead through a wall.
+    const { path } = avoidsBuildings
+      ? planAuthoritativeAIMovement({ ...turn, moveEvent: proposal })
+      : {};
     return {
       kind: 'Move',
       unitId,
@@ -124,8 +150,10 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       facing,
       movementType,
       ...(backward ? { backward } : {}),
+      ...(path ? { path: [...path] } : {}),
     };
   }
+  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId)) return pass;
   if (phase === GamePhase.WeaponAttack) {
     const bombing = chooseAIBombing(session, unitId, grid);
     if (bombing)
@@ -188,7 +216,6 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(frontTurretFacing !== undefined ? { frontTurretFacing } : {}),
     };
   }
-  if (unit.isWithdrawing) return pass;
   const turn = {
     ...context,
     session,

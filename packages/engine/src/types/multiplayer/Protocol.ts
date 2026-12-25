@@ -385,12 +385,12 @@ export const DeclareResultIntentSchema = z.object({
   winner: z.enum(['player', 'opponent', 'draw']).nullable(),
 });
 
-const EjectIntentSchema = z.object({
+export const EjectIntentSchema = z.object({
   kind: z.literal('Eject'),
   unitId: z.string().min(1),
 });
 
-const WithdrawIntentSchema = z.object({
+export const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),

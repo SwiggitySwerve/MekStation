@@ -7,11 +7,12 @@
  * brings down falls on it. The bot also holds a failed roll for a fall and
  * keeps off floors too weak for its weight; here neither happens.
  */
-import type { IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 import { collapseDamage } from '@/utils/gameplay/buildingCollapse';
 import { standingBuildingOf } from '@/utils/gameplay/buildingShelter';
+import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import {
   damageToWall,
   harmOfWall,
@@ -89,14 +90,49 @@ function wallCost(move: IMove, unit: IAIUnitState, grid: IHexGrid): number {
   return cost;
 }
 
-/** The moves, each with what the walls on its way cost the unit. */
+/** The board with every building but the one at `from` closed. */
+export function withoutBuildings(
+  grid: IHexGrid,
+  from: IHexCoordinate,
+): IHexGrid {
+  return {
+    ...grid,
+    hexes: new Map(
+      [...grid.hexes].filter(
+        ([, { coord, terrain }]) =>
+          hexEquals(coord, from) || !standingBuildingOf(terrain),
+      ),
+    ),
+  };
+}
+
+const placeOf = ({ destination, facing }: IMove): string =>
+  `${coordToKey(destination)}/${facing}`;
+
+/**
+ * The moves, each with what the walls on its way cost the unit. One that has
+ * to pay goes round the buildings instead where its MP reach the same hex and
+ * facing that way; MegaMek's bot weighs longer ways too
+ * (LongestPathFinder.java:160-260). `movesOn` finds the moves on a board.
+ */
 export function priceWalls(
   moves: readonly IMove[],
   unit: IAIUnitState,
   grid: IHexGrid,
+  movesOn: (grid: IHexGrid) => readonly IMove[] = () => [],
 ): readonly IMove[] {
-  return moves.map((move) => {
+  const priced = moves.map((move) => {
     const cost = wallCost(move, unit, grid);
     return cost > 0 ? { ...move, wallCost: cost } : move;
   });
+  if (!priced.some((move) => move.wallCost)) return priced;
+  const round = new Map(
+    movesOn(withoutBuildings(grid, unit.position)).map((move) => [
+      placeOf(move),
+      { ...move, avoidsBuildings: true as const },
+    ]),
+  );
+  return priced.map((move) =>
+    move.wallCost ? (round.get(placeOf(move)) ?? move) : move,
+  );
 }
