@@ -220,7 +220,7 @@ describe('T6 compute-first against the real co-op host', () => {
           registry,
           matchId: MATCH_ID,
           verifiedPlayerId: playerId,
-          replicaStore: null,
+          grantChannel: null,
         });
         socket.inbound({
           kind: 'CampaignJoin',
@@ -439,7 +439,7 @@ describe('a dirty co-op host advances the day with a joined guest', () => {
         registry,
         matchId: MATCH_ID,
         verifiedPlayerId: playerId,
-        replicaStore: null,
+        grantChannel: null,
       });
       socket.inbound({
         kind: 'CampaignJoin',

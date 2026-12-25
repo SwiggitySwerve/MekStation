@@ -6,7 +6,6 @@ import type {
   IGmCascadePreparedApproval,
   IGmCascadePreview,
   IInterventionLedgerCommand,
-  IInterventionLedgerPreview,
   IInterventionLedgerRecord,
   InterventionDomain,
 } from '@/types/interventions';
@@ -119,7 +118,7 @@ export function createGmCascadePreview<TState, TCommandPayload>(
     previewResult.status === 'unsupported' &&
     DEFERRED_FIRST_SLICE_DOMAINS.has(previewResult.domain)
       ? 'deferred'
-      : normalizePreviewStatus(previewResult);
+      : previewResult.status;
   const metadata = buildPreviewMetadata(previewResult, resolvedInterventionId);
 
   const preview: IGmCascadePreview = {
@@ -334,19 +333,6 @@ function buildApprovedRecord<TState, TPrivate, TPublic, TDomainPayload>(
     createdAt: createdAt ?? approvalTime,
     approvedAt: approvalTime,
   };
-}
-
-function normalizePreviewStatus(
-  preview: IInterventionLedgerPreview,
-): IGmCascadePreview['status'] {
-  if (
-    preview.status === 'ready' &&
-    preview.conflicts.some((conflict) => conflict.requiresManualTakeover)
-  ) {
-    return 'requires-manual-takeover';
-  }
-
-  return preview.status;
 }
 
 function createDefaultInterventionId(now?: () => string): string {

@@ -14,6 +14,7 @@ import {
   MAP_SENSOR_EDGE,
   MAP_SIGHT_PAINT,
   MAP_SMOKE_PAINT,
+  MAP_TOLD_PAINT,
   type IMapPaint,
   type MapFillStrengths,
 } from '@/constants/mapOverlays';
@@ -173,6 +174,12 @@ export function mapKeyEntries(
       label: 'Your Artillery, Turn It Lands',
       fill: MAP_ARTILLERY_PAINT.fill,
       icon: 'indirect-fire',
+    },
+    {
+      id: 'told',
+      label: 'Shown by the Game Master',
+      fill: MAP_TOLD_PAINT.fill,
+      icon: 'eye',
     },
     {
       id: 'pin',

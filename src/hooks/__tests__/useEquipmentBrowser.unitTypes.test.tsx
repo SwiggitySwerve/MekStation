@@ -65,8 +65,11 @@ it('does not retain ammunition whose only compatible launcher is not offered', (
     equipment.filter((item) => item.category === EquipmentCategory.AMMUNITION),
   );
   const { result } = renderHook(() => useEquipmentBrowser());
-  expect(result.current.filteredEquipment).toEqual([]);
-  expect(result.current.totalItems).toBe(0);
+  // A coolant pod is the one round that no launcher fires.
+  expect(result.current.filteredEquipment.map((item) => item.id)).toEqual([
+    'coolant-pod-registry',
+  ]);
+  expect(result.current.totalItems).toBe(1);
 });
 
 it('keeps family candidates local and resets the page when switching family without reloading', () => {

@@ -1,13 +1,12 @@
 /**
  * The review keeps the original, generated force identities. A launch
- * rechecks that the live campaign and encounter still match that review.
+ * rechecks that the live campaign and encounter are those the owner saw.
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
-import { matchReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
 import { acceptContract } from '@/lib/campaign/contractMarket';
 import {
   deserializeCampaignBody,
@@ -100,7 +99,7 @@ function reviewedLaunch(
   stage: SavedSoloOperation,
 ): SoloLaunch {
   const { request } = previewSoloEncounter(access, stage.selection);
-  return matchReviewedLaunch(stage, request);
+  return { ...request, launchId: stage.settings.commandId };
 }
 
 export function prepareSoloOperation(

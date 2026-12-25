@@ -1,5 +1,6 @@
 {
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.equipmentWeight.test.tsx": 1360,
+  "packages/server/src/lib/multiplayer/server/__tests__/drawnComputerUnit.test.ts": 5500,
   "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts": 8000,
   "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts": 3500,
   "packages/engine/src/engine/__tests__/mountedInfantry.scenario.test.ts": 1500,
@@ -1656,7 +1657,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostedPilotAbilities.test.ts": 2000,
   "packages/server/src/lib/multiplayer/server/__tests__/getCampaignEventStore.test.ts": 1250,
   "packages/server/src/lib/multiplayer/server/__tests__/getDefaultMatchStore.test.ts": 1790,
-  "packages/server/src/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.liveRules.test.ts": 17370,
+  "packages/server/src/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.rejoin.test.ts": 3000,
   "packages/server/src/lib/multiplayer/server/__tests__/handleRoomCodeGuestJoin.test.ts": 1640,
   "packages/server/src/lib/multiplayer/server/__tests__/hardenedTransport.test.ts": 1610,
   "packages/server/src/lib/multiplayer/server/__tests__/healCommittedParticipantRemovals.test.ts": 920,

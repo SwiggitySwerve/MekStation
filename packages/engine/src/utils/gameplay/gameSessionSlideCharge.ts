@@ -9,13 +9,13 @@ import {
 
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { struckInGroupsEvents } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
   createPSRTriggeredEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { createDefaultComponentDamage } from './gameSessionPSRResolution';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
 import { hexNeighbor } from './hexMath';
 /**
@@ -159,7 +159,7 @@ export function appendCharge(
     targetTonnage: unitMass(target, session.units),
     hexesMoved: slid.hexesBefore,
     pilotingSkill: attacker.piloting ?? 5,
-    componentDamage: createDefaultComponentDamage(),
+    componentDamage: buildDefaultComponentDamageState(),
   };
   current = strike(
     current,

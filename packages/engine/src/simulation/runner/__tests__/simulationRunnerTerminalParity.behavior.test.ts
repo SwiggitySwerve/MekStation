@@ -195,4 +195,29 @@ describe('SimulationRunner terminal event parity boundaries', () => {
       expect(result.turns).toBeLessThanOrEqual(turnLimit);
     },
   );
+
+  it('reports the withdrawal of a side whose crippled unit left the map', () => {
+    const config = {
+      seed: 410,
+      turnLimit: 10,
+      unitCount: { player: 1, opponent: 1 },
+      mapRadius: 5,
+    };
+    const initial = createInitialState(config);
+    jest.mocked(createInitialState).mockReturnValueOnce({
+      ...initial,
+      units: Object.fromEntries(
+        Object.entries(initial.units).map(([id, unit]) => [
+          id,
+          unit.side === GameSide.Opponent ? { ...unit, pilotWounds: 4 } : unit,
+        ]),
+      ),
+    });
+    const result = new SimulationRunner(config.seed).run(config);
+    const types = result.events.map(({ type }) => type);
+    expect(types).toContain(GameEventType.RetreatTriggered);
+    expect(types).toContain(GameEventType.UnitRetreated);
+    expect(result.matchTerminalState).toBe('withdrawal');
+    expect(result.winner).toBe('player');
+  });
 });

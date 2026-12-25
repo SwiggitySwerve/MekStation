@@ -67,7 +67,7 @@ export function startDayRun(get: CampaignGet): IDayRun {
     mayGoOn: () => {
       if (ended) return false;
       if (run.failure !== undefined) {
-        toastNotSaved(ONE_DAY.name, errorMessage(run.failure), null);
+        toastNotSaved(get, ONE_DAY.name, errorMessage(run.failure), null);
         ended = true;
         return false;
       }

@@ -236,6 +236,7 @@ describe('co-op host mutation persistence', () => {
       hours: 20,
       parts: [],
       systems: [],
+      toStores: [],
       technology: {},
     },
     targetConfiguration: {
@@ -700,14 +701,14 @@ describe('co-op host mutation persistence', () => {
       registry,
       matchId: MATCH_ID,
       verifiedPlayerId: HOST_PLAYER_ID,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
       registry,
       matchId: MATCH_ID,
       verifiedPlayerId: GUEST_PLAYER_ID,
-      replicaStore: null,
+      grantChannel: null,
     });
     hostSocket.inbound({
       kind: 'CampaignJoin',
