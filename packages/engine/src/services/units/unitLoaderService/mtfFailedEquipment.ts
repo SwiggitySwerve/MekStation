@@ -85,9 +85,10 @@ export function isNativeMtfWithCriticalSlots(
 
 /**
  * A design saved in the editor holds the catalog's display names, "Claws" among
- * them; they are looked up under the names its file would have. Early saves wrote the editor label at each fixed limb position.
- * Translate only those cells for lookup. Native MTF parsing and the original
- * grid retain their own spellings (MtfFile.java:911-941,953-1003,1189-1203).
+ * them; they are looked up under the names its file would have. Early saves
+ * wrote the editor label at each fixed limb position. Translate only those
+ * cells for lookup. Native MTF parsing and the original grid retain their own
+ * spellings (MtfFile.java:911-941,953-1003,1189-1203).
  */
 function portableGridForLookup(
   serialized: IRawSerializedUnit,
