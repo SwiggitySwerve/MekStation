@@ -219,9 +219,11 @@ export async function driveCoopOpponent(input: {
       const activation = serverActivation(ctx.session.getSession(), forces);
       const unitId = activation?.unitId ?? null;
       // Release 4 waits on the initiative winner's order choice before any
-      // unit is active; an automated side's pending choice is the server's work.
+      // unit is active; an automated side's pending choice is the server's work,
+      // and so is that of a side whose players are all out.
       const winner = pendingInitiativeWinner(ctx.session.getSession());
-      const pickingSide = winner && forces.sides.has(winner) ? winner : null;
+      const pickingSide =
+        winner && (alone || forces.sides.has(winner)) ? winner : null;
       if (activation === null && !pickingSide && !alone) break;
       const head = acceptedHead(ctx);
       const identity = JSON.stringify([ctx.matchId, ...head, unitId]);
