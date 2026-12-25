@@ -117,6 +117,44 @@ describe('vehicle driving modifiers', () => {
     );
   });
 
+  // Entity.java:9045-9049: a 'Mech, a unit in the air or a hovercraft.
+  it.each([
+    [GroundMotionType.VTOL, 0, 7],
+    [GroundMotionType.VTOL, 2, 6],
+    [GroundMotionType.WIGE, 0, 7],
+    [GroundMotionType.WIGE, 1, 6],
+    [GroundMotionType.HOVER, 0, 6],
+  ])(
+    'a wind specialist in a strong wind: %s at altitude %i rolls %i',
+    (motionType, altitude, target) => {
+      const { unit, vehicle } = driver(motionType, {
+        pilotingWeather: { precipitation: 'none', wind: 'strong' },
+        abilities: ['env_specialist'],
+        designatedEnvironment: 'wind',
+      });
+      expect(drivingTarget({ unit, vehicle: { ...vehicle, altitude } })).toBe(
+        target,
+      );
+    },
+  );
+
+  it.each(['mek', 'airmek'] as const)(
+    'relieves a landed LandAirMech in %s mode of a strong wind',
+    (conversionMode) => {
+      const unit = {
+        ...createMinimalUnitState('lam', GameSide.Player, { q: 0, r: 0 }),
+        unitType: 'LandAirMech',
+        conversionMode,
+        pilotingWeather: { precipitation: 'none', wind: 'strong' },
+        abilities: ['env_specialist'],
+        designatedEnvironment: 'wind',
+      } as IUnitGameState;
+      expect(
+        buildPsrUnitModifierInputs(unit, null).weatherModifiers?.at(-1)?.value,
+      ).toBe(-1);
+    },
+  );
+
   // An AirMech moves as a WiGE (LandAirMek.java:608).
   it.each([
     ['moderate', 'mek', []],
