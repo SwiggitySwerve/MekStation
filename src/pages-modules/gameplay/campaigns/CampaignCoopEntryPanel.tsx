@@ -269,6 +269,8 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         onSeated: (matchId) =>
           rememberCoopCredential(matchId, choice, auth.token.playerId),
       });
+      // Somebody who left the page meanwhile stays where they went.
+      if (attempt.signal.aborted) return;
       setJoinOpen(false);
       router.push(`/gameplay/campaigns/${id}`);
     } catch (e) {

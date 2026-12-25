@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
-import { type Facing, MovementType } from '@/types/gameplay';
+import { type Facing, MovementType, TerrainType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import {
@@ -202,8 +202,11 @@ export function getValidMoveCandidates(
       partialWingJumpBonus: capability.partialWingJumpBonus,
     });
 
+    const routePastBuilding = pastBuilding(grid, route?.path);
+
     for (let facing = 0; facing < 6; facing++) {
       const typedFacing = facing as Facing;
+      let path = routePastBuilding;
       let moveMpCost =
         distance === 0
           ? startsAfterStanding
@@ -219,6 +222,7 @@ export function getValidMoveCandidates(
         const turnAware = turnAwareSearch.routeTo(destination, typedFacing);
         if (turnAware && turnAware.mpCost < moveMpCost) {
           moveMpCost = turnAware.mpCost;
+          path = pastBuilding(grid, turnAware.path);
         }
       }
 
@@ -231,11 +235,26 @@ export function getValidMoveCandidates(
         movementType,
         mpCost,
         heatGenerated,
+        ...(path ? { path } : {}),
       });
     }
   }
 
   return moves;
+}
+
+/** The path if it enters a hex with a building, else nothing. */
+function pastBuilding(
+  grid: IHexGrid,
+  path: readonly IHexCoordinate[] | undefined,
+): readonly IHexCoordinate[] | undefined {
+  return path?.some(
+    (hex, index) =>
+      index > 0 &&
+      grid.hexes.get(coordToKey(hex))?.terrain.includes(TerrainType.Building),
+  )
+    ? path
+    : undefined;
 }
 
 /**

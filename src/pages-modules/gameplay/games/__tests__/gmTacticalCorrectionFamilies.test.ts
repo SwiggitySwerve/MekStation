@@ -381,6 +381,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     expect(preview('gm.set-objective')).toMatchObject({
       status: 'blocked',
       reason: 'This battle has no objectives.',
+      conflicts: [],
     });
   });
 });

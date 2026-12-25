@@ -44,7 +44,7 @@ type IPsrUnitModifierInputs = Required<
  */
 export function buildPsrUnitModifierInputs(
   state: IUnitGameState,
-  unit?: IGameUnit,
+  unit?: Partial<IGameUnit>,
 ): IPsrUnitModifierInputs {
   return {
     unitQuirks: state.unitQuirks ?? unit?.unitQuirks ?? [],

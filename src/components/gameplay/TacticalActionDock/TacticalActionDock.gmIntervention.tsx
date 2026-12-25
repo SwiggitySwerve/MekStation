@@ -77,6 +77,10 @@ export function GmInterventionConfirmationPanel({
   }, [commandLabel]);
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
   const detailId = `gm-intervention-confirm-detail-${preview.interventionId}`;
+  // The refusal above already says what a conflict with the same words would.
+  const conflicts = preview.conflicts.filter(
+    ({ message }) => message !== preview.reason,
+  );
   const manualTakeoverRequired =
     preview.status === 'requires-manual-takeover' ||
     preview.conflicts.some((conflict) => conflict.requiresManualTakeover);
@@ -144,13 +148,13 @@ export function GmInterventionConfirmationPanel({
 
         <PrivateDetail privateMetadata={preview.privateMetadata} />
 
-        {preview.conflicts.length > 0 && (
+        {conflicts.length > 0 && (
           <section data-testid="gm-intervention-conflicts">
             <h4 className="text-text-theme-secondary text-xs font-semibold">
               Conflicts
             </h4>
             <ul className="list-disc pl-4">
-              {preview.conflicts.map((conflict) => (
+              {conflicts.map((conflict) => (
                 <li key={`${conflict.code}:${conflict.message}`}>
                   {conflict.message}
                   {conflict.requiresManualTakeover

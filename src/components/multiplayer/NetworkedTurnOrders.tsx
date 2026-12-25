@@ -147,12 +147,12 @@ export function NetworkedTurnOrders({
         <Button
           type="button"
           size="sm"
-          aria-label="Pass activation"
+          aria-label="Pass Activation"
           aria-describedby={describedBy}
           disabled={!enabled}
           onClick={() => onSendIntent(passActivationIntent(authorPeerId, id))}
         >
-          <PhoneLabel short="Pass" full="Pass activation" />
+          <PhoneLabel short="Pass" full="Pass Activation" />
         </Button>
       )}
       {!immersive && <EjectOrder context={context} id={id} />}
