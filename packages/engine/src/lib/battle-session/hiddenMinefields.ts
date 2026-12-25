@@ -18,9 +18,12 @@ import type { FogAudience } from '@/types/gameplay/FogView';
 import { GameEventType, type GameSide } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
-/** Who reads, in a battle between these sides. */
+/**
+ * Who reads, in a battle between these sides. Friends at one computer hold
+ * several sides, and it receives what any of them finds.
+ */
 export interface IMineReader {
-  readonly audience: FogAudience;
+  readonly audience: FogAudience | readonly GameSide[];
   readonly sides: readonly GameSide[];
 }
 
@@ -29,6 +32,10 @@ export const NO_SIDE: IMineReader = {
   audience: 'watcher',
   sides: ALL_GAME_SIDES,
 };
+
+/** The sides the reader holds; none for a watcher. */
+const heldSides = ({ audience }: IMineReader): readonly GameSide[] =>
+  audience === 'watcher' ? [] : [audience].flat();
 
 /**
  * Whether this field has not been shown to everybody. A side may still have
@@ -67,17 +74,16 @@ export function openingHidesMinefields(
  */
 export function minefieldFor(
   field: IRepresentedMinefieldState,
-  { audience, sides }: IMineReader,
+  reader: IMineReader,
 ): IRepresentedMinefieldState | undefined {
   const { detectedBySides: finders, ...plain } = field;
   if (!isUnknownMinefield(field)) return finders ? plain : field;
-  if (audience === 'watcher')
-    return sides.every((side) => finders?.includes(side))
+  if (reader.audience === 'watcher')
+    return reader.sides.every((side) => finders?.includes(side))
       ? { ...plain, hidden: false, revealed: true }
       : undefined;
-  return finders?.includes(audience)
-    ? { ...plain, detectedBySides: [audience] }
-    : undefined;
+  const own = heldSides(reader).filter((side) => finders?.includes(side));
+  return own.length > 0 ? { ...plain, detectedBySides: own } : undefined;
 }
 
 /**
@@ -101,7 +107,10 @@ function findFor(
   reader: IMineReader,
 ): IMinefieldChangedPayload | undefined {
   const { hex, minefield, detectingSide, reason } = payload;
-  if (detectingSide !== undefined && detectingSide === reader.audience) {
+  if (
+    detectingSide !== undefined &&
+    heldSides(reader).includes(detectingSide)
+  ) {
     const { detectedBySides: _finders, ...plain } = minefield ?? {};
     return minefield
       ? { ...payload, minefield: plain as IRepresentedMinefieldState }

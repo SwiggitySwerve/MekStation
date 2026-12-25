@@ -19,7 +19,7 @@ import {
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import { projectEventForViewerClass } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 /**
@@ -90,8 +90,11 @@ export function audienceDigest(
   input: IMatchAudienceInput,
 ): string {
   const cache = new FogOfWarVisibilityCache();
-  const side = sideOfPlayer(input.sideAssignments, audience.playerId);
-  const reader = { ...NO_SIDE, ...(side && { audience: side as GameSide }) };
+  const held = sidesOfPlayer(input.sideAssignments, audience.playerId);
+  const reader = {
+    ...NO_SIDE,
+    ...(held.length > 0 && { audience: held as readonly GameSide[] }),
+  };
   const projected: Record<string, unknown>[] = [];
   for (const event of events) {
     const fogged = filterEventForPlayer(event, audience.playerId, state, {

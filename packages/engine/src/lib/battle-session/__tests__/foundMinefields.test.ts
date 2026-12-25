@@ -72,6 +72,16 @@ describe('a minefield one side has found', () => {
     expect(told(second, Opponent)).toBeUndefined();
   });
 
+  it('is known at a computer that holds its finder among other sides', () => {
+    const reader = { audience: [Player, Third], sides: SIDES };
+    expect(minefieldFor(foundBy(Opponent, Third), reader)).toEqual(
+      foundBy(Third),
+    );
+    expect(minefieldFor(foundBy(Opponent), reader)).toBeUndefined();
+    expect(minefieldEventFor(find(Third), reader)).toBeDefined();
+    expect(minefieldEventFor(find(Opponent), reader)).toBeUndefined();
+  });
+
   it('is told of to watchers by the last side that finds it', () => {
     expect(told(find(Third, foundBy(Player, Opponent)), 'watcher')).toEqual({
       operation: 'set',

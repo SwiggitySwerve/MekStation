@@ -15,10 +15,7 @@ import type {
   MovementType,
 } from '@/types/gameplay';
 
-import {
-  calculatePathMovementCost,
-  getPavementRoadBonusMP,
-} from './calculations';
+import { calculatePathMovementCost } from './calculations';
 import {
   movementCostContextForCapability,
   pilotMovementFacts,
@@ -28,7 +25,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
 } from './lateralShift';
 import { movementModeForPath } from './mode';
-import { entersOnlyPavementOrRoad } from './pathfinding';
+import { roadBonusOn } from './roadBonus';
 
 /** What the order was priced with. */
 export interface IMovePricing {
@@ -62,7 +59,7 @@ function pricedWith(
 }
 
 /**
- * The MP a vehicle's walk and run gain while it has entered only pavement and
+ * The MP a vehicle's walk and run gain while it has kept to pavement and
  * road (MegaMek 48fcb2f64 MoveStep.java:2307-2328).
  */
 export function roadBonusAlong(
@@ -72,9 +69,7 @@ export function roadBonusAlong(
   pricing: IMovePricing,
 ): number {
   const { context, mode } = pricedWith(movementType, pricing);
-  return entersOnlyPavementOrRoad(grid, path, mode)
-    ? getPavementRoadBonusMP(mode, context)
-    : 0;
+  return roadBonusOn(grid, path, mode, context);
 }
 
 /**

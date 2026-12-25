@@ -347,8 +347,7 @@ export class InteractiveSession
       gameUnits,
       playerUnits,
       opponentUnits,
-      config.environmentalConditions?.temperature,
-      config.environmentalConditions?.atmosphere,
+      config.environmentalConditions,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {

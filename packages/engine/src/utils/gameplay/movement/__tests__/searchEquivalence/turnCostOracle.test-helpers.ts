@@ -415,7 +415,7 @@ function routesByBudget(
         if (hexEquals(start, next) || !isInBounds(grid, next)) continue;
         if (
           options?.requirePavementRoadBonusSurface &&
-          !hexHasPavementRoadBonusSurface(grid, next, movementType)
+          !hexHasPavementRoadBonusSurface(grid, next)
         )
           continue;
         const entry = getHexMovementCost(

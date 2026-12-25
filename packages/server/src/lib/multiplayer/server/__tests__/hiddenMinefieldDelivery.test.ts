@@ -71,7 +71,7 @@ function unit(id: string, side: GameSide, r: number): IAdaptedUnit {
 }
 
 /** A hosted match whose opening lays one hidden and one known field. */
-async function minedHost() {
+async function minedHost(opponent = 'player-two') {
   const store = new InMemoryMatchStore();
   const now = new Date().toISOString();
   await store.createMatch({
@@ -80,7 +80,7 @@ async function minedHost() {
     playerIds: ['player-one', 'player-two'],
     sideAssignments: [
       { playerId: 'player-one', side: 'player' },
-      { playerId: 'player-two', side: 'opponent' },
+      { playerId: opponent, side: 'opponent' },
     ],
     status: 'active',
     createdAt: now,
@@ -304,6 +304,38 @@ describe('hidden minefields on the hosted wire', () => {
     expect(names(again['player-one'].sent)).not.toMatch(/detect|3,-2/);
     // Both peers of the other channel hear each answer.
     expect(await reconnect(host)).not.toMatch(/detect|3,-2/);
+  });
+
+  it('tells a player with two sides what either of them finds', async () => {
+    const { host, store, session } = await minedHost('player-one');
+    const find = createMinefieldChangedEvent(
+      MATCH_ID,
+      session.getSession().events.length,
+      1,
+      GamePhase.Movement,
+      {
+        operation: 'detect',
+        hex: { q: 3, r: -2 },
+        minefield: { ...FIELD, hidden: true },
+        detectingSide: GameSide.Opponent,
+        reason: 'detection',
+      },
+    );
+    session.appendEvent(find);
+    await store.appendEvent(MATCH_ID, find);
+    const player = socket();
+    host.attachSocket(player, 'player-one');
+    await host.handleSessionJoin(
+      player,
+      'player-one',
+      undefined,
+      MATCH_ID,
+      0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    expect(
+      fold(received(player.sent)).minefields?.[HIDDEN]?.detectedBySides,
+    ).toEqual([GameSide.Opponent]);
   });
 
   it('shows a field the client never heard of once it goes off', async () => {

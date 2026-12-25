@@ -27,7 +27,7 @@ import {
   canFogAudienceSeeUnit,
   type IFogOfWarConfig,
 } from '@/lib/multiplayer/server/fogOfWar';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import type { IViewerAudienceRuntimeContext } from './ViewerAudienceProjector';
@@ -78,11 +78,12 @@ export function createMatchWireSealedChoiceAudienceContext(
   return {
     hidesMinefields: openingHidesMinefields(events),
     mineReader(viewer) {
-      const side = isSpectatorPlayer(seats, viewer.principalId)
-        ? undefined
-        : sideOfPlayer(state.sideAssignments, viewer.principalId);
+      const held = isSpectatorPlayer(seats, viewer.principalId)
+        ? []
+        : sidesOfPlayer(state.sideAssignments, viewer.principalId);
       return {
-        audience: (side as GameSide | undefined) ?? NO_SIDE.audience,
+        audience:
+          held.length > 0 ? (held as readonly GameSide[]) : NO_SIDE.audience,
         sides: battleSides(state.units),
       };
     },
@@ -105,12 +106,12 @@ export function createMatchWireSealedChoiceAudienceContext(
       // spectators are branded player or gm.
       const watching = isSpectatorPlayer(seats, viewer.principalId);
       if (viewer.role === 'gm' && !watching) return true;
-      const side = watching
-        ? undefined
-        : sideOfPlayer(state.sideAssignments, viewer.principalId);
+      const sides: readonly string[] = watching
+        ? []
+        : sidesOfPlayer(state.sideAssignments, viewer.principalId);
       // An order that is never revealed still reaches a game master who
       // plays no side.
-      if (!side) {
+      if (sides.length === 0) {
         const order = event as IGameEvent;
         return (
           leadsMatch(viewer) &&
@@ -118,7 +119,8 @@ export function createMatchWireSealedChoiceAudienceContext(
         );
       }
       const actorId = declarationActorId(event);
-      return actorId !== null && state.units[actorId]?.side === side;
+      const side = actorId === null ? undefined : state.units[actorId]?.side;
+      return side !== undefined && sides.includes(side);
     },
   };
 }

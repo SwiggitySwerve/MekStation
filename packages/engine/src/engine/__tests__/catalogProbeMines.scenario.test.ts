@@ -5,7 +5,9 @@
 import type {
   IGameEvent,
   IGameState,
+  IHex,
   IMinefieldChangedPayload,
+  IMovementInterruptedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
@@ -21,6 +23,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { catalogBattle } from './catalogBattle';
@@ -184,6 +187,41 @@ describe('a field found on the way', () => {
     expect(
       battle.session.getSession().currentState.units.attacker,
     ).toMatchObject({ hexesMovedThisTurn: 5, lockState: LockState.Locked });
+  });
+
+  it('stays the run a skid made of a sprint', () => {
+    const { battle, at } = mined(RAVEN, -3, [
+      'probes_see_through_woods',
+      'tacops_sprint',
+    ]);
+    const hexes = battle.session.getGrid().hexes as Map<string, IHex>;
+    for (const [key, hex] of hexes)
+      hexes.set(key, { ...hex, terrain: TerrainType.Pavement });
+    const from = battle.session.getSession().events.length;
+    const { heat } = battle.session.getSession().currentState.units.attacker;
+    // Finds the field from the first hex, then fails the roll where it turns.
+    battle.load([5, 5, 1, 1]);
+    battle.session.applyMovement(
+      'attacker',
+      { q: at.q + 1, r: at.r - 7 },
+      Facing.Northeast,
+      MovementType.Sprint,
+    );
+
+    const { events, currentState } = battle.session.getSession();
+    expect(
+      events
+        .slice(from)
+        .filter(({ type }) => type === GameEventType.MovementInterrupted)
+        .map(({ payload }) => (payload as IMovementInterruptedPayload).cause),
+    ).toEqual(['fall', 'skid', 'probe']);
+    expect(currentState.units.attacker).toMatchObject({
+      movementThisTurn: MovementType.Run,
+      sprintedThisTurn: false,
+      skiddedThisTurn: true,
+      heat: heat + 2,
+      lockState: LockState.Planning,
+    });
   });
 
   it('gives no further move when it finds nothing, and no second search', () => {

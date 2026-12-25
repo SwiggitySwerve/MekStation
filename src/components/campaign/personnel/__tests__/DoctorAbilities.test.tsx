@@ -6,6 +6,7 @@ import React from 'react';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
+import { buyEdge } from '@/stores/campaign/doctorActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -44,6 +45,11 @@ function open(tab: string, overrides: Partial<ICampaignRosterEntry> = {}) {
   fireEvent.click(screen.getByRole('tab', { name: tab }));
 }
 
+const useSupportEdge = (on: boolean) =>
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...campaign().options, useSupportEdge: on } });
+
 const row = (name: string) =>
   within(screen.getByRole('heading', { name }).closest('li')!);
 
@@ -53,6 +59,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   campaignStore().getState().createCampaign('Clinic', 'mercenary');
   roster().initRoster(campaign().id);
+  useSupportEdge(true);
 });
 
 it('sells a doctor Edge and an ability for their experience', () => {
@@ -82,6 +89,24 @@ it('says what a doctor lacks for an ability', () => {
 it('stops at ten points of Edge', () => {
   open('Abilities', { edge: 10 });
   expect(row('Edge').queryByRole('button')).toBeNull();
+});
+
+it('sells no Edge while it is off, and says that bought points wait', () => {
+  useSupportEdge(false);
+  open('Abilities', { edge: 2 });
+  expect(row('Edge').queryByRole('button')).toBeNull();
+  expect(
+    row('Edge').getByText(/^Edge For Doctors is off in the options\./),
+  ).toBeVisible();
+  expect(buyEdge('doc')).toMatchObject({ applied: false });
+  expect(doc()).toMatchObject({ edge: 2, xp: 115 });
+});
+
+it('does not mention Edge to a doctor without any while it is off', () => {
+  useSupportEdge(false);
+  open('Abilities');
+  expect(screen.queryByRole('heading', { name: 'Edge' })).toBeNull();
+  expect(row('Trauma Surgeon').getByRole('button')).toBeEnabled();
 });
 
 it('sells nothing to a guest or for somebody who has left', () => {
