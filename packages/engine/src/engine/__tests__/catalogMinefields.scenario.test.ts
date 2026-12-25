@@ -14,6 +14,7 @@ import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
+const SCORPION = 'battlemechs/1-age-of-war/standard/Scorpion SCP-1N';
 
 const CONVENTIONAL: IRepresentedMinefieldState = {
   type: 'conventional',
@@ -101,6 +102,32 @@ describe('a minefield in a player battle', () => {
     const field = state().minefields?.[`${mined.q},${mined.r}`];
     expect(field).toMatchObject({ hidden: false, revealed: true });
     expectReplayMatches(battle);
+  });
+
+  // The kick table from the front (Minefield.java:73-74, QuadMek.java:570-578).
+  it("strikes a quad's front legs", () => {
+    const struck = (minefield: Partial<IRepresentedMinefieldState>) => {
+      const { battle, walkIn } = minedBattle(SCORPION, {
+        ...CONVENTIONAL,
+        ...minefield,
+      });
+      const events = walkIn([6, 6, 1, 6]);
+      expectReplayMatches(battle);
+      return events
+        .filter((event) => event.type === GameEventType.DamageApplied)
+        .map((event) => (event.payload as { location: string }).location);
+    };
+    expect(struck({ damagePerLeg: 0, density: 10 })).toEqual([
+      'left_arm',
+      'right_arm',
+    ]);
+    // A field that strikes every leg strikes all four.
+    expect(struck({})).toEqual([
+      'left_leg',
+      'right_leg',
+      'left_arm',
+      'right_arm',
+    ]);
   });
 
   it('does nothing when the detonation roll misses', () => {

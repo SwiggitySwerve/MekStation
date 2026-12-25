@@ -33,7 +33,7 @@ import { entryAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { isSmallUnit } from '../infantry/identity';
-import { isLegLocation } from '../legLocations';
+import { isLegLocation, legLocations } from '../legLocations';
 import { setOffEmp } from './empPulse';
 import {
   blastInfantry,
@@ -456,9 +456,9 @@ export function blastMechLegs(
   damage: number,
 ): void {
   if (damage <= 0 || !Number.isFinite(damage)) return;
-  const legs: CombatLocation[] = ['left_leg', 'right_leg'];
-  if (host.state().units[unitId]?.isTripod) legs.push('center_leg');
-  for (const leg of legs) {
+  const mech = host.state().units[unitId];
+  if (!mech) return;
+  for (const leg of legLocations(mech)) {
     const unit = host.state().units[unitId];
     if (!unit || unit.destroyed) break;
     strike(host, unitId, leg, damage);
@@ -556,6 +556,7 @@ function strikeByDensity(
     if (!unit || unit.destroyed) break;
     const location = determinePhysicalHitLocation('kick', host.d6Roller, {
       isTripod: unit.isTripod,
+      isQuad: unit.isQuad,
     });
     strike(host, unitId, location, Math.min(MINE_CLUSTER, left));
   }
