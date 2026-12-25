@@ -118,5 +118,13 @@ describe('a FrankenMek with light jets', () => {
     expect(
       getCalculationService().calculateBattleValue(mech(light())),
     ).not.toBe(getCalculationService().calculateBattleValue(mech(temax())));
+    // The same 'Mech valued at a jump of 2: the four jets in its slots must not
+    // stand in for it (Mek.java:2079-2131).
+    const value = (jumpMP: number) =>
+      getCalculationService().calculateBattleValue({
+        ...mech(light()),
+        jumpMP,
+      });
+    expect(value(2)).toBeLessThan(value(3));
   });
 });
