@@ -274,7 +274,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     expect(appended[6].phase).toBe(GamePhase.Movement);
     expect(result.currentState.units['lam-1']).toMatchObject({
       destroyed: true,
-      destroyedLocations: ['center_torso'],
+      destroyedLocations: ['center_torso', 'center_torso_rear'],
       pilotWounds: 0,
       armor: expect.objectContaining({ center_torso: 0 }),
       structure: expect.objectContaining({ center_torso: 0 }),
