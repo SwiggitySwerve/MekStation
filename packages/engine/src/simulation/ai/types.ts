@@ -50,8 +50,8 @@ export type RetreatEdge =
  */
 export interface IBotBehavior {
   /**
-   * Health percentage threshold to trigger retreat (0-1).
-   * Default: 0.3 (retreat at 30% health)
+   * Share of internal structure lost (0-1) above which the bot retreats.
+   * Default: 0.3 (retreat once more than 30% of the structure is gone)
    */
   readonly retreatThreshold: number;
 
