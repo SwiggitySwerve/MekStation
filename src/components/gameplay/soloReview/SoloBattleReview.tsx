@@ -12,8 +12,10 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
+import { battleEndKind } from '@/components/gameplay/post-battle/battleResultBanner';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { Button, Notice } from '@/components/ui';
+import { KindSign } from '@/components/ui/LogKind';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
 import {
@@ -30,7 +32,6 @@ import {
   SettlementReceiptPanel,
   UnitReportTable,
 } from './SoloBattleReview.sections';
-import { winnerLabel } from './soloReviewModel';
 import { readSoloReviewRules } from './soloReviewRules';
 
 export interface ISoloBattleReviewProps {
@@ -115,6 +116,7 @@ export function SoloBattleReview({
 }: ISoloBattleReviewProps): ReactElement {
   const named = useNamedReport(report);
   const outcome = battleResultForSide(report.winner);
+  const endReason = battleEndLabel(report, outcome);
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
   const canApply = complete && !receipt;
@@ -141,31 +143,18 @@ export function SoloBattleReview({
         >
           {BATTLE_RESULT_LABEL[outcome]}
         </p>
-        <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
-          <div>
-            <dt className="text-text-theme-secondary text-xs">Winner</dt>
-            <dd className="text-text-theme-primary text-sm font-medium">
-              {winnerLabel(report.winner)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-theme-secondary text-xs">Reason</dt>
-            <dd className="text-text-theme-primary text-sm font-medium">
-              {battleEndLabel(report, battleResultForSide(report.winner))}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-theme-secondary text-xs">
-              {complete ? 'Ended on Turn' : 'Current Turn'}
-            </dt>
-            <dd
-              className="text-text-theme-primary text-sm font-medium"
-              data-testid="solo-review-turns"
-            >
-              {report.turnCount}
-            </dd>
-          </div>
-        </dl>
+        <p className="text-text-theme-secondary mt-2 text-base">
+          <KindSign
+            kind={battleEndKind(endReason, report.reason, outcome)}
+            word=""
+          />
+          <span className="ml-1.5">{endReason}</span> &middot;{' '}
+          <KindSign
+            kind="turns"
+            word={complete ? 'Ended on Turn' : 'Current Turn'}
+          />{' '}
+          <span data-testid="solo-review-turns">{report.turnCount}</span>
+        </p>
         {!complete && (
           <Notice className="mt-3">
             This battle has not finished, so its result cannot be applied.
