@@ -226,9 +226,13 @@ const NOT_A_SPARE_PART = /chassis mod|\[BA\]|^BA |battlearmor|^cargo/i;
 
 const VEHICLES = ['BattleMech', 'Vehicle', 'Aerospace'];
 
-/** The catalog states no unit types for most entries; those count as usable. */
+/**
+ * The catalog states no unit types for most entries; those count as usable. A
+ * bomb, which no unit mounts, has an empty list.
+ */
 const isForVehicles = ({ allowedUnitTypes }: EquipmentCatalogEntry): boolean =>
-  !allowedUnitTypes || allowedUnitTypes.some((one) => VEHICLES.includes(one));
+  !allowedUnitTypes?.length ||
+  allowedUnitTypes.some((one) => VEHICLES.includes(one));
 
 /**
  * One entry of several with the same name and technology: the one a repair of
@@ -240,8 +244,10 @@ function onePart(
 ): EquipmentCatalogEntry | undefined {
   const usable = entries.filter(isForVehicles);
   if (
-    entries.some(({ allowedUnitTypes }) =>
-      allowedUnitTypes?.every((one) => one === 'Infantry'),
+    entries.some(
+      ({ allowedUnitTypes }) =>
+        allowedUnitTypes?.length &&
+        allowedUnitTypes.every((one) => one === 'Infantry'),
     )
   )
     return undefined;

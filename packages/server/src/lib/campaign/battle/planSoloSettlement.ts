@@ -122,10 +122,12 @@ export function attributeSoloDeployment(
     if (unit.crewIds?.some((one) => pilots.get(one)?.assignedUnitId !== id))
       throw new Error('Vehicle crew no longer matches the roster');
     const current = body.unitCombatStates[id];
+    // What the stores held is no part of the unit's own condition.
+    const { bombs: _stores, ...opening } = condition;
     if (
       current &&
       (current.unitId !== id ||
-        hashState(condition) !==
+        hashState(opening) !==
           hashState(
             recordedCondition(design, {
               state: current,
