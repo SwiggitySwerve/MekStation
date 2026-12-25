@@ -17,6 +17,7 @@ export interface IBombLoad {
   readonly he: number;
   readonly cluster: number;
   readonly laserGuided?: number;
+  readonly inferno?: number;
 }
 
 /** The shape of a stored or sent bomb load, with the check its counts take. */
@@ -26,6 +27,7 @@ export const bombLoadShape = <Count extends z.ZodType<number>>(
   he: count,
   cluster: count,
   laserGuided: count.optional(),
+  inferno: count.optional(),
 });
 
 /**

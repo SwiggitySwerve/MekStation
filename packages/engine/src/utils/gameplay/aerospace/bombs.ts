@@ -15,7 +15,12 @@ import type { IAerospaceCombatState } from './state';
 import { hexDistance, hexEquals } from '../hexMath';
 
 export type BombType = keyof IBombLoad;
-export const BOMB_TYPES: readonly BombType[] = ['he', 'cluster', 'laserGuided'];
+export const BOMB_TYPES: readonly BombType[] = [
+  'he',
+  'cluster',
+  'laserGuided',
+  'inferno',
+];
 
 /** A bomb as its shots are recorded (BombType.java:486-651). */
 export const BOMBS = {
@@ -26,6 +31,8 @@ export const BOMBS = {
     weaponName: 'Laser-Guided Bomb',
     damage: 10,
   },
+  // Its harm is that of inferno missiles (`infernoBomb.ts`).
+  inferno: { weaponId: 'bomb-inferno', weaponName: 'Inferno Bomb', damage: 0 },
 } as const satisfies Record<BombType, unknown>;
 
 /** A dive starts between these altitudes (MMConstants.java:121-122). */

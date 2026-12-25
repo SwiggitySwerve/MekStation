@@ -34,6 +34,7 @@ import {
   bombsOf,
   type IBombDrop,
 } from './aerospace/bombs';
+import { dropInferno } from './aerospace/infernoBomb';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import { struckInGroupsEvents } from './fallOnUnit';
@@ -243,23 +244,29 @@ function levelsOf(
   return { low, high: low + height };
 }
 
-/** Everyone in a hex the blast reaches, friends too, each of them once. */
+/** Everyone on the ground in a hex, friends too. */
+const unitsOnGround = (
+  { currentState }: ICombatLog,
+  hex: IHexCoordinate,
+): readonly IUnitGameState[] =>
+  Object.values(currentState.units).filter(
+    (unit) =>
+      hexEquals(unit.position, hex) &&
+      !unit.destroyed &&
+      !unit.hasRetreated &&
+      !unit.hasEjected &&
+      !isAirborneGameUnit(unit),
+  );
+
+/** Everyone in a hex the blast reaches, each of them once. */
 function reachedUnits(
   session: ICombatLog,
   { hex, level }: IBlastCell,
   grid: IHexGrid,
   struck: ReadonlySet<string>,
 ): readonly IUnitGameState[] {
-  return Object.values(session.currentState.units).filter((unit) => {
-    if (
-      struck.has(unit.id) ||
-      !hexEquals(unit.position, hex) ||
-      unit.destroyed ||
-      unit.hasRetreated ||
-      unit.hasEjected ||
-      isAirborneGameUnit(unit)
-    )
-      return false;
+  return unitsOnGround(session, hex).filter((unit) => {
+    if (struck.has(unit.id)) return false;
     const { low, high } = levelsOf(unit, grid);
     return low <= level && level <= high;
   });
@@ -410,7 +417,15 @@ export function resolveBomb<Log extends ICombatLog>(
       ...(!hit && landed ? { landed: { q: landed.q, r: landed.r } } : {}),
     },
   });
-  return landed
-    ? explode(session, attackerId, type, landed, grid, diceRoller)
-    : session;
+  if (!landed) return session;
+  if (type === 'inferno')
+    return dropInferno(
+      session,
+      attackerId,
+      landed,
+      unitsOnGround(session, landed),
+      grid,
+      diceRoller,
+    );
+  return explode(session, attackerId, type, landed, grid, diceRoller);
 }

@@ -53,7 +53,7 @@ function flightOf(unit: Pick<IUnitGameState, 'combatState'> | undefined) {
  * the way it came in (ComputeSideTable.java:104). A spheroid strikes with its
  * aft guns only (ComputeToHitIsImpossible.java:1015-1040), so it looks away.
  */
-function strikePlace(
+export function strikePlace(
   attacker: Pick<IUnitGameState, 'combatState'>,
   target: IHexCoordinate,
 ): IPlace | undefined {

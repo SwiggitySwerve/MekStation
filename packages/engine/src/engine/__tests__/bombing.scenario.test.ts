@@ -23,6 +23,10 @@ import {
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSessionCore';
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
+import { endTurnFires, isBurning } from '@/utils/gameplay/hexFire';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
+import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -30,7 +34,7 @@ import { overflown } from './strafing.test-helpers';
 
 const FOE = { q: 0, r: 0 };
 const PLACES = { foe: FOE, friend: { q: 1, r: 0 }, far: { q: 0, r: -7 } };
-const LOAD = { he: 3, cluster: 2, laserGuided: 2 };
+const LOAD = { he: 3, cluster: 2, laserGuided: 2, inferno: 2 };
 
 const armed = (
   altitude: number,
@@ -81,6 +85,10 @@ const harmTo = (events: readonly IGameEvent[], unitId: string) =>
   harm(events)
     .filter((each) => each.unitId === unitId)
     .reduce((sum, { damage }) => sum + damage, 0);
+
+/** Heat a hit left waiting on the unit. */
+const heatOn = ({ currentState }: IGameSession, unitId: string) =>
+  currentState.units[unitId]?.pendingExternalHeat ?? 0;
 
 const drops = ({ events }: IGameSession) =>
   events
@@ -207,6 +215,7 @@ it('rolls for each bomb, spends it and takes two altitude for a dive', () => {
     he: 1,
     cluster: 1,
     laserGuided: 1,
+    inferno: 2,
   });
   expect(aircraft(session).altitude).toBe(2);
   const stored = session.events.map((event) => JSON.stringify(event));
@@ -290,5 +299,76 @@ describe('a laser-guided bomb', () => {
     const { events } = resolved(armed(4), guided);
     expect(harmTo(events, 'foe')).toBe(10);
     expect(harmTo(events, 'friend')).toBe(0);
+  });
+});
+
+describe('an inferno bomb', () => {
+  const inferno = order('dive-bomb', { hex: FOE, inferno: 1 });
+  const on = (foe: string) => resolved(armed(4, foe), inferno);
+
+  it("heats a 'Mech in its hex by 10 and nobody else", () => {
+    const session = resolved(armed(4), inferno);
+    expect(heatOn(session, 'foe')).toBe(10);
+    expect(heatOn(session, 'friend')).toBe(0);
+    expect(harm(session.events)).toEqual([]);
+  });
+
+  it('kills three troopers of a platoon with each missile', () => {
+    const battle = armed(4, 'infantry/bandit-motorized-point-rifle');
+    const before = Object.values(
+      battle.getSession().currentState.units.foe?.structure ?? {},
+    ).reduce((sum, points) => sum + points, 0);
+    expect(harmTo(resolved(battle, inferno).events, 'foe')).toBe(
+      Math.min(15, before),
+    );
+  });
+
+  it('kills a trooper of a squad with every third missile', () => {
+    const { events } = on(
+      'battlearmor/Achileus Light Battle Armor [David](Sqd4)',
+    );
+    expect(
+      events.filter(({ type }) => type === GameEventType.TrooperKilled),
+    ).toHaveLength(1);
+  });
+
+  it('rolls five times on a vehicle, which takes no damage', () => {
+    const { events } = on('vehicles/Vedette Medium Tank');
+    expect(
+      events.filter(({ type }) => type === GameEventType.AttackResolved),
+    ).toHaveLength(5);
+    expect(harm(events)).toEqual([]);
+  });
+
+  it('burns on bare ground from turn to turn, with Starting Fires only', () => {
+    const battle = armed(4);
+    const grid = battle.getGrid();
+    const burning = (session: IGameSession) =>
+      isBurning(
+        terrainFeaturesFromString(
+          effectiveSessionGrid(session, grid)?.hexes.get('0,0')?.terrain ?? '',
+        ),
+      );
+    expect(burning(resolved(battle, inferno))).toBe(false);
+
+    const session = battle.getSession();
+    const lit = resolveHexAttacks(
+      declareBombing(
+        {
+          ...session,
+          config: { ...session.config, optionalRules: [START_FIRES] },
+        },
+        inferno,
+      ),
+      dice(),
+      grid,
+    );
+    expect(burning(lit)).toBe(true);
+    const later = endTurnFires(
+      endTurnFires(lit, () => 1, grid),
+      () => 1,
+      grid,
+    );
+    expect(burning(later)).toBe(true);
   });
 });
