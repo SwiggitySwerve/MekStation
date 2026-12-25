@@ -711,6 +711,7 @@
   "src/components/customizer/__tests__/CustomizerWithRouter.hydration.test.tsx": 2500,
   "src/components/customizer/__tests__/CustomizerWithRouter.routing.test.tsx": 1780,
   "src/components/customizer/__tests__/UnitEditorWithRoutingStats.chassis.test.tsx": 770,
+  "src/components/customizer/__tests__/droneBV.statusBar.test.tsx": 1500,
   "src/components/customizer/__tests__/editorArmorOptions.test.tsx": 840,
   "src/components/customizer/__tests__/equipmentBrowserFamilies.test.tsx": 8730,
   "src/components/customizer/__tests__/frankenBV.readPoints.test.tsx": 2480,
