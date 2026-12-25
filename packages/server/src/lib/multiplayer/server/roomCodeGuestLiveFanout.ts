@@ -1,6 +1,5 @@
 /**
- * Live grant-channel ingest for a room-code guest (task 3.5; wire
- * emission removed by the finding #12 delivery unification).
+ * Live grant-channel ingest for a room-code guest.
  *
  * Grant frames stay off the client wire entirely. Delivery items are
  * ingested into the durable replica (offset after the hydration
@@ -114,7 +113,7 @@ async function recordCommittedRules(
 /**
  * Ingests live delivery items into the durable replica. Nothing here
  * reaches the client socket: live wire delivery is the session's
- * unified scoped sink (finding #12), and grant-only kinds plus empty
+ * unified scoped sink, and grant-only kinds plus empty
  * join handshakes are simply consumed.
  */
 async function fanOutGrantFrame(

@@ -9,7 +9,7 @@ import { itemAt } from '@/utils/indexed';
 /**
  * AI Weapon-Mode Selector — multi-mode weapon mode choice.
  *
- * Per `add-ai-resource-planning` design D4: multi-mode weapons (LB-X
+ * Multi-mode weapons (LB-X
  * cluster/slug, Ultra/Rotary rate-of-fire) always fire their default mode in
  * the legacy bot. This selector picks the mode that maximizes *expected
  * damage* given range and the remaining heat budget; ammunition is picked for
@@ -25,7 +25,7 @@ import { itemAt } from '@/utils/indexed';
  * mode" for legacy fixtures). The selected mode is recorded on the declared
  * attack so the combat engine resolves the chosen mode.
  *
- * Pure and deterministic — never consumes `SeededRandom` (design D6).
+ * Pure and deterministic — never consumes `SeededRandom`.
  */
 
 import type { IWeapon, IWeaponFiringMode } from './types';
@@ -219,15 +219,14 @@ export function selectAmmoMode(
 /**
  * Select the firing mode for one weapon.
  *
- * When `weaponModeSelection` is disabled (or the weapon has no `firingModes`
- * metadata), the weapon's default mode is returned — single-mode
- * pass-through. Otherwise the mode-kind heuristic picks the
- * expected-damage-maximizing mode.
+ * A weapon without `firingModes` metadata passes through. The round of an LB-X
+ * or MML is chosen at every tier; other modes only with `weaponModeSelection`,
+ * by the heuristic of their kind, and otherwise the default mode is returned.
  *
  * @param weapon  the weapon to select a mode for
  * @param ctx     range / target / heat / ammo context
- * @param enabled the tier's `weaponModeSelection` flag — `false` forces the
- *                default mode (the `Green`/`Regular` inert path)
+ * @param enabled the tier's `weaponModeSelection` flag (off for `Green` and
+ *                `Regular`)
  */
 export function selectWeaponMode(
   weapon: IWeapon,
@@ -279,7 +278,7 @@ export function selectWeaponMode(
 }
 
 /**
- * Per `add-ai-resource-planning` (A2) design D4: build the `weaponModes` map
+ * Build the `weaponModes` map
  * recorded on a declared attack — the selected firing mode of every
  * multi-mode weapon that survived the heat trim.
  *

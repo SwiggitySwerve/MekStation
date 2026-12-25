@@ -5,9 +5,7 @@
  * fire modes.
  */
 
-// =============================================================================
 // Weapon Type Detection
-// =============================================================================
 
 export function isLBXAC(weaponId: string): boolean {
   const id = weaponId.toLowerCase();

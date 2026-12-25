@@ -315,12 +315,14 @@ describe('K13 host intent deadline', () => {
     ).length;
     jest.useFakeTimers();
 
+    // The transport keeps its own watch for an absent game master.
+    const idleListeners = host.listenerCount();
     const pending = store.getState().advanceDay();
-    expect(host.listenerCount()).toBeGreaterThan(0);
+    expect(host.listenerCount()).toBeGreaterThan(idleListeners);
     await jest.advanceTimersByTimeAsync(COOP_ADVANCE_TIMEOUT_MS);
 
     expect(await pending).toBeNull();
-    expect(host.listenerCount()).toBe(0);
+    expect(host.listenerCount()).toBe(idleListeners);
     expect(store.getState().dayAdvanceInFlight).toBe(false);
     expect(
       (global.fetch as jest.Mock).mock.calls.filter(
@@ -476,7 +478,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   const full = jest
     .spyOn(Storage.prototype, 'setItem')
     .mockImplementation(() => {
-      throw new Error('exceeded the quota');
+      throw new DOMException('exceeded the quota', 'QuotaExceededError');
     });
 
   let report: unknown;
@@ -491,7 +493,7 @@ it('says so and stays usable when the browser storage is full', async () => {
   expect(store.getState().dayAdvanceInFlight).toBe(false);
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: expect.stringMatching(/not saved.*exceeded the quota/),
+      message: expect.stringMatching(/storage is full.*Nothing was lost/),
     }),
   );
   expect(await store.getState().advanceDay()).not.toBeNull();

@@ -72,6 +72,7 @@ const NO_LINE_OF_SIGHT_BADGE_LABEL_RESOLVERS = [
   { label: 'ELEV', patterns: ['elevation'] },
   { label: 'BLDG', patterns: ['building'] },
   { label: 'WOOD', patterns: ['woods'] },
+  { label: 'JGL', patterns: ['jungle'] },
   { label: 'SMK', patterns: ['smoke'] },
 ] as const satisfies readonly ReasonPatternBadgeLabelResolver[];
 

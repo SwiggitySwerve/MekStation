@@ -12,10 +12,6 @@ import {
 } from '@/services/core/createSingleton';
 import { getSQLiteService } from '@/services/persistence';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for vault contact persistence
  */
@@ -31,7 +27,6 @@ export class ContactRepository {
     const sqlite = getSQLiteService();
     await sqlite.initialize();
 
-    // Create contacts table if not exists
     sqlite.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_contacts (
         id TEXT PRIMARY KEY,
@@ -58,9 +53,6 @@ export class ContactRepository {
     this.initialized = true;
   };
 
-  /**
-   * Create a new contact
-   */
   readonly create = async (
     contact: Omit<IContact, 'id' | 'addedAt'>,
   ): Promise<IContact> => {
@@ -233,10 +225,6 @@ export class ContactRepository {
     };
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const contactRepositoryFactory: SingletonFactory<ContactRepository> =
   createSingleton((): ContactRepository => new ContactRepository());

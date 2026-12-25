@@ -3,7 +3,7 @@
 `hexTarget.ts` owns what of a hex can be targeted, its to-hit and what the
 damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 
-- A hex with woods or with a building can be targeted (`Targetable.java:48-50`).
+- A hex with woods, jungle or with a building can be targeted (`Targetable.java:48-50`).
 - The target is immobile, -4 (`HexTarget.java:147-150`). Its own woods and
   smoke add nothing (`Compute.java:3184-3260`); woods and smoke in between do.
   In a heavy industrial zone the shot is 1 harder (`Compute.java:3309-3311`).
@@ -11,9 +11,10 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   (`ComputeToHit.java:1100-1110`).
 - Woods clearing, or an adjacent building: every missile and pellet lands, with
   no cluster roll (`WeaponHandler.java:1933-1939`).
-- Woods: damage adds up in the terrain factor, light 50 and heavy 90
-  (`Terrains.java:591-598`). Heavy becomes light at 50 or less; at 0 the hex is
-  rough (`TWGameManager.java:12079-12115`).
+- Woods: damage adds up in the terrain factor, light 50 and heavy 90;
+  jungle 60, 100 and 130 (`Terrains.java:591-606`). At 90 or less they are at
+  most heavy, at 50 or less light; at 0 the hex is rough
+  (`TWGameManager.java:12079-12150`).
 - Building: the construction factor drops and the building is rubble at 0, by the
   rule of [damageable cover](damageableCover.RULES.md).
 - Infantry and battle armor cannot clear woods
@@ -38,8 +39,9 @@ What the building does for the units inside it, and to them:
 [buildingOccupants.RULES.md](buildingOccupants.RULES.md).
 
 Limits. No charge or death from above at a building; the computer strikes
-none. No jungle, ice or magma clearing, building armour or
-damage scaling, or fuel tanks. Ultra heavy woods do not exist here. A shot at a
+none. No ice or magma clearing, building armour or
+damage scaling, or fuel tanks. Ultra heavy woods do not exist here, but
+ultra heavy jungle does (`foliage.ts`). A shot at a
 hex is never indirect and has no chosen fire mode. An aircraft
 shoots at a hex only in a strafing run or with bombs. A strike ends the unit's fire. Artillery at a hex has its own rules:
 [artillery](artillery/RULES.md).

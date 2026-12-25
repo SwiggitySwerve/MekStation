@@ -1,5 +1,5 @@
 /**
- * Campaign share service (task 2.2).
+ * Campaign share service.
  *
  * The server-side half of sharing a campaign: issue a grant against a
  * campaign this server actually owns, list the active grants with their
@@ -77,7 +77,7 @@ function requireSourceCampaign(
     return { kind: 'refused', reason: 'invalid-request' };
   }
   // An enrolled app workspace has one owner and no share surface; a
-  // headless solo campaign (no workspace) keeps its Phase 3 behaviour.
+  // headless solo campaign (no workspace) can be shared.
   if (findSoloWorkspace(db, campaignId)) {
     return { kind: 'refused', reason: 'solo-workspace' };
   }
@@ -113,7 +113,7 @@ function requireCampaignGm(
   campaignId: string,
   callerId: string,
 ): CampaignShareResult<true> {
-  // THE #29 BOUNDARY, not a design (finding #33). A campaign with no
+  // THE #29 BOUNDARY, not a design. A campaign with no
   // participants has no principal to authorize against: the record
   // carries no owner, and `originDeviceId` is a UUID the browser mints
   // for itself. There is therefore literally nothing to check here - a

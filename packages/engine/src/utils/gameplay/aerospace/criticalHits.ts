@@ -40,10 +40,6 @@ import {
   engineIsGone,
 } from './state';
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export type AerospaceCritCategory = 'none' | AerospaceComponent;
 
 /** The hit location roll of the hit that calls for the critical. */
@@ -99,9 +95,7 @@ export interface IResolveAerospaceCriticalHitParams {
   readonly diceRoller?: D6Roller;
 }
 
-// ============================================================================
 // What each location roll puts at risk
-// ============================================================================
 
 /** The results for the location rolls 2 to 12, in order. */
 type CritTable = Readonly<
@@ -214,9 +208,7 @@ export function aerospaceCritForLocation(
   return result;
 }
 
-// ============================================================================
 // Apply a lasting result to state
-// ============================================================================
 
 const lastingAppliers: Partial<
   Record<
@@ -252,9 +244,7 @@ export function applyAerospaceCritical(
   return lastingAppliers[category]?.(state) ?? state;
 }
 
-// ============================================================================
 // Resolve
-// ============================================================================
 
 /**
  * The working gun of `arc` that a weapon critical destroys, each as likely as

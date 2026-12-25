@@ -29,9 +29,7 @@ import {
 } from './events';
 import { getArcArmor, setArcArmor, type IAerospaceCombatState } from './state';
 
-// ============================================================================
 // Public result shape
-// ============================================================================
 
 export interface IAerospaceDamageResult {
   /** The updated combat state (armor / SI / flags). */
@@ -50,9 +48,7 @@ export interface IAerospaceDamageResult {
   readonly events: readonly AerospaceEvent[];
 }
 
-// ============================================================================
 // Configuration for a damage call
-// ============================================================================
 
 export interface IAerospaceResolveDamageParams {
   /** Unit-id string used in events. */
@@ -82,9 +78,7 @@ export interface IAerospaceResolveDamageParams {
   readonly diceRoller?: D6Roller;
 }
 
-// ============================================================================
 // Resolver
-// ============================================================================
 
 /**
  * Apply aerospace damage to arc armor then SI. Returns a new combat state plus

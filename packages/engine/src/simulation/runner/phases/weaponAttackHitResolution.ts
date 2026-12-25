@@ -369,7 +369,7 @@ export function resolveWeaponHit(options: {
     currentState.units[unitId]?.position,
   );
 
-  // Per `add-combat-fidelity-suite` Phase 3: thread a
+  // Thread a
   // `criticalContext` into the damage state so `resolveDamage`
   // dispatches `resolveCriticalHits` per location where the
   // 2d6 trigger crosses 8+. The context bundles the resolver's
@@ -597,7 +597,7 @@ export function resolveWeaponHit(options: {
     jam: mount.jam,
   });
 
-  // Per `add-combat-fidelity-suite` Phase 3: emit the crit chain
+  // Emit the crit chain
   // produced by `resolveCriticalHits` (via `resolveDamage`). Causal
   // ordering: AFTER the full damage chain (DamageApplied →
   // LocationDestroyed → TransferDamage) and BEFORE the `UnitDestroyed`
@@ -619,10 +619,9 @@ export function resolveWeaponHit(options: {
     critDestructionCause = emitted.destructionCause;
   }
 
-  // Per `add-combat-fidelity-suite` Phase 4 (`ammo-explosion-system`
-  // delta): when the resolver flagged an ammo slot as destroyed, emit
-  // `AmmoExplosion` and cascade the explosion damage through the
-  // canonical transfer chain. May itself destroy the unit.
+  // When the resolver flagged an ammo slot as destroyed, emit `AmmoExplosion`
+  // and cascade the explosion damage through the canonical transfer chain. May
+  // itself destroy the unit.
   const ammoExplosionResult = applyCritAmmoExplosions({
     currentState,
     events,

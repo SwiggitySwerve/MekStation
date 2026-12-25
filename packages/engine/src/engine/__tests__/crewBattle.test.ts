@@ -110,7 +110,7 @@ it('rolls piloting with the seat of its pilot counted', () => {
   const whole = unit(catalogBattle(QUADVEE, 3), 'attacker');
   const seat = (state: typeof whole) =>
     resolvePSR({
-      ...buildPsrUnitModifierInputs(state),
+      ...buildPsrUnitModifierInputs(state, null),
       psr: createDamagePSR('attacker'),
       componentDamage: state.componentDamage!,
       pilotWounds: 0,

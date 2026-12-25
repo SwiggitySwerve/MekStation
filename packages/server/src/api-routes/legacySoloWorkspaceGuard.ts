@@ -7,7 +7,7 @@
  * names a campaign roster unit. For an enrolled app workspace only the
  * internal deployment path (`materializeSoloDeployment`) may write one, so
  * the public force routes refuse to attach, move, copy, edit or clear it.
- * A headless Phase 3 solo campaign has no workspace and is not protected
+ * A headless solo campaign has no workspace and is not protected
  * here: `findSoloWorkspace` is the one predicate.
  *
  * A pilot named by an enrolled workspace roster, deployed or in reserve,

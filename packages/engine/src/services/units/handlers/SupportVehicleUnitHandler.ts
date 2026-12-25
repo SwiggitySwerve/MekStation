@@ -77,10 +77,6 @@ import {
 } from './vehicleHandlerBV';
 import { nativeVehicleTechnology } from './vehicleHandlerWeight';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /**
  * Motion type string to enum mapping for support vehicles
  */
@@ -120,9 +116,7 @@ const VEHICLE_LOCATION_MAP: Record<
   body: VehicleLocation.BODY,
 };
 
-// ============================================================================
 // Support Vehicle Unit Handler
-// ============================================================================
 
 /**
  * Handler for support vehicle units
@@ -496,9 +490,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create Support Vehicle handler instance

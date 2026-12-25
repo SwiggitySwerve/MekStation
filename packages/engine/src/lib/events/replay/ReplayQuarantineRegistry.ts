@@ -1,6 +1,5 @@
 /**
- * Per-authority-scope replay quarantine (replay-safety PR 17, per
- * design D7).
+ * Per-authority-scope replay quarantine.
  *
  * Unsupported history quarantines EXACTLY ONE authority scope: the
  * registry records a typed reason (unsupported type/version, invalid
@@ -14,16 +13,12 @@
  * registry doubles as the D7 session record of quarantine reason +
  * recovery action.
  *
- * BRANCH-ERA DEFERRAL (task 17.3) - SPENT. The condition this header
- * named has been met: `add-authoritative-history-branches` landed its
- * immutable branch records, activation CAS and correction leases, so
- * lineage validation is no longer deferred. Umbrella task 15.4 adds
- * the recovery-time corruption classes to the vocabulary below -
+ * The vocabulary below includes the recovery-time corruption classes -
  * `sequence-gap`, `broken-lineage`, `duplicate-receipt` and
  * `missing-digest` - detected by `AuthorityQuarantine` and quarantined
  * through this same registry, per session, with no second registry and
- * no durable table. `broken-root-continuity` keeps its existing
- * meaning for the fixed-root identity checks.
+ * no durable table. `broken-root-continuity` keeps its meaning for the
+ * fixed-root identity checks.
  */
 
 import type { ReplaySchemaRegistry } from './ReplaySchemaRegistry';

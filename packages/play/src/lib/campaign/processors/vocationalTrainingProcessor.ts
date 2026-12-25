@@ -9,7 +9,7 @@
  * Based on MekHQ CampaignNewDayManager.java:1882-1915
  *
  * NPC behavior: SKIP — pilot===null means NPC with no vault identity;
- * vault-only per Council #2 NPC domain matrix (progression domain).
+ * vault-only (progression domain).
  *
  * @module campaign/processors/vocationalTrainingProcessor
  */
@@ -38,15 +38,10 @@ import {
   type IDayEvent,
 } from '../dayPipeline';
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
 /**
  * Checks if a roster entry is eligible for vocational training.
  *
- * NPC behavior: SKIP if pilot===null (progression domain, vault-only per
- * Council #2 NPC domain matrix).
+ * NPC behavior: SKIP if pilot===null (progression domain, vault-only).
  *
  * Must be: ACTIVE, not a DEPENDENT, at least 13 when a birth date is known,
  * pilot must be resolved (non-null).
@@ -81,7 +76,7 @@ function isEligibleForVocational(
 /**
  * Apply vocational training results to the roster store.
  *
- * Per PR4 of `wire-iperson-hard-cutover`: writes XP + timer updates as
+ * Writes XP + timer updates as
  * roster patches via `applyPilotPatches`. The personnel Map is gone.
  */
 function applyVocationalResults(
@@ -122,13 +117,11 @@ function applyVocationalResults(
   }
 }
 
-// =============================================================================
 // Main Processor Function
-// =============================================================================
 
 /**
  * Processes vocational training for all eligible personnel.
- * Per PR4 of `wire-iperson-hard-cutover`: reads entries from
+ * Reads entries from
  * `stores.roster` (canonical source) and commits XP + timer
  * updates as roster patches via `applyPilotPatches`.
  */
@@ -158,7 +151,7 @@ export function processVocationalTraining(
       continue;
     }
 
-    // Read timer from roster entry (PR1.5 added traits to ICampaignRosterEntry).
+    // Read timer from roster entry.
     const timer = (entry.traits?.vocationalXPTimer ?? 0) + 1;
 
     if (timer >= checkFrequency) {
@@ -192,9 +185,7 @@ export function processVocationalTraining(
   return { updatedCampaign: campaign, events };
 }
 
-// =============================================================================
 // Day Processor Implementation
-// =============================================================================
 
 export function createVocationalTrainingProcessor(
   stores: ICampaignDayStores,

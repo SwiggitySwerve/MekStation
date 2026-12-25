@@ -47,7 +47,8 @@ const engineSinks = (design: UnitState) =>
     calculateIntegralHeatSinks(design.engineRating, design.engineType),
   );
 
-const hasMyomer = (design: UnitState) =>
+/** The special myomers of a design, each kind once. */
+export const myomerKinds = (design: UnitState): readonly string[] =>
   Array.from(
     new Set([
       ...design.equipment
@@ -55,9 +56,8 @@ const hasMyomer = (design: UnitState) =>
         .map(({ equipmentId }) => equipmentId),
       ...(design.enhancement === MovementEnhancementType.TSM ? ['tsm'] : []),
     ]),
-  )
-    .sort()
-    .join();
+  ).sort();
+const hasMyomer = (design: UnitState) => myomerKinds(design).join();
 
 /** Actuators an arm can lack; every arm has the upper ones. */
 const ARM_PARTS = [

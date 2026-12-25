@@ -1,9 +1,9 @@
 /**
  * IPlayerStore — pluggable persistence contract for player profiles.
  *
- * Wave 2 ships only `InMemoryPlayerStore`; future changes can swap in
- * SQLite / Postgres without touching call sites. Every method is async
- * so a network-backed implementation never has to break the contract.
+ * `InMemoryPlayerStore` implements it; SQLite / Postgres can be swapped
+ * in without touching call sites. Every method is async so a
+ * network-backed implementation never has to break the contract.
  *
  * Lifecycle:
  *   - `getOrCreatePlayer` is called on first authentication for a

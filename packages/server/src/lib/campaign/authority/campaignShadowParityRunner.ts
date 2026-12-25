@@ -1,5 +1,5 @@
 /**
- * The shadow-parity runner (D10): replays the journal beside the live
+ * The shadow-parity runner: replays the journal beside the live
  * snapshot, compares the two, and cuts a `shadowing` campaign over or
  * blocks it.
  *

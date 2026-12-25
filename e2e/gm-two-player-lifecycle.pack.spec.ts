@@ -46,13 +46,11 @@
  * flag written in one place and cleared in none. Both faults are duplicates
  * or omissions of frames the server really sent.
  *
- * THREE NON-CLAIMS. `reconnecting`: `reconnectScheduled` is a real field
- * (client.ts:1125) that deriveState maps (:202), but no available lever
- * renders it - three were tried with a MutationObserver recording EVERY
- * transition (plain close; close plus one refused reopen; setOffline, inert
- * because routeWebSocket dials from Playwright's process) and the series
- * steps straight to `behind`; widening the outage is barred by
- * maxReconnectAttempts: 2 and the 60s seat grace. `rewound`:
+ * THREE NON-CLAIMS. `reconnecting`: shown from a lost connection until the
+ * next socket opens, then `behind` until `ReplayEnd`. That wait is under a
+ * second here, too short to hold for `capturePosture`; client.test.ts and
+ * NetworkedBattleHud.status.test.tsx cover it.
+ * `rewound`:
  * PROJECTION_REWOUND is in no server vocabulary (Protocol.ts:741-787).
  * `rebuilding`: a pure function of a correction lease no in-paths lever
  * acquires (EventHistoryDurableRebuild.ts:45-59). Simulating either frame
@@ -304,9 +302,8 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
       { timeout: 30_000 },
     );
 
-    // behind: socket death plus ONE refused reopen (two abandons the session
-    // at maxReconnectAttempts: 2), ReplayEnd held again - it is the only frame
-    // clearing recoveringFromGap AND setting ready (client.ts:288-311).
+    // behind: socket death plus one refused reopen, ReplayEnd held again. The
+    // next reopen succeeds, and only ReplayEnd makes the client ready.
     harness.holdReplayEnd();
     harness.closeAndRefuse(1);
     await capturePosture(guestPage, 'behind', seenText, evidence, 30_000);
