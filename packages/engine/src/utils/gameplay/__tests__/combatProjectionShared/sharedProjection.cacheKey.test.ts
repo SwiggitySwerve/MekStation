@@ -322,6 +322,7 @@ describe('shared projection cache key (perf P5)', () => {
     const FIELD_CHANGES: { readonly [K in NonFlagTokenField]: unknown } = {
       unitId: 'enemy-renamed',
       name: 'Renamed',
+      designName: 'Renamed',
       passengersAboard: 2,
       side: GameSide.Player,
       position: { q: 1, r: -2 },

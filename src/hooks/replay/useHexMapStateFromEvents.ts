@@ -29,6 +29,7 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   IUnitDestroyedPayload,
+  IUnitEjectedPayload,
   IUnitArrivedPayload,
   IUnitBoardedPayload,
   IUnitGotOffPayload,
@@ -73,6 +74,7 @@ import {
   applyPlatoonCount,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
+import { createReplayStateReader } from './useSharedReplayPlayer.helpers';
 
 export interface ReplayHexMapState {
   readonly tokens: readonly IUnitToken[];
@@ -122,7 +124,8 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
-  [GameEventType.UnitDestroyed]: applyUnitDestroyedEvent,
+  [GameEventType.UnitDestroyed]: applyUnitWreckedEvent,
+  [GameEventType.UnitEjected]: applyUnitWreckedEvent,
   [GameEventType.UnitArrived]: applyUnitArrivedEvent,
   [GameEventType.UnitBoarded]: applyUnitBoardedEvent,
   [GameEventType.UnitGotOff]: applyUnitGotOffEvent,
@@ -393,11 +396,12 @@ function applyTransferDamageEvent(
   }
 }
 
-function applyUnitDestroyedEvent(
+/** A destroyed unit is a wreck, and so is one whose pilot ejected. */
+function applyUnitWreckedEvent(
   event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
-  const payload = event.payload as IUnitDestroyedPayload;
+  const payload = event.payload as IUnitDestroyedPayload | IUnitEjectedPayload;
   const acc = context.accumulators.get(payload.unitId);
   if (!acc) return;
   acc.isDestroyed = true;
@@ -529,6 +533,7 @@ function applyTurretsAndTorsos(
   events: readonly IGameEvent[],
   currentSequence: number,
   { accumulators }: ReplayProjectionContext,
+  stateAt: ReplayStateReader,
 ): void {
   const units = Array.from(accumulators.values());
   const shown = events.filter((event) => event.sequence <= currentSequence);
@@ -538,7 +543,7 @@ function applyTurretsAndTorsos(
   ) {
     return;
   }
-  const state = deriveState(events[0].gameId, shown);
+  const state = stateAt(shown.length - 1);
   for (const acc of units) {
     const unit = state.units[acc.unitId];
     if (!unit) continue;
@@ -611,9 +616,15 @@ function withoutHitsTakenBack(
   });
 }
 
+type ReplayStateReader = ReturnType<typeof createReplayStateReader>;
+
+const readerOf = (events: readonly IGameEvent[]): ReplayStateReader =>
+  createReplayStateReader(events[0]?.gameId ?? '', events);
+
 function deriveTokens(
   events: readonly IGameEvent[],
   currentSequence: number,
+  stateAt: ReplayStateReader,
 ): Pick<ReplayHexMapState, 'tokens' | 'mapRadius'> {
   const context = createReplayProjectionContext();
 
@@ -622,7 +633,7 @@ function deriveTokens(
   const told = events.filter(({ sequence }) => sequence <= currentSequence);
   for (const event of withoutHitsTakenBack(told))
     applyReplayEvent(event, context);
-  applyTurretsAndTorsos(events, currentSequence, context);
+  applyTurretsAndTorsos(events, currentSequence, context, stateAt);
 
   const units = Array.from(context.accumulators.values());
   return {
@@ -655,7 +666,7 @@ export function deriveHexMapStateFromEvents(
   currentSequence: number,
 ): ReplayHexMapState {
   return {
-    ...deriveTokens(events, currentSequence),
+    ...deriveTokens(events, currentSequence, readerOf(events)),
     hexTerrain: deriveHexTerrain(events, currentSequence),
     ...replayedMission(events, currentSequence),
   };
@@ -705,9 +716,11 @@ export function useHexMapStateFromEvents(
   currentSequence: number,
 ): ReplayHexMapState {
   const verified = useMemo(() => withVerifiedOpening(events), [events]);
+  // It holds what it folded, so a step applies one event, not the whole log.
+  const stateAt = useMemo(() => readerOf(verified), [verified]);
   const state = useMemo(
-    () => deriveTokens(verified, currentSequence),
-    [verified, currentSequence],
+    () => deriveTokens(verified, currentSequence, stateAt),
+    [verified, currentSequence, stateAt],
   );
   const terrainSequence = lastSequenceOf(
     verified,

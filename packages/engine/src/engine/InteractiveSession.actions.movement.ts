@@ -142,7 +142,12 @@ export function applyInteractiveSessionMovement(
   const from = unit.position;
   if (isInFlight(unit)) {
     if (input.movementType === MovementType.Stationary)
-      return lockMovementOrFlyOn(input.session, input.unitId, input.grid);
+      return lockMovementOrFlyOn(
+        input.session,
+        input.unitId,
+        input.grid,
+        d6RollerFromDice(input.diceRoller ?? roll2d6),
+      );
     return appendInteractiveMovementInvalid({
       session: input.session,
       unitId: input.unitId,

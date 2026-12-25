@@ -3,7 +3,7 @@
  *
  * Verifies the day-pipeline-facing processor contract:
  *   - reads outcomes off `pendingBattleOutcomes`
- *   - persists ISalvageAllocation + ISalvageReport keyed by matchId
+ *   - persists ISalvageAllocation keyed by matchId
  *   - is idempotent on matchId
  *   - emits a `salvage_allocated` event per outcome
  *   - falls back gracefully when contract is missing / 0% rights
@@ -34,6 +34,7 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import locust from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import { contractFieldsFromTerms } from '../../contracts/contractTerms';
 import { unitNewPrice } from '../../maxState/unitNewPrice';
+import { salvageReport } from '../../salvage/storedSalvage';
 import { loadWreckDesigns } from '../../salvage/wreckDesigns';
 import {
   applySalvage,
@@ -197,7 +198,7 @@ describe('applySalvage', () => {
     expect(summary.allocationCreated).toBe(true);
     expect(summary.skippedDuplicate).toBe(false);
     expect(updated.salvageAllocations?.[outcome.matchId]).toBeDefined();
-    expect(updated.salvageReports?.[outcome.matchId]).toBeDefined();
+    expect(salvageReport(updated, outcome.matchId)).toBeDefined();
     expect(updated.salvageReportedBattleIds).toContain(outcome.matchId);
     // Two opponent kills → 2 candidates total in the pool.
     const allocation = updated.salvageAllocations?.[outcome.matchId];
@@ -282,7 +283,7 @@ describe('applySalvage', () => {
   });
 
   it.each(['Integrated', 'None', 'Exchange'] as const)(
-    'stores the combat record of a wreck once, in the award it went to (%s)',
+    'stores each wreck once, and its combat record only for the company (%s)',
     (salvageRights) => {
       const contract = createContract({
         id: 'contract-1',
@@ -297,31 +298,17 @@ describe('applySalvage', () => {
         ),
       });
       const { campaign } = applySalvage(outcome, makeCampaign(contract));
-      const { pool, mercenaryAward, employerAward } =
-        campaign.salvageAllocations![outcome.matchId];
-      const awarded = [
-        ...mercenaryAward.candidates,
-        ...employerAward.candidates,
-      ];
-      expect(awarded.map(({ recovery }) => recovery?.unitRef)).toEqual([
-        'locust-lct-1v',
-        'locust-lct-1v',
-      ]);
-      const withoutRecord = awarded.map(
-        ({ recovery: _record, ...rest }) => rest,
+      const { mercenaryAward } = campaign.salvageAllocations![outcome.matchId];
+      const saved = JSON.stringify(serializeCampaign(campaign));
+      expect(saved.split('"damageLevel"')).toHaveLength(3);
+      expect(saved.split('"recovery"')).toHaveLength(
+        mercenaryAward.candidates.length + 1,
       );
       expect(
-        campaign.salvageReports![outcome.matchId].candidates,
-      ).toStrictEqual(withoutRecord);
-      expect(pool.candidates).toHaveLength(2);
-      expect(pool.candidates).toStrictEqual(
-        expect.arrayContaining(
-          withoutRecord.map((candidate) => ({
-            ...candidate,
-            disposition: 'mercenary',
-            status: 'pending',
-          })),
-        ),
+        mercenaryAward.candidates.map(({ recovery }) => recovery?.unitRef),
+      ).toEqual(mercenaryAward.candidates.map(() => 'locust-lct-1v'));
+      expect(salvageReport(campaign, outcome.matchId)?.candidates).toHaveLength(
+        2,
       );
     },
   );
@@ -460,8 +447,7 @@ describe("salvageProcessor - a hosted battle's opponent prices", () => {
   }
 
   const awarded = (campaign: ICampaign) =>
-    (campaign as ICampaignWithSalvageState).salvageAllocations?.['match-1']
-      ?.pool.candidates;
+    salvageReport(campaign, 'match-1')?.candidates;
 
   it('values the queued wreck as solo settlement does, after a reload', () => {
     const day = salvageProcessor.process(reloaded(hosted), new Date());
@@ -504,9 +490,7 @@ describe('salvageProcessor - a battle played in this browser', () => {
       makeCampaign(contract, { pendingBattleOutcomes: [outcome] }),
       new Date(),
     );
-    return (campaign as ICampaignWithSalvageState).salvageAllocations?.[
-      outcome.matchId
-    ]?.pool.candidates[0];
+    return salvageReport(campaign, outcome.matchId)?.candidates[0];
   };
   afterEach(() => jest.restoreAllMocks());
 

@@ -290,6 +290,34 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
     expect(body.unitBootstrap[0]).not.toHaveProperty('ownerPlayerId');
   });
 
+  it.each([
+    ['nothing', undefined, { fogOfWar: false }],
+    [
+      'what the game master chose',
+      { fogOfWar: true, fogDetail: 'identified' } as const,
+      { fogOfWar: true, fogDetail: 'identified' },
+    ],
+  ])('asks the server to hide %s', async (_name, hidden, sent) => {
+    const admission = launchAdmission();
+    await launchCoopMission(
+      BASE_ENCOUNTER,
+      hostDeploy(),
+      fakeService().service,
+      {
+        ...admission,
+        mission: { ...admission.mission!, hidden },
+      },
+    );
+    const [, init] = missionFetch.mock.calls[0] ?? [];
+    const { config } = JSON.parse(
+      String(init?.body),
+    ) as CreateCoopMissionMatchBody;
+    expect({
+      fogOfWar: config.fogOfWar,
+      ...('fogDetail' in config && { fogDetail: config.fogDetail }),
+    }).toEqual(sent);
+  });
+
   it('refuses a stale-head 409 before creating a local encounter', async () => {
     missionFetch.mockResolvedValueOnce({
       ok: false,

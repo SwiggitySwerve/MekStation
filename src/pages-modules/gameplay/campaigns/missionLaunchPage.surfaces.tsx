@@ -3,6 +3,7 @@ import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -26,8 +27,10 @@ import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
+import { ArrivalNotes, arrivalSummary } from './ArrivalNotes';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
+import { MissionHiddenControl } from './MissionHiddenControl';
 import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
@@ -46,6 +49,8 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly readinessProjection: IMissionReadinessProjection;
   /** The battle's air leaves the player nobody to send. */
   readonly nobodyCanFight: boolean;
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
 }
 
 interface ICoopMissionLaunchSurfaceProps {
@@ -53,6 +58,9 @@ interface ICoopMissionLaunchSurfaceProps {
   /** The ground the host chose; null: the mission's own. */
   readonly ground: MissionGround | null;
   readonly onGroundChange: (ground: MissionGround | null) => void;
+  /** What the battle hides; empty for nothing. */
+  readonly hidden: string;
+  readonly onHiddenChange: (hidden: string) => void;
   /** For a guest: the words of the ground the host chose, if any. */
   readonly hostGround?: string;
   readonly breadcrumbs: BreadcrumbItem[];
@@ -134,6 +142,7 @@ export function SinglePlayerMissionLaunchSurface({
   onToggleRosterUnit,
   readinessProjection,
   nobodyCanFight,
+  arrivalOf,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
   return (
     <PageLayout
@@ -141,6 +150,7 @@ export function SinglePlayerMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
@@ -153,6 +163,7 @@ export function SinglePlayerMissionLaunchSurface({
           {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
 
           <MissionReadinessPanel
+            arrivalOf={arrivalOf}
             projection={readinessProjection}
             onToggleUnit={onToggleRosterUnit}
             buildCustomizeHref={(unitId) =>
@@ -184,8 +195,21 @@ export function SinglePlayerMissionLaunchSurface({
                   label: 'Units Selected',
                   value: `${readinessProjection.selectedUnits.length} / ${readinessProjection.units.length}`,
                 },
+                ...(arrivalOf
+                  ? [
+                      {
+                        label: 'Arrival',
+                        value: arrivalSummary(readinessProjection, arrivalOf),
+                      },
+                    ]
+                  : []),
                 ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
               ]}
+            />
+            <ArrivalNotes
+              arrivals={readinessProjection.selectedRosterUnitIds.map(
+                (unitId) => arrivalOf?.(unitId) ?? 'start',
+              )}
             />
             <Notice className="mt-3" data-testid="mission-launch-error">
               {launchError}
@@ -224,6 +248,8 @@ export function CoopMissionLaunchSurface({
   battle,
   ground,
   onGroundChange,
+  hidden,
+  onHiddenChange,
   hostGround,
   breadcrumbs,
   isLaunching,
@@ -266,6 +292,7 @@ export function CoopMissionLaunchSurface({
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
       maxWidth="wide"
       breadcrumbs={breadcrumbs}
+      hideBreadcrumbsOnPhone
     >
       <CampaignNavigation
         campaignId={loadedCampaign.id}
@@ -298,12 +325,19 @@ export function CoopMissionLaunchSurface({
           </p>
         )}
         {!guest && (
-          <MissionGroundControl
-            ground={ground}
-            own={ownGround}
-            disabled={isLaunching}
-            onChange={onGroundChange}
-          />
+          <>
+            <MissionGroundControl
+              ground={ground}
+              own={ownGround}
+              disabled={isLaunching}
+              onChange={onGroundChange}
+            />
+            <MissionHiddenControl
+              hidden={hidden}
+              disabled={isLaunching}
+              onChange={onHiddenChange}
+            />
+          </>
         )}
         {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
         {children}

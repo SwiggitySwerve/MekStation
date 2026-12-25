@@ -170,8 +170,9 @@ function ammoRefusal(
 }
 
 /**
- * Why this battle takes no GM correction at all, or undefined. The answer
- * names no unit, as the one who asks may not know which are there.
+ * Why this battle takes no GM correction from somebody who plays in it, or
+ * undefined. The answer names no unit, as the one who asks may not know which
+ * are there. A host who only watches knows them all and may correct it.
  */
 export function closedToGmCorrections({
   config,
@@ -183,15 +184,14 @@ export function closedToGmCorrections({
 
 /**
  * Why a GM correction cannot be applied to this battle, or undefined when it
- * can. The preview and the engine both ask here.
+ * can. The preview and the engine both ask here. The answer can name what is
+ * hidden: whoever takes the order asks `closedToGmCorrections` first.
  */
 export function getGmCorrectionRefusal(
   session: IGameSession,
   grid: IHexGrid,
   correction: IGmCorrectionAppliedPayload,
 ): string | undefined {
-  const closed = closedToGmCorrections(session);
-  if (closed) return closed;
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return 'This battle is not in play.';
   if (correction.family === 'initiative')

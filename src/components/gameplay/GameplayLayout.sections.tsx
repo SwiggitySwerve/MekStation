@@ -194,6 +194,8 @@ interface RecordSheetBodyProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly visibleEvents: readonly IGameEvent[];
+  /** Heat made this turn that the Heat phase still has to add. */
+  readonly heatToCome?: number;
   /** Every unit of the battle, to name who swarms whom and who rides. */
   readonly roster?: readonly IGameUnit[];
   readonly passengers?: IGameState['passengers'];
@@ -212,6 +214,7 @@ export function RecordSheetBody({
   heatSinks,
   unitSpas,
   visibleEvents,
+  heatToCome,
   roster,
   passengers,
 }: RecordSheetBodyProps): React.ReactElement {
@@ -240,7 +243,8 @@ export function RecordSheetBody({
     <RecordSheetDisplay
       // A new sheet per unit, so its counts start at that unit's history.
       key={unitId}
-      unitName={selectedUnitInfo.name}
+      // The sheet names the pilot on a line of its own.
+      unitName={selectedUnitFromSession.designName ?? selectedUnitInfo.name}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}
       maxArmor={maxArmor[unitId] || {}}
@@ -268,6 +272,7 @@ export function RecordSheetBody({
         ...holdStatusLines(selectedUnit, roster ?? []),
         ...passengerStatusLines({ passengers }, unitId, roster ?? []),
       ]}
+      heatToCome={heatToCome}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
       }

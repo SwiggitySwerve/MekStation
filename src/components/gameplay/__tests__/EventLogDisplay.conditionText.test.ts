@@ -206,6 +206,21 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.GmCorrectionApplied,
+    { family: 'heat', unitId: 'a' },
+    'Heat corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'damage', unitId: 'a' },
+    'Damage corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'ammo', unitId: 'a' },
+    'Ammo corrected (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
     { family: 'equipment', unitId: 'a' },
     'Critical hit taken back (GM)',
   ],

@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+
 import type { IFlak } from '@/utils/gameplay/artillery/flak';
 
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
@@ -17,14 +19,31 @@ export type HexTargetKind =
   | 'artillery'
   | 'micro-bomb';
 
+/** What a demolition charge goes off in, other than a building. */
+export type StructureKind = 'bridge' | 'fuel-tank';
+
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';
 
-/** High-explosive and cluster bombs. */
+/** Bombs by type. Battles recorded before the later types hold the first two. */
 export interface IBombLoad {
   readonly he: number;
   readonly cluster: number;
+  readonly laserGuided?: number;
+  readonly inferno?: number;
+  readonly thunder?: number;
 }
+
+/** The shape of a stored or sent bomb load, with the check its counts take. */
+export const bombLoadShape = <Count extends z.ZodType<number>>(
+  count: Count,
+) => ({
+  he: count,
+  cluster: count,
+  laserGuided: count.optional(),
+  inferno: count.optional(),
+  thunder: count.optional(),
+});
 
 /**
  * A unit's declared fire at a hex, with each weapon's target number. Of a
@@ -54,7 +73,7 @@ export interface IArtilleryFiredPayload {
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind | BombingKind;
+  readonly targetKind: HexTargetKind | StructureKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;

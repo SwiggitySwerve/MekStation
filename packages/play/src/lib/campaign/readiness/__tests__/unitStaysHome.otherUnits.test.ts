@@ -299,6 +299,9 @@ describe('a tracked tank', () => {
     expect(reasons(tank, state)).toEqual([
       ['unit_destroyed', 'Unit is destroyed and cannot deploy.'],
     ]);
+    expect(reasons(tank, { ...state, leftOnField: true })).toEqual([
+      ['unit_destroyed', 'Unit was left on the battlefield and is lost.'],
+    ]);
     // An older record that still calls such a vehicle able to fight.
     expect(
       reasons(tank, { ...state, combatReady: true }).map(([code]) => code),

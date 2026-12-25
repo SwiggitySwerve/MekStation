@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
@@ -91,16 +93,22 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
-  it('refuses hidden information, which a mission cannot keep', async () => {
+  it('refuses hidden information in a campaign without a seed of its own', async () => {
     const before = fixture.census();
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        "UPDATE campaigns SET payload=json_remove(payload,'$.body.rngSeed') WHERE id=?",
+      )
+      .run(fixture.entry.campaignId);
     const { config } = fixture.request;
     const response = await post(
       { ...fixture.request, config: { ...config, fogOfWar: true } },
       fixture.host,
     );
     expect(response).toMatchObject({
-      status: 400,
-      body: { code: 'COOP_MISSION_FOG_UNSUPPORTED' },
+      status: 409,
+      body: { code: 'COOP_MISSION_FOG_WITHOUT_SEED' },
     });
     expect(fixture.census()).toEqual(before);
   });
@@ -205,6 +213,55 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     });
     expect(fixture.census()).toEqual(before);
     expect(getMatchHostRegistry().size()).toBe(0);
+  });
+
+  it('refuses a battle of a contract the company has not reached', async () => {
+    const read = readCampaign(fixture.entry.campaignId);
+    if (read.kind !== 'ok') throw new Error('Campaign fixture is unreadable.');
+    const { record } = read;
+    const missionId = 'mission-1';
+    const startsIn = (days: number, version: number) => {
+      const contract = {
+        ...stagedContract(),
+        id: missionId,
+        systemId: 'Dieron',
+        lifecycleRulesVersion: version,
+        startDate: addCampaignDays(
+          new Date(record.body.currentDate),
+          days,
+        ).toISOString(),
+        endDate: '3999-01-01T00:00:00.000Z',
+      };
+      getSQLiteService()
+        .getDatabase()
+        .prepare(
+          "UPDATE campaigns SET payload=json_set(payload,'$.body.missions',json(?)) WHERE id=?",
+        )
+        .run(JSON.stringify([[missionId, contract]]), fixture.entry.campaignId);
+    };
+    startsIn(1, 3);
+    const before = fixture.census();
+    expect(await post(fixture.request, fixture.host)).toMatchObject({
+      status: 409,
+      body: {
+        code: 'COOP_MISSION_CONTRACT_NOT_STARTED',
+        error: expect.stringContaining('This contract has not started.'),
+      },
+    });
+    expect(fixture.census()).toEqual(before);
+    expect(getMatchHostRegistry().size()).toBe(0);
+
+    // One that starts today, and one signed under the older rules.
+    for (const [days, version] of [
+      [0, 3],
+      [1, 2],
+    ]) {
+      startsIn(days, version);
+      const { body } = await post(fixture.request, fixture.host);
+      expect(body).not.toMatchObject({
+        code: 'COOP_MISSION_CONTRACT_NOT_STARTED',
+      });
+    }
   });
 
   it('refuses a tank in toxic air and says why', async () => {

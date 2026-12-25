@@ -35,7 +35,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import {
+  selectActiveContracts,
+  selectSignedContracts,
+} from '@/lib/campaign/campaignCommandSelectors';
 import {
   campaignDay,
   lastBattleDay,
@@ -123,7 +126,7 @@ export function getCombatTeamsForContract(
   campaign: ICampaign,
   contract: IContract,
 ): readonly ICombatTeam[] {
-  const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
+  const signed = new Set(selectSignedContracts(campaign).map(({ id }) => id));
   const stoodDown = new Set(
     getDayEventsSoFar(campaign).map(({ data }) => data?.standDownForceId),
   );
@@ -143,7 +146,7 @@ export function getCombatTeamsForContract(
       !stoodDown.has(forceId) &&
       (contractId === undefined ||
         contractId === contract.id ||
-        !running.has(contractId)),
+        !signed.has(contractId)),
   );
 }
 

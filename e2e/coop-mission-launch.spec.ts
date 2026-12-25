@@ -5,7 +5,8 @@
  * the battle counts on the campaign both of them see. The host then corrects it
  * after a second battle, which is lost, and the next launch is a new battle.
  * At the end the host corrects a damaged unit, the date and the money while the
- * guest looks on. A second campaign's battle is settled without anyone playing it.
+ * guest looks on. A second campaign's battle is settled without anyone playing it,
+ * and a third one's is fought with hidden information.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -140,7 +141,7 @@ async function correctRecordsBeforeGuest(
     0,
   );
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');
@@ -261,6 +262,112 @@ test('the host has the server settle a co-op battle, and it counts for both', as
     await expect(guest.getByText(/^(1 \/ 0|0 \/ 1)$/)).toBeVisible({
       timeout: 30_000,
     });
+  } finally {
+    await Promise.all([host.context().close(), guest.context().close()]);
+  }
+});
+
+test('a guest learns of a hidden enemy only when the game master reveals it', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const host = await (await browser.newContext()).newPage();
+  const guest = await (await browser.newContext()).newPage();
+  const told: string[] = [];
+  guest.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => told.push(payload.toString())),
+  );
+  guest.on('response', (response) => {
+    if (/\/api\/(multiplayer|matches|encounters)\b/.test(response.url()))
+      response.text().then(
+        (text) => told.push(text),
+        // A page that moves on drops its answers.
+        () => undefined,
+      );
+  });
+  const both = async (page: Page, name: string) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(`${name}-${width}.png`),
+      });
+    }
+  };
+  try {
+    const { launchPath, missionsPath } = await startCoopMissionCampaign(
+      host,
+      guest,
+      request,
+      'Co-op Hidden',
+    );
+    await pickForces(host, guest, launchPath);
+    await expect(guest.getByTestId('coop-mission-hidden')).toHaveCount(0);
+    // Nobody sees far in heavy woods, so the sides start out of sight.
+    await host.getByTestId('coop-mission-ground').locator('summary').click();
+    await host.getByLabel('Terrain').selectOption('heavy_woods');
+    const setting = host.getByTestId('coop-mission-hidden');
+    await setting.locator('summary').click();
+    await setting.getByRole('combobox').selectOption('identified');
+    await expect(setting).toContainText('cannot be rewound');
+    await setting.scrollIntoViewIfNeeded();
+    await both(host, 'launch');
+
+    const launched = host.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/multiplayer/matches') &&
+        response.request().method() === 'POST',
+    );
+    await launchAndWatch(host);
+    const { meta } = (await (await launched).json()) as {
+      readonly meta: {
+        readonly unitBootstrap: readonly {
+          readonly unitId: string;
+          readonly unitRef: string;
+          readonly side: string;
+        }[];
+      };
+    };
+    const enemies = meta.unitBootstrap.filter(({ side }) => side !== 'player');
+    expect(enemies.length).toBeGreaterThan(0);
+    const token = (page: Page, id: string) =>
+      page.getByTestId(`unit-token-${id}`);
+    await guest.goto(missionsPath);
+    await takeFirstTurn(guest);
+    for (const { unitId } of enemies) {
+      await expect(token(host, unitId)).toBeVisible();
+      await expect(token(guest, unitId)).toHaveCount(0);
+    }
+    const own = meta.unitBootstrap
+      .filter(({ side }) => side === 'player')
+      .map(({ unitRef }) => unitRef);
+    const said = told.join('\n');
+    expect(said).toContain('fog_view_updated');
+    for (const { unitId, unitRef } of enemies) {
+      expect(said).not.toContain(`"${unitId}"`);
+      if (!own.includes(unitRef)) expect(said).not.toContain(unitRef);
+    }
+
+    const [{ unitId }] = enemies;
+    const row = host.getByTestId(`reveal-player-${unitId}`);
+    await row.locator('summary').click();
+    await both(host, 'reveal');
+    await row.getByRole('button', { name: 'Rough Condition' }).click();
+    await expect(token(guest, unitId)).toBeVisible({ timeout: 15_000 });
+    for (const other of enemies.slice(1))
+      await expect(token(guest, other.unitId)).toHaveCount(0);
+    await both(guest, 'revealed');
+
+    // Both come back to the same picture, and the host ends the battle.
+    await Promise.all([host.reload(), guest.reload()]);
+    await expect(token(guest, unitId)).toBeVisible({ timeout: 30_000 });
+    for (const each of enemies)
+      await expect(token(host, each.unitId)).toBeVisible({ timeout: 30_000 });
+    await concede(host);
+    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await host.goto(missionsPath);
+    await expect(host.getByText('0 / 1')).toBeVisible({ timeout: 30_000 });
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }
