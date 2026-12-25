@@ -15,16 +15,24 @@ import type {
   IFamilyBuildIssue,
 } from '../shared/familyBuildGuidance';
 
-const structure = (fieldLabel: string, testId: string): IFamilyBuildField => ({
+/** Of several ids, the design's subtype renders one. */
+const structure = (
+  fieldLabel: string,
+  ...testIds: string[]
+): IFamilyBuildField => ({
   tabId: 'structure',
   tabLabel: 'Structure',
   fieldLabel,
-  selector: `[data-testid="${testId}"]`,
+  selector: testIds.map((testId) => `[data-testid="${testId}"]`).join(', '),
 });
 
 /** Controls in the aerospace tabs (`AEROSPACE_TABS`). */
 const AERO_FIELDS = {
-  tonnage: structure('Tonnage', 'aerospace-tonnage-select'),
+  tonnage: structure(
+    'Tonnage',
+    'aerospace-tonnage-select',
+    'aerospace-support-tonnage-input',
+  ),
   thrust: {
     tabId: 'velocity',
     tabLabel: 'Velocity',
@@ -32,7 +40,11 @@ const AERO_FIELDS = {
     selector: '[data-testid="aerospace-safe-thrust-input"]',
   },
   si: structure('Structural Integrity', 'aerospace-si-input'),
-  fuel: structure('Fuel', 'aerospace-fuel-tons-input'),
+  fuel: structure(
+    'Fuel',
+    'aerospace-fuel-tons-input',
+    'aerospace-support-fuel-points-input',
+  ),
   crew: structure('Crew', 'aerospace-crew-input'),
   arcArmor: {
     tabId: 'armor',
