@@ -101,6 +101,7 @@ const OPENING_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  badAirGetsIn: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',

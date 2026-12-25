@@ -87,6 +87,12 @@ export interface IGameCreatedPayload {
    * battle says so, mined or not: the field must not tell of hidden mines.
    */
   readonly minesMetOnTheWay?: true;
+  /**
+   * A battle in caustic or poisonous air, which gets at the people behind a
+   * hole and wears down those outside (`hullBreach.ts`). In one recorded before
+   * this it only made hits on platoons worse.
+   */
+  readonly badAirGetsIn?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

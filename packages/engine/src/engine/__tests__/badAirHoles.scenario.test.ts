@@ -1,0 +1,145 @@
+/**
+ * Caustic and poisonous air that gets in through a hole (MegaMek 48fcb2f64
+ * TaintedAtmosphereRules.java, TaintedAtmosphereHandler.java and
+ * TWGameManager.java:8938, 23662-23830).
+ */
+import type {
+  AirTaint,
+  AirTaintKind,
+  IGameCreatedPayload,
+  IGameSession,
+  IUnitDestroyedPayload,
+} from '@/types/gameplay';
+
+import { GameEventType } from '@/types/gameplay';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
+import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
+import {
+  appendEvent,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSessionCore';
+import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+
+import { catalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
+
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+/** May fight in toxic air. */
+const SEALED = 'vehicles/Rommel Tank (Sealed)';
+
+const battle = (target: string, taint?: AirTaint, taintKind?: AirTaintKind) =>
+  catalogBattle(ATLAS, 3, target, [], {
+    conditions: createEnvironmentalConditions({ taint, taintKind }),
+  });
+
+/** One hit that leaves `armor` there, then dice that all show `die`. */
+function struck(
+  session: IGameSession,
+  location: string,
+  { armor = 5, die = 1 } = {},
+) {
+  const from = session.events.length;
+  const { turn, phase } = session.currentState;
+  const hit = appendEvent(
+    session,
+    createDamageAppliedEvent({
+      gameId: session.id,
+      sequence: from,
+      turn,
+      phase,
+      unitId: 'target',
+      location,
+      damage: 5,
+      armorRemaining: armor,
+      structureRemaining: 5,
+      locationDestroyed: false,
+    }),
+  );
+  let drawn = 0;
+  const after = withHullBreaches(hit, from, () => {
+    drawn++;
+    return die;
+  });
+  const { target } = after.currentState.units;
+  expectReloads(after);
+  return {
+    after,
+    target,
+    drawn,
+    breached: target.componentDamage?.breachedLocations ?? [],
+    stunned:
+      target.combatState?.kind === 'vehicle'
+        ? target.combatState.state.motive.crewStunnedPhases
+        : undefined,
+    causes: after.events
+      .slice(from)
+      .filter(({ type }) => type === GameEventType.UnitDestroyed)
+      .map(({ payload }) => (payload as IUnitDestroyedPayload).cause),
+  };
+}
+
+describe('a hole in a vehicle', () => {
+  it.each<[AirTaint, AirTaintKind, 'killed' | 'stunned' | 'unharmed']>([
+    ['toxic', 'poison', 'killed'],
+    ['toxic', 'caustic', 'killed'],
+    ['tainted', 'caustic', 'stunned'],
+    ['tainted', 'poison', 'unharmed'],
+  ])('in %s air, %s: the crew is %s', (taint, kind, outcome) => {
+    const start = battle(SEALED, taint, kind).session.getSession();
+    const bare = struck(start, 'front', { armor: 0 });
+    expect(bare.drawn).toBe(0);
+    expect(bare.breached).toEqual(outcome === 'unharmed' ? [] : ['front']);
+    expect(bare.target.destroyed ?? false).toBe(outcome === 'killed');
+    expect(bare.causes).toEqual(outcome === 'killed' ? ['damage'] : []);
+    expect(bare.stunned).toBe(outcome === 'stunned' ? 2 : 0);
+
+    // An armored location rolls, 10 or more for a hole.
+    expect(struck(start, 'front', { die: 4 }).breached).toEqual([]);
+    const rolled = struck(start, 'front', { die: 5 });
+    expect(rolled.breached).toEqual(bare.breached);
+    expect(rolled.drawn).toBe(outcome === 'unharmed' ? 0 : 2);
+  });
+
+  it('stuns the crew once a location', () => {
+    const { session } = battle(SEALED, 'tainted', 'caustic');
+    const first = struck(session.getSession(), 'front', { armor: 0 });
+    const again = struck(first.after, 'front', { armor: 0 });
+    expect(again.stunned).toBe(2);
+    expect(struck(again.after, 'left', { armor: 0 }).stunned).toBe(3);
+  });
+
+  it('is never made in a VTOL', () => {
+    const { session } = battle(
+      'vehicles/Bishop Transport VTOL',
+      'tainted',
+      'caustic',
+    );
+    expect(
+      struck(session.getSession(), 'front', { armor: 0 }).breached,
+    ).toEqual([]);
+  });
+
+  it('is rolled for when it is shot at', () => {
+    const { session, attacker, fire } = battle(SEALED, 'toxic', 'poison');
+    const laser = attacker.weapons.find(({ name }) =>
+      /medium laser/i.test(name),
+    )!;
+    // It hits the front, and holes it.
+    fire([laser.id], [6, 6, 3, 4, 5, 5]);
+    const { target } = session.getSession().currentState.units;
+    expect(target.combatState).toMatchObject({
+      state: { destroyed: true, destructionCause: 'crew_killed' },
+    });
+    expectReloads(session.getSession());
+  });
+});
+
+it('a battle begun before holes let the air in goes on as it was', () => {
+  const { id, events } = battle(SEALED, 'toxic', 'poison').session.getSession();
+  const { badAirGetsIn, ...opening } = events[0]!
+    .payload as IGameCreatedPayload;
+  expect(badAirGetsIn).toBe(true);
+  const old = [{ ...events[0]!, payload: opening }, ...events.slice(1)];
+  const session = hydrateGameSessionFromEvents(id, old);
+  expect(struck(session, 'front', { armor: 0 }).breached).toEqual([]);
+});

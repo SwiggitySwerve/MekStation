@@ -70,6 +70,7 @@
   "packages/engine/src/engine/__tests__/aircraftFuel.scenario.test.ts",
   "packages/engine/src/engine/__tests__/artillerySupport.scenario.test.ts",
   "packages/engine/src/engine/__tests__/automaticEjection.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/badAirHoles.scenario.test.ts",
   "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts",
   "packages/engine/src/engine/__tests__/battleUnitFields.test.ts",
   "packages/engine/src/engine/__tests__/bombing.scenario.test.ts",
