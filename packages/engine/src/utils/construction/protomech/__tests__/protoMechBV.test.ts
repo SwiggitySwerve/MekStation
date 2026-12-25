@@ -3,7 +3,7 @@
  *
  * Covers:
  *   - Speed factor formula (`mp = runMP + round(max(jumpMP, 0) / 2)`)
- *   - Neutral chassis summary for every ProtoMech chassis
+ *   - Neutral chassis summary in the breakdown
  *   - Armor / structure coefficient application (2.5× / 1.5×)
  *   - Main gun weapons counted at full BV
  *   - Zero native ProtoMech explosive-equipment penalty
@@ -18,7 +18,6 @@ import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogL
 import {
   calculateProtoMechBV,
   calculateProtoPointBV,
-  getProtoChassisMultiplier,
 } from '@/utils/construction/protomech/protoMechBV';
 
 import { armor, buildProto, mount } from './protoMechBV.test.helpers';
@@ -41,19 +40,6 @@ it.each(['ProtoQuadMeleeSystem', 'ProtoMechQuadMeleeSystem'])(
     expect([...getLoggedUnresolvable()]).toEqual([]);
   },
 );
-
-// =============================================================================
-// getProtoChassisMultiplier
-// =============================================================================
-
-describe('getProtoChassisMultiplier', () => {
-  it.each(Object.values(ProtoChassis))(
-    '%s has no generic chassis multiplier',
-    (chassis) => {
-      expect(getProtoChassisMultiplier(chassis)).toBe(1);
-    },
-  );
-});
 
 // =============================================================================
 // Defensive BV coefficients

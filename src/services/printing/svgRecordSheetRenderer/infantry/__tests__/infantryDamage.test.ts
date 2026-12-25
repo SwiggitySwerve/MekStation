@@ -8,10 +8,10 @@
 
 import {
   INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,
-  generateDamageRow,
-  getDamagePerTrooper,
   isPrimaryWeaponDamageCapped,
-} from '../infantryDamage';
+} from '@/utils/construction/infantry/primaryWeaponDamage';
+
+import { generateDamageRow, getDamagePerTrooper } from '../infantryDamage';
 
 describe('getDamagePerTrooper', () => {
   it('returns 0 when there is no primary weapon (Java null guard)', () => {

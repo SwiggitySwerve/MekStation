@@ -37,8 +37,6 @@ import {
 } from './starmapTravelRules';
 import { companyRoute } from './systemAccess';
 
-export type { IStarmapTravelPreview } from './starmapTravelTypes';
-
 export interface IBuildStarmapTravelPreviewOptions {
   readonly rules?: IStarmapTravelRules;
   readonly generatedAt?: string;

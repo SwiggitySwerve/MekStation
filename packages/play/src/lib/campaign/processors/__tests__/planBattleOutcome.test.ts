@@ -1,4 +1,4 @@
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 /**
  * The pure post-battle core: one outcome planned against explicit roster,
  * vault, clock and vault-write inputs, with no store read and no commit. The

@@ -13,6 +13,7 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
+import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
@@ -47,7 +48,6 @@ import {
   buildWeaponLookup,
   hasDeclaredWeaponAttackEvent,
   isInactiveWeaponPhaseUnit,
-  selectPrimaryWeaponAttackTargetId,
   weaponPhaseEnemyUnits,
 } from './weaponAttackContext';
 import { giveRunnerGearOrders } from './weaponAttackGear';

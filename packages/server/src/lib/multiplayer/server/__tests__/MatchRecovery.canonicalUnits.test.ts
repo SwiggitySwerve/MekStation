@@ -17,7 +17,6 @@ import type {
   IInitiativeRolledPayload,
 } from '@/types/gameplay';
 
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import {
@@ -31,6 +30,7 @@ import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IServerMessage } from '@/types/multiplayer/Protocol';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 

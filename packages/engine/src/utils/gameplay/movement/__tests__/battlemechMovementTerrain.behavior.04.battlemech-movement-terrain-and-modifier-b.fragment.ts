@@ -27,41 +27,41 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       { terrain: TerrainType.Water },
     );
 
-    const jumpIntoWater = validateMovement(
-      waterGrid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Jump,
-      standardMove,
-    );
+    const jumpIntoWater = validateMovement({
+      grid: waterGrid,
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Jump,
+      capability: standardMove,
+    });
     expect(jumpIntoWater.valid).toBe(true);
     expect(jumpIntoWater.mpCost).toBe(1);
     expect(jumpIntoWater.heatGenerated).toBe(3);
 
     let cliffGrid = createHexGrid({ radius: 3 });
     cliffGrid = setHex(cliffGrid, { q: 0, r: -1 }, { elevation: 3 });
-    const climb = validateMovement(
-      cliffGrid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      standardMove,
-    );
+    const climb = validateMovement({
+      grid: cliffGrid,
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: standardMove,
+    });
     expect(climb.valid).toBe(false);
     expect(climb.error).toContain(
       'Elevation change of 3 exceeds ground movement limit',
     );
 
-    const jumpOntoCliff = validateMovement(
-      cliffGrid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Jump,
-      standardMove,
-    );
+    const jumpOntoCliff = validateMovement({
+      grid: cliffGrid,
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Jump,
+      capability: standardMove,
+    });
     expect(jumpOntoCliff.valid).toBe(true);
   });
 
@@ -70,28 +70,28 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     let grid = createHexGrid({ radius: 3 });
     grid = setHex(grid, { q: 0, r: -1 }, { terrain: TerrainType.LightWoods });
 
-    const stillPossible = validateMovement(
+    const stillPossible = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      hotCap,
-      15,
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: hotCap,
+      currentHeat: 15,
+    });
     expect(stillPossible.valid).toBe(true);
     expect(stillPossible.mpCost).toBe(2);
 
     grid = setHex(grid, { q: 0, r: -1 }, { terrain: TerrainType.HeavyWoods });
-    const tooCostly = validateMovement(
+    const tooCostly = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      hotCap,
-      15,
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: hotCap,
+      currentHeat: 15,
+    });
     expect(tooCostly.valid).toBe(false);
     expect(tooCostly.error).toContain('max range for walk is 2');
   });
@@ -123,14 +123,14 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       },
     );
 
-    const result = validateMovement(
+    const result = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 1, r: 0 },
-      Facing.North,
-      MovementType.Walk,
-      standardMove,
-    );
+      position: positionAtOrigin(),
+      destination: { q: 1, r: 0 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: standardMove,
+    });
 
     expect(result.valid).toBe(false);
     expect(result.error).toContain('occupied');
@@ -148,14 +148,14 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     );
     const target = { q: 1, r: 0 };
 
-    const result = validateMovement(
+    const result = validateMovement({
       grid,
-      positionAtOrigin(),
-      target,
-      Facing.North,
-      MovementType.Walk,
-      standardMove,
-    );
+      position: positionAtOrigin(),
+      destination: target,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: standardMove,
+    });
     const projection = deriveMovementRangeHexForDestination(
       unitAtOrigin(),
       MovementType.Walk,
@@ -163,14 +163,14 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       standardMove,
       target,
     );
-    const sameHex = validateMovement(
+    const sameHex = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: 0 },
-      Facing.North,
-      MovementType.Stationary,
-      standardMove,
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: 0 },
+      newFacing: Facing.North,
+      movementType: MovementType.Stationary,
+      capability: standardMove,
+    });
 
     expect(result).toEqual({
       valid: false,
@@ -195,14 +195,14 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     let grid = createHexGrid({ radius: 3 });
     grid = setHex(grid, { q: 0, r: -1 }, { elevation: 3 });
 
-    const result = validateMovement(
+    const result = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -2 },
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 8, runMP: 12, jumpMP: 0 },
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -2 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 8, runMP: 12, jumpMP: 0 },
+    });
 
     expect(result.valid).toBe(true);
     expect(result.mpCost).toBeGreaterThan(2);

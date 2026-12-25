@@ -20,9 +20,9 @@ import {
 import {
   calculateInfantryBVFromUnit,
   computeInfantryBVFromState,
-  getInfantryKitDivisor,
   type InfantryStateLike,
 } from '../infantryBVAdapter';
+import { getInfantryKitDivisor } from '../nativeArmorKits';
 import { findWeaponById } from '../weaponTable';
 
 function weaponRef(id: string): InfantryWeaponRef {

@@ -10,11 +10,7 @@
  * loses posture/type/SPA visibility again.
  */
 
-import {
-  createGridFromHexTerrain,
-  seedHexTerrainFromGrid,
-  toAIUnitState,
-} from '@/engine/GameEngine.helpers';
+import { toAIUnitState } from '@/engine/GameEngine.helpers';
 import {
   createMinimalUnitState,
   createMinimalWeapon,
@@ -23,6 +19,10 @@ import {
 import { Facing, GameSide, type IUnitGameState } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  createGridFromHexTerrain,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 describe('toAIUnitState', () => {

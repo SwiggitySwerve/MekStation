@@ -7,10 +7,9 @@ import {
   type IMapPreset,
 } from '@/types/scenario/ScenarioInterfaces';
 
-import {
-  type BiomeType as TerrainBiomeType,
-  generateTerrainMap,
-} from './terrainGenerator';
+import type { BiomeType as TerrainBiomeType } from './terrainGeneratorTypes';
+
+import { generateTerrainMap } from './terrainGenerator';
 
 const TERRAIN_BIOME_BY_SCENARIO_BIOME: Record<BiomeType, TerrainBiomeType> = {
   [BiomeType.Arctic]: 'arctic',

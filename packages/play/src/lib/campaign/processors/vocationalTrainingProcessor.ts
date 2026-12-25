@@ -22,7 +22,7 @@ import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { ICampaignDayStores } from '../campaignDayStores';

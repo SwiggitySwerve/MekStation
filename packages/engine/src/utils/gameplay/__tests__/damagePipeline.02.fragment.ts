@@ -69,17 +69,17 @@ describe('Damage Pipeline - Side Torso Cascade', () => {
       turnEvents: [],
     };
 
-    const damageEvent = createDamageAppliedEvent(
-      'test',
-      1,
-      1,
-      'unit-1',
-      'left_torso',
-      5,
-      0,
-      0,
-      true,
-    );
+    const damageEvent = createDamageAppliedEvent({
+      gameId: 'test',
+      sequence: 1,
+      turn: 1,
+      unitId: 'unit-1',
+      location: 'left_torso',
+      damage: 5,
+      armorRemaining: 0,
+      structureRemaining: 0,
+      locationDestroyed: true,
+    });
 
     const newState = applyEvent(state, damageEvent);
     const unit = newState.units['unit-1'];
@@ -138,17 +138,17 @@ describe('Damage Pipeline - Side Torso Cascade', () => {
       turnEvents: [],
     };
 
-    const damageEvent = createDamageAppliedEvent(
-      'test',
-      1,
-      1,
-      'unit-1',
-      'right_torso',
-      5,
-      0,
-      0,
-      true,
-    );
+    const damageEvent = createDamageAppliedEvent({
+      gameId: 'test',
+      sequence: 1,
+      turn: 1,
+      unitId: 'unit-1',
+      location: 'right_torso',
+      damage: 5,
+      armorRemaining: 0,
+      structureRemaining: 0,
+      locationDestroyed: true,
+    });
 
     const newState = applyEvent(state, damageEvent);
     const unit = newState.units['unit-1'];
@@ -207,17 +207,17 @@ describe('Damage Pipeline - Side Torso Cascade', () => {
       turnEvents: [],
     };
 
-    const damageEvent = createDamageAppliedEvent(
-      'test',
-      1,
-      1,
-      'unit-1',
-      'left_torso',
-      5,
-      0,
-      0,
-      true,
-    );
+    const damageEvent = createDamageAppliedEvent({
+      gameId: 'test',
+      sequence: 1,
+      turn: 1,
+      unitId: 'unit-1',
+      location: 'left_torso',
+      damage: 5,
+      armorRemaining: 0,
+      structureRemaining: 0,
+      locationDestroyed: true,
+    });
 
     const newState = applyEvent(state, damageEvent);
     const unit = newState.units['unit-1'];

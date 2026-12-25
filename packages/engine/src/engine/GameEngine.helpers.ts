@@ -9,19 +9,9 @@ import {
 } from '@/simulation/ai/AIUnitProjection';
 import { withFireModes } from '@/simulation/ai/AIWeaponFireModes';
 import { centeredScenarioTiles } from '@/utils/gameplay/scenarioTerrain';
-import {
-  createGridFromHexTerrain,
-  createMinimalGrid,
-} from '@/utils/gameplay/sessionTerrain';
+import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
-export { createGridFromHexTerrain, createMinimalGrid };
-export {
-  createEncounterGrid,
-  createGridFromTerrainPreset,
-  hexTerrainFromGrid,
-  seedHexTerrainFromGrid,
-} from '@/utils/gameplay/sessionTerrain';
-export { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+export { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 export function createGridFromGeneratedMap(
   radius: number,

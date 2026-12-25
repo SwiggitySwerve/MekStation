@@ -8,6 +8,7 @@ import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { maintenanceToday } from '@/lib/finances/FinanceService';
+import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createContract } from '@/types/campaign/Mission';
@@ -32,7 +33,6 @@ import { computeSalvage } from '../../salvage/salvageEngine';
 import { partSalePrice } from '../partSale';
 import { generateUnitOffers, purchaseUnit } from '../unitMarket';
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
-import { unitSaleValue } from '../unitSale';
 
 const options = {
   ...createDefaultCampaignOptions(),

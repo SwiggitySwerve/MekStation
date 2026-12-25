@@ -11,6 +11,7 @@
  *     stay stable across seed sweeps.
  */
 
+import { EVADE_HEAT_BONUS, RUN_HEAT, SPRINT_HEAT } from '@/constants/heat';
 import {
   GameEventType,
   GameSide,
@@ -27,11 +28,6 @@ import type { IWeapon } from '../../ai/types';
 
 import { SeededRandom } from '../../core/SeededRandom';
 import { runHeatPhase } from '../phases/postCombat';
-import {
-  EVADE_HEAT_BONUS,
-  RUN_HEAT,
-  SPRINT_HEAT,
-} from '../SimulationRunnerConstants';
 import {
   createAtlasWeapons,
   createUnit,

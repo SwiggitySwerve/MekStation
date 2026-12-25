@@ -20,8 +20,8 @@ import {
   isInfernoBin,
 } from '../ammoTracking/state';
 import { missileRackSize } from '../clusterWeapons/missileRack';
-import { isDropShipUnit } from '../lineOfSight.terrain';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
+import { isDropShipUnit } from '../unitFootprint';
 import { weaponTypeText } from '../weaponTypeText';
 import {
   averagePlasmaDamage,

@@ -16,7 +16,6 @@ import type {
 } from '../../packages/engine/src/types/gameplay';
 import type { SessionFork } from './engine-harness.play';
 
-import { createGridFromTerrainPreset } from '../../packages/engine/src/engine/GameEngine.helpers';
 import { unitStateToToken } from '../../packages/engine/src/lib/battle-session/unitStateToToken';
 import { gateReplaySurfaceHistory } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
 import { SeededRandom } from '../../packages/engine/src/simulation/core';
@@ -35,6 +34,7 @@ import { gridWithUnitOccupants } from '../../packages/engine/src/utils/gameplay/
 import { findPath } from '../../packages/engine/src/utils/gameplay/movement/pathfinding';
 import { deriveReachableHexes } from '../../packages/engine/src/utils/gameplay/movement/reachable';
 import { getRangeBracket } from '../../packages/engine/src/utils/gameplay/range';
+import { createGridFromTerrainPreset } from '../../packages/engine/src/utils/gameplay/sessionTerrain';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,

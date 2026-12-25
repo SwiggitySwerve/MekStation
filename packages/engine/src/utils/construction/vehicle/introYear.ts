@@ -27,14 +27,16 @@ import { javaEngineIntroduction } from '@/types/construction/EngineType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   equipmentIntroductionErrors,
+  unitTechSideFromIdentity,
+  type IUnitTechSide,
+} from '@/utils/construction/equipmentIntroduction';
+import {
   INTRO_YEAR_MARGIN,
   isExplicitValidationYear,
   isIntroducedByValidationYear,
   omniIntroductionErrors,
   resolveValidationYears,
-  unitTechSideFromIdentity,
-  type IUnitTechSide,
-} from '@/utils/construction/equipmentIntroduction';
+} from '@/utils/construction/validationYear';
 
 import { resolveVehicleClanArmor } from './armor';
 import { supportEngineInfo } from './supportEngineIdentity';

@@ -41,6 +41,7 @@ import { LOOK_UP_ONLY_REFUSAL } from '@/types/unit/UnitIndex';
 import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
+import { pruneUnitVersions } from './pruneUnitVersions';
 
 /**
  * Unit Repository interface
@@ -291,7 +292,11 @@ export class UnitRepository implements IUnitRepository {
           request.notes || null,
         );
 
-        this.pruneVersions(id);
+        pruneUnitVersions(
+          db,
+          id,
+          getSQLiteService().getConfig().maxVersionHistory,
+        );
         return { success: true, data: { id, version: newVersion } };
       });
 
@@ -458,40 +463,6 @@ export class UnitRepository implements IUnitRepository {
       suggestedVariant,
     };
   };
-
-  /**
-   * Prune old versions beyond the configured limit
-   */
-  private pruneVersions(unitId: string): void {
-    const db = getSQLiteService().getDatabase();
-    const config = getSQLiteService().getConfig();
-    const maxVersions = config.maxVersionHistory;
-
-    // Get version count
-    const countResult = db
-      .prepare(`
-      SELECT COUNT(*) as count FROM unit_versions WHERE unit_id = ?
-    `)
-      .get(unitId) as { count: number };
-
-    if (countResult.count <= maxVersions) {
-      return;
-    }
-
-    // Delete oldest versions beyond limit
-    const deleteOld = db.prepare(`
-      DELETE FROM unit_versions
-      WHERE unit_id = ?
-      AND version NOT IN (
-        SELECT version FROM unit_versions
-        WHERE unit_id = ?
-        ORDER BY version DESC
-        LIMIT ?
-      )
-    `);
-
-    deleteOld.run(unitId, unitId, maxVersions);
-  }
 }
 
 // Singleton instance

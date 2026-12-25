@@ -102,7 +102,7 @@ function router(activeTab: TabInfo): React.ReactElement {
   return (
     <UnitTypeRouter
       activeTab={activeTab}
-      activeTabId="overview"
+      activeTabId="structure"
       onTabChange={jest.fn()}
     />
   );

@@ -9,13 +9,13 @@ import {
 } from '@/services/units/unitLoaderService/componentMappers';
 import {
   EngineType,
+  NON_FUSION_ENGINE_TYPES,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { computeVehicleControlsLiftWeights } from '@/utils/construction/vehicle/controlsLift';
-import { NON_FUSION_ENGINE_TYPES } from '@/utils/construction/vehicle/engine';
 import {
   computePowerAmplifierWeight,
   isPowerAmplifierEnergyWeapon,

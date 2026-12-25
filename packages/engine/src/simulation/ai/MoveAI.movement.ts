@@ -41,12 +41,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IBotBehavior, IMove } from './types';
 
 import { findAllPaths } from './AITerrainPathfinder';
-import {
-  resolveAdvancedParameters,
-  resolveCoordinationParameters,
-  resolveObjectiveParameters,
-  resolveTierParameters,
-} from './AITierRegistry';
+import { resolveTierParameters } from './AITierRegistry';
 import { RangeEstimates } from './MoveAI.range';
 import { type IScoreMoveContext, weaponBearingShares } from './MoveAI.scoring';
 
@@ -285,9 +280,9 @@ export function enrichScoreContext(
 ): IScoreMoveContext {
   const tierParams = resolveTierParameters(behavior.tier);
   const tierMovement = tierParams.movement;
-  const tierCoordination = resolveCoordinationParameters(tierParams);
-  const tierObjective = resolveObjectiveParameters(tierParams);
-  const tierAdvanced = resolveAdvancedParameters(tierParams);
+  const tierCoordination = tierParams.coordination;
+  const tierObjective = tierParams.objective;
+  const tierAdvanced = tierParams.advanced;
 
   const shares = weaponBearingShares(ctx.attacker);
   if (!tierMovement.pathfinderEnabled) {

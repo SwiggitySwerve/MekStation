@@ -456,6 +456,10 @@ export interface IViewerDeliveryRecord {
  */
 export interface IViewerDeliveryStore {
   appendViewerDeliveryRecord(record: IViewerDeliveryRecord): Promise<void>;
+  /** Stores all the records in one transaction, or none of them. */
+  appendViewerDeliveryRecords(
+    records: readonly IViewerDeliveryRecord[],
+  ): Promise<void>;
   listViewerDeliveryRecords(
     matchId: string,
   ): Promise<readonly IViewerDeliveryRecord[]>;
@@ -467,6 +471,7 @@ export function hasViewerDeliveryStore(
   const candidate = store as Partial<IViewerDeliveryStore>;
   return (
     typeof candidate.appendViewerDeliveryRecord === 'function' &&
+    typeof candidate.appendViewerDeliveryRecords === 'function' &&
     typeof candidate.listViewerDeliveryRecords === 'function'
   );
 }

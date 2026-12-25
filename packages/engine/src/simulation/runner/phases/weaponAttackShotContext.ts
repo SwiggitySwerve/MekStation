@@ -13,6 +13,7 @@ import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
+import { buildSecondaryTargetState } from '@/utils/gameplay/attackTargets';
 import { callableShots, struckArc } from '@/utils/gameplay/calledShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
@@ -27,6 +28,7 @@ import {
 } from '@/utils/gameplay/electronicWarfare';
 import { type calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { narcPodTeams } from '@/utils/gameplay/missileGuidance';
+import { rangeBracketForLimits } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import {
@@ -49,11 +51,9 @@ import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
 
 import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
-import { getRangeBracket } from '../SimulationRunnerSupport';
 import { hydrateC3StateForAttack } from './weaponAttackC3';
 import {
   appendWeaponAttackInvalidEvent,
-  buildSecondaryTargetState,
   weaponAttackRangeInvalidReason,
 } from './weaponAttackContext';
 import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
@@ -87,7 +87,7 @@ export function buildWeaponAttackShotContext(options: {
 }):
   | {
       readonly distance: number;
-      readonly rangeBracket: ReturnType<typeof getRangeBracket>;
+      readonly rangeBracket: ReturnType<typeof rangeBracketForLimits>;
       readonly indirectFireResolution: ReturnType<
         typeof validateLineOfSightForAttack
       >['indirectFireResolution'];
@@ -108,7 +108,7 @@ export function buildWeaponAttackShotContext(options: {
     options.attackEvent.payload.teammateCalledShots?.[options.weaponId] ===
     true;
   const distance = weaponAttackDistance(options.attackerNow, options.targetNow);
-  const rangeBracket = getRangeBracket(
+  const rangeBracket = rangeBracketForLimits(
     distance,
     options.baseWeapon.shortRange,
     options.baseWeapon.mediumRange,

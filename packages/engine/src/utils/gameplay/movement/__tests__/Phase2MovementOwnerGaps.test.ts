@@ -144,21 +144,21 @@ describe('GAP up one level and down again is priced above 6 MP', () => {
 
   it('validateMovement, used by both AI paths, accepts it at 6 MP (validation.ts:77-102)', () => {
     expect(
-      validateMovement(
-        hillGrid(),
-        {
+      validateMovement({
+        grid: hillGrid(),
+        position: {
           unitId: 'u1',
           coord: N(0),
           facing: Facing.North,
           prone: false,
           isStuck: false,
         },
-        N(4),
-        Facing.North,
-        MovementType.Run,
-        MEK_5_8,
-        0,
-      ),
+        destination: N(4),
+        newFacing: Facing.North,
+        movementType: MovementType.Run,
+        capability: MEK_5_8,
+        currentHeat: 0,
+      }),
     ).toMatchObject({ valid: true, mpCost: 6 });
   });
 });

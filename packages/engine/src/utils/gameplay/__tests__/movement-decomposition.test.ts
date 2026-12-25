@@ -54,6 +54,7 @@ describe('decomposeMovementSteps', () => {
         toFacing: Facing.North,
         movementType: MovementType.Walk,
         mpUsed: 1,
+        movementContext: {},
       });
 
       expect(result.steps).toHaveLength(1);
@@ -94,6 +95,7 @@ describe('decomposeMovementSteps', () => {
         movementType: MovementType.Walk,
         mpUsed: 4,
         path,
+        movementContext: {},
       });
 
       // 3 forwards + 1 turn = 4 total steps.
@@ -170,6 +172,7 @@ describe('decomposeMovementSteps', () => {
         movementType: MovementType.Walk,
         mpUsed: 7, // 5 forwards + 2 turns
         path: fullPath,
+        movementContext: {},
       });
 
       // 5 forwards + 2 turns = 7 steps.
@@ -206,6 +209,7 @@ describe('decomposeMovementSteps', () => {
         toFacing: Facing.North,
         movementType: MovementType.Jump,
         mpUsed: 4,
+        movementContext: {},
       });
 
       expect(result.steps).toHaveLength(1);
@@ -235,6 +239,7 @@ describe('decomposeMovementSteps', () => {
         toFacing: Facing.North,
         movementType: MovementType.Stationary,
         mpUsed: 0,
+        movementContext: {},
       });
 
       expect(result.steps).toHaveLength(0);
@@ -261,6 +266,7 @@ describe('decomposeMovementSteps', () => {
           { q: 0, r: -1 },
         ],
         startedProne: true,
+        movementContext: {},
       });
 
       // 1 standUp + 1 forward = 2 steps.

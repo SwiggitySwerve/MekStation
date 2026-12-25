@@ -6,9 +6,9 @@ import catalogHandler from '@/pages/api/catalog';
 import unitsHandler from '@/pages/api/units';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 jest.mock('@/services/units/CanonicalUnitService', () => {

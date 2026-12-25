@@ -75,13 +75,12 @@ export const PRIVATE_RECORD_ACCESS_DENIED_CODE = 'access-denied' as const;
 export const PRIVATE_RECORD_ACCESS_DENIED_MESSAGE =
   'Private record access refused';
 
-const KIND_SET: ReadonlySet<string> = new Set(PRIVATE_RECORD_KINDS);
-const STATE_SET: ReadonlySet<string> = new Set(PRIVATE_PAYLOAD_STATES);
-const CLASS_SET: ReadonlySet<string> = new Set(PRIVATE_RETENTION_CLASSES);
-const POLICY_SET: ReadonlySet<string> = new Set(PRIVATE_RETENTION_POLICIES);
-const PURPOSE_SET: ReadonlySet<string> = new Set(PRIVATE_ACCESS_PURPOSES);
-const REASON_SET: ReadonlySet<string> = new Set(PRIVATE_ACCESS_REASON_CODES);
-const ROLE_SET: ReadonlySet<string> = new Set(PRIVATE_RECORD_ACTOR_ROLES);
+/** A guard for one closed list of words. */
+function isOneOf<T extends string>(values: readonly T[]) {
+  const words: ReadonlySet<string> = new Set(values);
+  return (value: unknown): value is T =>
+    typeof value === 'string' && words.has(value);
+}
 
 export class PrivateRecordError extends Error {
   public override readonly name = 'PrivateRecordError';
@@ -101,53 +100,25 @@ export function isPrivateRecordError(
 }
 
 /** True when value is a closed private-record kind. */
-export function isPrivateRecordKind(
-  value: unknown,
-): value is PrivateRecordKind {
-  return typeof value === 'string' && KIND_SET.has(value);
-}
+export const isPrivateRecordKind = isOneOf(PRIVATE_RECORD_KINDS);
 
 /** True when value is a closed payload_state. */
-export function isPrivatePayloadState(
-  value: unknown,
-): value is PrivatePayloadState {
-  return typeof value === 'string' && STATE_SET.has(value);
-}
+export const isPrivatePayloadState = isOneOf(PRIVATE_PAYLOAD_STATES);
 
 /** True when value is a closed retention class. */
-export function isPrivateRetentionClass(
-  value: unknown,
-): value is PrivateRetentionClass {
-  return typeof value === 'string' && CLASS_SET.has(value);
-}
+export const isPrivateRetentionClass = isOneOf(PRIVATE_RETENTION_CLASSES);
 
 /** True when value is a closed retention policy. */
-export function isPrivateRetentionPolicy(
-  value: unknown,
-): value is PrivateRetentionPolicy {
-  return typeof value === 'string' && POLICY_SET.has(value);
-}
+export const isPrivateRetentionPolicy = isOneOf(PRIVATE_RETENTION_POLICIES);
 
 /** True when value is a closed access-audit purpose. */
-export function isPrivateAccessPurpose(
-  value: unknown,
-): value is PrivateAccessPurpose {
-  return typeof value === 'string' && PURPOSE_SET.has(value);
-}
+export const isPrivateAccessPurpose = isOneOf(PRIVATE_ACCESS_PURPOSES);
 
 /** True when value is a closed id-free access reason. */
-export function isPrivateAccessReasonCode(
-  value: unknown,
-): value is PrivateAccessReasonCode {
-  return typeof value === 'string' && REASON_SET.has(value);
-}
+export const isPrivateAccessReasonCode = isOneOf(PRIVATE_ACCESS_REASON_CODES);
 
 /** True when value is a server-derived gm/player role. */
-export function isPrivateRecordActorRole(
-  value: unknown,
-): value is PrivateRecordActorRole {
-  return typeof value === 'string' && ROLE_SET.has(value);
-}
+export const isPrivateRecordActorRole = isOneOf(PRIVATE_RECORD_ACTOR_ROLES);
 
 /**
  * Gate inputs shared by lookup, private export, erase, and redact.

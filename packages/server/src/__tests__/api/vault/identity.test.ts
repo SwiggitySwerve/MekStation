@@ -39,6 +39,7 @@ jest.mock('@/services/vault/IdentityRepository', () => ({
 const mockCreateIdentity = jest.fn<Promise<unknown>, unknown[]>();
 
 jest.mock('@/services/vault/IdentityService', () => ({
+  ...jest.requireActual('@/services/vault/IdentityService'),
   createIdentity: (...args: unknown[]): Promise<unknown> =>
     mockCreateIdentity(...args),
 }));

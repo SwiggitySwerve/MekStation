@@ -1,11 +1,9 @@
-import { ammoFromWeapons as adapterProjection } from '@/engine/adapters/CompendiumAdapter.weapons';
 import { createAmmoBin } from '@/simulation/runner/__tests__/weaponAttackInvalidation.behavior.test-helpers';
 
 import { ammoFromWeapons } from '../ammoTracking/weapons';
 
 describe('shared ammunition projection', () => {
-  it('preserves the adapter export and combines compatible bin counts', () => {
-    expect(adapterProjection).toBe(ammoFromWeapons);
+  it('combines compatible bin counts', () => {
     const weapons = [{ id: 'lrm-mount', name: 'LRM-10', ammoPerTon: 12 }];
     const bins = {
       a: createAmmoBin({

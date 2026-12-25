@@ -40,20 +40,8 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
-
-// =============================================================================
-// Campaign extension (repair queue lives on the same extension surface the
-// repair processors themselves declare — see `repairQueueBuilderProcessor
-// .ts`'s `ICampaignWithBattleState`; duplicated locally so this module
-// stays dependency-light on processor-internal types).
-// =============================================================================
-
-type ICampaignWithRepairQueue = ICampaign & {
-  readonly repairQueue?: readonly IRepairTicket[];
-};
 
 // =============================================================================
 // Comparable shapes
@@ -136,8 +124,6 @@ export interface BuildComparableRunStateInput {
 export function buildComparableRunState(
   input: BuildComparableRunStateInput,
 ): ComparableRunState {
-  const extended = input.campaign as ICampaignWithRepairQueue;
-
   const battles: ComparableBattle[] = [...input.battleOutcomes]
     .sort((a, b) => a.scenarioId.localeCompare(b.scenarioId))
     .map(({ scenarioId, outcome }) => ({
@@ -193,7 +179,7 @@ export function buildComparableRunState(
     .sort((a, b) => a.contractId.localeCompare(b.contractId));
 
   const ticketCounts = new Map<string, number>();
-  for (const ticket of extended.repairQueue ?? []) {
+  for (const ticket of input.campaign.repairQueue ?? []) {
     ticketCounts.set(ticket.kind, (ticketCounts.get(ticket.kind) ?? 0) + 1);
   }
   const repairTickets: ComparableRepairTicketTally[] = Array.from(

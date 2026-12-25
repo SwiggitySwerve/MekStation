@@ -165,66 +165,28 @@ export interface IGetMaxVehicleArmorInput {
 
 /** Null means no independent location maximum, matching pinned MML. */
 export function getMaxVehicleArmorForLocation(
-  input: IGetMaxVehicleArmorForLocationInput | number,
-  ...legacy:
-    | []
-    | [
-        location: VehicleArmorLocation,
-        hasTurret: boolean,
-        isVTOL: boolean,
-        hasSecondaryTurret?: boolean,
-      ]
+  input: IGetMaxVehicleArmorForLocationInput,
 ): number | null {
-  const [location, hasTurret, isVTOL, hasSecondaryTurret] = legacy as [
-    VehicleArmorLocation,
-    boolean,
-    boolean,
-    boolean | undefined,
-  ];
-  const eventInput: IGetMaxVehicleArmorForLocationInput =
-    typeof input === 'number'
-      ? {
-          tonnage: input,
-          location,
-          profile: { hasTurret, isVTOL, hasSecondaryTurret },
-        }
-      : input;
   if (
-    !getVehicleArmoredLocations(eventInput.profile).some(
-      (installed) => installed === eventInput.location,
+    !getVehicleArmoredLocations(input.profile).some(
+      (installed) => installed === input.location,
     )
   )
     return 0;
-  return eventInput.location === VTOLLocation.ROTOR
-    ? VTOL_MAX_ROTOR_ARMOR
-    : null;
+  return input.location === VTOLLocation.ROTOR ? VTOL_MAX_ROTOR_ARMOR : null;
 }
 
 /** The class-total limit never depends on the number of faces or turrets. */
-export function getMaxVehicleArmor(
-  input: IGetMaxVehicleArmorInput | number,
-  ...legacy:
-    | []
-    | [hasTurret: boolean, isVTOL: boolean, hasSecondaryTurret?: boolean]
-): number {
-  const [hasTurret, isVTOL, hasSecondaryTurret] = legacy as [
-    boolean,
-    boolean,
-    boolean | undefined,
-  ];
-  const eventInput: IGetMaxVehicleArmorInput =
-    typeof input === 'number'
-      ? { tonnage: input, profile: { hasTurret, isVTOL, hasSecondaryTurret } }
-      : input;
-  return eventInput.profile.isSupport
+export function getMaxVehicleArmor(input: IGetMaxVehicleArmorInput): number {
+  return input.profile.isSupport
     ? getSupportVehicleMaxTotalArmor(
-        eventInput.profile.motionType ??
-          (eventInput.profile.isVTOL
+        input.profile.motionType ??
+          (input.profile.isVTOL
             ? GroundMotionType.VTOL
             : GroundMotionType.TRACKED),
-        eventInput.tonnage,
+        input.tonnage,
       )
-    : getTankMaxTotalArmor(eventInput.tonnage);
+    : getTankMaxTotalArmor(input.tonnage);
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 /**
  * Ending a contract by choice and the events of each month, through the real
  * store and day step.

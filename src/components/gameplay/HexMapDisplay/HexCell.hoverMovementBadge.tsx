@@ -9,7 +9,7 @@ import {
 import {
   formatMovementModeTitle,
   formatMovementReachBadgeLabel,
-} from './HexCell.movementBadges';
+} from './HexCell.movementReachBadge';
 import {
   movementProjectionSourceMetadata,
   tacticalProjectionDataAttributes,

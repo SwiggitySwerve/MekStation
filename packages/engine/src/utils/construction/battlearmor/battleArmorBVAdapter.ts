@@ -106,7 +106,6 @@ export function buildBattleArmorBVInput(
 
   const weightClass = toBAWeightClass(state.weightClass) ?? BAWeightClass.LIGHT;
   return {
-    weightClass,
     squadSize,
     ...battleArmorBVMovement({
       groundMP,

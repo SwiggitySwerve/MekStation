@@ -60,13 +60,6 @@ import {
   takeSourceWeaponSlots as takeMatchingSlots,
 } from './sourceWeaponMounts';
 
-export { getCriticalSlotsForLocation } from './criticalSlotGrid';
-export type { CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
-export type { ISerializedEquipmentPlacement } from './criticalSlotListedMounts';
-export { recognizeCriticalSlotEntries } from './criticalSlotRecognition';
-export { recoverCriticalSlotEntries } from './criticalSlotRecovery';
-export { serializedHeatSinkType } from './criticalSlotResolution';
-
 export interface ICriticalSlotEquipmentResult {
   readonly equipment: IMountedEquipmentInstance[];
   /** Every source cell no mount represents (legacy full diagnostics). */

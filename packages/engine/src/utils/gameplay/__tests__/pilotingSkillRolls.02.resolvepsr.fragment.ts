@@ -21,22 +21,22 @@ describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
     it('applies source-backed Stable relief to kick and push PSRs', () => {
       const roller = makeDiceSequence([2, 2, 2, 2]); // total = 4 twice
-      const kicked = resolvePSR(
-        5,
-        createKickedPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.STABLE],
-      );
-      const pushed = resolvePSR(
-        5,
-        createPushedPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.STABLE],
-      );
+      const kicked = resolvePSR({
+        pilotingSkill: 5,
+        psr: createKickedPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
+      });
+      const pushed = resolvePSR({
+        pilotingSkill: 5,
+        psr: createPushedPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
+      });
 
       expect(kicked).toMatchObject({ targetNumber: 4, passed: true });
       expect(pushed).toMatchObject({ targetNumber: 4, passed: true });
@@ -50,38 +50,38 @@ describe('Piloting Skill Rolls', () => {
 
     it('applies source-backed Easy Pilot relief only to eligible PSRs for pilots worse than 3', () => {
       const roller = makeDiceSequence([2, 2, 2, 2, 2, 2, 2, 2]);
-      const terrain = resolvePSR(
-        5,
-        createRubblePSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      );
-      const damage = resolvePSR(
-        5,
-        createPlainPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      );
-      const skilledPilot = resolvePSR(
-        3,
-        createRubblePSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      );
-      const legDamage = resolvePSR(
-        5,
-        createLegDamagePSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      );
+      const terrain = resolvePSR({
+        pilotingSkill: 5,
+        psr: createRubblePSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+      });
+      const damage = resolvePSR({
+        pilotingSkill: 5,
+        psr: createPlainPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+      });
+      const skilledPilot = resolvePSR({
+        pilotingSkill: 3,
+        psr: createRubblePSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+      });
+      const legDamage = resolvePSR({
+        pilotingSkill: 5,
+        psr: createLegDamagePSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+      });
 
       expect(terrain).toMatchObject({ targetNumber: 4, passed: true });
       expect(damage).toMatchObject({ targetNumber: 4, passed: true });
@@ -99,23 +99,23 @@ describe('Piloting Skill Rolls', () => {
 
     it('suppresses Cramped Cockpit PSR penalties when pilot has Small Pilot', () => {
       const roller = makeDiceSequence([2, 2, 2, 2]);
-      const cramped = resolvePSR(
-        5,
-        createPlainPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
-      );
-      const smallPilot = resolvePSR(
-        5,
-        createPlainPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
-        ['small_pilot'],
-      );
+      const cramped = resolvePSR({
+        pilotingSkill: 5,
+        psr: createPlainPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
+      });
+      const smallPilot = resolvePSR({
+        pilotingSkill: 5,
+        psr: createPlainPSR('unit-1'),
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+        unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
+        pilotAbilities: ['small_pilot'],
+      });
 
       expect(cramped).toMatchObject({ targetNumber: 6, passed: false });
       expect(smallPilot).toMatchObject({ targetNumber: 5, passed: false });
@@ -128,7 +128,12 @@ describe('Piloting Skill Rolls', () => {
 
   describe('resolveAllPSRs — first-failure-clears-remaining', () => {
     it('should return empty result for no pending PSRs', () => {
-      const result = resolveAllPSRs(5, [], DEFAULT_COMP_DAMAGE, 0);
+      const result = resolveAllPSRs({
+        pilotingSkill: 5,
+        pendingPSRs: [],
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+      });
       expect(result.results).toHaveLength(0);
       expect(result.unitFell).toBe(false);
       expect(result.clearedPSRs).toHaveLength(0);
@@ -140,7 +145,13 @@ describe('Piloting Skill Rolls', () => {
         createLegDamagePSR('unit-1'),
       ];
       const roller = makeDiceSequence([4, 4, 5, 5]); // 8, 10 — both pass with skill 5
-      const result = resolveAllPSRs(5, psrs, DEFAULT_COMP_DAMAGE, 0, roller);
+      const result = resolveAllPSRs({
+        pilotingSkill: 5,
+        pendingPSRs: psrs,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+      });
 
       expect(result.results).toHaveLength(2);
       expect(result.results.every((r) => r.passed)).toBe(true);
@@ -156,7 +167,13 @@ describe('Piloting Skill Rolls', () => {
       ];
       // First roll: 1+1=2 (fail), remaining cleared
       const roller = makeDiceSequence([1, 1]);
-      const result = resolveAllPSRs(5, psrs, DEFAULT_COMP_DAMAGE, 0, roller);
+      const result = resolveAllPSRs({
+        pilotingSkill: 5,
+        pendingPSRs: psrs,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+      });
 
       expect(result.results).toHaveLength(1);
       expect(result.results[0].passed).toBe(false);
@@ -176,7 +193,13 @@ describe('Piloting Skill Rolls', () => {
       ];
       // First roll: 6+6=12 (pass), Second roll: 1+1=2 (fail), third cleared
       const roller = makeDiceSequence([6, 6, 1, 1]);
-      const result = resolveAllPSRs(5, psrs, DEFAULT_COMP_DAMAGE, 0, roller);
+      const result = resolveAllPSRs({
+        pilotingSkill: 5,
+        pendingPSRs: psrs,
+        componentDamage: DEFAULT_COMP_DAMAGE,
+        pilotWounds: 0,
+        diceRoller: roller,
+      });
 
       expect(result.results).toHaveLength(2);
       expect(result.results[0].passed).toBe(true);

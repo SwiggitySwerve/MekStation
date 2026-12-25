@@ -4,7 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import {
   type RuleReceipt,
   ruleReceiptSchema,

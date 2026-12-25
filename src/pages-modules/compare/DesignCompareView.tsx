@@ -23,12 +23,11 @@ import { logger } from '@/utils/logger';
 
 import type { DesignCompareBase, ISavedDesignRef } from './designCompareRoute';
 
-import { loadComparisonCatalog } from './compareFetch';
+import { loadComparisonCatalog, type CompareFetch } from './compareFetch';
 import { asDict } from './compareRecord';
 import {
   loadDesignComparison,
   loadStockBasePreview,
-  type CompareFetch,
   type DesignComparisonResult,
   type StockBasePreview,
   type StockBaseRef,

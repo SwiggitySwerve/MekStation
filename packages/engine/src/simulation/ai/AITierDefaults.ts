@@ -7,9 +7,8 @@ import type {
 } from './AITierParameters';
 
 /**
- * The inert resource block — every A2 behavior disabled. Used by
- * `resolveResourceParameters` when a tier record predates A2 and as the
- * literal value `Green`/`Regular` carry so the legacy bot is unchanged.
+ * The inert resource block — every A2 behavior disabled. `AttackAI` uses it
+ * when a call passes no resource block.
  */
 export const INERT_RESOURCE_PARAMETERS: IAITierResourceParameters = {
   heatLookaheadTurns: 0,
@@ -19,8 +18,7 @@ export const INERT_RESOURCE_PARAMETERS: IAITierResourceParameters = {
 };
 
 /**
- * The inert coordination block — every A3a behavior disabled. Used by
- * `resolveCoordinationParameters` when a tier record predates A3a and as the
+ * The inert coordination block — every A3a behavior disabled. It is the
  * literal value `Green`/`Regular`/`Veteran` carry so the lance planner is
  * never consulted and those tiers stay exactly A1+A2 depth.
  */
@@ -32,8 +30,7 @@ export const INERT_COORDINATION_PARAMETERS: IAITierCoordinationParameters = {
 };
 
 /**
- * The inert objective block — every A3b behavior disabled. Used by
- * `resolveObjectiveParameters` when a tier record predates A3b and as the
+ * The inert objective block — every A3b behavior disabled. It is the
  * literal value `Green`/`Regular`/`Veteran` carry so the objective planner
  * is never consulted and those tiers play every scenario as `Destroy`.
  */
@@ -44,8 +41,7 @@ export const INERT_OBJECTIVE_PARAMETERS: IAITierObjectiveParameters = {
 };
 
 /**
- * The inert advanced block — every A4 behavior disabled. Used by
- * `resolveAdvancedParameters` when a tier record predates A4 and as the
+ * The inert advanced block — every A4 behavior disabled. It is the
  * literal value `Green`/`Regular`/`Veteran` carry so the jump-tactics gate,
  * ECM advisor, and vision advisor are never consulted and those tiers keep
  * the flat-probability jump roll.

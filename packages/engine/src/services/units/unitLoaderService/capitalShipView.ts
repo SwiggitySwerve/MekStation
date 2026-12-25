@@ -16,14 +16,9 @@ import { itemAt } from '@/utils/indexed';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
 
-import {
-  ARMOR_CODES,
-  validateCapitalDefinitionConstruction,
-} from './capitalShipConstructionSource';
+import { validateCapitalDefinitionConstruction } from './capitalShipConstructionSource';
 import { mapTechBase } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
-
-export { ARMOR_CODES };
 
 export type CapitalShipUnitType =
   | UnitType.DROPSHIP
@@ -311,9 +306,3 @@ export function mapCapitalDefinitionToView(
     constructionErrors,
   });
 }
-
-export {
-  getCapitalShipView,
-  registerCapitalShipView,
-  releaseCapitalShipView,
-} from './capitalShipViewRegistry';

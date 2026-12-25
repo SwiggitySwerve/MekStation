@@ -21,8 +21,6 @@ import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { measureCombatVehicleWeight } from './combatVehicleWeightMeasure';
 
-export { resolveNativeVehicleMounts } from './combatVehicleWeightMeasure';
-
 type NativeTankWeightUnit = Pick<
   IVehicle,
   | 'engineType'

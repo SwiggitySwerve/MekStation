@@ -14,10 +14,10 @@ import { hashState } from '@/utils/events/hashUtils';
 import { type ICampaignIdentity } from '../links';
 import { indexBy } from '../links/sqliteLinkCollector';
 import { text } from '../links/sqliteLinkReader';
+import { compareText } from '../sqlite/sqliteCanonical';
 import {
   block,
   browserRef,
-  compareText,
   type IJoinContext,
   readItemValue,
   rowFor,

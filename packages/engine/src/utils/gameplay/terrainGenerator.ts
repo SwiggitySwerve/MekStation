@@ -14,23 +14,8 @@ import {
 import {
   SeededRandom,
   type BiomeType,
-  type IFeatureDirective,
   type TerrainGeneratorConfig,
 } from './terrainGeneratorTypes';
-
-// Re-export the shared generation types so existing importers of
-// `terrainGenerator` keep working unchanged.
-export type {
-  BiomeType,
-  IFeatureDirective,
-  IGeneratedMap,
-  TerrainGeneratorConfig,
-};
-export type { IPresetFeature } from './terrainFeatures';
-export {
-  applyPresetFeatures,
-  presetFeaturesToDirectives,
-} from './terrainFeatures';
 
 type BiomeWeights = Record<BiomeType, Partial<Record<TerrainType, number>>>;
 

@@ -96,18 +96,18 @@ function appendReactorShutdownPsr(
   const psr = createShutdownPSR(context.unitId);
   return appendEvent(
     session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      context.turn,
-      GamePhase.Heat,
-      context.unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      context.unit.piloting,
-      psr.reasonCode,
-    ),
+    createPSRTriggeredEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: context.turn,
+      phase: GamePhase.Heat,
+      unitId: context.unitId,
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: context.unit.piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 }
 
@@ -121,17 +121,17 @@ function appendShutdownCheckEvents(
   if (check !== 'roll') {
     const shutdownSession = appendEvent(
       session,
-      createShutdownCheckEvent(
-        session.id,
-        session.events.length,
-        context.turn,
-        GamePhase.Heat,
-        context.unitId,
-        finalHeat,
-        Infinity,
-        0,
-        true,
-      ),
+      createShutdownCheckEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn: context.turn,
+        phase: GamePhase.Heat,
+        unitId: context.unitId,
+        heatLevel: finalHeat,
+        targetNumber: Infinity,
+        roll: 0,
+        shutdownOccurred: true,
+      }),
     );
     return check === 'automatic'
       ? appendReactorShutdownPsr(shutdownSession, context)
@@ -150,17 +150,17 @@ function appendShutdownCheckEvents(
   const shutdownAvoided = shutdownRoll.total >= shutdownTN;
   const checkedSession = appendEvent(
     session,
-    createShutdownCheckEvent(
-      session.id,
-      session.events.length,
-      context.turn,
-      GamePhase.Heat,
-      context.unitId,
-      finalHeat,
-      shutdownTN,
-      shutdownRoll.total,
-      !shutdownAvoided,
-    ),
+    createShutdownCheckEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: context.turn,
+      phase: GamePhase.Heat,
+      unitId: context.unitId,
+      heatLevel: finalHeat,
+      targetNumber: shutdownTN,
+      roll: shutdownRoll.total,
+      shutdownOccurred: !shutdownAvoided,
+    }),
   );
 
   return shutdownAvoided

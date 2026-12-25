@@ -37,6 +37,7 @@ import {
   createEmptyC3State,
 } from '@/utils/gameplay/c3Network';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   advancePhase,
   createGameSession,
@@ -44,7 +45,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { resolveAttack } from '@/utils/gameplay/gameSessionAttackResolution';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   HULL_DOWN_FRONT_WEAPON_BLOCKED_REASON,
   HULL_DOWN_LEG_WEAPON_BLOCKED_REASON,
