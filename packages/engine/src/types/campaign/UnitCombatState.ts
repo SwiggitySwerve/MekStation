@@ -131,12 +131,25 @@ export interface IUnitNewPrice {
    */
   readonly enginePart?: string;
   /**
+   * What stores call a 'Mech's own gyro, cockpit and frames. Absent in older
+   * saves until a load fills it.
+   */
+  readonly spares?: IUnitSpares;
+  /**
    * The part name of a squad's own suit (`smallUnitParts.ts`). Absent in older
    * saves until a load fills it.
    */
   readonly suitPart?: string;
   /** Absent in older saves until a load fills it. */
   readonly upkeep?: IUnitUpkeepFacts;
+}
+
+/** Part names by `spareSystem.ts`; one the design does not tell is absent. */
+export interface IUnitSpares {
+  readonly gyro?: string;
+  readonly cockpit?: string;
+  /** Without the location, which goes in front. */
+  readonly frame?: string;
 }
 
 /** What a unit's design says about the cost of keeping it. */

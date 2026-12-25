@@ -90,15 +90,22 @@ keep their old class, price and time.
   heat sinks, standard armor, an engine with its rating and tons, a gyro with its
   type and tons, a cockpit with its type, a frame with its location, unit tons,
   structure and myomer, an actuator
-  salvaged from a unit of the same weight, and rounds of the same ammunition
-  from any bin (never converted from another kind). Bought and older actuators
-  record no weight.
-- The gyro, cockpit and frames a refit takes off go into stores when it is done
-  ([refitTakenOff](refitTakenOff.ts), `Refit.java` 2207-2274), named for what
-  they fit. Not kept: a center torso, a limb with a bad hip or shoulder, and
-  anything damaged, as stores record no damage. The order lists them
-  (`toStores`), so an older order puts nothing there. Other parts it takes off
-  are not kept yet.
+  taken off or bought for a unit of the same weight, and rounds of the same ammunition
+  from any bin (never converted from another kind). An ordered actuator records the
+  weight of the unit whose repair prices it; older ones record none.
+- What a refit takes off goes into stores when it is done
+  ([refitTakenOff](refitTakenOff.ts), `Refit.java` 2207-2289): weapons and
+  other items, actuators, heat sinks (also those out of the engine), the
+  engine, gyro, cockpit and frames. Engine, gyro, cockpit and frames are named
+  for what they fit; items and actuators record the unit's weight. Not kept: a
+  center torso, a limb with a bad hip or shoulder, what was in a lost location,
+  and anything damaged, as stores record no damage. The order lists the parts
+  (`toStores`), so an older order puts there only what it lists.
+- A part is counted once. It enters stores only on the day the work ends, so a
+  cancelled refit adds none; the lot is named by order and part, so adding it
+  again changes nothing; and an item that only moves is not taken off.
+- Not kept yet: the rounds in a removed bin, CASE and armor points of a type
+  the unit gives up. A part from an Omni pod is kept as the plain part.
 - What stores lack is taken next from orders on their way there
   (`Refit.java` 1408-1446). The share of the order is set aside for the refit
   (`takenOver`), is not paid for again and is waited for. Cancelled before work

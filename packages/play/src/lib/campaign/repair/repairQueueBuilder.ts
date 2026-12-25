@@ -30,7 +30,7 @@ import type {
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import { armorPartOf, structurePartOf } from './locationParts';
+import { armorPartOf, spareFor, structurePartOf } from './locationParts';
 
 /**
  * Damage that is put right without a spare part. MekHQ e7adc2c6f
@@ -220,6 +220,9 @@ export function buildTicketsFromUnitState(
           {
             partId: structurePartOf(location, maxState.newPrice),
             quantity: lost,
+            // Only a location that is gone is replaced whole.
+            ...(currentStructure <= 0 &&
+              spareFor('frame', maxState.newPrice, location)),
             matched: false,
           },
         ],
@@ -253,6 +256,7 @@ export function buildTicketsFromUnitState(
                   ? maxState.newPrice.enginePart
                   : component.name,
               quantity: 1,
+              ...spareFor(component.componentType, maxState.newPrice),
               matched: false,
             },
           ],

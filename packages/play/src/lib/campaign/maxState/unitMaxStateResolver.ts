@@ -260,7 +260,7 @@ async function movementOf(
 }
 
 /**
- * A saved entry given the price, upkeep facts, 'Mech engine part, suit part
+ * A saved entry given the price, upkeep facts, 'Mech engine and spares, suit part
  * (with the part prices that go with it), crew trade, vehicle crew size or
  * design movement it lacks, else null.
  * Limits and a saved price are kept; a saved custom version is read at that
@@ -278,7 +278,7 @@ async function withMissingFacts(
   const platoon = saved?.priceGroup === 'infantry';
   const priced =
     saved?.upkeep &&
-    (saved.enginePart || !mech) &&
+    ((saved.enginePart && saved.spares) || !mech) &&
     (saved.suitPart || !squad) &&
     (saved.upkeep.infantryMotion || !platoon);
   const still = lacksMovement(limits);
@@ -291,12 +291,18 @@ async function withMissingFacts(
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
     const { newPrice, crewRole, crewSize, ...facilities } = designFacts(design);
-    const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
-      newPrice ?? {};
+    const {
+      enginePart = saved?.enginePart,
+      spares = saved?.spares,
+      upkeep = saved?.upkeep,
+    } = newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
     const suitPart = saved?.suitPart ? undefined : newPrice?.suitPart;
     const same =
-      enginePart === saved?.enginePart && upkeep === saved?.upkeep && !suitPart;
+      enginePart === saved?.enginePart &&
+      spares === saved?.spares &&
+      upkeep === saved?.upkeep &&
+      !suitPart;
     const price = !saved
       ? newPrice
       : same || priced
@@ -304,6 +310,7 @@ async function withMissingFacts(
         : {
             ...saved,
             ...(enginePart && { enginePart }),
+            ...(spares && { spares }),
             ...(upkeep && { upkeep }),
             ...(suitPart && {
               suitPart,
@@ -477,6 +484,8 @@ async function nextAssignedLimits(
       next.mountedParts?.length === limits.mountedParts?.length &&
       next.newPrice?.cBills === limits.newPrice?.cBills &&
       next.newPrice?.enginePart === limits.newPrice?.enginePart &&
+      // Limits saved without the names of the spares take them on this load.
+      !next.newPrice?.spares === !limits.newPrice?.spares &&
       next.newPrice?.suitPart === limits.newPrice?.suitPart &&
       // A price saved without the facts of upkeep takes them on this load.
       !next.newPrice?.upkeep === !limits.newPrice?.upkeep &&

@@ -4,12 +4,18 @@ import type { UnitState } from '@/unit-editor/unitState';
 
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { CockpitType } from '@/types/construction/CockpitType';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
+import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 
+import { addInventoryItem } from '../../partsInventory';
 import { listPrice } from '../../repair/supplyPrice';
 import { refitSupply } from '../refitStores';
 import { sparesForStores } from '../refitTakenOff';
@@ -145,4 +151,127 @@ it('is worth its own price, not a flat rate', () => {
   expect(price('Standard Cockpit')).toBe(200_000);
   // A tenth of 50 tons of structure at 400 and muscle at 2,000.
   expect(price('Left Arm')).toBe(12_000);
+});
+
+describe('weapons, heat sinks, actuators and the engine', () => {
+  const { LEFT_ARM, RIGHT_ARM, RIGHT_TORSO } = MechLocation;
+  const item = (
+    id: string,
+    location: MechLocation,
+    slot: number,
+    category = EquipmentCategory.ENERGY_WEAPON,
+  ): UnitState['equipment'][number] => ({
+    ...createMountedEquipment(
+      {
+        id,
+        name: id,
+        category,
+        weight: 1,
+        criticalSlots: 1,
+        heat: 3,
+        techBase: TechBase.INNER_SPHERE,
+      } as IEquipmentItem,
+      `${id}-${location}-${slot}`,
+    ),
+    location,
+    slots: [slot],
+  });
+  const armed: UnitState = {
+    ...base,
+    equipment: [
+      item('medium-laser', LEFT_ARM, 4),
+      item('medium-laser', RIGHT_ARM, 4),
+      item('medium-laser', RIGHT_ARM, 5),
+      item('ac-5-ammo', RIGHT_TORSO, 0, EquipmentCategory.AMMUNITION),
+    ],
+  };
+  const bare: UnitState = { ...armed, equipment: [] };
+  const counts = (...args: Parameters<typeof stored>) =>
+    Object.fromEntries(
+      stored(...args).map(({ partId, quantity }) => [partId, quantity]),
+    );
+  const laser = (location: string, slot: number) => ({
+    location,
+    slot,
+    name: 'Medium Laser',
+    componentType: 'weapon',
+    destroyedAt: 'm1',
+  });
+
+  it('counts equal weapons in one lot, and adds it once', () => {
+    const lots = stored(armed, bare);
+    expect(lots).toMatchObject([
+      { partId: 'medium-laser', quantity: 3, unitTonnage: 50, quality: 'C' },
+    ]);
+    const twice = [...lots, ...lots].reduce<
+      ReturnType<typeof addInventoryItem>
+    >((stock, lot) => addInventoryItem(stock, lot), []);
+    expect(twice).toEqual(lots);
+  });
+
+  it('keeps nothing that only moves to another place', () => {
+    const moved = armed.equipment.map((one, index) =>
+      index === 0 ? { ...one, location: RIGHT_TORSO } : one,
+    );
+    expect(stored(armed, { ...armed, equipment: moved })).toEqual([]);
+  });
+
+  it('leaves out one weapon for each one shot up, and a lost arm', () => {
+    expect(
+      counts(armed, bare, { destroyedComponents: [laser('right_arm', 4)] }),
+    ).toEqual({ 'medium-laser': 2 });
+    expect(
+      counts(armed, bare, { currentStructurePerLocation: { right_arm: 0 } }),
+    ).toEqual({ 'medium-laser': 1 });
+  });
+
+  it('gives them to the next refit of any unit', () => {
+    const { toBuy } = refitSupply(
+      refitWork({ ...bare, id: 'other' }, armed).parts,
+      stored(armed, bare),
+    );
+    expect(toBuy.map(({ partId }) => partId)).toEqual(['ac-5-ammo']);
+  });
+
+  it('gives an actuator only to a unit of its weight', () => {
+    const handless: UnitState = {
+      ...base,
+      armActuators: {
+        ...base.armActuators,
+        [LEFT_ARM]: { lowerArm: true, hand: false },
+      },
+    };
+    const lots = stored(base, handless);
+    expect(lots).toMatchObject([{ partId: 'hand-actuator', unitTonnage: 50 }]);
+    const bought = (tonnage: number) =>
+      refitSupply(
+        refitWork({ ...handless, tonnage }, { ...base, tonnage }).parts,
+        lots,
+      ).toBuy.length;
+    expect(bought(50)).toBe(0);
+    expect(bought(55)).toBe(1);
+  });
+
+  it('keeps the engine by its rating and the heat sinks out of it', () => {
+    const next: UnitState = { ...base, engineType: EngineType.XL_IS };
+    expect(names(base, next)).toEqual(['Engine 250 Fusion (50 Tons)']);
+    expect(
+      names(base, next, {
+        destroyedComponents: [
+          {
+            location: 'center_torso',
+            slot: 0,
+            name: 'Engine',
+            componentType: 'engine',
+            destroyedAt: 'm1',
+          },
+        ],
+      }),
+    ).toEqual([]);
+    const doubled: UnitState = {
+      ...base,
+      heatSinkType: HeatSinkType.DOUBLE_IS,
+    };
+    expect(counts(base, doubled)).toEqual({ 'single-heat-sink': 10 });
+  });
 });

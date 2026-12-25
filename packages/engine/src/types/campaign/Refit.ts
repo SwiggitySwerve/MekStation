@@ -94,8 +94,10 @@ export interface IRefitSpare {
   readonly partName: string;
   readonly quantity: number;
   /** What it was on the unit: a part damaged by then is not kept. */
-  readonly system?: 'gyro' | 'cockpit' | 'frame';
+  readonly system?: 'gyro' | 'cockpit' | 'frame' | 'engine' | 'item';
   readonly location?: string;
+  /** Tons of the unit, for a part whose name does not say what it fits. */
+  readonly unitTonnage?: number;
   /** Points of a whole frame. */
   readonly structure?: number;
 }
