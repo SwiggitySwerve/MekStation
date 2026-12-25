@@ -6,7 +6,8 @@
  * `useCampaignPersistenceStore.loadCampaign` (the server record). It merged the
  * separately persisted child-store blobs on top of the record, which tore
  * between the two writes (a lost contract-closure credit at 3 of 8 write
- * boundaries). The record is still written; nothing reads it.
+ * boundaries). Nothing writes that record any more; browsers and old exports may
+ * still hold one.
  *
  * A local reload is `createCampaignStore()` (the zustand rehydrate of the
  * `campaign-store` blob), which `campaignDayCrashWindows.test.ts` covers at

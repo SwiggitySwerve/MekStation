@@ -419,10 +419,10 @@ it.each([false, true])(
         .forcesStore?.getState()
         .getForce(campaign.rootForceId)?.unitIds,
     ).toEqual(['existing-unit']);
-    const cache = JSON.parse(
-      window.localStorage.getItem(`campaign-${campaign.id}`)!,
-    );
-    expect(cache.state.unitCombatStates['enemy-atlas']).toBeUndefined();
+    const cache = JSON.parse(window.localStorage.getItem('campaign-store')!);
+    expect(
+      cache.state.campaign.unitCombatStates['enemy-atlas'],
+    ).toBeUndefined();
     expect(
       (await replayed(campaign.id)).rosterUnits['enemy-atlas'],
     ).toBeUndefined();
