@@ -4150,6 +4150,7 @@
   "src/pages-modules/compare/__tests__/designDiff.realShapes.test.ts",
   "src/pages-modules/compare/__tests__/designDiff.test.ts",
   "src/pages-modules/compare/__tests__/designEditorProjection.test.ts",
+  "src/pages-modules/gameplay/campaigns/__tests__/campaignPageFrame.hostConnection.test.tsx",
   "src/pages-modules/gameplay/campaigns/__tests__/campaignPageShell.guestRecord.test.tsx",
   "src/pages-modules/gameplay/campaigns/__tests__/campaignRouteIdentity.test.ts",
   "src/pages-modules/gameplay/campaigns/__tests__/campaignRouteLoader.test.tsx",

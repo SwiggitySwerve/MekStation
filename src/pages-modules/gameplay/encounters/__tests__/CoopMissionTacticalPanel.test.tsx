@@ -69,6 +69,17 @@ jest.mock('@/components/multiplayer/NetworkedGameSurface', () => ({
   },
 }));
 
+const mockConnect = jest.fn();
+const mockClose = jest.fn();
+let mockLive = false;
+jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => ({
+  getActiveCampaignSyncTransport: () => (mockLive ? {} : null),
+  connectStoredCampaignSyncTransport: (options: unknown) => {
+    mockConnect(options);
+    return { close: mockClose };
+  },
+}));
+
 const MATCH_ID = `coop-${'ab'.repeat(32)}`;
 const GUEST = 'pid_Guest';
 const HOST = 'pid_Host';
@@ -163,6 +174,9 @@ beforeEach(() => {
   sessionMirror = null;
   capabilityCalls.length = 0;
   recordOutcome.mockClear();
+  mockConnect.mockClear();
+  mockClose.mockClear();
+  mockLive = false;
 });
 
 describe('CoopMissionTacticalPanel', () => {
@@ -201,6 +215,41 @@ describe('CoopMissionTacticalPanel', () => {
     expect(props.playerId).toBe(GUEST);
     expect(props.hostPlayerId).toBe(HOST);
   });
+
+  it.each([
+    ['opens and closes the connection of', HOST, false, 1],
+    ['leaves an open connection alone for', HOST, true, 0],
+    ['opens none for the guest instead of', GUEST, false, 0],
+  ])(
+    '%s the game master, whom the battle waits for',
+    async (_, who, live, n) => {
+      mockLive = live;
+      const p = ports({
+        readCredential: jest.fn(() => ({
+          ...storedToken(),
+          playerId: who,
+          wireToken: wire(FUTURE, who),
+        })),
+      });
+      const { unmount } = renderPanel({ ports: p });
+      await screen.findByTestId('networked-game-surface');
+      expect(mockConnect.mock.calls).toEqual(
+        n
+          ? [
+              [
+                {
+                  expectedCampaignId: 'campaign-1',
+                  matchId: 'session-1',
+                  role: 'host',
+                },
+              ],
+            ]
+          : [],
+      );
+      unmount();
+      expect(mockClose).toHaveBeenCalledTimes(n);
+    },
+  );
 
   it('refuses an expired bearer before any request and names the rejoin path', async () => {
     const p = ports({ readCredential: jest.fn(() => storedToken(PAST)) });
