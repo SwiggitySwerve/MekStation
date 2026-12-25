@@ -118,7 +118,7 @@ describe('packaged-socket validator credential mirror', () => {
     expect(validatorSource).not.toMatch(/token=\$\{/);
     // And the carrier that replaced it is actually handed to `ws`.
     expect(validatorSource).toContain(
-      'new WebSocket(url, credentialProtocols(wireToken)',
+      'new WebSocket(wsUrl, credentialProtocols(wireToken)',
     );
   });
 });

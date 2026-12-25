@@ -1,5 +1,4 @@
 import {
-  MATCH_ROLLBACK_PRESERVED_FACTS,
   selectMatchRollbackReader,
   type IMatchRollbackReaderHead,
   type IMatchRollbackReaderFacts,
@@ -121,7 +120,6 @@ describe('selectMatchRollbackReader', () => {
     expect(decision).toEqual({
       kind: 'blocked',
       reason: 'digest-mismatch',
-      preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
     });
   });
 
@@ -138,7 +136,6 @@ describe('selectMatchRollbackReader', () => {
     expect(decision).toEqual({
       kind: 'blocked',
       reason: 'unsupported-effective-generation',
-      preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
     });
   });
 
@@ -150,7 +147,6 @@ describe('selectMatchRollbackReader', () => {
     ).toEqual({
       kind: 'blocked',
       reason: 'missing-journal-head',
-      preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
     });
   });
 });

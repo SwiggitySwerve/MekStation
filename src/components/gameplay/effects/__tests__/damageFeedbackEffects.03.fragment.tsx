@@ -1,7 +1,6 @@
 import * as H from './damageFeedbackEffects.test-helpers';
 
 const {
-  DamageEffectDefinitions,
   DebrisCloud,
   EngineFire,
   Facing,

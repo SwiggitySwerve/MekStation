@@ -136,7 +136,7 @@ describe('getSkillImprovementCostWithTraits', () => {
       1,
       makeEntry({ traits: { slowLearner: true } }),
     );
-    // The catalog cost at level 1 is 8.
+    // The catalog price of reaching level 2 is 8.
     expect(cost).toBe(10);
   });
 
@@ -146,7 +146,7 @@ describe('getSkillImprovementCostWithTraits', () => {
       1,
       makeEntry({ traits: { fastLearner: true } }),
     );
-    // The catalog cost at level 1 is 8.
+    // The catalog price of reaching level 2 is 8.
     expect(cost).toBe(6);
   });
 
@@ -156,8 +156,8 @@ describe('getSkillImprovementCostWithTraits', () => {
       4,
       makeEntry({ traits: { gremlins: true } }),
     );
-    // The catalog cost at level 4 is 20.
-    expect(cost).toBe(22);
+    // The catalog price of reaching level 5 is 30.
+    expect(cost).toBe(33);
   });
 
   it('should return minimum cost of 1 even with heavy discounts', () => {

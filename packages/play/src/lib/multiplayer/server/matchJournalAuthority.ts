@@ -42,10 +42,6 @@ export type CombatJournalAuthorityMode = 'off' | 'shadow' | 'enabled';
 export const COMBAT_JOURNAL_AUTHORITY_MODE =
   'enabled' as CombatJournalAuthorityMode;
 
-/** Derived so existing callers stay source-compatible. */
-export const COMBAT_JOURNAL_AUTHORITY_ENABLED =
-  COMBAT_JOURNAL_AUTHORITY_MODE === 'enabled';
-
 let combatJournalAuthorityModeOverride: CombatJournalAuthorityMode | null =
   null;
 

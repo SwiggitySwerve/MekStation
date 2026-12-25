@@ -77,10 +77,8 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type {
-  IClientLifecycleState,
-  FinalizedTacticalPhase,
-} from '@/lib/multiplayer/tacticalLifecycleState';
+import type { IClientLifecycleState } from '@/lib/multiplayer/client';
+import type { FinalizedTacticalPhase } from '@/lib/multiplayer/tacticalLifecycleState';
 
 import { COMMANDS_PAUSED_HINT } from '@/components/multiplayer/TacticalLifecycleStateBanner';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';

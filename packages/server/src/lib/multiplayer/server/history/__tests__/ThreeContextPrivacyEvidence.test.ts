@@ -4,7 +4,7 @@
  *
  * Honest scope: ViewerHistoryService is a server application service.
  * It has no HTTP routes and no socket binding in this wave. The browser
- * cannot exercise readHistory / readTimeline / exportForViewer. This
+ * cannot exercise readTimeline / exportForViewer. This
  * suite is the three-principal evidence for those surfaces: real SQLite
  * file DB + InMemoryEventJournal, composed the same way as
  * ViewerHistoryService.test.ts.
@@ -29,7 +29,6 @@ import type {
   IMembershipRecord,
   IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type { IDeliveryCursor } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type { IViewerAudienceProjectorDefinition } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import type { JsonValue } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 
@@ -42,7 +41,6 @@ import {
   HumanActionAuthorizationError,
   authorizeHumanAction,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
-import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
 import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
@@ -57,7 +55,6 @@ const OCCURRED_AT = '2026-08-22T05:00:00.000Z';
 const STREAM_TYPE = 'privacy-evidence';
 const SESSION_ID = 'session-privacy-evidence';
 const MATCH_ID = 'match-privacy-evidence';
-const FOREIGN_EPOCH_ID = 'c'.repeat(32);
 
 const PUBLIC_MARKER = 'PUBLIC-SHARED-PRIVACY-PR10';
 const OWNER_A_MARKER = 'OWNER-A-MARKER-PRIVACY-PR10';
@@ -202,10 +199,6 @@ function recordedAt(): string {
   return RECORDED_AT;
 }
 
-function createdAt(): string {
-  return CREATED_AT;
-}
-
 function seatedResolver(): AuthorizedViewerResolver {
   const source = new FakeMembershipSource();
   source.set(PLAYER_A_ROW);
@@ -260,14 +253,6 @@ async function appendEvent(
 
 function leakBlob(value: unknown): string {
   return JSON.stringify(value);
-}
-
-function historyRequest(cursor: IDeliveryCursor | null = null) {
-  return {
-    streamType: STREAM_TYPE,
-    streamId: SESSION_ID,
-    cursor,
-  };
 }
 
 function exportRequest(privateRefs: readonly string[]) {
@@ -328,13 +313,11 @@ describe('three-context privacy evidence (service boundary)', function () {
     const registry = new ViewerAudienceProjectorRegistry();
     registry.register(audienceDefinition());
     const projection = new ViewerProjectionService({ journal, registry });
-    const store = new SQLiteDeliveryEpochStore(db, createdAt);
     const audit = new SQLiteActionAuditRepository(db);
     const privateRepo = new SQLitePrivateRecordRepository(db);
     const history = new ViewerHistoryService({
       resolver,
       projection,
-      epochStore: store,
       auditRepo: audit,
       privateRepo,
     });
@@ -485,16 +468,10 @@ describe('three-context privacy evidence (service boundary)', function () {
     principalId: string,
     privateRef: string,
   ): Promise<{
-    readonly historyPage: unknown;
     readonly timeline: unknown;
     readonly exported: unknown;
     readonly blob: string;
   }> {
-    const historyPage = await history.readHistory(
-      principalId,
-      SESSION_ID,
-      historyRequest(),
-    );
     const timeline = await history.readTimeline(principalId, SESSION_ID, {
       campaignSessionId: SESSION_ID,
     });
@@ -504,10 +481,9 @@ describe('three-context privacy evidence (service boundary)', function () {
       exportRequest([privateRef]),
     );
     return {
-      historyPage,
       timeline,
       exported,
-      blob: `${leakBlob(historyPage)}${leakBlob(timeline)}${leakBlob(exported)}`,
+      blob: `${leakBlob(timeline)}${leakBlob(exported)}`,
     };
   }
 
@@ -520,9 +496,6 @@ describe('three-context privacy evidence (service boundary)', function () {
         world.privateRef,
       );
 
-      expect(views.historyPage).toEqual(
-        expect.objectContaining({ kind: 'page' }),
-      );
       assertPresent(views.blob, [
         PUBLIC_MARKER,
         OWNER_A_MARKER,
@@ -655,54 +628,6 @@ describe('three-context privacy evidence (service boundary)', function () {
           actorPrincipalId: GM_ROW.principalId,
         }),
       ]);
-    });
-  });
-
-  describe('cross-principal cursor', function () {
-    it('playerB presenting playerA cursor matches a fabricated-unknown-id stale-epoch byte-for-byte', async function () {
-      const world = await seedWorld();
-      const playerAPage = await world.history.readHistory(
-        PLAYER_A_ROW.principalId,
-        SESSION_ID,
-        historyRequest(),
-      );
-      expect(playerAPage.kind).toBe('page');
-      if (playerAPage.kind !== 'page') return;
-
-      await world.history.readHistory(
-        PLAYER_B_ROW.principalId,
-        SESSION_ID,
-        historyRequest(),
-      );
-
-      const foreignCursor: IDeliveryCursor = {
-        deliveryEpochId: playerAPage.deliveryEpochId,
-        afterSequence: 0,
-      };
-      const unknownCursor: IDeliveryCursor = {
-        deliveryEpochId: FOREIGN_EPOCH_ID,
-        afterSequence: 0,
-      };
-      const viaForeign = await world.history.readHistory(
-        PLAYER_B_ROW.principalId,
-        SESSION_ID,
-        historyRequest(foreignCursor),
-      );
-      const viaUnknown = await world.history.readHistory(
-        PLAYER_B_ROW.principalId,
-        SESSION_ID,
-        historyRequest(unknownCursor),
-      );
-
-      expect(viaForeign.kind).toBe('stale-epoch');
-      expect(viaUnknown.kind).toBe('stale-epoch');
-      expect(viaForeign).toEqual(viaUnknown);
-      expect(
-        Buffer.from(JSON.stringify(viaForeign), 'utf8').equals(
-          Buffer.from(JSON.stringify(viaUnknown), 'utf8'),
-        ),
-      ).toBe(true);
-      expect('facts' in viaForeign).toBe(false);
     });
   });
 

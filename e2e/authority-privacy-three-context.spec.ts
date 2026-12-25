@@ -8,7 +8,7 @@
  * surface this fixture actually reaches), plus DOM/storage/raw-frame
  * positive controls and negative private-data searches.
  *
- * Honest scope: ViewerHistoryService (readHistory / readTimeline /
+ * Honest scope: ViewerHistoryService (readTimeline /
  * exportForViewer) has no HTTP routes yet. The browser cannot exercise
  * those application services. Their three-principal evidence lives in
  * packages/server/src/lib/multiplayer/server/history/__tests__/ThreeContextPrivacyEvidence.test.ts

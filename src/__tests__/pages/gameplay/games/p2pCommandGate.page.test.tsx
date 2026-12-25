@@ -91,7 +91,7 @@ jest.mock('next/router', () => ({
   }),
 }));
 
-import GameSessionPage from '@/pages/gameplay/games/[id]';
+import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 
 function seedStore(): void {
   useGameplayStore.setState({

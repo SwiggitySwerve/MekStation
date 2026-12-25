@@ -1,7 +1,7 @@
 /**
  * Unit tests for BattleMech-Specific Validation Rules
  *
- * Tests VAL-BM-001 through VAL-BM-013 for BattleMech and OmniMech units.
+ * Tests VAL-BM-001, 002, 007 and 009 for BattleMech and OmniMech units.
  */
 
 import {
@@ -52,11 +52,10 @@ describe('BattleMechRules', () => {
   });
 
   describe('BATTLEMECH_RULES array', () => {
-    it('registers every BattleMech rule from VAL-BM-001 through VAL-BM-017 once', () => {
+    it('registers each BattleMech rule once', () => {
       expect(BATTLEMECH_RULES.map((rule) => rule.id).sort()).toEqual(
-        Array.from(
-          { length: 17 },
-          (_, index) => `VAL-BM-${String(index + 1).padStart(3, '0')}`,
+        [1, 2, 7, 9, 11, 12, 13, 14, 15, 16, 17].map(
+          (number) => `VAL-BM-${String(number).padStart(3, '0')}`,
         ),
       );
     });
@@ -149,6 +148,13 @@ describe('BattleMechRules', () => {
       });
       expect(result.errors[0].message).toContain('divisible by');
     });
+
+    it('should apply to BattleMechs and OmniMechs only', () => {
+      expect(BattleMechTonnageRange.applicableUnitTypes).toEqual([
+        UnitType.BATTLEMECH,
+        UnitType.OMNIMECH,
+      ]);
+    });
   });
 
   describe('VAL-BM-002: Engine Rating Range', () => {
@@ -225,13 +231,11 @@ describe('BattleMechRules', () => {
       expect(result.passed).toBe(true); // No engine to validate
     });
 
-    it('should pass for non-BattleMech unit types', () => {
-      const unit = createBaseUnit({
-        unitType: UnitType.VEHICLE,
-        engineRating: 5,
-      });
-      const result = BattleMechEngineRatingRange.validate(createContext(unit));
-      expect(result.passed).toBe(true); // Not applicable to vehicles
+    it('should apply to BattleMechs and OmniMechs only', () => {
+      expect(BattleMechEngineRatingRange.applicableUnitTypes).toEqual([
+        UnitType.BATTLEMECH,
+        UnitType.OMNIMECH,
+      ]);
     });
   });
 

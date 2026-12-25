@@ -12,7 +12,7 @@ import {
  * Per `link-encounters-to-replays` PR 3 task 3.3: integration tests for
  * the browser-side persist trigger that fires when an encounter
  * session reaches a terminal state. The persist firing point lives on
- * the gameplay games page (`src/pages/gameplay/games/[id].tsx`); the
+ * the gameplay games page (`src/pages-modules/gameplay/games/GameSessionPage.tsx`); the
  * body-derivation logic is extracted to
  * `src/pages-modules/gameplay/games/persistEncounterFromSession.ts` so this
  * suite can pin the contract without mounting the full page.

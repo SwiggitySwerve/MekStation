@@ -13,16 +13,11 @@ import {
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
-const COST_NON_NEGATIVE_CONSTRUCTION_CATEGORY = ValidationCategory.CONSTRUCTION;
-
-/**
- * VAL-UNIV-009: Cost Non-Negative
- */
 export const CostNonNegative: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-009',
   name: 'Cost Non-Negative',
   description: 'Unit cost must be finite and non-negative',
-  category: COST_NON_NEGATIVE_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   applicableUnitTypes: 'ALL',
   priority: 9,
 

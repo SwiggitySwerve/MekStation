@@ -10,6 +10,8 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
+import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+
 interface QuickPlayRecoverySnapshot {
   readonly sessionId: string | undefined;
   readonly unitIds: readonly string[];
@@ -342,6 +344,45 @@ test.describe('Quick Play Interactive Recovery', () => {
 // =============================================================================
 // Quick Play - Auto-Resolve Battle
 // =============================================================================
+
+test.describe('Quick Play On A Slow Link', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  // The app turns a route change of three seconds into a full page load, which
+  // throws the page away and fetches the battle a second time.
+  test(
+    'should open a skirmish without loading the page again',
+    { tag: ['@smoke', '@game'] },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      const loads: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.isNavigationRequest() &&
+          request.frame() === page.mainFrame()
+        )
+          loads.push(new URL(request.url()).pathname);
+      });
+      await startInteractiveQuickSkirmish(
+        page,
+        [/Atlas AS7-D/i],
+        42,
+        async () => {
+          // Every request from here on takes longer than a route change may.
+          const session = await page.context().newCDPSession(page);
+          await session.send('Network.enable');
+          await session.send('Network.emulateNetworkConditions', {
+            offline: false,
+            latency: 3500,
+            downloadThroughput: -1,
+            uploadThroughput: -1,
+          });
+        },
+      );
+      expect(loads).toEqual(['/gameplay/quick']);
+    },
+  );
+});
 
 test.describe('Quick Play Auto-Resolve', () => {
   test(

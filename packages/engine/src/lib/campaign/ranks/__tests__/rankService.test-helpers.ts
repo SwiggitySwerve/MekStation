@@ -17,7 +17,6 @@ import {
   namedRankIndexes,
   rankChange,
   getTimeInRank,
-  isRecentlyPromoted,
 } from '../rankService';
 
 // =============================================================================
@@ -323,36 +322,5 @@ describe('getTimeInRank', () => {
     expect(result.months).toBe(1);
     expect(result.years).toBe(0);
     expect(result.display).toBe('1 month, 0 days');
-  });
-});
-
-// =============================================================================
-// isRecentlyPromoted
-// =============================================================================
-
-describe('isRecentlyPromoted', () => {
-  it('returns true when promoted within default 6-month threshold', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(true);
-  });
-
-  it('returns false when promoted more than 6 months ago', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3024-01-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
-  });
-
-  it('returns false when lastPromotionDate is undefined', () => {
-    const entry = makeEntry({ lastPromotionDate: undefined });
-    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
-  });
-
-  it('returns false when outside custom threshold', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-01-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15', 3)).toBe(false);
-  });
-
-  it('returns true at exactly the threshold boundary', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-01-15') });
-    expect(isRecentlyPromoted(entry, '3025-07-15', 6)).toBe(true);
   });
 });

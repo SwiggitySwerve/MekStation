@@ -56,9 +56,6 @@ it.each([UnitType.VEHICLE, UnitType.SUPPORT_VEHICLE, UnitType.VTOL])(
         .getRulesForUnitType(unitType)
         .filter((rule) => rule.canValidate(context))
         .flatMap((rule) => rule.validate(context).errors);
-      expect(errors.filter((error) => error.ruleId === 'VAL-VEH-003')).toEqual(
-        [],
-      );
       expect(
         errors.filter((error) => error.ruleId === 'VAL-UNIV-014'),
       ).toHaveLength(expectedOverflowErrors);

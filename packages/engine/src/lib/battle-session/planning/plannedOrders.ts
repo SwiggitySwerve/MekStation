@@ -10,7 +10,7 @@ import type {
 } from '@/utils/gameplay/physicalAttacks/types';
 
 /**
- * Per `add-combat-phase-ui-flows`: structured plan the player builds
+ * Structured plan the player builds
  * in the Movement-phase action panel before committing.
  */
 export interface IPlannedMovement {
@@ -49,7 +49,7 @@ export interface IPlannedMovement {
 }
 
 /**
- * Per `add-combat-phase-ui-flows`: structured plan the player builds
+ * Structured plan the player builds
  * in the Attack-phase action panel before firing.
  */
 export interface IAttackPlan {
@@ -59,7 +59,7 @@ export interface IAttackPlan {
 }
 
 /**
- * Per `add-physical-attack-phase-ui`: structured plan the player builds
+ * Structured plan the player builds
  * in the Physical-Attack-phase action panel before declaring a melee
  * attack. Mirrors `IAttackPlan` shape but holds an attack-type pick
  * instead of a weapon-id queue (physical attacks resolve as a single

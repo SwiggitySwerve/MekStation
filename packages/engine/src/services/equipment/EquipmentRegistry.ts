@@ -44,7 +44,6 @@ import {
   parseLegacyMegaMekId,
   addMiscEquipmentAliases,
 } from './aliases';
-import { createEquipmentLoadAbort } from './equipmentLoadAbort';
 import {
   type EquipmentLoaderService,
   getEquipmentLoader,
@@ -72,16 +71,13 @@ export type EquipmentCategoryType =
 /**
  * How an initialize() attempt ended.
  *
- * `interrupted` means the document was unloading and the load was cancelled
- * part-way through: nothing failed, nothing is ready, and the attempt is worth
- * repeating.
  * `failed` means one or more catalog files (or index.json) failed to load or
  * parse: the catalog is incomplete, the registry stays not-ready with an error
  * exposed via `getError()`, and the next `initialize()` will retry.
  * Callers MUST NOT treat a resolved initialize() as proof of readiness - only
  * the `ready` outcome (or isReady()) says that.
  */
-export type EquipmentRegistryInitOutcome = 'ready' | 'interrupted' | 'failed';
+export type EquipmentRegistryInitOutcome = 'ready' | 'failed';
 
 function buildEquipmentLoadFailureError(
   errors: readonly string[],
@@ -183,17 +179,8 @@ export class EquipmentRegistry {
     this.notifyListeners();
 
     if (!this.loader.getIsLoaded()) {
-      const abort = createEquipmentLoadAbort();
       try {
-        const result = await this.loader.loadOfficialEquipment(
-          undefined,
-          abort.signal,
-        );
-        if (result.interrupted) {
-          this.isInitialized = false;
-          this.notifyListeners();
-          return 'interrupted';
-        }
+        const result = await this.loader.loadOfficialEquipment();
         if (!result.success || !this.loader.getIsLoaded()) {
           const loadErrors =
             result.errors?.length > 0
@@ -209,8 +196,6 @@ export class EquipmentRegistry {
             ? error
             : new Error(`Can't load equipment data: ${String(error)}`),
         );
-      } finally {
-        abort.dispose();
       }
     }
 
@@ -446,7 +431,7 @@ export class EquipmentRegistry {
   };
 
   /**
-   * Last load failure error, or null when idle, loading, interrupted, or ready.
+   * Last load failure error, or null when idle, loading, or ready.
    */
   getError = (): Error | null => {
     return this.lastError;

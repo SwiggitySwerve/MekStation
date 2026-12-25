@@ -74,12 +74,11 @@ describe('MechCategoryRules', () => {
     });
 
     it('should skip validation for ProtoMechs', () => {
-      const unit = createBaseUnit({
-        unitType: UnitType.PROTOMECH,
-        gyroType: undefined,
-      });
-      const context = createContext(unit);
-      expect(MechGyroRequired.canValidate?.(context)).toBe(false);
+      expect(MechGyroRequired.applicableUnitTypes).toEqual([
+        UnitType.BATTLEMECH,
+        UnitType.OMNIMECH,
+        UnitType.INDUSTRIALMECH,
+      ]);
     });
   });
 

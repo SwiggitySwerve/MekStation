@@ -7,7 +7,6 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
-import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 import {
   createDefaultUnitState,
   type UnitState,
@@ -101,7 +100,6 @@ test.each([
       skipRules: undefined,
       maxErrors: undefined,
       categories: undefined,
-      unitCategories: undefined,
     });
     if (name === 'metadata defaults') expect(input.era).toBe(Era.DARK_AGE);
     if (name === 'optional metadata')
@@ -166,7 +164,6 @@ test('forwards options and debounces edits while retaining the previous result',
       skipRules: ['VAL-UNIV-014'],
       maxErrors: 2,
       categories: [ValidationCategory.ERA],
-      unitCategories: [UnitCategory.MECH],
       debounceMs: 100,
     };
     const { result } = renderHook(() => useUnitValidation(options), {

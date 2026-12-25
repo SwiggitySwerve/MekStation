@@ -36,7 +36,6 @@ import {
   DeliveryEpochError,
   type IDeliveryEpochRequest,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
-import { projectWithDelivery } from '@/lib/multiplayer/server/delivery/projectWithDelivery';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import {
   ViewerAudienceProjectorRegistry,
@@ -415,6 +414,29 @@ describe('SQLiteDeliveryEpochStore', () => {
       return { streamType: STREAM_TYPE, streamId: SESSION_ID };
     }
 
+    /**
+     * Numbers what one viewer's projection shows: only the identities the
+     * projection hands out reach assignSequences.
+     */
+    async function deliver(
+      store: SQLiteDeliveryEpochStore,
+      service: ViewerProjectionService,
+      viewer: IAuthorizedViewer,
+    ) {
+      const { projection, identifiedFacts } =
+        await service.projectWithIdentities(viewer, projectionRequest());
+      const { deliveryEpochId } = store.resolveEpoch(
+        viewer,
+        requestFor(SESSION_ID, projection.projectorVersion),
+      );
+      const assigned = store.assignSequences(
+        deliveryEpochId,
+        identifiedFacts.map((entry) => entry.projectedEventIdentity),
+      );
+      const facts = identifiedFacts.map((entry) => entry.fact);
+      return { projection, deliveryEpochId, facts, assigned };
+    }
+
     it('assigns adjacent sequences across a hidden gap and reuses on replay', async () => {
       const store = openStore();
       const player = await resolveViewer(PLAYER_ROW);
@@ -453,50 +475,37 @@ describe('SQLiteDeliveryEpochStore', () => {
         commandId: 'cmd-gm-only',
       });
       const service = makeService(journal);
-      const playerPage = await projectWithDelivery(
-        service,
-        store,
-        player,
-        projectionRequest(),
-      );
-      expect(playerPage.facts.map((row) => row.deliverySequence)).toEqual([
+      const playerPage = await deliver(store, service, player);
+      expect(playerPage.assigned.map((row) => row.deliverySequence)).toEqual([
         1, 2,
       ]);
-      expect(playerPage.facts.map((row) => row.projectedEventIdentity)).toEqual(
-        [visibleA.eventDigest, visibleB.eventDigest],
-      );
-      expect(playerPage.facts[0]?.projectedEventIdentity).not.toBe(
+      expect(
+        playerPage.assigned.map((row) => row.projectedEventIdentity),
+      ).toEqual([visibleA.eventDigest, visibleB.eventDigest]);
+      expect(playerPage.assigned[0]?.projectedEventIdentity).not.toBe(
         String(visibleA.streamRevision),
       );
-      expect(playerPage.facts[0]?.projectedEventIdentity).not.toBe(
+      expect(playerPage.assigned[0]?.projectedEventIdentity).not.toBe(
         String(visibleA.commitPosition),
       );
       expect(
         playerPage.projection.facts.map((fact) => fact.sequenceHint),
       ).toEqual([1, 2]);
 
-      const replay = await projectWithDelivery(
-        service,
-        store,
-        player,
-        projectionRequest(),
-      );
+      const replay = await deliver(store, service, player);
       expect(replay.deliveryEpochId).toBe(playerPage.deliveryEpochId);
-      expect(replay.facts.map((row) => row.deliverySequence)).toEqual([1, 2]);
-      expect(replay.facts.every((row) => row.reused)).toBe(true);
+      expect(replay.assigned.map((row) => row.deliverySequence)).toEqual([
+        1, 2,
+      ]);
+      expect(replay.assigned.every((row) => row.reused)).toBe(true);
       expect(mappingCount(playerPage.deliveryEpochId)).toBe(2);
 
-      const gmPage = await projectWithDelivery(
-        service,
-        store,
-        gm,
-        projectionRequest(),
-      );
+      const gmPage = await deliver(store, service, gm);
       expect(gmPage.deliveryEpochId).not.toBe(playerPage.deliveryEpochId);
-      expect(gmPage.facts.map((row) => row.deliverySequence)).toEqual([
+      expect(gmPage.assigned.map((row) => row.deliverySequence)).toEqual([
         1, 2, 3,
       ]);
-      expect(gmPage.facts.map((row) => row.fact.factType)).toEqual([
+      expect(gmPage.facts.map((fact) => fact.factType)).toEqual([
         'public_notice',
         'public_notice',
         'gm_briefing',
