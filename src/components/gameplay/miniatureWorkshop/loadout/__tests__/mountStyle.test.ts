@@ -16,10 +16,10 @@ import {
 } from '../mountStyle';
 
 const RECORDED = {
-  total: 1708,
-  basis: { id: 1024, name: 11, category: 673, fallback: 0 },
+  total: 1683,
+  basis: { id: 1024, name: 11, category: 648, fallback: 0 },
   byCategory: {
-    Ammunition: 468,
+    Ammunition: 443,
     'Ballistic Weapon': 4,
     'Energy Weapon': 1,
     'Misc Equipment': 209,
