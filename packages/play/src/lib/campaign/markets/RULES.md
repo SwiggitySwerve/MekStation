@@ -134,7 +134,8 @@ On a purchase the seller cheats on one or two of a d6: the price divided by that
 die is lost and no unit arrives (UnitMarketPane.java:501-518). `purchaseUnit`
 rolls the die from the campaign seed and the offer id, so a retry or a reload
 cannot change it and no offer stores it. The buyer needs the whole price, the
-offer is consumed either way, and the page states the risk before the purchase.
+offer is consumed either way, and the page names the risk and asks before the
+purchase.
 
 ## Factories
 
@@ -148,6 +149,8 @@ are of quality F (UnitMarketType.java:181).
 - A Clan company buys in a system its own Clan holds, whatever its rating
   (286-314). Price modifier -4. A Clan campaign that does not name its Clan has
   no factory. No Clan small craft is listed, so the factory offers none.
+
+A system nobody holds has no factory. MekHQ lets an "abandoned" owner sell there.
 
 The factory rolls after every other offer, from dice of its own keyed by the
 day, so it changes no other offer. It appears with the next monthly refresh; the

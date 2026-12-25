@@ -59,7 +59,6 @@ const ALL_REASON_CODES = [
   'TargetRetreated',
   'TargetEjected',
   'DifferentBoard',
-  'TargetPassenger',
   'TargetSwarming',
   'TargetMakingDFA',
   'TargetMakingDisplacementAttack',

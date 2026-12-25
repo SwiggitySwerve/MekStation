@@ -209,11 +209,6 @@ export interface IPhysicalAttackInput {
   readonly attackerBoardId?: string;
   readonly targetBoardId?: string;
   /**
-   * Source-backed shared physical legality: transported passenger units cannot
-   * be targeted by normal physical attacks.
-   */
-  readonly targetIsPassenger?: boolean;
-  /**
    * Source-backed shared physical legality: units conducting a swarm attack
    * cannot be targeted by normal physical attacks.
    */

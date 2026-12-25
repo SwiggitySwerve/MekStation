@@ -273,7 +273,9 @@ describe.each([true, false])('in the battle, journal=%s', (authority) => {
     const played = await moves();
     await battle.restart();
     for (const player of ['host', 'guest', 'ally']) await battle.join(player);
-    for (let phase = 0; phase < 6; phase += 1) await battle.nextPhase('host');
+    // No further than its next move: its fire may then win the battle.
+    for (let phase = 0; phase < 6 && (await moves()) === played; phase += 1)
+      await battle.nextPhase('host');
     expect(await moves()).toBeGreaterThan(played);
   });
 

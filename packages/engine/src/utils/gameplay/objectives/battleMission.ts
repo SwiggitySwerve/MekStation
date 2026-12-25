@@ -42,6 +42,7 @@ import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from '../deployRows';
 import { hasReinforcementsComing } from '../gameState/reinforcementState';
 import { coordToKey, hexDistance, hexesInRange, keyToCoord } from '../hexMath';
 import { hasReachedEdge } from '../mapEdge';
+import { unitsPresent } from '../transport/passengers';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';
 import { getUnitOperability } from '../unitOperability';
@@ -196,7 +197,6 @@ export function canHoldPoint(unit: IUnitGameState): boolean {
     unit.combatState?.kind === 'vehicle' ? unit.combatState.state : undefined;
   return (
     getUnitOperability(unit).onField &&
-    unit.isPassenger !== true &&
     !unit.prone &&
     !isRepresentedUnitImmobile(unit) &&
     vehicle?.motive.immobilized !== true &&
@@ -278,7 +278,9 @@ export function missionExitHexes(
 }
 
 /** How a way out stands: who is through, who still can be, how many it takes. */
-export function exitProgress(state: Pick<IGameState, 'mission' | 'units'>): {
+export function exitProgress(
+  state: Pick<IGameState, 'mission' | 'units' | 'passengers'>,
+): {
   readonly through: number;
   readonly possible: number;
   readonly needed: number;
@@ -286,7 +288,8 @@ export function exitProgress(state: Pick<IGameState, 'mission' | 'units'>): {
   const { mission } = state;
   const exit = mission?.exit;
   if (!exit) return { through: 0, possible: 0, needed: 0 };
-  const units = exit.unitIds.flatMap((id) => state.units[id] ?? []);
+  const present = unitsPresent(state);
+  const units = exit.unitIds.flatMap((id) => present[id] ?? []);
   // MekHQ counts crippled units out for a breakthrough only.
   const counts = (unit: IUnitGameState) =>
     mission.kind === 'convoy' ||
