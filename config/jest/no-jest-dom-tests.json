@@ -241,6 +241,7 @@
   "packages/engine/src/engine/__tests__/smallUnitBattle.test.ts",
   "packages/engine/src/engine/__tests__/smallUnitHexAttack.scenario.test.ts",
   "packages/engine/src/engine/__tests__/standUpHeat.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/swarmAfterMove.test.ts",
   "packages/engine/src/engine/__tests__/swarmAttack.test.ts",
   "packages/engine/src/engine/__tests__/swarmRest.test.ts",
   "packages/engine/src/engine/__tests__/swarmVehicle.test.ts",

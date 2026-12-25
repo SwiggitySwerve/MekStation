@@ -183,6 +183,17 @@ function drown<Log extends ICombatLog>(session: Log, squadId: string): Log {
   });
 }
 
+/** A platoon goes under with its host (TWGameManager.java:8786-8805). */
+export function drownSwarmer<Log extends ICombatLog>(
+  session: Log,
+  platoonId: string,
+): Log {
+  return drown(
+    appendSwarmEnd(session, platoonId, 'host_in_deep_water'),
+    platoonId,
+  );
+}
+
 interface IDislodge {
   /** What each living trooper of a squad takes; a platoon takes 3D6. */
   readonly trooperDamage: number;
