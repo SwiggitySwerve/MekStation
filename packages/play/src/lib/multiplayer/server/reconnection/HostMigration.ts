@@ -22,11 +22,12 @@
  *      to the grace path and completes cleanly on grace
  *      expiry. The caller runs the grace path independently.
  *
- * A migrated
- * `hostPlayerId` STAYS migrated for the rest of the match even if the
- * original host reconnects — promoting back would cause a privilege
- * ping-pong. Reconnect simply re-streams events; it never re-abducts
- * host privilege. Exception: when the dropped host holds the durable
+ * The first host of the match gets the role back when they return within
+ * `RECONNECT_GRACE_MS` of losing it (`returnToFirstHost`); a reload is
+ * enough to lose it. After that it stays where it is. Only the first host
+ * has this right, never one who took over in between, so the role cannot
+ * bounce between players. What the stand-in did meanwhile stays valid.
+ * Exception: when the dropped host holds the durable
  * campaign GM seat (`campaign_session_participant.seat = 'gm'`),
  * migration is refused, `hostPlayerId` never changes, and that same
  * GM reconnecting still holds host-gm authority. Ordinary non-campaign
@@ -36,7 +37,7 @@
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { nowIso } from '@/types/multiplayer/Protocol';
+import { nowIso, RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
@@ -135,6 +136,13 @@ export async function migrateHostIfNeeded(
   try {
     await ctx.store.updateMatchMeta(ctx.matchId, {
       hostPlayerId: successor,
+      // A later host who drops does not replace the first one.
+      ...((meta.firstHost?.playerId ?? droppedPlayerId) === droppedPlayerId && {
+        firstHost: {
+          playerId: droppedPlayerId,
+          returnBy: new Date(Date.now() + RECONNECT_GRACE_MS).toISOString(),
+        },
+      }),
     });
   } catch {
     // Persist failed — leave host privilege where it was rather than
@@ -155,6 +163,50 @@ export async function migrateHostIfNeeded(
     newHostPlayerId: successor,
     previousHostPlayerId: droppedPlayerId,
   };
+}
+
+/**
+ * Gives the role back to the first host of a running match who connected
+ * before their time ran out. Answers with the current host when the first
+ * host came too late or the change was not stored, null when `playerId` lost
+ * no role or has it again.
+ */
+export async function returnToFirstHost(
+  ctx: Omit<IHostMigrationContext, 'campaignGmHost'>,
+  playerId: string,
+): Promise<string | null> {
+  const meta = await ctx.store.getMatchMeta(ctx.matchId);
+  const { firstHost, hostPlayerId } = meta;
+  if (
+    meta.status !== 'active' ||
+    firstHost?.playerId !== playerId ||
+    hostPlayerId === playerId
+  )
+    return null;
+  const connectedAt = ctx.connectedSince().get(playerId);
+  const seated = (meta.seats ?? []).some(
+    ({ occupant }) => occupant?.playerId === playerId,
+  );
+  if (
+    !seated ||
+    connectedAt === undefined ||
+    connectedAt > Date.parse(firstHost.returnBy)
+  )
+    return hostPlayerId;
+  try {
+    await ctx.store.updateMatchMeta(ctx.matchId, { hostPlayerId: playerId });
+  } catch {
+    return hostPlayerId;
+  }
+  ctx.broadcast({
+    kind: 'HostMigrated',
+    matchId: ctx.matchId,
+    ts: nowIso(),
+    previousHostPlayerId: hostPlayerId,
+    hostPlayerId: playerId,
+    reason: 'first-host-returned',
+  });
+  return null;
 }
 
 /**

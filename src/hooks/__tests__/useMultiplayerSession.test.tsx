@@ -889,7 +889,7 @@ describe('useMultiplayerSession host change', () => {
     ],
   };
 
-  function migrate(hostPlayerId: string) {
+  function migrate(hostPlayerId: string, reason?: 'first-host-returned') {
     const view = mountLifecycleSession();
     act(() => view.sockets[0].emit(lobbyMessage));
     act(() =>
@@ -899,17 +899,28 @@ describe('useMultiplayerSession host change', () => {
         ts,
         previousHostPlayerId: 'pid_opp',
         hostPlayerId,
+        reason,
       }),
     );
     return view;
   }
 
   it.each([
-    ['pid_third', 'Theo is now the host.'],
-    ['pid_host', 'You are now the host.'],
-    ['pid_unseated', 'Another player is now the host.'],
-  ])('follows the new host %s and says who it is', (hostPlayerId, notice) => {
-    const { result, unmount } = migrate(hostPlayerId);
+    ['pid_third', 'Theo is now the host.', undefined],
+    ['pid_host', 'You are now the host.', undefined],
+    ['pid_unseated', 'Another player is now the host.', undefined],
+    [
+      'pid_third',
+      'Theo is back and is the host again.',
+      'first-host-returned' as const,
+    ],
+    [
+      'pid_host',
+      'You are back and are the host again.',
+      'first-host-returned' as const,
+    ],
+  ])('follows the new host %s: %s', (hostPlayerId, notice, reason) => {
+    const { result, unmount } = migrate(hostPlayerId, reason);
 
     expect(result.current.lobbyState?.hostPlayerId).toBe(hostPlayerId);
     expect(result.current.intentError?.reason).toBe(notice);

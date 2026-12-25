@@ -214,6 +214,15 @@ export interface IMatchMeta {
    */
   readonly coopSessionEndedAt?: string;
   /**
+   * Who hosted this match before the role first moved to somebody else, and
+   * until when (ISO) they get it back by returning. Written by host migration;
+   * absent while the role never moved and on rows from before it existed.
+   */
+  readonly firstHost?: {
+    readonly playerId: string;
+    readonly returnBy: string;
+  };
+  /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
    * Absent on rows written before it existed, which read as 0 (see
@@ -249,6 +258,7 @@ export type IMatchMetaPatch = Partial<
     | 'unitBootstrap'
     | 'sealedPicks'
     | 'coopSessionEndedAt'
+    | 'firstHost'
   >
 > & {
   readonly roomCode?: string | null;

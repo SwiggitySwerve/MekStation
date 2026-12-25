@@ -295,15 +295,21 @@ function handleHostMigrated(
       context,
     );
   }
-  const name = lobby?.seats.find(
-    (seat) => seat.occupant?.playerId === migrated.hostPlayerId,
-  )?.occupant?.displayName;
+  const name =
+    lobby?.seats.find(
+      (seat) => seat.occupant?.playerId === migrated.hostPlayerId,
+    )?.occupant?.displayName ?? 'Another player';
+  const isMe = migrated.hostPlayerId === context.auth.playerId;
+  const returned = migrated.reason === 'first-host-returned';
   context.setIntentError({
     kind: IntentNoticeKind.HostChanged,
-    reason:
-      migrated.hostPlayerId === context.auth.playerId
+    reason: returned
+      ? isMe
+        ? 'You are back and are the host again.'
+        : `${name} is back and is the host again.`
+      : isMe
         ? 'You are now the host.'
-        : `${name ?? 'Another player'} is now the host.`,
+        : `${name} is now the host.`,
   });
 }
 

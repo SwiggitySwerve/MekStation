@@ -105,22 +105,26 @@ export function isSpectatorPlayer(
  *   - a normal host always holds a PLAYING seat, which `addSpectatorSeat`
  *     refuses to double as a viewer registration, so its seat is never a
  *     spectator seat to begin with.
+ * The first host of a match whose role moved on (`meta.firstHost`) keeps the
+ * seat too: without it they could not come back for the role.
  * `multiplayerMatchHostSeat.test.ts` pins both facts.
  */
 export function isAutoReleasableSpectatorSeat(
   seat: IMatchSeat,
-  meta: Pick<IMatchMeta, 'hostPlayerId' | 'status'>,
+  meta: Pick<IMatchMeta, 'firstHost' | 'hostPlayerId' | 'status'>,
 ): boolean {
+  const playerId = seat.occupant?.playerId;
   return (
     isSpectatorSeat(seat) &&
     (meta.status === 'completed' ||
-      seat.occupant?.playerId !== meta.hostPlayerId)
+      (playerId !== meta.hostPlayerId &&
+        (playerId === undefined || playerId !== meta.firstHost?.playerId)))
   );
 }
 
 /** True iff `playerId` holds a seat automatic cleanup may release. */
 export function holdsAutoReleasableSpectatorSeat(
-  meta: Pick<IMatchMeta, 'seats' | 'hostPlayerId' | 'status'>,
+  meta: Pick<IMatchMeta, 'firstHost' | 'seats' | 'hostPlayerId' | 'status'>,
   playerId: string,
 ): boolean {
   return (meta.seats ?? []).some(
