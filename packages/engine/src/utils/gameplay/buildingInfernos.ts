@@ -11,6 +11,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import {
   floorOf,
   isInside,
+  phaseStartTerrain,
   shareReachingInside,
   standingBuildingOf,
 } from './buildingShelter';
@@ -48,20 +49,25 @@ interface IInfernoHit {
 const missilesOf = (damage: number): number =>
   Math.ceil(damage / DAMAGE_PER_INFERNO_MISSILE);
 
-/** The share of the missiles striking `unit` that burn it. */
+/**
+ * The share of the missiles striking `unit` that burn it. A building that a
+ * shot of this phase brought down still stands until the phase ends.
+ */
 function shareOn(
-  log: Pick<ICombatLog, 'events'>,
+  log: Pick<ICombatLog, 'currentState' | 'events'>,
   { board, hex }: Pick<IInfernoHit, 'board' | 'hex'>,
   unit: IUnitGameState,
 ): number {
   if (unit.isAirborne || floorOf(unit) !== 0) return 0;
+  const { events, currentState } = log;
+  const { turn, phase } = currentState;
   const building = standingBuildingOf(
-    board.hexes.get(coordToKey(hex))?.terrain,
+    phaseStartTerrain({ events, turn, phase, board }, hex),
   );
   return unit.combatState?.kind === 'platoon' &&
     building &&
     isInside(unit, building.level)
-    ? shareReachingInside(log.events, hex, building.constructionFactor)
+    ? shareReachingInside(events, hex, building.constructionFactor)
     : 1;
 }
 
@@ -190,7 +196,7 @@ export function burnUnitsInBuilding<Log extends ICombatLog>(
  * armor and life of the troopers of a squad.
  */
 export function averageBurnInside(
-  log: Pick<ICombatLog, 'events'>,
+  log: Pick<ICombatLog, 'currentState' | 'events'>,
   hit: Pick<IInfernoHit, 'board' | 'damage' | 'hex'>,
   unit: IUnitGameState,
 ): number {

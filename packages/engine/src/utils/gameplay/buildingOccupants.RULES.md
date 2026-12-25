@@ -83,11 +83,11 @@ others on the roof do not count, a roof weakened later holds, and so does one a
 vehicle is forced to land on. Shoved
 infantry uses the door too. Fuel tanks do none of this.
 Everyone in the hex counts as on the ground floor for infernos too, so one on
-the roof is struck as well, and partial cover keeps none of them off a 'Mech. The damage a forecast shows and the
-computer counts is what the building lets through (`shelterAbsorption`), with
-ATM salvos in groups of five; the computer does not weigh it when it moves, and
-neither does Princess (`BasicPathRanker.java:595-600`). In
-every kind of battle the computer shoots at the building instead when that costs
+the roof is struck as well, and partial cover keeps none of them off a 'Mech.
+The damage a forecast shows and the computer counts is what the building lets
+through (`shelterAbsorption`), with ATM salvos in groups of five; the computer
+does not weigh it when it moves, and neither does Princess
+(`BasicPathRanker.java:595-600`). In every kind of battle the computer shoots at the building instead when that costs
 the infantry inside more than its best volley costs anyone
 (`aiShelterFire.ts`, `Princess.java:3952-3975`). It turns its torso, turrets,
 arms and directional mounts for that shot as for any other

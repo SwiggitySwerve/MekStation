@@ -13,14 +13,23 @@ import { catalogBattle, withInfernos } from './catalogBattle';
 import { expectReloads } from './expectReloads';
 
 const GUILLOTINE = 'battlemechs/1-age-of-war/advanced/Guillotine GLT-3N';
+const GRIFFIN = 'battlemechs/2-star-league/advanced/Griffin GRF-2N';
 const PLATOON = 'infantry/foot-platoon-rifle';
 const SQUAD = 'battlearmor/Achileus Light Battle Armor [Flamer](Sqd4)';
 const TANK = 'vehicles/Demolisher Heavy Tank (Defensive)';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
-/** Six missiles hit the building next door; each die for a missile is `die`. */
-function burn(target: string, constructionFactor: number, die: number) {
-  const battle = catalogBattle(withInfernos(GUILLOTINE), 1, target);
+/**
+ * Six missiles of each rack hit the building next door; each die for a missile
+ * is `die`.
+ */
+function burn(
+  target: string,
+  constructionFactor: number,
+  die: number,
+  shooter = GUILLOTINE,
+) {
+  const battle = catalogBattle(withInfernos(shooter), 1, target);
   const { session, attacker, load } = battle;
   const before = session.getSession().currentState.units.target;
   const grid = session.getGrid();
@@ -36,7 +45,9 @@ function burn(target: string, constructionFactor: number, die: number) {
     attackerId: 'attacker',
     hex: before.position,
     targetKind: 'building',
-    weaponIds: [attacker.weapons.find(({ name }) => /srm 6/i.test(name))!.id],
+    weaponIds: attacker.weapons
+      .filter(({ name }) => /srm 6/i.test(name))
+      .map(({ id }) => id),
   });
   load([6, 6, ...Array.from({ length: 60 }, () => die)]);
   session.advancePhase();
@@ -45,6 +56,7 @@ function burn(target: string, constructionFactor: number, die: number) {
   const events = log.events.slice(from);
   return {
     before,
+    log,
     after: log.currentState.units.target,
     events,
     burned: events
@@ -63,6 +75,16 @@ it.each([
 ])('burns a platoon in a building of factor %i', (factor, troopers) => {
   const { before, after } = burn(PLATOON, factor, 5);
   expect(before.structure.platoon! - after.structure.platoon!).toBe(troopers);
+});
+
+it('shields them until the phase ends, whatever the first rack did', () => {
+  // The first rack brings a factor of 12 down, but not one of 15.
+  const [fallen, standing] = [12, 15].map((factor) => {
+    const { burned } = burn(PLATOON, factor, 5, GRIFFIN);
+    return burned.map(({ damage }) => damage);
+  });
+  expect(fallen).toHaveLength(2);
+  expect(fallen).toEqual(standing);
 });
 
 it('strikes nobody on a 4', () => {
@@ -95,9 +117,9 @@ it('burns a vehicle missile by missile, in one line of the log', () => {
 });
 
 it('tells the computer what to expect', () => {
-  const { before, grid } = burn(PLATOON, 40, 4);
+  const { before, grid, log } = burn(PLATOON, 40, 4);
   const expected = averageBurnInside(
-    { events: [] },
+    { events: [], currentState: log.currentState },
     { board: grid, damage: 12, hex: before.position },
     before,
   );
