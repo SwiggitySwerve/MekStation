@@ -4,7 +4,12 @@
  * platoon as the Clan launcher. The editor's own labels are both.
  */
 
-import { importBlkOrThrow } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
+import {
+  importBlkOrThrow,
+  openFromContract,
+} from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
+import { settingCaveats } from '@/services/units/unitDesignExportReadBack';
+import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import {
@@ -13,9 +18,11 @@ import {
 } from '@/unit-editor/infantryState';
 import { buildInfantryArmorKitPatch } from '@/unit-editor/infantryStatePatches';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import {
   buildFieldGun,
   FIELD_GUN_CATALOG,
+  findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
@@ -82,7 +89,7 @@ it('keeps the weapon name of a loaded file', () => {
 it('writes each added field gun as the Inner Sphere gun the editor offers', () => {
   const state = platoon({
     fieldGuns: FIELD_GUN_CATALOG.map((gun, index) => ({
-      ...buildFieldGun(gun),
+      ...buildFieldGun(gun, 0),
       assignmentId: undefined,
       id: `gun-${index}`,
     })) as unknown as InfantryState['fieldGuns'],
@@ -158,4 +165,85 @@ it('imports a file that names the field gun "LRM 5"', async () => {
   expect(calculateUnitBV(older)).toBe(
     calculateUnitBV(await importBlkOrThrow(file)),
   );
+});
+
+describe('the rounds of an added field gun', () => {
+  const lines = (id: string, rounds?: number) => {
+    const entry = findFieldGunById(id);
+    if (!entry) throw new Error(`no gun ${id}`);
+    const gun = buildFieldGun(entry, rounds);
+    return block(platoon({ fieldGuns: [gun] }), 'Field Guns Equipment');
+  };
+
+  it.each([
+    ['ac5', undefined, ['Autocannon/5', 'IS Ammo AC/5']],
+    ['ac5', 40, ['Autocannon/5', 'IS Ammo AC/5', 'IS Ammo AC/5']],
+    // BLKFile.java:279-287,361-364: a bin that is not full.
+    ['lrm5', 30, ['ISLRM5', 'IS Ammo LRM-5', 'IS Ammo LRM-5:Shots6#']],
+    ['srm4', 0, ['ISSRM4']],
+    ['flamer', undefined, ['IS Flamer']],
+  ])('%s with %s rounds', (id, rounds, expected) => {
+    expect(lines(id, rounds)).toEqual(expected);
+  });
+
+  it('are one full bin of the catalog for every gun', () => {
+    for (const gun of FIELD_GUN_CATALOG) {
+      const bin = gun.ammoName ? getEquipmentEntry(gun.ammoName) : undefined;
+      expect([gun.id, bin?.shotsPerTon ?? 0]).toEqual([
+        gun.id,
+        gun.defaultAmmoRounds,
+      ]);
+    }
+  });
+
+  it('read back as the saved setting, and a lost gun or bin does not', async () => {
+    const saved = platoon({
+      rulesLevel: RulesLevel.STANDARD,
+      fieldGuns: [buildFieldGun(findFieldGunById('lrm5')!, 30)],
+    });
+    const written = getBlkExportService().export(saved).content ?? '';
+    const caveats = async (file: string) =>
+      settingCaveats(saved, openFromContract(await importBlkOrThrow(file)));
+    expect(await caveats(written)).toEqual([]);
+    expect(await caveats(written.replace('IS Ammo LRM-5\n', ''))).toEqual([
+      expect.stringContaining('mounted installations differs'),
+    ]);
+    expect(await caveats(written.replace('ISLRM5\n', ''))).toEqual([
+      expect.stringContaining('field guns differs'),
+    ]);
+  });
+
+  it('are not added to the guns of a loaded platoon', () => {
+    const loaded = platoon({
+      mountedInstallations: [
+        {
+          id: 'inf-mount-0',
+          equipmentId: 'autocannon-5',
+          name: 'Autocannon/5',
+          location: 'FIELD_GUNS',
+          sourceRow: 0,
+        },
+        {
+          id: 'inf-mount-1',
+          equipmentId: 'ac-5-ammo',
+          name: 'IS Ammo AC/5',
+          location: 'FIELD_GUNS',
+          sourceRow: 1,
+        },
+      ],
+    });
+    const entry = findFieldGunById('ac5')!;
+    const own = {
+      ...buildFieldGun(entry, 0),
+      assignmentId: 'inf-mount-0',
+      sourceRow: 0,
+    };
+    const added = { ...buildFieldGun(entry), sourceRow: null };
+    expect(
+      block({ ...loaded, fieldGuns: [own] }, 'Field Guns Equipment'),
+    ).toEqual(['Autocannon/5', 'IS Ammo AC/5']);
+    expect(
+      block({ ...loaded, fieldGuns: [own, added] }, 'Field Guns Equipment'),
+    ).toEqual(['Autocannon/5', 'IS Ammo AC/5', 'Autocannon/5', 'IS Ammo AC/5']);
+  });
 });

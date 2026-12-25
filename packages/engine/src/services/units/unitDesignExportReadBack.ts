@@ -21,6 +21,7 @@ import type {
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 import type { InfantryState } from '@/unit-editor/infantryState';
 
+import { exportedItemName } from '@/services/conversion/exportedItemName';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -31,10 +32,12 @@ import {
 import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
+import { fieldGunAmmoLines } from '@/utils/construction/infantry/fieldGuns';
 import {
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
 } from '@/utils/construction/infantry/infantryMotionFacts';
+import { infantryEditedEquipment } from '@/utils/construction/infantry/infantrySourceMounts';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
 import {
@@ -331,8 +334,21 @@ function asWrittenPlatoon(platoon: InfantryState): Record<string, unknown> {
         ?.name ?? name
     );
   };
+  const { mountedInstallations, fieldGuns } = platoon;
   return {
     ...platoon,
+    fieldGuns: fieldGuns.map((gun) => ({ ...gun, ammoRounds: undefined })),
+    mountedInstallations: [
+      ...(mountedInstallations ?? []).filter(
+        (row) => row.location !== 'FIELD_GUNS',
+      ),
+      // The rounds shown on an added gun are bins in the file.
+      ...infantryEditedEquipment({ mountedInstallations }, fieldGuns).flatMap(
+        ({ id, name = id, location }) =>
+          location === 'FIELD_GUNS' ? [exportedItemName(id, name)] : [],
+      ),
+      ...fieldGunAmmoLines(fieldGuns),
+    ],
     primaryWeapon: named(platoon.primaryWeapon, platoon.primaryWeaponId),
     primaryWeaponId: undefined,
     secondaryWeapon:

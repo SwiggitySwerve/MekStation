@@ -21,6 +21,7 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import { fieldGunAmmoLines } from '@/utils/construction/infantry/fieldGuns';
 import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
 import { parseInfantryProstheticEnhancements } from '@/utils/construction/infantry/infantryBVFactors';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
@@ -128,6 +129,7 @@ function resolveCatalogEditorFacts(
     )
       troopers.push(name);
   }
+  fieldGuns.push(...fieldGunAmmoLines(unit.fieldGuns));
   if (
     effective.armorKit &&
     !troopers.some((l) => getInfantryKitDivisor(l) !== undefined)
@@ -179,9 +181,12 @@ function resolveFreshDraftFacts(
     ? motion.motiveType
     : (errors.push(motion.reason), 'Leg');
   const fieldGuns = validateLines(
-    infantryEditedEquipment(undefined, unit.fieldGuns)
-      .filter((m) => m.location === 'FIELD_GUNS')
-      .map((m) => exportedItemName(m.id, m.name ?? m.id)),
+    [
+      ...infantryEditedEquipment(undefined, unit.fieldGuns)
+        .filter((m) => m.location === 'FIELD_GUNS')
+        .map((m) => exportedItemName(m.id, m.name ?? m.id)),
+      ...fieldGunAmmoLines(unit.fieldGuns),
+    ],
     'Infantry field gun equipment',
     errors,
   );

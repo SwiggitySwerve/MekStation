@@ -189,8 +189,10 @@ export interface IFieldGunCatalogEntry {
   readonly tonnage: number;
   /** Minimum crew required */
   readonly crewRequired: number;
-  /** Standard ammo bin count */
+  /** Rounds in one full bin; 0 for a gun without ammunition */
   readonly defaultAmmoRounds: number;
+  /** MegaMek's internal name of that bin (`AmmoType.java`, 48fcb2f64) */
+  readonly ammoName?: string;
 }
 
 // Spec-name infantry construction shape
