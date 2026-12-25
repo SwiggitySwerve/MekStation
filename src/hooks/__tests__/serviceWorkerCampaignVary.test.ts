@@ -18,6 +18,7 @@ import { runInNewContext } from 'node:vm';
 
 import { cacheStorageMatch } from './serviceWorkerCacheStorage.test-helpers';
 
+const HEADER = 'X-MekStation-Lifecycle-Rules';
 const ORIGIN = 'http://127.0.0.1:3642';
 
 interface FakeRequest {
@@ -193,6 +194,19 @@ describe.each([
     const PATH = '/api/campaigns/c1';
     const workerHarnessFor = () => workerHarness(build);
     const V2_BODY = '{"body":{"missions":[["m",{"lifecycleRulesVersion":2}]]}}';
+
+    it('does not store a level 2 body, so a header-less request offline gets nothing', async () => {
+      const worker = workerHarnessFor();
+      // A newer client fetches with header 2 and the server varies on it.
+      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
+      const online = await worker.dispatch(request(PATH, { [HEADER]: '2' }));
+      expect(await online.text()).toBe(V2_BODY);
+      expect(worker.stored()).toBe(0);
+
+      // Offline: an older bundle (no header) must NOT get that body.
+      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
+    });
 
     it('per-build caching (#3315): a non-API GET reads only this build runtime cache, never an older build cache', async () => {
       const worker = workerHarnessFor();

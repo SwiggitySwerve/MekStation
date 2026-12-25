@@ -1,4 +1,5 @@
 {
+  "src/components/customizer/vehicle/__tests__/VehicleStatusBar.equipmentWeight.test.tsx": 1360,
   "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts": 8000,
   "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts": 3500,
   "packages/engine/src/engine/__tests__/mountedInfantry.scenario.test.ts": 1500,

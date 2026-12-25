@@ -1,6 +1,11 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
+/**
+ * Unit tests for the monthly contract morale processor in isolation.
+ * Pin: MekHQ e7adc2c `CampaignNewDayManager.java:475-477, 1264-1271`; rules in `scenario/contractMorale.ts`.
+ */
+import { DayPhase } from '@/lib/campaign/dayPipeline';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -80,6 +85,16 @@ function seedWith(roll: number): number {
 }
 
 describe('contractMoraleProcessor', () => {
+  it('is the contract-morale processor, after the contract processor and before scenario generation', () => {
+    expect(contractMoraleProcessor.id).toBe('contract-morale');
+    expect(contractMoraleProcessor.phase).toBe(DayPhase.MISSIONS + 10);
+    expect(contractMoraleProcessor.phase).toBeGreaterThan(
+      DayPhase.MISSIONS - 50,
+    ); // after post-battle
+    expect(contractMoraleProcessor.phase).toBeGreaterThan(DayPhase.MISSIONS); // after the expiry pass
+    expect(contractMoraleProcessor.phase).toBeLessThan(DayPhase.EVENTS); // before scenario generation
+  });
+
   it('never consults Math.random: it throws if it does', () => {
     const spy = jest.spyOn(Math, 'random').mockImplementation(() => {
       throw new Error('Math.random used');

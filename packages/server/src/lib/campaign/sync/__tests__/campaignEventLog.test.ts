@@ -40,6 +40,24 @@ describe('CampaignEventLog — append + read', () => {
     expect(await log.nextSequence()).toBe(2);
   });
 
+  it('preserves ascending sequence order on read', async () => {
+    const store = new InMemoryCampaignEventStore();
+    const log = new CampaignEventLog(CAMPAIGN_ID, store);
+    // Append 20 events.
+    for (let i = 0; i < 20; i++) {
+      await log.append(dayEvent(i, i + 1));
+    }
+    const events = await log.getCampaignEvents(0);
+    expect(events).toHaveLength(20);
+    for (let i = 0; i < events.length; i++) {
+      expect(events[i].sequence).toBe(i);
+    }
+    // No gaps — each sequence is exactly one greater than the prior.
+    for (let i = 1; i < events.length; i++) {
+      expect(events[i].sequence - events[i - 1].sequence).toBe(1);
+    }
+  });
+
   it('getCampaignEvents(fromSeq) returns only the tail', async () => {
     const store = new InMemoryCampaignEventStore();
     const log = new CampaignEventLog(CAMPAIGN_ID, store);

@@ -211,6 +211,20 @@ describe('target-first focus across two enemies (real store clicks)', () => {
 });
 
 describe('first focus and refocus share one focus owner (real store clicks)', () => {
+  it('a first click on a valid enemy focuses it and locks the legacy plan', () => {
+    const mutatingCalls = mount(false);
+    click('own');
+
+    click('enemyA');
+
+    const state = useGameplayStore.getState();
+    expect(state.attackIntent.focusedTargetId).toBe('enemyA');
+    expect(state.attackPlan.targetUnitId).toBe('enemyA');
+    expect(state.ui.targetUnitId).toBe('enemyA');
+    expect(state.interactivePhase).toBe(InteractivePhase.SelectWeapons);
+    expect(mutatingCalls).toEqual([]);
+  });
+
   it('a first click on a visible invalid enemy focuses it but the legacy plan never accepts it', () => {
     const mutatingCalls = mount(false);
     click('own');

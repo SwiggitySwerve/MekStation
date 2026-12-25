@@ -3815,6 +3815,7 @@
   "src/components/customizer/vehicle/__tests__/VehiclePreviewTab.test.tsx",
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.canonicalReasons.test.ts",
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.controlsLift.test.tsx",
+  "src/components/customizer/vehicle/__tests__/VehicleStatusBar.equipmentWeight.test.tsx",
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.figures.test.tsx",
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.supportEngine.test.tsx",
   "src/components/customizer/vehicle/__tests__/VehicleStatusBar.supportFuelRules.test.ts",

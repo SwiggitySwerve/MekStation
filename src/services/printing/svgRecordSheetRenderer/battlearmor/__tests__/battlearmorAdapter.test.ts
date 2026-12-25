@@ -13,6 +13,7 @@ import type {
 
 import { BATTLEARMOR_TEMPLATE_IDS } from '../../templateElementIds';
 import { bindBattleArmor, computeBattleArmorPipCounts } from '../bindings';
+import { selectBattleArmorTemplate } from '../selectTemplate';
 
 /** Build a Battle Armor trooper fixture. */
 function trooper(index: number, armorPips: number): IBattleArmorTrooper {
@@ -55,6 +56,12 @@ function squad(
     vtolMP: 0,
   };
 }
+
+describe('selectBattleArmorTemplate', () => {
+  it('returns the per-unit block key, not the multi-slot outer sheet', () => {
+    expect(selectBattleArmorTemplate(squad(5))).toBe('battle_armor_squad');
+  });
+});
 
 describe('computeBattleArmorPipCounts', () => {
   it('produces one entry per trooper with that trooper armorPips', () => {

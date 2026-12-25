@@ -47,6 +47,7 @@ import {
   PARTICIPANT_GM,
   PARTICIPANT_PLAYER,
 } from './grantProjectionHarness';
+import { verifyScopedSnapshotEquivalenceAtEveryCut } from './verifyScopedSnapshotEquivalence.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-grant-public-rules';
 const GM_ID = 'gm-player';
@@ -361,6 +362,24 @@ describe('committed battle rules on the grant arm', () => {
       expect(state.houseRules).toEqual(RULES_TWO);
       expect(campaignViewerStateDigest(state)).toBe(legacy.stateDigest);
       expect(JSON.stringify(sent)).not.toContain(SECRET_PILOT);
+    }
+  });
+
+  it('snapshot-plus-tail and the full replay agree on the view at every cut', async () => {
+    await genesisThenHiddenSave();
+    const grant = playerGrant();
+    const proofs = await verifyScopedSnapshotEquivalenceAtEveryCut(
+      harness.deps,
+      {
+        principal: mintGrantPrincipal(PARTICIPANT_PLAYER),
+        grantId: grant.grantId,
+        nowIso: EVENT_TS,
+      },
+    );
+    expect(proofs).toHaveLength(3);
+    for (const proof of proofs) {
+      expect(proof.fullReplay.houseRules).toEqual(RULES_TWO);
+      expect(proof.snapshotPlusTail.houseRules).toEqual(RULES_TWO);
     }
   });
 

@@ -232,6 +232,21 @@ describe('structure.ts', () => {
     });
 
     describe('Biped Mech (Pre-made Pips)', () => {
+      it('should use pre-made pips for biped mech type', async () => {
+        const svgDoc = createMockSVGDocument();
+        const svgRoot = getSvgRoot(svgDoc);
+        const structure = createBipedStructure(50);
+
+        mockFetch.mockImplementation(structureResponse(structure));
+
+        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
+
+        // Should fetch pip files for each location
+        expect(mockFetch).toHaveBeenCalled();
+        // Should NOT use ArmorPipLayout for biped
+        expect(ArmorPipLayout.addPips).not.toHaveBeenCalled();
+      });
+
       it('should default to biped when mechType is undefined', async () => {
         const svgDoc = createMockSVGDocument();
         const svgRoot = getSvgRoot(svgDoc);

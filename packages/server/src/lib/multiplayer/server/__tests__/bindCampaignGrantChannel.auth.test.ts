@@ -11,6 +11,11 @@ import {
   closeCampaignDeliveryHarness,
   openCampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
+import {
+  GRANT_CHANNEL_AUTH_ERROR_CODE,
+  GRANT_CHANNEL_INFRA_ERROR_CODE,
+  grantTokenFailureFrame,
+} from '@/lib/campaign/delivery/campaignGrantChannelAuth';
 import { canonicalizeGrantScopes } from '@/lib/campaign/grants/campaignGrantGuards';
 import { signCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
@@ -90,6 +95,20 @@ describe('grant channel protocol', () => {
         items: [],
       }).success,
     ).toBe(false);
+  });
+
+  it('uses distinct codes for auth refusal versus store infrastructure', () => {
+    expect(GRANT_CHANNEL_AUTH_ERROR_CODE).toBe('AUTH_REJECTED');
+    expect(GRANT_CHANNEL_INFRA_ERROR_CODE).toBe('INTERNAL_ERROR');
+    expect(GRANT_CHANNEL_AUTH_ERROR_CODE).not.toBe(
+      GRANT_CHANNEL_INFRA_ERROR_CODE,
+    );
+    expect(grantTokenFailureFrame('revoked').code).toBe(
+      GRANT_CHANNEL_AUTH_ERROR_CODE,
+    );
+    expect(grantTokenFailureFrame('store-unavailable').code).toBe(
+      GRANT_CHANNEL_INFRA_ERROR_CODE,
+    );
   });
 });
 
@@ -303,6 +322,9 @@ describe('grant channel token gate', () => {
         reason: 'grant-store-unavailable',
       }),
     );
+    const brokenCode = broken.sent.find((m) => m.kind === 'Error')?.code;
+    expect(brokenCode).toBe('INTERNAL_ERROR');
+    expect(brokenCode).not.toBe('AUTH_REJECTED');
 
     const mismatch = await bindSocket(campaignId, 'participant-scope');
     const __before8 = mismatch.sent.length;

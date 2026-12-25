@@ -323,6 +323,26 @@ describe('Contacts Page', () => {
   // ===========================================================================
 
   describe('Add Contact Dialog', () => {
+    it('opens add dialog when clicking Add Contact button', async () => {
+      await renderContacts();
+
+      const addButtons = screen.getAllByText('Add Contact');
+      const headerButton = addButtons.find(
+        (el) => el.closest('button') !== null,
+      );
+
+      await act(async () => {
+        fireEvent.click(headerButton!);
+      });
+
+      expect(
+        screen.getByRole('dialog', { name: 'Add Contact' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText('XXXX-XXXX-XXXX-XXXX'),
+      ).toBeInTheDocument();
+    });
+
     it('shows friend code, nickname, and notes fields', async () => {
       await renderContacts();
 

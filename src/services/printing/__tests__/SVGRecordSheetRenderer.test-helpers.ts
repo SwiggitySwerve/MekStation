@@ -224,6 +224,20 @@ describe('SVGRecordSheetRenderer', () => {
   });
 
   describe('loadTemplate', () => {
+    it('should load biped template for biped mech type', async () => {
+      const mockSvg = createMockTemplate('biped');
+      (global.fetch as jest.Mock).mockImplementation(() =>
+        createMockSVGResponse(mockSvg),
+      );
+
+      await renderer.loadTemplate(
+        '/record-sheets/templates_us/mek_biped_default.svg',
+      );
+
+      // Verify fetch was called and template was loaded
+      expect(global.fetch).toHaveBeenCalled();
+    });
+
     it('should throw when template fetch fails', async () => {
       (global.fetch as jest.Mock).mockImplementation(() =>
         Promise.resolve({ ok: false, status: 404 }),

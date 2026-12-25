@@ -7,15 +7,21 @@
  * record-sheet kind.
  */
 
+import { render } from '@testing-library/react';
 import React from 'react';
 
+import { PreviewTabForType } from '@/components/customizer/tabs/PreviewTabForType';
 import {
   dispatchTargetFromUnit,
   getRecordSheetDispatchKind,
 } from '@/services/printing/recordsheet/dispatchTarget';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
-import { createNewAerospaceStore } from '@/stores/useAerospaceStore';
+import {
+  createNewAerospaceStore,
+  AerospaceStoreContext,
+} from '@/stores/useAerospaceStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { buildAerospaceUnitObject } from '../buildAerospaceUnitObject';
 
@@ -26,6 +32,30 @@ function makeAerospaceStore() {
     techBase: TechBase.INNER_SPHERE,
   });
 }
+
+describe('AerospacePreviewTab — non-mech crash regression gate', () => {
+  // These tests only mount; a drawing still running after the last one would
+  // ask Jest for modules once the test environment is gone.
+  beforeEach(() => {
+    jest
+      .spyOn(getRecordSheetService(), 'renderPreview')
+      .mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('PreviewTabForType routes AEROSPACE to the aerospace preview without throwing', () => {
+    const store = makeAerospaceStore();
+    expect(() =>
+      render(
+        <AerospaceStoreContext.Provider value={store}>
+          <PreviewTabForType unitType={UnitType.AEROSPACE} />
+        </AerospaceStoreContext.Provider>,
+      ),
+    ).not.toThrow();
+  });
+});
 
 describe('buildAerospaceUnitObject — record-sheet dispatch wiring', () => {
   it('builds an object that dispatches to the aerospace kind', () => {

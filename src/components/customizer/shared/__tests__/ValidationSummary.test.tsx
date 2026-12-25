@@ -99,6 +99,27 @@ function createValidationResult(
 
 describe('ValidationSummary', () => {
   describe('warning state', () => {
+    it('should show warning count badge', () => {
+      const validation = createValidationState({
+        status: 'warning',
+        isValid: true,
+        warningCount: 2,
+        result: createValidationResult(
+          [],
+          [{ message: 'Warning 1' }, { message: 'Warning 2' }],
+        ),
+      });
+
+      render(<ValidationSummary validation={validation} />);
+
+      expect(
+        screen.getByRole('button', { name: /\d+ warnings?, show issues/ }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /2 warnings, show issues/ }),
+      ).toHaveTextContent('2 warnings');
+    });
+
     it('should expand to show warning details', () => {
       const validation = createValidationState({
         status: 'warning',
@@ -138,6 +159,9 @@ describe('ValidationSummary', () => {
 
       render(<ValidationSummary validation={validation} />);
 
+      expect(
+        screen.getByRole('button', { name: /\d+ notes?, show checks/ }),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /1 note, show checks/ }),
       ).toHaveTextContent('1 note');

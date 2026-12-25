@@ -10,7 +10,7 @@
 
 import { act } from '@testing-library/react';
 
-import { getUnitStore } from '@/stores/unitStoreRegistry';
+import { getUnitStore, hasUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -18,8 +18,11 @@ import {
   createMultiUnitScenario,
   createMockUnitWithData,
   simulateTabSwitch,
+  simulateSubTabNavigation,
   expectActiveTab,
   expectTabCount,
+  ALL_VALID_SUB_TABS,
+  COMMON_SUB_TABS,
   setupTabSwitchingTest,
 } from './tabSwitchingHelpers';
 
@@ -33,6 +36,70 @@ describe('Tab Switching Complete Test Suite', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  // ===========================================================================
+  // Sub-tab URL Synchronization Tests
+  // ===========================================================================
+  describe('Sub-tab URL Synchronization', () => {
+    it('should preserve lastSubTab for each unit independently when switching', () => {
+      // Create two units with different sub-tabs
+      const unit1Id = createMockUnitWithData({
+        name: 'Unit 1',
+        lastSubTab: 'armor',
+      });
+      const unit2Id = createMockUnitWithData({
+        name: 'Unit 2',
+        lastSubTab: 'preview',
+      });
+
+      // Verify initial state
+      expect(useTabManagerStore.getState().getLastSubTab(unit1Id)).toBe(
+        'armor',
+      );
+      expect(useTabManagerStore.getState().getLastSubTab(unit2Id)).toBe(
+        'preview',
+      );
+
+      // Switch to unit 1
+      simulateTabSwitch(unit2Id, unit1Id);
+      expectActiveTab(unit1Id);
+
+      // Both should still have their own lastSubTab
+      expect(useTabManagerStore.getState().getLastSubTab(unit1Id)).toBe(
+        'armor',
+      );
+      expect(useTabManagerStore.getState().getLastSubTab(unit2Id)).toBe(
+        'preview',
+      );
+
+      // Switch back to unit 2
+      simulateTabSwitch(unit1Id, unit2Id);
+      expectActiveTab(unit2Id);
+
+      // Both should still preserve their lastSubTab
+      expect(useTabManagerStore.getState().getLastSubTab(unit1Id)).toBe(
+        'armor',
+      );
+      expect(useTabManagerStore.getState().getLastSubTab(unit2Id)).toBe(
+        'preview',
+      );
+    });
+  });
+
+  // ===========================================================================
+  // Sub-tab State Preservation Tests
+  // ===========================================================================
+  describe('Sub-tab State Preservation', () => {
+    it('should handle all valid sub-tab types', () => {
+      const tabId = createMockUnitWithData({ name: 'Test Unit' });
+
+      // Test each valid sub-tab type
+      ALL_VALID_SUB_TABS.forEach((subTab) => {
+        simulateSubTabNavigation(tabId, subTab);
+        expect(useTabManagerStore.getState().getLastSubTab(tabId)).toBe(subTab);
+      });
+    });
   });
 
   // ===========================================================================
@@ -146,6 +213,40 @@ describe('Tab Switching Complete Test Suite', () => {
         'equipment',
       );
       expect(useTabManagerStore.getState().tabs[0].name).toBe('New Name');
+    });
+
+    it('should handle switching between many unit types (stress test)', () => {
+      // Create 10 units of varying tonnages
+      const tabIds: string[] = [];
+      const tonnages = [20, 25, 30, 45, 50, 55, 70, 75, 85, 100];
+
+      act(() => {
+        tonnages.forEach((tonnage, i) => {
+          const id = createMockUnitWithData({
+            name: `Unit ${tonnage}T`,
+            tonnage,
+            lastSubTab: COMMON_SUB_TABS[i % COMMON_SUB_TABS.length],
+          });
+          tabIds.push(id);
+        });
+      });
+
+      // Switch through all tabs
+      act(() => {
+        tabIds.forEach((id) => {
+          useTabManagerStore.getState().selectTab(id);
+        });
+      });
+
+      // Verify all data is preserved
+      expectTabCount(10);
+      tabIds.forEach((id, i) => {
+        expect(hasUnitStore(id)).toBe(true);
+        expect(getUnitStore(id)?.getState().tonnage).toBe(tonnages[i]);
+        expect(useTabManagerStore.getState().getLastSubTab(id)).toBe(
+          COMMON_SUB_TABS[i % COMMON_SUB_TABS.length],
+        );
+      });
     });
   });
 

@@ -196,6 +196,25 @@ describe('match recovery checkpoint door', () => {
       ).toStrictEqual([[MATCH_ID, 4]]);
     });
 
+    it('records a fresh checkpoint at the live head after recovery', async () => {
+      const result = await recoverActiveMatches(store);
+      expect(result.hosts.has(MATCH_ID)).toBe(true);
+
+      const offer = await new BranchCheckpointCache(
+        getSQLiteService().getDatabase(),
+      ).offer(
+        matchAuthoritativePipeline(
+          MATCH_ID,
+          createMatchSessionProjector(MATCH_ID),
+        ),
+        HEAD_REVISION,
+        matchStoreHistoryReader(store, MATCH_ID),
+      );
+
+      expect(offer).not.toBeNull();
+      expect(offer!.metadata.revision).toBe(HEAD_REVISION);
+    });
+
     /**
      * S7-c: the SAME door, entered from the journal arm.
      *
@@ -239,6 +258,25 @@ describe('match recovery checkpoint door', () => {
         expect(
           spy.mock.calls.filter(([, fromSeq]) => fromSeq !== 0),
         ).toStrictEqual([[MATCH_ID, 4]]);
+      });
+
+      it('records a fresh checkpoint at the live head after recovery', async () => {
+        const result = await recoverActiveMatches(store);
+        expect(result.hosts.has(MATCH_ID)).toBe(true);
+
+        const offer = await new BranchCheckpointCache(
+          getSQLiteService().getDatabase(),
+        ).offer(
+          matchAuthoritativePipeline(
+            MATCH_ID,
+            createMatchSessionProjector(MATCH_ID),
+          ),
+          HEAD_REVISION,
+          matchStoreHistoryReader(store, MATCH_ID),
+        );
+
+        expect(offer).not.toBeNull();
+        expect(offer!.metadata.revision).toBe(HEAD_REVISION);
       });
     });
   });

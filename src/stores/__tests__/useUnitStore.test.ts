@@ -118,6 +118,15 @@ describe('useUnitStore - Armor Allocation', () => {
     expect(alloc.centerTorsoRear).toBe(46 - 40);
   });
 
+  it('should clear all armor allocation', () => {
+    store.getState().setLocationArmor(MechLocation.HEAD, 9);
+    store.getState().clearAllArmor();
+    const alloc = store.getState().armorAllocation;
+    expect(alloc[MechLocation.HEAD]).toBe(0);
+    expect(alloc[MechLocation.CENTER_TORSO]).toBe(0);
+    expect(alloc.centerTorsoRear).toBe(0);
+  });
+
   it('should mark state as modified after armor changes', () => {
     // Reset modified flag
     store.getState().markModified(false);

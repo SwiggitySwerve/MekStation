@@ -9,9 +9,11 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION } from '@/services/persistence/SQLiteService.artifactManifest.migration';
+import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
+const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
 
 describe('event history artifact manifest SQLite migration', () => {
   let dir: string;
@@ -110,6 +112,39 @@ describe('event history artifact manifest SQLite migration', () => {
       ...overrides,
     });
   }
+
+  it('pins the migration head and creates the two manifest tables', () => {
+    const db = database();
+    expect(
+      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
+    ).toEqual({ version: MIGRATION_HEAD });
+    // This leaf is no longer the newest migration - the branch-pin lift
+    // (26) is - so what it still owns is being APPLIED, not being last.
+    expect(
+      EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION.version,
+    ).toBeLessThanOrEqual(MIGRATION_HEAD);
+    expect(
+      (
+        db
+          .prepare('SELECT name FROM migrations WHERE version = ?')
+          .get(EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION.version) as
+          | { name: string }
+          | undefined
+      )?.name,
+    ).toBe(EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION.name);
+
+    const tables = db
+      .prepare(
+        `SELECT name FROM sqlite_master
+         WHERE type = 'table' AND name LIKE 'event_history_artifact_%'
+         ORDER BY name`,
+      )
+      .all() as Array<{ readonly name: string }>;
+    expect(tables.map(({ name }) => name)).toEqual([
+      'event_history_artifact_manifest_entries',
+      'event_history_artifact_manifests',
+    ]);
+  });
 
   it('seals a manifest: once the header lands no entry may be added', () => {
     const db = database();

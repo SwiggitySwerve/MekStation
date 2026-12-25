@@ -173,6 +173,39 @@ describe('renderLocationCriticals (via renderCriticalSlots)', () => {
     expect(parseFloat(labelElement.attributes.y)).toBeLessThan(50); // Above the rect
   });
 
+  it('should render slot numbers 1-6 for standard locations', () => {
+    const mockDoc = createMockSvgDoc({
+      critAreas: {
+        crits_HD: { x: 10, y: 20, width: 94, height: 103 },
+      },
+    });
+
+    const criticals: ILocationCriticals[] = [
+      createMockLocationCriticals({
+        location: 'Head',
+        abbreviation: 'HD',
+        slots: Array.from({ length: 6 }, (_, i) =>
+          createMockSlot({
+            slotNumber: i + 1,
+            content: `Slot ${i + 1}`,
+            isHittable: true,
+          }),
+        ),
+      }),
+    ];
+
+    renderCriticalSlots(mockDoc, criticals);
+
+    const createdElements = getCreatedElements(mockDoc);
+    const textElements = createdElements.filter((el) => el.tagName === 'text');
+
+    // Should have label + (6 slot numbers + 6 slot contents) = 13 text elements
+    const slotNumbers = textElements.filter((el) =>
+      /^[1-6]\.$/.test(el.textContent || ''),
+    );
+    expect(slotNumbers.length).toBe(6);
+  });
+
   it('should render slot numbers 1-6 twice for 12-slot locations', () => {
     const mockDoc = createMockSvgDoc({
       critAreas: {

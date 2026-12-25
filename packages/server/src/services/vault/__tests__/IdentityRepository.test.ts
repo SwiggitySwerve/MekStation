@@ -202,6 +202,15 @@ describe('IdentityRepository', () => {
 
       expect(result).toBeNull();
     });
+
+    it('should convert avatar null to undefined', async () => {
+      const storedRow = createMockStoredIdentityRow({ avatar: null });
+      mockStatement.get.mockReturnValue(storedRow);
+
+      const result = await repository.getActive();
+
+      expect(result?.avatar).toBeUndefined();
+    });
   });
 
   describe('getById', () => {

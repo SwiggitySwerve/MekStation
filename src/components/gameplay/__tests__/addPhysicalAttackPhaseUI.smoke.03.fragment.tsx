@@ -15,6 +15,18 @@ describe('usePhysicalAttackPlanStore', () => {
     usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
   });
 
+  it('setPhysicalAttackType updates attackType and limb', () => {
+    usePhysicalAttackPlanStore
+      .getState()
+      .setPhysicalAttackType('kick', 'leftLeg');
+    expect(usePhysicalAttackPlanStore.getState().physicalAttackPlan).toEqual({
+      targetUnitId: null,
+      attackType: 'kick',
+      limb: 'leftLeg',
+      twoHandedZweihander: false,
+    });
+  });
+
   it('commitPhysicalAttack updates the authoritative engine session', () => {
     const fakeSession = buildFakeInteractiveSession();
     const store = usePhysicalAttackPlanStore.getState();

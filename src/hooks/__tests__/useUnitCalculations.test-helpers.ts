@@ -167,6 +167,25 @@ describe('useUnitCalculations', () => {
   });
 
   // ===========================================================================
+  // Heat Sink Calculations - KEY TECH BASE DIFFERENCE
+  // ===========================================================================
+  describe('Heat Sink Calculations', () => {
+    it('should calculate Clan Double heat sink slots (2 per external)', () => {
+      const { result } = renderHook(() =>
+        useUnitCalculations(50, {
+          ...createClanComponentSelections(50),
+          engineRating: 200, // 8 integral
+          heatSinkType: HeatSinkType.DOUBLE_CLAN,
+          heatSinkCount: 12, // 4 external
+        }),
+      );
+
+      // 4 external Clan doubles = 8 slots
+      expect(result.current.heatSinkSlots).toBe(8);
+    });
+  });
+
+  // ===========================================================================
   // Armor Weight Calculations - Based on armorTonnage, NOT allocated points
   // ===========================================================================
   describe('Armor Weight Calculations', () => {

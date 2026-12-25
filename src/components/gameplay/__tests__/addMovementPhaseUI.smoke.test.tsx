@@ -12,6 +12,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { MovementHeatPreview } from '@/components/gameplay/MovementHeatPreview';
+import { HEX_COLORS } from '@/constants/hexMap';
 import { MovementType } from '@/types/gameplay';
 
 describe('add-movement-phase-ui — smoke test', () => {
@@ -70,6 +71,18 @@ describe('add-movement-phase-ui — smoke test', () => {
       expect(preview.dataset.heat).toBe('0');
       expect(preview.textContent).toContain('0');
       expect(preview.textContent).not.toContain('+1');
+    });
+  });
+
+  describe('HEX_COLORS movement-type palette (task 3.2-3.4)', () => {
+    it('exposes per-movement-type tile colors', () => {
+      // Walk and run are two shades of one cyan hue; red=Jump.
+      expect(HEX_COLORS.movementRangeWalk).toBe('#67e8f9');
+      expect(HEX_COLORS.movementRangeRun).toBe('#0891b2');
+      expect(HEX_COLORS.movementRangeJump).toBe('#f87171');
+      expect(HEX_COLORS.movementRangeUnreachable).toBe('#64748b');
+      // Legacy uniform color preserved for backwards compat
+      expect(HEX_COLORS.movementRange).toBeDefined();
     });
   });
 });

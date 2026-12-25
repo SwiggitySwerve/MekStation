@@ -320,6 +320,25 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     };
   }
 
+  it('blocks the next scenario while a retained participant is behind', async () => {
+    const { session, stop } = await twoMembersOneEventBehind();
+    session.noteParticipantAcknowledged('player-1', 1);
+
+    const gate = await session.evaluateScenarioLaunch();
+
+    expect(gate.ok).toBe(false);
+    if (!gate.ok) {
+      // The refusal has to be SHOWABLE — a bare false tells the GM
+      // nothing about who they are waiting for.
+      expect(gate.reason).toBe('participants-behind');
+      expect(gate.requiredRevision).toBe(1);
+      expect(gate.behind).toEqual([
+        { participantId: 'player-2', acknowledgedRevision: 0 },
+      ]);
+    }
+    stop();
+  });
+
   it('keeps delivering committed events to healthy clients while blocked', async () => {
     // The other half of the requirement: being behind blocks PROGRESSION,
     // never DELIVERY. A gate that froze the stream would fail here.

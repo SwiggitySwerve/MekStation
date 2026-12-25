@@ -172,6 +172,25 @@ describe('useMissionsStore', () => {
         expect(all).toContainEqual(mission2);
       });
     });
+
+    describe('clear', () => {
+      it('should remove all missions', () => {
+        const mission1 = createTestMission();
+        const mission2 = createTestMission();
+        const mission3 = createTestMission();
+
+        store.getState().addMission(mission1);
+        store.getState().addMission(mission2);
+        store.getState().addMission(mission3);
+
+        expect(store.getState().missions.size).toBe(3);
+
+        store.getState().clear();
+
+        expect(store.getState().missions.size).toBe(0);
+        expect(store.getState().getAllMissions()).toEqual([]);
+      });
+    });
   });
 
   // ===========================================================================

@@ -280,6 +280,18 @@ describe('useServiceWorker', () => {
       expect(reloadPage).not.toHaveBeenCalled();
     });
 
+    it('reloads when an existing controller is replaced (SW update)', async () => {
+      mockNavigator.serviceWorker.controller = workerDouble();
+      const reloadPage = jest.fn();
+
+      await mountServiceWorker(reloadPage);
+      act(() => {
+        registeredControllerChangeHandler()();
+      });
+
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
     it('waits through debounce and an in-flight save until the latest edits are acknowledged', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
       // Before PR 2 an edit can leave the badge state saved while dirty is true.
@@ -484,6 +496,14 @@ describe('useServiceWorker', () => {
   });
 
   describe('Edge Cases', () => {
+    it('should handle multiple hook instances', async () => {
+      const { result: result1 } = await mountServiceWorker();
+      const { result: result2 } = await mountServiceWorker();
+
+      expect(result1.current.isSupported).toBe(true);
+      expect(result2.current.isSupported).toBe(true);
+    });
+
     it('reports a rejected registration and leaves the worker uninstalled', async () => {
       const error = new Error('Registration failed');
       const report = jest.spyOn(logger, 'error').mockImplementation(() => {});

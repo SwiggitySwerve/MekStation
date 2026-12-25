@@ -343,6 +343,34 @@ describe('recovery has one source of started after the marker retires', () => {
     expect(decision).toEqual({ kind: 'legacy-compatible' });
   });
 
+  it('still selects the journal reader from the mirrored head it can read', async () => {
+    // The guard that keeps the retirement from being "refuse, or fall
+    // back to legacy, everywhere": a readable head is still the answer,
+    // and it is reached with no marker written anywhere.
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await commitFirstBatch(await openingEvents());
+    const session = await recoverySession();
+    expect(await store.getJournalAuthorityStarted(MATCH_ID)).toBeNull();
+
+    const decision = await selectRecoveredMatchRollbackReader(
+      MATCH_ID,
+      store,
+      session,
+    );
+
+    expect(decision).toEqual(
+      expect.objectContaining({
+        kind: 'journal-compatible',
+        head: expect.objectContaining({
+          streamType: 'match',
+          streamId: MATCH_ID,
+          branchId: MATCH_BASELINE_BRANCH_ID,
+          effectiveGeneration: MATCH_BASELINE_FIRST_GENERATION,
+        }),
+      }),
+    );
+  });
+
   it('selects the journal reader for a seeded match with no later command', async () => {
     // U43 records the opening batch as create:<matchId> before mirroring.
     // The receipt carries the opening post-state digest, so the seeded

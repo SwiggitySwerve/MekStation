@@ -109,6 +109,16 @@ describe('useForcesStore', () => {
     });
 
     describe('updateForce', () => {
+      it('should update existing force', () => {
+        const force = createTestForce({ name: 'Original Name' });
+        store.getState().addForce(force);
+
+        store.getState().updateForce(force.id, { name: 'Updated Name' });
+
+        const updated = store.getState().getForce(force.id);
+        expect(updated?.name).toBe('Updated Name');
+      });
+
       it('should update updatedAt timestamp', async () => {
         const force = createTestForce();
         const originalUpdatedAt = force.updatedAt;

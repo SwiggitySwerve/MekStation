@@ -9,12 +9,14 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { EVENT_HISTORY_CORRECTION_LEASES_MIGRATION } from '@/services/persistence/SQLiteService.correctionLeases.migration';
+import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
 const LEASE_A = '0'.repeat(32);
 const LEASE_B = '1'.repeat(32);
 const LEASE_C = '2'.repeat(32);
+const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
 
 describe('event history correction lease SQLite migration', () => {
   let dir: string;
@@ -96,6 +98,35 @@ describe('event history correction lease SQLite migration', () => {
       ...overrides,
     });
   }
+
+  it('pins the migration head and creates the correction-lease table', () => {
+    const db = database();
+    expect(
+      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
+    ).toEqual({ version: MIGRATION_HEAD });
+    // This migration is no longer the head - later migrations follow
+    // it - so the pin is membership in the catalog at or below the
+    // head, plus proof the ladder actually applied it.
+    expect(MIGRATIONS).toContain(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION);
+    expect(
+      EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version,
+    ).toBeLessThanOrEqual(MIGRATION_HEAD);
+    expect(
+      db
+        .prepare('SELECT version FROM migrations WHERE version = ?')
+        .get(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version),
+    ).toEqual({ version: EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version });
+
+    const tables = db
+      .prepare(
+        `SELECT name FROM sqlite_master
+         WHERE type = 'table' AND name = 'event_history_correction_leases'`,
+      )
+      .all() as Array<{ readonly name: string }>;
+    expect(tables.map(({ name }) => name)).toEqual([
+      'event_history_correction_leases',
+    ]);
+  });
 
   it('mints fencing epochs that increase by exactly one per stream and keeps climbing past a terminal lease', () => {
     const db = database();

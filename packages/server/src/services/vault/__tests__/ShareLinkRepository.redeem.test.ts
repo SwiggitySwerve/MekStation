@@ -159,6 +159,23 @@ describe('ShareLinkRepository', () => {
       }
     });
 
+    it('should return MAX_USES error when max uses reached', async () => {
+      mockStatement.run.mockReturnValue({ changes: 0 });
+      const maxedLink = createMockStoredLink({
+        max_uses: 5,
+        use_count: 5,
+      });
+      mockStatement.get.mockReturnValue(maxedLink);
+
+      const result = await repository.redeem('maxed-token');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.errorCode).toBe('MAX_USES');
+        expect(result.error.message).toContain('maximum uses');
+      }
+    });
+
     it('should use atomic update to prevent race conditions', async () => {
       mockStatement.run.mockReturnValue({ changes: 1 });
       const updatedLink = createMockStoredLink({ use_count: 1 });

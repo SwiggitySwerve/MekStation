@@ -12,9 +12,11 @@ import {
   EVENT_HISTORY_GENESIS_DIGEST_LITERAL,
 } from '@/services/persistence/SQLiteService.historyBranches.migration';
 import { EVENT_HISTORY_BRANCH_INTEGRITY_MIGRATION } from '@/services/persistence/SQLiteService.historyBranchesIntegrity.migration';
+import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
+const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
 
 describe('event history branches SQLite migration', () => {
   let dir: string;
@@ -109,6 +111,45 @@ describe('event history branches SQLite migration', () => {
       ...overrides,
     });
   }
+
+  it('pins the migration head and creates the three branch tables', () => {
+    const db = database();
+    expect(
+      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
+    ).toEqual({ version: MIGRATION_HEAD });
+    // This migration is no longer the head - later migrations follow it -
+    // so the pin is that it is IN the catalog at or below the head, and
+    // that the ladder actually applied it.
+    expect(MIGRATIONS).toContain(EVENT_HISTORY_BRANCHES_MIGRATION);
+    expect(EVENT_HISTORY_BRANCHES_MIGRATION.version).toBeLessThanOrEqual(
+      MIGRATION_HEAD,
+    );
+    expect(
+      db
+        .prepare('SELECT version FROM migrations WHERE version = ?')
+        .get(EVENT_HISTORY_BRANCHES_MIGRATION.version),
+    ).toEqual({ version: EVENT_HISTORY_BRANCHES_MIGRATION.version });
+
+    const tables = db
+      .prepare(
+        `SELECT name FROM sqlite_master
+         WHERE type = 'table' AND name LIKE 'event_history_%'
+         ORDER BY name`,
+      )
+      .all() as Array<{ readonly name: string }>;
+    expect(tables.map(({ name }) => name)).toEqual([
+      // Migrations 24 and 25 add later additive siblings that share
+      // the prefix; they are not among the three this migration made.
+      'event_history_artifact_manifest_entries',
+      'event_history_artifact_manifests',
+      'event_history_branches',
+      // Migration 24's correction-lease table shares the prefix; it is a
+      // later additive sibling of these three, not one of them.
+      'event_history_correction_leases',
+      'event_history_effective_heads',
+      'event_history_supersessions',
+    ]);
+  });
 
   it('backfills exactly one genesis effective branch per existing stream and preserves the stored generation across repeated migration', () => {
     const seeded = database();

@@ -189,6 +189,16 @@ describe('campaign activity feed UI cutover', () => {
     clientSafeStorage.removeItem('campaign-store');
   });
 
+  it('a seated participant sees authoritative entries and a FIFO-only store message is absent', () => {
+    seedCampaignWithFifo();
+    mockUseCampaignActivityFeed.mockReturnValue(readyFeed([SERVER_ENTRY]));
+    render(<CampaignDashboard />);
+    expect(screen.getByTestId('activity-log-entry-0')).toHaveTextContent(
+      SERVER_MESSAGE,
+    );
+    expect(screen.queryByText(FIFO_MESSAGE)).not.toBeInTheDocument();
+  });
+
   it.each([
     [[SERVER_ENTRY], '1 entry'],
     [GUEST_ENTRIES, '2 entries'],

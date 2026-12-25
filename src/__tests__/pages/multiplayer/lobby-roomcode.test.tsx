@@ -512,6 +512,22 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockedCommitGmCombatRewind.mockReset();
   });
 
+  it('mounts the networked game surface once the lobby flips to active', async () => {
+    mockSession = baseSession('active');
+    render(<LobbyPage />);
+    await unlockVault();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
+    );
+    // The prior placeholder routed the player to `/gameplay`; the real
+    // surface never does.
+    const links = screen.queryAllByRole('link', { hidden: true });
+    for (const link of links) {
+      expect(link).not.toHaveAttribute('href', '/gameplay');
+    }
+  });
+
   it("carries the client's rebuild signal all the way to the match controls", async () => {
     // The link the seam exists for (umbrella 19.2, 3b-i): the page is
     // what joins the client binding's `projectionSignal` to the surface
