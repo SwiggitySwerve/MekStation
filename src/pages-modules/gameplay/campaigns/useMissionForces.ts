@@ -251,13 +251,19 @@ export function useMissionForces(
               return;
             const { choice, forceId } = message.participation;
             const pick = { choice, ...(forceId ? { forceId } : {}) };
+            // An older record can still arrive ahead of the answer.
             if (message.playerId === seat.playerId) {
-              askedRef.current = false;
               confirmedRef.current = pick;
+              const { current: own } = localPickRef;
+              if (
+                askedRef.current &&
+                (own.choice !== choice || own.forceId !== forceId)
+              )
+                return;
+              askedRef.current = false;
               setUnconfirmed(false);
               showLocalPick(pick);
             }
-            // An older record can still arrive ahead of the answer.
             const asked = askedForOthersRef.current.get(message.playerId);
             if (asked?.choice === choice && asked.forceId === forceId)
               noteAskedForOther(message.playerId);
