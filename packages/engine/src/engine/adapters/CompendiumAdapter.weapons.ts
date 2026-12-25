@@ -230,21 +230,24 @@ function weaponMountArcsFromEquipment(
       stringField(item, 'location', 'mountLocation', 'locationKey'),
     );
     // Wing guns fire ahead, or behind when mounted so (Aero.java:1244-1257);
-    // which half of that arc a wing covers is in weaponMountFiringArc.ts.
+    // which half of that arc a wing covers is in weaponMountFiringArc.ts. A
+    // spheroid's guns turn all the way round, its side guns on their own side;
+    // what height allows is in spheroidGuns.ts (SmallCraft.java:741-748).
     const wing = equipmentBooleanField(item, 'isRearMounted')
       ? [FiringArc.Rear]
       : [FiringArc.Front];
     const spheroid = /spheroid/i.test(
       stringField(unitData, 'motionType') ?? '',
     );
+    const allRound = Object.values(FiringArc);
     const mapping: Record<AerospaceArc, readonly FiringArc[]> = {
-      [AerospaceArc.NOSE]: [FiringArc.Front],
-      [AerospaceArc.AFT]: [FiringArc.Rear],
+      [AerospaceArc.NOSE]: spheroid ? allRound : [FiringArc.Front],
+      [AerospaceArc.AFT]: spheroid ? allRound : [FiringArc.Rear],
       [AerospaceArc.LEFT_WING]: wing,
-      [AerospaceArc.LEFT_SIDE]: spheroid ? [FiringArc.Left] : wing,
+      [AerospaceArc.LEFT_SIDE]: spheroid ? allRound : wing,
       [AerospaceArc.RIGHT_WING]: wing,
-      [AerospaceArc.RIGHT_SIDE]: spheroid ? [FiringArc.Right] : wing,
-      [AerospaceArc.FUSELAGE]: Object.values(FiringArc),
+      [AerospaceArc.RIGHT_SIDE]: spheroid ? allRound : wing,
+      [AerospaceArc.FUSELAGE]: allRound,
     };
     const mountingArcs = mapping[arc];
     return {

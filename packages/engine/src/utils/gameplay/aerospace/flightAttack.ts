@@ -295,6 +295,32 @@ export function flightRange(
   );
 }
 
+/**
+ * Two aircraft are in each other's dead zone when the height between them is no
+ * less than the way along the ground (Compute.inDeadZone, Compute.java:7247).
+ */
+export function isInDeadZone(
+  attacker: AirborneGameUnitInput & { readonly position: IHexCoordinate },
+  target: AirborneGameUnitInput & { readonly position: IHexCoordinate },
+): boolean {
+  if (
+    !isAirborneGameUnit(attacker) ||
+    !isAirborneGameUnit(target) ||
+    attacker.combatState?.kind !== 'aero' ||
+    target.combatState?.kind !== 'aero'
+  )
+    return false;
+  const height = Math.abs(
+    attacker.combatState.state.altitude - target.combatState.state.altitude,
+  );
+  const range = flightRange(
+    attacker,
+    target,
+    hexDistance(attacker.position, target.position),
+  );
+  return height >= range - height;
+}
+
 type FlightAttacker = AirborneGameUnitInput & {
   readonly position?: IHexCoordinate;
   readonly abilities?: readonly string[];
