@@ -122,9 +122,9 @@ const terrainRule: IRule = {
 type KeysOf<T> = T extends unknown ? keyof T : never;
 
 /**
- * A correction of a unit needs the unit in sight; the rest is public. An
- * attack in a battle with hidden information cannot be corrected, so its rows
- * only make sure that nothing gets out if one ever is.
+ * A correction of a unit needs the unit in sight where the correction leaves
+ * it; the rest is public. A side that does not know the unit well enough for
+ * the new value reads only that something was corrected.
  */
 const gmCorrectionRule: IRule = {
   roles: { ...UNIT, attacker: 'attackerId' },
@@ -136,6 +136,7 @@ const gmCorrectionRule: IRule = {
       cut.reads('unit', 'contact')
     );
   },
+  leaves: ({ family }) => family === 'rescue',
   fields: {
     family: 'open',
     unitId: 'contact',

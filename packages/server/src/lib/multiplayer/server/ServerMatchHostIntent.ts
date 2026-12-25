@@ -657,8 +657,12 @@ async function refuseForeignUnitCommand(
   if (intent.kind === 'GmCorrection') {
     if (verifiedPrincipalId !== meta.hostPlayerId)
       return refuse('not-host', 'Only the host can correct the battle.');
+    // Refusals name hidden things, so with hidden information only a host who
+    // holds no side at this moment may ask.
     const closed = closedToGmCorrections(session);
-    return closed ? refuse('hidden-information', closed) : null;
+    return closed && !leadsFoggedMatch(meta, verifiedPrincipalId)
+      ? refuse('hidden-information', closed)
+      : null;
   }
   if (intent.kind === 'RevealUnit')
     return leadsFoggedMatch(meta, verifiedPrincipalId)

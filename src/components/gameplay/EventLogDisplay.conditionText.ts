@@ -253,7 +253,10 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
       'Command changed: player lost connection, the computer takes over',
   };
 
-/** What a game master set, without saying who or why. */
+/**
+ * What a game master set, without saying who or why. Hidden information can
+ * cut the new value from the event; then only what kind of value it was.
+ */
 export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
@@ -261,14 +264,16 @@ export function gmCorrectionText(
 ): string {
   switch (p.family) {
     case 'heat':
-      return `Heat: ${p.heat}`;
+      return p.heat === undefined ? 'Heat corrected' : `Heat: ${p.heat}`;
     case 'position-facing':
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
+      if (p.location === undefined) return 'Damage corrected';
       return p.structure === 0
         ? `${humanLocation(p.location)} destroyed`
         : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
     case 'ammo':
+      if (p.remainingRounds === undefined) return 'Ammo corrected';
       return [
         'Ammo',
         // The icon in front of the row says "Ammo" already.

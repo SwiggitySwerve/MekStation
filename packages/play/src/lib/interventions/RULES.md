@@ -61,7 +61,9 @@ successful approvals.
 - A hosted battle takes the same corrections as a `GmCorrection` order. The server
   accepts it from the match host alone, whether they play or only watch, for a
   unit on either side, and applies it through `applyGmCorrection`. A battle
-  shared with a peer refuses corrections.
+  shared with a peer refuses corrections. A battle with hidden information
+  takes them only from a host who holds no side at that moment, as a refusal can
+  name what is hidden (`closedToGmCorrections`); a solo battle takes none then.
 - A battle has no tool to reload a unit or to grant resources.
 - Enable another correction only when its event keeps the approved effect through
   later actions, replay and restart, and the battle log has a row for it.
