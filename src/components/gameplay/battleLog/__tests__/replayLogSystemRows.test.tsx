@@ -107,6 +107,21 @@ it.each<[GameEventType, unknown, string]>([
     { operation: 'set', reason: 'detection', hex, minefield: FOUND_FIELD },
     '<mine> found 4,-1',
   ],
+  [
+    T.MinefieldChanged,
+    { operation: 'remove', reason: 'clearing', hex, minefield: FOUND_FIELD },
+    '<mine> cleared 4,-1',
+  ],
+  [
+    T.MinefieldChanged,
+    {
+      operation: 'remove',
+      reason: 'clearing',
+      hex,
+      minefield: { ...FOUND_FIELD, hidden: true, revealed: false },
+    },
+    '<mine> changed',
+  ],
   // Any other change gives no hex: the field may be hidden.
   [T.MinefieldChanged, { operation: 'add', hex }, '<mine> changed'],
   [
