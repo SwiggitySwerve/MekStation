@@ -18,7 +18,7 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'killXPAward',
     group: OptionGroupId.XpProgression,
     label: 'Experience For Kills',
-    description: 'Experience a pilot on the winning side earns for kills.',
+    description: 'Experience a pilot earns for kills, whichever side wins.',
     type: 'number',
     min: 0,
     max: 100,
@@ -29,7 +29,8 @@ export const XP_PROGRESSION_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'killsForXP',
     group: OptionGroupId.XpProgression,
     label: 'Kills Needed',
-    description: 'Kills a pilot needs for that experience.',
+    description:
+      'Kills a pilot needs for that experience, counted over all battles.',
     type: 'number',
     min: 1,
     max: 100,

@@ -1,8 +1,8 @@
 /**
  * ContractPanel
  *
- * Renders the contract status flip the post-battle processor will apply:
- * Active → Success / Failed depending on outcome end-reason and winner.
+ * Renders the status applying the outcome leaves the contract at, which the
+ * caller works out with the apply step's own `applyContractDelta`.
  * Hidden entirely when the outcome carries no `contractId` (standalone
  * skirmish).
  *
@@ -16,52 +16,33 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import {
-  type ICombatOutcome,
-  CombatEndReason,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { type ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 export interface ContractPanelProps {
   /** Hand-off shape from the engine. */
   readonly outcome: ICombatOutcome;
-  /** Side this UI player controls. Defaults to Player. */
-  readonly playerSide?: GameSide;
+  /** The contract's status once applied; null when no contract is read. */
+  readonly contractStatus?: MissionStatus | null;
   /** Resolved contract display name; null when not yet loaded. */
   readonly contractName?: string | null;
 }
 
-/**
- * Determine the post-battle contract status the processor will apply.
- * Mirrors `applyContractDelta` in `postBattleProcessor.ts` so the
- * preview matches what actually persists.
- */
-function deriveContractStatus(
-  outcome: ICombatOutcome,
-  playerSide: GameSide,
-): 'success' | 'failed' | 'unchanged' {
-  const winner = outcome.report.winner;
-  const playerWon = winner === playerSide;
-  const terminal =
-    outcome.endReason === CombatEndReason.ObjectiveMet ||
-    outcome.endReason === CombatEndReason.Destruction ||
-    outcome.endReason === CombatEndReason.Concede;
-  if (!terminal) return 'unchanged';
-  return playerWon ? 'success' : 'failed';
-}
-
-function statusBadgeProps(status: 'success' | 'failed' | 'unchanged'): {
-  variant: 'emerald' | 'red' | 'slate';
-  label: string;
-} {
-  if (status === 'success') return { variant: 'emerald', label: 'Completed' };
-  if (status === 'failed') return { variant: 'red', label: 'Failed' };
-  return { variant: 'slate', label: 'In Progress' };
-}
+const STATUS_BADGES: Record<
+  MissionStatus,
+  { variant: 'emerald' | 'amber' | 'red' | 'slate'; label: string }
+> = {
+  [MissionStatus.ACTIVE]: { variant: 'slate', label: 'In Progress' },
+  [MissionStatus.PENDING]: { variant: 'slate', label: 'Pending' },
+  [MissionStatus.SUCCESS]: { variant: 'emerald', label: 'Completed' },
+  [MissionStatus.PARTIAL]: { variant: 'amber', label: 'Partial Success' },
+  [MissionStatus.FAILED]: { variant: 'red', label: 'Failed' },
+  [MissionStatus.BREACH]: { variant: 'red', label: 'Breach' },
+};
 
 export function ContractPanel({
   outcome,
-  playerSide = GameSide.Player,
+  contractStatus = null,
   contractName = null,
 }: ContractPanelProps): React.ReactElement | null {
   // Hide entirely when the outcome doesn't link to a contract — keeps
@@ -70,8 +51,7 @@ export function ContractPanel({
     return null;
   }
 
-  const status = deriveContractStatus(outcome, playerSide);
-  const { variant, label } = statusBadgeProps(status);
+  const badge = contractStatus && STATUS_BADGES[contractStatus];
 
   return (
     <Card data-testid="contract-panel">
@@ -88,12 +68,18 @@ export function ContractPanel({
               </span>
             </div>
           ) : null}
-          <div className="flex items-center justify-between">
-            <span className="text-text-theme-secondary">Status</span>
-            <Badge variant={variant} size="sm" data-testid="contract-status">
-              {label}
-            </Badge>
-          </div>
+          {badge && (
+            <div className="flex items-center justify-between">
+              <span className="text-text-theme-secondary">Status</span>
+              <Badge
+                variant={badge.variant}
+                size="sm"
+                data-testid="contract-status"
+              >
+                {badge.label}
+              </Badge>
+            </div>
+          )}
         </div>
       </CardSection>
     </Card>

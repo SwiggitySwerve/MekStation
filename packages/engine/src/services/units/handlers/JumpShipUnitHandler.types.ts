@@ -23,6 +23,7 @@ import type {
   ITransportBay,
 } from '@/types/unit/CapitalShipInterfaces';
 
+import type { CapitalArmorByArc } from './capitalShipHandlerShared';
 import type { AerospaceUnitCoreFields } from './unitHandlerShared';
 
 /**
@@ -41,14 +42,7 @@ export interface IJumpShip extends IBaseUnit, AerospaceUnitCoreFields {
   readonly engineType: number;
   readonly armorType: number;
   readonly armor: readonly number[];
-  readonly armorByArc: {
-    readonly nose: number;
-    readonly frontLeftSide: number;
-    readonly frontRightSide: number;
-    readonly aftLeftSide: number;
-    readonly aftRightSide: number;
-    readonly aft: number;
-  };
+  readonly armorByArc: CapitalArmorByArc;
   readonly totalArmorPoints: number;
   readonly kfDrive: {
     readonly rating: number;

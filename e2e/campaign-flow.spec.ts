@@ -119,6 +119,7 @@ async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
 
   const campaignId = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/)?.[1];
   expect(campaignId).toBeTruthy();
+  persistedCampaignIds.add(campaignId!);
   return campaignId!;
 }
 
@@ -648,7 +649,6 @@ test.describe('Campaign Flow - Roster', () => {
     { tag: ['@campaign'] },
     async ({ page }) => {
       const campaignId = await createRosteredCampaignViaWizard(page);
-      persistedCampaignIds.add(campaignId);
       type Roster = { units: { unitId: string; pilotId?: string }[] };
       const path = `/api/campaigns/${campaignId}`;
       const record = (await (await page.request.get(path)).json()) as {

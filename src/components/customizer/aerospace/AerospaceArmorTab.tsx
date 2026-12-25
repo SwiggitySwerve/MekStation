@@ -8,10 +8,7 @@
 import React, { useCallback, useId, useMemo } from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
-import {
-  ArmorTypeEnum,
-  getArmorDefinition,
-} from '@/types/construction/ArmorType';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { getTotalAerospaceArmor } from '@/unit-editor/aerospaceState';
@@ -19,10 +16,9 @@ import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import {
   fighterArmor,
   maxArcArmorPointsForLocation,
-  maxTotalArmorPoints,
 } from '@/utils/construction/aerospace/armorArcCalculations';
 import { getFwsArmorEditorFigures } from '@/utils/construction/aerospace/fwsEditorArmor';
-import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
+import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { ArmorActions } from '../shared/ArmorParts';
 import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
@@ -59,19 +55,6 @@ const ARMOR_TYPE_OPTIONS: { value: ArmorTypeEnum; label: string }[] = [
 interface AerospaceArmorTabProps {
   readOnly?: boolean;
   className?: string;
-}
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-function calculateArmorPoints(
-  tonnage: number,
-  armorType: ArmorTypeEnum,
-): number {
-  const def = getArmorDefinition(armorType);
-  const pointsPerTon = def?.pointsPerTon ?? 16;
-  return Math.floor(tonnage * pointsPerTon);
 }
 
 // =============================================================================
@@ -166,52 +149,16 @@ export function AerospaceArmorTab({
     [fwsState, fwsFigures, allocatedPoints],
   );
 
-  const armorDef = useMemo(() => getArmorDefinition(armorType), [armorType]);
-  const pointsPerTon =
-    craftArmor?.pointsPerTon ??
-    fighterLimits?.pointsPerTon ??
-    armorDef?.pointsPerTon ??
-    16;
-  const availablePoints = useMemo(() => {
-    if (fwsView) {
-      return fwsView.availablePoints ?? Number.NaN;
-    }
-    return (
-      craftArmor?.availablePoints ??
-      fighterLimits?.availablePoints ??
-      calculateArmorPoints(armorTonnage, armorType)
-    );
-  }, [fwsView, craftArmor, fighterLimits, armorTonnage, armorType]);
-  const maxTotalArmor = useMemo(() => {
-    if (fwsView) {
-      return fwsView.maximumPoints ?? Number.NaN;
-    }
-    return (
-      craftArmor?.maximumPoints ??
-      fighterLimits?.maximumPoints ??
-      maxTotalArmorPoints(tonnage, subType) ??
-      0
-    );
-  }, [fwsView, craftArmor, fighterLimits, tonnage, subType]);
-  const maxUsefulTonnage = useMemo(() => {
-    if (fwsView) {
-      return fwsView.canEditTonnage && fwsFigures?.maximumTonnage !== undefined
-        ? fwsFigures.maximumTonnage
-        : Number.NaN;
-    }
-    return (
-      craftArmor?.maximumTonnage ??
-      fighterLimits?.maximumTonnage ??
-      ceilToHalfTon(maxTotalArmor / pointsPerTon)
-    );
-  }, [
-    fwsView,
-    fwsFigures,
-    craftArmor,
-    fighterLimits,
-    maxTotalArmor,
-    pointsPerTon,
-  ]);
+  // Only support craft have neither; their figures come from `fwsView`.
+  const limits = craftArmor ?? fighterLimits;
+  const pointsPerTon = limits?.pointsPerTon ?? Number.NaN;
+  const availablePoints =
+    (fwsView ? fwsView.availablePoints : limits?.availablePoints) ?? Number.NaN;
+  const fwsMaxTonnage = fwsView?.canEditTonnage
+    ? fwsFigures?.maximumTonnage
+    : undefined;
+  const maxUsefulTonnage =
+    (fwsView ? fwsMaxTonnage : limits?.maximumTonnage) ?? Number.NaN;
 
   const unallocatedPoints = fwsView
     ? fwsView.unallocatedPoints
@@ -260,14 +207,14 @@ export function AerospaceArmorTab({
   const handleArcArmorChange = useCallback(
     (arc: AerospaceLocation, points: number) => {
       if (!Number.isFinite(points)) return;
-      const max = maxArcArmorPointsForLocation(arc, tonnage, subType);
+      const max = maxArcArmorPointsForLocation(arc, subType);
       const clamped = Math.max(
         0,
         max === null ? points : Math.min(max, points),
       );
       setArcArmor(arc, clamped);
     },
-    [setArcArmor, tonnage, subType],
+    [setArcArmor, subType],
   );
 
   const armorInput = useArmorTonnageInput(
@@ -358,7 +305,6 @@ export function AerospaceArmorTab({
         <div>
           <AerospaceArcAllocationSection
             subType={subType}
-            tonnage={tonnage}
             armorAllocation={armorAllocation}
             readOnly={readOnly}
             onArcArmorChange={handleArcArmorChange}

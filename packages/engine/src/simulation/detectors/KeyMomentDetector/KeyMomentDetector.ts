@@ -21,6 +21,7 @@ import {
 import {
   processCriticalHitTier3,
   processHeatEffectApplied,
+  processWeaponsKill,
 } from './tier3Moments';
 import {
   calculateBvAdvantage,
@@ -48,6 +49,7 @@ const KEY_MOMENT_HANDLERS: Partial<Record<GameEventType, KeyMomentHandler>> = {
   [GameEventType.DamageApplied]: processDamageApplied,
   [GameEventType.AttackResolved]: processAttackResolved,
   [GameEventType.CriticalHit]: processCriticalHitMoments,
+  [GameEventType.CriticalHitResolved]: processWeaponsKill,
   [GameEventType.AmmoExplosion]: processAmmoExplosion,
   [GameEventType.HeatEffectApplied]: processHeatEffectApplied,
   [GameEventType.PilotHit]: processPilotHit,

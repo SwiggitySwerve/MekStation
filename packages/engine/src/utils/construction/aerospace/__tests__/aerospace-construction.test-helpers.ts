@@ -318,45 +318,28 @@ describe('armorArcCalculations', () => {
 
   it('Shilone 65t ASF arcs have no independent per-arc cap (MML UnitUtil.getMaxArmor:900-916)', () => {
     expect(
-      maxArcArmorPoints(
-        AerospaceArc.NOSE,
-        65,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
+      maxArcArmorPoints(AerospaceArc.NOSE, AerospaceSubType.AEROSPACE_FIGHTER),
     ).toBeNull();
     expect(
       maxArcArmorPoints(
         AerospaceArc.LEFT_WING,
-        65,
         AerospaceSubType.AEROSPACE_FIGHTER,
       ),
     ).toBeNull();
     expect(
-      maxArcArmorPoints(
-        AerospaceArc.AFT,
-        65,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
+      maxArcArmorPoints(AerospaceArc.AFT, AerospaceSubType.AEROSPACE_FIGHTER),
     ).toBeNull();
   });
 
   it('small craft: LEFT_WING factor is 0 (side arcs instead)', () => {
     expect(
-      maxArcArmorPoints(
-        AerospaceArc.LEFT_WING,
-        100,
-        AerospaceSubType.SMALL_CRAFT,
-      ),
+      maxArcArmorPoints(AerospaceArc.LEFT_WING, AerospaceSubType.SMALL_CRAFT),
     ).toBe(0);
   });
 
   it('small craft: a side has no independent location maximum', () => {
     expect(
-      maxArcArmorPoints(
-        AerospaceArc.LEFT_SIDE,
-        100,
-        AerospaceSubType.SMALL_CRAFT,
-      ),
+      maxArcArmorPoints(AerospaceArc.LEFT_SIDE, AerospaceSubType.SMALL_CRAFT),
     ).toBeNull();
   });
 
