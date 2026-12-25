@@ -22,8 +22,12 @@ import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { TerrainPreset } from '@/types/encounter';
+import { GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { getSkirmishConfigError } from '@/utils/gameplay/preBattleSessionBuilder';
+import {
+  buildFromSkirmishConfig,
+  getSkirmishConfigError,
+} from '@/utils/gameplay/preBattleSessionBuilder';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -106,12 +110,20 @@ describe('task 10.1 — missing pilot blocks launch', () => {
 describe('task 10.2 — radius change recalculates hex count', () => {
   it('renders 217 hexes for radius 8 and 469 for radius 12', () => {
     const { rerender } = render(
-      <DeploymentZonePreview radius={8} preset={TerrainPreset.Clear} />,
+      <DeploymentZonePreview
+        unitsPerSide={2}
+        radius={8}
+        preset={TerrainPreset.Clear}
+      />,
     );
     expect(screen.getByText(/r=8/)).toHaveTextContent('217 hexes');
 
     rerender(
-      <DeploymentZonePreview radius={12} preset={TerrainPreset.Clear} />,
+      <DeploymentZonePreview
+        unitsPerSide={2}
+        radius={12}
+        preset={TerrainPreset.Clear}
+      />,
     );
     expect(screen.getByText(/r=12/)).toHaveTextContent('469 hexes');
   });
@@ -129,7 +141,11 @@ describe('preview terrain matches the battle grid', () => {
       for (const radius of [5, 8]) {
         const grid = createGridFromTerrainPreset(radius, preset);
         const { unmount } = render(
-          <DeploymentZonePreview radius={radius} preset={preset} />,
+          <DeploymentZonePreview
+            unitsPerSide={2}
+            radius={radius}
+            preset={preset}
+          />,
         );
 
         for (const { coord, terrain } of Array.from(grid.hexes.values())) {
@@ -149,6 +165,53 @@ describe('preview terrain matches the battle grid', () => {
         expect(listed.sort()).toEqual(Array.from(present).sort());
         unmount();
       }
+    },
+  );
+});
+
+describe('preview start hexes', () => {
+  it.each([5, 17])(
+    'are where the battle puts the units at radius %s',
+    (radius) => {
+      const side = (name: string) => ({
+        units: ['a', 'b'].map((id) =>
+          makeUnit({
+            unitId: name + id,
+            pilot: {
+              pilotId: name + id,
+              callsign: id,
+              gunnery: 4,
+              piloting: 5,
+            },
+          }),
+        ),
+      });
+      const { currentState } = buildFromSkirmishConfig({
+        encounterId: 'enc-1',
+        mapRadius: radius,
+        terrainPreset: TerrainPreset.Clear,
+        player: side('p'),
+        opponent: side('o'),
+      });
+      render(
+        <DeploymentZonePreview
+          unitsPerSide={2}
+          radius={radius}
+          preset={TerrainPreset.Clear}
+        />,
+      );
+      const marked = (text: RegExp) =>
+        screen
+          .getAllByText(text)
+          .map((title) => title.closest('g')!.dataset.testid)
+          .sort();
+      const started = (of: GameSide) =>
+        Object.values(currentState.units)
+          .filter((unit) => unit.side === of)
+          .map(({ position }) => `hex-${position.q}-${position.r}`)
+          .sort();
+      expect(marked(/Player deployment/)).toEqual(started(GameSide.Player));
+      expect(marked(/Opponent deployment/)).toEqual(started(GameSide.Opponent));
     },
   );
 });

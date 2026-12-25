@@ -3,6 +3,7 @@ import {
   type AttackVisualCategory,
   type IGameEvent,
 } from '@/types/gameplay';
+import { strikesNobody } from '@/utils/gameplay/chainWhipHold';
 
 import {
   firstPositiveInteger,
@@ -122,9 +123,8 @@ export function resolveAttackEventEffect(
   }
 
   if (event.type === GameEventType.PhysicalAttackResolved) {
-    return resolvePhysicalAttackEffect(
-      event.payload as PhysicalAttackEffectPayload,
-    );
+    const strike = event.payload as PhysicalAttackEffectPayload;
+    return strikesNobody(strike) ? null : resolvePhysicalAttackEffect(strike);
   }
 
   return null;

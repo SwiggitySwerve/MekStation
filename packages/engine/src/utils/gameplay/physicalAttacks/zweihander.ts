@@ -26,6 +26,9 @@ export function zweihanderCriticalLocations(
   ) {
     return [];
   }
-  if (input.attackType === 'punch') return ['right_arm', 'left_arm'];
+  // A punch, and a club held in both hands, have no one arm.
+  if (input.attackType === 'punch' || input.attackType === 'club') {
+    return ['right_arm', 'left_arm'];
+  }
   return limb === 'leftArm' ? ['left_arm'] : ['right_arm'];
 }

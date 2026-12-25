@@ -141,9 +141,11 @@ function unitWeaponOptions(
         note:
           legal.cause === 'capacitor_charging'
             ? 'Charging Capacitor'
-            : legal.reason === 'WeaponJammed'
-              ? 'Jammed'
-              : 'Destroyed',
+            : legal.cause === 'chain_whip_grapple'
+              ? 'Chain Whip Grip'
+              : legal.reason === 'WeaponJammed'
+                ? 'Jammed'
+                : 'Destroyed',
       };
     if (!target) return { ...base, note: 'Choose a target' };
     const option = projection?.weaponRangeOptions.find(

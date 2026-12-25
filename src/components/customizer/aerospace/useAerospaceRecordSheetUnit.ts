@@ -34,6 +34,7 @@ const AEROSPACE_RECORD_SHEET_ONLY_FIELDS = {
   chassis: true,
   model: true,
   rulesLevel: true,
+  sourcePublication: true,
   motionType: true,
   engineType: true,
   aerospaceEngineType: true,

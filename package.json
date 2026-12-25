@@ -114,7 +114,7 @@
   "devDependencies": {
     "@jest/globals": "^30.5.2",
     "@jest/test-sequencer": "^30.5.2",
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "^1.66.1",
     "@swc/core": "^1.16.31",
     "@swc/jest": "^0.2.39",
     "@testing-library/jest-dom": "^7.0.1",
@@ -143,7 +143,7 @@
     "oxlint": "^1.43.0",
     "picomatch": "4.0.7",
     "sharp": "^0.35.6",
-    "tar-stream": "^2.2.0",
+    "tar-stream": "^3.3.0",
     "tsrs": "7.1.0",
     "tsx": "4.23.16",
     "typescript": "npm:@typescript/typescript6@^6.0.2",

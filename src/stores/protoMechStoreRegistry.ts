@@ -19,6 +19,7 @@ import {
   readSavedProtoChassis,
 } from '@/utils/construction/protomech';
 import { logger } from '@/utils/logger';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createProtoMechStore,
@@ -101,6 +102,7 @@ export function duplicateProtoMech(
   const mergedState: ProtoMechState = {
     ...newState,
     ...pickUnitTechBaseIdentity(sourceState),
+    ...smallUnitQuirks(sourceState),
     engineRating: sourceState.engineRating,
     cruiseMP: sourceState.cruiseMP,
     jumpMP: sourceState.jumpMP,

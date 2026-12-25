@@ -164,12 +164,8 @@ export class CampaignSyncSession {
    * set itself: a participant is in here because they were admitted, and
    * an audited GM removal is what takes them out.
    *
-   * NOTHING REMOVES ANYONE TODAY — 9.3's audited-removal command does
-   * not exist. That is not merely incomplete, it is a precondition on
-   * wiring this gate: a participant who leaves and never returns stays
-   * retained and behind, so every subsequent launch is refused for the
-   * life of the process. Removal has to land before, or with, the
-   * socket wiring — never after it.
+   * A participant who leaves and never returns stays retained and
+   * behind, so the gate refuses until the GM removes them.
    *
    * Held in memory, so a rebuilt session starts with it empty and blocks
    * nobody until participants rejoin. That is the honest statement of

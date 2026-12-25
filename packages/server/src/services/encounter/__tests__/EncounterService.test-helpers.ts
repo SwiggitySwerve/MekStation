@@ -524,6 +524,30 @@ describe('EncounterService', () => {
   // Filter Methods
   // ===========================================================================
 
+  it('refuses a board that fails the check and stores nothing', () => {
+    const { id } = service.createEncounter({ name: 'Bad Board' });
+    const before = service.getEncounter(id!);
+
+    const result = service.updateEncounter(id!, {
+      mapConfig: {
+        board: {
+          name: 'Ridge',
+          radius: 6,
+          width: 16,
+          height: 17,
+          hexesOutside: 0,
+          hexes: [],
+          leftOut: [],
+          simplified: [],
+        },
+      },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/^The board cannot be used \(radius/);
+    expect(service.getEncounter(id!)).toEqual(before);
+  });
+
   describe('cloneEncounter', () => {
     function playedEncounter(): string {
       createMockForce('force-p', 'Player Lance');

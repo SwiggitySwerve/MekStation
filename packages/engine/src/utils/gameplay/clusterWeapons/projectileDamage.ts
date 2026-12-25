@@ -1,6 +1,13 @@
+import type { WeaponFireMode } from '@/types/gameplay';
+
+import { shotsOfMode } from '../autocannonModes';
 import { weaponTypeText } from '../weaponTypeText';
 import { ATM_GROUPS_OF_SIX } from './atmGroups';
-import { isSilverBulletGauss, machineGunArraySize } from './missileRack';
+import {
+  isSilverBulletGauss,
+  machineGunArraySize,
+  missileRackSize,
+} from './missileRack';
 
 /**
  * Hydrated missile weapons carry the whole launcher's damage in
@@ -23,6 +30,33 @@ export function damageForProjectiles(
  */
 function atmGroupDamage(optionalRules: readonly string[] | undefined): number {
   return optionalRules?.includes(ATM_GROUPS_OF_SIX) ? 6 : 5;
+}
+
+/**
+ * What is left of a shot's average `damage` once a building takes `absorption`
+ * off each group that strikes on its own: a group of a rack, a shell of a burst
+ * or a pellet of a cluster round. `listed` is what one shot of the weapon does.
+ */
+export function averageThroughShelter(
+  weapon: { readonly id: string; readonly name: string },
+  listed: number,
+  mode: WeaponFireMode | undefined,
+  damage: number,
+  absorption: number,
+): number {
+  if (absorption === 0 || !(damage > 0)) return damage;
+  const rack = missileRackSize(weapon.id, weapon.name);
+  if (rack !== undefined && mode !== 'Cluster')
+    return projectileDamageGroups({
+      weaponId: weapon.id,
+      weaponName: weapon.name,
+      perProjectile: listed / rack,
+      landedDamage: damage,
+      optionalRules: undefined,
+    }).reduce((sum, group) => sum + Math.max(0, group - absorption), 0);
+  const group =
+    mode === 'Cluster' ? 1 : shotsOfMode(mode) > 1 ? listed : damage;
+  return (damage * Math.max(0, group - absorption)) / group;
 }
 
 /** Projectiles of one damage point that hit a location together. */

@@ -21,6 +21,9 @@ export const IMPLANT_PRICES = {
   pl_ienhanced: 101_000, // :816
   pl_tail: 60_000, // :724
   pl_extra_limbs: 400_000, // :752
+  pl_glider: 90_000, // :790
+  pl_flight: 120_000, // :946
+  suicide_implants: 250, // :738
   gas_effuser_pheromone: 40_000, // :918
   gas_effuser_toxin: 10_000, // :1154
   // These three need all four limbs done: two arms and two legs.
