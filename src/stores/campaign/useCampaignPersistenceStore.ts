@@ -56,6 +56,7 @@ import type {
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';
+import type { IFailedLoadAnswer } from './campaignSaveState.types';
 
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import {
@@ -1122,6 +1123,13 @@ function loadCampaignAction(
   };
 }
 
+/** The server answered a load, but not with the campaign. */
+class FailedLoad extends Error {
+  constructor(readonly answer: IFailedLoadAnswer) {
+    super(`server responded ${answer.status}`);
+  }
+}
+
 /**
  * With a `guard` (a guarded refresh) a false check stops the load before any
  * further write, status and error included, and maxima are staged, not saved.
@@ -1174,7 +1182,11 @@ async function runLoad(
         }
       }
       if (!response.ok) {
-        throw new Error(`server responded ${response.status}`);
+        // The home door refuses with an HTML page, which has no code.
+        const body = (await response.json().catch(() => null)) as {
+          code?: string;
+        } | null;
+        throw new FailedLoad({ status: response.status, code: body?.code });
       }
       const migrated = migrateClientRecord(
         (await response.json()) as SerializedCampaign,
@@ -1348,6 +1360,7 @@ async function runLoad(
           type: 'operation-failed',
           operation: 'load',
           message,
+          failedLoad: error instanceof FailedLoad ? error.answer : undefined,
         });
       }
       return false;
