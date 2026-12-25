@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type {
   Facing,
   IHexCoordinate,
@@ -161,7 +162,7 @@ export function chooseAIMovement(
 }
 
 interface IAIMovementProposal {
-  readonly session: IGameSession;
+  readonly session: ICombatLog;
   readonly grid: IHexGrid;
   readonly unitId: string;
   readonly unit: IUnitGameState;

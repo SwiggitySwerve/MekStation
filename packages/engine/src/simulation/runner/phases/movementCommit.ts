@@ -289,6 +289,8 @@ interface ICommitValidatedMovementOptions {
   heatGenerated: number;
   path?: readonly IHexCoordinate[];
   pathPlanned?: boolean;
+  /** The move carries the order to shake a swarm off, paid for in `mpCost`. */
+  shakeOffSwarm?: boolean;
   turnRules?: IGroundTurnRules;
   startsAfterStanding?: boolean;
   hullDownExitAttempt?: boolean;
@@ -411,6 +413,7 @@ export function commitValidatedMovement(
         ...(mode ? { mode } : {}),
         path,
         ...(payload.backward ? { backward: true } : {}),
+        ...(options.shakeOffSwarm ? { shakeOffSwarm: true } : {}),
         mpUsed: committedPayload.mpUsed,
         heatGenerated: heatAdded,
         ...reserveOptions,

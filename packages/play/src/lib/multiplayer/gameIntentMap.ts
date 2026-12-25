@@ -115,6 +115,7 @@ export interface ISwitchEquipmentPayload {
 export interface IUnitOrderPayload {
   readonly unitId: string;
   readonly order: UnitOrder | MovementStateOrder;
+  readonly troopers?: number;
 }
 
 export interface IFlyPayload {

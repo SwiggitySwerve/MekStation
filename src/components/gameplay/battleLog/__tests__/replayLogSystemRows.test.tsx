@@ -221,6 +221,11 @@ it.each<[GameEventType, unknown, string]>([
   [T.UnitOrderGiven, { ...unit, order: 'shut-down' }, '<power> Atlas'],
   [T.UnitOrderGiven, { ...unit, order: 'start-up' }, '<power> Atlas'],
   [T.UnitOrderGiven, { ...unit, order: 'dodge' }, '<shield> Atlas <to-hit>+2'],
+  [
+    T.UnitOrderGiven,
+    { ...unit, order: 'detonate', troopers: 3 },
+    '<ammo-explosion> Atlas Implants detonate 3 <pilot>',
+  ],
   [T.UnitOrderGiven, { ...unit, order: 'clear-jam' }, '<jam> Atlas clearing'],
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
   [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],
@@ -243,6 +248,16 @@ it.each<[GameEventType, unknown, string]>([
     T.EquipmentSwitched,
     { ...unit, on: true },
     '<equipment> Atlas Blue Shield <power> <skip-forward>',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'crew-swap' },
+    '<swap> Atlas Crew seats <skip-forward>',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: false, weaponId: 'crew-swap' },
+    '<swap> Atlas Crew seats stay',
   ],
   [
     T.EquipmentSwitched,

@@ -16,6 +16,7 @@ import { Dialog } from '@/components/ui/Dialog';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
+import { chosenAmount, OrderAmount } from '../OrderAmount';
 import { SWITCH_EQUIPMENT_COMMAND } from './commands/facingCommands';
 import {
   isDangerCommand,
@@ -67,6 +68,7 @@ export function useTacticalCommandDispatch(
 ): ITacticalCommandDispatchSurface {
   const surface = useBattleSurface();
   const [pending, setPending] = useState<IPendingCommand | null>(null);
+  const [amount, setAmount] = useState(1);
   // Clear synchronously before committing: a second activation cannot reuse approval.
   const pendingRef = useRef<IPendingCommand | null>(null);
   const currentInputs = useRef(inputs);
@@ -89,6 +91,7 @@ export function useTacticalCommandDispatch(
       const next = { command, trigger, ctx: currentInputs.current.ctx };
       pendingRef.current = next;
       setPending(next);
+      setAmount(command.confirmationAmount?.max ?? 1);
     },
     [],
   );
@@ -142,8 +145,17 @@ export function useTacticalCommandDispatch(
     // A pending command belongs to the context that requested it. Refuse stale
     // phase/unit/target/projection snapshots instead of applying captured payloads.
     if (!stillStands(request.ctx, latest.ctx, unitOnly)) return;
-    commitTacticalCommand(request.command, latest);
+    commitTacticalCommand(
+      request.command,
+      latest,
+      chosenAmount(request.command.confirmationAmount, amount),
+    );
   };
+
+  const asked = pending?.command.confirmationAmount;
+  const picker = asked && (
+    <OrderAmount amount={asked} value={amount} onChange={setAmount} />
+  );
 
   const confirmationDialog =
     pending && (inBattleMenu || askOnBoard) ? (
@@ -157,6 +169,7 @@ export function useTacticalCommandDispatch(
           onConfirm={approve}
         >
           {pending.command.confirmationDetail}
+          {picker}
         </InlineOrderConfirmation>
       </BattleOutlet>
     ) : pending ? (
@@ -178,6 +191,7 @@ export function useTacticalCommandDispatch(
         {pending.command.confirmationDetail && (
           <p>{pending.command.confirmationDetail}</p>
         )}
+        {picker}
         <p>Confirm {pending.command.label.toLowerCase()}?</p>
       </Dialog>
     ) : null;

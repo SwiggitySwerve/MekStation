@@ -26,6 +26,7 @@ import {
 } from './gameEvents';
 import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionEvents';
+import { breakRoof, fallWithRoof } from './gameSessionRoofLanding';
 import {
   appendCharge,
   appendShove,
@@ -113,6 +114,21 @@ export function applyConsequence(
         d6Roller() - 1,
       );
       return strike(session, unitId, groupsOfFive(damage), side);
+    }
+    case 'roof': {
+      const { hex } = consequence;
+      const under = { unitId, hex, grid: battle.grid, d6Roller };
+      const broken = breakRoof(session, under);
+      if (!broken) return session;
+      const unit = broken.session.currentState.units[unitId]!;
+      if (unit.destroyed) return broken.session;
+      if (slideKindOf(unit) === 'mek') {
+        return appendUnitFall(broken.session, fallWithRoof(broken, under));
+      }
+      // A vehicle takes no harm from one level (TWGameManager.java:24980-24985).
+      if (broken.floors < 2) return broken.session;
+      const fall = { type: 'fall', hex, levels: broken.floors } as const;
+      return applyConsequence(broken.session, battle, fall, context);
     }
     case 'air_crash': {
       const side = vehicleSideToward(self(), context.direction);

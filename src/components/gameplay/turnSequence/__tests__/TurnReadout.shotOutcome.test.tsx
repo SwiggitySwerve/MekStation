@@ -126,6 +126,30 @@ it('shows a near miss, then the building that absorbed the next shot', () => {
   expect(screen.getByRole('button', { name: 'Previous Shot' })).toHaveFocus();
 });
 
+it('says a hit once, and adds a line only for the cover it went through', () => {
+  const hit = (weapon: string) =>
+    createAttackResolvedEvent('g', 9, 2, 'atlas', 'mad', weapon, 9, 8, true);
+  const names = { atlas: 'Atlas', mad: 'Marauder' };
+  const { rerender } = render(
+    <VolleyReview state={state} events={[hit('a')]} names={names} />,
+  );
+  const panel = screen.getByRole('region', { name: 'Shooting Results' });
+  const outcome = () => within(panel).getByTestId('shot-outcome');
+  expect(panel.textContent!.match(/hit/gi)).toHaveLength(1);
+  expect(outcome()).toHaveAttribute('data-shot-outcome', 'hit');
+  expect(outcome()).toHaveTextContent('hit Marauder');
+  rerender(
+    <VolleyReview
+      state={state}
+      events={[declare(1, 'a'), hit('a')]}
+      names={names}
+    />,
+  );
+  expect(panel.textContent!.match(/hit/gi)).toHaveLength(1);
+  expect(outcome()).toHaveAttribute('data-shot-outcome', 'hit');
+  expect(outcome()).toHaveTextContent(/^Through partial cover \+1$/);
+});
+
 it('anchors the selected result at the visible target or the recorded cover, with no origin for a hidden attacker', () => {
   const [miss, stopped] = visibleVolley(state, events);
   const target = {
