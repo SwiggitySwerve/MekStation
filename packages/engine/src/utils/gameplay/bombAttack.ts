@@ -59,7 +59,7 @@ import {
 } from './toHit';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
-import { parseWaterDepth } from './waterDepth';
+import { standingWaterDepth } from './waterDepth';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
@@ -228,7 +228,7 @@ function levelsOf(
   const low =
     (tile?.elevation ?? 0) +
     elevation -
-    (wades ? parseWaterDepth(tile?.terrain ?? '') : 0);
+    (wades ? standingWaterDepth(tile?.terrain ?? '') : 0);
   return { low, high: low + height };
 }
 
