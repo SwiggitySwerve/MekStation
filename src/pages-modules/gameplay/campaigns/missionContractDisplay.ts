@@ -143,9 +143,11 @@ export function battleFacts(
       : []),
     {
       label: 'Enemy Strength',
-      value: `${battle.strengthPercent}% of the units you send${
-        convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''
-      }`,
+      value: `${battle.strengthPercent}% of the units ${
+        campaign.coopSession
+          ? 'you send'
+          : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
+      }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },

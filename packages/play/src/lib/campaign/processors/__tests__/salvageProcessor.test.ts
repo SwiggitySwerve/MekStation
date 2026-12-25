@@ -243,6 +243,34 @@ describe('applySalvage', () => {
     expect(mercenaryShare(4)).toBe(2);
   });
 
+  it('leaves nothing from the battle of an intercepted force', () => {
+    const contract = {
+      ...createContract({
+        id: 'contract-1',
+        name: 'Recon Op',
+        employerId: 'davion',
+        targetId: 'liao',
+      }),
+      battles: [
+        {
+          id: 'own',
+          interceptedFrom: { battleId: 'main', unitIds: ['unit-1'] },
+        },
+      ],
+    } as unknown as IContract;
+    const salvageOf = (scenarioId: string) => {
+      const { pool, mercenaryAward, employerAward } = applySalvage(
+        makeOutcome({ scenarioId }),
+        makeCampaign(contract),
+      ).campaign.salvageAllocations!['match-1'];
+      return [pool, mercenaryAward, employerAward].flatMap(
+        ({ candidates }) => candidates,
+      );
+    };
+    expect(salvageOf('own')).toEqual([]);
+    expect(salvageOf('other')).toHaveLength(2);
+  });
+
   it('is idempotent on matchId', () => {
     const contract = createContract({
       id: 'contract-1',

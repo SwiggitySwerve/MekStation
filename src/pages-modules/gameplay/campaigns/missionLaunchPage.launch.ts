@@ -7,11 +7,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
-import {
-  ALREADY_FOUGHT,
-  battleToFight,
-  waitingResult,
-} from '@/lib/campaign/contracts/contractBattles';
+import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import {
   CoopMissionCheckpointConflict,
   CoopMissionLaunchRefusal,
@@ -21,31 +17,11 @@ import {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
-import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
-import {
-  missionArrivals,
-  readArrivalSpeeds,
-  reinforcementsAmong,
-  reinforcementTerms,
-} from '@/lib/campaign/encounter/missionArrivals';
-import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
-import {
-  classifyLaunchFailure,
-  resolveLaunchForces,
-} from '@/lib/campaign/encounter/requestLaunchAuthority';
-import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
-import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
-import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
-import { commandRoster } from '@/stores/campaign/campaignForceActions';
-import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
-import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
 import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
 } from '@/stores/campaign/coopMissionOutcomes';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import {
@@ -63,6 +39,11 @@ import {
   joinRecordedCoopMission,
   prepareCoopMission,
 } from './missionLaunchPage.coop';
+import {
+  requirePilotRecords,
+  surfacePageLaunchFailure,
+} from './missionLaunchPage.guards';
+import { launchSinglePlayerMissionFromPage } from './missionLaunchPage.solo';
 
 export { syncLaunchedMission };
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
@@ -89,6 +70,8 @@ export interface ILaunchMissionInput {
   readonly settle?: boolean;
   /** Co-op: the battle is on the server and the host is on their way to it. */
   readonly onLaunched?: () => void;
+  /** Solo: these forces rolled now; the launch waits until the player read it. */
+  readonly onReinforcementsRolled?: (forces: readonly string[]) => void;
 }
 
 export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
@@ -96,12 +79,6 @@ export interface ICoopLaunchMissionInput extends ILaunchMissionInput {
   readonly missionKey: string;
   readonly matchId: string;
   readonly contributions: readonly ICoopForceContribution[];
-}
-
-interface ISinglePlayerLaunchMissionInput extends ILaunchMissionInput {
-  readonly campaign: ICampaign;
-  readonly campaignKey: string;
-  readonly missionKey: string;
 }
 
 export async function launchMissionFromPage(
@@ -148,38 +125,6 @@ export function missionForCampaign(
   missionKey: string | null,
 ): ReturnType<ICampaign['missions']['get']> {
   return campaign && missionKey ? campaign.missions.get(missionKey) : undefined;
-}
-
-/**
- * Surface a launch failure as the dashboard's typed conflict or a message.
- *
- * Why: a stale head must reach `reportLaunchConflict` so the existing
- * dashboard card can render it. Folding it into a bare string would hide
- * the resync action.
- */
-function surfacePageLaunchFailure(
-  error: unknown,
-  setLaunchError: (error: string | null) => void,
-): void {
-  const failure = classifyLaunchFailure(error);
-  if (failure.kind === 'conflict') {
-    useCampaignPersistenceStore
-      .getState()
-      .reportLaunchConflict(failure.conflict);
-    setLaunchError(
-      `Launch refused (${failure.conflict.code}): the campaign has moved on to revision ${failure.conflict.activeHead.revision}.`,
-    );
-    return;
-  }
-  setLaunchError(withRoomAdvice(failure.message));
-}
-
-/** A battle reads skills from the pilot records, so recruits must be there. */
-async function requirePilotRecords(): Promise<void> {
-  if (!(await syncCampaignPilotRecords()))
-    throw new Error(
-      'The pilot records could not be updated, so nobody was sent out. Try again.',
-    );
 }
 
 const isStagedContract = (mission: IMission | undefined): boolean =>
@@ -316,116 +261,4 @@ async function launchCoopMissionFromPage(
     setLaunchError(null);
     input.onLaunched?.();
   }
-}
-
-async function launchSinglePlayerMissionFromPage({
-  campaign,
-  campaignKey,
-  missionKey,
-  battleKey,
-  readinessProjection,
-  router,
-  setIsLaunching,
-  setLaunchError,
-  store,
-}: ISinglePlayerLaunchMissionInput): Promise<void> {
-  setIsLaunching(true);
-  setLaunchError(null);
-
-  try {
-    if (!readinessProjection.canLaunch) {
-      setLaunchError(
-        readinessProjection.unresolvedBlockers
-          .map((reason) => reason.message)
-          .join(' '),
-      );
-      return;
-    }
-
-    const encounterId = await prepareSoloMissionEncounter({
-      campaign,
-      missionKey,
-      battleKey,
-      readinessProjection,
-      store,
-    });
-    await router.push(
-      buildEncounterPreBattleHref(encounterId, {
-        campaignId: campaignKey,
-        missionId: missionKey,
-      }),
-    );
-  } catch (error) {
-    surfacePageLaunchFailure(error, setLaunchError);
-  } finally {
-    setIsLaunching(false);
-  }
-}
-
-/**
- * Opens the encounter a single-player mission is fought in, with both forces,
- * and saves its link on the campaign. Throws when the launch is refused.
- */
-export async function prepareSoloMissionEncounter({
-  campaign,
-  missionKey,
-  battleKey,
-  readinessProjection,
-  store,
-}: Pick<
-  ISinglePlayerLaunchMissionInput,
-  'campaign' | 'missionKey' | 'battleKey' | 'readinessProjection' | 'store'
->): Promise<string> {
-  await requirePilotRecords();
-  const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
-  const catalog = await fetchCanonicalCatalogSnapshot();
-  const assignedDesigns = await readLaunchAssignedDesigns(
-    campaign.id,
-    rosterUnits,
-  );
-  useCampaignPersistenceStore.getState().clearLaunchConflict();
-  const launchHead = await readCampaignLaunchHead(campaign.id);
-  const ownedForces = await resolveLaunchForces({
-    campaignId: campaign.id,
-    missionId: missionKey,
-    launchHead,
-  });
-  const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
-  if (battle && waitingResult(battle, store.getState().pendingBattleOutcomes))
-    throw new Error(ALREADY_FOUGHT);
-  const { pilots, units } = useCampaignRosterStore.getState();
-  const terms = reinforcementTerms(
-    campaign,
-    missionKey,
-    battle,
-    commandRoster(),
-  );
-  const result = await materializeCampaignMissionEncounter({
-    campaign,
-    missionId: missionKey,
-    battle,
-    rosterUnits,
-    arrivals: missionArrivals(
-      terms,
-      rosterUnits.map(({ unitId }) => unitId),
-      await readArrivalSpeeds(reinforcementsAmong(terms, rosterUnits)),
-    ),
-    readinessContext: {
-      campaign,
-      pilots,
-      rosterUnits: units,
-      authority: launchHead.readinessAuthority,
-    },
-    catalog,
-    assignedDesigns,
-    ...(ownedForces === undefined ? {} : { ownedForces }),
-  });
-  await syncLaunchedMission(
-    campaign,
-    missionKey,
-    result.encounterId,
-    store,
-    battle?.id,
-  );
-  return result.encounterId;
 }

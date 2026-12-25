@@ -207,6 +207,27 @@ describe('buildMissionReadinessProjection', () => {
     expect(ticked(new Set(['wreck']))).toEqual(['elsewhere', 'unit-ready']);
   });
 
+  it('keeps the units sent to a battle, and drops those turned back', () => {
+    const projection = buildMissionReadinessProjection({
+      campaignId: 'campaign-1',
+      mission,
+      units: ['own', 'sent', 'back'].map((unitId) => makeUnit({ unitId })),
+      pilots: [makePilot()],
+      catalog: readyCatalog,
+      selectedRosterUnitIds: ['own', 'back'],
+      committed: new Set(['sent']),
+      unreachable: new Map([['back', 'It was turned back.']]),
+    });
+    expect(projection.selectedRosterUnitIds).toEqual(['own', 'sent']);
+    expect(projection.blockedUnitIds).toEqual(['back']);
+    expect(projection.canLaunch).toBe(true);
+    expect(projection.units.map(({ committed }) => committed)).toEqual([
+      undefined,
+      true,
+      undefined,
+    ]);
+  });
+
   it('excludes done tickets from readiness counts and queued warnings', () => {
     const projection = buildMissionReadinessProjection({
       campaignId: 'campaign-1',

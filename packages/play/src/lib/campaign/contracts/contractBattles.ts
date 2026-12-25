@@ -99,6 +99,16 @@ export function offerBattle(
     : { ...contract, battles: [...battles, battle] };
 }
 
+/** Keeps the reinforcement rolls a launch made for a battle. */
+export function keepReinforcements<T extends IMission>(
+  mission: T,
+  { id, reinforcements }: IContractBattle,
+): T {
+  return reinforcements
+    ? updateBattle(mission, id, { reinforcements })
+    : mission;
+}
+
 /** Adds a battle the player ordered, or opens it again after it was called off. */
 export function orderBattle(
   contract: IContract,
@@ -110,10 +120,15 @@ export function orderBattle(
     ...contract,
     battles: [
       ...others,
-      // The encounter opened for it stays its own.
-      before?.encounterId
-        ? { ...battle, encounterId: before.encounterId }
-        : battle,
+      // The encounter opened for it stays its own, and so do its rolls. For
+      // another force others are the reinforcements, so those roll anew.
+      {
+        ...battle,
+        ...(before?.encounterId && { encounterId: before.encounterId }),
+        ...(before?.forceId !== battle.forceId
+          ? before && { reinforcements: {} }
+          : before.reinforcements && { reinforcements: before.reinforcements }),
+      },
     ],
   };
 }

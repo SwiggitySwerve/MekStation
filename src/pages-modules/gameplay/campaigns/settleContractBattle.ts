@@ -29,7 +29,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
-import { prepareSoloMissionEncounter } from './missionLaunchPage.launch';
+import { prepareSoloMissionEncounter } from './missionLaunchPage.solo';
 import { settlementRefusal } from './rosterUnitSelection';
 
 /**
@@ -48,7 +48,8 @@ export async function readSettlementRoster(
 ): Promise<SettlementRoster> {
   const force = campaign.forces.get(battle.forceId);
   const { units, pilots } = useCampaignRosterStore.getState();
-  const assigned = units.filter((unit) => force?.unitIds.includes(unit.unitId));
+  const own = battle.interceptedFrom?.unitIds ?? force?.unitIds;
+  const assigned = units.filter((unit) => own?.includes(unit.unitId));
   const [catalog, assignedDesigns, authority, airRefusals] = await Promise.all([
     fetchCanonicalCatalogSnapshot(),
     readLaunchAssignedDesigns(campaign.id, assigned),
