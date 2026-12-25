@@ -359,7 +359,11 @@ export async function loadDesignComparison(
     lineage,
     diff: diffDesigns(
       toComparableDesign(design.value.raw, design.value.label),
-      toComparableDesign(loadedBase.raw, loadedBase.label),
+      toComparableDesign(
+        loadedBase.raw,
+        loadedBase.label,
+        loadedBase.ref.kind === 'stock',
+      ),
     ),
   };
 }
