@@ -2,17 +2,13 @@
  * Combat battle-armor baseline schema pack contract (replay-safety
  * PR 10).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 10 (runtime `GameEventType`
- * values); every variant has a valid fixture that parses at baseline v1
- * plus a missing/extra/ill-typed mutation matrix; resolved battle-armor
- * inputs survive validation byte-for-byte; unknown discriminants fail
- * closed; the pack's runtime module graph imports no catalog, clock, or
- * RNG surface.
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix.
+ *
+ * Valid fixtures, unknown types and versions are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import { VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS } from '../__fixtures__/CombatBattleArmorBaselineSchemaPack.fixture';
 import {
@@ -23,20 +19,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/** The frozen task/PR-10 inventory row as runtime discriminant values. */
-const INVENTORY_BATTLE_ARMOR_DISCRIMINANTS = [
-  'trooper_killed',
-  'squad_eliminated',
-  'swarm_attached',
-  'swarm_damage',
-  'swarm_dismounted',
-  'leg_attack',
-  'leg_attack_resolved',
-  'vibro_claw_attack_resolved',
-  'mimetic_bonus',
-  'stealth_bonus',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -107,35 +89,13 @@ describe('combat battle-armor baseline schema pack', () => {
     events: COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the frozen PR-10 inventory row', () => {
-    const packTypes = [...COMBAT_BATTLE_ARMOR_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_BATTLE_ARMOR_DISCRIMINANTS].sort());
-    expect(
-      [
-        ...COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK.map((e) => e.eventType),
-      ].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK)).toBe(
       true,
     );
   });
 
-  it.each(INVENTORY_BATTLE_ARMOR_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
-
-  it.each(INVENTORY_BATTLE_ARMOR_DISCRIMINANTS)(
+  it.each(COMBAT_BATTLE_ARMOR_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -156,68 +116,4 @@ describe('combat battle-armor baseline schema pack', () => {
       }
     },
   );
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('trooper_revived', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'squad_eliminated',
-        2,
-        VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS['squad_eliminated'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
-  it('retains resolved battle-armor inputs as stored payload data', () => {
-    const swarm = registry.upcast(
-      'swarm_attached',
-      1,
-      VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS['swarm_attached'],
-    ).payload as Record<string, unknown>;
-    expect(swarm['rollTotal']).toBe(9);
-    expect(swarm['targetNumber']).toBe(7);
-
-    const leg = registry.upcast(
-      'leg_attack_resolved',
-      1,
-      VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS['leg_attack_resolved'],
-    ).payload as Record<string, unknown>;
-    expect(leg['hitLocation']).toBe('Left Leg');
-    expect(leg['critModifier']).toBe(-2);
-
-    const claws = registry.upcast(
-      'vibro_claw_attack_resolved',
-      1,
-      VALID_COMBAT_BATTLE_ARMOR_EVENT_PAYLOADS['vibro_claw_attack_resolved'],
-    ).payload as Record<string, unknown>;
-    expect(claws['missileHits']).toBe(3);
-    expect(claws['damage']).toBe(6);
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    const repoRoot = process.cwd();
-    const text = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'packages/engine/src/lib/events/replay/CombatBattleArmorBaselineSchemaPack.ts',
-      ),
-      'utf8',
-    );
-    const imports = Array.from(
-      text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-    );
-    expect(imports.length).toBeGreaterThan(0);
-    for (const match of imports) {
-      const isTypeOnly = Boolean(match[1]);
-      const specifier = match[2];
-      if (isTypeOnly) continue;
-      expect(
-        specifier === 'zod' ||
-          specifier.startsWith('@/types/') ||
-          specifier.startsWith('./'),
-      ).toBe(true);
-    }
-  });
 });

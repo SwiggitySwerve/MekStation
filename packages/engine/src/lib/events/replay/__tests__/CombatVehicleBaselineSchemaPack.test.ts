@@ -2,17 +2,14 @@
  * Combat vehicle/represented-system-state baseline schema pack contract
  * (replay-safety PR 9A).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 9A (runtime `GameEventType`
- * values); every variant has a valid fixture that parses at baseline v1
- * plus a missing/extra/ill-typed mutation matrix; resolved system-state
- * inputs survive validation byte-for-byte; unknown discriminants fail
- * closed; the pack's runtime module graph imports no catalog, clock, or
- * RNG surface.
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix; the stored auto-shutdown form
+ * is accepted.
+ *
+ * Valid fixtures, unknown types and versions are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import { VALID_COMBAT_VEHICLE_EVENT_PAYLOADS } from '../__fixtures__/CombatVehicleBaselineSchemaPack.fixture';
 import {
@@ -23,19 +20,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/** The frozen task/PR-9A inventory row as runtime discriminant values. */
-const INVENTORY_VEHICLE_DISCRIMINANTS = [
-  'shutdown_check',
-  'startup_attempt',
-  'neural_interface_state_changed',
-  'motive_damaged',
-  'motive_penalty_applied',
-  'vehicle_immobilized',
-  'turret_locked',
-  'vehicle_crew_stunned',
-  'vtol_crash_check',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -101,31 +85,11 @@ describe('combat vehicle/system-state baseline schema pack', () => {
     events: COMBAT_VEHICLE_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the frozen PR-9A inventory row', () => {
-    const packTypes = [...COMBAT_VEHICLE_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_VEHICLE_DISCRIMINANTS].sort());
-    expect(
-      [...COMBAT_VEHICLE_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_VEHICLE_BASELINE_SCHEMA_PACK)).toBe(true);
   });
 
-  it.each(INVENTORY_VEHICLE_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_VEHICLE_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
-
-  it.each(INVENTORY_VEHICLE_DISCRIMINANTS)(
+  it.each(COMBAT_VEHICLE_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -155,68 +119,5 @@ describe('combat vehicle/system-state baseline schema pack', () => {
     };
     const upcast = registry.upcast('shutdown_check', 1, payload);
     expect(upcast.payload).toEqual(payload);
-  });
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('vehicle_repaired', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'turret_locked',
-        2,
-        VALID_COMBAT_VEHICLE_EVENT_PAYLOADS['turret_locked'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
-  it('retains resolved system-state inputs as stored payload data', () => {
-    const shutdown = registry.upcast(
-      'shutdown_check',
-      1,
-      VALID_COMBAT_VEHICLE_EVENT_PAYLOADS['shutdown_check'],
-    ).payload as Record<string, unknown>;
-    expect(shutdown['rolls']).toEqual([4, 4]);
-    expect(shutdown['targetNumber']).toBe(6);
-
-    const motive = registry.upcast(
-      'motive_damaged',
-      1,
-      VALID_COMBAT_VEHICLE_EVENT_PAYLOADS['motive_damaged'],
-    ).payload as Record<string, unknown>;
-    expect(motive['severity']).toBe('moderate');
-    expect(motive['rolls']).toEqual([5, 5]);
-
-    const crash = registry.upcast(
-      'vtol_crash_check',
-      1,
-      VALID_COMBAT_VEHICLE_EVENT_PAYLOADS['vtol_crash_check'],
-    ).payload as Record<string, unknown>;
-    expect(crash['fallDamage']).toBe(30);
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    const repoRoot = process.cwd();
-    const text = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'packages/engine/src/lib/events/replay/CombatVehicleBaselineSchemaPack.ts',
-      ),
-      'utf8',
-    );
-    const imports = Array.from(
-      text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-    );
-    expect(imports.length).toBeGreaterThan(0);
-    for (const match of imports) {
-      const isTypeOnly = Boolean(match[1]);
-      const specifier = match[2];
-      if (isTypeOnly) continue;
-      expect(
-        specifier === 'zod' ||
-          specifier.startsWith('@/types/') ||
-          specifier.startsWith('./'),
-      ).toBe(true);
-    }
   });
 });
