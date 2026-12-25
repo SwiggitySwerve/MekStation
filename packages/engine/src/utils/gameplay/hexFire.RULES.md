@@ -21,6 +21,9 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
   where there is ice alone, and then nothing is lit. Infernos always melt them.
   Ground without water turns to mud, and what stood on ice over water falls in
   (`TWGameManager.java:11992-12015`, `:31498-31525`, `hexMelting.ts`).
+- An inferno bomb sets any hex on fire, bare ground too, and that fire never
+  goes out for want of fuel (`TWGameManager.java:32434-32438`,
+  `FireProcessor.java:165-169`). The terrain keeps it as a fire of level 3.
 - A shot that misses a unit on the ground may light its hex: 3 or less on 2d6,
   then the weapon's number +2; not with a building or snow there
   (`WeaponHandler.java:538-551`).

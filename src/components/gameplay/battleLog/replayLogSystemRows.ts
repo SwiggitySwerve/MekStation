@@ -34,7 +34,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
-import { isBombing } from '@/utils/gameplay/aerospace/bombs';
+import { BOMBS, isBombing } from '@/utils/gameplay/aerospace/bombs';
 import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
@@ -138,6 +138,8 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (isBombing(p.targetKind) && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
+  if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
+  if (p.weaponId === BOMBS.thunder.weaponId) return 'Mines Laid';
   const { ignitionNumber, ignitionRoll } = p;
   const lit =
     ignitionNumber !== undefined &&

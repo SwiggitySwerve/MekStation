@@ -16,6 +16,8 @@ import {
   BOMB_TYPES,
   BOMBS,
   bombCount,
+  bombLoad,
+  bombsOf,
   type BombType,
 } from '@/utils/gameplay/aerospace/bombs';
 
@@ -28,12 +30,10 @@ export const bombPartId = (type: BombType): string =>
 
 /** Bombs the company's aircraft took into these battles and did not bring back. */
 function usedIn(deltas: readonly IUnitCombatDelta[]): IBombLoad {
-  const used = { he: 0, cluster: 0 };
-  for (const { side, bombsUsed } of deltas) {
-    if (side !== GameSide.Player || !bombsUsed) continue;
-    for (const type of BOMB_TYPES) used[type] += bombsUsed[type];
-  }
-  return used;
+  const own = deltas.filter(({ side }) => side === GameSide.Player);
+  return bombLoad((type) =>
+    own.reduce((sum, { bombsUsed }) => sum + bombsOf(bombsUsed, type), 0),
+  );
 }
 
 /** The stores less the bombs of a finished battle, never below none. */
@@ -48,7 +48,7 @@ export function withoutUsedBombs(
     BOMB_TYPES.map((type) => ({
       partId: bombPartId(type),
       partName: BOMBS[type].weaponName,
-      quantity: used[type],
+      quantity: bombsOf(used, type),
       matched: false,
     })),
   );
@@ -70,9 +70,6 @@ export function storedBombs({
       pendingBattleOutcomes.flatMap(({ unitDeltas }) => unitDeltas),
     ),
   );
-  const bombs = {
-    he: counts.get(bombPartId('he')) ?? 0,
-    cluster: counts.get(bombPartId('cluster')) ?? 0,
-  };
+  const bombs = bombLoad((type) => counts.get(bombPartId(type)) ?? 0);
   return bombCount(bombs) > 0 ? bombs : undefined;
 }

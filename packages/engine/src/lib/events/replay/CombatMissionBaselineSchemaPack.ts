@@ -205,6 +205,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       reason: z
         .enum([
           'scenario_setup',
+          'laid',
           'movement_detonation',
           'detection',
           'clearing',

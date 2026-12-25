@@ -16,9 +16,26 @@ import {
   planBombing,
   type IBombOrder,
 } from '@/utils/gameplay/bombAttack';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { designatorMarkerPayload } from '@/utils/gameplay/designatorMarkers';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
+import {
+  createUnitEjectedEvent,
+  createUnitRetreatedEvent,
+} from '@/utils/gameplay/gameEvents/statusPhysical';
+import {
+  appendEvent,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSessionCore';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
+import { endTurnFires, isBurning } from '@/utils/gameplay/hexFire';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
+import { keyToCoord } from '@/utils/gameplay/hexMath';
+import { enterMinedHex } from '@/utils/gameplay/minefields/mineEntry';
+import { appendMineEffects } from '@/utils/gameplay/minefields/sessionMines';
+import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -26,10 +43,13 @@ import { overflown } from './strafing.test-helpers';
 
 const FOE = { q: 0, r: 0 };
 const PLACES = { foe: FOE, friend: { q: 1, r: 0 }, far: { q: 0, r: -7 } };
-const LOAD = { he: 3, cluster: 2 };
+const LOAD = { he: 3, cluster: 2, laserGuided: 2, inferno: 2, thunder: 3 };
 
-const armed = (altitude: number, foe?: string) =>
-  overflown(altitude, PLACES, { bombs: LOAD, foe });
+const armed = (
+  altitude: number,
+  foe?: string,
+  places: Parameters<typeof overflown>[1] = PLACES,
+) => overflown(altitude, places, { bombs: LOAD, foe });
 
 const order = (
   bombing: IBombOrder['bombing'],
@@ -74,6 +94,10 @@ const harmTo = (events: readonly IGameEvent[], unitId: string) =>
   harm(events)
     .filter((each) => each.unitId === unitId)
     .reduce((sum, { damage }) => sum + damage, 0);
+
+/** Heat a hit left waiting on the unit. */
+const heatOn = ({ currentState }: IGameSession, unitId: string) =>
+  currentState.units[unitId]?.pendingExternalHeat ?? 0;
 
 const drops = ({ events }: IGameSession) =>
   events
@@ -187,14 +211,22 @@ it('loses a bomb that drifts off the map', () => {
 
 it('rolls for each bomb, spends it and takes two altitude for a dive', () => {
   const battle = armed(4);
-  battle.bomb(order('dive-bomb', { hex: FOE, he: 2, cluster: 1 }));
+  battle.bomb(
+    order('dive-bomb', { hex: FOE, he: 2, cluster: 1, laserGuided: 1 }),
+  );
   for (let step = 0; battle.getState().phase !== GamePhase.Heat; step++) {
     if (step > 10) throw new Error('Never reached heat');
     battle.advancePhase();
   }
   const session = battle.getSession();
-  expect(drops(session)).toHaveLength(3);
-  expect(aircraft(session).bombs).toEqual({ he: 1, cluster: 1 });
+  expect(drops(session)).toHaveLength(4);
+  expect(aircraft(session).bombs).toEqual({
+    he: 1,
+    cluster: 1,
+    laserGuided: 1,
+    inferno: 2,
+    thunder: 3,
+  });
   expect(aircraft(session).altitude).toBe(2);
   const stored = session.events.map((event) => JSON.stringify(event));
   expect(loadReplayLibraryNdjson(stored.join('\n'), 'bombs').kind).toBe(
@@ -222,6 +254,278 @@ it('harms every trooper of a squad and twice as many of a platoon', () => {
   );
   // 10 points, doubled for the blast and again on open ground.
   expect(harmTo(platoon.events, 'foe')).toBeGreaterThan(20);
+});
+
+describe('a laser-guided bomb', () => {
+  /**
+   * The number each bomb needed, with TAG on `marked` before they fall and
+   * `left` the event with which that unit left the battle after it.
+   */
+  const needed = (
+    marked: string | undefined,
+    given: IBombOrder,
+    left?: (session: IGameSession) => IGameEvent,
+  ) => {
+    const battle = armed(4, undefined, { ...PLACES, friend: { q: 0, r: 2 } });
+    let session = declareBombing(battle.getSession(), given);
+    const mark =
+      marked &&
+      designatorMarkerPayload({
+        attackerId: marked === 'foe' ? 'friend' : 'far',
+        targetId: marked,
+        weapon: { id: 'tag', name: 'TAG' },
+        teamId: undefined,
+        turn: session.currentState.turn,
+      });
+    if (mark)
+      session = appendEvent(session, {
+        ...createEventBase(
+          session.id,
+          session.events.length,
+          GameEventType.DesignatorMarkerApplied,
+          session.currentState.turn,
+          GamePhase.WeaponAttack,
+          mark.attackerId,
+        ),
+        payload: mark,
+      });
+    if (left) session = appendEvent(session, left(session));
+    return drops(resolveHexAttacks(session, dice(), battle.getGrid())).map(
+      ({ toHitNumber }) => toHitNumber,
+    );
+  };
+  const guided = order('dive-bomb', { hex: FOE, laserGuided: 1 });
+
+  it('needs 2 less where TAG marks an enemy, and other bombs do not', () => {
+    expect(needed('foe', guided)).toEqual([4]);
+    expect(
+      needed('foe', order('dive-bomb', { hex: FOE, he: 1, laserGuided: 1 })),
+    ).toEqual([6, 4]);
+  });
+
+  it.each([
+    ['nobody is marked', undefined, FOE],
+    ['the marked unit is a friend', 'friend', { q: 0, r: 2 }],
+    ['the mark is in another hex', 'foe', { q: 0, r: 1 }],
+  ])('needs as much as any bomb when %s', (_, marked, hex) => {
+    expect(needed(marked, order('dive-bomb', { hex, laserGuided: 1 }))).toEqual(
+      [6],
+    );
+  });
+
+  const now = ({ id, events, currentState }: IGameSession) =>
+    [id, events.length, currentState.turn, GamePhase.WeaponAttack] as const;
+  it.each([
+    [
+      'has retreated',
+      (session: IGameSession) =>
+        createUnitRetreatedEvent(...now(session), 'foe', 'north'),
+    ],
+    [
+      'has lost its pilot to an ejection',
+      (session: IGameSession) =>
+        createUnitEjectedEvent(...now(session), 'foe', 'player_declared'),
+    ],
+  ])('gains nothing from a marked unit that %s', (_, left) => {
+    expect(needed('foe', guided, left)).toEqual([6]);
+  });
+
+  it('deals its 10 points to its hex', () => {
+    const { events } = resolved(armed(4), guided);
+    expect(harmTo(events, 'foe')).toBe(10);
+    expect(harmTo(events, 'friend')).toBe(0);
+  });
+});
+
+describe('an inferno bomb', () => {
+  const inferno = order('dive-bomb', { hex: FOE, inferno: 1 });
+  const on = (foe: string) => resolved(armed(4, foe), inferno);
+
+  it("heats a 'Mech in its hex by 10 and nobody else", () => {
+    const session = resolved(armed(4), inferno);
+    expect(heatOn(session, 'foe')).toBe(10);
+    expect(heatOn(session, 'friend')).toBe(0);
+    expect(harm(session.events)).toEqual([]);
+  });
+
+  it('kills three troopers of a platoon with each missile', () => {
+    const battle = armed(4, 'infantry/bandit-motorized-point-rifle');
+    const before = Object.values(
+      battle.getSession().currentState.units.foe?.structure ?? {},
+    ).reduce((sum, points) => sum + points, 0);
+    expect(harmTo(resolved(battle, inferno).events, 'foe')).toBe(
+      Math.min(15, before),
+    );
+  });
+
+  it('kills a trooper of a squad with every third missile', () => {
+    const { events } = on(
+      'battlearmor/Achileus Light Battle Armor [David](Sqd4)',
+    );
+    expect(
+      events.filter(({ type }) => type === GameEventType.TrooperKilled),
+    ).toHaveLength(1);
+  });
+
+  it('rolls five times on a vehicle, which takes no damage', () => {
+    const { events } = on('vehicles/Vedette Medium Tank');
+    expect(
+      events.filter(({ type }) => type === GameEventType.AttackResolved),
+    ).toHaveLength(5);
+    expect(harm(events)).toEqual([]);
+  });
+
+  it.each([
+    [0, 5],
+    [1, 0],
+  ])('reaches a VTOL at altitude %i with %i missiles', (altitude, missiles) => {
+    const battle = armed(4, 'vehicles/Balac Strike VTOL');
+    const start = declareBombing(battle.getSession(), inferno);
+    const { foe } = start.currentState.units;
+    if (foe?.combatState?.kind !== 'vehicle') throw new Error('No VTOL');
+    const { state } = foe.combatState;
+    const currentState = {
+      ...start.currentState,
+      units: {
+        ...start.currentState.units,
+        foe: {
+          ...foe,
+          combatState: {
+            kind: 'vehicle' as const,
+            state: { ...state, altitude },
+          },
+        },
+      },
+    };
+    stampFoldRevision(currentState, start.events);
+    const { events } = resolveHexAttacks(
+      { ...start, currentState },
+      dice(),
+      battle.getGrid(),
+    );
+    expect(
+      events.filter(({ type }) => type === GameEventType.AttackResolved),
+    ).toHaveLength(missiles);
+  });
+
+  it('burns on bare ground from turn to turn, with Starting Fires only', () => {
+    const battle = armed(4);
+    const grid = battle.getGrid();
+    const burning = (session: IGameSession) =>
+      isBurning(
+        terrainFeaturesFromString(
+          effectiveSessionGrid(session, grid)?.hexes.get('0,0')?.terrain ?? '',
+        ),
+      );
+    expect(burning(resolved(battle, inferno))).toBe(false);
+
+    const session = battle.getSession();
+    const lit = resolveHexAttacks(
+      declareBombing(
+        {
+          ...session,
+          config: { ...session.config, optionalRules: [START_FIRES] },
+        },
+        inferno,
+      ),
+      dice(),
+      grid,
+    );
+    expect(burning(lit)).toBe(true);
+    const later = endTurnFires(
+      endTurnFires(lit, () => 1, grid),
+      () => 1,
+      grid,
+    );
+    expect(burning(later)).toBe(true);
+  });
+});
+
+describe('a Thunder bomb', () => {
+  const densities = ({ currentState }: IGameSession) =>
+    Object.fromEntries(
+      Object.entries(currentState.minefields ?? {}).map(([key, field]) => [
+        key,
+        field.density,
+      ]),
+    );
+  const around = ['0,0', '1,0', '1,-1', '0,-1', '-1,0', '-1,1', '0,1'];
+  const mines = (count: number) =>
+    order('dive-bomb', { hex: FOE, thunder: count });
+
+  it('harms nobody and mines its hex and the six around it', () => {
+    const session = resolved(armed(4), mines(1));
+    expect(harm(session.events)).toEqual([]);
+    expect(densities(session)).toEqual(
+      Object.fromEntries(around.map((key) => [key, 20])),
+    );
+  });
+
+  it('adds to the mines there, up to 30', () => {
+    const session = resolved(armed(4), mines(3));
+    expect(densities(session)['0,0']).toBe(30);
+    // Nothing is told of a hex that takes no more.
+    expect(
+      session.events.filter(
+        ({ type }) => type === GameEventType.MinefieldChanged,
+      ),
+    ).toHaveLength(14);
+  });
+
+  it('leaves a field of another kind as it is', () => {
+    const battle = armed(4);
+    const before = battle.getSession();
+    const vibrabomb = {
+      type: 'vibrabomb',
+      damagePerLeg: 10,
+      setting: 40,
+    } as const;
+    const mined = appendEvent(
+      before,
+      createMinefieldChangedEvent(
+        before.id,
+        before.events.length,
+        before.currentState.turn,
+        before.currentState.phase,
+        {
+          operation: 'add',
+          hex: { q: 1, r: 0 },
+          minefield: vibrabomb,
+          reason: 'scenario_setup',
+        },
+      ),
+    );
+    const { currentState } = resolveHexAttacks(
+      declareBombing(mined, mines(1)),
+      dice(),
+      battle.getGrid(),
+    );
+    expect(currentState.minefields?.['1,0']).toMatchObject(vibrabomb);
+    expect(currentState.minefields?.['0,1']?.density).toBe(20);
+  });
+
+  it('goes off under a unit that walks in, and the battle can be replayed', () => {
+    const battle = armed(4);
+    battle.bomb(mines(1));
+    for (let step = 0; battle.getState().phase !== GamePhase.Heat; step++) {
+      if (step > 10) throw new Error('Never reached heat');
+      battle.advancePhase();
+    }
+    const session = battle.getSession();
+    const stored = session.events.map((event) => JSON.stringify(event));
+    expect(loadReplayLibraryNdjson(stored.join('\n'), 'mines').kind).toBe(
+      'loaded',
+    );
+    const [key] = Object.keys(session.currentState.minefields ?? {});
+    const mined = keyToCoord(key ?? '');
+    const struck = appendMineEffects(
+      session,
+      { grid: battle.getGrid(), d6Roller: () => 6 },
+      GamePhase.Movement,
+      (host) => enterMinedHex(host, 'far', mined),
+    );
+    expect(harmTo(struck.events.slice(session.events.length), 'far')).toBe(20);
+  });
 });
 
 it('goes off at the level of an enemy over a building', () => {
