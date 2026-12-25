@@ -2,7 +2,7 @@
  * A campaign's aircraft bomb out of the company's stores, which they share.
  * MekHQ e7adc2c6f unit/BombRearmer.java and BombUnloader.java.
  */
-import type { IBombLoad, IGameUnit } from '@/types/gameplay';
+import type { IBombLoad, IGameSession, IGameUnit } from '@/types/gameplay';
 import type { CampaignCondition } from '@/types/gameplay/CampaignCondition';
 
 import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
@@ -11,6 +11,7 @@ import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { bombsInStores, bombsToLoad } from '@/utils/gameplay/aerospace/bombs';
 import { planFlight } from '@/utils/gameplay/aerospace/flightState';
+import { createAmmoConsumedEvent } from '@/utils/gameplay/gameEvents/statusChecksAmmo';
 import {
   appendEvent,
   hydrateGameSessionFromEvents,
@@ -177,6 +178,61 @@ it('takes the bombs of a bomb bay out of the same stores', () => {
   session.fly('lead', load(1, 4));
   expect(bombsInStores(unitOf(session, 'wing'))).toEqual({ he: 1, cluster: 0 });
   expect(used(session, 'lead')).toBeUndefined();
+});
+
+describe('weapons for the bomb points', () => {
+  const stock = { he: 0, cluster: 0, rocketPod: 3, tagPod: 1 };
+  const pods = (rocketPod: number, tagPod = 0) => ({
+    ...orders(0),
+    bombs: { he: 0, cluster: 0, rocketPod, tagPod },
+  });
+
+  it('come out of the same stores', () => {
+    const session = battle(stock);
+    const reason = (rocketPod: number) => {
+      const lead = unitOf(session, 'lead');
+      const plan = planFlight(lead, pods(rocketPod), session.getGrid());
+      return plan.ok ? undefined : plan.reason;
+    };
+    expect(reason(4)).toBe('The stores hold 3 of its Rocket Launcher 10 Pods');
+    session.fly('lead', pods(2, 1));
+    expect(bombsInStores(unitOf(session, 'wing'))).toEqual({
+      he: 0,
+      cluster: 0,
+      rocketPod: 1,
+    });
+  });
+
+  it('charge those that fired and leave no rounds in the unit', () => {
+    const session = battle(stock);
+    session.fly('lead', pods(2, 1));
+    const result = (game: IGameSession) =>
+      deriveUnitCombatDeltas(game).find(({ unitId }) => unitId === 'lead');
+    const before = result(session.getSession());
+    expect(before?.bombsUsed).toBeUndefined();
+    expect(Object.keys(before?.ammoRemaining ?? {}).join()).not.toMatch(/pod/);
+
+    const game = session.getSession();
+    const fired = appendEvent(
+      game,
+      createAmmoConsumedEvent(
+        game.id,
+        game.events.length,
+        game.currentState.turn,
+        GamePhase.WeaponAttack,
+        'lead',
+        'rocket-pod-1',
+        'rocket-pod',
+        1,
+        0,
+      ),
+    );
+    expect(result(fired)?.bombsUsed).toEqual({
+      he: 0,
+      cluster: 0,
+      rocketPod: 1,
+    });
+  });
 });
 
 it('replays to the same battle', () => {

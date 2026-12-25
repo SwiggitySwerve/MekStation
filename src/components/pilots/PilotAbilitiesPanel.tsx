@@ -208,8 +208,8 @@ export function PilotAbilitiesPanel({
       spa: ISPADefinition,
       designation?: ISPADesignation,
     ): Promise<void> => {
-      // The picker only shows affordable rows in purchase mode, but the
-      // service still validates — guard the toast UX here too.
+      // The picker also shows abilities the pilot cannot afford yet, so say
+      // what is missing.
       const xpCost = spa.xpCost ?? 0;
       if (xpCost > 0 && availableXp < xpCost) {
         showToast({

@@ -113,6 +113,7 @@ export function MapPaintKey({
   viewportWidth,
   inMovementLegend = false,
   startsFolded = false,
+  choice,
   movementKey,
 }: {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
@@ -121,12 +122,17 @@ export function MapPaintKey({
   readonly inMovementLegend?: boolean;
   /** For a panel over the board that would cover hexes with the key open. */
   readonly startsFolded?: boolean;
+  /** Whether the player opened or folded the key; undefined before that. */
+  readonly choice: readonly [
+    boolean | undefined,
+    (open: boolean | undefined) => void,
+  ];
   /** The movement key, when this one button opens both. */
   readonly movementKey?: React.ReactNode;
 }): React.ReactElement | null {
   const painted = usePaintedIds(svgRef).split(' ');
   const strengths = useMapFillStrengths();
-  const [chosen, setOpen] = useState<boolean>();
+  const [chosen, setOpen] = choice;
   const open = chosen ?? (!startsFolded && !isNarrowMap(viewportWidth));
   const listId = useId();
   const entries = mapKeyEntries(strengths)

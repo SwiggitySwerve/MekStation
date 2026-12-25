@@ -38,11 +38,13 @@ import {
   SCENARIO_TEMPLATES,
   type ScenarioTemplateType,
 } from '@/types/encounter';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
 
@@ -355,6 +357,10 @@ export class EncounterService {
           createMinimalGrid(config.mapRadius),
           identitySeed(matchId),
           encounter.mapConfig.minefields,
+          convoyDeployRow(
+            recordedMission(config.victoryConditions),
+            config.mapRadius,
+          ),
         ),
       },
     );

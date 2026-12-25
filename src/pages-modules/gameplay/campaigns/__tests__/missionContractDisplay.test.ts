@@ -47,6 +47,20 @@ it('shows what a running contract has done and when it pays next', () => {
   ).toBe('Next Payment: The rest, when the contract ends');
 });
 
+it('names the employer’s units lost once there are any', () => {
+  const lost = (...counts: (number | undefined)[]) =>
+    shown({
+      ...old,
+      ...newContractRules(old),
+      battles: counts.map(
+        (alliesLost, index) =>
+          ({ id: `b${index}`, matchId: `m${index}`, alliesLost }) as never,
+      ),
+    });
+  expect(lost(2, undefined, 1)).toContain('Employer’s Units Lost: 3');
+  expect(lost(undefined).join()).not.toContain('Units Lost');
+});
+
 it('tells the player what a battle will be fought in', () => {
   const facts = battleFacts(
     {
@@ -60,11 +74,37 @@ it('tells the player what a battle will be fought in', () => {
       offeredOn: '3025-01-03',
       dueOn: '3025-01-10',
     },
-    new Map(),
+    { forces: new Map() },
   );
   expect(facts).toContainEqual({
     label: 'Conditions',
     value: 'Moonless Night, Clear, Moderate Gale, 0.8 G',
+  });
+});
+
+it('says what stopping a convoy takes, and that the trucks come on top', () => {
+  const facts = battleFacts(
+    {
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'convoy_interdiction',
+      isAttacker: true,
+      conditions: {},
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+    },
+    { forces: new Map() },
+  );
+  expect(facts).toContainEqual({
+    label: 'Enemy Strength',
+    value: '100% of the units you send, and the trucks',
+  });
+  expect(facts).toContainEqual({
+    label: 'Goal',
+    value: 'Destroy 3 of 4 trucks before they escape.',
   });
 });
 

@@ -344,9 +344,14 @@ describe('TacticalActionDock command deck', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const panel = screen.getByTestId('tactical-action-dock-locked-panel');
     expect(panel).toBeVisible();
-    expect(
-      within(panel).getByTestId('command-disabled-reason-physical.punch'),
-    ).toBeVisible();
+    // One reason locks many orders, and stands over them once.
+    const reason = within(panel).getByRole('heading', {
+      name: 'Choose a target first.',
+    });
+    for (const name of ['Punch', 'Kick'])
+      expect(
+        within(reason.closest('section')!).getByText(name).closest('button'),
+      ).toHaveAccessibleDescription('Choose a target first.');
 
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
