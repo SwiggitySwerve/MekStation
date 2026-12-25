@@ -1334,6 +1334,11 @@ export class ServerMatchHost {
     this.lifecycle.noteInbound(socket);
   };
 
+  /** The connection answered a ping: what was sent before it arrived. */
+  notePong = (socket: IMatchSocket, data: unknown): void => {
+    this.broadcaster.notePong(socket, data);
+  };
+
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
    * `ServerMatchHostReplay.sendReplay` (framing + fog filtering there).
@@ -2195,8 +2200,10 @@ export class ServerMatchHost {
     // the connection has room. It starts after what this connection was
     // handed, not after the receipt: the rest is still on its way, or the
     // receipt is another tab's. A client that lost something on the way asks
-    // for it itself.
-    if (this.deliveryCursors.unacked(playerId) >= MAX_VIEWER_UNACKED) return;
+    // for it itself. A receipt for the last event a connection was handed
+    // resumes it however much is unconfirmed: no other receipt will follow.
+    const fewUnconfirmed =
+      this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
     const isolated = this.deliveryCursors.isIsolated(playerId);
     // Claimed together: a catch-up can publish the opponent's reply, which
     // must not overtake what this player's other tabs still lack.
@@ -2205,6 +2212,9 @@ export class ServerMatchHost {
       .filter(
         (attached) =>
           attached.playerId === playerId &&
+          (fewUnconfirmed ||
+            this.broadcaster.deliveredCursor(attached.socket) ===
+              deliverySequence) &&
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {

@@ -189,6 +189,48 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(lifecycle.count()).toBe(0);
   });
 
+  it('keeps a behind connection while it answers the pings of its replay', () => {
+    // `ws` lowers bufferedAmount only once everything waiting is written, so
+    // a queue that drains slowly looks as if it stood still.
+    const { broadcaster, lifecycle } = makeLifecycle();
+    const pings: string[] = [];
+    const socket = Object.assign(makeMockSocket(), {
+      bufferedAmount: 0,
+      ping: (data: string) => void pings.push(data),
+    });
+    lifecycle.attach(socket, 'p1');
+    const chunks = 6;
+    for (let chunk = 0; chunk < chunks; chunk += 1)
+      broadcaster.safeSend(socket, {
+        kind: 'ReplayChunk',
+        matchId: 'match-lifecycle',
+        ts: new Date().toISOString(),
+        events: [],
+      });
+    expect(pings).toHaveLength(chunks);
+    socket.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    expect(broadcaster.admitForSend(socket)).toBe(false);
+
+    const wait = (ticks: number) => {
+      for (let tick = 0; tick < ticks; tick += 1) {
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        lifecycle.noteInbound(socket);
+      }
+    };
+    const limit = HEARTBEAT_TIMEOUT_MS / HEARTBEAT_INTERVAL_MS;
+    for (const ping of pings) {
+      wait(limit);
+      broadcaster.notePong(socket, ping);
+    }
+    expect(lifecycle.count()).toBe(1);
+    // Answers it gave before, or to pings nobody sent, are no progress.
+    for (const made of [pings[0], pings.at(-1)!, '1000', 'x']) {
+      wait(1);
+      broadcaster.notePong(socket, made);
+    }
+    expect(lifecycle.count()).toBe(0);
+  });
+
   it('survives indefinitely on the client heartbeat cadence alone', () => {
     // The two halves of the contract, joined. The row above proves ONE
     // refresh keeps a socket alive; this drives the cadence the client

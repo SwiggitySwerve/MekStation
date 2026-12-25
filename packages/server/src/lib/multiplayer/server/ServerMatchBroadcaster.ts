@@ -49,6 +49,12 @@ export class ServerMatchBroadcaster {
   /** Highest viewer delivery number handed to each connection. */
   private readonly deliveredSeq = new Map<IMatchSocket, number>();
 
+  /** Numbered pings per connection: the last sent, the highest answered. */
+  private readonly pings = new Map<
+    IMatchSocket,
+    { sent: number; answered: number }
+  >();
+
   /**
    * Register a socket so subsequent `broadcast` calls reach it.
    * Idempotent — re-registering the same socket is a no-op.
@@ -68,6 +74,7 @@ export class ServerMatchBroadcaster {
     // leak one entry per connection for the life of the match.
     this.behind.delete(socket);
     this.deliveredSeq.delete(socket);
+    this.pings.delete(socket);
   };
 
   /**
@@ -83,8 +90,9 @@ export class ServerMatchBroadcaster {
   };
 
   /**
-   * Since when a behind connection has made no progress: it fell behind, or
-   * its queue was seen shorter than ever since. Undefined when not behind.
+   * Since when a behind connection has made no progress: it fell behind, its
+   * queue was seen shorter than ever since, or it answered a ping. Undefined
+   * when not behind.
    */
   stuckSince = (socket: IMatchSocket): number | undefined => {
     const state = this.behind.get(socket);
@@ -95,6 +103,21 @@ export class ServerMatchBroadcaster {
       state.queued = queued;
     }
     return state.since;
+  };
+
+  /**
+   * An answer to the ping after a part of a replay: that part arrived. `ws`
+   * lowers `bufferedAmount` only once everything waiting is written, so on a
+   * slow link this is the only sign of progress. Only a ping that was sent
+   * and not answered yet counts, so made-up answers hold no connection open.
+   */
+  notePong = (socket: IMatchSocket, data: unknown): void => {
+    const pings = this.pings.get(socket);
+    const answer = Number(String(data));
+    if (!pings || !(answer > pings.answered && answer <= pings.sent)) return;
+    pings.answered = answer;
+    const state = this.behind.get(socket);
+    if (state) state.since = Date.now();
   };
 
   /**
@@ -264,6 +287,11 @@ export class ServerMatchBroadcaster {
     for (const sequence of deliverySequencesOf(message))
       if (sequence > (this.deliveredSeq.get(socket) ?? -1))
         this.deliveredSeq.set(socket, sequence);
+    if (message.kind !== 'ReplayChunk' || !socket.ping) return;
+    const pings = this.pings.get(socket) ?? { sent: 0, answered: 0 };
+    pings.sent += 1;
+    this.pings.set(socket, pings);
+    socket.ping(String(pings.sent));
   }
 }
 

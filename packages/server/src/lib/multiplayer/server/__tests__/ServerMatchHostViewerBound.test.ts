@@ -556,6 +556,44 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     },
   );
 
+  it('catches up when 64 events came while a reload that brought nothing new was on its way', async () => {
+    const seated = await seatedHost();
+    const { host, sockP2 } = seated;
+    const generation = headOf(sockP2.sent).streamGeneration;
+    const confirmed = host.viewerIssued(P2) - 1;
+    await host.handleDeliveryAck(P2, confirmed, generation);
+    host.detachSocket(sockP2);
+    const reloaded = Object.assign(makeSocket(), { bufferedAmount: 0 });
+    await host.handleSessionJoin(
+      reloaded,
+      P2,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    reloaded.bufferedAmount = MAX_BUFFERED_BYTES + 1;
+    for (let step = 0; host.viewerUnacked(P2) < MAX_VIEWER_UNACKED; step += 1) {
+      await advance(host, step);
+      await ackHealthy(seated);
+    }
+    reloaded.sent.length = 0;
+
+    // The only receipt this client will ever send for what it was given.
+    reloaded.bufferedAmount = 0;
+    await host.handleDeliveryAck(P2, confirmed, generation);
+    const got = (
+      reloaded.sent as { deliverySequences?: readonly number[] }[]
+    ).flatMap((frame) => frame.deliverySequences ?? []);
+    expect(got).toEqual(
+      Array.from(
+        { length: host.viewerIssued(P2) - 1 - confirmed },
+        (_, index) => confirmed + 1 + index,
+      ),
+    );
+    expect(got.length).toBeGreaterThanOrEqual(MAX_VIEWER_UNACKED);
+  });
+
   it('sends another tab what it lacks before anything newer when the hold ends', async () => {
     const seated = await seatedHost();
     const { host, sockP2: first } = seated;
