@@ -22,6 +22,7 @@ import {
   activeSideFromSession,
   deriveTurnOwnership,
   localSideFromSeats,
+  localSidesFromSeats,
 } from '../turnOwnership';
 
 // =============================================================================
@@ -95,6 +96,19 @@ function makeSession(state: Partial<IGameState>): IGameSession {
 // =============================================================================
 // localSideFromSeats
 // =============================================================================
+
+it('names every side a player holds, in seat order', () => {
+  const seats = [
+    makeSeat('alpha-1', 'Alpha', 'ann'),
+    makeSeat('bravo-1', 'Bravo', 'ben'),
+    makeSeat('charlie-1', 'Charlie', 'ann'),
+  ];
+  expect(localSidesFromSeats(seats, 'ann')).toEqual([
+    GameSide.Player,
+    GameSide.Third,
+  ]);
+  expect(localSidesFromSeats(seats, 'cal')).toEqual([]);
+});
 
 describe('localSideFromSeats', () => {
   const seats = [

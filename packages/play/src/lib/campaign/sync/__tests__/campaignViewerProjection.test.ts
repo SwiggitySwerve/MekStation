@@ -202,6 +202,50 @@ describe('campaignBaselineReachesViewer - the baseline law', () => {
 });
 
 describe('projectCampaignForViewer - the fold of exactly that set', () => {
+  it('reads the digests of the moment it was made after more events commit', () => {
+    const log = [
+      snapshot(0, 500_000),
+      hire(1, 'gm', 'pilot-gm-only'),
+      hire(2, 'campaign', 'pilot-shared'),
+    ];
+    const digests = () => {
+      const { factsDigest, stateDigest, digest } = projectCampaignForViewer(
+        CAMPAIGN_ID,
+        log,
+        admitsAll,
+      );
+      return { factsDigest, stateDigest, digest };
+    };
+    const before = digests();
+    const held = projectCampaignForViewer(CAMPAIGN_ID, log, admitsAll);
+    log.push(hire(3, 'campaign', 'pilot-later'), snapshot(4, 1));
+    expect(digests().factsDigest).not.toBe(before.factsDigest);
+    expect(digests().stateDigest).not.toBe(before.stateDigest);
+    expect(held.factsDigest).toBe(before.factsDigest);
+    expect(held.stateDigest).toBe(before.stateDigest);
+    expect(held.digest).toBe(before.digest);
+  });
+
+  it('serializes no fact for a caller that reads only the state', () => {
+    let serialized = 0;
+    const counted = {
+      ...hire(1, 'campaign', 'pilot-shared'),
+      toJSON: () => {
+        serialized += 1;
+        return {};
+      },
+    };
+    const projection = projectCampaignForViewer(
+      CAMPAIGN_ID,
+      [snapshot(0, 500_000), counted],
+      admitsAll,
+    );
+    expect(projection.state.pilots['pilot-shared']).toBeDefined();
+    expect(serialized).toBe(0);
+    expect(projection.factsDigest).toHaveLength(64);
+    expect(serialized).toBeGreaterThan(0);
+  });
+
   it('a viewer admitted to every scope reproduces the whole-log replay', () => {
     // The parity anchor. If the projected fold could drift from the ONE
     // reducer, the authority's own view would stop being the truth.

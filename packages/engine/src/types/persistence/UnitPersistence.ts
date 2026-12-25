@@ -174,6 +174,18 @@ export type ISerializedUnitEnvelope = ISerializedUnitEnvelopeGeneric<
   Record<string, unknown>
 >;
 
+/** The most designs one export request may ask for. */
+export const MAX_EXPORT_GROUP = 200;
+
+/**
+ * The answer to a group export: the first designs asked for, in that order and
+ * at least one, with null for a design that cannot be read. Large designs make
+ * it shorter than the request; ask again for the rest.
+ */
+export interface IUnitExportGroup {
+  readonly designs: readonly (ISerializedUnitEnvelope | null)[];
+}
+
 export interface IImportData {
   readonly unitId: string;
   readonly warnings?: readonly string[];

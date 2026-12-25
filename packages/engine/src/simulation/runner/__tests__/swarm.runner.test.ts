@@ -9,9 +9,11 @@ import {
   GameStatus,
   type IGameEvent,
   type IGameState,
+  type IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
@@ -204,19 +206,41 @@ it('lets go when it leaves the battle', () => {
   expect(swarmHostId(after.units[SQUAD])).toBeUndefined();
 });
 
-it('is shaken off by a tank that spends its move on it', () => {
+it('is shaken off by a tank that drives on at flank speed', () => {
   const driven = (face: number) => {
-    const { move, of, random, state } = riding(SWARMER, TANK);
+    const { context, move, of, random, state } = riding(SWARMER, TANK);
     random.face = face;
+    const { position: from, facing } = state.units[HOST];
+    const ahead = hexNeighbors(hexNeighbors(from)[facing])[facing];
+    jest.spyOn(context.botPlayer, 'playMovementPhase').mockReturnValue({
+      type: GameEventType.MovementDeclared,
+      payload: {
+        unitId: HOST,
+        from,
+        to: ahead,
+        facing,
+        movementType: MovementType.Walk,
+        mpUsed: 2,
+        heatGenerated: 0,
+      },
+    });
     const after = move(state);
     expect(of(GameEventType.MovementDeclared)).toEqual([
       expect.objectContaining({
         unitId: HOST,
         movementType: MovementType.Run,
-        hexesMoved: 0,
         shakeOffSwarm: true,
       }),
     ]);
+    // It pays for the drive and, for the order, flank less cruise MP.
+    const [declared] = of(GameEventType.MovementDeclared) as [
+      IMovementDeclaredPayload,
+    ];
+    const { walkMP, runMP } = context.movementCapabilitiesByUnit.get(HOST)!;
+    expect(declared).toMatchObject({ to: ahead, hexesMoved: 2 });
+    expect(declared.mpUsed).toBe(2 + runMP - walkMP);
+    expect(after.units[HOST].position).toEqual(ahead);
+    expect(after.units[SQUAD].position).toEqual(ahead);
     return {
       attached: swarmHostId(after.units[SQUAD]) !== undefined,
       left: of(GameEventType.SwarmDismounted),
@@ -229,6 +253,37 @@ it('is shaken off by a tank that spends its move on it', () => {
     ],
   });
   expect(driven(1)).toEqual({ attached: true, left: [] });
+});
+
+it('is shaken off by a tank that stays in its hex when it plans no move', () => {
+  const stayed = (face: number) => {
+    const { context, move, of, random, state } = riding(SWARMER, TANK);
+    random.face = face;
+    jest.spyOn(context.botPlayer, 'playMovementPhase').mockReturnValue(null);
+    const after = move(state);
+    const { walkMP, runMP } = context.movementCapabilitiesByUnit.get(HOST)!;
+    const { position, facing } = state.units[HOST];
+    expect(of(GameEventType.MovementDeclared)).toEqual([
+      expect.objectContaining({
+        unitId: HOST,
+        to: position,
+        facing,
+        hexesMoved: 0,
+        movementType: MovementType.Run,
+        mpUsed: runMP - walkMP,
+        shakeOffSwarm: true,
+      }),
+    ]);
+    expect(of(GameEventType.MovementInvalid)).toEqual([]);
+    expect(after.units[HOST].position).toEqual(position);
+    expect(after.units[SQUAD].position).toEqual(position);
+    return {
+      attached: swarmHostId(after.units[SQUAD]) !== undefined,
+      left: of(GameEventType.SwarmDismounted).length,
+    };
+  };
+  expect(stayed(6)).toEqual({ attached: false, left: 1 });
+  expect(stayed(1)).toEqual({ attached: true, left: 0 });
 });
 
 it('falls with a VTOL that the fire brings down, unless it flies', () => {

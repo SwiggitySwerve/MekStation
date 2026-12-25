@@ -80,7 +80,7 @@ function buildBaseToHit(
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
-    participants.attacker.gunnery,
+    participants.attackerUnit.gunnery ?? participants.attacker.gunnery,
     primaryWeapon
       ? {
           id: primaryWeapon.weaponId,
@@ -262,23 +262,25 @@ function addTerrainModifiers(
   if (imagingModifier) modifiers.push(imagingModifier);
 }
 
-function addIndirectFireModifier(
-  modifiers: IToHitModifier[],
+/** What a shot over an obstacle, on a spotter's word, adds to the number. */
+export function indirectFireModifiers(
   indirectFireResolution: IIndirectFireResolution | undefined,
-): void {
+): IToHitModifier[] {
   if (
     !indirectFireResolution?.permitted ||
     !indirectFireResolution.isIndirect ||
     indirectFireResolution.toHitPenalty <= 0
   ) {
-    return;
+    return [];
   }
 
-  modifiers.push({
-    name: 'Indirect fire',
-    value: indirectFireResolution.toHitPenalty,
-    source: 'other',
-  });
+  return [
+    {
+      name: 'Indirect fire',
+      value: indirectFireResolution.toHitPenalty,
+      source: 'other',
+    },
+  ];
 }
 
 function buildAttackToHit(
@@ -298,7 +300,7 @@ function buildAttackToHit(
     description: modifier.description,
   }));
   addTerrainModifiers(modifiers, context, participants);
-  addIndirectFireModifier(modifiers, indirectFireResolution);
+  modifiers.push(...indirectFireModifiers(indirectFireResolution));
   const marked: readonly IToHitModifier[] = applySemiGuidedTag(
     buildSemiGuidedTagContext(
       context,

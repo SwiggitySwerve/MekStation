@@ -11,13 +11,13 @@
 import type { NextApiRequest } from 'next';
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
-import { mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
 
 import postMatches from '@/pages/api/matches';
 import getMatchesById from '@/pages/api/matches/[id]';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
 import {
@@ -89,30 +89,13 @@ async function get(query: NextApiRequest['query']): Promise<IRecordedAnswer> {
   return call.result;
 }
 
-let tempDir: string;
-let originalPath: string | undefined;
-
 beforeAll(() => {
-  tempDir = mkdtempSync(join(tmpdir(), 'matches-fidelity-gate-'));
-  originalPath = process.env.DATABASE_PATH;
-  process.env.DATABASE_PATH = join(tempDir, 'test.db');
-  try {
-    getSQLiteService().close();
-  } catch {
-    // never initialized
-  }
-  getSQLiteService().initialize();
+  // Its own database: the default one is a file every test process shares.
+  getSQLiteService({ path: ':memory:' }).initialize();
 });
 
 afterAll(() => {
-  try {
-    getSQLiteService().close();
-  } catch {
-    // ignore
-  }
-  rmSync(tempDir, { recursive: true, force: true });
-  if (originalPath !== undefined) process.env.DATABASE_PATH = originalPath;
-  else delete process.env.DATABASE_PATH;
+  resetSQLiteService();
 });
 
 describe('GET /api/matches/[id] replay-fidelity reader gate (row 2.1.7)', () => {

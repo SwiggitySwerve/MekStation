@@ -15,6 +15,7 @@ import type { DiceRoller } from './diceTypes';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
 import { appendSwarmOrderEvents } from './battlearmor/swarmSession';
+import { skillsInBattle } from './crewSeats';
 import { settleFallsOnUnits } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
@@ -111,9 +112,6 @@ export function resolvePhysicalAttackDeclaration(options: {
 
   const targetState = targetStateOrReason;
   const targetContext = contextByAttacker.get(payload.targetId);
-  const targetUnit = currentSession.units.find(
-    (unit) => unit.id === payload.targetId,
-  );
   const d6Roller = () => {
     const roll = diceRoller();
     return itemAt(roll.dice, 0);
@@ -263,7 +261,8 @@ export function resolvePhysicalAttackDeclaration(options: {
     turn,
     payload,
     result,
-    targetBasePilotingSkill: targetUnit?.piloting,
+    targetBasePilotingSkill: skillsInBattle(currentSession, payload.targetId)
+      .piloting,
     attackerBasePilotingSkill: context.pilotingSkill,
     displacements,
     impossibleDisplacementDestroyedUnitId,

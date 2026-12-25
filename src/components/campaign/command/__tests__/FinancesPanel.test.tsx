@@ -237,6 +237,24 @@ describe('FinancesPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('marks a loan whose payment was missed', () => {
+    const [loan] = SAMPLE_LOANS;
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[{ ...loan, overdue: true }]}
+        loanRate={10}
+        onTakeLoan={() => {}}
+      />,
+    );
+    expect(screen.getByTestId(`loan-row-${loan.id}`)).toHaveTextContent(
+      'overdue',
+    );
+  });
+
   it('lists outstanding loans with their repayment schedule', () => {
     render(
       <FinancesPanel

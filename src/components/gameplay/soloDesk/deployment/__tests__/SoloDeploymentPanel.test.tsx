@@ -3,7 +3,7 @@
  * server owns every decision, so these tests check only what is shown and
  * what the panel asks the caller to send.
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
@@ -20,6 +20,15 @@ import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import { SoloDeploymentPanel } from '../SoloDeploymentPanel';
+
+// The designs come from the catalog, which this page test does not read.
+jest.mock('@/lib/campaign/readiness/airReadiness', () => ({
+  ...jest.requireActual<typeof import('@/lib/campaign/readiness/airReadiness')>(
+    '@/lib/campaign/readiness/airReadiness',
+  ),
+  readAirRefusals: () =>
+    Promise.resolve(new Map([['unit-hunch', 'Cannot fight in toxic air.']])),
+}));
 
 function rosterUnit(
   unitId: string,
@@ -316,6 +325,42 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       },
     });
     expect(sent).not.toHaveProperty('mission');
+  });
+
+  it('takes gravity and air from the planet of the chosen contract', async () => {
+    const user = userEvent.setup();
+    const toxic = { gravity: 0.7, atmosphere: 'thin', taint: 'toxic' } as const;
+    const { onPrepare } = renderPanel(
+      desk(null, {
+        offers: [
+          { ...offers[0]!, planet: toxic },
+          { ...offers[1]!, planet: { gravity: 1, atmosphere: 'standard' } },
+        ],
+      }),
+    );
+    // The unit that would die there says why and is not sent.
+    const barred = await screen.findByRole('checkbox', { name: /Hunchback/ });
+    await waitFor(() => expect(barred).toBeDisabled());
+    expect(barred).not.toBeChecked();
+    expect(barred).toHaveAccessibleDescription(/Cannot fight in toxic air/);
+    expect(
+      screen.getByText('From the planet: 0.7 G, Thin Air, Toxic Air'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Gravity (G)')).toBeNull();
+    expect(screen.queryByLabelText('Air Pressure')).toBeNull();
+
+    // The first unit that can go there is chosen instead.
+    expect(screen.getByRole('checkbox', { name: /Locust/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
+    expect(onPrepare.mock.calls[0][0]).toMatchObject({
+      rosterUnitIds: ['unit-locust'],
+      conditions: toxic,
+    });
+
+    await user.click(screen.getByRole('radio', { name: /Garrison Duty/ }));
+    expect(barred).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
+    expect(onPrepare.mock.calls[1][0]).not.toHaveProperty('conditions');
   });
 
   it('switching force starts from that force’s first ready unit', async () => {

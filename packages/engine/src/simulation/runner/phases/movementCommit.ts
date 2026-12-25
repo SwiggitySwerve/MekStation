@@ -14,8 +14,8 @@ import {
   type IMovementCapability,
   type IUnitPosition,
 } from '@/types/gameplay';
-import { minesMetOnTheWay } from '@/utils/gameplay/gameSessionMoveMines';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { minesMetOnTheWay } from '@/utils/gameplay/minefields/mineState';
 import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
   clearPendingAltitudeControlMovementCost,
@@ -67,7 +67,6 @@ import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
-import { applyRunnerExtremeGravity } from './movementExtremeGravity';
 import { walkRunnerMovementChecks } from './movementMidMove';
 import { applyMovementMinefieldEffects } from './movementMines';
 import { endRunnerMovingOn } from './movementStandUp';
@@ -290,6 +289,8 @@ interface ICommitValidatedMovementOptions {
   heatGenerated: number;
   path?: readonly IHexCoordinate[];
   pathPlanned?: boolean;
+  /** The move carries the order to shake a swarm off, paid for in `mpCost`. */
+  shakeOffSwarm?: boolean;
   turnRules?: IGroundTurnRules;
   startsAfterStanding?: boolean;
   hullDownExitAttempt?: boolean;
@@ -362,6 +363,14 @@ export function commitValidatedMovement(
   const reserveOptions = committedMovementDeclaredReserveOptions(
     legContext.committedContext,
   );
+  // The unit it was planned for lay down, and has stood up for this move.
+  const stood = unit.prone
+    ? ({
+        standUpAttempt: true,
+        standUpSucceeded: true,
+        standUpMode: 'normal',
+      } as const)
+    : {};
 
   // A second order of the turn records what it adds to the first.
   const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
@@ -404,9 +413,11 @@ export function commitValidatedMovement(
         ...(mode ? { mode } : {}),
         path,
         ...(payload.backward ? { backward: true } : {}),
+        ...(options.shakeOffSwarm ? { shakeOffSwarm: true } : {}),
         mpUsed: committedPayload.mpUsed,
         heatGenerated: heatAdded,
         ...reserveOptions,
+        ...stood,
         ...ofTheTurn,
         straightHexes: decomposition.straightHexes,
         turningMpCost: decomposition.turningMpCost,
@@ -434,6 +445,7 @@ export function commitValidatedMovement(
       mpUsed: committedPayload.mpUsed,
       heatGenerated: heatAdded,
       path,
+      ...stood,
       ...(payload.backward ? { backward: true } : {}),
       ...(ofTheTurn.afterFall ? ofTheTurn : {}),
     },
@@ -470,14 +482,6 @@ export function commitValidatedMovement(
         legContext.capability.standUpCapability?.standUpLegProfile,
       ...(convertingNow ? { convertingNow: true } : {}),
       steps: decomposition.steps,
-    });
-  }
-  if (!walked.ended && !moved.destroyed) {
-    nextState = applyRunnerExtremeGravity(nextState, options, {
-      movementType: committedPayload.movementType,
-      mpUsed: committedPayload.mpUsed,
-      path,
-      capability: legContext.capability,
     });
   }
   if (!minesMetOnTheWay(currentState, committedPayload)) {

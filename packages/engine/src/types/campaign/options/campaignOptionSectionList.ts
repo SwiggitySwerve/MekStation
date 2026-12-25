@@ -63,6 +63,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'mashTheatreCapacity', whenAbsent: 25, ...on.theatres },
       { key: 'tougherHealing', ...on.standardMedicine },
       { key: 'useToughness', whenAbsent: false },
+      { key: 'useSupportEdge', whenAbsent: false },
       { key: 'permanentInjuries', whenAbsent: false, ...on.restHeals },
     ],
   },
