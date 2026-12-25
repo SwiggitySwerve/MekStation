@@ -8,15 +8,13 @@ import type {
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { getMaxMP } from './movementCapability';
 import {
+  drivingGroundModifier,
   terrainAt,
   terrainFeaturesFromTag,
-  vehicleTerrainModifier,
 } from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
 
@@ -120,27 +118,16 @@ export function planExtremeGravityCheck(
 }
 
 /**
- * A vehicle's roll takes the ground of the hex the move ends in, unless it is
- * above it (MegaMek 48fcb2f64 Entity.java:9423, :13611-13616), and 1 for thin
- * snow under wheels (Tank.java:1494-1499). A 'Mech's roll adds its own.
+ * A vehicle's roll takes the ground of the hex the move ends in (MegaMek
+ * 48fcb2f64 Entity.java:9423, :13611-13616). A 'Mech's roll adds its own.
  */
 function drivingGround({ unit, path, grid }: IExtremeGravityMove): number {
   if (unit.combatState?.kind !== 'vehicle') return 0;
   const end = path?.[path.length - 1] ?? unit.position;
-  const features = terrainFeaturesFromTag(terrainAt(grid, end));
-  const { motionType, altitude = 0 } = unit.combatState.state;
-  if (altitude > 0) return 0;
-  const thinSnow =
-    motionType === GroundMotionType.WHEELED &&
-    features.some(
-      ({ type, level }) => type === TerrainType.Snow && level === 1,
-    );
-  const floats =
-    motionType === GroundMotionType.HOVER ||
-    motionType === GroundMotionType.WIGE;
-  return (
-    vehicleTerrainModifier(features, floats, unit.abilities) +
-    (thinSnow ? 1 : 0)
+  return drivingGroundModifier(
+    unit.combatState.state,
+    terrainFeaturesFromTag(terrainAt(grid, end)),
+    unit.abilities,
   );
 }
 
