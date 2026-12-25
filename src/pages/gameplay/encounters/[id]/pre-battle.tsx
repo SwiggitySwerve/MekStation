@@ -426,6 +426,11 @@ export default function PreBattlePage(): React.ReactElement {
               />
             </div>
 
+            <EncounterAllies
+              campaignId={launchLinkage?.campaignId}
+              encounterId={encounter.id}
+            />
+
             <div className="mb-6">
               <BVComparison
                 playerBV={encounter.playerForce.totalBV}
@@ -439,11 +444,6 @@ export default function PreBattlePage(): React.ReactElement {
                 opponent={opponentSummary}
               />
             </div>
-
-            <EncounterAllies
-              campaignId={launchLinkage?.campaignId}
-              encounterId={encounter.id}
-            />
           </>
         )}
 

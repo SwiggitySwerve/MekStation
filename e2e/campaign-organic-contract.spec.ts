@@ -506,22 +506,25 @@ test.describe('organic campaign contract acceptance', () => {
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });
 
-      const ally = page.getByRole('button', {
-        name: /^Griffin.*played by the computer/,
-      });
-      await expect(ally).toHaveAttribute('data-side', 'player');
-      // A whole turn goes by, and nobody is asked an order for the Griffin.
+      await expect(
+        page.getByRole('button', {
+          name: /^Focus on Griffin GRF-1N, allied, played by the computer/,
+        }),
+      ).toBeVisible();
+      const ally = page.getByRole('group', { name: /^Unit Griffin GRF-1N;/ });
+      const start = (await ally.getAttribute('aria-label'))!;
+      expect(start).toContain('position');
+      // Passing whatever is asked ends the round, and the Griffin has moved.
       const choices = goFirst(page)
         .or(declineActivation(page))
         .or(battleAdvance(page));
       await expect(async () => {
         const status = await battlePhase(page).innerText();
-        if (!/turn 2/i.test(status)) {
-          await expect(ally).not.toHaveAttribute('aria-current', 'true');
+        if (!/round 2/i.test(status))
           await choices.first().click({ timeout: 1_000 });
-        }
-        expect(status).toMatch(/turn 2/i);
+        expect(status).toMatch(/round 2/i);
       }).toPass({ timeout: 60_000, intervals: [100] });
+      await expect(ally).not.toHaveAttribute('aria-label', start);
     },
   );
 });

@@ -20,7 +20,7 @@ export function EncounterAllies({
   if (allies.length === 0) return null;
   return (
     <Notice tone="info" className="mb-6" data-testid="encounter-allies">
-      {`Your employer sends ${allies.map(({ name }) => name).join(' and ')} to fight on your side, played by the computer. The strengths above do not count ${allies.length > 1 ? 'them' : 'it'}.`}
+      {`Your employer sends ${allies.map(({ name }) => name).join(' and ')} to fight on your side, played by the computer. The strengths on this page do not count ${allies.length > 1 ? 'them' : 'it'}.`}
     </Notice>
   );
 }
