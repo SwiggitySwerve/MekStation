@@ -19,6 +19,7 @@ import {
   sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { EDIT_ORDER_HEADER } from '@/services/encounter/encounterApiPath';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 
 // =============================================================================
@@ -93,6 +94,34 @@ function handleGet(
   }
 }
 
+/** The page that edited an encounter last, and its newest edit per setting. */
+const newestEdits = new Map<
+  string,
+  { readonly page: string; readonly sent: Map<string, number> }
+>();
+
+/**
+ * The settings of an edit, without those a newer edit of the same page has
+ * already set: what a page sends while it is left can overtake its last save.
+ */
+function withoutOvertakenSettings(
+  id: string,
+  order: string | string[] | undefined,
+  input: IUpdateEncounterInput,
+): IUpdateEncounterInput {
+  if (typeof order !== 'string') return input;
+  const [page = '', number] = order.split(' ');
+  const edit = Number(number);
+  const newest = newestEdits.get(id);
+  const sent = newest?.page === page ? newest.sent : new Map<string, number>();
+  newestEdits.set(id, { page, sent });
+  const current = Object.entries(input).filter(
+    ([setting]) => !((sent.get(setting) ?? 0) > edit),
+  );
+  for (const [setting] of current) sent.set(setting, edit);
+  return Object.fromEntries(current);
+}
+
 /**
  * PATCH /api/encounters/[id] - Update an encounter
  */
@@ -103,8 +132,12 @@ function handlePatch(
   res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
 ) {
   try {
-    const body = req.body as IUpdateEncounterInput;
-    const result = encounterService.updateEncounter(id, body);
+    const input = withoutOvertakenSettings(
+      id,
+      req.headers?.[EDIT_ORDER_HEADER],
+      req.body as IUpdateEncounterInput,
+    );
+    const result = encounterService.updateEncounter(id, input);
 
     if (result.success) {
       const encounter = encounterService.getEncounter(id);
