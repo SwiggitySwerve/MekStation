@@ -57,6 +57,7 @@ export function applyMovementInterrupted(
           : {}),
         heat: heatWithMove(state, unit, payload.heatChange ?? 0),
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
+        ...(payload.roadBonusLost ? { roadBonusLost: true } : {}),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
         // A jump ends the turn where it lands (MovePathHandler.java:1882).

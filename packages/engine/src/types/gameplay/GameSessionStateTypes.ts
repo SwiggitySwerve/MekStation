@@ -157,6 +157,11 @@ export interface IAmmoSlotState {
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Ordered to be dumped, or dumping now; absent on any other bin. */
   readonly dump?: 'ordered' | 'dumping';
+  /**
+   * When a coolant pod is used (`coolantPods.ts`). Absent on one that waits
+   * until its unit runs too hot, and on every other bin.
+   */
+  readonly coolant?: 'dump' | 'efficient' | 'off';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
@@ -266,14 +271,36 @@ export interface ITransportMass {
   readonly cubicle: number;
 }
 
-/** A unit aboard another. */
-export interface IPassenger {
+/** A place inside a carrier. */
+export interface IPlaceAboard {
   readonly carrierId: string;
   /** Index into the carrier's `troopRooms`. */
   readonly room: number;
   /** What it takes of that room, by its strength when it went in. */
   readonly space: number;
+}
+
+/** A unit aboard another. */
+export interface IPassenger extends IPlaceAboard {
   readonly unit: IUnitGameState;
+}
+
+/**
+ * What a taser or Electric Discharge armor still does to a unit. Every count is
+ * the turns left, this one included.
+ */
+export interface IUnitShock {
+  /** The reactor cannot start. */
+  readonly shutdownTurns?: number;
+  /** The taser of a squad did it: each Heat Phase the unit may roll it off. */
+  readonly mayRestart?: true;
+  /** `penalty` on shots and piloting rolls. */
+  readonly interferenceTurns?: number;
+  readonly penalty?: number;
+  /** The interference heats the unit as well. */
+  readonly heat?: true;
+  /** A squad feels its own taser. */
+  readonly feedbackTurns?: number;
 }
 
 export interface IUnitGameState {
@@ -481,6 +508,9 @@ export interface IUnitGameState {
     /** It found hidden mines on its way. */
     readonly probe?: true;
   };
+  /** Its cut-short move did not earn the road bonus, so no later one this turn
+   * gets it (`movement/roadBonus.ts`). */
+  readonly roadBonusLost?: true;
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
    * a unit with the Poor Performance quirk.
@@ -674,6 +704,13 @@ export interface IUnitGameState {
    */
   readonly ecmSuites?: readonly IECMSuiteMount[];
   readonly activeProbes?: readonly IActiveProbeMount[];
+  /** Mine dispensers built into the unit, with the loads each has left. */
+  readonly mineDispensers?: readonly IMineDispenser[];
+  /**
+   * This turn: ordered to lay mines after its move, or done laying them, which
+   * keeps it from firing.
+   */
+  readonly minelaying?: 'ordered' | 'laid';
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */
@@ -761,6 +798,8 @@ export interface IUnitGameState {
   readonly empInterferenceTurns?: number;
   /** Remaining EMP minefield shutdown duration in turns. */
   readonly empShutdownTurns?: number;
+  /** What a taser or Electric Discharge armor still does to it (`tasers.ts`). */
+  readonly shock?: IUnitShock;
   /**
    * iATM Improved Magnetic Pulse warheads that hit this turn and the turn
    * before; on a battle armor squad, the troopers disabled
@@ -1089,6 +1128,12 @@ export type RepresentedMinefieldType =
   | 'emp'
   | 'inferno';
 
+/** One mine dispenser: where it is mounted and the loads left in it. */
+export interface IMineDispenser {
+  readonly location: string;
+  readonly loads: number;
+}
+
 export interface IRepresentedMinefieldState {
   /** Omitted preserves legacy represented conventional mine fixtures. */
   readonly type?: RepresentedMinefieldType;
@@ -1180,7 +1225,8 @@ export interface IGameState {
   };
   /**
    * Units still on their way, as they will arrive, the turn they are due and
-   * the hex their side chose for them.
+   * the hex their side chose for them. One that comes inside a vehicle has its
+   * place there instead of a hex.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
@@ -1190,6 +1236,7 @@ export interface IGameState {
         readonly turn: number;
         readonly unit: IUnitGameState;
         readonly hex?: IHexCoordinate;
+        readonly aboard?: IPlaceAboard;
       }
     >
   >;

@@ -4,7 +4,7 @@ import type {
   IPassenger,
 } from '@/types/gameplay/GameSessionStateTypes';
 
-type Aboard = Pick<IGameState, 'passengers'>;
+export type Aboard = Pick<IGameState, 'passengers'>;
 
 /** The units aboard `carrierId`, in the order they boarded. */
 export const passengersOf = (

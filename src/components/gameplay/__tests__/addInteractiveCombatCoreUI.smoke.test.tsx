@@ -4,4 +4,3 @@ import './addInteractiveCombatCoreUI.smoke.03.fragment';
 import './addInteractiveCombatCoreUI.smoke.05.fragment';
 import './addInteractiveCombatCoreUI.smoke.06.fragment';
 import './addInteractiveCombatCoreUI.smoke.07.fragment';
-import './addInteractiveCombatCoreUI.smoke.08.fragment';

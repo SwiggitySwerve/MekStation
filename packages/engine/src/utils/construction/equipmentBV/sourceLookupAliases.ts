@@ -124,10 +124,6 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   'isinarc explosive pods': 'inarc-explosive-pods',
   // Look-up unit files (48fcb2f64). ISBARL3.java:56 is "Rocket Launcher 3".
   isbarl3: 'rl3',
-  // The catalog holds one record for the IS and Clan shaped charge bins, which
-  // agree in shots and BV (AmmoType.java, "Clan Ammo SC Mortar-1" and "-2").
-  'clan-ammo-sc-mortar-1': 'is-ammo-sc-mortar-1-registry',
-  'clan-ammo-sc-mortar-2': 'is-ammo-sc-mortar-2-registry',
   // An Artemis-capable bin has its plain bin's BV (AmmoType.java:16641); these
   // racks have no record of their own.
   'clan-ammo-lrm-5-clan-artemis-capable': 'clan-ammo-lrm-5-registry',

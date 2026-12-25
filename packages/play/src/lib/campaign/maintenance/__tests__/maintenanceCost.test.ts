@@ -105,9 +105,10 @@ describe('maintenance cost method', () => {
     expect(company(mech).options.maintenanceCostMethod).toBe('byUnit');
     const older = company(mech, { maintenanceCostMethod: undefined });
     expect(charged(older)).toBe(100);
-    const fields = allCampaignOptionSections(older.options).flatMap(
-      (section) => section.fields,
-    );
+    const fields = allCampaignOptionSections(
+      older.options,
+      older.options,
+    ).flatMap((section) => section.fields);
     expect(
       fields.find((one) => one.id === 'maintenanceCostMethod')?.value,
     ).toBe('flat');

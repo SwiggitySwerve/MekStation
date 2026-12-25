@@ -19,6 +19,7 @@ import {
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, type Facing } from '@/types/gameplay';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { fireTargetsThisTurn } from '@/utils/gameplay/attackTargets';
@@ -392,7 +393,7 @@ function projectVolleyGroups(
           ...(aimedLocation && { aimedLocation }),
         };
       })
-      .map((weapon) => loadedStatus(weapon, unit.ammoState));
+      .map((weapon) => loadedStatus(weapon, usableAmmo(unit)));
     if (weapons.length === 0) continue;
     const { attacker, tokens, combatState } = buildComposerProjectionInputs({
       session,

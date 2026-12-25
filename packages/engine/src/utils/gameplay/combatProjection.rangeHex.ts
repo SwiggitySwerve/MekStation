@@ -5,6 +5,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { ICombatProjectionInput } from './combatProjection.types';
@@ -198,11 +199,18 @@ function buildCombatRangeHex(
   const spottedShot =
     indirectFire?.available === true &&
     targetState.projectedTargetUnitId !== undefined;
+  const lobbing = indirectCandidates.filter((weapon) =>
+    canWeaponFireIndirectly(
+      weapon.id,
+      weapon.mode,
+      weapon.name,
+      indirectFire?.basis,
+    ),
+  );
   const availableWeaponState =
-    spottedShot &&
-    indirectCandidates.length !== mountState.availableWeapons.length
+    spottedShot && lobbing.length !== mountState.availableWeapons.length
       ? availableWeaponStateFor(
-          indirectCandidates,
+          lobbing,
           rangeArc.distance,
           targetState.projectedTargetUnit,
           shelter,
@@ -211,7 +219,12 @@ function buildCombatRangeHex(
   const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
     ruleBlocker(weapon) ??
     (spottedShot &&
-    !canWeaponFireIndirectly(weapon.id, weapon.mode, weapon.name)
+    !canWeaponFireIndirectly(
+      weapon.id,
+      weapon.mode,
+      weapon.name,
+      indirectFire.basis,
+    )
       ? lineOfSightBlockedDetails(los)
       : undefined);
   const minimumRangeApplies =
@@ -496,7 +509,7 @@ export function deriveCombatRangeHexes({
 }: ICombatProjectionInput): readonly ICombatRangeHex[] {
   if (!attacker) return [];
 
-  const ammoState = input.combatState?.units[attacker.unitId]?.ammoState;
+  const ammoState = usableAmmo(input.combatState?.units[attacker.unitId]);
   const operationalWeapons = input.weapons
     .filter(isOperationalWeaponStatus)
     .map((weapon) => loadedStatus(weapon, ammoState));

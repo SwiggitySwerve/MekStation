@@ -22,6 +22,7 @@ import {
   type IEdgeSpend,
   spendAircraftEdge,
 } from '../spaModifiers/edgeTriggers';
+import { shockPilotingModifier } from '../tasers';
 import { avionicsPenalty, effectiveSafeThrust } from './state';
 
 /** +2 for flying in air, less 1 for a fighter or small craft. */
@@ -73,6 +74,7 @@ export function controlRollTarget(
     (unit.piloting ?? 5) +
     // A tired crew's +1 is part of every piloting roll (Entity.java:8957).
     pilotingFatigueModifier(unit) +
+    shockPilotingModifier(unit) +
     aerospaceControlModifier({
       state,
       causes,

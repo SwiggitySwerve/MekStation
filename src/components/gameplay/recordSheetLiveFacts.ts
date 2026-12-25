@@ -102,6 +102,17 @@ export function recordSheetHeatSinkCount(
   return heatSinkCount ?? BASE_HEAT_SINKS;
 }
 
+/** The heat sinks that still work, single or double, as the heat phase counts them. */
+export function recordSheetWorkingHeatSinks(
+  heatSinkCount: number | undefined,
+  { componentDamage }: Pick<IUnitGameState, 'componentDamage'>,
+): number {
+  return (
+    recordSheetHeatSinkCount(heatSinkCount) -
+    (componentDamage?.heatSinksDestroyed ?? 0)
+  );
+}
+
 /**
  * Base dissipation per turn, as the heat phase computes it. The record
  * sheet and the attack composer's ledger both read this value.
@@ -123,7 +134,10 @@ export function recordSheetHeatDissipation(
   const destroyed = unitState.componentDamage?.heatSinksDestroyed ?? 0;
   return (
     workingHeatSinkCapacity(sinks, unit.heatSinkType, destroyed) +
-    radicalHeatSinkCooling(unitState, sinks - destroyed)
+    radicalHeatSinkCooling(
+      unitState,
+      recordSheetWorkingHeatSinks(heatSinkCount, unitState),
+    )
   );
 }
 

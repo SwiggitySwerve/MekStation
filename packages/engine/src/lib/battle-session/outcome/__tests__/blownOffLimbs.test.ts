@@ -73,6 +73,14 @@ function deltaAfter(steps: readonly Step[]) {
           ...unit,
           armorByLocation: { left_torso: 12, left_arm: 10, head: 9 },
           structureByLocation: { left_torso: 12, left_arm: 8, head: 3 },
+          ammoConstruction: ['left_arm', 'left_torso'].map((location) => ({
+            binId: location,
+            weaponType: 'SRM 6',
+            location,
+            maxRounds: 15,
+            damagePerRound: 12,
+            isExplosive: true,
+          })),
         })),
       ),
       GameSide.Player,
@@ -165,6 +173,31 @@ it('keeps what a hit broke before the arm went with its side torso', () => {
     'Hatchet',
   ]);
   expect(destroyedComponents).toEqual(['Hatchet']);
+});
+
+it.each<[string, readonly Step[], number, number]>([
+  ['keeps its rounds when it was blown off', blownOff, 15, 15],
+  [
+    'keeps them when it went with its side torso, which loses its own',
+    [
+      hit('left_torso', 0, 0),
+      lost('left_torso', { cascadedTo: 'left_arm' }),
+      lost('left_arm'),
+    ],
+    15,
+    0,
+  ],
+  [
+    'loses them when it was shot to nothing',
+    [hit('left_arm', 0, 0), lost('left_arm')],
+    0,
+    15,
+  ],
+])('an arm %s', (_what, steps, arm, torso) => {
+  expect(deltaAfter(steps).ammoRemaining).toEqual({
+    left_arm: arm,
+    left_torso: torso,
+  });
 });
 
 it('a head blown off after a hit', () => {

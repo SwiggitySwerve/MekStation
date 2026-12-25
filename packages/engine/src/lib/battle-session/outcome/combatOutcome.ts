@@ -53,11 +53,13 @@ import {
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { isPodRound } from '@/utils/gameplay/aerospace/podWeapons';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
+import { canonicalWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -372,7 +374,11 @@ function unitToDelta(
     armor[limb] = left.armor;
     structure[limb] = left.structure;
   }
-  const ammoState = state?.ammoState ?? {};
+  const ammoState = { ...usableAmmo(state) };
+  // The rounds in a limb that came off whole are still in it.
+  for (const [binId, bin] of Object.entries(state?.ammoState ?? {}))
+    if (limbs.has(canonicalWeaponMountLocation(bin.location) ?? ''))
+      ammoState[binId] = bin;
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
   // A pod goes back to the stores (`bombsUsed`), not to the unit's own bins.

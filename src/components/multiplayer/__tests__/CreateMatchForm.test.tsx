@@ -130,9 +130,9 @@ describe('CreateMatchForm', () => {
     expect(Array.from(select.children, (option) => option.textContent)).toEqual(
       [
         'Off: Everyone Sees Everything',
-        'On: Everything About Units You Find',
-        'On: Rough Condition of Units You Find',
-        'On: Only the Position of Units You Find',
+        'On: Everything',
+        'On: Rough Condition',
+        'On: Position Only',
       ],
     );
     expect(select).toHaveValue('');

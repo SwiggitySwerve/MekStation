@@ -8,6 +8,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { MovementType } from '@/types/gameplay';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import type {
   IPhysicalAttackInput,
@@ -31,6 +32,8 @@ export interface IAntiMekFacts {
   readonly jumpedOnBooster: boolean;
   readonly swarming: boolean;
   readonly layingCharges?: true;
+  /** It laid mines this turn (ComputeToHitIsImpossible.java:334). */
+  readonly laidMines?: true;
   readonly targetQuirks: readonly string[];
   /** A mountain platoon takes 2 off (Compute.java:5989-5992). */
   readonly mountainTroops?: true;
@@ -66,13 +69,14 @@ export function antiMekFacts(
   return {
     burdened:
       squad.hasBodyLauncher === true &&
-      Object.values(attacker.ammoState ?? {}).some(
+      Object.values(usableAmmo(attacker) ?? {}).some(
         ({ remainingRounds }) => remainingRounds > 0,
       ),
     jumpedOnBooster:
       squad.jumpsOnBooster === true &&
       attacker.movementThisTurn === MovementType.Jump,
     swarming: squad.swarmingUnitId !== undefined,
+    ...(attacker.minelaying === 'laid' && { laidMines: true }),
     targetQuirks,
   };
 }
@@ -95,6 +99,9 @@ export function antiMekRestriction(
   }
   if (facts.swarming) {
     return blocked('The squad is swarming a unit', 'SquadSwarming');
+  }
+  if (facts.laidMines) {
+    return blocked('This unit laid mines this turn', 'LaidMines');
   }
   if (facts.layingCharges) {
     return blocked('This unit is laying demolition charges', 'LayingCharges');

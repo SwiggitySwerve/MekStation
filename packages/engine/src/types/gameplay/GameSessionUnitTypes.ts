@@ -22,7 +22,7 @@ import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { FogDetail } from './FogView';
 import type { GameSide } from './GameSessionCoreTypes';
-import type { IUnitGameState } from './GameSessionStateTypes';
+import type { IPlaceAboard, IUnitGameState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
   MovementMotiveMode,
@@ -190,6 +190,16 @@ export interface IGameUnit {
    * only. Owner: `utils/gameplay/startHexes.ts`.
    */
   readonly startHex?: IHexCoordinate;
+  /**
+   * The vehicle this unit is to start in. Only asked for, never recorded: the
+   * opening answers with `aboard`. Owner: `transport/startAboard.ts`.
+   */
+  readonly startAboard?: string;
+  /**
+   * Its place in the vehicle it starts in; absent for one that starts on the
+   * map. Recorded openings only. Owner: `transport/startAboard.ts`.
+   */
+  readonly aboard?: IPlaceAboard;
   /** Set only by a campaign with fatigue on (`CrewFatigue.ts`). */
   readonly crewFatigue?: ICrewFatigue;
   /** Unit ID */
@@ -379,6 +389,7 @@ export interface IGameUnit {
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
+  readonly mineDispensers?: IUnitGameState['mineDispensers'];
   /** The mode a convertible unit starts the battle in. */
   readonly conversionMode?: IUnitGameState['conversionMode'];
   /**
@@ -591,6 +602,7 @@ export interface IGameUnit {
     readonly hasMyomerBooster?: true;
     readonly hasPartialWing?: true;
     readonly meleeSystem?: 'standard' | 'quad';
+    readonly dischargeArmor?: true;
   };
   readonly battleArmorInit?: {
     readonly squadSize: number;
@@ -625,6 +637,8 @@ export interface IGameUnit {
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
+    /** A support vehicle whose armor has a barrier rating (BAR) under 5. */
+    readonly thinArmor?: true;
     /** Mounts CASE, which a vehicle has once, in its body. */
     readonly hasCase?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;

@@ -132,7 +132,7 @@ export class GameEngine {
   private readonly optionalRules: readonly string[];
   private readonly opening: Pick<
     IGameEngineConfig,
-    'houseRules' | 'minefields' | 'mission' | 'sequencedTurns'
+    'hidden' | 'houseRules' | 'minefields' | 'mission' | 'sequencedTurns'
   >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
@@ -147,16 +147,18 @@ export class GameEngine {
       sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
       mission: config.mission,
+      hidden: config.hidden,
       minefields:
         config.minefields ??
         layMinefields(
           this.grid,
           this.seed,
           config.minefieldSetting,
-          convoyDeployRow(
-            recordedMission(this.victoryConditions),
-            this.mapRadius,
-          ),
+          config.hidden?.deployRow ??
+            convoyDeployRow(
+              recordedMission(this.victoryConditions),
+              this.mapRadius,
+            ),
         ),
     };
     this.optionalRules = [...(config.optionalRules ?? [])];
@@ -252,8 +254,7 @@ export class GameEngine {
       withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
-      // Ask again after movement once the computer takes off or lands.
-      const weaponsByUnit = weaponsAboard(
+      let weaponsByUnit = weaponsAboard(
         builtWeapons,
         session.currentState.units,
       );
@@ -284,6 +285,12 @@ export class GameEngine {
       session = settlePhaseEnd(session, diceRoller, movementByUnit);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
+      // From here on the guns fire from where the units now are.
+      weaponsByUnit = weaponsAboard(
+        builtWeapons,
+        session.currentState.units,
+        grid,
+      );
 
       session = runAttackPhase(
         session,

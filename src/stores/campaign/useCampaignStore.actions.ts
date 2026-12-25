@@ -134,7 +134,11 @@ function createCampaignAction(
       setup?.startDate,
     );
     const replacesId = setup?.replacesId;
-    const campaign = replacesId ? { ...created, id: replacesId } : created;
+    const campaign = {
+      ...created,
+      ...(setup?.preset && { activePreset: setup.preset }),
+      ...(replacesId && { id: replacesId }),
+    };
     if (replacesId) {
       createForcesStore(replacesId).getState().clear();
       createMissionsStore(replacesId).getState().clear();

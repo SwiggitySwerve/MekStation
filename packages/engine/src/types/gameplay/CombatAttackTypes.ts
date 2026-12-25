@@ -4,6 +4,7 @@
 
 import type { WeaponCategory } from '../equipment/weapons/interfaces';
 import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
+import type { AttackValues } from './CombatWeaponTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { FiringArc, RangeBracket } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
@@ -100,6 +101,15 @@ export interface IWeaponAttack {
   readonly extremeRange?: number;
   /** The ranges are those of an aircraft in flight. */
   readonly inFlight?: boolean;
+  /**
+   * Set while the gun is under water (`underwaterGuns.ts`): it fires there,
+   * over the ranges it has below, or not at all.
+   */
+  readonly underWater?: 'fires' | 'silent';
+  /** Under water only the legs of a 'Mech standing in depth 1 can be hit. */
+  readonly onlyLegs?: true;
+  /** What the gun deals in each of them. */
+  readonly attackValues?: AttackValues;
   /** Is this a cluster weapon? */
   readonly isCluster: boolean;
   /** Cluster size (if cluster weapon) */

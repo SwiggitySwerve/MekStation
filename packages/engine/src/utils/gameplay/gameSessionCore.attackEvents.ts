@@ -38,12 +38,14 @@ function weaponAttackData(
     ...(sandblaster
       ? { shortRange: weapon.shortRange, mediumRange: weapon.mediumRange }
       : {}),
+    ...(weapon.attackValues ? { attackValues: weapon.attackValues } : {}),
     ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
     ...(weapon.mode && weapon.mode !== 'Direct' ? { mode: weapon.mode } : {}),
     ...(weapon.aimedLocation ? { aimedLocation: weapon.aimedLocation } : {}),
     ...(weapon.calledShotDirection
       ? { calledShotDirection: weapon.calledShotDirection }
       : {}),
+    ...(weapon.onlyLegs ? { onlyLegs: true as const } : {}),
     ...(weapon.nemesisShots ? { nemesisShots: weapon.nemesisShots } : {}),
     ...toHit.weaponToHits?.[index],
   }));

@@ -25,6 +25,14 @@ export interface IArtilleryWeapon {
   readonly mapSheets: number;
 }
 
+/** What a blast is: its middle, and what it loses with distance. */
+export interface IShell {
+  readonly damage: number;
+  readonly falloff: number;
+  /** Lost with each level upward when that differs from the rings. */
+  readonly column?: number;
+}
+
 const FALLOFF = 10;
 /** AreaEffectHelper.java:833-836. */
 const CRUISE_FALLOFF = 25;

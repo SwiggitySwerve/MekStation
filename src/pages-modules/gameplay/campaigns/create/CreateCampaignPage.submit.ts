@@ -312,6 +312,7 @@ export async function submitCampaignCreation({
           presetOptions,
           {
             campaignType,
+            preset: selectedPreset,
             startDate: campaignDateFrom(startDate),
             replacesId: retried?.campaignId,
           },

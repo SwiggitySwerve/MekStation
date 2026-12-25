@@ -13,6 +13,7 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 
 import { DEFAULT_GUNNERY } from '@/constants/PilotConstants';
 import { RangeBracket } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
@@ -32,6 +33,7 @@ import {
   ghostTargetEffect,
   ghostTargetModifiers,
 } from './electronicWarfare/ghostTargets';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
@@ -153,7 +155,7 @@ export function buildAttackContextModifiers({
         followsTag:
           targetUnit.tagDesignated === true &&
           weapon !== undefined &&
-          loadedSemiGuided(attackerUnit.ammoState, weapon),
+          loadedSemiGuided(usableAmmo(attackerUnit), weapon),
       },
     ),
     flightAttackModifier(attackerUnit, targetUnit, weapon?.name),
@@ -236,11 +238,15 @@ function buildProjectionSemiGuidedTagContext(
   if (!primaryWeapon) return undefined;
 
   return {
-    isSemiGuided: loadedSemiGuided(input.attackerUnit.ammoState, primaryWeapon),
+    isSemiGuided: loadedSemiGuided(
+      usableAmmo(input.attackerUnit),
+      primaryWeapon,
+    ),
     targetTagDesignated: targetUnit.tagDesignated,
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
     spotterAttacked: indirectFire?.spotterAttackedThisTurn,
+    isBlindLob: indirectFire?.basis === 'blind',
   };
 }
 
@@ -263,6 +269,7 @@ function calculateProjectionToHit(
     ...input,
     contextModifiers: [
       ...input.contextModifiers,
+      ...directMortarModifiers(primaryWeapon, indirectFire?.available === true),
       ...boardNarcPodModifiers(
         combatState.units,
         attacker.unitId,

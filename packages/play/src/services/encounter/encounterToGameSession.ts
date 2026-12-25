@@ -215,12 +215,14 @@ function assignmentsToGameUnits(
   const arrivalOf = arrivalsOfSide(
     force.assignments.flatMap(({ id, unitId }) => (unitId ? [id] : [])),
     mapConfig.arrivals,
+    mapConfig.aboard,
   );
 
   for (const assignment of force.assignments) {
     if (!assignment.unitId) continue;
 
     const pilot = assignedPilot(assignment.pilotId, getPilotById);
+    const carrier = mapConfig.aboard?.[assignment.id];
     units.push({
       id: `${force.id}:${assignment.id}`,
       name: pilot?.callsign ?? pilot?.name ?? assignment.id,
@@ -235,6 +237,7 @@ function assignmentsToGameUnits(
         assignment.position,
       ),
       ...arrivalOf(assignment.id),
+      ...(carrier && { startAboard: `${force.id}:${carrier}` }),
     });
   }
 

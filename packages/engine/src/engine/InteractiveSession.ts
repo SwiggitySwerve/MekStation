@@ -89,6 +89,7 @@ import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import { layMinesAfterMove } from '@/utils/gameplay/minefields/mineLaying';
 import {
   altitudeOrderPatch,
   checkedMovementStatePatch,
@@ -375,8 +376,15 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
-    const armedNow = () =>
-      weaponsAboard(this.weaponsByUnit, this.session.currentState.units);
+    // Before the shooting the guns reach as on land, for a unit may move on.
+    const armedNow = () => {
+      const { phase, units } = this.session.currentState;
+      return weaponsAboard(
+        this.weaponsByUnit,
+        units,
+        phase === GamePhase.WeaponAttack ? this.grid : undefined,
+      );
+    };
     const adoptSession = (session: IGameSession): void => {
       const previousSession = this.session;
       this.session = this.localRandom
@@ -759,6 +767,10 @@ export class InteractiveSession
   getUnitWeapons = (unitId: string): readonly IWeapon[] => {
     return getInteractiveSessionUnitWeapons(this.runtimeContext, unitId);
   };
+
+  /** The same weapons as built, wherever the unit is now. */
+  getBuiltWeapons = (unitId: string): readonly IWeapon[] =>
+    this.weaponsByUnit.get(unitId) ?? [];
 
   /**
    * The existing accessor returns [] for both an unarmed unit and an
@@ -1177,11 +1189,15 @@ export class InteractiveSession
     }
     assertActiveUnit(this.session, unitId);
     this.runtimeContext.setSession(
-      lockMovementOrFlyOn(
-        this.session,
+      layMinesAfterMove(
+        lockMovementOrFlyOn(
+          this.session,
+          unitId,
+          this.getGrid(),
+          this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+        ),
         unitId,
         this.getGrid(),
-        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);

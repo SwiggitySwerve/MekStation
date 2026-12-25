@@ -102,7 +102,9 @@ export function withoutEnemySecrets(
  * The event list the live battle page may show its viewer. Fog off: the
  * session's events, unchanged. Fog on: `redactEventsForViewer`, with the
  * same viewer, side owners and grid as the token projection, and movement
- * rejections that could disclose a hidden occupant shown as a safe copy.
+ * rejections that could disclose a hidden occupant shown as a safe copy. The
+ * battle itself refuses a move, so a battle that arrives as a view needs the
+ * safe copy too. After the battle nothing is kept back.
  */
 export function useFogRedactedEvents(
   session: Pick<
@@ -113,13 +115,14 @@ export function useFogRedactedEvents(
   grid: IHexGrid | null,
 ): readonly IGameEvent[] {
   const checkpointRef = useRef<IFogEventCheckpoint | null>(null);
-  // The events of a battle that arrives as a view are already the viewer's.
-  const fogOfWar =
-    session.config.fogOfWar === true && !session.currentState.fogView;
+  const fogOfWar = session.config.fogOfWar === true;
+  const isView = session.currentState.fogView !== undefined;
   const optionalRules = session.config.optionalRules;
   const { id: gameId, events, sideOwners } = session;
   return useMemo(() => {
-    if (!fogOfWar) return events;
+    if (!fogOfWar || hasCommittedGameEnded(events)) return events;
+    // The events of a view are already the viewer's.
+    if (isView) return displayMovementRejections(events);
     const checkpoint = redactEventsForViewer(
       events,
       {
@@ -140,6 +143,7 @@ export function useFogRedactedEvents(
     fogOfWar,
     gameId,
     grid,
+    isView,
     optionalRules,
     sideOwners,
     viewerPlayerId,

@@ -5,6 +5,7 @@ import type { IWeapon } from '@/simulation/ai/types';
  * engine read this one check. Rules: hexTarget.RULES.md.
  */
 import type {
+  ArtilleryRound,
   HexTargetKind,
   IGameSession,
   IHexCoordinate,
@@ -22,6 +23,7 @@ import {
   MovementType,
   RangeBracket,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { flightAttackModifier } from './aerospace/flightAttack';
 import { isStrafing } from './aerospace/strafing';
@@ -46,7 +48,7 @@ import {
   flakTargets,
   flakToHit,
 } from './artillery/flak';
-import { binsForShot, HOMING_TO_HIT } from './artillery/homing';
+import { HOMING_TO_HIT, homingDamage } from './artillery/homing';
 import {
   adjustedFire,
   artilleryIndirectToHit,
@@ -55,6 +57,7 @@ import {
   indirectReach,
   isIndirectOrder,
 } from './artillery/indirectFire';
+import { binsForShot, roundDamage } from './artillery/rounds';
 import { shellSpotterIds } from './artilleryFlight';
 import {
   canWeaponFireIndirectly,
@@ -117,11 +120,14 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
   isRepresentedVehicleAttacker,
 } from './hullDownRestrictions';
+import { directMortarModifiers } from './indirectFire';
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
+import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { mmlAmmunition } from './mmlRounds';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks/actionCount';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
+import { taserKind } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -153,6 +159,8 @@ export interface IHexAttackOrder {
   readonly weaponIds: readonly string[];
   /** Fire rounds that follow a TAG mark, from the bins that hold them. */
   readonly homing?: true;
+  /** Fire this special artillery round, from the bins that hold it. */
+  readonly round?: ArtilleryRound;
   /** The enemy such a round follows if TAG marks several. */
   readonly homingTargetId?: string;
   /** Artillery bursts at this enemy, which flies over the hex. */
@@ -191,6 +199,7 @@ interface IHexAttackContext {
   readonly hex: IHexCoordinate;
   readonly targetKind: HexTargetKind;
   readonly homing?: true;
+  readonly round?: ArtilleryRound;
   readonly flakTargetId?: string;
   /** The attacker's weapons. */
   readonly unitWeapons: readonly IWeapon[];
@@ -235,16 +244,20 @@ export function drawHexShotAmmo(
   weaponId: string,
   weaponName: string,
   {
-    homing,
     mode,
-  }: { readonly homing?: boolean; readonly mode?: WeaponFireMode } = {},
+    ...rounds
+  }: {
+    readonly homing?: boolean;
+    readonly round?: ArtilleryRound;
+    readonly mode?: WeaponFireMode;
+  } = {},
 ): ReturnType<typeof consumeShotAmmo> | undefined {
-  const ammoState = unit.ammoState ?? {};
+  const ammoState = usableAmmo(unit) ?? {};
   return firesWithoutAmmo(ammoState, weaponName, weaponId) ||
     platoonAmmunition(unit, { id: weaponId, name: weaponName }) === 'personal'
     ? undefined
     : consumeShotAmmo(
-        binsForShot(ammoState, homing),
+        binsForShot(ammoState, rounds),
         attackerId,
         hexShotAmmoFamily(weaponId, weaponName, ammoState, mode),
         roundsPerShot(weaponId, weaponName),
@@ -293,7 +306,8 @@ export function cannotFireReason(
   if (unit.isEvading) return 'An evading unit cannot fire';
   const held =
     chainWhipTargetBlockedReason(unit, undefined) ??
-    demolitionBlockedReason(unit);
+    demolitionBlockedReason(unit) ??
+    mineLayingBlockedReason(unit);
   if (held) return held;
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   return undefined;
@@ -322,6 +336,11 @@ function flakTarget({
 
 function unitBlockedReason(context: IHexAttackContext): string | undefined {
   const { session, attackerId, grid, hex, targetKind } = context;
+  if (
+    context.round &&
+    (targetKind !== 'artillery' || context.homing || context.flakTargetId)
+  )
+    return 'Special rounds are fired at the ground of a hex';
   const idle = cannotFireReason(session, attackerId);
   const unit = session.currentState.units[attackerId];
   if (idle || !unit) return idle ?? 'This unit cannot fire';
@@ -379,6 +398,9 @@ function weaponBlockedReason(
   const rack = isMicroBombRack(weapon.weaponId, weapon.weaponName);
   if (rack !== (targetKind === 'micro-bomb'))
     return rack ? BOMB_RACK_ONLY_BELOW : NOT_A_BOMB_RACK;
+  // ComputeToHitIsImpossible.java:493-500.
+  if (taserKind(weapon.weaponId, weapon.weaponName))
+    return 'Tasers cannot target hexes';
   // A strafing run fires each weapon at everything in its hexes.
   if (
     !isStrafing(unit) &&
@@ -394,7 +416,7 @@ function weaponBlockedReason(
     unit,
     weapon.weaponId,
     weapon.weaponName,
-    { homing: context.homing, mode: weapon.mode },
+    { homing: context.homing, round: context.round, mode: weapon.mode },
   );
   if (targetKind === 'ignite') {
     const inferno = drawsInfernos(unit, drawn);
@@ -463,7 +485,11 @@ function weaponBlockedReason(
     );
   if (hullDown) return hullDown;
   if (drawn && !drawn.length)
-    return context.homing ? 'No homing rounds' : 'Out of ammunition';
+    return context.homing
+      ? 'No homing rounds'
+      : context.round
+        ? 'No such rounds'
+        : 'Out of ammunition';
   return undefined;
 }
 
@@ -474,11 +500,13 @@ function supportOption({
   hex,
   targetKind,
   homing,
+  round,
   flakTargetId,
 }: IHexAttackContext): readonly IHexWeaponOption[] {
   if (
     targetKind !== 'artillery' ||
     homing ||
+    round ||
     flakTargetId !== undefined ||
     !supportReady(session, attackerId)
   )
@@ -523,8 +551,16 @@ function supportOption({
 export function previewHexAttack(
   context: IHexAttackContext,
 ): IHexAttackPreview {
-  const { session, grid, attackerId, hex, targetKind, unitWeapons, homing } =
-    context;
+  const {
+    session,
+    grid,
+    attackerId,
+    hex,
+    targetKind,
+    unitWeapons,
+    homing,
+    round,
+  } = context;
   const unit = session.currentState.units[attackerId];
   const distance = unit ? hexDistance(unit.position, hex) : 0;
   const refused = (blocked: string): IHexAttackPreview => ({
@@ -652,6 +688,7 @@ export function previewHexAttack(
   const lightingModifier = ignitionModifier(
     features,
     session.config.environmentalConditions,
+    { events: session.events, hex },
   );
   /** What the hit needs to light the hex, when it is shot at for that. */
   const ignition = ({ weaponId, weaponName, mode }: IWeaponAttack) => {
@@ -708,12 +745,22 @@ export function previewHexAttack(
         optionalRules: session.config.optionalRules,
       },
     );
+    const added = [
+      ...pods,
+      ...directMortarModifiers(
+        { id: weapon.weaponId, name: weapon.weaponName },
+        lob !== undefined,
+      ),
+    ];
     const aim = {
       rules: session.currentState.rangedRules,
-      attacker: pods.length
+      attacker: added.length
         ? {
             ...base,
-            damageModifiers: combineAttackModifiers(base.damageModifiers, pods),
+            damageModifiers: combineAttackModifiers(
+              base.damageModifiers,
+              added,
+            ),
           }
         : base,
       range: distance,
@@ -767,13 +814,18 @@ export function previewHexAttack(
     else if (artillery)
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });
     else return { ...named, blocked: NOT_ARTILLERY };
+    const shell = artillery ? shotDamage(artillery, unit) : weapon.damage;
     const lights = ignition(weapon);
     return {
       ...named,
       ...(lights === undefined ? {} : { ignition: lights }),
       shot: {
         ...named,
-        damage: artillery ? shotDamage(artillery, unit) : weapon.damage,
+        damage: homing
+          ? homingDamage(weapon.weaponId, weapon.weaponName, shell)
+          : round
+            ? roundDamage(round, shell)
+            : shell,
         heat: weapon.heat,
         ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
         ...(lob && { mode: weapon.mode }),
@@ -785,6 +837,7 @@ export function previewHexAttack(
         }),
         modifiers: toHit.modifiers,
         ...(homing && { homing }),
+        ...(round && { round }),
         ...(flyer && { flakTargetId: flyer.id }),
       },
     };
@@ -846,6 +899,7 @@ export function appendHexAttack<Log extends IHexFireLog>(
     targetKind,
     weaponIds,
     homing,
+    round,
     homingTargetId,
     flakTargetId,
   } = order;
@@ -880,6 +934,7 @@ export function appendHexAttack<Log extends IHexFireLog>(
     hex,
     targetKind,
     homing,
+    round,
     flakTargetId,
     unitWeapons,
     chosenWeaponIds: weaponIds,

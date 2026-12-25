@@ -41,7 +41,7 @@ export const arrivesFromSouth = (side: GameSide): boolean =>
 function arrivalGround(session: IGameSession, board: IHexGrid, unitId: string) {
   const held = session.currentState.reinforcements?.[unitId];
   const unit = session.units.find(({ id }) => id === unitId);
-  if (!held || !unit) return undefined;
+  if (!held || held.aboard || !unit) return undefined;
   const grid = effectiveSessionGrid(session, board) ?? board;
   const { cells, allows } = startNeeds(grid, unit, held.unit);
   const nearest = grid.config.radius - ARRIVAL_ROWS + 1;

@@ -12,6 +12,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { buildSecondaryTargetState } from '@/utils/gameplay/attackTargets';
 import { callableShots, struckArc } from '@/utils/gameplay/calledShots';
@@ -40,6 +41,7 @@ import {
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit';
 import { impossibleRangeModifier } from '@/utils/gameplay/toHit/rangeModifiers';
+import { reachesOnlyLegs } from '@/utils/gameplay/underwaterAttacks';
 import {
   requestedWeaponFireMode,
   resolveWeaponFireMode,
@@ -97,6 +99,7 @@ export function buildWeaponAttackShotContext(options: {
       >;
       readonly firingArc: ReturnType<typeof calculateFiringArc>;
       readonly targetPartialCover: boolean;
+      readonly onlyLegs: boolean;
       readonly aimedLocation: AimedLocation | undefined;
       readonly calledShotDirection: CalledShot | undefined;
       readonly damageableCoverProvider: ILOSDamageableCoverProvider | undefined;
@@ -250,6 +253,7 @@ export function buildWeaponAttackShotContext(options: {
     targetTagDesignated: options.targetNow.tagDesignated,
     isIndirectFire,
     indirectFirePenalty,
+    isBlindLob: isIndirectFire && indirectFireResolution?.basis === 'blind',
   };
   const toHitCalc = calculateWeaponAttackToHit({
     attackerState,
@@ -289,14 +293,14 @@ export function buildWeaponAttackShotContext(options: {
     homingTeams: iNarcHomingTeams(options.targetNow),
     targetEcmProtected,
     weapon: options.baseWeapon,
-    ammoState: options.attackerNow.ammoState,
+    ammoState: usableAmmo(options.attackerNow),
   });
   const narcMark = narcPodModifier({
     attackerTeamId: options.attackerNow.side,
     markedTeams: narcPodTeams(options.targetNow),
     targetEcmProtected,
     weapon: options.baseWeapon,
-    ammoState: options.attackerNow.ammoState,
+    ammoState: usableAmmo(options.attackerNow),
     isIndirect: isIndirectFire,
     ruleOn: narcHelpsToHit(options.optionalRules),
   });
@@ -357,6 +361,14 @@ export function buildWeaponAttackShotContext(options: {
     aimedLocation,
     calledShotDirection,
     targetPartialCover,
+    onlyLegs:
+      options.grid !== undefined &&
+      reachesOnlyLegs(
+        options.grid,
+        options.baseWeapon,
+        options.attackerNow,
+        options.targetNow,
+      ),
     damageableCoverProvider: targetPartialCover
       ? resolveTargetDamageableCoverProvider({
           grid: options.grid,

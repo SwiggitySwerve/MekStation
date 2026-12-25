@@ -880,6 +880,7 @@ function buildTorpedoWeaponsByUnit(): Map<string, readonly IWeapon[]> {
           ammoPerTon: 8,
           destroyed: false,
           isTorpedo: true,
+          underWater: 'fires',
         },
       ],
     ],
@@ -2599,6 +2600,7 @@ it('keeps represented torpedo attacks legal only when the full line stays in wat
     damage: 9,
     ranges: { short: 7, medium: 14, long: 21 },
     isTorpedo: true,
+    underWater: 'fires',
   });
 
   const projection = deriveCombatRangeHexes({

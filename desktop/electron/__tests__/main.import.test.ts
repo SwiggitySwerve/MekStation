@@ -54,7 +54,7 @@ describe('desktop data import', () => {
       campaignId: id,
       instanceId: 'host',
       authority: { role: 'source' },
-      body: { id },
+      body: { id, activePreset: 'standard' },
     });
     db.exec(`
       CREATE TABLE campaigns (id TEXT, payload TEXT);
@@ -72,6 +72,18 @@ describe('desktop data import', () => {
     const db = new DatabaseSync(databasesOf(userData).main);
     try {
       return db.prepare('SELECT id FROM custom_units').all();
+    } finally {
+      db.close();
+    }
+  }
+
+  function campaignBodies(userData: string): unknown[] {
+    const db = new DatabaseSync(databasesOf(userData).main);
+    try {
+      return db
+        .prepare('SELECT payload FROM campaigns')
+        .all()
+        .map(({ payload }) => JSON.parse(String(payload)).body);
     } finally {
       db.close();
     }
@@ -240,6 +252,10 @@ describe('desktop data import', () => {
         sameSite: 'strict',
         value: expect.stringMatching(/^[a-f0-9]{64}$/),
       }),
+    ]);
+    // What a campaign was made from comes along with it.
+    expect(campaignBodies(mine)).toEqual([
+      { id: 'red:1', activePreset: 'standard' },
     ]);
     // The sign-in is in the cookie jar alone once the import is over.
     await expect(fs.access(path.join(mine, STAGING_DIR))).rejects.toThrow();

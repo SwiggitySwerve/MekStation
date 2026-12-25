@@ -75,6 +75,7 @@ describe('when the tech base of the engine alone changes', () => {
 describe.each([
   [JumpJetType.STANDARD, 5, 3],
   [JumpJetType.IMPROVED, 8, 5],
+  [JumpJetType.PROTOTYPE_IMPROVED, 8, 5],
 ])('%s jump jets', (type, before, after) => {
   it('lose the jump MP a smaller engine does not allow', () => {
     const store = newStore();
@@ -88,6 +89,26 @@ describe.each([
     expect(mounted(store, /jump jet/i)).toBe(after);
   });
 });
+
+it.each([JumpJetType.STANDARD, JumpJetType.PROTOTYPE_IMPROVED])(
+  'mounted %s jump jets weigh what the new tonnage asks',
+  (type) => {
+    const store = newStore();
+    store.getState().setTonnage(50);
+    store.getState().setJumpJetType(type);
+    store.getState().setJumpMP(3);
+    const jets = () =>
+      store
+        .getState()
+        .equipment.filter(({ name }) => /jump jet/i.test(name))
+        .map(({ weight }) => weight);
+    expect(jets()).toEqual([0.5, 0.5, 0.5]);
+
+    store.getState().setTonnage(90);
+
+    expect(jets()).toEqual([2, 2, 2]);
+  },
+);
 
 it('keeps the jump MP and the placed jets when the engine still allows them', () => {
   const store = newStore();
@@ -170,6 +191,26 @@ describe('the jump of a stock design', () => {
       change(store);
       expect(jumpOf(store)).toEqual([jumpMP, tons]);
     });
+  });
+
+  it('drops prototype improved jets to the run MP and keeps their type', () => {
+    const store = stockStore(
+      '3-succession-wars/standard/Super-Griffin GRF-2N-X',
+    );
+    setWalk(store, 3);
+    // Run 5: one critical slot and, as standard jets, one ton each.
+    expect(jumpOf(store)).toEqual([5, 5]);
+    const jets = store
+      .getState()
+      .equipment.filter(({ name }) => /jump jet/i.test(name));
+    expect(
+      jets.map(({ equipmentId, weight, criticalSlots }) => [
+        equipmentId,
+        weight,
+        criticalSlots,
+      ]),
+    ).toEqual(Array(5).fill(['prototype-improved-jump-jet', 1, 1]));
+    expect(store.getState().jumpJetType).toBe(JumpJetType.PROTOTYPE_IMPROVED);
   });
 
   it('stays with a faster engine', () => {

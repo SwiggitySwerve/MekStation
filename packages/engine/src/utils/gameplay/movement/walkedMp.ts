@@ -15,7 +15,10 @@ import type {
   MovementType,
 } from '@/types/gameplay';
 
-import { calculatePathMovementCost } from './calculations';
+import {
+  calculatePathMovementCost,
+  getPavementRoadBonusMP,
+} from './calculations';
 import {
   movementCostContextForCapability,
   pilotMovementFacts,
@@ -25,7 +28,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
 } from './lateralShift';
 import { movementModeForPath } from './mode';
-import { roadBonusOn } from './roadBonus';
+import { earnsRoadBonus, roadBonusOn } from './roadBonus';
 
 /** What the order was priced with. */
 export interface IMovePricing {
@@ -70,6 +73,25 @@ export function roadBonusAlong(
 ): number {
   const { context, mode } = pricedWith(movementType, pricing);
   return roadBonusOn(grid, path, mode, context);
+}
+
+/**
+ * Whether a vehicle's cut-short move leaves it without the road bonus for the
+ * rest of the turn. Only the turn's first order decides that.
+ */
+export function losesRoadBonus(
+  path: readonly IHexCoordinate[],
+  { movementType, afterFall }: IMovementDeclaredPayload,
+  turnsFirst: boolean,
+  grid: IHexGrid,
+  pricing: IMovePricing,
+): boolean {
+  const { context, mode } = pricedWith(movementType, pricing);
+  return (
+    !afterFall &&
+    getPavementRoadBonusMP(mode, context) > 0 &&
+    !earnsRoadBonus(grid, path, turnsFirst)
+  );
 }
 
 /**

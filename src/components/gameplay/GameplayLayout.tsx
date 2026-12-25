@@ -193,7 +193,8 @@ export function GameplayLayout({
     useResponsiveRecordSheet();
 
   const eventActorLookup = useMemo(() => buildEventActorLookup(units), [units]);
-  const combatGrid = useMemo(() => source?.getGrid() ?? null, [source]);
+  // The same board every time, until the side learns that the ground changed.
+  const combatGrid = source?.getGrid() ?? null;
   const viewer = useMemo(
     () =>
       buildViewerVisibility(

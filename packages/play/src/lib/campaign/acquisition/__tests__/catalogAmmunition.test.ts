@@ -55,6 +55,19 @@ it('lists catalog ammunition as rounds no bin owns yet', () => {
   expect(ids.filter((id) => /-capable/.test(id))).toEqual([]);
 });
 
+it('sells the special rounds of guns and mortars', () => {
+  const late = {
+    ...campaign({ useAcquisitionSystem: false }),
+    currentDate: new Date('3150-01-01T00:00:00.000Z'),
+  };
+  const ids = orderableParts(late).map(({ partId }) => partId);
+  expect(ids).toContain('ammo-stores-0-thumperammo');
+  for (const round of ['is-ammo-sg-mortar-4', 'is-ammo-sc-mortar-4-registry']) {
+    expect(ids).toContain(`ammo-stores-0-${round}`);
+    expect(partOrderRefusal(late, `ammo-stores-0-${round}`)).toBeUndefined();
+  }
+});
+
 it('prices a round as the bin order does', () => {
   const { options } = campaign();
   expect(orderedPartPrice(options, LOOSE, 6)).toBe(
