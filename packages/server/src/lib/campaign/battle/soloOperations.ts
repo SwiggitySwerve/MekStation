@@ -40,6 +40,7 @@ import { soloDatabase } from '../authority/soloAuthority';
 import { soloCrewRoster, soloSeats } from '../authority/soloCrewTrade';
 import { soloOptionsOf } from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
+import { soloUnitSales } from '../authority/soloUnitSale';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
 import { vaultSoloContracts } from './soloOperationReview';
@@ -207,6 +208,7 @@ export function soloOperationDesk(
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
           ...unitMarketOf(body),
+          ...soloUnitSales(body),
           ...heldPeopleOf(body),
         }),
         transactions: body.finances.transactions,

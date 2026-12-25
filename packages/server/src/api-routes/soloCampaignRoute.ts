@@ -21,6 +21,7 @@ import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
 import { SoloPurchaseRefused } from '@/lib/campaign/authority/soloUnitPurchase';
+import { SoloSaleRefused } from '@/lib/campaign/authority/soloUnitSale';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -106,6 +107,8 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'CHOICE_REFUSED', error: error.message });
+  if (error instanceof SoloSaleRefused)
+    return res.status(422).json({ code: 'SALE_REFUSED', error: error.message });
   if (error instanceof SoloPurchaseRefused)
     return res
       .status(422)

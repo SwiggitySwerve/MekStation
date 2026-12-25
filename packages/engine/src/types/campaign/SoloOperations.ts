@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
@@ -16,6 +17,7 @@ import {
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { ICampaignOptions } from './CampaignOptions';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 import type { IUnitDelivery, IUnitMarketOffer } from './markets/marketTypes';
@@ -155,6 +157,13 @@ export interface ISoloOperationDesk {
       'payForUnits' | 'instantUnitMarketDelivery' | 'qualityNamesReversed'
     >;
   };
+  /** What each unit sells for or why not; only between deployments. */
+  readonly sales?: readonly ({ readonly unitId: string } & (
+    | { readonly quote: IUnitSaleQuote }
+    | { readonly refusal: string }
+  ))[];
+  /** Wrecks the employer offers money for; only between deployments. */
+  readonly wrecks?: readonly IBattleLossOffer[];
   /** Our people in enemy hands; only between deployments, when there are any. */
   readonly captured?: ICapturedPeopleView;
   /** The company's prisoners; only between deployments, when there are any. */

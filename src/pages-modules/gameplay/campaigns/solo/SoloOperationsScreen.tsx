@@ -18,6 +18,7 @@ import { SoloCampaignHistory } from '@/components/gameplay/soloDesk/SoloCampaign
 import { SoloOptionsPanel } from '@/components/gameplay/soloDesk/SoloOptionsPanel';
 import { SoloRulesPanel } from '@/components/gameplay/soloDesk/SoloRulesPanel';
 import { SoloUnitMarketPanel } from '@/components/gameplay/soloDesk/unitMarket/SoloUnitMarketPanel';
+import { SoloUnitSalePanel } from '@/components/gameplay/soloDesk/unitMarket/SoloUnitSalePanel';
 import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleReview';
 import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { GameStatus } from '@/types/gameplay';
@@ -266,6 +267,21 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
             busy={busy}
             onBuy={(offerId) =>
               void submit({ kind: 'Buy', expected: desk.head, offerId })
+            }
+          />
+          <SoloUnitSalePanel
+            desk={desk}
+            busy={busy}
+            onSell={(unitId, price) =>
+              void submit({ kind: 'Sell', expected: desk.head, unitId, price })
+            }
+            onChooseWreck={(unitId, choice) =>
+              void submit({
+                kind: 'ChooseWreck',
+                expected: desk.head,
+                unitId,
+                choice,
+              })
             }
           />
           {desk.rules && (
