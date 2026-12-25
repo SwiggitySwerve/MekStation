@@ -227,6 +227,7 @@ export function useMapInteraction(
 
   const {
     clampPan,
+    pointerInPanUnits,
     moveLiveCamera,
     setCamera,
     setPan,
@@ -244,13 +245,13 @@ export function useMapInteraction(
     easeRafRef,
   });
   const handlers = useMapInteractionHandlers({
-    zoomLimit,
     preview,
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
     layerInteractionRef: refs.layerInteractionRef,
     dragRefs,
     clampPan,
+    pointerInPanUnits,
     zoomedCamera,
     moveLiveCamera,
   });

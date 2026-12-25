@@ -1,5 +1,3 @@
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-
 import { entryAt } from '@/utils/indexed';
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
@@ -103,13 +101,4 @@ export function standardRoboticControlWeight(tonnage: number): number {
       entityKind: 'standard',
     }) ?? 0
   );
-}
-
-export function sizeRoboticControl(
-  item: IMountedEquipmentInstance,
-  tonnage: number | undefined,
-): IMountedEquipmentInstance {
-  if (item.equipmentId !== STANDARD_SRCS_ID || tonnage === undefined)
-    return item;
-  return { ...item, weight: standardRoboticControlWeight(tonnage) };
 }

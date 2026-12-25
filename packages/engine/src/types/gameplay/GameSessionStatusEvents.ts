@@ -600,6 +600,30 @@ export type IGmCorrectionAppliedPayload =
       readonly objectiveId: string;
       readonly controlSide: ObjectiveSide;
       readonly holdProgress: number;
+    }
+  | {
+      /**
+       * One attack of the turn ruled to have done something else. The event of
+       * the attack stays as it was rolled; `changes` holds the values the
+       * target has from here on.
+       */
+      readonly family: 'attack';
+      /** The target. */
+      readonly unitId: string;
+      readonly attackerId: string;
+      /** The sequence of the event that recorded the attack. */
+      readonly attackSequence: number;
+      readonly weaponId?: string;
+      /** The kind of a physical attack, which has no weapon. */
+      readonly attackType?: string;
+      readonly hit: boolean;
+      readonly location?: string;
+      readonly damage?: number;
+      readonly changes: readonly {
+        readonly location: string;
+        readonly armor: number;
+        readonly structure: number;
+      }[];
     };
 
 /** `controllerPlayerId` of a unit whose seat was given to the computer. */

@@ -42,7 +42,7 @@ import {
   getMaxJumpMP,
   JumpJetType,
 } from '@/utils/construction/movementCalculations';
-import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
 import {
   filterOutJumpJets,
@@ -498,7 +498,7 @@ export function applyTonnageChange({
 
   return {
     equipment: [
-      ...updatedEquipment.map((item) => sizeRoboticControl(item, newTonnage)),
+      ...updatedEquipment.map((item) => sizeByUnitTonnage(item, newTonnage)),
       ...enhancementEquipment,
     ],
     engineRating: newEngineRating,

@@ -78,6 +78,7 @@ export interface IRawAmmunitionData extends Pick<
   rulesLevel: string;
   compatibleWeaponIds: string[];
   shotsPerTon: number;
+  kgPerShot?: number;
   weight: number;
   criticalSlots: number;
   costPerTon: number;
@@ -198,6 +199,7 @@ export function convertAmmunition(raw: IRawAmmunitionData): IAmmunition {
     rulesLevel: parseRulesLevel(raw.rulesLevel),
     compatibleWeaponIds: raw.compatibleWeaponIds,
     shotsPerTon: raw.shotsPerTon,
+    ...(raw.kgPerShot !== undefined && { kgPerShot: raw.kgPerShot }),
     weight: raw.weight,
     criticalSlots: raw.criticalSlots,
     costPerTon: raw.costPerTon,

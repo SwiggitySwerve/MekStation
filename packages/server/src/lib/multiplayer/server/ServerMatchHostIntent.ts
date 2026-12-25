@@ -63,6 +63,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
@@ -652,10 +653,12 @@ async function refuseForeignUnitCommand(
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
-  if (intent.kind === 'GmCorrection')
-    return verifiedPrincipalId === meta.hostPlayerId
-      ? null
-      : refuse('not-host', 'Only the host can correct the battle.');
+  if (intent.kind === 'GmCorrection') {
+    if (verifiedPrincipalId !== meta.hostPlayerId)
+      return refuse('not-host', 'Only the host can correct the battle.');
+    const closed = closedToGmCorrections(session);
+    return closed ? refuse('hidden-information', closed) : null;
+  }
   if (intent.kind === 'RevealUnit')
     return leadsFoggedMatch(meta, verifiedPrincipalId)
       ? null

@@ -2,9 +2,10 @@
 // frozen row in baseline.json, used by technology-advancement.mjs.
 //
 // allowed-unit-types-source.json, beside this file, records which catalog
-// weapons and electronics carry which `allowedUnitTypes`, with the Java
-// classes that set those flags. allowed-unit-types.test.mjs holds the catalog,
-// the baseline and the loader to it.
+// records carry which `allowedUnitTypes`, with the Java lines that set those
+// flags, and under `withoutList` why the others carry none.
+// allowed-unit-types.test.mjs holds the catalog, the baseline and the loader to
+// it.
 import assert from 'node:assert/strict';
 
 /** Shared byte-preserving insertion for additive catalog metadata. */

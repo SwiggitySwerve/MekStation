@@ -72,6 +72,17 @@ function renderCameraMap(): {
   };
 }
 
+/** How far the board has moved in the 400x400 viewport at zoom 1, in px. */
+function movedOnScreen({ pan, transformedViewBox }: MapInteractionState): {
+  readonly x: number;
+  readonly y: number;
+} {
+  const [, , width, height] = transformedViewBox.split(' ').map(Number);
+  const scale = Math.min(400 / width, 400 / height);
+  const px = (units: number) => Number((units * scale).toFixed(6));
+  return { x: px(pan.x), y: px(pan.y) };
+}
+
 describe('HexMapDisplay camera interactions', () => {
   it('stops a cancelled pan and allows a fresh touch gesture', () => {
     const { getInteraction } = renderCameraMap();
@@ -84,7 +95,8 @@ describe('HexMapDisplay camera interactions', () => {
 
     fireEvent.touchCancel(grid);
     const panBeforeCancel = getInteraction().pan;
-    expect(panBeforeCancel).toEqual({ x: 24, y: 28 });
+    // The board stays where the finger dragged it: 24 px right, 28 px down.
+    expect(movedOnScreen(getInteraction())).toEqual({ x: 24, y: 28 });
     expect(boardTransform()).toBe('');
 
     fireEvent.touchMove(grid, { touches: [touch(140, 150)] });
@@ -94,10 +106,7 @@ describe('HexMapDisplay camera interactions', () => {
     fireEvent.touchStart(grid, { touches: [touch(100, 100)] });
     fireEvent.touchMove(grid, { touches: [touch(110, 115)] });
     fireEvent.touchEnd(grid);
-    expect(getInteraction().pan).toEqual({
-      x: panBeforeCancel.x + 10,
-      y: panBeforeCancel.y + 15,
-    });
+    expect(movedOnScreen(getInteraction())).toEqual({ x: 34, y: 43 });
   });
 
   it('clears a cancelled pinch and rotation before the next gesture', () => {
