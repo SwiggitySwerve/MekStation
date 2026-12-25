@@ -23,6 +23,7 @@ import { seedRetreatVictory } from '../objectives/retreatCondition';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
 import { withSearchlights } from '../searchlights';
+import { seedTorsoLoss } from '../torsoLoss';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
@@ -57,6 +58,7 @@ export function applyGameCreated(
         payload.config?.optionalRules,
       ),
       condition,
+      payload.wholeTorsoLoss,
     );
   });
 
@@ -70,6 +72,7 @@ export function applyGameCreated(
   return {
     ...state,
     ...(payload.directResolution ? { directResolution: true as const } : {}),
+    ...seedTorsoLoss(payload),
     ...(battleRuleEnabled(payload, 'sequencedTurns')
       ? { sequencedTurns: true as const }
       : {}),

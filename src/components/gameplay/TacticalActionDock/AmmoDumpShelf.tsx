@@ -15,7 +15,7 @@ export function AmmoDumpShelf({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <details>
+    <details data-icon-order>
       <summary
         aria-label="Dump Ammunition"
         title="Dump Ammunition"

@@ -3,8 +3,11 @@ import {
   getFrontCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
+import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
 import type { IUnitDamageState, RearArmorLocation } from './types';
+
+import { getArmForSideTorso } from '../torsoLoss';
 
 export function isLocationDestroyed(
   state: IUnitDamageState,
@@ -13,7 +16,7 @@ export function isLocationDestroyed(
   return state.destroyedLocations.includes(location);
 }
 
-export function addDestroyedLocation(
+function addDestroyedLocation(
   destroyedLocations: readonly CombatLocation[],
   location: CombatLocation,
 ): readonly CombatLocation[] {
@@ -24,15 +27,33 @@ export function addDestroyedLocation(
   return [...destroyedLocations, location];
 }
 
-export function getArmForSideTorso(
-  location: CombatLocation,
-): CombatLocation | null {
-  const frontLocation = getFrontCombatLocation(location);
-  const map: Partial<Record<CombatLocation, CombatLocation>> = {
-    left_torso: 'left_arm',
-    right_torso: 'right_arm',
+/**
+ * The state after this location was destroyed. A torso goes with the armor of
+ * both arcs, and a side torso with its arm (`torsoLoss.ts`).
+ */
+export function withDestroyedLocation<
+  T extends Pick<
+    IUnitDamageState,
+    'armor' | 'rearArmor' | 'structure' | 'destroyedLocations'
+  >,
+>(state: T, location: CombatLocation): T {
+  const front = getFrontCombatLocation(location);
+  const rear = torsoStructureMirror(front) as CombatLocation | undefined;
+  const arm = getArmForSideTorso(location);
+  const newArm = arm && !state.destroyedLocations.includes(arm) ? arm : null;
+  return {
+    ...state,
+    armor: {
+      ...state.armor,
+      ...(rear && { [front]: 0 }),
+      ...(newArm && { [newArm]: 0 }),
+    },
+    rearArmor: rear ? { ...state.rearArmor, [front]: 0 } : state.rearArmor,
+    structure: { ...state.structure, ...(newArm && { [newArm]: 0 }) },
+    destroyedLocations: [location, front, rear, newArm]
+      .filter((lost) => !!lost)
+      .reduce(addDestroyedLocation, state.destroyedLocations),
   };
-  return map[frontLocation] ?? null;
 }
 
 export function getRearArmorLocation(
