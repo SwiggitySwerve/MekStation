@@ -1,5 +1,5 @@
 /**
- * Durable membership source over campaign grants (design D4, task 3.2).
+ * Durable membership source over campaign grants.
  *
  * Precedent: MatchSeatMembershipSource. Membership for a campaign
  * session derives ONLY from durable grant rows: an ACTIVE grant whose

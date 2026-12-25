@@ -184,7 +184,7 @@ export function calculateKickToHit(
 export function calculateChargeToHit(
   input: IPhysicalAttackInput,
 ): IPhysicalToHitResult {
-  // Per task 3.7: charge requires the attacker ran this turn.
+  // Charge requires the attacker ran this turn.
   const restriction = canCharge(input);
   if (!restriction.allowed) {
     return refusedToHit(restriction, input.pilotingSkill);
@@ -204,7 +204,7 @@ export function calculateChargeToHit(
 export function calculateDFAToHit(
   input: IPhysicalAttackInput,
 ): IPhysicalToHitResult {
-  // Per task 3.6: DFA requires the attacker jumped this turn.
+  // DFA requires the attacker jumped this turn.
   const restriction = canDFA(input);
   if (!restriction.allowed) {
     return refusedToHit(restriction, input.pilotingSkill);

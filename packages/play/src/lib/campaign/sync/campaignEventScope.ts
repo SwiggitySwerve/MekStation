@@ -1,8 +1,8 @@
 /**
- * Per-event-type default access-scope classification (design D3 / task
- * 3.1). Emission sites stamp `scope` at construction; this table is the
- * default when the call site does not know a tighter classification
- * (for example a GM-authored hidden fact passes `gm` as an override).
+ * Per-event-type default access-scope classification. Emission sites stamp
+ * `scope` at construction; this table is the default when the call site does
+ * not know a tighter classification (for example a GM-authored hidden fact
+ * passes `gm` as an override).
  *
  * The `satisfies Record<CampaignEventType, CampaignEventScope>` clause
  * makes a new event type a compile error until it is classified.

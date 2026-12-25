@@ -31,7 +31,7 @@ import {
   isPavementRoadBonusEligibleMode,
   waterMovementCostModifier,
 } from './terrainRules';
-import { vehicleEntryBlockedReason } from './vehicleTerrain';
+import { groundEntryBlockedReason } from './vehicleTerrain';
 
 const PAVEMENT_ROAD_BONUS_MP = 1;
 
@@ -193,7 +193,7 @@ export function getMovementStepCostBreakdown(
   // no vehicle may drive into (processSkid :4778).
   const terrainBlockedReason =
     waterTerrainBlockedReason(waterTerrainBlockedInput) ??
-    vehicleEntryBlockedReason(waterTerrainBlockedInput);
+    groundEntryBlockedReason(waterTerrainBlockedInput);
   if (terrainBlockedReason) {
     return {
       mpCost: Infinity,

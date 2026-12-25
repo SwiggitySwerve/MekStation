@@ -33,6 +33,7 @@ import {
   terrainBuildingIdsAttribute,
   terrainBuildingLevelsAttribute,
 } from './HexMapDisplay.terrainMetadata';
+import { featureCoverLevel } from './renderHelpers';
 
 function terrainElevationSourceAttributes(
   terrain: IHexTerrain,
@@ -67,7 +68,7 @@ function terrainElevationSourceAttributes(
 function terrainCoverLabel(terrain: IHexTerrain): CoverLevel {
   let bestCover = CoverLevel.None;
   for (const feature of terrain.features) {
-    const cover = TERRAIN_PROPERTIES[feature.type].coverLevel;
+    const cover = featureCoverLevel(feature);
     if (cover === CoverLevel.Full) return cover;
     if (cover === CoverLevel.Partial) bestCover = cover;
   }

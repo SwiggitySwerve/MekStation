@@ -22,9 +22,7 @@ import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createDefaultPaymentTerms } from '@/types/campaign/PaymentTerms';
 
-// =============================================================================
 // Personnel Market (Hiring Panel)
-// =============================================================================
 
 /** A populated personnel-market pool — a mix of roles and experience. */
 export const SAMPLE_CANDIDATES: readonly IPersonnelMarketOffer[] = [
@@ -57,9 +55,7 @@ export const SAMPLE_CANDIDATES: readonly IPersonnelMarketOffer[] = [
   },
 ];
 
-// =============================================================================
 // Finances (Finances Panel)
-// =============================================================================
 
 /** A populated transaction ledger, newest first. */
 export const SAMPLE_TRANSACTIONS: readonly Transaction[] = [
@@ -105,9 +101,7 @@ export const SAMPLE_LOANS: readonly ICampaignLoan[] = [
   }),
 ];
 
-// =============================================================================
 // Contract Market (Contract Market Panel)
-// =============================================================================
 
 /** Build a sample contract offer via the canonical `createContract` factory. */
 interface ContractFixture {

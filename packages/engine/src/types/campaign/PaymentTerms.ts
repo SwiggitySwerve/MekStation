@@ -12,9 +12,7 @@
 
 import { Money } from './Money';
 
-// =============================================================================
 // PaymentTerms Interface
-// =============================================================================
 
 /**
  * Financial terms for a mercenary contract.
@@ -56,10 +54,6 @@ export interface IPaymentTerms {
   /** Ongoing support payment (supplies, maintenance) */
   readonly supportPayment: Money;
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 /**
  * Outcome type for payout calculation.
@@ -110,9 +104,7 @@ export function calculateTotalPayout(
     .add(terms.supportPayment);
 }
 
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Creates default payment terms with zero values.

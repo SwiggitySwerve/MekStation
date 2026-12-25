@@ -27,16 +27,10 @@ import { getPayload } from './utils/getPayload';
 
 export type { BattleState, BattleUnit };
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Default inactivity threshold (turns) */
 const DEFAULT_INACTIVITY_THRESHOLD = 5;
 
-// =============================================================================
 // Internal Tracking State
-// =============================================================================
 
 interface DetectorTrackingState {
   /** Last turn a unit was active (moved or attacked) */
@@ -62,9 +56,7 @@ type PassiveUnitEventHandler = (
   threshold: number,
 ) => void;
 
-// =============================================================================
 // PassiveUnitDetector
-// =============================================================================
 
 /**
  * Detects passive unit anomalies from a stream of game events.
@@ -126,9 +118,7 @@ export class PassiveUnitDetector {
     return state.anomalies;
   }
 
-  // ===========================================================================
   // Initialization
-  // ===========================================================================
 
   private initializeTrackingState(
     battleState: BattleState,
@@ -151,9 +141,7 @@ export class PassiveUnitDetector {
     };
   }
 
-  // ===========================================================================
   // Event Processing
-  // ===========================================================================
 
   private processEvent(
     event: IGameEvent,
@@ -237,9 +225,7 @@ export class PassiveUnitDetector {
     if (payload.success) state.shutdownUnits.delete(payload.unitId);
   }
 
-  // ===========================================================================
   // Anomaly Creation
-  // ===========================================================================
 
   private createAnomaly(
     event: IGameEvent,

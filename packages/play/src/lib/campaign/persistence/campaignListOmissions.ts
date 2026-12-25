@@ -1,5 +1,5 @@
 /**
- * Campaign list omission contract (task 1.5)
+ * Campaign list omission contract
  *
  * GET /api/campaigns keeps returning `ICampaignSummary[]` so existing
  * callers do not break. Rows the store cannot read are described in

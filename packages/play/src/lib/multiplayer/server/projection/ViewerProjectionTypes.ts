@@ -1,5 +1,5 @@
 /**
- * Viewer-safe projection contracts (authority-audit PR 6, design D2).
+ * Viewer-safe projection contracts.
  *
  * Application services accept a branded viewer, authorize the requested
  * stream against that viewer's own session fields, project each fact
@@ -8,8 +8,8 @@
  * eventDigest, commitPosition, streamRevision, principal fields,
  * commandId, canonicalizerVersion, recordedAt, and
  * previousStreamEventDigest are server-only authority facts. Delivery
- * sequencing is PR 7's durable-epoch job, so `sequenceHint` is a local
- * ordinal for this response and is explicitly non-durable.
+ * sequencing belongs to the durable delivery epochs, so `sequenceHint` is
+ * a local ordinal for this response and is explicitly non-durable.
  */
 
 import type { ViewerRole } from '../authorization/AuthorizedViewer';
@@ -61,7 +61,7 @@ export interface IViewerSafeFact {
 
 /**
  * The ONLY object this service returns on success. No cursor, epoch, or
- * raw journal field belongs here; PR 7 owns delivery identity.
+ * raw journal field belongs here; delivery epochs own delivery identity.
  */
 export interface IViewerSafeProjection {
   readonly projectorVersion: number;

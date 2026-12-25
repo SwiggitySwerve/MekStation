@@ -1,7 +1,7 @@
 /**
- * getEligiblePhysicalAttacks — UI-facing projection per
- * `add-physical-attack-phase-ui` task 3.1 + `physical-attack-system`
- * spec delta "UI-Facing Eligibility Projection".
+ * getEligiblePhysicalAttacks — UI-facing projection per the
+ * `physical-attack-system` spec requirement "UI-Facing Eligibility
+ * Projection".
  *
  * For a given attacker + target pair, returns one row per physical
  * attack type (punch × up to 2 arms, kick × up to 2 legs, charge, DFA,

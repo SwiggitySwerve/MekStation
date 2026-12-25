@@ -1,5 +1,5 @@
 /**
- * Durable, role-resolved campaign activity read (umbrella task 8.3).
+ * Durable, role-resolved campaign activity read.
  *
  * `projectCampaignActivityForViewer` is pure and takes an audience as an
  * argument; something has to decide WHICH audience a caller actually is.

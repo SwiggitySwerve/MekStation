@@ -168,10 +168,6 @@ export class EquipmentCalculatorService {
     return this.registry.isVariable(equipmentId);
   };
 
-  // ============================================================================
-  // HELPERS
-  // ============================================================================
-
   /**
    * Build formula context from variable equipment context
    */

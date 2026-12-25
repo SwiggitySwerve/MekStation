@@ -57,12 +57,6 @@ interface CampaignMirrorState {
   localPeerId: string | null;
   /** Highest event sequence applied — drives resync from the last seq. */
   lastSequence: number;
-  /**
-   * True when the host has disconnected: the mirror is frozen (it is
-   * already read-only) and the guest UI shows a paused banner (design
-   * D6 / spec scenario "Host disconnect pauses the session").
-   */
-  paused: boolean;
 }
 
 interface CampaignMirrorActions {
@@ -95,8 +89,6 @@ interface CampaignMirrorActions {
    * that arrived interleaved with live events still converges.
    */
   applyEvent: (event: ICampaignEvent) => ICampaignAuthoritativeFold | null;
-  /** Mark the session paused — the host disconnected (design D6). */
-  pause: () => void;
   /** Reset the mirror (leaving a campaign / test teardown). */
   reset: () => void;
 }
@@ -108,7 +100,6 @@ const INITIAL_STATE: CampaignMirrorState = {
   peers: null,
   localPeerId: null,
   lastSequence: -1,
-  paused: false,
 };
 
 /**
@@ -128,7 +119,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       localPeerId,
       campaign: null,
       lastSequence: -1,
-      paused: false,
     });
   },
 
@@ -152,7 +142,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       return {
         campaign: next.state,
         lastSequence: next.lastSequence,
-        paused: false,
       };
     });
     return accepted;
@@ -180,10 +169,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       };
     });
     return accepted;
-  },
-
-  pause: (): void => {
-    set({ paused: true });
   },
 
   reset: (): void => {

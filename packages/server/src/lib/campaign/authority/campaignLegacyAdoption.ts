@@ -1,6 +1,5 @@
 /**
- * Legacy campaign adoption (design-campaign-authority-and-sync task 1.4;
- * design D8; OD-mvp-hard-cutover).
+ * Legacy campaign adoption.
  *
  * Real campaigns already live in browsers. When such a copy first meets a
  * server that has never heard of it, adoption makes this server its source

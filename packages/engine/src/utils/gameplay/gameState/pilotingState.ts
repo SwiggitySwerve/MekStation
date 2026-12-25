@@ -61,6 +61,9 @@ export function applyPSRResolved(
       pendingPSRs: (unit.pendingPSRs ?? []).filter(
         (psr) => psr.reason !== payload.reason,
       ),
+      ...(payload.edgePointsRemaining !== undefined
+        ? { edgePointsRemaining: payload.edgePointsRemaining }
+        : {}),
     };
     if (
       payload.reasonCode === PSRTrigger.MASCFailure ||
@@ -75,9 +78,6 @@ export function applyPSRResolved(
       const { state } = resolved.combatState;
       return {
         ...resolved,
-        ...(payload.edgePointsRemaining !== undefined
-          ? { edgePointsRemaining: payload.edgePointsRemaining }
-          : {}),
         combatState: {
           kind: 'aero' as const,
           state: {
@@ -108,19 +108,13 @@ function applyBoosterCheck(
   unit: IUnitGameState,
   payload: IPSRResolvedPayload,
 ): IUnitGameState {
-  const rolled = {
-    ...unit,
-    ...(payload.edgePointsRemaining !== undefined
-      ? { edgePointsRemaining: payload.edgePointsRemaining }
-      : {}),
-  };
   if (payload.reasonCode === PSRTrigger.MASCFailure) {
-    return { ...rolled, mascUsedThisTurn: true };
+    return { ...unit, mascUsedThisTurn: true };
   }
   return payload.passed || payload.edgeSuperseded
-    ? { ...rolled, superchargerUsedThisTurn: true }
+    ? { ...unit, superchargerUsedThisTurn: true }
     : {
-        ...rolled,
+        ...unit,
         superchargerUsedThisTurn: true,
         hasSupercharger: false,
         activeSupercharger: false,
