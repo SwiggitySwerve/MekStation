@@ -1,5 +1,5 @@
 /**
- * Private-record insert/row guards (authority-audit PR 5).
+ * Private-record insert/row guards.
  *
  * Closed-set and opaque-ref law live here so the SQLite adapter stays a
  * persistence seam. generateOpaqueRef uses crypto randomness only; it

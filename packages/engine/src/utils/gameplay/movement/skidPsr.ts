@@ -101,7 +101,7 @@ export function planSkiddingPSRs(
       context.step.index,
       calculateMovementBeforeSkidModifier(
         countHexesMovedBeforeStep(context.steps, context.step.index),
-      ) + (ice ? terrainPilotingModifier(features) : 0),
+      ) + (ice ? terrainPilotingModifier(features, []) : 0),
     ),
   ];
 }

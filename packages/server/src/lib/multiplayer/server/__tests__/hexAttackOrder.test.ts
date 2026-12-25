@@ -138,7 +138,7 @@ it('carries a kick at a building to the melee phase', async () => {
   });
 });
 
-it('refuses another player, and a building that is not there', async () => {
+it('refuses another player, a building that is not there and a mark for an ordinary round', async () => {
   const { payload } = await open();
   const before = await log();
   expect(refusals(await battle.order('ally', payload))).toHaveLength(1);
@@ -147,6 +147,10 @@ it('refuses another player, and a building that is not there', async () => {
       await battle.order('guest', { ...payload, targetKind: 'building' }),
     ),
   ).toHaveLength(1);
+  const marked = toServerIntent(
+    hostedBattleIntent('peer', { ...payload, homingTargetId: 'unit-host' }),
+  )!;
+  expect(refusals(await battle.order('guest', marked))).toHaveLength(1);
   expect(await log()).toEqual(before);
 });
 

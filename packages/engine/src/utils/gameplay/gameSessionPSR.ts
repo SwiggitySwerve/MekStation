@@ -97,7 +97,7 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
 export { resolvePendingPSRs } from './gameSessionPSRResolution';
 
 /**
- * Per `wire-piloting-skill-rolls` task 9: prone unit attempts to stand.
+ * Prone unit attempts to stand.
  * Enqueues an `AttemptStand` PSR trigger, immediately rolls, and on
  * success emits `UnitStood` (clears prone). On failure the unit falls again
  * where it stands, with the damage and pilot roll of any other fall (MegaMek

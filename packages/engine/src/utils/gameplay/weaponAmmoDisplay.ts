@@ -1,6 +1,5 @@
 /**
- * Live per-weapon ammo counters for display surfaces (Wave 3 residual —
- * command-screens re-audit follow-up).
+ * Live per-weapon ammo counters for display surfaces.
  *
  * The store's `unitWeapons` display map is derived ONCE at session adoption
  * (`deriveSupplementalDisplayData`), so it deliberately omits ammo counters:

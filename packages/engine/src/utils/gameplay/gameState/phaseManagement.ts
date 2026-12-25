@@ -127,7 +127,7 @@ export function applyTurnStarted(
   const { sweptINarcPods } = event.payload as { sweptINarcPods?: string[] };
   const units = { ...sweepINarcPods(state, sweptINarcPods).units };
   for (const [unitId, held] of Object.entries(units)) {
-    // Per `wire-piloting-skill-rolls` task 1.3: clear any PSRs that
+    // Clear any PSRs that
     // survived the prior turn's End phase (a defensive reset — the
     // End phase's `resolvePendingPSRs` should have drained them, but
     // if a caller advanced past End without resolving, a stale queue

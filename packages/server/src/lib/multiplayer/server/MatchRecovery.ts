@@ -1,7 +1,7 @@
 /**
  * MatchRecovery — server-startup active-match recovery.
  *
- * Per `harden-multiplayer-transport` design D3: on server startup the
+ * On server startup the
  * recovery routine queries the durable store for every match with
  * `status: 'active'` and, for each one, constructs a fresh
  * `ServerMatchHost` whose `InteractiveSession` is rebuilt by replaying
@@ -78,7 +78,7 @@ export interface IRecoverableMatchStore extends IMatchStore {
   listActiveMatches(): Promise<readonly IMatchMeta[]>;
 }
 
-/** One refused authority, and why (umbrella 15.3). */
+/** One refused authority, and why. */
 export interface IMatchRecoveryBlock {
   readonly matchId: string;
   readonly reason: AuthorityRecoveryBlockedReason;
@@ -252,7 +252,7 @@ export async function rebuildSessionFromEvents(
  * two cannot drift on the order the cursors are restored in: the
  * undelivered-only broadcast consults the persisted cursors, so the
  * drain of publications the dead process never sent has to run after
- * the restore, not before it (umbrella 7.1).
+ * the restore, not before it.
  */
 async function registerRecoveredHost(
   hosts: Map<string, ServerMatchHost>,

@@ -38,10 +38,6 @@ import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
 import { weaponTypeText } from './weaponTypeText';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /** A unit on the battlefield that could act as a spotter */
 export interface ISpotterCandidate {
   /** Unit entity ID */
@@ -204,9 +200,7 @@ export interface IIndirectFireResult {
   readonly basis?: IndirectFireBasis;
 }
 
-// =============================================================================
 // Spotter Validation
-// =============================================================================
 
 function hasAirborneAeroSpottingEquipment(
   candidate: ISpotterCandidate,
@@ -413,9 +407,7 @@ export function findBestSpotter(
   return best;
 }
 
-// =============================================================================
 // Indirect Fire Validation
-// =============================================================================
 
 /**
  * Launchers with an indirect shot only when switched to it: an MML, which
@@ -680,9 +672,7 @@ export function resolveIndirectFire(
   );
 }
 
-// =============================================================================
 // Combined Indirect Fire Resolution
-// =============================================================================
 
 /**
  * Full indirect fire resolution including semi-guided LRM handling.

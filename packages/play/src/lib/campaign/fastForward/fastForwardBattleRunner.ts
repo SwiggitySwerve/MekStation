@@ -10,7 +10,7 @@ export interface FastForwardBridgedScenarioHandoff {
   readonly scenarioId: string;
   readonly contractId: string;
   readonly encounterId: string;
-  /** The run-wide head, when the gate is on (umbrella 10.3). */
+  /** The run-wide head, when the gate is on. */
   readonly expectedHead?: IExpectedBranchHead;
 }
 
@@ -33,10 +33,10 @@ export class NobodyCanDeployError extends Error {
 }
 
 /**
- * Injected combat-runner hand-off (group 3 stub point, task 2.1c). Returns
+ * Injected combat-runner hand-off. Returns
  * `null` to skip a bridged scenario without recording a battle (e.g. a
  * `Draft`-status encounter with no resolvable force — left to the runner's
- * judgment per design Open Questions), and throws `NobodyCanDeployError` when
+ * judgment), and throws `NobodyCanDeployError` when
  * the whole team has to stay home.
  */
 export type FastForwardBattleRunner = (

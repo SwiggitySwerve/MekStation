@@ -4,22 +4,33 @@ import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { foliageLevel } from '@/utils/gameplay/foliage';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { ULTRA_RUBBLE_MINIMUM_LEVEL } from '@/utils/gameplay/pilotingSkillRolls/environmentFactories';
+import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 /**
  * What the ground adds to a 'Mech's piloting check in its own hex (MegaMek
- * 48fcb2f64, Terrain.java:310-384, for the terrain this game has). A 'Mech on
+ * 48fcb2f64, Terrain.java:310-384, for the terrain this game has); a Forest
+ * Ranger takes 1 less in jungle (Entity.java:13600). A 'Mech on
  * a bridge is above the ground (Entity.java:13624).
  */
 export function terrainPilotingModifier(
   terrainFeatures: readonly ITerrainFeature[],
+  abilities: readonly string[] | undefined,
 ): number {
   if (hasTerrainFeature(terrainFeatures, TerrainType.Bridge)) return 0;
-  return terrainFeatures.reduce((sum, { type, level }) => {
+  return terrainFeatures.reduce((sum, feature) => {
+    const { type, level } = feature;
     if (level <= 0) return sum;
     switch (type) {
+      case TerrainType.Jungle:
+        return (
+          sum +
+          foliageLevel(feature) -
+          (hasSPA(abilities ?? [], 'tm_forest_ranger') ? 1 : 0)
+        );
       case TerrainType.Ice:
         return sum + 4;
       case TerrainType.Sand:
@@ -45,6 +56,7 @@ export function terrainPilotingModifier(
 export function vehicleTerrainModifier(
   terrainFeatures: readonly ITerrainFeature[],
   floats: boolean,
+  abilities: readonly string[] | undefined,
 ): number {
   const felt = floats
     ? terrainFeatures.filter(
@@ -52,7 +64,7 @@ export function vehicleTerrainModifier(
       )
     : terrainFeatures;
   return (
-    terrainPilotingModifier(felt) +
+    terrainPilotingModifier(felt, abilities) +
     (hasTerrainFeature(terrainFeatures, TerrainType.Swamp) ? 1 : 0)
   );
 }

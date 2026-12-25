@@ -29,21 +29,15 @@ import {
   type ShareLinkRepository,
 } from './ShareLinkRepository';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Options for creating a share link
  */
 export interface ICreateShareLinkOptions {
-  /** Type of scope */
   scopeType: PermissionScopeType;
   /** ID of item/folder (null for category/all) */
   scopeId?: string | null;
   /** Category for category-level shares */
   scopeCategory?: ContentCategory | null;
-  /** Permission level */
   level: PermissionLevel;
   /** Expiry time (null for never) */
   expiresAt?: string | null;
@@ -73,19 +67,11 @@ function shareLinkOperationFailure(
   };
 }
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Default base URL for share links */
 const DEFAULT_BASE_URL = 'mekstation://share';
 
 /** Web fallback URL pattern */
 const WEB_BASE_URL = '/share';
-
-// =============================================================================
-// Service
-// =============================================================================
 
 /**
  * Share Link Service for managing shareable URLs
@@ -99,9 +85,6 @@ export class ShareLinkService {
     this.baseUrl = baseUrl || DEFAULT_BASE_URL;
   }
 
-  /**
-   * Create a new share link
-   */
   readonly create = async (
     options: ICreateShareLinkOptions,
   ): Promise<IShareLinkOperationResult> => {
@@ -136,9 +119,6 @@ export class ShareLinkService {
     }
   };
 
-  /**
-   * Build URL from token
-   */
   readonly buildUrl = (token: string): string => {
     return `${this.baseUrl}/${token}`;
   };
@@ -151,9 +131,6 @@ export class ShareLinkService {
     return `${base}${WEB_BASE_URL}/${token}`;
   };
 
-  /**
-   * Extract token from URL
-   */
   readonly extractToken = (url: string): string | null => {
     // A link: mekstation://share/TOKEN, /share/TOKEN or a full web URL
     const webToken = url.match(/\/share\/([A-Za-z0-9_-]+)/)?.[1];
@@ -359,10 +336,6 @@ export class ShareLinkService {
     return Math.max(0, link.maxUses - link.useCount);
   };
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const shareLinkServiceFactory: SingletonFactory<ShareLinkService> =
   createSingleton((): ShareLinkService => new ShareLinkService());

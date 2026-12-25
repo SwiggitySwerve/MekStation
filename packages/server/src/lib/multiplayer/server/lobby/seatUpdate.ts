@@ -1,5 +1,5 @@
 /**
- * The one guarded seat writer (M-H2, Wave 4).
+ * The one guarded seat writer.
  *
  * Seat and roster mutations (REST spectate, lobby intents, spectator detach,
  * AI conversion) store the whole `seats` array, so an unchecked write could

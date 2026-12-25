@@ -114,9 +114,7 @@ export interface IStoredFormula {
   readonly modifiedAt: number;
 }
 
-// ============================================================================
 // HELPER FUNCTIONS FOR CREATING FORMULAS
-// ============================================================================
 
 /**
  * Create a FIXED value formula
@@ -186,9 +184,7 @@ export function plus(base: IFormula, bonus: number): IFormula {
   return { type: 'PLUS', base, bonus };
 }
 
-// ============================================================================
 // VALIDATION
-// ============================================================================
 
 type FormulaValidator = (formula: IFormula) => string[];
 

@@ -1,5 +1,5 @@
 /**
- * Per-socket grant delivery session (design D5 + D7, task 3.3).
+ * Per-socket grant delivery session.
  *
  * Backfill and live items both come from projectCampaignStreamForGrant
  * so scope filtering and sequence assignment share one path. Live

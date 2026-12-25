@@ -21,7 +21,7 @@
  *
  * @module lib/campaign/dayAdvancement
  *
- * # Pipeline Order (Wave 5 / `wire-encounter-to-campaign-round-trip`)
+ * # Pipeline Order
  *
  * A campaign day runs through the `DayPipelineRegistry`
  * (`useCampaignStore.advanceDay` uses `advanceDayViaPipeline`). The canonical
@@ -35,12 +35,12 @@
  *   6. dailyCostsProcessor         (FINANCES = 700)
  *   7. randomEventsProcessor / market processors (EVENTS = 800)
  *
- * The post-battle → salvage → repair → contract chain (#2–#5) is the
- * Wave 5 invariant: each step consumes the previous step's output, and
+ * The post-battle → salvage → repair → contract chain (#2–#5) is an
+ * invariant: each step consumes the previous step's output, and
  * contract closure logic depends on all three battle-effects processors
  * having completed.
  *
- * # PR3 Dependency Map — Processor cross-read audit (task 4.1)
+ * # Dependency Map — Processor cross-read audit
  *
  * Each processor in the `DayPipelineRegistry` pipeline receives the
  * previous processor's output `ICampaign` as its input. The READ side of
@@ -77,8 +77,8 @@
  *       counters, not wound state or XP. Independent of healing.
  *
  *   turnoverProcessor (phase 100)
- *     READ : already reads from the roster + vault stores
- *       (PR2 complete). No `campaign.personnel` read on the READ side.
+ *     READ : already reads from the roster + vault stores.
+ *       No `campaign.personnel` read on the READ side.
  *     WRITE: returns spread with updated `personnel` map (departure status).
  *     DEPENDENCY ON PRIOR: none.
  *
@@ -88,12 +88,10 @@
  *     DEPENDENCY ON PRIOR: none — read is additive event generation only.
  *
  * CONCLUSION: No processor N reads state written into `campaign.personnel`
- * by processor N-1 as a precondition for its own read-phase logic. The
- * atomic repointing in PR3 can pre-build `(entries, pilotsByPilotId)` from
- * stores once per processor's `process()` call without correctness risk.
+ * by processor N-1 as a precondition for its own read-phase logic.
  * Each processor calls `stores.roster.getState().pilots` and
  * `buildPilotLookup(stores.vault.getState().pilots)` independently, which
- * is consistent with the `turnoverProcessor` pattern proven in PR2.
+ * is consistent with the `turnoverProcessor` pattern.
  */
 
 import { RandomEventCategory } from '@/types/campaign/events/randomEventTypes';
@@ -114,9 +112,7 @@ import {
 } from './dayPipeline';
 import { asEventDataShape } from './utils/processorHelpers';
 
-// =============================================================================
 // Pipeline Integration
-// =============================================================================
 
 /** The events the day report tells in their own words. */
 const NEWS_EVENTS: ReadonlySet<string> = new Set([
