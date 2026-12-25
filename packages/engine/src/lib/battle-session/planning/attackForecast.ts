@@ -163,13 +163,6 @@ type ForecastRows = Map<
   }
 >;
 
-export function forecastByWeaponId(
-  intent: IAttackIntentState,
-  context: IAttackComposerContext,
-): ForecastRows {
-  return projectComposerAssignments(intent, context).forecasts;
-}
-
 /** The weapons declared earlier this turn, then the drafted volley's. */
 export function composedWeaponIds(
   intent: IAttackIntentState,

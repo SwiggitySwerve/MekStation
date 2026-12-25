@@ -31,8 +31,6 @@ import type {
  */
 export type ReadCustomCombatDefinition = CustomUnitDefinitionReader;
 
-export const isCustomCombatUnitRef = isCustomCombatReference;
-
 /**
  * Validate a PRESENT recorded snapshot with the strict schema. Unknown
  * nested construction keys fail closed; this must not project/strip.
@@ -42,7 +40,7 @@ export function requireRecordedCustomCombatSnapshot(
   payload: unknown,
   unitRef: string,
 ): CustomCombatSnapshot {
-  if (!isCustomCombatUnitRef(unitRef)) {
+  if (!isCustomCombatReference(unitRef)) {
     throw new Error(
       'Recorded custom construction requires a custom unit reference',
     );
@@ -127,7 +125,7 @@ async function attachRecordedCustomCombatSnapshot(
       ),
     };
   }
-  if (!isCustomCombatUnitRef(unit.unitRef)) {
+  if (!isCustomCombatReference(unit.unitRef)) {
     return unit;
   }
   if (readCustom === undefined) {
@@ -185,7 +183,7 @@ export async function adaptAssignedCatalogUnits(
       !slot ||
       assigned.has(sessionUnitId) ||
       slot.unitRef !== unit.unitRef ||
-      isCustomCombatUnitRef(slot.unitRef) ||
+      isCustomCombatReference(slot.unitRef) ||
       slot.customUnitDefinition !== undefined
     )
       throw new Error(`Invalid assigned design for ${sessionUnitId}.`);
@@ -259,7 +257,7 @@ async function adaptRecoveredGameUnit(
   if (adaptedUnit !== null) {
     return adaptedUnit;
   }
-  if (isCustomCombatUnitRef(gameUnit.unitRef)) {
+  if (isCustomCombatReference(gameUnit.unitRef)) {
     throw new Error(
       `Custom unit '${gameUnit.id}' (unitRef '${gameUnit.unitRef}') has no recorded snapshot and no authoritative definition`,
     );

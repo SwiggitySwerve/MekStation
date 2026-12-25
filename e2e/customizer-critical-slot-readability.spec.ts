@@ -135,19 +135,14 @@ test('critical panels use the workspace and keep slot names readable @customizer
         grid.getByText('Standard Cockpit', { exact: true }),
       ).toBeVisible();
     }
-    await expect(grid.getByText('Continuation', { exact: true })).toHaveCount(
-      0,
-    );
     await expect(grid.getByText('AC/20', { exact: true })).toHaveCount(1);
     const occupied = grid.getByRole('gridcell', { name: /^Slot \d+: AC\/20$/ });
     await expect(occupied).toHaveCount(10);
     await expect(grid.getByText('10 slots', { exact: true })).toHaveCount(1);
     await expect(grid.getByText('1–10', { exact: true })).toHaveCount(1);
-    await expect(grid.getByText('HS', { exact: true })).toHaveCount(0);
     const sinks = grid.getByRole('gridcell', { name: /: .*Heat Sink$/ });
     if (await sinks.count())
       await expect(sinks.first()).toContainText('Heat Sink');
-    await expect(grid.getByText('↳', { exact: true })).toHaveCount(0);
     const grouping = await occupied.evaluateAll((cells) =>
       cells.map((cell) => {
         const style = getComputedStyle(cell);

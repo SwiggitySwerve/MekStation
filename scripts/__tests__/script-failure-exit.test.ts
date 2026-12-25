@@ -72,6 +72,17 @@ describe('repository scripts that fail', () => {
     expect(result.status).toBe(1);
   });
 
+  it('test-cdn-access exits 1 when it finds no sheets to test', () => {
+    const result = run(makeRoot(), [
+      '--import',
+      tsxLoader,
+      script('mm-data', 'test-cdn-access.ts'),
+    ]);
+
+    expect(result.stderr).toContain('public/record-sheets');
+    expect(result.status).toBe(1);
+  });
+
   it('engine-harness writes the profile and report into a new folder', () => {
     const out = path.join(makeRoot(), 'absent', 'engine.json');
 

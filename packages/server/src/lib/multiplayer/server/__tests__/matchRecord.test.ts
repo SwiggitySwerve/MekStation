@@ -13,6 +13,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -28,10 +29,7 @@ import {
   DurableMatchStore,
   _setFailAtHeadUpdateForTests,
 } from '../DurableMatchStore';
-import {
-  hasCommittedGameEnded,
-  readEffectiveCommittedEvents,
-} from '../matchCompletion';
+import { readEffectiveCommittedEvents } from '../matchCompletion';
 import {
   matchEntrySigningBytes,
   matchRecordHeaderDigest,

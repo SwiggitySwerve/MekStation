@@ -161,7 +161,7 @@ function convertibleUnitHeightFromUnitData(
   }
   if (isQuadVeeUnitData(unitData)) {
     const mode = quadVeeConversionModeFromUnitData(unitData);
-    return mode === 'vehicle' ? 0 : standingMekHeight(unitData);
+    return mode === 'mek' ? standingMekHeight(unitData) : 0;
   }
   return undefined;
 }

@@ -7,19 +7,15 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /**
  * Unit combat status.
  */
 export type UnitCombatStatus =
   | 'operational' // Fully functional
-  | 'damaged' // Light damage (<25%)
-  | 'heavy_damage' // Moderate damage (25-50%)
-  | 'critical' // Severe damage (>50%)
-  | 'crippled' // Near destruction (>75%)
+  | 'damaged' // Light damage
+  | 'heavy_damage' // Moderate damage
+  | 'critical' // Severe damage
+  | 'crippled' // Near destruction
   | 'destroyed'; // Unit destroyed
 
 /**
@@ -41,28 +37,6 @@ export interface IDamageAssessment {
   /** Can the unit still fight effectively? */
   readonly combatEffective: boolean;
 }
-
-/**
- * Location damage state.
- */
-export interface ILocationDamage {
-  /** Location name */
-  readonly location: string;
-  /** Current armor */
-  readonly armorCurrent: number;
-  /** Maximum armor */
-  readonly armorMax: number;
-  /** Current structure */
-  readonly structureCurrent: number;
-  /** Maximum structure */
-  readonly structureMax: number;
-  /** Is location destroyed? */
-  readonly isDestroyed: boolean;
-}
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /**
  * Damage thresholds for status determination.
@@ -97,10 +71,6 @@ function determineCombatStatus(
   }
   return 'operational';
 }
-
-// =============================================================================
-// Calculator Functions
-// =============================================================================
 
 /**
  * Calculate damage percentage for a unit.
@@ -150,10 +120,7 @@ export function assessUnitDamage(
 
   // Combat effectiveness check
   const combatEffective =
-    !unit.destroyed &&
-    unit.pilotConscious &&
-    status !== 'destroyed' &&
-    status !== 'crippled';
+    !unit.destroyed && unit.pilotConscious && status !== 'crippled';
 
   return {
     armorDamagePercent,

@@ -14,16 +14,11 @@ import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
-const VALID_UNIT_TYPE_CONSTRUCTION_CATEGORY = ValidationCategory.CONSTRUCTION;
-
-/**
- * VAL-UNIV-003: Valid Unit Type
- */
 export const ValidUnitType: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-003',
   name: 'Valid Unit Type',
   description: 'Unit type must be valid UnitType enum value',
-  category: VALID_UNIT_TYPE_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   applicableUnitTypes: 'ALL',
   priority: 3,
 

@@ -1,19 +1,18 @@
 /**
- * Attack Intent derived-state helpers (change `attack-phase-intent-composer`,
- * design D5/D6/D7) — the pure derivation layer between the stored
- * `IAttackIntentState` and the composer UI.
+ * Attack Intent derived-state helpers: the pure derivation layer between the
+ * stored `IAttackIntentState` and the composer UI.
  *
  * Every value here is DERIVED, never stored, and every rules number is
  * consumed verbatim from existing code paths:
  *   - per-weapon legality → `deriveCombatWeaponRangeOptions`
  *     (`combatProjection.weaponOptions`) with the target arc recomputed
- *     under the composed twist (D7 live recomputation);
+ *     under the composed twist;
  *   - secondary-target penalty → `ISecondaryTarget` context consumed by
  *     `calculateToHit` via `calculateSecondaryTargetModifier`
  *     (`secondary-target-tracking`, consumed as-is);
  *   - ledger totals → weapon impact values (`weaponImpactForStatus`) and
  *     the 2d6 forecast probabilities the caller sources from
- *     `buildToHitForecast`.
+ *     `projectComposerAssignments`.
  *
  * There is NO UI-local attack math in this module — it composes existing
  * calculators and aggregates their outputs.
@@ -89,7 +88,7 @@ function intentAttackerArcContext(
 }
 
 /**
- * Per-weapon legality rows for one candidate target, mount- and twist-aware (D7):
+ * Per-weapon legality rows for one candidate target, mount- and twist-aware:
  * range / arc / environment / readiness gating with rules-backed
  * `blockedReason`s, consumed verbatim from `deriveCombatWeaponRangeOptions`.
  * Torso and arm weapons follow effective torso facing while leg-mounted and
@@ -203,7 +202,7 @@ export function intentWeaponGeometry(
  * into `calculateToHit` (via `IAttackerState.secondaryTarget`): the
  * volley's non-primary targets take the secondary-target penalty — +1 in
  * the attacker's (twist-adjusted) front arc, +2 elsewhere — per
- * `secondary-target-tracking`, consumed as-is (D8). `undefined` for the
+ * `secondary-target-tracking`, consumed as-is. `undefined` for the
  * primary target and for those a crew's gunner fires at freely (no modifier
  * row at all).
  */
@@ -247,7 +246,7 @@ export interface IVolleyLedgerTotals {
  * damage, and the volley-level hit probability. Damage/heat values come
  * from the same `weaponImpactForStatus` numbers the combat projection
  * uses; per-weapon probabilities come from the caller's
- * `buildToHitForecast` rows (0–100) keyed by weapon id — weapons without
+ * forecast rows (0–100) keyed by weapon id — weapons without
  * a forecast row (e.g. blocked) contribute 0 probability but still count
  * their heat, because a fired weapon heats up whether or not it hits.
  */

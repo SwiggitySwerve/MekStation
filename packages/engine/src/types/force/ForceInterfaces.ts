@@ -7,10 +7,6 @@
 import type { IEntity } from '../core/IEntity';
 import type { UnitFamily } from '../unit/UnitIndex';
 
-// =============================================================================
-// Enums
-// =============================================================================
-
 /**
  * Force type determines the organizational structure.
  * Based on Inner Sphere / Clan conventions.
@@ -66,10 +62,6 @@ export enum ForceStatus {
   Disbanded = 'disbanded',
 }
 
-// =============================================================================
-// Assignment Interfaces
-// =============================================================================
-
 /**
  * Assignment of a pilot to a mech within a force.
  */
@@ -108,10 +100,6 @@ export interface IUpdateAssignmentRequest {
   readonly position?: ForcePosition;
   readonly notes?: string;
 }
-
-// =============================================================================
-// Force Interfaces
-// =============================================================================
 
 /**
  * Calculated force statistics.
@@ -187,10 +175,6 @@ export interface IUpdateForceRequest {
   readonly description?: string;
 }
 
-// =============================================================================
-// Hierarchy Types
-// =============================================================================
-
 /**
  * Force with resolved hierarchy (children populated).
  */
@@ -212,10 +196,6 @@ export interface IForceSummary {
   readonly depth: number; // Hierarchy depth for indentation
   readonly parentId?: string;
 }
-
-// =============================================================================
-// Validation Types
-// =============================================================================
 
 /**
  * Force validation result.
@@ -239,10 +219,6 @@ export interface IForceValidationWarning {
   readonly slot?: number;
   readonly assignmentId?: string;
 }
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 const DEFAULT_SLOT_COUNT_BY_FORCE_TYPE: Readonly<Record<ForceType, number>> = {
   [ForceType.Lance]: 4,

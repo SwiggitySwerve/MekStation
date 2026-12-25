@@ -168,7 +168,7 @@ const jammed = ({ session }: ICampaignBattle): boolean =>
 export const jammedTankBattle = (): Promise<ICampaignBattle> =>
   findBattle({
     needs: 'a jammed turret on a tank that can still shoot',
-    firstSeed: 43,
+    firstSeed: 53,
     seeds: 400,
     play: (seed) => {
       let battle = battleOf(DEMOLISHER, ATLAS, seed);
@@ -191,7 +191,7 @@ export const jammedGunBattle = async (): Promise<
 > => {
   const found = await findBattle({
     needs: 'a jammed gun on a tank that can still shoot',
-    firstSeed: 1,
+    firstSeed: 20,
     seeds: 400,
     play: (seed) => {
       let battle = battleOf(MANTICORE, ATLAS, seed);

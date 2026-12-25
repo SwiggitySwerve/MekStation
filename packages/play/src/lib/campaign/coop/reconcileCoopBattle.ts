@@ -30,11 +30,9 @@ import type {
   ICoopRosterChange,
 } from '@/types/campaign/CoopBattleConsequences';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  isSalvageEligibleAfterExit,
-  readDeltaExitReason,
-} from '@/lib/battle-session/outcome/deltaExitReason';
+import { isSalvageFor } from '@/lib/battle-session/outcome/deltaExitReason';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
 // =============================================================================
@@ -51,7 +49,7 @@ export interface ICoopReconciliationResult {
   readonly events: readonly ICampaignEvent[];
   /** The first failure reason, when `ok` is false. */
   readonly error?: string;
-  /** A later outcome version requires the coordinated-correction boundary. */
+  /** A later outcome version never replaces the accepted one here. */
   readonly conflict?: {
     readonly kind: 'outcome-version-conflict';
     readonly outcomeId: string;
@@ -220,7 +218,7 @@ async function walkReconciliationDoors(
 export function deriveCoopBattleConsequences(input: {
   readonly outcome: ICombatOutcome;
   readonly campaignId: string;
-  readonly playerSide: string;
+  readonly playerSide: GameSide;
   readonly missionPayout: number;
   readonly designations: Readonly<Record<string, string>>;
 }): ICoopBattleConsequences {
@@ -230,7 +228,7 @@ export function deriveCoopBattleConsequences(input: {
   // Roster changes — every player-side unit that took damage or was
   // destroyed. An intact unit produces no change event.
   const rosterChanges: ICoopRosterChange[] = [];
-  // Salvage — a coarse estimate from destroyed OpFor units. A richer
+  // Salvage — a coarse estimate from what the OpFor left on the field. A richer
   // loop computes BV-weighted salvage; the default credits a flat
   // per-wreck value so the pool reflects the battle.
   let salvageValue = 0;
@@ -249,14 +247,7 @@ export function deriveCoopBattleConsequences(input: {
             ? 'destroyed'
             : 'damaged',
       });
-    } else if (
-      isSalvageEligibleAfterExit(
-        readDeltaExitReason(outcome, delta),
-        delta.destroyed,
-      )
-    ) {
-      // A destroyed OpFor unit, or one abandoned by ejection, yields
-      // salvage; one that retreated does not.
+    } else if (isSalvageFor(playerSide, outcome, delta)) {
       salvageValue += PER_WRECK_SALVAGE;
     }
   }

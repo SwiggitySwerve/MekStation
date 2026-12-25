@@ -1261,6 +1261,7 @@ async function runCached({
     stale: [],
     exitCode: 0,
   };
+  const passed = new Set(hits);
 
   if (misses.length > 0) {
     const run = await execute(misses.map((k) => k.file));
@@ -1270,11 +1271,13 @@ async function runCached({
     // open handles), and a pass from such a run must never be reused.
     if (run.exitCode === 0 && mode !== 'off') {
       for (const k of misses) {
-        if (k.key && run.results.get(k.file) === 'passed')
+        if (k.key && run.results.get(k.file) === 'passed') {
           store.put(k.key, {
             file: k.file,
             passedAt: new Date().toISOString(),
           });
+          passed.add(k);
+        }
       }
     }
     if (run.exitCode !== 0) return report; // a real failure: do not spend time verifying
@@ -1300,6 +1303,11 @@ async function runCached({
     if (report.stale.length > 0 || rerun.exitCode !== 0)
       report.exitCode = rerun.exitCode || 1;
   }
+  // For main, when it skips the tests this run passed (keep-jest-results.mjs).
+  if (report.exitCode === 0)
+    report.passes = keyed
+      .filter((k) => passed.has(k))
+      .map(({ file, key }) => ({ file, key }));
   return report;
 }
 

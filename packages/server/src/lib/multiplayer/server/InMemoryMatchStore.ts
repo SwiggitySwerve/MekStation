@@ -118,7 +118,6 @@ export class InMemoryMatchStore
       supersededOutcomes: [],
       started: null,
       baseline: null,
-      importedLegacy: false,
       closed: false,
     });
     if (meta.roomCode) {
@@ -380,11 +379,6 @@ export class InMemoryMatchStore
       throw new Error('journal-authority-baseline already exists');
     }
     rec.baseline = baseline;
-  };
-
-  hasImportedLegacyStream = (matchId: string): boolean => {
-    const rec = this.records.get(matchId);
-    return rec?.importedLegacy === true;
   };
 
   /** See `IPublicationOutboxStore.listPendingPublications`. */

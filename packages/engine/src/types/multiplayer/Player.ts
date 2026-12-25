@@ -18,10 +18,6 @@ import { z } from 'zod';
 
 import { isPlayerIdShape } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 
-// =============================================================================
-// IPlayerRef — minimal seat occupant view
-// =============================================================================
-
 /**
  * The smallest description of a player the server needs to assign a seat
  * and render lobby UI. `avatarUrl` is optional so a brand-new identity
@@ -40,10 +36,6 @@ export const PlayerRefSchema = z.object({
   displayName: z.string().min(1).max(64),
   avatarUrl: z.string().url().optional(),
 });
-
-// =============================================================================
-// IPlayerToken — signed bearer credential
-// =============================================================================
 
 /**
  * Optional binding of a bearer token to one socket surface. When
@@ -98,10 +90,6 @@ export const PlayerTokenSchema = z.object({
   scope: PlayerTokenScopeSchema.optional(),
 });
 
-// =============================================================================
-// IPlayerProfile — server-side persisted record
-// =============================================================================
-
 /**
  * Server-side persisted view of a player. Built lazily the first time a
  * `playerId` connects; updated on each subsequent connection.
@@ -115,10 +103,6 @@ export interface IPlayerProfile {
   readonly lastSeenAt: string;
   readonly avatarUrl?: string;
 }
-
-// =============================================================================
-// Wire helpers — base64-encoded JSON for headers + query strings
-// =============================================================================
 
 /**
  * Encode a token as base64-of-JSON for transport. Used by the client

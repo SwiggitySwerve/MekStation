@@ -101,12 +101,7 @@ export interface IProtoArmorByLocation {
 // Core ProtoMech unit interface
 // =============================================================================
 
-/**
- * Canonical ProtoMech unit data shape.
- *
- * Uses a discriminated union on `chassisType` so Quad and non-Quad instances
- * carry the correct armor-by-location type at compile time.
- */
+/** Canonical ProtoMech unit data shape. */
 export interface IProtoMechUnit {
   // ---- Identity ----
   readonly id: string;

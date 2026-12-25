@@ -213,15 +213,15 @@ function comparable(play: Awaited<ReturnType<typeof playTwoMissions>>) {
 }
 
 it.each([
-  ['vehicles', 'vehicles:manticore-heavy-tank'],
-  ['aerospace', 'aerospace:stuka-stu-k5'],
+  ['vehicles', 'vehicles:manticore-heavy-tank', 14],
+  ['aerospace', 'aerospace:stuka-stu-k5', 3],
 ] as const)(
   'carries the damage of a saved %s unit to its next battle as the catalog unit does',
-  async (family, catalogRef) => {
+  async (family, catalogRef, firstSeed) => {
     const catalogPlay = await inSoloDatabase(() =>
       findSoloBattle({
         needs: 'alpha damaged and deployable after the first mission',
-        firstSeed: 1,
+        firstSeed,
         play: (seed) =>
           playTwoMissions(family, catalogRef, 'canonical', seed).then(
             (play) => ({ seed, play }),

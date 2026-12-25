@@ -2,7 +2,7 @@
  * Battle Armor Construction Interfaces
  *
  * Defines all types, enums, and interfaces required for Battle Armor
- * construction per the battle-armor-unit-system spec delta.
+ * construction.
  */
 
 import { TechBase } from '@/types/enums/TechBase';
