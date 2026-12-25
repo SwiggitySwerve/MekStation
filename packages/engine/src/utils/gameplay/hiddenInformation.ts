@@ -24,13 +24,12 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
     .map((value) => ({ value, label: LABELS[value] })),
 ];
 
-const HIDDEN_INFORMATION =
-  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start far apart at the map edge; on a small map they may still see each other at once.";
-
-export const HIDDEN_INFORMATION_HELP = `${HIDDEN_INFORMATION} Each player chooses their own unit in the lobby, and nobody else sees it.`;
+export const HIDDEN_INFORMATION_HELP =
+  "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start far apart at the map edge; on a small map they may still see each other at once. Each player chooses their own unit in the lobby, and nobody else sees it.";
 
 /** For a battle against the computer that the player fights. */
-export const HIDDEN_INFORMATION_SOLO_HELP = `${HIDDEN_INFORMATION} You still see when an unseen enemy takes its turn. An order cannot be taken back. A battle you only watch or auto-resolve hides nothing.`;
+export const HIDDEN_INFORMATION_SOLO_HELP =
+  'An enemy shows once one of your units sees it, and you learn more each phase it stays in sight. An order cannot be taken back. Battles you only watch or auto-resolve hide nothing.';
 
 /**
  * Why these seats cannot stand, or null when they can. With hidden information

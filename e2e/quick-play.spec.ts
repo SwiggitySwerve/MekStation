@@ -402,3 +402,117 @@ test.describe('Quick Play Auto-Resolve', () => {
     },
   );
 });
+
+// =============================================================================
+// Quick Play - Hidden Information
+// =============================================================================
+
+/** The battle as the page holds it. */
+const readHiddenBattle = (page: Page) =>
+  page.evaluate(() => {
+    const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+    const { turn, phase, units, fogView } = session!.currentState;
+    return {
+      turn,
+      phase,
+      units: Object.keys(units),
+      contacts: Object.values(fogView?.contacts ?? {}),
+      detail: session!.config.fogDetail,
+      all: JSON.stringify(session),
+    };
+  });
+
+/** One step for the player: a unit goes forward, else the phase goes on. */
+async function playStep(page: Page): Promise<void> {
+  const goFirst = page.getByRole('button', { name: 'Go first', exact: true });
+  if (await goFirst.isVisible()) return goFirst.click();
+  const acted = await page.evaluate(() => {
+    const { gameplay } = window.__ZUSTAND_STORES__!;
+    const battle = gameplay.getState().interactiveSession!;
+    const id = battle.getActiveUnitId();
+    const { phase, units } = battle.getState();
+    if (phase === 'initiative' || !id || units[id]?.side !== 'player')
+      return false;
+    const { facing, position } = units[id];
+    type Walk = Parameters<typeof battle.applyMovement>[3];
+    for (let steps = 5; phase === 'movement' && steps > 0; steps--)
+      if (battle.getActiveUnitId() === id)
+        battle.applyMovement(
+          id,
+          { q: position.q, r: position.r - steps },
+          facing,
+          'walk' as Walk,
+        );
+    if (battle.getActiveUnitId() === id) battle.passActivation(id);
+    gameplay.setState({ session: battle.getSession() });
+    return true;
+  });
+  if (acted) return;
+  const goOn = page.getByTestId('sp-advance-phase-button');
+  if ((await goOn.isVisible()) && (await goOn.isEnabled()))
+    // The phase can go on by itself between the look and the click.
+    await goOn.click({ timeout: 2_000 }).catch(() => undefined);
+}
+
+test.describe('Quick Play Hidden Information', () => {
+  test(
+    'shows an enemy only once a unit of the player has found it',
+    { tag: ['@game', '@recovery'] },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      const enemies = /Awesome|Stinger|Wasp|fixed-opponent/i;
+      await startInteractiveQuickSkirmish(
+        page,
+        [/Wolverine WVR-6R/i, /Marauder MAD-3R/i],
+        7,
+        undefined,
+        undefined,
+        'contact',
+      );
+      const nobodyFound = async () => {
+        const { all, contacts, detail, units } = await readHiddenBattle(page);
+        expect(detail).toBe('contact');
+        expect(units).toHaveLength(2);
+        expect(contacts).toEqual([]);
+        expect(all).not.toMatch(enemies);
+        expect(await page.locator('body').innerText()).not.toMatch(enemies);
+      };
+      await nobodyFound();
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('game-session')).toBeVisible({
+        timeout: 20_000,
+      });
+      await page.waitForFunction(
+        () =>
+          !!window.__ZUSTAND_STORES__?.gameplay.getState().interactiveSession,
+      );
+      await nobodyFound();
+
+      // Unseen enemies move and the game goes on, until one comes in sight.
+      let foundIn = 0;
+      await expect(async () => {
+        await playStep(page);
+        const { contacts, turn } = await readHiddenBattle(page);
+        if (contacts.some(({ seen }) => seen)) foundIn ||= turn;
+        expect(foundIn).toBeGreaterThan(0);
+      }).toPass({ intervals: [50], timeout: 45_000 });
+      const token = page
+        .locator('[data-testid^="unit-token-fixed-opponent"]')
+        .first();
+      await expect(token).toBeVisible();
+      await expect(token).toContainText('Unknown Contact');
+
+      // Through the shots and the melee of a turn with it.
+      await expect(async () => {
+        await playStep(page);
+        const { turn } = await readHiddenBattle(page);
+        expect(turn).toBeGreaterThan(foundIn + 1);
+      }).toPass({ intervals: [50], timeout: 45_000 });
+      await expect(page.getByTestId('game-session')).toBeVisible();
+      expect((await readHiddenBattle(page)).all).not.toMatch(
+        /Awesome|Stinger|Wasp/i,
+      );
+    },
+  );
+});
