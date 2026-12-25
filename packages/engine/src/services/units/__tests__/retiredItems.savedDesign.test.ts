@@ -7,6 +7,7 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 
+import { VARIABLE_PRICES } from '@/lib/unit-cost/mechVariablePrices';
 import {
   buildEditableMechBVInput,
   buildEditableMechProjectionInput,
@@ -15,6 +16,7 @@ import {
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { hydrateClawStateFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
@@ -109,6 +111,32 @@ it('opens a saved design with retired items unchanged', () => {
   ]);
   expect(facts(opened).battleValue).toBe(716);
 });
+
+it.each(['claw', 'claws'])(
+  'gives the 60-ton design with "%s" a Claw in battle and its price',
+  (id) => {
+    const state = design();
+    const saved = save({
+      ...state,
+      equipment: state.equipment
+        .filter((mount) => mount.equipmentId === 'claws')
+        .map((mount) => ({
+          ...mount,
+          equipmentId: id,
+          name: lookup.getById(id)!.name,
+        })),
+    }) as unknown as IFullUnit;
+    expect(hydrateClawStateFromFullUnit(saved)).toEqual({
+      leftArmHasClaw: true,
+      rightArmHasClaw: false,
+    });
+    expect(
+      VARIABLE_PRICES.filter(([slot]) =>
+        slot.test(lookup.getById(id)!.name.toLowerCase()),
+      ).map(([, price]) => price({ unit: { tonnage: 60 } } as never)),
+    ).toEqual([12_000]);
+  },
+);
 
 it('says in the download which items MegaMek does not know', async () => {
   const definition = save(design());

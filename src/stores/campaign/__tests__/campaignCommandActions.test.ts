@@ -147,6 +147,32 @@ describe('campaignCommandActions', () => {
       expect(currentCampaign().partsInventory?.[0].quantity).toBe(2);
     });
 
+    it.each([
+      [3000, true],
+      [3040, undefined],
+    ])('records in %i whether the part was barred', (year, barred) => {
+      seedCampaign();
+      useCampaignStore()
+        .getState()
+        .updateCampaign({
+          currentDate: new Date(Date.UTC(year, 0, 1)),
+          options: { ...currentCampaign().options, noExtinctParts: true },
+        });
+      // Extinct 2950, made again 3037.
+      addAcquisitionRequest({
+        partId: 'er-large-laser',
+        partName: 'ER Large Laser',
+        quantity: 1,
+        availability: AvailabilityRating.E,
+        isConsumable: false,
+      });
+      expect(
+        currentCampaign().shoppingList?.items.map(
+          ({ barredWhenOrdered }) => barredWhenOrdered,
+        ),
+      ).toEqual([barred]);
+    });
+
     it('adds a pending request to the campaign shopping list', () => {
       seedCampaign();
       const result = addAcquisitionRequest({

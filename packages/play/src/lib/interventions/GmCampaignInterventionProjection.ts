@@ -9,6 +9,7 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { Money } from '@/types/campaign/Money';
 
 type CampaignRecord = IInterventionLedgerRecord<
@@ -78,6 +79,7 @@ function applySalvageAllocationEffect(
     { readonly family: 'salvage-allocation' }
   >,
 ): IGmCampaignInterventionState {
+  const report = salvageReport(state, effect.matchId);
   const next = { ...(state.salvageAllocations ?? {}) };
   if (effect.after) {
     next[effect.matchId] = effect.after;
@@ -88,6 +90,10 @@ function applySalvageAllocationEffect(
   return {
     ...state,
     salvageAllocations: next,
+    // The report keeps saying how the salvage was divided.
+    ...(report && {
+      salvageReports: { ...state.salvageReports, [effect.matchId]: report },
+    }),
   };
 }
 

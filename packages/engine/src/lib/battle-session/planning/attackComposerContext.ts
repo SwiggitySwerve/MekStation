@@ -31,7 +31,7 @@ export interface IAttackComposerContext {
   readonly gunnery: number;
   /** Heat dissipation capacity (heat sinks) for the ledger's net heat. */
   readonly heatDissipation: number;
-  /** Heat the unit has made this turn by moving, getting up and declared shots. */
+  /** Heat made this turn that the unit's heat does not hold yet (`heatToCome`). */
   readonly movementHeat: number;
   /**
    * The viewer's map tokens. When given, forecasts read only the units the

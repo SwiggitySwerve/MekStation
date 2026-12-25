@@ -67,7 +67,6 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
-import { movementHeatWaits } from '@/utils/gameplay/movement/declaredHeat';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
@@ -503,10 +502,7 @@ export function buildLedgerModel(
   const projectedHeat = Math.max(
     0,
     (context.unit?.heat ?? 0) +
-      // An older battle has the heat of the move in the unit's heat already.
-      (context.session && movementHeatWaits(context.session.currentState)
-        ? context.movementHeat
-        : 0) +
+      context.movementHeat +
       standing +
       totals.weaponHeat -
       combatComputerCooling(

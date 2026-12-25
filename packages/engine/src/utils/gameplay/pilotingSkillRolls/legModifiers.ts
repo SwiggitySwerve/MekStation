@@ -14,6 +14,8 @@ interface ILegPilotingInput extends Partial<
   readonly isTripodMek?: boolean;
   /** Recorded only on a QuadVee on its tracks or wheels. */
   readonly motiveDamage?: boolean;
+  /** A QuadVee that changes mode this turn. */
+  readonly convertingNow?: boolean;
 }
 
 const LOST_LEG = 5;
@@ -31,7 +33,7 @@ const ACTUATORS: Readonly<
  * What a 'Mech's legs add to every piloting roll (MegaMek 48fcb2f64, Total
  * Warfare rules). Two or three legs: +5 for each one lost, and three whole ones
  * give -1 (TWRulesPSR.java:98-125, TripodMek.java:287-312). Four legs: -2 while
- * all stand and one +5 once two are lost (QuadMek.java:323-372, TWRulesUnits
+ * all stand and the unit does not convert, and one +5 once two are lost (QuadMek.java:323-372, TWRulesUnits
  * .java:108-112); past two the roll fails, and +5 a leg is what the pilot then
  * rolls against to avoid a wound (TWRulesPilot.java:80-88). Destroyed actuators
  * in the other legs add up.
@@ -48,7 +50,7 @@ export function legPilotingModifiers(
       : [];
   const charged = fourLegged && lost.length < 3 ? lost.slice(1) : lost;
   return [
-    ...(lost.length === 0 ? whole : []),
+    ...(lost.length === 0 && !input.convertingNow ? whole : []),
     ...charged.map((location) => ({
       name: `${legName(location, fourLegged)} destroyed`,
       value: LOST_LEG,

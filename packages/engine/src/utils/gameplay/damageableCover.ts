@@ -322,8 +322,43 @@ export function computeBuildingDamageTerrainChange(options: {
   });
 }
 
+/** A bridge that can be blown up: the board gives it a construction factor. */
+export function isStandingBridge(
+  feature: ITerrainFeature,
+): feature is ITerrainFeature & { readonly constructionFactor: number } {
+  return (
+    feature.type === TerrainType.Bridge && (feature.constructionFactor ?? 0) > 0
+  );
+}
+
+/** A fuel tank that can be blown up. */
+export function isStandingFuelTank(feature: ITerrainFeature): boolean {
+  return (
+    feature.type === TerrainType.Building &&
+    isFuelTankFeature(feature) &&
+    (feature.constructionFactor ?? 0) > 0
+  );
+}
+
+/** What a blast does to the building of the hex, or else its bridge or tank. */
+export function computeStructureDamageTerrainChange(
+  options: Parameters<typeof computeBuildingDamageTerrainChange>[0],
+): ITerrainChangedPayload | undefined {
+  return (
+    computeBuildingDamageTerrainChange(options) ??
+    (options.damage > 0
+      ? reducedConstructionFactor({
+          ...options,
+          reason: 'weapons_fire',
+          matches: (feature) =>
+            isStandingBridge(feature) || isStandingFuelTank(feature),
+        })
+      : undefined)
+  );
+}
+
 /**
- * What a building or fuel tank leaves (Board.java:1660-1678). MegaMek's rubble
+ * What a building, bridge or fuel tank leaves (Board.java:1660-1678). MegaMek's rubble
  * also tells the class of the building, which only finding a club reads.
  */
 export const BUILDING_RUBBLE: ITerrainFeature = {
