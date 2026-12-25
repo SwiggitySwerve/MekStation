@@ -1,6 +1,6 @@
 import { mintToken } from '../playerToken';
 
-it('reports the status of a refusal whose body is not JSON', async () => {
+it('names the failure in plain words when the refusal is not JSON', async () => {
   global.fetch = jest.fn(async () => ({
     ok: false,
     status: 502,
@@ -9,5 +9,7 @@ it('reports the status of a refusal whose body is not JSON', async () => {
     },
   })) as unknown as typeof fetch;
 
-  await expect(mintToken('secret')).rejects.toThrow('HTTP 502');
+  await expect(mintToken('secret')).rejects.toThrow(
+    'You could not be signed in.',
+  );
 });

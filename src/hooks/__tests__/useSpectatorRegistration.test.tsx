@@ -132,7 +132,7 @@ describe('useSpectatorRegistration', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('reports the status of a refusal whose body is not JSON', async () => {
+  it('names the failure in plain words when the refusal is not JSON', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
       status: 502,
@@ -142,6 +142,10 @@ describe('useSpectatorRegistration', () => {
     });
     const { result } = mount();
 
-    await waitFor(() => expect(result.current.registerError).toBe('HTTP 502'));
+    await waitFor(() =>
+      expect(result.current.registerError).toContain(
+        'You could not join as a spectator.',
+      ),
+    );
   });
 });
