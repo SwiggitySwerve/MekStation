@@ -4,9 +4,6 @@ import React from 'react';
 import type { IForce } from '@/types/force';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-const mockInitialize = jest.fn();
-const mockGetAllUnits = jest.fn();
-const mockGetCanonicalUnitIndex = jest.fn();
 const mockShowToast = jest.fn();
 
 const force = {
@@ -104,15 +101,8 @@ jest.mock(
 
 jest.mock('@/services/units/UnitSearchService', () => ({
   unitSearchService: {
-    initialize: () => mockInitialize(),
-    getAllUnits: (family?: string) => mockGetAllUnits(family),
+    getLabels: async () => new Map([['custom-1', customUnit]]),
   },
-}));
-
-jest.mock('@/services/units/CanonicalUnitService', () => ({
-  getCanonicalUnitService: () => ({
-    getIndex: mockGetCanonicalUnitIndex,
-  }),
 }));
 
 jest.mock('@/stores/useForceStore', () => ({
@@ -136,21 +126,9 @@ const customUnit = {
   bv: 1_200,
 } as IUnitIndexEntry;
 
-const canonicalUnit = {
-  id: 'atlas-as7-d',
-  name: 'Atlas AS7-D',
-  chassis: 'Atlas',
-  variant: 'AS7-D',
-  tonnage: 100,
-  bv: 1_900,
-} as IUnitIndexEntry;
-
 describe('ForceDetailPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockInitialize.mockResolvedValue(undefined);
-    mockGetAllUnits.mockReturnValue([customUnit]);
-    mockGetCanonicalUnitIndex.mockResolvedValue([canonicalUnit]);
   });
 
   it.each([

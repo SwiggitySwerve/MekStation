@@ -18,6 +18,7 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { partializeFields } from '@/stores/utils/changedStateStorage';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   isActivityLogEntry,
@@ -62,6 +63,17 @@ function readCampaignCacheKey(value: unknown): ICampaignCacheKey | null {
   }
   return { instanceId: key.instanceId ?? null, revision: key.revision };
 }
+
+/** The store's fields that go into the browser's copy (`partialize`). */
+const SAVED_FIELDS = [
+  'campaign',
+  'pendingBattleOutcomes',
+  'processedBattleIds',
+  'reviewedBattleIds',
+  'activityLog',
+  'cachedCampaignKey',
+  'pendingWrite',
+] as const satisfies readonly (keyof CampaignStore)[];
 
 export function createCampaignStore(): StoreApi<CampaignStore> {
   return create<CampaignStore>()(
@@ -111,7 +123,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
       {
         name: CAMPAIGN_STORE_PERSIST_NAME,
         storage: campaignWindowStorage(),
-        partialize: (state) => {
+        partialize: partializeFields(SAVED_FIELDS, (state) => {
           if (!state.campaign) {
             return { campaign: null, activityLog: state.activityLog };
           }
@@ -132,7 +144,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
             // a copy that merely looks current.
             pendingWrite: state.pendingWrite,
           };
-        },
+        }),
         merge: (persisted: unknown, current) => {
           const persistedData = persisted as {
             campaign?: SerializedCampaignState | null;

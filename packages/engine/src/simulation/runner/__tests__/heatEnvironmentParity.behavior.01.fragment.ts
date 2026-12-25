@@ -71,9 +71,17 @@ describe('heat environment runner/interactive parity boundaries', () => {
     [1, true, 6],
     [2, false, 6],
     [3, false, 6],
+    // Ice holds the unit above the water.
+    [3, false, 0, true],
   ] as const)(
-    'applies depth %i water cooling (prone %s) in the interactive resolver and quick-sim runHeatPhase',
-    (depth, prone, bonus) => {
+    'applies depth %i water cooling (prone %s, +%i, on ice %s) in the interactive resolver and quick-sim runHeatPhase',
+    (depth, prone, bonus, onIce: boolean = false) => {
+      const board = createRunnerTerrainGrid(
+        JSON.stringify([
+          { type: TerrainType.Water, level: depth },
+          ...(onIce ? [{ type: TerrainType.Ice, level: 1 }] : []),
+        ]),
+      );
       const interactive = resolveHeatPhase(
         withInteractiveUnit(
           createInteractiveHeatSession([
@@ -81,12 +89,10 @@ describe('heat environment runner/interactive parity boundaries', () => {
             createPpc('ppc-2'),
           ]),
           'player-1',
-          { prone },
+          { prone, position: { q: 0, r: 0 } },
         ),
         fixedRoller,
-        {
-          getWaterDepth: (unitId) => (unitId === 'player-1' ? depth : 0),
-        },
+        { board },
       );
       const interactiveDissipation = heatPayloads(
         interactive,
@@ -99,7 +105,7 @@ describe('heat environment runner/interactive parity boundaries', () => {
         events: runnerEvents,
         gameId: 'heat-environment-parity-test',
         random: new SeededRandom(456),
-        grid: createRunnerTerrainGrid(`${TerrainType.Water}:${depth}`),
+        grid: board,
       });
       const runnerDissipation = runnerEvents
         .filter((event) => event.type === GameEventType.HeatDissipated)
