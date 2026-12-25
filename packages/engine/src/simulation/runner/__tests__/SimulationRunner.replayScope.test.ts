@@ -147,10 +147,16 @@ describe.each([
         'replayFidelityVersion',
         3,
       );
+      expect(
+        result.events.map((event) => [
+          event.sequence,
+          event.gameId,
+          event.replaySource,
+        ]),
+      ).toStrictEqual(
+        result.events.map((_, index) => [index, gameId, ReplaySource.Swarm]),
+      );
       for (const [sequence, event] of result.events.entries()) {
-        expect(event.sequence).toBe(sequence);
-        expect(event.gameId).toBe(gameId);
-        expect(event.replaySource).toBe(ReplaySource.Swarm);
         if (event.type === GameEventType.TurnStarted) {
           expect(
             deriveState(gameId, result.events.slice(0, sequence + 1)).turn,

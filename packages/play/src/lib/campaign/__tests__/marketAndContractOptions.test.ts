@@ -204,10 +204,14 @@ describe('personnelMarketApplicantMultiplier', () => {
     const found = recruits(
       company({ personnelMarketApplicantMultiplier: multiplier }),
     );
-    const vtol = found.filter(
-      ({ role }) => role === CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+    const rare = found.filter(({ role }) =>
+      [
+        CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+        CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
+        CampaignPersonnelRole.VESSEL_PILOT,
+      ].includes(role),
     ).length;
-    return { others: found.length - vtol, vtol };
+    return { others: found.length - rare, rare };
   };
 
   it('scales the applicants of each day, never below a tenth', () => {
@@ -215,8 +219,8 @@ describe('personnelMarketApplicantMultiplier', () => {
     expect(count(1).others).toBe(2 * DAYS);
     expect(count(2.5).others).toBe(5 * DAYS);
     expect(count(0).others).toBe(0);
-    expect(count(3).vtol).toBeGreaterThan(2 * count(1).vtol);
-    expect(count(0).vtol).toBeLessThan(count(1).vtol);
+    expect(count(3).rare).toBeGreaterThan(2 * count(1).rare);
+    expect(count(0).rare).toBeLessThan(count(1).rare);
   });
 });
 

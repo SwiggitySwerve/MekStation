@@ -19,12 +19,14 @@ import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequi
 import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
   MatchPageHeader,
   sessionErrorNotice,
+  SIGN_IN_EXPIRED_TEXT,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
   clearMultiplayerTokenCredential,
@@ -224,53 +226,56 @@ function LobbyAuthPrompt({
   );
 }
 
-function LobbyJoiningState({
-  error,
-}: {
-  readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
-}): React.ReactElement {
-  return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title="Lobby" />
-      <LoadingState message="Joining lobby..." />
-      {error && <Notice className="mt-2">{error.reason}</Notice>}
-    </div>
-  );
-}
-
-function LobbyUnavailableState({
+/** The page goes on trying; the button, once offered, tries at once. */
+function ConnectionLost({
   onReconnect,
 }: {
-  readonly onReconnect?: () => void;
+  readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
   return (
-    <div
-      data-testid="multiplayer-unavailable-panel"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
-    >
-      <MatchPageHeader
-        title={onReconnect ? 'Connection Lost' : 'Multiplayer Unavailable'}
-      />
+    <div id="connection-lost" className="mb-4">
       <Notice
         tone="warning"
         action={
           onReconnect && (
-            <Button variant="primary" onClick={onReconnect}>
+            <Button variant="secondary" onClick={onReconnect}>
               Reconnect
             </Button>
           )
         }
       >
-        {onReconnect
-          ? 'The server did not answer.'
-          : 'The server could not open this lobby. Go back and enter the room code again.'}
+        The connection was lost. Connecting again...
       </Notice>
     </div>
   );
 }
 
-/** The host ended the lobby while this player was in it. */
-function LobbyClosedState(): React.ReactElement {
+function LobbyJoiningState({
+  error,
+  onReconnect,
+}: {
+  readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
+  readonly onReconnect: (() => void) | null;
+}): React.ReactElement {
+  return (
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title="Lobby" />
+      <LoadingState message="Joining lobby..." />
+      {onReconnect ? (
+        <ConnectionLost onReconnect={onReconnect} />
+      ) : (
+        error && <Notice className="mt-2">{error.reason}</Notice>
+      )}
+    </div>
+  );
+}
+
+/** The lobby is over for this player: the host ended it, or it is gone. */
+function LobbyClosedState({
+  byHost,
+}: {
+  readonly byHost: boolean;
+}): React.ReactElement {
   return (
     <div
       data-testid="multiplayer-lobby-closed"
@@ -278,7 +283,10 @@ function LobbyClosedState(): React.ReactElement {
     >
       <MatchPageHeader title="Lobby Ended" />
       <Notice tone="info">
-        The host ended this lobby. Create a match or join another one.
+        {byHost
+          ? 'The host ended this lobby.'
+          : 'This lobby is no longer on the server.'}{' '}
+        Create a match or join another one.
       </Notice>
     </div>
   );
@@ -352,35 +360,6 @@ function isLobbyFull(
   );
 }
 
-function lobbyFailure(
-  session: ReturnType<typeof useMultiplayerSession>,
-): 'binding' | 'retry-limit' | null {
-  const reason = session.closedInfo?.reason ?? session.error?.reason ?? '';
-  const normalizedReason = reason.toLowerCase();
-  if (
-    normalizedReason.includes('runtime-unavailable') ||
-    normalizedReason.includes('bind-failed') ||
-    normalizedReason.includes('dispatch-failed')
-  ) {
-    return 'binding';
-  }
-  if (session.closedInfo?.code === 'RECONNECT_LIMIT') {
-    return 'retry-limit';
-  }
-  return null;
-}
-
-function isTerminalStaleCredentialRejection(
-  closeCode: string | undefined,
-  tokenState: MultiplayerTokenState | null,
-): boolean {
-  if (!tokenState || closeCode !== 'RECONNECT_LIMIT') {
-    return false;
-  }
-  const expiresMs = Date.parse(tokenState.token.expiresAt);
-  return Number.isFinite(expiresMs) && expiresMs <= Date.now();
-}
-
 export default function LobbyPage(): React.ReactElement {
   usePreloadedGameSurface();
   const router = useRouter();
@@ -426,7 +405,6 @@ export default function LobbyPage(): React.ReactElement {
     wsUrl,
     resolution?.matchId ?? null,
     auth,
-    { maxReconnectAttempts: 2 },
   );
   useAutoOccupySeat(session, tokenState);
   const ownSeat = session.lobbyState?.seats.find(
@@ -434,17 +412,15 @@ export default function LobbyPage(): React.ReactElement {
   )?.slotId;
   const [lastSeat, setLastSeat] = useState(ownSeat);
   if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
-  const terminalStaleCredentialRejected = isTerminalStaleCredentialRejection(
-    session.closedInfo?.code,
-    tokenState,
-  );
+  const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
   useEffect(() => {
-    if (!roomCode || !terminalStaleCredentialRejected) {
+    if (!roomCode || !signInExpired) {
       return;
     }
     clearMultiplayerTokenCredential(roomCode);
     setTokenState(null);
-  }, [roomCode, terminalStaleCredentialRejected]);
+    setAuthError(SIGN_IN_EXPIRED_TEXT);
+  }, [roomCode, signInExpired]);
 
   const { rewindPoints, onPreviewRewind, onConfirmRewind } =
     useGmRewindProducers({
@@ -501,18 +477,6 @@ export default function LobbyPage(): React.ReactElement {
       />
     );
 
-  const failure = lobbyFailure(session);
-  if (failure) {
-    // Reuse cold resume only on an explicit retry. Stale credentials go
-    // back to the vault prompt and terminal binding errors stay closed.
-    const retry = failure === 'retry-limit' && !terminalStaleCredentialRejected;
-    return (
-      <LobbyUnavailableState
-        onReconnect={retry ? () => router.reload() : undefined}
-      />
-    );
-  }
-
   if (isLobbyFull(session, resolution))
     return (
       <LobbyFullState
@@ -524,16 +488,22 @@ export default function LobbyPage(): React.ReactElement {
       />
     );
 
-  if (!resolution || !session.lobbyState) {
-    return <LobbyJoiningState error={session.error} />;
-  }
-
+  const endedByHost = session.closedInfo?.reason === 'Match closed';
   if (
     session.status === 'closed' &&
-    session.lobbyState.status !== 'active' &&
-    session.closedInfo?.reason === 'Match closed'
+    session.lobbyState?.status !== 'active' &&
+    (endedByHost || session.closedInfo?.code === 'UNKNOWN_MATCH')
   )
-    return <LobbyClosedState />;
+    return <LobbyClosedState byHost={endedByHost} />;
+
+  if (!resolution || !session.lobbyState) {
+    return (
+      <LobbyJoiningState
+        error={session.error}
+        onReconnect={session.reconnectNow}
+      />
+    );
+  }
 
   const sessionNotice = sessionErrorNotice(session);
   const reconnecting = session.status !== 'ready';
@@ -575,6 +545,7 @@ export default function LobbyPage(): React.ReactElement {
           status={session.status}
           pausedInfo={session.pausedInfo}
           closedInfo={session.closedInfo}
+          onReconnect={session.reconnectNow}
           intentError={session.intentError}
           onClearIntentError={session.clearIntentError}
           onSendGameIntent={session.sendGameIntent}
@@ -596,6 +567,7 @@ export default function LobbyPage(): React.ReactElement {
       data-layout="lobby"
       className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
     >
+      {reconnecting && <ConnectionLost onReconnect={session.reconnectNow} />}
       {/* Nothing sent now would reach the server, so every control is off. */}
       <fieldset
         disabled={reconnecting}
@@ -627,13 +599,6 @@ export default function LobbyPage(): React.ReactElement {
             }
           />
         </MatchPageHeader>
-        {reconnecting && (
-          <div id="connection-lost" className="mb-4">
-            <Notice tone="warning">
-              The connection was lost. Connecting again...
-            </Notice>
-          </div>
-        )}
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         {session.intentError?.reason && (
           <Notice

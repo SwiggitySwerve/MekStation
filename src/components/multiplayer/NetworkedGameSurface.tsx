@@ -167,6 +167,8 @@ export interface INetworkedGameSurfaceProps {
   readonly pausedInfo: IMatchPausedInfo | null;
   /** Terminal `Close` payload once closed; `null` before (D6). */
   readonly closedInfo: IMatchClosedInfo | null;
+  /** Tries to reconnect now; null unless the quick tries have failed. */
+  readonly onReconnect?: (() => void) | null;
   /** Most recent non-fatal server `Error` envelope (D3). */
   readonly intentError: IMultiplayerError | null;
   /** Clear the non-fatal intent error (toast dismiss). */
@@ -274,6 +276,7 @@ function NetworkedBattle({
   status,
   pausedInfo,
   closedInfo,
+  onReconnect,
   intentError,
   onClearIntentError,
   onSendGameIntent,
@@ -542,7 +545,7 @@ function NetworkedBattle({
       <>
         {watchTitle}
         {roomHeader}
-        <MatchLoadingState />
+        <MatchLoadingState onReconnect={onReconnect} />
       </>
     );
   }
@@ -802,7 +805,10 @@ function NetworkedBattle({
             notice={
               <>
                 <div className={quiet ? 'sr-only' : undefined}>
-                  <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
+                  <TacticalLifecycleStateBanner
+                    posture={tacticalLifecycle}
+                    onReconnect={onReconnect}
+                  />
                 </div>
                 {crewNotice}
                 {results.notice}
@@ -846,6 +852,7 @@ function NetworkedBattle({
         <NetworkedBattleHistory session={mirrorSession} events={mirrorEvents} />
       }
       lifecycle={tacticalLifecycle}
+      onReconnect={onReconnect}
       error={error}
       header={pauseNotice ? null : roomHeader}
       details={details}
@@ -946,7 +953,10 @@ function NetworkedBattle({
             data-testid="networked-action-dock"
             className="border-border-theme bg-surface-base/95 sticky bottom-0 z-20 flex max-h-[45svh] flex-col gap-2 overflow-y-auto rounded-lg border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3"
           >
-            <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
+            <TacticalLifecycleStateBanner
+              posture={tacticalLifecycle}
+              onReconnect={onReconnect}
+            />
             {crewNotice}
             {error}
             <div className="flex flex-wrap items-center justify-between gap-3">

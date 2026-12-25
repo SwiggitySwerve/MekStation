@@ -118,6 +118,7 @@ export function forecastMovementChecks(
   return projectMovementCheckForecast(planned, {
     state: input.mover,
     unit,
+    grid: input.grid,
     optionalRules: session.config.optionalRules,
   });
 }
@@ -200,6 +201,7 @@ export function appendInteractiveMovementTerrainEffects(
       unitId,
       check: gravity,
       d6Roller,
+      grid,
     }).reduce((next, event) => appendEvent(next, event), moved);
   }
   if (minesMetOnTheWay(session.currentState, declared)) return moved;

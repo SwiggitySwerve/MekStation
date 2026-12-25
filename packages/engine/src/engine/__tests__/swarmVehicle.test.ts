@@ -18,6 +18,7 @@ import {
   shakeOffSwarmBlockedReason,
   shakeOffSwarmMove,
   shakeOffSwarmOffer,
+  shakeOffSwarmTargetNumber,
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
@@ -199,6 +200,30 @@ it('drowns a squad shaken off into water', () => {
   });
   expect(wet.currentState.units.attacker.destroyed).toBe(true);
   expect(wet.currentState.units.target.swarmedByUnitId).toBeUndefined();
+});
+
+// Terrain.java:310-384: swamp costs tracks 2, where it costs a 'Mech 1.
+it('is shaken off with the ground as a vehicle feels it', () => {
+  const battle = driving();
+  const { position } = units(battle).target;
+  const grid = createMinimalGrid(20);
+  const key = `${position.q},${position.r}`;
+  const target = (terrain: string) =>
+    shakeOffSwarmTargetNumber(session(battle), {
+      unitId: 'target',
+      grid: {
+        ...grid,
+        hexes: new Map(grid.hexes).set(key, {
+          ...grid.hexes.get(key)!,
+          terrain,
+        }),
+      },
+    });
+  expect(
+    [TerrainType.Clear, TerrainType.Swamp, TerrainType.Ice].map((type) =>
+      target(type),
+    ),
+  ).toEqual([9, 11, 13]);
 });
 
 it('leaves only cruise MP to drive', () => {

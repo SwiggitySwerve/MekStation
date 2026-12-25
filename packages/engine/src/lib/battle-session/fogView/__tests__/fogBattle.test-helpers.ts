@@ -179,13 +179,40 @@ export function newFold(audience: FogAudience, gameId = 'battle'): FogViewFold {
   return new FogViewFold({ gameId, audience });
 }
 
-/** One entry for each recorded event; null where nothing is sent. */
+/** One entry for each event; null where nothing is sent. */
 export function framesFor(
   audience: FogAudience,
   events: readonly IGameEvent[],
 ): readonly (IFogViewFrame | null)[] {
   const fold = newFold(audience, events[0]?.gameId);
   return events.map((event) => fold.next(event));
+}
+
+interface IRecordedFold {
+  readonly frames: readonly (IFogViewFrame | null)[];
+  /** The whole view after each event. */
+  readonly views: readonly (IFogView | null)[];
+}
+
+const folded = new Map<FogAudience, IRecordedFold>();
+
+/**
+ * The recorded battle as `audience` gets it, folded once. A fold knows only the
+ * events so far, so the first entries are what a shorter record gives.
+ */
+export function recordedFold(audience: FogAudience): IRecordedFold {
+  const known = folded.get(audience);
+  if (known) return known;
+  const events = fogBattle();
+  const fold = newFold(audience, events[0]?.gameId);
+  const views: (IFogView | null)[] = [];
+  const frames = events.map((event) => {
+    const frame = fold.next(event);
+    views.push(fold.current());
+    return frame;
+  });
+  folded.set(audience, { frames, views });
+  return { frames, views };
 }
 
 /** What a device holds after these frames. */

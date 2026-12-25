@@ -68,9 +68,11 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const router = useRouter();
   const [session] = usePlayerSession();
   const draft = useMatchDraft();
-  const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
+  const { layout, turnLimit, optionalRules, seats } = draft;
   const {
+    mapRadius,
     terrain,
+    board,
     minefields,
     environmentalConditions: conditions,
     customObjective,
@@ -181,7 +183,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
           facts={[
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
-            ...(terrain ? [terrainSummary(terrain) ?? ''] : []),
+            ...[terrainSummary({ terrain, board }) ?? []].flat(),
             `${turnLimit} Turns`,
             objectiveLabel(playedObjective(draft)),
             ...(customObjective ? [customObjective] : []),

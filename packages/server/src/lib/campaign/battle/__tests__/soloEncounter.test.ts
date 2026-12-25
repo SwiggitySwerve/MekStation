@@ -398,7 +398,7 @@ describe.each(['snapshot', 'journal'] as const)(
           ...refreshed.request,
           launchId: 'flags',
         }),
-      ).rejects.toThrow(/scenario/i);
+      ).rejects.toThrow(/battle has changed/i);
       const force = getForceRepository().getForceById(playerForceId)!;
       getForceRepository().updateAssignment(force.assignments[0].id, {
         pilotId: opponentId,
