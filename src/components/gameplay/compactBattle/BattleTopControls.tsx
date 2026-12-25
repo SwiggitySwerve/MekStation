@@ -171,7 +171,9 @@ export function BattleTopControls({
               {goal.label}
             </small>
             {goal.standing && (
-              <small data-testid="battle-standing">{goal.standing}</small>
+              <small data-testid="battle-standing" title={goal.standing}>
+                {goal.standing}
+              </small>
             )}
             <span className="sr-only"> Turn order</span>
           </span>

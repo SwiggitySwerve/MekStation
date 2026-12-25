@@ -13,10 +13,9 @@ import type {
 } from './types';
 
 import {
-  addDestroyedLocation,
   getRearArmorLocation,
-  getArmForSideTorso,
   isLocationDestroyed,
+  withDestroyedLocation,
 } from './helpers';
 import { applyDamageToLocationCore } from './locationApplication';
 
@@ -116,42 +115,23 @@ function applyInternalDamageToLocation(
   let destroyed = false;
   let transferredDamage = 0;
 
-  let newArmor = { ...state.armor };
-  let newStructure = { ...state.structure };
-  let newDestroyedLocations = state.destroyedLocations;
+  let nextState = state;
 
   if (remainingDamage > 0 && currentStructure > 0) {
     structureDamage = Math.min(currentStructure, remainingDamage);
     remainingDamage -= structureDamage;
 
-    newStructure = {
-      ...newStructure,
-      [structureKey]: currentStructure - structureDamage,
+    nextState = {
+      ...state,
+      structure: {
+        ...state.structure,
+        [structureKey]: currentStructure - structureDamage,
+      },
     };
 
-    if ((newStructure[structureKey] ?? 0) <= 0) {
+    if ((nextState.structure[structureKey] ?? 0) <= 0) {
       destroyed = true;
-      newDestroyedLocations = addDestroyedLocation(
-        newDestroyedLocations,
-        location,
-      );
-
-      if (isRear) {
-        newDestroyedLocations = addDestroyedLocation(
-          newDestroyedLocations,
-          structureKey,
-        );
-      }
-
-      const cascadedArm = getArmForSideTorso(structureKey);
-      if (cascadedArm && !newDestroyedLocations.includes(cascadedArm)) {
-        newDestroyedLocations = addDestroyedLocation(
-          newDestroyedLocations,
-          cascadedArm,
-        );
-        newArmor = { ...newArmor, [cascadedArm]: 0 };
-        newStructure = { ...newStructure, [cascadedArm]: 0 };
-      }
+      nextState = withDestroyedLocation(nextState, location);
 
       if (remainingDamage > 0) {
         const transferTo = getTransferCombatLocation(location);
@@ -162,15 +142,10 @@ function applyInternalDamageToLocation(
     }
   }
 
-  const structureRemaining = newStructure[structureKey] as number;
+  const structureRemaining = nextState.structure[structureKey] as number;
 
   return {
-    state: {
-      ...state,
-      armor: newArmor,
-      structure: newStructure,
-      destroyedLocations: newDestroyedLocations,
-    },
+    state: nextState,
     result: {
       location,
       damage,

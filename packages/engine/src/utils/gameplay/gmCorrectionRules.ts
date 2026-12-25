@@ -14,10 +14,10 @@ import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
 import { isSlotCriticalEffectCandidate } from './criticalHitResolution/resolverState';
 import { phaseLockedActors } from './gameSessionActivation';
-import { getArmForSideTorso } from './gameState/damageResolution';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
+import { getArmForSideTorso } from './torsoLoss';
 import { getUnitOperability } from './unitOperability';
 
 const UNCHANGED = 'Enter a value that differs from the current one.';
