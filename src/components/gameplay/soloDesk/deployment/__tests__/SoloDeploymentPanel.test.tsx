@@ -15,6 +15,7 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
@@ -272,6 +273,51 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     });
   });
 
+  it('sends the battle conditions and a custom objective, once it is described', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    await user.click(screen.getByText('Battle Conditions'));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Light' }),
+      'Moonless Night',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Weather' }),
+      'Blowing Sand',
+    );
+    expect(
+      screen.getByText(
+        'Battle Conditions · Moonless Night, Blowing Sand, Moderate Gale',
+      ),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Objective' }),
+      'Custom Objective',
+    );
+    const submit = screen.getByRole('button', { name: 'Review Deployment' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription(
+      'Describe the custom objective above.',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: /Objective Description/ }),
+      ' Hold the bridge ',
+    );
+    await user.click(submit);
+    const sent = onPrepare.mock.calls[0][0];
+    expect(sent).toMatchObject({
+      customObjective: 'Hold the bridge',
+      conditions: {
+        light: 'moonless',
+        blowingSand: true,
+        wind: 'moderate',
+        gravity: 1,
+      },
+    });
+    expect(sent).not.toHaveProperty('mission');
+  });
+
   it('switching force starts from that force’s first ready unit', async () => {
     const user = userEvent.setup();
     const { onPrepare } = renderPanel(desk());
@@ -475,6 +521,22 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
       within(panel).getByRole('button', { name: 'Cancel Deployment' }),
     );
     expect(onCancel).toHaveBeenCalledWith('launch-7');
+  });
+
+  it('shows the conditions and the custom objective of the reviewed battle', () => {
+    renderPanel(
+      desk({
+        ...review,
+        settings: {
+          ...review.settings,
+          conditions: battleConditions({ light: 'dusk', gravity: 1.4 }),
+          customObjective: 'Hold the bridge',
+        },
+      }),
+    );
+    const settings = screen.getByRole('region', { name: 'Battle Settings' });
+    expect(settings).toHaveTextContent('Custom Objective: Hold the bridge');
+    expect(settings).toHaveTextContent('Dusk, Clear, 1.4 G');
   });
 
   it('names opposing units by their design name and keeps an unknown reference as sent', () => {

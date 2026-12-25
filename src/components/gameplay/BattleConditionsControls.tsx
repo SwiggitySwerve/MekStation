@@ -1,7 +1,7 @@
 /**
  * Light, weather, wind, gravity, air pressure and temperature of a battle about
- * to be set up. Quick Game and encounters share it. Each choice says what it
- * does.
+ * to be set up. Quick Game, encounters, hosted matches and solo campaigns share
+ * it. Each choice says what it does.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
