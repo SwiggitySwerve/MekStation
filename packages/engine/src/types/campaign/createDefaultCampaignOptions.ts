@@ -12,6 +12,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     healingWaitingPeriod: 1,
     medicalSystem: MedicalSystem.STANDARD,
     tougherHealing: true,
+    useToughness: false,
     maxPatientsPerDoctor: 25,
     doctorsUseAdministration: false,
     useMASHTheatres: false,

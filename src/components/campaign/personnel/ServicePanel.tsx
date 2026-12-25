@@ -13,6 +13,7 @@ import {
   isRosterPilotSalaryEligible,
 } from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
+import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import { SKILL_PRICE_RULE } from '@/lib/campaign/progression/skillCostTraits';
 import { getNumShares } from '@/lib/campaign/ranks/rankPay';
@@ -60,6 +61,7 @@ export function ServicePanel({
   const [error, setError] = useState<string | null>(null);
   if (!entry || !campaign) return null;
 
+  const toughness = toughnessScore(campaign, pilotId);
   const rankSystem = campaignRankSystem(campaign.options.rankSystemCode);
   const guest = campaign.coopSession?.mode === 'guest';
   const named = namedRankIndexes(entry.primaryRole, rankSystem);
@@ -218,6 +220,13 @@ export function ServicePanel({
               mono={false}
               label="Service Contract"
               value={`${contractEnd > campaign.currentDate ? 'Until' : 'Ended'} ${formatCampaignDate(contractEnd)}`}
+            />
+          )}
+          {campaign.options.useToughness && (
+            <StatRow
+              mono={false}
+              label="Toughness"
+              value={toughness > 0 ? `+${toughness}` : toughness}
             />
           )}
           {entry.loyalty !== undefined && (

@@ -37,6 +37,7 @@ import {
 } from '@/lib/campaign/encounter/battleOpponents';
 import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
   crewAtLaunch,
   vehicleCrewSkills,
@@ -86,6 +87,8 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly fatiguePoints?: number;
   /** A vehicle's crew besides its driver (`crewAtLaunch`). */
   readonly crewIds?: readonly string[];
+  /** Only for a score other than 0 (`battleToughness`). */
+  readonly pilotToughness?: number;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -361,6 +364,7 @@ export function admitCoopMission(
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
       ...(crewIds && { crewIds }),
+      ...battleToughness(campaign.record.body, pilot?.pilotId),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),

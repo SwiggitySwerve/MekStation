@@ -51,6 +51,8 @@ export interface ICampaignOptions
   readonly medicalSystem: MedicalSystem;
   /** Standard medical checks get harder with each injury beyond two. Absent in older saves, which means on. */
   readonly tougherHealing?: boolean;
+  /** Everyone has a Toughness score (`personnel/toughness.ts`). */
+  readonly useToughness?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
   /** On contract, doctors need MASH theatres for their patients; absent means off. */

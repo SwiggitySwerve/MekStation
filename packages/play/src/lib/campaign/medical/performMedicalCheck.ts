@@ -20,6 +20,8 @@ export interface IMedicalCheckContext {
   readonly doctorPilot: IPilot | null;
   readonly options: ICampaignOptions;
   readonly random: RandomFn;
+  /** Uses a point of the doctor's Edge; false when none is left. */
+  readonly spendEdge?: () => boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export function performMedicalCheck({
   doctorPilot,
   options,
   random,
+  spendEdge,
 }: IMedicalCheckContext): IMedicalCheckResult {
   switch (system) {
     case MedicalSystem.STANDARD:
@@ -48,9 +51,16 @@ export function performMedicalCheck({
         doctorPilot,
         options,
         random,
+        spendEdge,
       );
     case MedicalSystem.ADVANCED:
-      return advancedMedicalCheck(patientEntry, injury, doctorEntry, random);
+      return advancedMedicalCheck(
+        patientEntry,
+        injury,
+        doctorEntry,
+        random,
+        spendEdge,
+      );
     case MedicalSystem.ALTERNATE:
       return alternateMedicalCheck(
         patientEntry,
