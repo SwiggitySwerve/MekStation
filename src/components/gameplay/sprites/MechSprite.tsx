@@ -36,7 +36,7 @@ import {
 } from '@/utils/sprites/spriteCatalog';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
-import { freeForAllName, sideColor } from '../sideLook';
+import { freeForAllName, isExtraSide, sideColor } from '../sideLook';
 import { MechMiniature, miniatureLayout } from './MechMiniature';
 import {
   miniaturePalette,
@@ -156,19 +156,21 @@ function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
             r={SHAPE_OVERLAY_SIZE * 0.65}
             {...commonProps}
           />
-          <text
-            x={0}
-            y={cy}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={SHAPE_OVERLAY_SIZE * 0.9}
-            fontWeight={700}
-            fill="#0f172a"
-            aria-hidden="true"
-            pointerEvents="none"
-          >
-            {freeForAllName(side).charAt(0)}
-          </text>
+          {isExtraSide(side) && (
+            <text
+              x={0}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={SHAPE_OVERLAY_SIZE * 0.9}
+              fontWeight={700}
+              fill="#0f172a"
+              aria-hidden="true"
+              pointerEvents="none"
+            >
+              {freeForAllName(side).charAt(0)}
+            </text>
+          )}
         </>
       );
   }

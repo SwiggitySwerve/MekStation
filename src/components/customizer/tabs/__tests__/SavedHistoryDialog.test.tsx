@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { useLayoutEffect } from 'react';
 
 import { SavedHistoryDialog } from '@/components/customizer/tabs/SavedHistoryDialog';
@@ -110,6 +104,10 @@ function SavedHistoryHost({
   );
 }
 
+/** Lets the answered requests reach the page. No clock: a wait of one second
+ * ran out on a busy runner. */
+const settle = () => act(async () => undefined);
+
 describe('SavedHistoryDialog session keying', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -166,9 +164,11 @@ describe('SavedHistoryDialog session keying', () => {
       />,
     );
 
-    const v2Row = await screen.findByRole('button', { name: /^v2\b/ });
+    await settle();
+    const v2Row = screen.getByRole('button', { name: /^v2\b/ });
     fireEvent.click(v2Row);
-    await screen.findByText('Version 2 Details');
+    await settle();
+    expect(screen.getByText('Version 2 Details')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Restore v2 into Draft' }),
     ).toBeEnabled();
@@ -207,9 +207,8 @@ describe('SavedHistoryDialog session keying', () => {
       isLoading: true,
     });
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^v1\b/ })).toBeInTheDocument();
-    });
+    await settle();
+    expect(screen.getByRole('button', { name: /^v1\b/ })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /^v2\b/ }),
     ).not.toBeInTheDocument();
@@ -247,8 +246,10 @@ describe('SavedHistoryDialog session keying', () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /^v2\b/ }));
-    await screen.findByText('Version 2 Details');
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^v2\b/ }));
+    await settle();
+    expect(screen.getByText('Version 2 Details')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Restore v2 into Draft' }),
     ).toBeEnabled();
@@ -286,8 +287,8 @@ describe('SavedHistoryDialog session keying', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: /^v1\b/ });
-    await act(async () => undefined);
+    await settle();
+    expect(screen.getByRole('button', { name: /^v1\b/ })).toBeInTheDocument();
     expect(onRestoreDraft).not.toHaveBeenCalled();
   });
 
@@ -309,8 +310,10 @@ describe('SavedHistoryDialog session keying', () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /^v2\b/ }));
-    await screen.findByText('Version 2 Details');
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^v2\b/ }));
+    await settle();
+    expect(screen.getByText('Version 2 Details')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Restore v2 into Draft' }),
     ).toBeEnabled();
@@ -350,8 +353,10 @@ describe('SavedHistoryDialog session keying', () => {
       isLoading: true,
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: /^v2\b/ }));
-    await screen.findByText('Version 2 Details');
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^v2\b/ }));
+    await settle();
+    expect(screen.getByText('Version 2 Details')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Restore v2 into Draft' }),
     ).toBeEnabled();
@@ -379,8 +384,7 @@ describe('SavedHistoryDialog session keying', () => {
       isLoading: true,
     });
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^v1\b/ })).toBeInTheDocument();
-    });
+    await settle();
+    expect(screen.getByRole('button', { name: /^v1\b/ })).toBeInTheDocument();
   });
 });
