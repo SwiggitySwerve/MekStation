@@ -8,9 +8,8 @@ import {
 import { Era } from '@/types/temporal/Era';
 
 /**
- * A BattleMech-only Regular request for `playerBV`, with a 4 to 12 unit force
- * and a 0.85 to 1.15 BV window. Faction and era default to Pirates and the
- * Clan Invasion.
+ * A BattleMech-only Regular request for `playerBV`, with a 4 to 12 unit force.
+ * Faction and era default to Pirates and the Clan Invasion.
  */
 export function createOpForConfig(
   playerBV: number,
