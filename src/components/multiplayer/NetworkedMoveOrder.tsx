@@ -264,7 +264,7 @@ function GroundMoveOrder({
       <Button
         type="button"
         size="sm"
-        aria-label="Hold position"
+        aria-label="Hold Position"
         aria-describedby={describedBy}
         data-testid="hold-position-button"
         disabled={!enabled || !canHold}
@@ -279,7 +279,7 @@ function GroundMoveOrder({
           )
         }
       >
-        <PhoneLabel short="Hold" full="Hold position" />
+        <PhoneLabel short="Hold" full="Hold Position" />
       </Button>
       <ShakeOffSwarmOrder
         offer={shakeOffSwarmOffer(session, id, capability)}
@@ -307,7 +307,7 @@ function GroundMoveOrder({
             onSendIntent(standIntent(authorPeerId, { unitId: id }))
           }
         >
-          Stand up
+          Stand Up
         </Button>
       )}
       {unit.prone && (

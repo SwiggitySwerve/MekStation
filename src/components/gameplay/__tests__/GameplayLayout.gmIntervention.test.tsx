@@ -255,6 +255,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       ).toEqual(
         expect.not.arrayContaining([expect.not.stringMatching(/^gm\./)]),
       );
+      // The title says whose tools they are, so no button repeats it.
+      const damage = screen.getByTestId('command-btn-gm.set-damage');
+      expect(damage).toHaveTextContent(/^Set Damage$/);
+      expect(damage).toHaveAccessibleName('Set Damage (GM)');
       // A tap picks the unit to correct and leaves the player's selection.
       fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
       expect(onUnitSelect).not.toHaveBeenCalled();

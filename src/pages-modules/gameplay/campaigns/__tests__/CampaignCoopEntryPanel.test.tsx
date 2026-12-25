@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -77,6 +78,7 @@ jest.mock('@/stores/campaign/useCampaignStore', () => ({
   }),
 }));
 
+const mockLoadCampaign = jest.fn(async (_id: string) => true);
 const mockSaveCampaign = jest.fn(async () => ({
   status: 'saved' as const,
   record: { campaignId: 'campaign-host' } as never,
@@ -90,6 +92,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
     getState: () => ({
       campaignId: 'campaign-host',
       saveCampaign: mockSaveCampaign,
+      loadCampaign: mockLoadCampaign,
       reset: mockPersistenceReset,
       restoreAfterFailedCreation: mockPersistenceRestore,
     }),
@@ -825,6 +828,45 @@ describe('CampaignCoopEntryPanel guest creator binding (P2CG1G2, G2-BOOT-1)', ()
       MATCH,
       expect.objectContaining({ campaignId: CAMPAIGN }),
     );
+  });
+
+  it.each([true, false])(
+    'opens the campaign once the host record was asked for (answered: %s)',
+    async (answered) => {
+      let answer: (loaded: boolean) => void = () => undefined;
+      mockLoadCampaign.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+      respond(identity);
+      await submitJoin();
+      await waitFor(() => expect(mockEntrySockets).toHaveLength(1));
+      await act(async () => mockEntrySockets[0].inject(snapshot()));
+      await waitFor(() =>
+        expect(mockLoadCampaign).toHaveBeenCalledWith('guest-campaign-1'),
+      );
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      await act(async () => answer(answered));
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        '/gameplay/campaigns/guest-campaign-1',
+      );
+    },
+  );
+
+  it('leaves a player where they went during the read of the record', async () => {
+    let answer: (loaded: boolean) => void = () => undefined;
+    mockLoadCampaign.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    respond(identity);
+    await submitJoin();
+    await waitFor(() => expect(mockEntrySockets).toHaveLength(1));
+    await act(async () => mockEntrySockets[0].inject(snapshot()));
+    await waitFor(() =>
+      expect(mockLoadCampaign).toHaveBeenCalledWith('guest-campaign-1'),
+    );
+    cleanup();
+    await act(async () => answer(true));
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
   it('surfaces an unsettled-campaign guest refusal and closes its join transport', async () => {

@@ -1465,6 +1465,7 @@
   "packages/engine/src/lib/campaign/ranks/__tests__/rankService.test.ts": 1190,
   "src/lib/campaign/readiness/__tests__/useCombatCatalog.test.tsx": 1320,
   "src/lib/campaign/readiness/__tests__/useReadinessAuthority.test.tsx": 1720,
+  "src/lib/encounters/__tests__/playRunsInWorker.test.ts": 4500,
   "packages/server/src/lib/campaign/rebuild/__tests__/campaignCandidateBase.test.ts": 530,
   "packages/server/src/lib/campaign/replica/__tests__/SQLiteCampaignReplicaStore.chain.test.ts": 940,
   "packages/server/src/lib/campaign/replica/__tests__/SQLiteCampaignReplicaStore.committedRules.test.ts": 910,

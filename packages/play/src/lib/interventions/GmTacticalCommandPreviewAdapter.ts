@@ -133,8 +133,7 @@ const DEFAULT_PUBLIC_SUMMARY_BY_COMMAND: Record<
   GmTacticalCommandId,
   PublicSummaryBuilder
 > = {
-  'gm.advance-phase': () =>
-    'GM preview requested for a combat phase correction.',
+  'gm.advance-phase': () => 'GM advanced the battle to the next phase.',
   'gm.set-position-facing': (unitName) =>
     `GM correction of position and facing for ${unitName}.`,
   'gm.set-damage': (unitName) => `GM correction of damage for ${unitName}.`,

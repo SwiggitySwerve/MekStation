@@ -261,7 +261,7 @@ it.each([
         stepsFolded={false}
       />,
     );
-    const pass = screen.queryAllByRole('button', { name: 'Pass activation' });
+    const pass = screen.queryAllByRole('button', { name: 'Pass Activation' });
     expect(pass).toHaveLength(count);
     if (count) {
       fireEvent.click(pass[0]);

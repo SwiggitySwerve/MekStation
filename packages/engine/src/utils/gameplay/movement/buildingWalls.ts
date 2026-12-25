@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
+import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { builtClass, standingBuildingOf } from '../buildingShelter';
@@ -75,6 +76,28 @@ function altitudeOf(unit: IWallMover): number {
   return combat?.kind === 'vehicle' || combat?.kind === 'proto'
     ? (combat.state.altitude ?? 0)
     : (unit.lamAirMekAltitude ?? 0);
+}
+
+/** What a unit takes that fails its roll: a tenth of the factor, rounded up. */
+export function harmOfWall(constructionFactor: number): number {
+  return Math.ceil(constructionFactor / 10);
+}
+
+/**
+ * What the building loses to a unit of `mass` tons breaking in: a tenth of it,
+ * rounded up, twice that for a large support vehicle, 1 for a ProtoMech.
+ */
+export function damageToWall(
+  unit: IWallMover,
+  mass: number,
+  brush: boolean,
+): number {
+  if (brush) return 1;
+  const large =
+    unit.combatState?.kind === 'vehicle' &&
+    unit.unitType === 'Support Vehicle' &&
+    isLargeSupportVehicle(mass, unit.combatState.state.motionType);
+  return Math.ceil(mass / 10) * (large ? 2 : 1);
 }
 
 /**
