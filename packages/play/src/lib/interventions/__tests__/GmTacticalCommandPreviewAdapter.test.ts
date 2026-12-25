@@ -201,7 +201,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
             victoryConditions: ['elimination'],
             seed: 12,
           },
-          [turnUnit('player-1'), turnUnit('opfor-1')],
+          [turnUnit('player-1'), { ...turnUnit('opfor-1'), name: 'Marauder' }],
           { id: 'game-1', sequencedTurns: true },
         ),
         GameSide.Player,
@@ -225,7 +225,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
         correction: { family: 'turn-order', phase: GamePhase.Initiative },
       });
       expect(preview.publicEffect?.summary).toBe(
-        'GM preview requested to roll initiative. The phase stays at Initiative until the winning side chooses who acts first.',
+        'GM rolled initiative. The winning side chooses who acts first.',
       );
     });
 
@@ -237,7 +237,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
 
       expect(preview.status).toBe('blocked');
       expect(preview.reason).toBe(
-        'Initiative is waiting for the player side to choose who acts first. Advance Phase cannot make that choice.',
+        'The player side must first choose who acts first.',
       );
       expect(preview.publicEffect).toBeUndefined();
       expect(preview.projectedEvents).toEqual([]);
@@ -272,7 +272,7 @@ describe('GmTacticalCommandPreviewAdapter', () => {
 
       expect(preview.status).toBe('blocked');
       expect(preview.reason).toBe(
-        'Unit activations are pending: opfor-1 must move or pass before the phase can advance.',
+        'Marauder must move or pass before the phase can advance.',
       );
       expect(preview.projectedEvents).toEqual([]);
     });
@@ -295,7 +295,9 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     expect(preview.privateMetadata?.reason).toBe(
       'Fix phase after table adjudication.',
     );
-    expect(preview.publicEffect?.summary).toContain('phase correction');
+    expect(preview.publicEffect?.summary).toBe(
+      'GM advanced the battle to the next phase.',
+    );
   });
 
   it.each([
