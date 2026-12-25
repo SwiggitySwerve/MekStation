@@ -39,7 +39,7 @@ export function bringReinforcements(
         coordToKey(other.position),
       ),
     );
-    const chosen = chosenHexIfFree(next, grid, unitId, taken);
+    const chosen = chosenHexIfFree(next, grid, unitId);
     const position =
       chosen ??
       clearHexNearest(

@@ -6,12 +6,14 @@ import {
   type IGameUnit,
   type IHexCoordinate,
 } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createUnitRetreatedEvent } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { hexEquals } from '@/utils/gameplay/hexMath';
+import { hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 
 import { arrivalHexes, chooseArrivalHex } from '../arrivalHex';
 import { bringReinforcements } from '../reinforcements';
@@ -35,7 +37,7 @@ const unit = (
 });
 
 /** Two of the first side and one of the other come on turn 2, one on turn 3. */
-const battle = (): IGameSession =>
+const battle = (ships: readonly string[] = []): IGameSession =>
   startGame(
     createGameSession(
       {
@@ -51,7 +53,11 @@ const battle = (): IGameSession =>
         unit('last', GameSide.Player, 3),
         unit('foe', GameSide.Opponent),
         unit('foe-late', GameSide.Opponent, 2),
-      ],
+      ].map((each) =>
+        ships.includes(each.id)
+          ? { ...each, unitType: UnitType.DROPSHIP }
+          : each,
+      ),
     ),
     GameSide.Player,
   );
@@ -154,5 +160,50 @@ describe('the hex a reinforcement is sent to', () => {
       'turn',
       'unitId',
     ]);
+  });
+
+  it('is free again once the unit in it has retreated', () => {
+    const hex = at(RULE, 'late')!;
+    const { id, events, currentState } = RULE;
+    const left = appendEvent(
+      RULE,
+      createUnitRetreatedEvent(
+        id,
+        events.length,
+        currentState.turn,
+        GamePhase.Movement,
+        'late',
+        'south',
+      ),
+    );
+    expect(at(left, 'late')).toEqual(hex);
+    const session = arrive(send(left, 'last', hex));
+    expect(at(session, 'last')).toEqual(hex);
+    expect(orders(session)).toEqual([{ unitId: 'last', hex }]);
+  });
+
+  it('is not one of the seven under a DropShip on the board', () => {
+    const middle = { q: 0, r: 5 };
+    const landed = arrive(send(battle(['late']), 'late', middle));
+    expect(at(landed, 'late')).toEqual(middle);
+    const session = arrive(send(landed, 'last', { q: 1, r: 4 }));
+    expect(orders(session).at(-1)).toEqual({
+      unitId: 'last',
+      hex: null,
+      taken: true,
+    });
+  });
+
+  it('leaves the seven hexes promised to a DropShip alone', () => {
+    const middle = { q: 0, r: 5 };
+    const ordered = send(battle(['late', 'last']), 'late', middle);
+    const nearest = (id: string) =>
+      Math.min(
+        ...arrivalHexes(ordered, GRID, id).map((hex) =>
+          hexDistance(hex, middle),
+        ),
+      );
+    expect(nearest('later')).toBe(2);
+    expect(nearest('last')).toBe(3);
   });
 });

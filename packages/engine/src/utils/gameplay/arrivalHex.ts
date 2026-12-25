@@ -23,6 +23,7 @@ import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { getHex } from './hexGrid';
 import { coordToKey, hexEquals } from './hexMath';
+import { groundOccupantsByHex } from './movement/occupancy';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { startNeeds } from './startHexes';
 
@@ -33,22 +34,24 @@ const ARRIVAL_ROWS = 3;
 export const arrivesFromSouth = (side: GameSide): boolean =>
   side === GameSide.Player;
 
-/** Whether the ground lets the unit arrive in a hex of its own edge. */
-function arrivalGround(
-  session: IGameSession,
-  board: IHexGrid,
-  unitId: string,
-): ((hex: IHexCoordinate) => boolean) | undefined {
+/**
+ * The hexes the unit covers when it arrives in one, and whether the ground lets
+ * it arrive in a hex of its own edge.
+ */
+function arrivalGround(session: IGameSession, board: IHexGrid, unitId: string) {
   const held = session.currentState.reinforcements?.[unitId];
   const unit = session.units.find(({ id }) => id === unitId);
   if (!held || !unit) return undefined;
   const grid = effectiveSessionGrid(session, board) ?? board;
   const { cells, allows } = startNeeds(grid, unit, held.unit);
   const nearest = grid.config.radius - ARRIVAL_ROWS + 1;
-  return (hex) =>
-    (arrivesFromSouth(held.unit.side) ? hex.r : -hex.r) >= nearest &&
-    cells(hex).every((cell) => getHex(grid, cell) !== undefined) &&
-    allows(hex);
+  return {
+    cells,
+    suits: (hex: IHexCoordinate) =>
+      (arrivesFromSouth(held.unit.side) ? hex.r : -hex.r) >= nearest &&
+      cells(hex).every((cell) => getHex(grid, cell) !== undefined) &&
+      allows(hex),
+  };
 }
 
 /** The hexes the unit may be told to arrive in; none once it has arrived. */
@@ -58,17 +61,22 @@ export function arrivalHexes(
   unitId: string,
 ): readonly IHexCoordinate[] {
   const { status, reinforcements = {} } = session.currentState;
-  const suits = arrivalGround(session, board, unitId);
-  if (!suits || status !== GameStatus.Active) return [];
-  // Two of a side cannot be sent to one hex.
+  const ground = arrivalGround(session, board, unitId);
+  if (!ground || status !== GameStatus.Active) return [];
+  // Two of a side cannot be sent to one hex; a DropShip covers seven.
   const side = reinforcements[unitId]!.unit.side;
   const promised = new Set(
     Object.entries(reinforcements).flatMap(([id, { hex, unit }]) =>
-      hex && id !== unitId && unit.side === side ? [coordToKey(hex)] : [],
+      hex && id !== unitId && unit.side === side
+        ? (arrivalGround(session, board, id)?.cells(hex) ?? []).map(coordToKey)
+        : [],
     ),
   );
   return Array.from(board.hexes.values()).flatMap(({ coord }) =>
-    !promised.has(coordToKey(coord)) && suits(coord) ? [coord] : [],
+    !ground.cells(coord).some((cell) => promised.has(coordToKey(cell))) &&
+    ground.suits(coord)
+      ? [coord]
+      : [],
   );
 }
 
@@ -124,19 +132,21 @@ const recordChoice = (
     payload,
   });
 
-/** The chosen hex, if the unit can take it now that it is due. */
+/**
+ * The chosen hex, if the unit can take it now that it is due. Only those who
+ * stand on the ground are in its way, not one that has left or been destroyed.
+ */
 export function chosenHexIfFree(
   session: IGameSession,
   board: IHexGrid,
   unitId: string,
-  taken: ReadonlySet<string>,
 ): IHexCoordinate | undefined {
-  const held = session.currentState.reinforcements?.[unitId];
-  const unit = session.units.find(({ id }) => id === unitId);
-  if (!held?.hex || !unit) return undefined;
-  const { cells } = startNeeds(board, unit, held.unit);
-  return arrivalGround(session, board, unitId)?.(held.hex) &&
-    !cells(held.hex).some((cell) => taken.has(coordToKey(cell)))
-    ? held.hex
-    : undefined;
+  const { reinforcements, units } = session.currentState;
+  const hex = reinforcements?.[unitId]?.hex;
+  const ground = arrivalGround(session, board, unitId);
+  if (!hex || !ground?.suits(hex)) return undefined;
+  const occupied = groundOccupantsByHex(units);
+  return ground.cells(hex).some((cell) => occupied.has(coordToKey(cell)))
+    ? undefined
+    : hex;
 }
