@@ -77,6 +77,8 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly leaveFreeForAll: (playerId: string) => boolean;
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
+  readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly queueTimeout: IServerMatchHostReconnectContext['queueTimeout'];
   readonly unattendedSlots: readonly string[];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   readonly tryPublishOutcome: () => void;
@@ -132,6 +134,9 @@ export function buildReconnectContext(
     tryPublishOutcome: host.tryPublishOutcome,
     pauseSnapshot: host.pauseSnapshot,
     takeOverUnits: host.takeOverUnits,
+    commitConcession: host.commitConcession,
+    queueTimeout: host.queueTimeout,
+    isConnected: host.isConnected,
     leaveFreeForAll: host.leaveFreeForAll,
   };
 }
@@ -231,6 +236,7 @@ export function buildLobbyContext(
     maybeResume: host.maybeResume,
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
+    commitConcession: host.commitConcession,
     unattendedSlots: host.unattendedSlots,
     isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,

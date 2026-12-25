@@ -19,7 +19,7 @@ import { deepFreeze, eventStorageCopy, isCanonicalImage } from './eventValues';
 
 const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
 
-export function isVerifiedOpening(payload: IGameCreatedPayload): boolean {
+function isVerifiedOpening(payload: IGameCreatedPayload): boolean {
   return verifiedOpenings.has(payload);
 }
 

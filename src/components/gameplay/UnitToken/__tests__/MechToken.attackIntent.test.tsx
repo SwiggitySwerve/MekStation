@@ -12,8 +12,6 @@
 
 import type { IMechToken } from '@/types/gameplay';
 
-import { GameSide } from '@/types/gameplay';
-
 import { MechToken } from '../MechToken';
 import {
   makeToken,
@@ -69,7 +67,6 @@ describe('MechToken — attack intent map encodings', () => {
       <MechToken
         token={
           makeToken({
-            side: GameSide.Player,
             attackInfeasibleReason: 'out of front arc',
           }) as IMechToken
         }

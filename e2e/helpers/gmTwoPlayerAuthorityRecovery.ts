@@ -21,6 +21,8 @@ import {
   snapshotOwnership,
 } from './authorityRecoveryEvidence';
 import { armScopedFault } from './gmTwoPlayerMatchFlow';
+import { viewerHeadFromFrames } from './gmTwoPlayerViewerHead';
+import { READER_MAX_VERSION } from './replayFidelity';
 import {
   expectServerRestarted,
   readServerStartMs,
@@ -349,75 +351,91 @@ export async function joinUntilSnapshot(
   expect(admitted, `CampaignJoin refused for ${role}`).toBe(true);
 }
 
+/** Joins the battle on the client's own page and gives the orders one by one. */
 async function sendMatchIntents(
   client: IRecoveryClient,
   session: IRecoverySession,
   intents: readonly Record<string, unknown>[],
-  settleMs = 2_000,
 ): Promise<void> {
-  await client.page.evaluate(
-    async ({ identity, campaign, frames, settle, rulesFingerprint }) => {
+  const channel = await client.page.evaluateHandle(
+    async ({ identity, matchId, readerVersion, rulesFingerprint }) => {
+      const received: string[] = [];
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const token = identity.wireToken
         .replace(/\+/g, '-')
         .replace(/\//g, '_')
         .replace(/=+$/, '');
       const params = new URLSearchParams({
-        matchId: campaign.matchId,
+        matchId,
         playerId: identity.playerId,
       });
-      await new Promise<void>((resolve, reject) => {
-        const socket = new WebSocket(
-          `${protocol}//${location.host}/api/multiplayer/socket?${params}`,
-          ['mekstation.v1', `mekstation.token.${token}`],
-        );
-        const timeout = window.setTimeout(() => {
-          socket.close();
-          reject(new Error('match-channel intent timed out'));
-        }, 20_000);
-        socket.addEventListener('open', () => {
-          socket.send(
-            JSON.stringify({
-              kind: 'SessionJoin',
-              matchId: campaign.matchId,
-              ts: new Date().toISOString(),
-              playerId: identity.playerId,
-              token: identity.wireToken,
-              rulesFingerprint,
-            }),
-          );
-          for (const intent of frames) {
-            socket.send(
-              JSON.stringify({
-                kind: 'Intent',
-                matchId: campaign.matchId,
-                ts: new Date().toISOString(),
-                playerId: identity.playerId,
-                intentId: `${String(intent.kind)}-${Date.now()}`,
-                intent,
-              }),
-            );
-          }
-          window.setTimeout(() => {
-            window.clearTimeout(timeout);
-            socket.close();
-            resolve();
-          }, settle);
-        });
-        socket.addEventListener('error', () => {
-          window.clearTimeout(timeout);
-          resolve();
-        });
+      const socket = new WebSocket(
+        `${protocol}//${location.host}/api/multiplayer/socket?${params}`,
+        ['mekstation.v1', `mekstation.token.${token}`],
+      );
+      socket.addEventListener('message', (message) => {
+        if (typeof message.data === 'string') received.push(message.data);
       });
+      await new Promise<void>((resolve, reject) => {
+        socket.addEventListener('open', () => resolve());
+        socket.addEventListener('error', () =>
+          reject(new Error('match socket did not open')),
+        );
+      });
+      socket.send(
+        JSON.stringify({
+          kind: 'SessionJoin',
+          matchId,
+          ts: new Date().toISOString(),
+          playerId: identity.playerId,
+          token: identity.wireToken,
+          replayFidelityReaderMaxVersion: readerVersion,
+          rulesFingerprint,
+        }),
+      );
+      return { socket, received };
     },
     {
       identity: client.identity,
-      campaign: session,
-      frames: intents,
-      settle: settleMs,
+      matchId: session.matchId,
+      readerVersion: READER_MAX_VERSION,
       rulesFingerprint: rulesFingerprintOf(process.cwd()),
     },
   );
+  const received = () => channel.evaluate((open) => open.received);
+  /** Everything heard, once the server has said something and fallen silent. */
+  const quiet = async (): Promise<readonly string[]> => {
+    let heard = 0;
+    await expect
+      .poll(
+        async () => {
+          const before = heard;
+          heard = (await received()).length;
+          return heard > 0 && heard === before;
+        },
+        { timeout: 15_000, intervals: [400] },
+      )
+      .toBe(true);
+    return received();
+  };
+  try {
+    for (const intent of intents) {
+      const frame = JSON.stringify({
+        kind: 'Intent',
+        matchId: session.matchId,
+        ts: new Date().toISOString(),
+        playerId: client.identity.playerId,
+        intentId: crypto.randomUUID(),
+        expectedHead: viewerHeadFromFrames(await quiet()),
+        intent,
+      });
+      await channel.evaluate((open, raw) => open.socket.send(raw), frame);
+    }
+    const refusals = (await quiet()).filter((raw) => raw.includes('"Error"'));
+    expect(refusals).toEqual([]);
+  } finally {
+    await channel.evaluate((open) => open.socket.close()).catch(() => {});
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

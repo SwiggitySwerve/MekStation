@@ -130,7 +130,8 @@ describe('hosted match pilot abilities', () => {
     const turns = createHostedTurnDriver(matchId);
     let host = await registry.getOrCreate(matchId);
     if (!host) throw new Error('no host');
-    await turns.playToWeaponAttack(host, 'p');
+    // The journal holds each command id once across matches, as a client's ids are.
+    await turns.playToWeaponAttack(host, matchId);
     if (restart) {
       // Process death: nothing is closed or completed, only dropped.
       store.close();
@@ -140,7 +141,7 @@ describe('hosted match pilot abilities', () => {
       if (!host) throw new Error('match was not recovered');
     }
     await turns.submit(host, {
-      intentId: 'attack',
+      intentId: `${matchId}-attack`,
       playerId: 'host',
       intent: {
         kind: 'Attack',

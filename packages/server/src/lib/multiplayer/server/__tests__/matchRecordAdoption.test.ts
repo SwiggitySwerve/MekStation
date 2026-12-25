@@ -16,6 +16,7 @@ import type {
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
@@ -101,11 +102,14 @@ describe('keeping the record of a match another device leads', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'match-adoption-'));
     playedFile = path.join(root, 'played.db');
     const store = new DurableMatchStore({ path: playedFile });
+    // The record is the match log alone; the leader's journal is not in it.
+    _setCombatJournalAuthorityModeForTests('off');
     await startRewindableDuel(store, false);
     const turns = createHostedTurnDriver(MATCH);
     const host = (await recoverActiveMatches(store)).hosts.get(MATCH)!;
     await turns.step(host, 'play');
     await turns.driveTo(host, 'play', GamePhase.Movement, 2);
+    _setCombatJournalAuthorityModeForTests(null);
     store.close();
   });
 

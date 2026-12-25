@@ -30,6 +30,7 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-multisocket-delivery';
 
@@ -184,6 +185,22 @@ async function seatedHostWithTwoSockets() {
   const sockA2 = makeSocket();
   expect(await host.admitSocket(sockA1, 'pA')).not.toBeNull();
   expect(await host.admitSocket(sockA2, 'pA')).not.toBeNull();
+  await host.handleSessionJoin(
+    sockA1 as never,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  await host.handleSessionJoin(
+    sockA2 as never,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, matchId: MATCH, sockA1, sockA2 };
 }
 
@@ -245,6 +262,7 @@ describe('broadcastEvent delivery numbering with two sockets per player', () => 
       matchId,
       0,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      headOf(sockA1.sent).streamGeneration,
     );
 
     const replayed = deliveredEvents(resumeSocket);

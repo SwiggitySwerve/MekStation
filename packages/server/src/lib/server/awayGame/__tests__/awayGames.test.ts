@@ -21,6 +21,7 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { recoverActiveMatches } from '@/lib/multiplayer/server/MatchRecovery';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
@@ -131,11 +132,14 @@ beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'away-games-'));
   playedFile = path.join(root, 'played.db');
   const store = new DurableMatchStore({ path: playedFile });
+  // The record is the match log alone; the leader's journal is not in it.
+  _setCombatJournalAuthorityModeForTests('off');
   await startRewindableDuel(store, false);
   const turns = createHostedTurnDriver(MATCH);
   const host = (await recoverActiveMatches(store)).hosts.get(MATCH)!;
   await turns.step(host, 'play');
   await turns.driveTo(host, 'play', GamePhase.Movement, 2);
+  _setCombatJournalAuthorityModeForTests(null);
   store.close();
 });
 

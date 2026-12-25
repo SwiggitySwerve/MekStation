@@ -1217,19 +1217,27 @@ export class DurableMatchStore
         reason = 'capability-db-unavailable';
       } else {
         const db = this.capabilityDatabase();
-        // A battle that was never journaled has no head. Its next order is
-        // not the first one of a history, so nothing is mirrored for it.
+        // The journal has no head, yet this order is not the first of the
+        // battle: mirroring it would start a history in the middle.
         if (
           mode === 'enabled' &&
-          !batch.journalAuthorityCommand &&
           batch.expectedRevision > 0 &&
           readEffectiveStreamHead(
             db,
             new SQLiteEventHistoryBranchStore(db),
             matchStreamRef(matchId),
           ).revision === 0
-        )
-          return;
+        ) {
+          // A battle never admitted to the journal is played without one,
+          // whoever gives the order. An admitted one must first recover its
+          // opening, which the retry of this command does.
+          if (
+            !batch.journalAuthorityCommand ||
+            this.getJournalAuthorityBaseline(matchId) === null
+          )
+            return;
+          throw new Error('journal-opening-missing');
+        }
         // An exact store retry must offer the original expectation so
         // the journal recognises its command identity if the first
         // mirror committed before a post-commit failure.
@@ -1336,30 +1344,69 @@ export class DurableMatchStore
         }
         return;
       }
-      this.db
-        .prepare(
-          `INSERT INTO mp_command_receipts
-             (match_id, command_id, actor_id, first_revision, last_revision,
-              event_count, fingerprint, post_digest, committed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          matchId,
-          batch.commandId,
-          batch.actorId,
-          itemAt(batch.events, 0).sequence,
-          itemAt(batch.events, batch.events.length - 1).sequence,
-          batch.events.length,
-          matchCommandFingerprint(batch),
-          batch.expectedPostStateDigest,
-          committedAt,
-        );
+      this.insertServerReceipt(matchId, batch, committedAt);
     })();
 
     // The receipt commits first. If the second database is unavailable,
     // restart recovery now has the trusted identity needed to finish.
     await this.mirrorCommittedBatch(matchId, batch, true);
   };
+
+  /** The receipt of events the server itself wrote, not a player's order. */
+  private insertServerReceipt(
+    matchId: string,
+    batch: IMatchCommandBatch,
+    committedAt: string,
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO mp_command_receipts
+           (match_id, command_id, actor_id, first_revision, last_revision,
+            event_count, fingerprint, post_digest, committed_at,
+            served_branch_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        matchId,
+        batch.commandId,
+        batch.actorId,
+        itemAt(batch.events, 0).sequence,
+        itemAt(batch.events, batch.events.length - 1).sequence,
+        batch.events.length,
+        matchCommandFingerprint(batch),
+        batch.expectedPostStateDigest,
+        committedAt,
+        batch.servedBranchId ?? null,
+      );
+  }
+
+  /**
+   * One receipt for the newest `added` entries, which came from another
+   * device without any. The journal catches up from receipts at the next
+   * start. A match whose earlier entries have none gets none here either.
+   */
+  private receiptForReceivedEntries(matchId: string, added: number): void {
+    const last = readLastCommandReceipt(this.db, matchId);
+    const events = this.storedEvents(matchId, 0);
+    const first = events.length - added;
+    if (last?.lastRevision !== first - 1) return;
+    this.insertServerReceipt(
+      matchId,
+      {
+        commandId: `match-record:${matchId}:${first}`,
+        actorId: last.actorId,
+        ...(last.servedBranchId === undefined
+          ? {}
+          : { servedBranchId: last.servedBranchId }),
+        expectedRevision: first,
+        events: events.slice(first),
+        expectedPostStateDigest: digestCommandPostState(
+          foldMatchSession(matchId, events),
+        ),
+      },
+      new Date().toISOString(),
+    );
+  }
 
   recoverJournalBatches = async (
     matchId: string,
@@ -1773,6 +1820,10 @@ export class DurableMatchStore
     if (!this.getMatchRow(matchId)) {
       throw new MatchNotFoundError(matchId);
     }
+    return this.storedEvents(matchId, fromSeq);
+  };
+
+  private storedEvents(matchId: string, fromSeq: number): IGameEvent[] {
     const rows = this.db
       .prepare(
         `SELECT event_json FROM mp_match_events
@@ -1781,7 +1832,7 @@ export class DurableMatchStore
       )
       .all(matchId, fromSeq <= 0 ? 0 : fromSeq) as IEventRow[];
     return rows.map((r) => JSON.parse(r.event_json) as IGameEvent);
-  };
+  }
 
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
@@ -1803,8 +1854,10 @@ export class DurableMatchStore
       .transaction(() => {
         const result = this.exchange.receive(matchId, stretch);
         const match = this.getMatchRow(matchId);
-        if (match && result.kind === 'accepted' && result.added > 0)
+        if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);
+          this.receiptForReceivedEntries(matchId, result.added);
+        }
         return result;
       })
       .immediate();

@@ -11,6 +11,10 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { deleteReplay } from '@/lib/replay-library/deleteReplay';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
@@ -23,6 +27,11 @@ import {
 import { retryUnsavedReplays } from '../publishMatchReplay';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import {
+  headOf,
+  recordingSocket,
+  type IWireFrame,
+} from './viewerHead.test-helpers';
 
 const AT = '2026-12-14T00:00:00.000Z';
 const ALICE = 'pid_alice';
@@ -47,7 +56,12 @@ beforeEach(async () => {
     return { ...(await realFetch(input, init)), json: async () => data };
   });
   library = await mkdtemp(path.join(tmpdir(), 'match-replay-'));
-  store = new DurableMatchStore({ path: ':memory:' });
+  resetSQLiteService();
+  getSQLiteService({ path: path.join(library, 'app.db') }).initialize();
+  store = new DurableMatchStore({
+    path: ':memory:',
+    capabilityDb: () => getSQLiteService().getDatabase(),
+  });
   jest.replaceProperty(process.env, 'NODE_ENV', 'development');
 });
 
@@ -55,6 +69,7 @@ afterEach(async () => {
   for (const host of hosts.splice(0)) await host.closeMatch();
   jest.restoreAllMocks();
   store.close();
+  resetSQLiteService();
   await rm(library, { recursive: true, force: true });
 });
 
@@ -104,6 +119,8 @@ async function play(matchId: string): Promise<void> {
   );
   hosts.push(host);
   useLibrary();
+  const received: IWireFrame[] = [];
+  await host.sendReplay(recordingSocket(received), 0, BOB);
   await host.handleIntent(
     {
       kind: 'Intent',
@@ -112,6 +129,7 @@ async function play(matchId: string): Promise<void> {
       playerId: BOB,
       intentId: `concede-${matchId}`,
       intent: { kind: 'Concede', side: GameSide.Opponent },
+      expectedHead: headOf(received),
     },
     'bob-connection',
     BOB,
