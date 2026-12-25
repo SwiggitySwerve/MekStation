@@ -333,7 +333,6 @@ describe('security forces', () => {
           <ForceRolePicker
             campaign={current}
             force={current.forces.get(current.rootForceId)!}
-            indent={0}
           />
           <PrisonersCard campaign={current} />
         </>

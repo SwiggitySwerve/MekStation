@@ -151,6 +151,7 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
 - **Backward leg on a phone.** On a move of one hex the facing arrow covers most of the dashed leg, so only the mark beside it says backwards. _Where:_ `src/components/gameplay/turnSequence/MovementTraces.tsx`.
 - **Orders on the shared battle board are bare icons.** The largest yellow button (Hold Position or Lock in Movement) shows its name only as a tooltip, which a phone does not have, and the posture and unit orders are icons with a number. _Where:_ `src/components/gameplay/MovementIntentComposer/BudgetResolver.tsx`, `PosturePalette.tsx` beside it.
 - **Weapon names are cut at the right edge of the shooting view.** The weapon button there shows "Submachi…" on a phone and "Submachin…" at 1440 px. _Where:_ `CompactShooting.module.css` in `src/components/gameplay/AttackIntentComposer/`.
+- **Fields are higher than the buttons beside them.** With a mouse an ordinary field is 44 px high and a button 32, as New Force Name and Add Force show. The repair is one line in the shared field, but it changes nearly every screen, so it needs a look at all of them. _Where:_ `variantClasses` in `src/components/ui/Input.tsx`, with `CONTROL_HEIGHT` from `controlSize.ts` beside it.
 
 ## Desktop app and data
 
