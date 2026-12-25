@@ -14,7 +14,8 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { QuickResolveWorkerMessage } from '../quickResolve.worker';
 
 import locust from '../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
-import { loadWorkerEarly, playRunsInWorker } from '../playRunsInWorker';
+import { loadWorkerEarly } from '../battleWorker';
+import { playRunsInWorker } from '../playRunsInWorker';
 
 const design = JSON.parse(JSON.stringify(locust));
 const sides = [

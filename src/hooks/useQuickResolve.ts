@@ -22,10 +22,8 @@ import type {
   IQuickResolveProgress,
 } from '@/simulation/QuickResolveService';
 
-import {
-  loadWorkerEarly,
-  playRunsInWorker,
-} from '@/lib/encounters/playRunsInWorker';
+import { loadWorkerEarly } from '@/lib/encounters/battleWorker';
+import { playRunsInWorker } from '@/lib/encounters/playRunsInWorker';
 import {
   DEFAULT_RUN_COUNT,
   QuickResolveSystemicFailure,
