@@ -92,9 +92,6 @@ export function CampaignCoopRouteSurfaceConnected({
   const roomCode = campaign?.coopSession?.roomCode;
   const matchId = getCoopMatchId(campaign?.coopSession);
   const mirrorCampaign = useCampaignMirrorStore((state) => state.campaign);
-  const mirrorLastSequence = useCampaignMirrorStore(
-    (state) => state.lastSequence,
-  );
   // Host-side audit stream (task 3.6). Guests never populate this.
   const [auditEvents, setAuditEvents] = useState<readonly ICampaignEvent[]>([]);
   const [pending, setPending] = useState<readonly IPendingProposal[]>([]);
@@ -447,7 +444,6 @@ export function CampaignCoopRouteSurfaceConnected({
       mirrorCampaign,
       reconnecting,
       gmAway,
-      mirrorLastSequence,
       hasToken: readCoopCampaignToken(matchId) !== null,
     });
   }, [
@@ -455,13 +451,11 @@ export function CampaignCoopRouteSurfaceConnected({
     gmAway,
     matchId,
     mirrorCampaign,
-    mirrorLastSequence,
     reconnecting,
   ]);
 
   const surface = (
     <CampaignCoopRouteSurface
-      compactAvailability
       campaign={campaign}
       routeId={routeId}
       dashboardMount={dashboardMount}

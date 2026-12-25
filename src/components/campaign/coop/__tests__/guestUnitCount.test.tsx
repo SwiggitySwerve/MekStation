@@ -38,7 +38,6 @@ function shownUnitCount(statuses: ICampaignRosterUnit['status'][]): string {
         },
         reconnecting: false,
         gmAway: false,
-        mirrorLastSequence: 1,
         hasToken: true,
       })}
     />,

@@ -75,7 +75,7 @@ describe('scoped-perspective UI', () => {
     const label = screen.getByTestId('guest-scoped-perspective-label');
     expect(label).toBeInTheDocument();
     // The omission is stated...
-    expect(label.textContent ?? '').toMatch(/scoped view/i);
+    expect(label.textContent ?? '').toMatch(/private and not shown to you/i);
     // ...but its SIZE never is. A future "3 events hidden" addition
     // fails here, which is the point of asserting the absence.
     const banner = screen.getByTestId(

@@ -106,7 +106,6 @@ export function guestMirrorSummaryOf(input: {
   readonly reconnecting: boolean;
   /** The server said the game master is not connected. */
   readonly gmAway: boolean;
-  readonly mirrorLastSequence: number;
   readonly hasToken: boolean;
 }): NonNullable<CampaignCoopRouteSurfaceProps['guestMirrorSummary']> {
   const { mirrorCampaign, hasToken } = input;
@@ -130,8 +129,6 @@ export function guestMirrorSummaryOf(input: {
     destroyedUnitCount: Object.values(mirrorCampaign?.rosterUnits ?? {}).filter(
       (unit) => unit.status === 'destroyed',
     ).length,
-    pilotCount: mirrorCampaign ? Object.keys(mirrorCampaign.pilots).length : 0,
-    lastSequence: input.mirrorLastSequence,
   };
 }
 
