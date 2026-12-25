@@ -3,39 +3,26 @@
  * units (ClubAttackAction.java:112-540 and TWGameManager.java:14277-14720,
  * MegaMek 48fcb2f64a1b).
  */
-import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatPhysicalBaselineSchemaPack';
-import {
-  GameEventType,
-  MovementType,
-  type IDamageAppliedPayload,
-  type IGameEvent,
-  type IPhysicalAttackDeclaredPayload,
-  type IPhysicalAttackResolvedPayload,
-  type IPSRTriggeredPayload,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import { type IUnitGameState } from '@/types/gameplay';
 import { PhysicalIntentSchema } from '@/types/multiplayer/Protocol';
-import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
 import {
   calculatePhysicalDamage,
   physicalAttackTypeLabel,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type PhysicalAttackLimb,
 } from '@/utils/gameplay/physicalAttacks';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 
 import {
-  closeQuarters,
   computerAttacks,
   declared,
   type MeleeBattle,
+  destroySlot,
+  duel,
+  strike,
 } from './meleeBattle';
-import { recordEvent } from './recordEvent';
-import { hasMoved } from './unitCircumstances';
 
-const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 60 tons, chainsaw in the right arm. */
 const LUMBERJACK = 'battlemechs/1-age-of-war/standard/Lumberjack LM1-A';
 /** 100 tons, dual saw left, spot welder right, neither arm with a hand. */
@@ -64,16 +51,6 @@ const KISO_SAW =
 const KISO_CUTTER =
   'battlemechs/2-star-league/advanced/Kiso K-3N-KR4 ConstructionMech';
 
-/** Adjacent, neither having moved, the target's activation passed. */
-function duel(attacker: string, target = ATLAS): MeleeBattle {
-  const battle = closeQuarters(attacker, target);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
-  return battle;
-}
-
 function rows(
   { session, attacker }: MeleeBattle,
   change: Partial<IUnitGameState> = {},
@@ -101,62 +78,6 @@ const offered = (battle: MeleeBattle, change?: Partial<IUnitGameState>) =>
     damage: option.damage.targetDamage,
     refused: option.restrictionsFailed,
   }));
-
-/** Declare, then resolve on `dice` (every die after them is a 3). */
-function strike(
-  { session, load }: MeleeBattle,
-  attackType: PhysicalAttackType,
-  dice: readonly number[] = [],
-  limb?: PhysicalAttackLimb,
-) {
-  const from = session.getSession().events.length;
-  session.applyPhysicalAttack('attacker', 'target', attackType, limb);
-  // The battle takes the first face of each pair of dice.
-  load(dice.flatMap((die) => [die, 3]));
-  session.advancePhase();
-  const events = session.getSession().events.slice(from);
-  const payloads = <T>(type: GameEventType) =>
-    events
-      .filter((event: IGameEvent) => event.type === type)
-      .map((event) => event.payload as T);
-  return {
-    events,
-    declared: payloads<IPhysicalAttackDeclaredPayload>(
-      GameEventType.PhysicalAttackDeclared,
-    )[0],
-    resolved: payloads<IPhysicalAttackResolvedPayload>(
-      GameEventType.PhysicalAttackResolved,
-    )[0],
-    damage: payloads<IDamageAppliedPayload>(GameEventType.DamageApplied),
-    psrs: payloads<IPSRTriggeredPayload>(GameEventType.PSRTriggered),
-  };
-}
-
-/** Destroy the first slot of the attacker's named equipment. */
-function destroySlot(battle: MeleeBattle, name: string, place?: string): void {
-  const { units } = battle.session.getSession().currentState;
-  const [location, slot] = Object.entries(
-    units.attacker.criticalSlotManifest ?? {},
-  )
-    .filter(([key]) => place === undefined || key === place)
-    .flatMap(([key, slots]) => slots.map((entry) => [key, entry] as const))
-    .find(([, entry]) => entry.componentName === name)!;
-  recordEvent(battle.session, (game, sequence) =>
-    createCriticalHitResolvedEvent({
-      gameId: game.id,
-      sequence,
-      turn: game.currentState.turn,
-      phase: game.currentState.phase,
-      unitId: 'attacker',
-      location,
-      slotIndex: slot.slotIndex,
-      componentType: slot.componentType,
-      componentName: slot.componentName,
-      effect: `${name} destroyed`,
-      destroyed: true,
-    }),
-  );
-}
 
 describe('the player is offered the tool the Mek carries', () => {
   // Piloting 5: chainsaw and dual saw 0, spot welder and drill -1, backhoe and

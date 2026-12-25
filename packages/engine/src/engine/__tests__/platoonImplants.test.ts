@@ -1,6 +1,4 @@
 /** Glider wings, powered flight and suicide implants of catalog infantry. */
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import { applyRunnerImplantReactions } from '@/simulation/runner/phases/implantReactions';
 import {
   Facing,
@@ -11,12 +9,11 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { withInfantryAbilities } from '@/utils/gameplay/movement/runtimeInfantryMP';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
 const RIFLES = 'infantry/clan-foot-point-anti-mech-rifle';
@@ -125,22 +122,7 @@ describe('suicide implants', () => {
   it('leave a battle that reads back from its saved log', () => {
     const battle = armed(SQUAD);
     detonate(battle, 'detonate-half');
-    const { id, events, currentState } = battle.session.getSession();
-    const stored = events.map(
-      (event) =>
-        JSON.parse(
-          JSON.stringify(prepareEventForSerialization(event)),
-        ) as IGameEvent,
-    );
-    expect(deriveState(id, stored)).toEqual(currentState);
-    for (const event of stored) {
-      expect(() =>
-        acceptAttributedReplayEvent(
-          bindLegacyJsonImage('match-log-idb', 2, event),
-          'match-log-idb',
-        ),
-      ).not.toThrow();
-    }
+    expectReloads(battle.session.getSession());
   });
 
   // TWDamageManager.java:2739-2825: each hit's dead take enemies with them.
