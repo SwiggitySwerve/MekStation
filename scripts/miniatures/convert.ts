@@ -32,11 +32,11 @@ export interface IVertexFinish {
   readonly material: M;
 }
 export interface IModelTreatment {
-  /** Whole-part finishes for built bodies with separately modelled glass and joints. */
+  /** Paint by whole part, for a body whose parts are named. It replaces `paint`. */
   readonly vertexFinishes?: (
     source: IIndexedMesh,
     remap: Uint32Array,
-  ) => Promise<readonly IVertexFinish[]>;
+  ) => readonly IVertexFinish[];
   readonly forward: '+x' | '-x' | '+y' | '-y';
   readonly yaw?: number;
   readonly waist: number;
@@ -238,6 +238,6 @@ export async function prepareSculpture(
   return partition(
     { positions, indices },
     { ...profile, height, baseTriangles },
-    await profile.vertexFinishes?.(raw, remap),
+    profile.vertexFinishes?.(raw, remap),
   );
 }

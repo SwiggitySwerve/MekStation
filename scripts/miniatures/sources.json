@@ -10461,31 +10461,6 @@
     "default": "ostscout-mid-jump"
   },
   {
-    "referenceId": "valkyrie-vlk-qa",
-    "source": {
-      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
-      "title": "Valkyrie (original design)",
-      "author": "MekStation",
-      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
-    },
-    "treatment": {
-      "waist": 62.6,
-      "forward": "+y",
-      "pivot": [1.679, -2.774],
-      "cockpit": [1.23, 6.35, 92.73, 6, -1.9]
-    },
-    "models": [
-      {
-        "id": "valkyrie-original",
-        "name": "Original",
-        "original": "Valkyrie-VLK-QA.stl",
-        "sha256": "1692bd6028b4c28cda71fde915ec03221eab86d8cdf0aac6095d2daf508f1b3e"
-      }
-    ],
-    "default": "valkyrie-original"
-  },
-  {
     "referenceId": "hornet-hnt-151",
     "source": {
       "listing": "https://www.thingiverse.com/thing:3967995",

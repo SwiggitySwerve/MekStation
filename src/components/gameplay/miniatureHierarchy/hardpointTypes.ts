@@ -133,8 +133,6 @@ export interface ICoverPlate {
 
 /** Side bracket or centered backing plate, in seat coordinates. */
 export interface ISeatSaddle {
-  /** Rear face depth change per unit across and up. Front stays square. */
-  readonly rake?: readonly [number, number];
   readonly center: FrameVec3;
   readonly size: FrameVec3;
 }

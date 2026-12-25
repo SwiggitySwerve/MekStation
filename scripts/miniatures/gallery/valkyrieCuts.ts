@@ -7,9 +7,9 @@ import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoi
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
-/** Remove entire shells by their centres. The raised forearm lies ahead of
- * its elbow, the other below it. The stride puts the two hip joints at
- * different distances from the turned apron. */
+/** Remove entire shells by their centres. Every part is a shell of its own, so
+ * a section leaves without a cut face. The stride puts the two knees at
+ * different heights. */
 export function valkyrieCuts(
   modelId: string,
   surfaces: readonly IMiniatureSurface[],
@@ -47,48 +47,48 @@ export function valkyrieCuts(
     };
     switch (section) {
       case S.HEAD:
-        // The back of each swept aerial overlaps the high backpack in plan.
+        // The chin hangs in front of the collar plate, so the plane tilts.
         return whole(
-          { point: [0, 0, z(86)], normal: [0, 0, 1] },
           {
-            lo: [at(-9), at(-6), z(86)],
-            hi: [at(9), upper.hi[1], upper.hi[2]],
+            point: [0, 0, z(90.56)],
+            normal: [0, Math.sin(Math.PI / 12), Math.cos(Math.PI / 12)],
+          },
+          {
+            lo: [at(-8.1), at(-8), z(86)],
+            hi: [at(7.3), upper.hi[1], upper.hi[2]],
           },
         );
       case S.LEFT_TORSO:
+        // The corner block of the vent plate stands in front of this side.
+        return out(-4.7, { lo: upper.lo, hi: [0, at(13), z(89.6)] });
       case S.RIGHT_TORSO:
-        return out(section === S.LEFT_TORSO ? -6.4 : 6.4, {
+        return out(4.5, {
           lo: upper.lo,
-          hi: [upper.hi[0], upper.hi[1], z(89)],
+          hi: [upper.hi[0], upper.hi[1], z(89.6)],
         });
       case S.LEFT_UPPER_ARM:
-        return out(-14.9);
+        return out(-15.9);
       case S.RIGHT_UPPER_ARM:
-        return out(14.9);
+        return out(15.3);
       case S.LEFT_FOREARM:
-        return below(66, true, 19);
-      case S.LEFT_HAND:
-        return below(49.7, true, 19);
+        return below(67.4, true, 15.9);
       case S.RIGHT_FOREARM:
-        return whole(
-          { point: [0, at(4.6), 0], normal: [0, 1, 0] },
-          {
-            lo: [at(19), at(4.6), upper.lo[2]],
-            hi: upper.hi,
-          },
-        );
+        return below(69.8, false, 15.3);
+      case S.LEFT_HAND:
+        return below(49.6, true, 15.9);
       case S.LEFT_THIGH:
-        return out(-4.55);
+        return out(-4.6);
       case S.RIGHT_THIGH:
-        return out(6.5);
+        // The tab on the front of the groin stands as far out as the heel.
+        return out(5.7, { lo: lower.lo, hi: [lower.hi[0], at(5.6), z(65)] });
       case S.LEFT_SHIN:
-        return below(41.6, true, 0);
+        return below(42.9, true, 0);
       case S.RIGHT_SHIN:
-        return below(39.5, false, 0);
+        return below(40, false, 0);
       case S.LEFT_FOOT:
-        return below(8.5, true, 0);
+        return below(10.7, true, 0);
       case S.RIGHT_FOOT:
-        return below(8.5, false, 0);
+        return below(11.5, false, 0);
       default:
         return { section, group, ...original };
     }

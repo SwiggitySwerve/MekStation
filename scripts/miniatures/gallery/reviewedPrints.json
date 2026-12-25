@@ -99,18 +99,6 @@
     ],
     "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
   },
-  "valkyrie-vlk-qa": {
-    "sourceHash": "1692bd6028b4c28cda71fde915ec03221eab86d8cdf0aac6095d2daf508f1b3e",
-    "notes": [
-      "strip-unlabeled:valkyrie-original",
-      "strip-paired:0/2",
-      "board:strip-ambiguous:Right Arm:front:2/1",
-      "board:strip-launcher:Left Torso:front:0/1",
-      "studio:strip-ambiguous:Right Arm:front:2/1",
-      "studio:strip-launcher:Left Torso:front:0/1"
-    ],
-    "why": "The Valkyrie is built without guns. Its right cuff and both chest panels are closed plates, so there is nothing to remove and no stub or hole is left."
-  },
   "warhammer-whm-6r": {
     "sourceHash": "2fda68e083fcdf949bafea648491f999ea2ed0deb396b46a471e172b79df7e19",
     "notes": [
