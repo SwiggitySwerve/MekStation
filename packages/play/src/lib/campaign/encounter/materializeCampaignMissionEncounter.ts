@@ -306,7 +306,7 @@ export async function materializeCampaignMissionEncounter({
 
     const playerForceId = await createAssignedForceWithUnits({
       campaignId: campaign.id,
-      name: `${campaign.name} ${mission?.name ?? missionId} Lance`,
+      name: `${campaign.name} ${mission?.name ?? missionId} ${playerUnits.length > 4 ? 'Company' : 'Lance'}`,
       units: playerUnits,
       fetchImpl,
     });
@@ -340,6 +340,7 @@ export async function materializeCampaignMissionEncounter({
       mission,
       missionId,
       battle,
+      playerUnits: playerUnits.length,
       fetchImpl,
     });
 

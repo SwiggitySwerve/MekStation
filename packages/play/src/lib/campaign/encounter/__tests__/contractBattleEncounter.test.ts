@@ -109,7 +109,8 @@ it('still fields one unit against a force lighter than any table entry', () => {
   ).toHaveLength(1);
 });
 
-it('opens a new encounter with the battle’s map, goal and enemy', async () => {
+/** Launches BATTLE with so many Marauders, and what the server was asked. */
+async function launched(units: number) {
   const contract = createContract({
     id: 'contract-1',
     name: 'Border Raid',
@@ -139,13 +140,13 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
           id: `force-${++forces}`,
           force: {
             id: `force-${forces}`,
-            assignments: Array.from({ length: 12 }, (_, i) => ({
+            assignments: Array.from({ length: 36 }, (_, i) => ({
               id: `slot-${forces}-${i}`,
             })),
           },
         };
       if (url === '/api/forces/force-1')
-        payload = { force: { stats: { totalBV: 1300 } } };
+        payload = { force: { stats: { totalBV: 1300 * units } } };
       if (url === '/api/encounters')
         payload = { success: true, id: 'enc-battle' };
       return { ok: true, status: 200, json: async () => payload } as Response;
@@ -156,20 +157,22 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
     campaign: { ...campaign, refitOrders: [] },
     missionId: contract.id,
     battle: BATTLE,
-    rosterUnits: [
-      {
-        unitId: 'u1',
-        unitName: 'Marauder',
-        chassisVariant: 'MAD-3R',
-        pilotId: 'p1',
-        unitRef: 'marauder-mad-3r',
-        readiness: 'Ready',
-      },
-    ],
+    rosterUnits: Array.from({ length: units }, (_, index) => ({
+      unitId: `u${index + 1}`,
+      unitName: 'Marauder',
+      chassisVariant: 'MAD-3R',
+      pilotId: `p${index + 1}`,
+      unitRef: 'marauder-mad-3r',
+      readiness: 'Ready' as const,
+    })),
     catalog: readyCanonicalCatalog(['marauder-mad-3r']),
     fetchImpl: fetchImpl as unknown as typeof fetch,
   });
+  return { result, calls };
+}
 
+it('opens a new encounter with the battle’s map, goal and enemy', async () => {
+  const { result, calls } = await launched(1);
   expect(result).toMatchObject({ encounterId: 'enc-battle', reused: false });
   const kurita = factionForceEntries('DC', 3025).map(
     ({ sourceUnitId }) => sourceUnitId,
@@ -192,6 +195,24 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
       { type: 'turn_limit', turnLimit: 10 },
     ],
   });
+});
+
+it('sends a whole company, against more than twelve, on a larger map', async () => {
+  const { calls } = await launched(12);
+  const sent = (slots: string) =>
+    calls.filter(({ url }) =>
+      url.startsWith(`/api/forces/assignments/${slots}`),
+    ).length;
+  expect(sent('slot-1-')).toBe(12);
+  expect(sent('slot-2-')).toBeGreaterThan(12);
+  expect(
+    calls
+      .filter(({ url }) => url === '/api/forces')
+      .map(({ body }) => body.forceType),
+  ).toEqual(['company', 'battalion']);
+  expect(
+    calls.find(({ url }) => url === '/api/encounters/enc-battle')?.body,
+  ).toMatchObject({ mapConfig: { radius: 9 } });
 });
 
 it.each([

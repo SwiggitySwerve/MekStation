@@ -80,12 +80,10 @@ export async function createUniqueSeamCampaign(
  * `addUnitButtons.nth(index % availableUnitButtons)` for `rosterSize`
  * clicks, so a repeated `unitRef` only appears once `rosterSize` exceeds
  * the wizard's template count (4, `CreateCampaignPage.RosterStep.tsx`).
- * But the mission-readiness launch cap
- * (`DEFAULT_MAX_UNITS = 4`, `missionReadinessProjection.ts`) blocks
- * launching more than 4 SELECTED units — a 5-unit roster can never be
- * fully selected for launch, so the wraparound duplicate can never reach
- * battle. Explicitly clicking one template twice keeps the whole roster
- * (and thus the whole selection) inside the 4-unit cap while still
+ * But the launch page ticks only the first 4 units
+ * (`PRESELECTED_UNITS`, `missionReadinessProjection.ts`), so the
+ * wraparound duplicate of a 5-unit roster would stay home. Explicitly
+ * clicking one template twice keeps the whole roster ticked while still
  * guaranteeing the mirrored pair, "under the journey's own control"
  * (design D3) rather than depending on roster size arithmetic.
  */

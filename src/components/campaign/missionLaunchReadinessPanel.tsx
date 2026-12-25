@@ -14,6 +14,7 @@ import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { MISSION_UNIT_LIMIT } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { isBattleMechReference } from '@/types/unit/UnitIndex';
 
 export function readinessStatusVariant(
@@ -115,7 +116,7 @@ export function MissionReadinessPanel({
     <CampaignPanel
       title="Mission Readiness"
       data-testid="mission-readiness-panel"
-      note={`${projection.missionName}: ${projection.selectedUnits.length} selected / ${projection.units.length} available`}
+      note={`${projection.missionName}: ${projection.selectedUnits.length} selected, ${MISSION_UNIT_LIMIT} at most / ${projection.units.length} available`}
       actions={
         <Badge
           variant={launchReadinessVariant(projection)}

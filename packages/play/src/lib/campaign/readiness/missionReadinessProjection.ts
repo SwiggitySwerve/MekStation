@@ -80,7 +80,10 @@ export interface BuildMissionReadinessProjectionInput {
 }
 
 const MIN_UNITS = 1;
-const MAX_UNITS = 4;
+/** A battle takes a company of the player's units; MekHQ has no limit. */
+export const MISSION_UNIT_LIMIT = 12;
+/** Units ticked before the player chooses: a lance. */
+const PRESELECTED_UNITS = 4;
 
 function uniqueIds(ids: readonly string[]): readonly string[] {
   return Array.from(new Set(ids));
@@ -196,7 +199,7 @@ export function buildMissionReadinessProjection({
     selectedRosterUnitIds === undefined
       ? projected
           .filter((unit) => unit.status !== 'blocked')
-          .slice(0, MAX_UNITS)
+          .slice(0, PRESELECTED_UNITS)
           .map((unit) => unit.unit.unitId)
       : uniqueIds(selectedRosterUnitIds);
   const selectedIdSet = new Set(selectedIds);
@@ -233,11 +236,11 @@ export function buildMissionReadinessProjection({
       message: `Select at least ${MIN_UNITS} deployable unit before launch.`,
     });
   }
-  if (selectedIds.length > MAX_UNITS) {
+  if (selectedIds.length > MISSION_UNIT_LIMIT) {
     unresolvedBlockers.push({
       code: 'roster_maximum',
       severity: 'blocker',
-      message: `Select no more than ${MAX_UNITS} units for this mission.`,
+      message: `A battle takes at most ${MISSION_UNIT_LIMIT} of your units. Take ${selectedIds.length - MISSION_UNIT_LIMIT} off.`,
     });
   }
   for (const selectedUnit of selectedUnits) {
