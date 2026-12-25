@@ -368,8 +368,6 @@ export interface IInfantry extends ISquadUnit {
 // ProtoMech Interface
 // ============================================================================
 
-// ProtoMechLocation is imported from ../construction/UnitLocation
-
 /**
  * ProtoMech-mounted equipment item
  */
