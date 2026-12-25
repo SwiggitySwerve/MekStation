@@ -4,6 +4,7 @@
  * the build packs more of the battle's code twice.
  */
 
+import { loadGameSession } from '@/pages-modules/gameplay/games/GameSessionLoader';
 import { loadBattle } from '@/stores/useQuickGameStore.loadBattle';
 
 export const loadScreens = () => import('./QuickGameScreens');
@@ -21,5 +22,10 @@ export const loadPlay = () => import('./QuickGamePlay');
  */
 export async function preloadQuickGame(): Promise<void> {
   await Promise.allSettled([loadScreens()]);
-  await Promise.allSettled([loadBattle(), loadResults(), loadPlay()]);
+  await Promise.allSettled([
+    loadBattle(),
+    loadResults(),
+    loadPlay(),
+    loadGameSession(),
+  ]);
 }

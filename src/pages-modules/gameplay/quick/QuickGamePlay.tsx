@@ -14,7 +14,7 @@ import {
   gameSessionHref,
   navigateToGameSession,
 } from '@/lib/battle-session/tacticalNavigation';
-import GameSessionPage from '@/pages/gameplay/games/[id]';
+import { GameSession } from '@/pages-modules/gameplay/games/GameSessionLoader';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import {
@@ -311,7 +311,7 @@ export function QuickGamePlay(): React.ReactElement {
 
   if (hasLiveTacticalSession && game.status === GameStatus.Active) {
     if (isGameSessionRoute) {
-      return <GameSessionPage />;
+      return <GameSession />;
     }
 
     return <LoadingState fullPage message="Opening tactical battle..." />;
