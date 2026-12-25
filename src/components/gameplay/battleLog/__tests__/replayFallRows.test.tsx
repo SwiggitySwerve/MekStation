@@ -232,7 +232,17 @@ it.each<[GameEventType, object, string]>([
     { cause: 'bog-down', hexesMoved: 2 },
     '<bogged> 2 hexes',
   ],
+  [
+    T.MovementInterrupted,
+    { cause: 'destroyed', hexesMoved: 1 },
+    '<destroyed> 1 hex',
+  ],
   [T.UnitStuck, {}, '<bogged>'],
+  [
+    T.TerrainChanged,
+    { reason: 'weapons_fire', hex: { q: -3, r: 5 } },
+    '<terrain> -3,5',
+  ],
   [
     T.MovementDeclared,
     {
