@@ -960,24 +960,32 @@ function performSave(
  * a stored copy of a campaign the server has had, read the record first. Null
  * when there is nothing to read; else null once the save can go on, or why the
  * record could not be read.
+ *
+ * Only for a change the read keeps or shows as a conflict: one marked dirty in
+ * a campaign that is not co-op. Any other is replaced by the newer record, and
+ * the save would then report the lost change as saved; the server refuses it.
  */
-function openStoredCopy(get: PersistenceGet): Promise<string | null> | null {
-  const id = readLiveCampaign()?.id;
+function openStoredCopy(
+  set: PersistenceSet,
+  get: PersistenceGet,
+): Promise<string | null> | null {
+  const live = readLiveCampaign();
+  const id = live?.id;
   if (
     !id ||
+    isCoopCampaign(live) ||
+    !get().dirty ||
     get().baseVersion > 0 ||
     readRehydratedCampaignId() !== id ||
     readCachedCampaignKey() === null
   )
     return null;
-  return get()
-    .loadCampaign(id)
-    .then((opened) => {
-      const { errorMessage, saveState } = get();
-      return !opened && saveState === 'error'
-        ? (errorMessage ?? 'load failed')
-        : null;
-    });
+  return startLoad(set, get, id).then((opened) => {
+    const { errorMessage, saveState } = get();
+    return !opened && saveState === 'error'
+      ? (errorMessage ?? 'load failed')
+      : null;
+  });
 }
 
 /**
@@ -999,7 +1007,7 @@ async function runSave(
   if (inFlightLoad !== null) {
     await inFlightLoad;
   }
-  const opening = openStoredCopy(get);
+  const opening = openStoredCopy(set, get);
   const unopened = opening && (await opening);
   // Check when the queued write actually runs, after any load has decided
   // pending-write adoption. Save now cannot bypass the held local conflict.
@@ -1156,22 +1164,33 @@ async function runSave(
   }
 }
 
+/**
+ * Read the record, published for the duration so a concurrent write waits for
+ * the version this load establishes instead of racing it.
+ */
+function startLoad(
+  set: PersistenceSet,
+  get: PersistenceGet,
+  id: string,
+): Promise<boolean> {
+  loadGeneration += 1;
+  const load = runLoad(set, get, id);
+  inFlightLoad = load;
+  return load.finally(() => {
+    if (inFlightLoad === load) {
+      inFlightLoad = null;
+    }
+  });
+}
+
+/** A load somebody asks for starts the retry waits over; a save's own does not. */
 function loadCampaignAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['loadCampaign'] {
   return (id: string) => {
-    // Published for the duration so a concurrent write waits for the version
-    // this load establishes instead of racing it.
-    loadGeneration += 1;
     restartSaveRetries();
-    const load = runLoad(set, get, id);
-    inFlightLoad = load;
-    return load.finally(() => {
-      if (inFlightLoad === load) {
-        inFlightLoad = null;
-      }
-    });
+    return startLoad(set, get, id);
   };
 }
 
