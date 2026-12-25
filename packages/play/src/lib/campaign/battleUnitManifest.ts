@@ -69,6 +69,18 @@ export function battleUnitManifestFor(
   return campaign.battleUnitManifests?.[outcome.matchId];
 }
 
+/** Whether the unit is in a battle set up and not yet applied to the campaign. */
+export function isUnitInBattle(
+  { battleUnitManifests = {} }: Pick<ICampaign, 'battleUnitManifests'>,
+  unitId: string | undefined,
+): boolean {
+  return Object.values(battleUnitManifests).some(({ units }) =>
+    Object.values(units).some(
+      (unit) => 'rosterUnitId' in unit && unit.rosterUnitId === unitId,
+    ),
+  );
+}
+
 /** A player delta that will be written under a roster unit. */
 export interface IPlannedUnitWrite {
   readonly delta: IUnitCombatDelta;
@@ -300,7 +312,7 @@ export function completeLaunchManifest(
   return { units: completed, complete };
 }
 
-/** The manifest with the crew besides the driver written on each vehicle. */
+/** The manifest with the crew besides the driver written on each unit with several seats. */
 export function withLaunchCrews(
   manifest: BattleUnitManifest,
   campaign: Pick<ICampaign, 'unitMaxStates'>,

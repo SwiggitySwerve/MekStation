@@ -215,6 +215,13 @@ const ITEM_EXCLUSIONS = byId([
     improved-medium-laser improved-small-laser
     `,
   ],
+  // A second record of `claw` (MiscType.java:3982-4010), called Clan only.
+  [
+    MECHS,
+    `
+    claws
+    `,
+  ],
   // Nor do these families have the weight rule of these items.
   [
     [...MECHS, ...VEHICLES],

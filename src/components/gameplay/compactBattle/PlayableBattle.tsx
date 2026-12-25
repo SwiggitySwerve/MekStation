@@ -14,6 +14,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { TacticalTurnRailProps } from '../TacticalTurnRail';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
@@ -223,10 +224,17 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
               />
             </div>
             {(view.serverBattle?.notice ||
-              view.serverBattle?.missingProfile) && (
+              view.serverBattle?.missingProfile ||
+              controls.arrival?.picking) && (
               <div className={styles.serviceNotice}>
-                {view.serverBattle.notice}
-                {view.serverBattle.missingProfile && (
+                {controls.arrival && (
+                  <ArrivalPickPrompt
+                    arrival={controls.arrival}
+                    marked={!controls.view3d.active}
+                  />
+                )}
+                {view.serverBattle?.notice}
+                {view.serverBattle?.missingProfile && (
                   <p
                     role="status"
                     className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"

@@ -90,6 +90,11 @@ const MUTATIONS: Readonly<
     (p) => (p['total'] = 3),
     (p) => (p['side'] = 'neutral'),
   ],
+  arrival_hex_chosen: [
+    (p) => delete p['hex'],
+    (p) => (p['turn'] = 4),
+    (p) => (p['taken'] = false),
+  ],
   unit_arrived: [
     (p) => delete p['position'],
     (p) => (p['edge'] = 'north'),

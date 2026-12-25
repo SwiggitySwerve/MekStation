@@ -6,6 +6,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { isUnitInBattle } from '@/lib/campaign/battleUnitManifest';
 import {
   isRosterPilotDeployable,
   isRosterPilotRecovering,
@@ -56,7 +57,7 @@ export const professionOf = (role: Role | undefined): string | undefined =>
   role && PROFESSIONS[role];
 
 /** On the strength of the company: wounded people too, not the missing. */
-const isServing = (entry: ICampaignRosterEntry): boolean =>
+export const isServing = (entry: ICampaignRosterEntry): boolean =>
   isRosterPilotDeployable(entry) || isRosterPilotRecovering(entry);
 
 /**
@@ -156,15 +157,15 @@ export function isInUnfinishedBattle(
     assignedUnitId,
     pilotId,
   }: Pick<ICampaignRosterEntry, 'assignedUnitId' | 'pilotId'>,
-  { battleUnitManifests = {} }: ICampaign,
+  campaign: ICampaign,
 ): boolean {
-  return Object.values(battleUnitManifests).some(({ units }) =>
-    Object.values(units).some(
-      (unit) =>
-        'rosterUnitId' in unit &&
-        (unit.rosterUnitId === assignedUnitId ||
-          unit.crewIds?.includes(pilotId)),
-    ),
+  return (
+    isUnitInBattle(campaign, assignedUnitId) ||
+    Object.values(campaign.battleUnitManifests ?? {}).some(({ units }) =>
+      Object.values(units).some(
+        (unit) => 'rosterUnitId' in unit && unit.crewIds?.includes(pilotId),
+      ),
+    )
   );
 }
 

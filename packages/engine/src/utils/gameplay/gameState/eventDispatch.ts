@@ -56,6 +56,7 @@ import {
   type IUnitDestroyedPayload,
   type IUnitEjectedPayload,
   type IUnitFellPayload,
+  type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -152,7 +153,7 @@ import {
   applyTurnStarted,
 } from './phaseManagement';
 import { applyRadicalHeatSinksChecked } from './radicalHeatSinks';
-import { applyUnitArrived } from './reinforcementState';
+import { applyArrivalHexChosen, applyUnitArrived } from './reinforcementState';
 import { applyStealthArmorSwitched } from './stealthArmorState';
 import {
   applyBlueShieldChecked,
@@ -341,6 +342,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.RetreatTriggered]: withPayload<IRetreatTriggeredPayload>(
     applyRetreatTriggered,
+  ),
+  [GameEventType.ArrivalHexChosen]: withPayload<IArrivalHexChosenPayload>(
+    applyArrivalHexChosen,
   ),
   [GameEventType.UnitArrived]:
     withPayload<IUnitArrivedPayload>(applyUnitArrived),

@@ -57,6 +57,8 @@ interface MechBayRowProps {
   readonly unitBattleValue?: number;
   readonly unresolvedSource?: boolean;
   readonly customBvAvailable?: boolean;
+  /** The catalog is not read yet, so a missing value says nothing. */
+  readonly loadingValues?: boolean;
   /** How well the unit is kept; absent while the campaign checks no maintenance. */
   readonly maintenance?: IUnitMaintenance;
   /** The campaign shows quality letters turned around. */
@@ -103,6 +105,7 @@ function MechBayRow({
   unitBattleValue,
   unresolvedSource = false,
   customBvAvailable = false,
+  loadingValues = false,
   maintenance,
   qualityNamesReversed,
   campaignId,
@@ -110,13 +113,16 @@ function MechBayRow({
 }: MechBayRowProps): React.ReactElement {
   const fixAction = readiness?.reasons.find((reason) => reason.actionHref);
   const customSource = unit.unitSource === 'custom' || unresolvedSource;
+  const unknown = loadingValues ? 'loading…' : 'not cataloged';
   const bvLabel = customSource
     ? customBvAvailable && unitBattleValue
       ? `${unitBattleValue.toLocaleString()} (available)`
-      : 'unavailable'
+      : loadingValues
+        ? unknown
+        : 'unavailable'
     : unitBattleValue
       ? unitBattleValue.toLocaleString()
-      : 'not cataloged';
+      : unknown;
   const blocking = readiness?.blockingRepairTicketCount ?? 0;
   return (
     <CampaignRow
@@ -147,7 +153,7 @@ function MechBayRow({
             data-testid={`mech-bay-loadout-${unit.unitId}`}
           >
             <CampaignFact icon="weight" word="Weight">
-              {unitTonnage ? `${unitTonnage} tons` : 'not cataloged'}
+              {unitTonnage ? `${unitTonnage} tons` : unknown}
             </CampaignFact>
             <span>BV: {bvLabel}</span>
             {ammoTicketCount > 0 && (
@@ -169,7 +175,7 @@ function MechBayRow({
       }
       actions={
         <>
-          {unresolvedSource ? (
+          {unresolvedSource && !loadingValues ? (
             <Badge
               variant="rose"
               data-testid={`mech-bay-unresolved-${unit.unitId}`}
@@ -254,6 +260,8 @@ export interface MechBayProps {
   readonly unitBattleValueById?: ReadonlyMap<string, number>;
   readonly unresolvedUnitIds?: ReadonlySet<string>;
   readonly customBvAvailableIds?: ReadonlySet<string>;
+  /** The page is still reading the catalog. */
+  readonly loadingValues?: boolean;
   /** The repair-bay line items from the campaign inventory. */
   readonly repairBay: readonly IRepairBayItem[];
   /** Campaign id — used for drill-down links. */
@@ -280,6 +288,7 @@ export function MechBay({
   unitBattleValueById,
   unresolvedUnitIds,
   customBvAvailableIds,
+  loadingValues,
   maintenanceByUnitId,
   qualityNamesReversed,
   repairBay,
@@ -336,6 +345,7 @@ export function MechBay({
             unitBattleValue={unitBattleValueById?.get(unit.unitId)}
             unresolvedSource={unresolvedUnitIds?.has(unit.unitId)}
             customBvAvailable={customBvAvailableIds?.has(unit.unitId)}
+            loadingValues={loadingValues}
             qualityNamesReversed={qualityNamesReversed}
             maintenance={
               maintenanceByUnitId &&

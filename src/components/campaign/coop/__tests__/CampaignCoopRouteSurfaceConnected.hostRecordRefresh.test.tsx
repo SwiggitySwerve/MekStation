@@ -506,8 +506,8 @@ function holdPutResponses(method = 'PUT'): { readonly release: () => void } {
  */
 async function hostStartsRename(
   name: string,
-): Promise<{ readonly done: Promise<void> }> {
-  let done: Promise<void> = Promise.resolve();
+): Promise<{ readonly done: Promise<unknown> }> {
+  let done: Promise<unknown> = Promise.resolve();
   await act(async () => {
     done = Promise.resolve(
       useCampaignStore().getState().updateCampaign({ name }),

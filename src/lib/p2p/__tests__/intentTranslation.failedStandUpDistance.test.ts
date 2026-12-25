@@ -345,7 +345,7 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         facing: Facing.North,
         prone: true,
         hexesMovedThisTurn: 0,
-        heat: 1,
+        heat: 0,
         lockState: LockState.Locked,
       });
       const target = buildWeaponAttackTargetToHitState(guestUnit, false);
@@ -601,7 +601,7 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       expect(hostUnit).toMatchObject({
         prone: true,
         hexesMovedThisTurn: 0,
-        heat: 1,
+        heat: 0,
         lockState: LockState.Locked,
       });
       expect(

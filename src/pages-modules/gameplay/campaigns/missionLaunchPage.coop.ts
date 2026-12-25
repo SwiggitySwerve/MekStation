@@ -10,6 +10,7 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 
 import type {
   ILaunchMissionInput,
@@ -107,11 +108,15 @@ export async function prepareCoopMission(
       missionKey,
       input.battleKey,
       input.ground,
+      contributions
+        .filter(({ participation }) => participation === 'deploy')
+        .reduce((sum, { force }) => sum + force.unitIds.length, 0),
     ),
     contributions,
     selectedUnits: roster.units,
     roster,
     launch: launchCoopMission,
+    ...(input.hidden && { hidden: hiddenInformationOf(input.hidden) }),
     beforeLaunch: () => {
       if (store.getState().dayAdvanceInFlight)
         throw new Error(

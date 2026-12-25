@@ -303,6 +303,14 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
                   pilotId,
                 })
               }
+              onReseat={(unitId, crew) =>
+                void submit({
+                  kind: 'ReseatCrew',
+                  expected: desk.head,
+                  unitId,
+                  crew,
+                })
+              }
             />
           )}
           <SoloRosterPanel desk={desk} />

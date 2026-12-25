@@ -57,6 +57,7 @@ import {
   type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
   type HexTargetKind,
+  type StructureKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
@@ -73,6 +74,7 @@ import {
   type IUnitControlChangedPayload,
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
+  type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
@@ -182,10 +184,12 @@ function condition<TPayload>(
   };
 }
 
-const HEX_TARGET: Record<HexTargetKind, string> = {
+const HEX_TARGET: Record<HexTargetKind | StructureKind, string> = {
   woods: 'woods at',
   ice: 'ice at',
   building: 'building at',
+  bridge: 'bridge at',
+  'fuel-tank': 'fuel tank at',
   ignite: 'hex',
   artillery: 'hex',
   'micro-bomb': 'hex',
@@ -666,6 +670,15 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
+    'Arrival hex',
+    (p, name) =>
+      p.hex
+        ? `${name(p.unitId)} is to arrive at ${p.hex.q},${p.hex.r}`
+        : p.taken
+          ? `The hex chosen for ${name(p.unitId)} is not free. It arrives at the middle of its edge`
+          : `${name(p.unitId)} is to arrive at the middle of its edge`,
   ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',

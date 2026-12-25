@@ -4,18 +4,20 @@
  * where a two always fails. A failed roll starts the work over
  * (Refit.java:2851-2870), and the second time it succeeds without a roll.
  *
- * The best technician on duty rolls, or the workshop itself when none is hired.
+ * The refit's own technician rolls (`refitTechnicians.ts`), or the workshop
+ * itself when it has none.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { RefitClass } from '@/types/campaign/Refit';
 import { campaignUnitQuirks, hasQuirk } from '@/utils/gameplay/quirkModifiers';
 
 import { eraCheckModifier } from '../maintenance/eraModifier';
 import { twoDice } from '../maintenance/maintenanceCheck';
 import { repairSite } from '../maintenance/repairSite';
-import { bestTechnicianTarget } from '../maintenance/technicians';
+import { WORKSHOP_SKILL } from '../maintenance/technicians';
 
 /** Refit.java:2790-2801. */
 const DIFFICULTY: Partial<Readonly<Record<RefitClass, number>>> = {
@@ -38,7 +40,7 @@ export const refitDifficulty = (refitClass: RefitClass): number | undefined =>
  */
 export function refitTarget(
   campaign: ICampaign,
-  roster: readonly ICampaignRosterEntry[],
+  technician: ICampaignRosterEntry | undefined,
   unitId: string,
   difficulty: number,
 ): number {
@@ -52,9 +54,9 @@ export function refitTarget(
       ? 1
       : 0;
   return (
-    bestTechnicianTarget(roster) +
+    (technician ? technicianTarget(technician) : WORKSHOP_SKILL) +
     difficulty +
-    repairSite(campaign).modifier +
+    repairSite(campaign, unitId).modifier +
     quirk +
     eraCheckModifier(campaign, campaign.currentDate)
   );

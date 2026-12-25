@@ -27,6 +27,7 @@ import {
   labelSoloSalvage,
   soloOpponentDesignations,
 } from '@/lib/campaign/battle/soloSalvageDesignation';
+import { withSparesAsSaved } from '@/lib/campaign/maxState/knownSpares';
 import {
   assignedIdentity,
   unitMaxStateFromAdapted,
@@ -36,6 +37,7 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import { fightingCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   planBattleOutcome,
@@ -53,7 +55,7 @@ interface ISoloDeployment {
 }
 
 /**
- * The vehicle crew who fought beside the deployed drivers. The roster cannot
+ * The crew who fought beside the deployed drivers. The roster cannot
  * change while an operation is open, so this is who deployed.
  */
 export function soloCrewAboard(
@@ -97,9 +99,8 @@ export function attributeSoloDeployment(
     const id = delta.rosterUnitId;
     const unit = units.get(id);
     const pilot = delta.pilotRef && pilots.get(delta.pilotRef);
-    const condition = battle.session.units.find(
-      (u) => u.id === delta.unitId,
-    )?.campaignCondition;
+    const fought = battle.session.units.find((u) => u.id === delta.unitId);
+    const condition = fought?.campaignCondition;
     const design = battle.deployment.playerAdapted.find(
       (u) => u.id === delta.unitId,
     );
@@ -121,7 +122,7 @@ export function attributeSoloDeployment(
     )
       throw new Error('Deployed unit or pilot no longer matches the roster');
     if (unit.crewIds?.some((one) => pilots.get(one)?.assignedUnitId !== id))
-      throw new Error('Vehicle crew no longer matches the roster');
+      throw new Error('The crew no longer matches the roster');
     const current = body.unitCombatStates[id];
     // What the stores held is no part of the unit's own condition.
     const { bombs: _stores, ...opening } = condition;
@@ -142,10 +143,11 @@ export function attributeSoloDeployment(
     if (prior?.assignedCopy && prior.assignedCopy.digest !== digest)
       throw new Error('Assigned design changed since deployment');
     const newPrice = newPrices?.get(id) ?? prior?.newPrice;
-    unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
+    const next = unitMaxStateFromAdapted(id, design, {
       ...(newPrice && { newPrice }),
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
+      ...(prior?.mechCrew !== undefined && { mechCrew: prior.mechCrew }),
       ...(prior?.fieldKitchens !== undefined && {
         fieldKitchens: prior.fieldKitchens,
       }),
@@ -155,6 +157,9 @@ export function attributeSoloDeployment(
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });
+    unitMaxStates[id] = prior ? withSparesAsSaved(prior, next) : next;
+    // Not written: the settlement below reads who sat where.
+    rememberMechCrew(unitMaxStates[id], fought.crewType);
   }
   return { roster, unitMaxStates };
 }
@@ -233,12 +238,10 @@ export function planSoloSettlement(
     undefined,
     salvagePrices,
   );
-  const allocation = salvaged.campaign.salvageReports?.[matchId];
-  const allocated = salvaged.campaign.salvageAllocations?.[matchId];
-  if (!salvaged.summary.allocationCreated || !allocation || !allocated)
+  const allocation = salvaged.campaign.salvageAllocations?.[matchId];
+  if (!salvaged.summary.allocationCreated || !allocation)
     throw new Error('Unable to apply battle salvage');
   const labelled = labelSoloSalvage(
-    allocated,
     allocation,
     soloOpponentDesignations(battle.session.units, combat.unitDeltas),
   );
@@ -246,11 +249,7 @@ export function planSoloSettlement(
     ...salvaged.campaign,
     salvageAllocations: {
       ...salvaged.campaign.salvageAllocations,
-      [matchId]: labelled.allocation,
-    },
-    salvageReports: {
-      ...salvaged.campaign.salvageReports,
-      [matchId]: labelled.report,
+      [matchId]: labelled,
     },
   };
   const queued = processSettlementRepairQueue(
@@ -307,7 +306,7 @@ export function planSoloSettlement(
     result,
     appliedAt: nowIso,
     payment: next.finances.balance - body.finances.balance,
-    salvageValue: allocation.totalValueMercenary,
+    salvageValue: allocation.mercenaryAward.totalValue,
     repairTickets:
       queued?.filter((ticket) => ticket.matchId === matchId).length ?? 0,
     pilotIds: plan.summary.pilotsUpdated.filter(

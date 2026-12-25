@@ -175,15 +175,10 @@ export function applyPilotDelta(context: {
   const fought =
     isWounded || delta.pilotState.finalStatus === PilotFinalStatus.Active;
   const gained = isWounded ? Math.max(0, newWounds - entry.wounds) : 0;
+  const abilities = pilot?.abilities?.map(({ abilityId }) => abilityId) ?? [];
   const medical =
     fought && (gained > 0 || entry.injuries?.length)
-      ? medicalBattleDamage(
-          campaign,
-          entry,
-          matchId,
-          gained,
-          pilot?.abilities?.map(({ abilityId }) => abilityId) ?? [],
-        )
+      ? medicalBattleDamage(campaign, entry, matchId, gained, abilities)
       : undefined;
 
   const patch: Partial<ICampaignRosterEntry> = {
@@ -193,6 +188,7 @@ export function applyPilotDelta(context: {
         fatigueRate,
         Math.max(0, newWounds - entry.wounds),
         newStatus === CampaignPilotStatus.KIA,
+        abilities,
       ),
     }),
     wounds: newWounds,
