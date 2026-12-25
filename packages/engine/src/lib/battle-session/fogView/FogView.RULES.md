@@ -17,6 +17,8 @@ Everything is an allow-list. A new field of a unit, of the state or of an
 event does not compile until somebody decides who may know it, and unknown
 data is left out at run time. The last step drops every value and key that is
 the id of a unit the audience has never had a contact for.
+A list of which the audience may see nothing is left out: an empty one would
+tell that the other side has entries.
 
 ## Rules
 

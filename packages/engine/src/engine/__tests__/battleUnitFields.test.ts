@@ -271,6 +271,7 @@ const SOURCE = {
   jammedWeapons: 'battle',
   rotaryJams: 'battle',
   clearingJams: 'battle',
+  cameOffHost: 'battle',
   layingCharges: 'battle',
   sitsOutPhase: 'battle',
   narcedBy: 'battle',

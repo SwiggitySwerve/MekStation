@@ -19,6 +19,7 @@ import {
 import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { hasEarlyAttackInReach } from '@/utils/gameplay/physicalTiming';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
+import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -29,6 +30,10 @@ import type { IViolation } from '../../invariants/types';
 
 import { applyRunnerImplantReactions } from './implantReactions';
 import { physicalAttackEnemyUnits } from './physicalAttackSelection';
+import {
+  buildingStrikers,
+  resolveRunnerBuildingStrikes,
+} from './physicalAttackStrikes';
 import {
   declareRunnerPhysicalAttack,
   type IRunnerPhysicalDeclaration,
@@ -123,14 +128,15 @@ export function runPhysicalAttackPhase(options: {
     return declaration;
   };
   // An attack declared before shooting is the turn's one melee.
-  const struck = new Set(
-    events.flatMap((event) =>
+  const struck = new Set([
+    ...buildingStrikers(events, currentState.turn),
+    ...events.flatMap((event) =>
       event.turn === currentState.turn &&
       event.type === GameEventType.PhysicalAttackDeclared
         ? [(event.payload as IPhysicalAttackDeclaredPayload).attackerId]
         : [],
     ),
-  );
+  ]);
   const actors = Object.values(currentState.units).filter((unit) =>
     options.early
       ? hasEarlyAttackInReach(currentState, unit)
@@ -157,6 +163,15 @@ export function runPhysicalAttackPhase(options: {
         first.selection.attackType === 'punch' ? 'kick' : 'punch',
       ]);
     }
+  }
+  if (!options.early) {
+    currentState = resolveRunnerBuildingStrikes(
+      currentState,
+      { ...options, grid: physicalGrid },
+      d6Roller,
+    );
+    if (physicalGrid)
+      applyTerrainOverridesToGrid(physicalGrid, currentState.terrainOverrides);
   }
   for (const declaration of declarations) {
     const resolved = resolveRunnerPhysicalAttack(

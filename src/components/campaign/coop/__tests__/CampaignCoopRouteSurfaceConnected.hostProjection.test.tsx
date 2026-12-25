@@ -417,7 +417,10 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
       { ...pilot, xp: 6, campaignXpEarned: 9 },
     ]);
     // Wounds, damage and a correction are only in the saved record.
-    expect(loadCampaign).toHaveBeenCalledWith(CAMPAIGN_ID);
+    expect(loadCampaign).toHaveBeenCalledWith(
+      CAMPAIGN_ID,
+      expect.any(AbortSignal),
+    );
     loadCampaign.mockRestore();
   });
 

@@ -373,6 +373,7 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.shutdown ||
     !unit.pilotConscious ||
     isHeldByChainWhip(unit) ||
+    unit.cameOffHost === true ||
     // It moves with its host.
     swarmHostId(unit) !== undefined
   );

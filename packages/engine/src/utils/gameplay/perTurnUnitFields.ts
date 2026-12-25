@@ -82,6 +82,7 @@ export function resetPerTurnUnitFields(
     ...nextTurnImpHits(unit),
     ...nextTurnShock(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
+    ...(unit.cameOffHost ? { cameOffHost: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),

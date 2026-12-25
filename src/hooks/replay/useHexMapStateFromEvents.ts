@@ -69,7 +69,7 @@ import {
 } from './useHexMapStateFromEvents.pips';
 import {
   accumulatorToToken,
-  applyPlatoonCount,
+  applyTrooperHit,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
 import { createReplayStateReader } from './useSharedReplayPlayer.helpers';
@@ -333,7 +333,7 @@ function applyDamageAppliedEvent(
   const acc = context.accumulators.get(payload.unitId);
   if (!acc) return;
 
-  applyPlatoonCount(acc, payload);
+  applyTrooperHit(acc, payload);
 
   if (acc.unitType === TokenUnitType.Mech) {
     acc.armorPipState = applyDamageAppliedToPips(
@@ -676,10 +676,15 @@ function lastSequenceOf(
 export function useHexMapStateFromEvents(
   events: readonly IGameEvent[],
   currentSequence: number,
+  /** The state after every event, for a live board only: a replay steps back. */
+  finalState?: IGameState,
 ): ReplayHexMapState {
   const verified = useMemo(() => withVerifiedOpening(events), [events]);
   // It holds what it folded, so a step applies one event, not the whole log.
-  const stateAt = useMemo(() => readerOf(verified), [verified]);
+  const stateAt = useMemo(
+    () => (finalState ? () => finalState : readerOf(verified)),
+    [verified, finalState],
+  );
   const state = useMemo(
     () => deriveTokens(verified, currentSequence, stateAt),
     [verified, currentSequence, stateAt],
