@@ -121,7 +121,8 @@ export function orderBattle(
     battles: [
       ...others,
       // The encounter opened for it stays its own, and so do its rolls. For
-      // another force others are the reinforcements, so those roll anew.
+      // another force others are the reinforcements, so its rolls are dropped; a
+      // force that comes again gets the same dice, against the target of that day.
       {
         ...battle,
         ...(before?.encounterId && { encounterId: before.encounterId }),

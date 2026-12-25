@@ -16,7 +16,10 @@ import { createMocks, type RequestMethod } from 'node-mocks-http';
 import { deserialize, serialize } from 'node:v8';
 import { useStore } from 'zustand';
 
-import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type {
+  IContractBattle,
+  IReinforcementResult,
+} from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -588,6 +591,158 @@ it('cannot choose a unit that is unable to go', async () => {
     screen.getByText('Unit is destroyed and cannot deploy.'),
   ).toBeInTheDocument();
   expect(confirmButton()).toBeEnabled();
+});
+
+/**
+ * Four one-unit lances; the second was sent to the first one's battle before,
+ * and these are the units each lance has now.
+ */
+async function seedSent(
+  result: IReinforcementResult['result'],
+  unitIds: Readonly<Record<string, readonly string[]>> = {},
+) {
+  const { campaignId, contract } = seedCampaign(1, {
+    ...BATTLE,
+    reinforcements: {
+      'ff-team-force-2': {
+        result,
+        ...(result === 'late' && { delay: 3 }),
+        unitIds: ['ff-roster-unit-2'],
+      },
+    },
+  });
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  const store = useCampaignStore().getState();
+  const campaign = store.campaign!;
+  await store.updateCampaign({
+    options: { ...campaign.options, reinforcementsArriveLater: true },
+    forces: new Map(
+      Array.from(campaign.forces, ([id, force]) => [
+        id,
+        { ...force, unitIds: [...(unitIds[id] ?? force.unitIds)] },
+      ]),
+    ),
+  });
+  return { campaignId, contract };
+}
+
+it('sends the reinforcements of an earlier launch too, and they arrive late', async () => {
+  const { campaignId, contract } = await seedSent('late');
+  renderCard(campaignId, contract);
+  await openSettle();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  expect(unitBox(1)).toBeChecked();
+  expect(unitBox(1)).toBeEnabled();
+  // On its way: it can no longer be taken off.
+  expect(unitBox(2)).toBeChecked();
+  expect(unitBox(2)).toBeDisabled();
+  expect(screen.getAllByText(/Already Sent/)).toHaveLength(1);
+
+  fireEvent.click(confirmButton());
+  await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+    timeout: 60_000,
+  });
+  const own = useGameplayStore
+    .getState()
+    .session!.units.filter(({ side }) => side === 'player');
+  expect(own.map(({ unitRef }) => unitRef)).toEqual([
+    'atlas-as7-d',
+    'marauder-mad-3r',
+  ]);
+  expect(own[0].arrivesOnTurn).toBeUndefined();
+  expect(own[1].arrivesOnTurn).toBeGreaterThan(1);
+  expect(
+    useCampaignStore().getState().campaign!.missions.get(contract.id),
+  ).toMatchObject({
+    battles: [
+      { reinforcements: { 'ff-team-force-2': { result: 'late', delay: 3 } } },
+    ],
+  });
+}, 120_000);
+
+it.each([
+  ['turnedBack', /was turned back and cannot reach this battle/],
+  ['intercepted', /Caught on the way and did not get through/],
+] as const)(
+  'keeps out a unit that was %s, even from the battle’s own force',
+  async (result, reason) => {
+    const { campaignId, contract } = await seedSent(result, {
+      'ff-team-force-1': ['ff-roster-unit-1', 'ff-roster-unit-2'],
+      'ff-team-force-2': [],
+    });
+    renderCard(campaignId, contract);
+    await openSettle();
+    expect(unitBox(1)).toBeChecked();
+    expect(unitBox(2)).not.toBeChecked();
+    expect(unitBox(2)).toBeDisabled();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    const battle = (
+      useCampaignStore()
+        .getState()
+        .campaign!.missions.get(contract.id) as IContract
+    ).battles![0];
+    await expect(
+      prepareContractBattleSettlement({
+        campaign: useCampaignStore().getState().campaign!,
+        missionId: contract.id,
+        battle,
+        selectedRosterUnitIds: ['ff-roster-unit-2'],
+        router: { push: mockPush } as never,
+      }),
+    ).rejects.toThrow();
+  },
+);
+
+it('offers a unit that fought its way out, and does not tick it', async () => {
+  const { campaignId, contract } = await seedSent('intercepted');
+  const [battle] = contract.battles!;
+  const store = useCampaignStore().getState();
+  await store.updateCampaign({
+    missions: new Map([
+      [
+        contract.id,
+        {
+          ...contract,
+          battles: [
+            battle,
+            {
+              ...BATTLE,
+              id: `${BATTLE.id}-intercepted-ff-team-force-2`,
+              forceId: 'ff-team-force-2',
+              interceptedFrom: {
+                battleId: BATTLE.id,
+                unitIds: ['ff-roster-unit-2'],
+              },
+              matchId: 'way-out',
+            },
+          ],
+          lifecycle: {
+            ...contract.lifecycle!,
+            results: [
+              {
+                matchId: 'way-out',
+                result: 'victory',
+                appliedOn: '3025-06-13',
+              },
+            ],
+          },
+        } as IContract,
+      ],
+    ]),
+  });
+  renderCard(campaignId, contract);
+  await openSettle();
+  expect(unitBox(1)).toBeChecked();
+  expect(unitBox(2)).toBeEnabled();
+  expect(unitBox(2)).not.toBeChecked();
+});
+
+it('does not list a unit from elsewhere that was turned back', async () => {
+  const { campaignId, contract } = await seedSent('turnedBack');
+  renderCard(campaignId, contract);
+  await openSettle();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  expect(unitBox(1)).toBeChecked();
 });
 
 it('refuses a chosen unit that became unable to go, without swapping it', async () => {

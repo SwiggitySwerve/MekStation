@@ -80,7 +80,8 @@ CampaignNewDayManager.java:2230-2258).
   (`IContractBattle.reinforcements`) before anything else happens, and the
   dice belong to the battle and the force, so leaving, reloading or launching
   again never rolls anew. Units that were sent stay with the battle, and a force
-  turned back cannot be sent to it again. A battle launched before results were
+  turned back cannot be sent to it again. Settling the battle without playing it
+  follows the same results and rolls nothing. A battle launched before results were
   saved keeps the arrivals it had; nothing is written into it.
   When every force sent is turned back the battle stays open for others until
   its last day. Only declining it or letting that day pass refuses it.
