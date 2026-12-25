@@ -183,7 +183,6 @@ function verifyWireToken(wire, nowMs = Date.now(), expectedScope) {
   if (issuedMs > nowMs + CLOCK_DRIFT_MS) {
     return { ok: false, reason: 'clock-drift' };
   }
-  if (issuedMs > expiresMs) return { ok: false, reason: 'malformed' };
 
   let publicKeyBytes;
   let signatureBytes;
