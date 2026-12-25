@@ -238,6 +238,20 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
 ): T | undefined =>
   pending.find(({ scenarioId }) => isResultOf(battle, scenarioId));
 
+/**
+ * Whether the contract battle a result names was decided without it: another
+ * result of it was applied or waits, or the battle was declined or let pass.
+ */
+export function wasDecidedOtherwise(
+  mission: IMission | undefined,
+  outcome: { readonly matchId: string; readonly scenarioId: string | null },
+  pending: readonly { readonly scenarioId: string | null }[],
+): boolean {
+  const battle = battleOfResult(mission, outcome);
+  if (!battle || battle.matchId === outcome.matchId) return false;
+  return !isOpen(battle) || waitingResult(battle, pending) !== undefined;
+}
+
 /** Why a battle with a waiting result can be neither fought nor declined. */
 export const ALREADY_FOUGHT =
   'This battle was fought. Its result is waiting to be applied.';

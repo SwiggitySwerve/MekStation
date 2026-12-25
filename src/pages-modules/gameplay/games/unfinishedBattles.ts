@@ -22,6 +22,8 @@ import { EncounterStatus } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
+import { readJson, sendRequest } from '@/utils/loadJson';
+import { logger } from '@/utils/logger';
 
 export interface IUnfinishedBattle {
   readonly id: string;
@@ -32,6 +34,12 @@ export interface IUnfinishedBattle {
   readonly lastPlayed: string;
   readonly href: string;
   readonly encounterId?: string;
+}
+
+export interface IFoundBattles {
+  readonly battles: readonly IUnfinishedBattle[];
+  /** The encounter or campaign of some battle could not be read. */
+  readonly incomplete: boolean;
 }
 
 export interface IUnfinishedSearch {
@@ -66,14 +74,17 @@ function phaseName(created: IGameCreatedPayload, last: IGameEvent): string {
     : getPhaseRailLabel(last.phase);
 }
 
+/** Undefined when it was deleted; it fails when it could not be read. */
 async function readRecord<T>(
   url: string,
   headers?: Record<string, string>,
 ): Promise<T | undefined> {
-  const response = await fetch(url, { headers });
-  // Read before the status: an unread body keeps the request open.
-  const body = (await response.json()) as T;
-  return response.ok ? body : undefined;
+  const failed = 'A battle could not be checked';
+  const response = await sendRequest(failed, url, { headers });
+  if (response.status !== 404) return readJson<T>(failed, response);
+  // An unread body keeps the request open.
+  await response.text();
+  return undefined;
 }
 
 /** A battle fought again, finished, or of a deleted encounter is over. */
@@ -111,7 +122,7 @@ async function readMissions(
 export async function findUnfinishedBattles({
   limit = Infinity,
   encounterIds,
-}: IUnfinishedSearch = {}): Promise<readonly IUnfinishedBattle[]> {
+}: IUnfinishedSearch = {}): Promise<IFoundBattles> {
   // The log carries the schemas of every battle event; no page needs them first.
   const { matchLogStorage } = await import('@/lib/p2p/matchLogStorage');
   const campaigns = new Map<string, ReturnType<typeof readMissions>>();
@@ -172,10 +183,19 @@ export async function findUnfinishedBattles({
       !(matchId.startsWith('p2p-') && isModeDisabled('p2p')) &&
       !isCoopMissionMatchId(matchId),
   );
+  let incomplete = false;
   const found: IUnfinishedBattle[] = [];
   for (let at = 0; at < active.length && found.length < limit; at += BATCH) {
-    const checked = await Promise.all(active.slice(at, at + BATCH).map(check));
+    const checked = await Promise.all(
+      active.slice(at, at + BATCH).map((match) =>
+        check(match).catch((error: unknown) => {
+          logger.warn('An unfinished battle could not be checked', error);
+          incomplete = true;
+          return null;
+        }),
+      ),
+    );
     found.push(...checked.filter((battle) => battle !== null));
   }
-  return found.slice(0, limit);
+  return { battles: found.slice(0, limit), incomplete };
 }

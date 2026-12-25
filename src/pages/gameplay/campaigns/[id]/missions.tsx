@@ -120,7 +120,7 @@ export function MissionCard({
   // An offered battle is continued in its own row.
   const started = useUnfinishedBattles({
     encounterIds: running && !offersBattles ? mission.scenarioIds : [],
-  })?.[0];
+  }).battles?.[0];
   const waiting =
     running &&
     contract !== null &&

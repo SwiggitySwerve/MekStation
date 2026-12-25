@@ -27,11 +27,15 @@ import { KindSign } from '@/components/ui/LogKind';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
-import { UnfinishedBattleList } from '@/pages-modules/gameplay/games/UnfinishedBattleList';
+import {
+  NEWEST,
+  UnfinishedBattleList,
+} from '@/pages-modules/gameplay/games/UnfinishedBattleList';
 import {
   useMatchHistory,
   type GameSummary,
 } from '@/pages-modules/gameplay/games/useMatchHistory';
+import { useUnfinishedBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 
 const GRID_COLUMNS = 'md:grid-cols-2 lg:grid-cols-3';
 
@@ -125,6 +129,11 @@ function GameCard({
 export default function GamesListPage(): React.ReactElement {
   const router = useRouter();
   const history = useMatchHistory();
+  const [all, setAll] = useState(false);
+  // One more than is shown tells whether there are more.
+  const unfinished = useUnfinishedBattles({
+    limit: all ? undefined : NEWEST + 1,
+  });
   const availabilityReasonId = useId();
   const p2pDisabled = isModeDisabled('p2p');
   const [joinCode, setJoinCode] = useState('');
@@ -186,7 +195,8 @@ export default function GamesListPage(): React.ReactElement {
             </Link>
           ))}
           <Button
-            variant="primary"
+            // A battle to continue comes first.
+            variant={unfinished.battles?.length ? 'secondary' : 'primary'}
             onClick={handleNewGame}
             data-testid="new-game-btn"
           >
@@ -195,7 +205,11 @@ export default function GamesListPage(): React.ReactElement {
         </div>
       }
     >
-      <UnfinishedBattleList />
+      <UnfinishedBattleList
+        {...unfinished}
+        all={all}
+        onShowAll={() => setAll(true)}
+      />
 
       {/* Games Grid */}
       {history.status === 'loading' ? (
