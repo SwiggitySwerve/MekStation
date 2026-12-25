@@ -19,7 +19,7 @@ import {
 } from '@/utils/gameplay/ammoTracking';
 import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
 import {
-  ejectsWhenExploding,
+  hasAutomaticSeat,
   recordedBattlefield,
   resolveEjection,
 } from '@/utils/gameplay/ejection';
@@ -244,7 +244,7 @@ export function applyExplosion(
     }).currentState;
   // An automatic seat: the pilot is hit first and leaves before the damage
   // (TWGameManager.java:24690-24712, TWDamageManager.java:780-787).
-  const seatFires = ejectsWhenExploding(aboard, context.optionalRules);
+  const seatFires = hasAutomaticSeat(aboard, context.optionalRules);
   let entering = state;
   if (seatFires) {
     entering = hurtPilot(state);

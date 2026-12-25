@@ -244,6 +244,8 @@ export function tryAdaptAerospaceUnit(
     hasEjected: false,
     lockState: LockState.Pending,
     tonnage,
+    // Large craft have no such seat (SmallCraft.java:148, Jumpship.java:292).
+    ...(unitType !== UnitType.SMALL_CRAFT && { autoEject: true as const }),
     unitHeight: unitHeightFromUnitData(fullUnit),
     weapons: battleWeapons(weapons),
     // A weapon critical picks a gun of the struck arc and explodes it by name.

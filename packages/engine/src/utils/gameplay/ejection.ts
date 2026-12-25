@@ -1,4 +1,5 @@
 import type {
+  GamePhase,
   IGameCreatedPayload,
   IGameState,
   Facing,
@@ -228,11 +229,13 @@ export function resolveEjection(
 }
 
 /**
- * Whether an explosion inside this unit fires the seat: a 'Mech without CASE
- * whose pilot is still aboard (Game.java:1541-1549,
- * TWDamageManager.java:780-787).
+ * Whether the seat of this unit fires by itself: that of a 'Mech without CASE
+ * when something explodes inside it (Game.java:1541-1549,
+ * TWDamageManager.java:780-787), and that of a fighter also when its structure
+ * is gone (TWDamageManager.java:1371-1376, :1477-1483). The pilot must be
+ * aboard.
  */
-export function ejectsWhenExploding(
+export function hasAutomaticSeat(
   unit: IUnitGameState,
   optionalRules: readonly string[] | undefined,
 ): boolean {
@@ -244,10 +247,20 @@ export function ejectsWhenExploding(
   );
 }
 
+/** The optional rules the battle opened with. */
+export function recordedRules(
+  events: readonly IGameEvent[],
+): readonly string[] | undefined {
+  const [opening] = events;
+  return opening?.type === GameEventType.GameCreated
+    ? (opening.payload as IGameCreatedPayload).config.optionalRules
+    : undefined;
+}
+
 /** The ground and the weather the battle recorded, as they are now. */
 export function recordedBattlefield(
   events: readonly IGameEvent[],
-  state: IGameState,
+  state: Pick<IGameState, 'terrainOverrides'>,
 ): Pick<IEjectionInput, 'conditions' | 'grid'> {
   const [opening] = events;
   if (opening?.type !== GameEventType.GameCreated) return {};
@@ -277,22 +290,37 @@ export function ejectionEvents(
       ...input,
       turn,
     });
-  if (!ejection) return [];
-  const { ejected, pilotHit } = ejection;
-  const { unitId: _unit, turn: _turn, reason: _reason, ...roll } = ejected;
-  const sequence = session.events.length;
-  const at = [session.id, sequence, turn, phase] as const;
+  return ejection
+    ? recordEjection(ejection, {
+        gameId: session.id,
+        sequence: session.events.length,
+        turn,
+        phase,
+      })
+    : [];
+}
+
+/** An ejection as its events, the first of them numbered `sequence`. */
+export function recordEjection(
+  { ejected, pilotHit }: IEjection,
+  place: {
+    readonly gameId: string;
+    readonly sequence: number;
+    readonly turn: number;
+    readonly phase: GamePhase;
+  },
+): readonly IGameEvent[] {
+  const { gameId, sequence, turn, phase } = place;
+  const { unitId, turn: _turn, reason, ...roll } = ejected;
   return [
-    createUnitEjectedEvent(...at, unitId, ejected.reason, roll),
+    createUnitEjectedEvent(gameId, sequence, turn, phase, unitId, reason, roll),
     ...(pilotHit
       ? [
           createPilotHitEvent({
             ...pilotHit,
             edge: pilotHit,
-            gameId: session.id,
+            ...place,
             sequence: sequence + 1,
-            turn,
-            phase,
           }),
         ]
       : []),

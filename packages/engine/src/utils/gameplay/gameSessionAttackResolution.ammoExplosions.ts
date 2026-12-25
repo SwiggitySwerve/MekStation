@@ -25,7 +25,7 @@ import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
-import { ejectionEvents, ejectsWhenExploding } from './ejection';
+import { ejectionEvents, hasAutomaticSeat } from './ejection';
 import {
   createAmmoConsumedEvent,
   createAmmoExplosionEvent,
@@ -423,7 +423,7 @@ function appendInternalExplosion<Log extends ICombatLog>(
       phase,
       d6Roller,
     );
-  const seatFires = ejectsWhenExploding(
+  const seatFires = hasAutomaticSeat(
     entryAt(session.currentState.units, unitId),
     session.config.optionalRules,
   );
