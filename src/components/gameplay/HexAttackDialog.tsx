@@ -20,14 +20,12 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
-import {
-  artilleryWeapon,
-  shellOfShot,
-} from '@/utils/gameplay/artillery/artilleryWeapons';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { flakAt, flakTargets } from '@/utils/gameplay/artillery/flak';
 import { HOMING_RADIUS } from '@/utils/gameplay/artillery/homing';
 import {
+  blastOfShot,
   hasHomingRounds,
   isHarmless,
   specialRoundsAboard,
@@ -63,6 +61,7 @@ const ROUND_LABEL: Record<RoundChoice, string> = {
   homing: 'Homing',
   fascam: 'FASCAM Mines',
   smoke: 'Smoke',
+  cluster: 'Cluster',
 };
 
 /** The answer that names no unit. */
@@ -497,7 +496,7 @@ function unitsStruck(
   for (const { weaponId, weaponName, shot } of preview.weapons) {
     const weapon = artilleryWeapon(weaponId, weaponName);
     if (!weapon || !shot || !weaponIds.includes(weaponId)) continue;
-    const shell = shellOfShot(weapon, shot.damage);
+    const shell = blastOfShot(weapon, shot.damage, shot.round);
     for (const { unitId, damage } of unitsInBlast(
       units,
       shell,

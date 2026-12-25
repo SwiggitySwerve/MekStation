@@ -290,6 +290,15 @@ it.each([
   });
 });
 
+it('names the damage of cluster rounds, 5 less than the standard shell', () => {
+  const { live, grid } = battle(0, 'Sniper', 'cluster-sniper-ammo');
+  const { target } = live.getSession().currentState.units;
+  render(<Screen live={live} grid={grid} hex={target.position} />);
+  fireEvent.click(screen.getByText('click hex'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cluster' }));
+  expect(screen.getByTestId('artillery-blast')).toHaveTextContent(/Damage 15/);
+});
+
 it('lets the player choose which of several marks a homing round follows', () => {
   const { live, grid } = battle(
     0,

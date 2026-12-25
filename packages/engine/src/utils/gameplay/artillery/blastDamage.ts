@@ -3,6 +3,7 @@
  * unit in it, friend or foe. Rules: RULES.md. MegaMek 48fcb2f64a1b.
  */
 import type {
+  ArtilleryRound,
   IGameEvent,
   IHex,
   IHexCoordinate,
@@ -12,12 +13,12 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { FiringArc } from '@/types/gameplay';
+import { FiringArc, TerrainType } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
 import type { IBlastCell } from '../blastShape';
 import type { D6Roller } from '../diceTypes';
-import type { IArtilleryWeapon } from './artilleryWeapons';
+import type { IShell } from './artilleryWeapons';
 
 import { struckInGroupsEvents } from '../fallOnUnit';
 import { calculateFiringArc } from '../firingArc';
@@ -44,12 +45,14 @@ import { shellBlast } from './blast';
 import { flakBlast, isInFlak, type IFlak } from './flak';
 
 export interface IBlast {
-  readonly shell: Pick<IArtilleryWeapon, 'damage' | 'falloff'>;
+  readonly shell: IShell;
   readonly center: IHexCoordinate;
   /** The unit that fired. */
   readonly sourceId: string;
   /** A unit the blast leaves alone. */
   readonly spares?: string;
+  /** The special round that was fired. */
+  readonly round?: ArtilleryRound;
   /** The shell bursts in the air and hits only units that fly. */
   readonly flak?: IFlak;
 }
@@ -133,7 +136,7 @@ export function artilleryBlastEvents(
   blast: IBlast,
   { d6Roller, grid }: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
-  const { shell, center, sourceId, spares, flak } = blast;
+  const { shell, center, sourceId, spares, flak, round } = blast;
   const board = effectiveSessionGrid(log, grid);
   const impact = board?.hexes.get(coordToKey(center));
   if (!impact) return [];
@@ -167,6 +170,14 @@ export function artilleryBlastEvents(
     const now = effectiveSessionGrid(current, grid);
     const hex = now?.hexes.get(coordToKey(cell.hex));
     if (!now || !hex) continue;
+    // Only a building shelters a platoon from the bomblets.
+    const areaEffect =
+      round === 'cluster' &&
+      !terrainFeaturesFromString(hex.terrain).some(
+        ({ type }) => type === TerrainType.Building,
+      )
+        ? 'open'
+        : 'terrain';
     const { units } = current.currentState;
     for (const id of Object.keys(units)) {
       const unit = entryAt(units, id);
@@ -192,7 +203,7 @@ export function artilleryBlastEvents(
             : calculateFiringArc(center, unit.position, unit.facing),
           fromFront: hexEquals(center, unit.position),
           table: 'normal',
-          areaEffect: 'terrain',
+          areaEffect,
         },
         { d6Roller, grid: now },
       ).reduce(appendEvent, current);
@@ -204,7 +215,7 @@ export function artilleryBlastEvents(
 /** Everyone a blast here would hit and for how much, for the screen and the computer. */
 export function unitsInBlast(
   units: Readonly<Record<string, IUnitGameState>>,
-  shell: Pick<IArtilleryWeapon, 'damage' | 'falloff'>,
+  shell: IShell,
   center: IHexCoordinate,
   grid: IHexGrid,
   flak?: IFlak,

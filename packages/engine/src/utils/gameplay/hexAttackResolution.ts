@@ -20,11 +20,12 @@ import { entryAt } from '@/utils/indexed';
 import { isBombing } from './aerospace/bombs';
 import { isApolloGuided } from './apolloGuidance';
 import { isSupportShot } from './artillery/artillerySupport';
-import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
+import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
 import { flakAt } from './artillery/flak';
 import { HOMING_SPLASH } from './artillery/homing';
+import { blastOfShot } from './artillery/rounds';
 import {
   landArtillery,
   landHomingRounds,
@@ -437,9 +438,10 @@ export function resolveLandedShells<Log extends ICombatLog>(
       {
         shell: payload.homing
           ? HOMING_SPLASH
-          : shellOfShot(shell, payload.damage),
+          : blastOfShot(shell, payload.damage, payload.round),
         center: landed,
         sourceId: attackerId,
+        round: payload.round,
         ...(struck && { spares: struck }),
         ...(payload.flak && { flak: payload.flak }),
       },

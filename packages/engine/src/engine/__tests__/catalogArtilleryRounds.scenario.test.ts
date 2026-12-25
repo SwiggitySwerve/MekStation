@@ -10,6 +10,9 @@ import {
   type IMinefieldChangedPayload,
   TerrainType,
 } from '@/types/gameplay';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { shellBlast } from '@/utils/gameplay/artillery/blast';
+import { blastOfShot } from '@/utils/gameplay/artillery/rounds';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
 import {
@@ -206,4 +209,61 @@ describe('smoke rounds', () => {
     });
     expect(seen).toEqual([true, true, true, false]);
   });
+});
+
+// AreaEffectHelper.java:573-592, 885-897.
+describe('cluster rounds', () => {
+  const PLATOON = 'infantry/foot-ballistic-rifle-hastati-v';
+  const total = (events: readonly IGameEvent[]) =>
+    damage(events)
+      .filter(({ unitId }) => unitId === 'target')
+      .reduce((sum, hit) => sum + hit.damage, 0);
+
+  it.each([
+    ['Long Tom', 20, 10],
+    ['Sniper', 15, 5],
+    ['Thumper', 10, 1],
+  ] as const)(
+    'of the %s do %d points in the hex and %d next to it',
+    (gun, inHex, beside) => {
+      const direct = battleWith(gun, 'Cluster');
+      order(direct, targetHex(direct), 'cluster');
+      const { events } = direct.fire([], [6, 6]);
+      expect(bin(events)).toMatch(/cluster/);
+      expect(shot(events)).toMatchObject({ round: 'cluster', damage: inHex });
+      expect(total(events)).toBe(inHex);
+
+      const near = battleWith(gun, 'Cluster');
+      const { q, r } = targetHex(near);
+      order(near, { q: q + 1, r }, 'cluster');
+      expect(total(near.fire([], [6, 6]).events)).toBe(beside);
+    },
+  );
+
+  it('of the Thumper do not rise a level', () => {
+    const weapon = artilleryWeapon('thumper', 'Thumper')!;
+    const at = { q: 0, r: 0 };
+    const impact = createMinimalGrid(3).hexes.get('0,0')!;
+    const levels = shellBlast(blastOfShot(weapon, 10, 'cluster'), at, impact);
+    expect(levels.filter(({ level }) => level > impact.elevation)).toEqual([]);
+  });
+
+  it.each([
+    ['woods', 4],
+    ['buildings', 2],
+  ] as const)(
+    'meet infantry in %s with %d times the damage',
+    (cover, times) => {
+      const at = targetHex(battleWith('Thumper', 'Cluster'));
+      const battle = catalogBattle(
+        tubeCarrier('Thumper', 'Cluster'),
+        10,
+        PLATOON,
+        [],
+        { [cover]: [{ ...at, cf: 90 }] },
+      );
+      order(battle, { q: at.q + 1, r: at.r }, 'cluster');
+      expect(total(battle.fire([], [6, 6]).events)).toBe(times);
+    },
+  );
 });

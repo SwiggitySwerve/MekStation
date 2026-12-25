@@ -6,6 +6,12 @@ import type { ArtilleryRound, IAmmoSlotState } from '@/types/gameplay';
 
 import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
 
+import {
+  shellOfShot,
+  type IArtilleryWeapon,
+  type IShell,
+} from './artilleryWeapons';
+
 type Bins = Record<string, IAmmoSlotState>;
 type Bin = Pick<IAmmoSlotState, 'binId'>;
 
@@ -72,6 +78,24 @@ export function binsForShot(
 export const isHarmless = (round: ArtilleryRound): boolean =>
   round === 'fascam' || round === 'smoke';
 
+/** A tube's cluster round has a smaller charge (AreaEffectHelper.java:885-897). */
+const CLUSTER_LOSS = 5;
+const THUMPER_CLUSTER: IShell = { damage: 10, falloff: 9, column: 10 };
+
 /** The damage of a special round where it lands. */
-export const roundDamage = (round: ArtilleryRound, shell: number): number =>
-  isHarmless(round) ? 0 : shell;
+export function roundDamage(round: ArtilleryRound, shell: number): number {
+  if (isHarmless(round)) return 0;
+  return round === 'cluster' ? shell - CLUSTER_LOSS : shell;
+}
+
+/** The blast of a shot that was fired with this damage and round. */
+export function blastOfShot(
+  weapon: IArtilleryWeapon,
+  damage: number,
+  round?: ArtilleryRound,
+): IShell {
+  if (round !== 'cluster') return shellOfShot(weapon, damage);
+  return damage === THUMPER_CLUSTER.damage
+    ? THUMPER_CLUSTER
+    : { damage, falloff: weapon.falloff };
+}

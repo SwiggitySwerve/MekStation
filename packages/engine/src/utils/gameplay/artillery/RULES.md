@@ -147,6 +147,9 @@ those of side 3 and up yet.
   it lands and the six around it. It hurts nobody and clears no mines
   (`TWGameManager.java:7164-7195`). What the smoke does then is in
   `../hexFire.RULES.md`.
+- A cluster round of a tube does 5 less than the standard shell, 20, 15 and 10,
+  and 10, 5 and 1 in the next hex. Infantry outside a building takes it as in
+  the open, whatever the ground (`AreaEffectHelper.java:573-592, 885-897`).
 - The computer fires only standard and homing rounds.
 
 ## Mines
@@ -156,4 +159,4 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog's cluster and flechette rounds for the tubes have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter does not exist here.
+Limits. The catalog's flechette rounds for the tubes have no rule yet and are not offered (`utils/equipment/roundsWithoutRule.ts`). Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter does not exist here.
