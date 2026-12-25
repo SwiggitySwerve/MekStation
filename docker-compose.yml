@@ -59,15 +59,17 @@ services:
   # Database Backup Service (optional)
   # ==========================================================================
   backup:
-    image: alpine:latest
+    # The app's Node version, for the SQLite backup in backup-data.mjs.
+    image: node:26-alpine
     container_name: mekstation-backup
     volumes:
       - mekstation-data:/data:ro
       - ./backups:/backups
+      - ./scripts/server/backup-data.mjs:/backup-data.mjs:ro
     command: |
       sh -c 'while true; do
         TIMESTAMP=$$(date +%Y%m%d_%H%M%S);
-        cp -r /data /backups/backup_$$TIMESTAMP;
+        node /backup-data.mjs /data /backups/backup_$$TIMESTAMP;
         find /backups -maxdepth 1 -type d -mtime +7 -exec rm -rf {} \;
         sleep 86400;
       done'
