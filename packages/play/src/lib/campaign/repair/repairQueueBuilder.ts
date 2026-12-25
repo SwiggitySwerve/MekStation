@@ -30,6 +30,11 @@ import type {
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
+import {
+  BLOWN_OFF_LIMB,
+  blownOffLimbs,
+  REATTACH_LIMB_HOURS,
+} from './blownOffLimb';
 import { armorPartOf, spareFor, structurePartOf } from './locationParts';
 
 /**
@@ -152,9 +157,10 @@ export interface IBuildTicketsInput {
  *   1. One armor ticket per location with armor loss
  *   2. One structure ticket per location with structure loss
  *      (also covers fully destroyed locations)
- *   3. One component ticket per destroyed component; a vehicle's motive
+ *   3. One component ticket per limb to put back on, which needs no part
+ *   4. One component ticket per destroyed component; a vehicle's motive
  *      system and wounded crew need work but no part
- *   4. One ammo ticket per bin where current < max
+ *   5. One ammo ticket per bin where current < max
  *
  * If the unit is intact, returns an empty array.
  *
@@ -233,7 +239,25 @@ export function buildTicketsFromUnitState(
     }
   }
 
-  // 3. Component tickets — one per destroyed component
+  // 3. Limbs that were blown off whole
+  for (const location of blownOffLimbs(state)) {
+    if (!(location in maxState.maxStructurePerLocation)) continue;
+    tickets.push({
+      ticketId: buildTicketId(matchId, state.unitId, 'component', location),
+      unitId: state.unitId,
+      kind: 'component',
+      location,
+      componentName: BLOWN_OFF_LIMB,
+      expectedHours: REATTACH_LIMB_HOURS,
+      partsRequired: [],
+      source: 'combat',
+      matchId,
+      createdAt,
+      status: 'queued',
+    });
+  }
+
+  // 4. Component tickets — one per destroyed component
   for (const component of state.destroyedComponents) {
     const workOnly = NEEDS_NO_PART.has(component.componentType);
     tickets.push({
@@ -266,7 +290,7 @@ export function buildTicketsFromUnitState(
     });
   }
 
-  // 4. Ammo tickets — one per depleted bin
+  // 5. Ammo tickets — one per depleted bin
   for (const [binId, maxAmmo] of Object.entries(maxState.maxAmmoPerBin)) {
     const currentAmmo = state.ammoRemaining[binId] ?? maxAmmo;
     const missing = maxAmmo - currentAmmo;

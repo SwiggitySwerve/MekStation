@@ -16,6 +16,7 @@ import {
 import { isCenterTorso } from '@/types/campaign/UnitCombatState';
 
 import { returnRepairedWreck } from './beyondRepair';
+import { blownOffLimbs, withLimbReattached } from './blownOffLimb';
 import { withoutReplacedComponent } from './repairQueueBuilder';
 
 /**
@@ -89,7 +90,7 @@ function repairedState(
       return restockAmmo(state, ticket, maxState, updatedAt);
     case 'component':
       return {
-        ...state,
+        ...withLimbReattached(state, ticket),
         destroyedComponents: withoutReplacedComponent(
           state.destroyedComponents,
           ticket,
@@ -145,9 +146,12 @@ function repairStructure(
     updatedAt,
   );
   const location = ticket.location;
-  const destroyedLocations = location
-    ? repaired.destroyedLocations.filter((loc) => loc !== location)
-    : repaired.destroyedLocations;
+  // Work on the structure of a limb that lies beside the unit does not put it
+  // back on.
+  const destroyedLocations =
+    location && !blownOffLimbs(state).includes(location)
+      ? repaired.destroyedLocations.filter((loc) => loc !== location)
+      : repaired.destroyedLocations;
   return {
     ...repaired,
     destroyedLocations,

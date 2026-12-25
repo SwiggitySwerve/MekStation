@@ -23,6 +23,7 @@ import { getArmForSideTorso } from '@/utils/gameplay/torsoLoss';
 
 import { isUnitInBattle } from '../battleUnitManifest';
 import { returnRepairedWreck } from './beyondRepair';
+import { withLimbReattached } from './blownOffLimb';
 import { ammoBinPlace, ammoBinTitle } from './partDisplayName';
 import { repairTicketLabel, unitLocationDisplayLabel } from './repairLabels';
 import { buildTicketsFromUnitState } from './repairQueueBuilder';
@@ -376,7 +377,7 @@ function repairsAfter(
   });
   const isFor = (kind: UnitConditionKind, key: string) => (t: IRepairTicket) =>
     t.kind === kind && (kind === 'ammo' ? t.ammoBinId : t.location) === key;
-  const ofChanges = UNIT_CONDITION_KINDS.flatMap((kind) => {
+  const ofChanges: ICorrectedRepair[] = UNIT_CONDITION_KINDS.flatMap((kind) => {
     const [current, max] = VALUES[kind];
     return Object.keys(maxState[max])
       .filter((key) => before[current][key] !== after[current][key])
@@ -394,6 +395,16 @@ function repairsAfter(
         ];
       });
   });
+  // A limb that is back, or is destroyed after all, is not put back on.
+  ofChanges.push(
+    ...open
+      .filter(
+        (ticket) =>
+          withLimbReattached(before, ticket) !== before &&
+          withLimbReattached(after, ticket) === after,
+      )
+      .map(cancel),
+  );
   if (!isBeyondRepair(before, maxState) || isBeyondRepair(after, maxState))
     return ofChanges;
   const changedIds = new Set(ofChanges.map((each) => each.after.ticketId));

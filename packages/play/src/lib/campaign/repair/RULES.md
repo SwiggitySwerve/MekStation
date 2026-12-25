@@ -61,6 +61,14 @@ Part ids do not name the unit. A part bought at one unit's price fits any repair
 
 A gyro, cockpit or frame that a refit took off has a name that says what it fits ([`spareSystem.ts`](../../../../../engine/src/lib/unit-cost/spareSystem.ts)). A repair ticket names the one its unit takes (`spare`, from `newPrice.spares`; for a save without those names a load reads them from the design and writes nothing, [`knownSpares.ts`](../maxState/knownSpares.ts)), and that is used before a part of no recorded kind ([`takeSpare`](../partsInventory.ts)). A frame replaces a location that is gone, in place of all its structure points; a damaged location still takes points. Open tickets of older saves name no spare. Left without a frame: a 'Mech built from several, and one whose myomer is not triple-strength.
 
+## Blown-off limbs
+
+An arm or leg taken off whole, by a critical roll of 12 or with its side torso, keeps the armor and structure it had (MegaMek 48fcb2f64 `Entity.java:13871-13892`, [`blownOffLimbs.ts`](../../../../../engine/src/lib/battle-session/outcome/blownOffLimbs.ts)). The record lists it as lost and keeps its structure points, which is what tells it from a destroyed one; results from before December 2026 say 0 and stay rebuilt.
+
+- Putting it back on takes 180 minutes and no part (`MekLocation.java:494-500`). Its armor and structure are repaired separately, and that work does not put it back on ([`blownOffLimb.ts`](blownOffLimb.ts)).
+- What was mounted in it is replaced, as in a destroyed location (`EquipmentPart.java:466-469`, `MekActuator.java:206-209`).
+- Until then every battle starts without it.
+
 ## Battle wrecks
 
 [`isBeyondRepair`](../../../../../engine/src/lib/finances/beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.

@@ -31,14 +31,18 @@ function withLimbs(
  * torso takes with it (TWGameManager.java:23362-23395,
  * TWDamageManager.java:1029-1056). A limb shot to nothing does not.
  */
+export const leavesLimb = ({
+  blownOff,
+  cascadedTo,
+}: ILocationDestroyedPayload): boolean =>
+  !!(blownOff || cascadedTo?.endsWith('_arm'));
+
 export function applyLimbLeftInHex(
   state: IGameState,
   payload: ILocationDestroyedPayload,
 ): IGameState {
   const unit = state.units[payload.unitId];
-  return unit && (payload.blownOff || payload.cascadedTo?.endsWith('_arm'))
-    ? withLimbs(state, unit, 1)
-    : state;
+  return unit && leavesLimb(payload) ? withLimbs(state, unit, 1) : state;
 }
 
 /**

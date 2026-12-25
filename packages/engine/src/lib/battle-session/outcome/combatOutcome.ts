@@ -54,6 +54,8 @@ import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 
+import { blownOffLimbs } from './blownOffLimbs';
+
 /** Options consumed by `deriveCombatOutcome`. */
 export interface IDeriveCombatOutcomeOptions {
   /**
@@ -344,13 +346,18 @@ function unitToDelta(
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
   loaded: IBombLoad | undefined,
+  limbs: NonNullable<ReturnType<ReturnType<typeof blownOffLimbs>['get']>>,
 ): IUnitCombatDelta {
   const used = bombsUsed(loaded, state);
   // Defensive default when a unit is in `IGameSession.units` but has no
   // entry in `currentState.units` yet (shouldn't happen for completed
   // sessions but keeps the function total).
-  const armor = state?.armor ?? {};
-  const structure = state?.structure ?? {};
+  const armor = { ...state?.armor };
+  const structure = { ...state?.structure };
+  for (const [limb, left] of limbs) {
+    armor[limb] = left.armor;
+    structure[limb] = left.structure;
+  }
   const ammoState = state?.ammoState ?? {};
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
@@ -395,7 +402,7 @@ function unitToDelta(
         points % 1 ? Math.ceil(points) : points,
       ]),
     ),
-    internalsRemaining: { ...structure },
+    internalsRemaining: structure,
     destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
     destroyedComponents: state?.destroyedEquipment ?? [],
     ...(unit.campaignCondition && {
@@ -423,12 +430,14 @@ export function deriveUnitCombatDeltas(
 ): IUnitCombatDelta[] {
   const criticalHits = lastingCriticalHits(session.events);
   const loaded = bombsLoaded(session);
+  const limbs = blownOffLimbs(session);
   return session.units.map((unit) =>
     unitToDelta(
       unit,
       session.currentState.units[unit.id],
       criticalHits.get(unit.id),
       loaded.get(unit.id),
+      limbs.get(unit.id) ?? new Map(),
     ),
   );
 }

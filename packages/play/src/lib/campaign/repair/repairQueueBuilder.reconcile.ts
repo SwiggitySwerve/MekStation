@@ -25,6 +25,7 @@ import type {
 
 import { isBeyondRepair } from '@/lib/finances/beyondRepair';
 
+import { withLimbReattached } from './blownOffLimb';
 import { withoutReplacedComponent } from './repairQueueBuilder';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -70,6 +71,8 @@ export function subtractOutstandingRepairWork(
       maxState.maxAmmoPerBin,
       committed,
     ),
+    destroyedLocations: committed.reduce(withLimbReattached, state)
+      .destroyedLocations,
     destroyedComponents: committed.reduce(
       withoutReplacedComponent,
       state.destroyedComponents,
@@ -218,6 +221,7 @@ function hasWorkFor(
     case 'component':
       return (
         !ticket.componentName ||
+        withLimbReattached(state, ticket) !== state ||
         withoutReplacedComponent(state.destroyedComponents, ticket) !==
           state.destroyedComponents
       );
