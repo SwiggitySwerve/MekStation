@@ -18,8 +18,12 @@ import {
   GameStatus,
   MovementType,
   type IGameEvent,
+  type IUnitGameState,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
@@ -122,35 +126,62 @@ it.each([
   expect(getsUpInTheBattle(battle)).toBe(getsUp);
 });
 
-it.each([
-  ['gets up for a move towards the enemy', -4, false],
-  ['stays down rather than move away from it', 2, true],
-])('%s', (_what, hexesBack, stays) => {
+/** Whether it lies on in front of an Awesome instead of its picked move. */
+function liesOn({
+  hexesBack = 2,
+  enemy = {},
+  burning = false,
+}: {
+  hexesBack?: number;
+  enemy?: Partial<IUnitGameState>;
+  burning?: boolean;
+}) {
   const { session, attacker, target } = fallen(AWESOME, 9);
   const { units } = session.getSession().currentState;
   const { position, facing } = units.attacker;
-  expect(
-    staysDown({
-      unit: toAIUnitState(units.attacker, attacker.weapons, 4),
-      enemies: [toAIUnitState(units.target, target.weapons, 4)],
-      grid: session.getGrid(),
-      capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
-      move: {
-        unitId: 'attacker',
-        from: position,
-        to: { q: position.q, r: position.r + hexesBack },
-        facing,
-        movementType: MovementType.Walk,
-        mpUsed: 6,
-        heatGenerated: 1,
-      },
-      rules: {
-        attackAI: new AttackAI(),
-        behavior: DEFAULT_BEHAVIOR,
-        resource: resolveTierParameters(undefined).resource,
-      },
-    }),
-  ).toBe(stays);
+  const grid = session.getGrid();
+  const hexes = new Map(grid.hexes);
+  if (burning)
+    hexes.set(coordToKey(position), {
+      ...hexes.get(coordToKey(position))!,
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Fire, level: 1 },
+      ]),
+    });
+  return staysDown({
+    unit: toAIUnitState(units.attacker, attacker.weapons, 4),
+    enemies: [toAIUnitState({ ...units.target, ...enemy }, target.weapons, 4)],
+    grid: { ...grid, hexes },
+    capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+    move: {
+      unitId: 'attacker',
+      from: position,
+      to: { q: position.q, r: position.r + hexesBack },
+      facing,
+      movementType: MovementType.Walk,
+      mpUsed: 6,
+      heatGenerated: 1,
+    },
+    rules: {
+      attackAI: new AttackAI(),
+      behavior: DEFAULT_BEHAVIOR,
+      resource: resolveTierParameters(undefined).resource,
+    },
+  });
+}
+
+it.each([
+  ['stays down rather than move away from the enemy', {}, true],
+  ['gets up for a move towards the enemy', { hexesBack: -4 }, false],
+  ['gets up when the enemy is shut down', { enemy: { shutdown: true } }, false],
+  [
+    'gets up when the enemy pilot is unconscious',
+    { enemy: { pilotConscious: false } },
+    false,
+  ],
+  ['gets up when its hex burns', { burning: true }, false],
+])('%s', (_what, setting, stays) => {
+  expect(liesOn(setting)).toBe(stays);
 });
 
 it.each([1, 2, 3, 4])(

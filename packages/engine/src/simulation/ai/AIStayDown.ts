@@ -16,6 +16,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
+import { isBurning } from '@/utils/gameplay/hexFire';
 import {
   angleToFacing,
   hexAngle,
@@ -29,11 +30,13 @@ import {
   type IPhysicalAttackInput,
 } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import { getProbability } from '@/utils/gameplay/toHit';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IMovementEvent } from './AIPlayerEvents';
 import type { IAIUnitState } from './types';
@@ -178,6 +181,12 @@ function isAhead(unit: IAIUnitState, at: IHexCoordinate): boolean {
   return off <= 1 || off === 5;
 }
 
+/** Whether it can shoot back: not shut down, and its pilot awake. */
+function canAct({ estimatedShotContext }: IAIUnitState): boolean {
+  const state = estimatedShotContext?.unit;
+  return !state || getUnitOperability(state).canAct;
+}
+
 /** The order of a unit that stays down: no move, and no try to get up. */
 export function createStayDownEvent(unit: IAIUnitState): IMovementEvent {
   return {
@@ -199,13 +208,14 @@ export function staysDown(question: IStayDownQuestion): boolean {
   const { capability, enemies, move, optionalRules, unit } = question;
   const state = unit.estimatedShotContext?.unit;
   const foe = nearest(unit.position, enemies);
-  // On its way somewhere it gets up. It also gets up rather than turn on the
-  // ground, which the computer never does.
+  // It gets up on its way somewhere and out of a fire, and rather than turn on
+  // the ground, which the computer never does.
   if (
     !state?.prone ||
     !foe ||
     unit.isRetreating ||
     unit.missionGoal ||
+    isBurning(terrainFeaturesAt(question.grid, unit.position)) ||
     !isAhead(unit, foe.position)
   )
     return false;
@@ -220,10 +230,12 @@ export function staysDown(question: IStayDownQuestion): boolean {
         (enemy) => volley(me, enemy, question) + blow(me, enemy),
       ),
     );
-    const taken = enemiesAsTheyLie.reduce(
-      (sum, enemy) => sum + volley(enemy, me, question) + blow(enemy, me),
-      0,
-    );
+    const taken = enemiesAsTheyLie
+      .filter(canAct)
+      .reduce(
+        (sum, enemy) => sum + volley(enemy, me, question) + blow(enemy, me),
+        0,
+      );
     // In its own hex an enemy counts as two away (BasicPathRanker.java:1001).
     const distance = Math.min(
       ...enemies.map(
