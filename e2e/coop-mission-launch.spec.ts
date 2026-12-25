@@ -4,6 +4,7 @@
  * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see. The host then corrects it
  * after a second battle, which is lost, and the next launch is a new battle.
+ * At the end the host corrects the date and the money while the guest looks on.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -178,12 +179,16 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
         'The enemy gave up first.',
       );
     await expect(panel.getByRole('alert')).toHaveCount(0);
-    await correctRecordsBeforeGuest(host, guest, campaignId);
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
     expect(await fight()).not.toBe(lost);
-    await expect(host.getByTestId('concede-button')).toBeVisible();
+
+    // Last: a month of maintenance can break a 'Mech, which then stays home.
+    await concede(host);
+    await expect(host.getByText('Opponent wins')).toBeVisible();
+    await Promise.all([host, guest].map((page) => page.goto(ledger)));
+    await correctRecordsBeforeGuest(host, guest, campaignId);
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }

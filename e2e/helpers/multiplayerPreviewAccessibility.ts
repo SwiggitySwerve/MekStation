@@ -8,6 +8,8 @@ export async function assertPreviewAccessibility(page: Page): Promise<void> {
   expect(PREVIEW_A11Y_WAIVERS).toEqual(['meta-viewport']);
   // Scan the loaded app after its transient startup overlay becomes hidden.
   await expect(page.locator('#__splash')).toBeHidden();
+  // A message that fades away during the scan would be measured half faded.
+  await page.addStyleTag({ content: '* { transition: none !important; }' });
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
   const result = await page.evaluate(async (waivers) => {
     const axeWindow = window as typeof window & {
