@@ -63,7 +63,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -647,7 +647,7 @@ async function refuseForeignUnitCommand(
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
   const { intent } = envelope;
   const session = ctx.session.getSession();
-  const units = unitsAndReinforcements(session.currentState);
+  const units = battleUnits(session.currentState);
   const refuse = (diagnostic: string, shown?: string) =>
     // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
     rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic, shown);

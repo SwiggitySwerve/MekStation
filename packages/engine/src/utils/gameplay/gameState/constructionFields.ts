@@ -49,6 +49,8 @@ export const CONSTRUCTION_FIELDS = [
   'standsWithoutHeat',
   'targetingComputerEquipment',
   'tonnage',
+  'transportMass',
+  'troopRooms',
   'unitQuirks',
   'clanSensors',
   'weaponFirepowerById',

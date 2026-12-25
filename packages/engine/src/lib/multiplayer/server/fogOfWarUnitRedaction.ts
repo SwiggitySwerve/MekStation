@@ -40,6 +40,7 @@ const UNIT_FIELDS = {
   hasSearchlight: 'public',
   // It decides which hexes the vehicle may enter.
   terrainGear: 'public',
+  troopRooms: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
@@ -125,6 +126,7 @@ const UNIT_FIELDS = {
   superchargerFailureLevelIncreasedLastTurn: 'owner',
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
+  transportMass: 'owner',
   unitQuirks: 'owner',
   clanSensors: 'owner',
   commandsForce: 'owner',

@@ -33,6 +33,8 @@ import type {
   ITurretLockedPayload,
   IArrivalHexChosenPayload,
   IUnitArrivedPayload,
+  IUnitBoardedPayload,
+  IUnitGotOffPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitFellPayload,
@@ -112,6 +114,26 @@ export const UNIT_RULES = {
     facing: 'contact',
     turn: 'contact',
   } satisfies Record<keyof IUnitArrivedPayload, Field>),
+  [GameEventType.UnitBoarded]: partyRule(
+    { unit: 'unitId', carrier: 'carrierId' },
+    {
+      unitId: { unit: 'contact' },
+      carrierId: { carrier: 'contact' },
+      room: { carrier: 'owner' },
+      turn: { unit: 'contact' },
+    } satisfies Record<keyof IUnitBoardedPayload, Field>,
+  ),
+  [GameEventType.UnitGotOff]: partyRule(
+    { unit: 'unitId', carrier: 'carrierId' },
+    {
+      unitId: { unit: 'contact' },
+      carrierId: { carrier: 'contact' },
+      position: { unit: 'contact' },
+      facing: { unit: 'contact' },
+      turn: { unit: 'contact' },
+      escapeRoll: { unit: 'exact' },
+    } satisfies Record<keyof IUnitGotOffPayload, Field>,
+  ),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',
     turn: 'contact',

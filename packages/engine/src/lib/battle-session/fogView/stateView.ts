@@ -17,7 +17,7 @@ import type {
 
 import { battleSides } from '@/utils/gameplay/battleSides';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
@@ -71,6 +71,7 @@ const STATE_KEYS = {
   victoryPoints: 'open',
   mission: 'cut',
   reinforcements: 'cut',
+  passengers: 'cut',
   // Both name every unit of the battle and what it opened with.
   pointsAtOpening: 'never',
   crippleVictory: 'never',
@@ -258,7 +259,7 @@ export function buildFogView(
   const { currentState: state } = session;
   // Those still on their way are the side's own too.
   const own = new Set(
-    Object.values(unitsAndReinforcements(state)).flatMap((unit) =>
+    Object.values(battleUnits(state)).flatMap((unit) =>
       ownsUnit(audience, unit) ? [unit.id] : [],
     ),
   );
@@ -319,6 +320,11 @@ export function buildFogView(
             ([, { unit }]) => unit.side === audience,
           ),
         ),
+      passengers:
+        state.passengers &&
+        Object.fromEntries(
+          Object.entries(state.passengers).filter(([id]) => own.has(id)),
+        ),
       demolitionCharges: state.demolitionCharges?.filter(
         ({ side }) => side === audience,
       ),
@@ -339,7 +345,7 @@ export function unknownUnits({
   contacts,
 }: IFogViewSource): ReadonlySet<string> {
   return new Set(
-    Object.values(unitsAndReinforcements(session.currentState))
+    Object.values(battleUnits(session.currentState))
       .filter((unit) => !ownsUnit(audience, unit) && !contacts[unit.id])
       .map((unit) => unit.id),
   );

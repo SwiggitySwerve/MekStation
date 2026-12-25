@@ -837,6 +837,25 @@ export const gameUnitSchema = z
     terrainGear: z
       .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
       .optional(),
+    troopRooms: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['compartment', 'infantryBay', 'battleArmorBay']),
+            space: finiteNumber,
+          })
+          .strict(),
+      )
+      .optional(),
+    transportMass: z
+      .object({
+        perTrooper: finiteNumber,
+        fixed: finiteNumber,
+        guns: z.array(finiteNumber).optional(),
+        cubicle: finiteNumber,
+      })
+      .strict()
+      .optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),

@@ -37,23 +37,30 @@ export function holdReinforcements(
   };
 }
 
-/** A unit of the battle, on the board or still on its way. */
+type Roster = Pick<IGameState, 'units' | 'reinforcements' | 'passengers'>;
+
+/** A unit of the battle: on the board, aboard another or still on its way. */
 export const battleUnit = (
-  { units, reinforcements }: Pick<IGameState, 'units' | 'reinforcements'>,
+  { units, reinforcements, passengers }: Roster,
   unitId: string,
 ): IUnitGameState | undefined =>
-  units[unitId] ?? reinforcements?.[unitId]?.unit;
+  units[unitId] ??
+  passengers?.[unitId]?.unit ??
+  reinforcements?.[unitId]?.unit;
 
-/** Every unit of the battle, on the board or still on its way. */
-export function unitsAndReinforcements({
+/** Every unit of the battle, also those aboard another and on their way. */
+export function battleUnits({
   units,
   reinforcements,
-}: Pick<IGameState, 'units' | 'reinforcements'>): IGameState['units'] {
-  if (!reinforcements) return units;
+  passengers,
+}: Roster): IGameState['units'] {
+  if (!reinforcements && !passengers) return units;
   return {
     ...units,
     ...Object.fromEntries(
-      Object.entries(reinforcements).map(([id, { unit }]) => [id, unit]),
+      Object.entries({ ...passengers, ...reinforcements }).map(
+        ([id, { unit }]) => [id, unit],
+      ),
     ),
   };
 }
