@@ -42,6 +42,7 @@ import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindPro
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
+import { isAtHomeDoor } from '@/utils/browserPage';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
@@ -353,8 +354,10 @@ function LobbyFullState({
           </Button>
         }
       >
-        {seatNews} Ask the host to open one, then try again. Once the battle
-        starts, you can watch it from the Multiplayer page.
+        {seatNews} Ask the host to open one, then try again.
+        {/* Whoever came through the home door cannot open that page. */}
+        {!isAtHomeDoor() &&
+          ' Once the battle starts, you can watch it from the Multiplayer page.'}
       </Notice>
     </div>
   );

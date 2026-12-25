@@ -121,7 +121,7 @@ test('a friend joins the battle over the home network with the code', async ({
     const started =
       'This battle has already started. Use the browser you joined with.';
     await picture(eve, info, 'no-seat-running');
-    await eve.goto(url);
+    await eve.getByRole('button', { name: 'Try Again' }).click();
     await expect(eve.getByRole('alert')).toHaveText(started);
     await picture(eve, info, 'no-seat-started');
 
