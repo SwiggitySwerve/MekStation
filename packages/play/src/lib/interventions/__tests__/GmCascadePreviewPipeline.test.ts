@@ -99,9 +99,7 @@ function makeLedger(): InterventionLedger<TestState> {
       return {
         domain: command.domain,
         kind: command.kind,
-        status: command.payload?.conflict
-          ? 'requires-manual-takeover'
-          : 'ready',
+        status: command.payload?.conflict ? 'blocked' : 'ready',
         actorId: command.actorId,
         targetRefs: command.targetRefs,
         causedBy: command.causedBy,
@@ -125,7 +123,6 @@ function makeLedger(): InterventionLedger<TestState> {
                 code: 'manual-review',
                 message: 'GM must choose conflict handling.',
                 affectedRefs: command.targetRefs,
-                requiresManualTakeover: true,
               },
             ]
           : [],
@@ -498,7 +495,7 @@ describe('GM cascade preview pipeline', () => {
     expect(actionLedger.getRecords()).toHaveLength(1);
   });
 
-  it('requires manual takeover for unresolved conflicts and blocks approval', () => {
+  it('refuses the approval of a blocked preview', () => {
     const ledger = makeLedger();
     const actionLedger = new ActionLedger();
     const state = makeState();
@@ -517,11 +514,8 @@ describe('GM cascade preview pipeline', () => {
       state,
     });
 
-    expect(preview.status).toBe('requires-manual-takeover');
-    expect(preview.conflicts[0]).toMatchObject({
-      code: 'manual-review',
-      requiresManualTakeover: true,
-    });
+    expect(preview.status).toBe('blocked');
+    expect(preview.conflicts[0]).toMatchObject({ code: 'manual-review' });
     expect(result).toMatchObject({
       status: 'blocked',
       state,

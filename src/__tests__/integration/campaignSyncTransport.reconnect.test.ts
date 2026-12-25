@@ -110,10 +110,13 @@ describe('campaign transport reconnect', () => {
   });
   afterEach(() => {
     _resetCampaignSyncTransportsForTest();
+    jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
   it('reconnects with growing bounded waits and stays the active transport', () => {
+    // The longest wait each time.
+    jest.spyOn(Math, 'random').mockReturnValue(1);
     const h = harness();
     const closed = jest.fn();
     const states: boolean[] = [];
@@ -149,7 +152,7 @@ describe('campaign transport reconnect', () => {
 
     h.inject(dayEvent(7));
     h.drop();
-    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
     h.open();
     expect(h.sent()[0]).toMatchObject({ kind: 'CampaignJoin', lastSeq: 7 });
   });
@@ -288,6 +291,19 @@ describe('campaign transport reconnect', () => {
     jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + RECONNECT_INITIAL_MS * 4);
     expect(h.sockets).toHaveLength(4);
     expect(states).toEqual([true]);
+  });
+
+  it('tries at once when the browser comes back online', () => {
+    const h = harness();
+    h.open();
+    h.drop();
+    window.dispatchEvent(new Event('online'));
+    expect(h.sockets).toHaveLength(2);
+    h.open();
+    h.inject(heartbeat);
+    window.dispatchEvent(new Event('online'));
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    expect(h.sockets).toHaveLength(2);
   });
 
   it('leaves no timer behind after close()', () => {

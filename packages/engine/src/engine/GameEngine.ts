@@ -278,6 +278,7 @@ export class GameEngine {
         grid,
         this.optionalRules,
         { pilotingByUnit, tonnageByUnit },
+        movementByUnit,
       );
       const declared = session;
       session = breached(

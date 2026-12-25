@@ -54,8 +54,8 @@ export interface CoreCriticalEvaluationInput {
 }
 
 // TestBattleArmor.java:94,100: BA ammo shots per critical slot.
-const NUM_SHOTS_PER_CRIT = 4;
-const NUM_SHOTS_PER_CRIT_TA = 8;
+export const NUM_SHOTS_PER_CRIT = 4;
+export const NUM_SHOTS_PER_CRIT_TA = 8;
 
 /** Pinned Battle Armor slot capacities (`BattleArmor.java:1640-1709`). */
 export function getBattleArmorMountSlotCapacities(input: {

@@ -7,6 +7,13 @@ import {
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+/** A wreck, a unit off the map and one its pilot left free their hex. */
+const LEAVES_ITS_HEX: ReadonlySet<GameEventType> = new Set([
+  GameEventType.UnitDestroyed,
+  GameEventType.UnitRetreated,
+  GameEventType.UnitEjected,
+]);
+
 /**
  * These seeded scenarios contain only ordinary Meks. Check each declaration
  * against the preceding positions, including units yet to move and units a
@@ -23,17 +30,17 @@ export function expectNoMekStacking(events: readonly IGameEvent[]): void {
   }
   expect(positions.size).toBeGreaterThan(1);
   const collisions = [];
-  const destroyed = new Set<string>();
+  const gone = new Set<string>();
   for (const event of events) {
-    if (event.type === GameEventType.UnitDestroyed) {
+    if (LEAVES_ITS_HEX.has(event.type)) {
       const { unitId } = event.payload as IUnitDestroyedPayload;
-      destroyed.add(unitId);
+      gone.add(unitId);
       positions.delete(unitId);
     }
     if (event.type === GameEventType.PhysicalAttackResolved) {
       const { displacements } = event.payload as IPhysicalAttackResolvedPayload;
       for (const { unitId, to } of displacements ?? [])
-        if (!destroyed.has(unitId)) positions.set(unitId, coordToKey(to));
+        if (!gone.has(unitId)) positions.set(unitId, coordToKey(to));
     }
     if (event.type !== GameEventType.MovementDeclared) continue;
     const { unitId, to } = event.payload as IMovementDeclaredPayload;

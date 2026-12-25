@@ -39,6 +39,7 @@ export function selectBattleOpponents({
   playerUnits,
   unitLimit = MAX_UNITS,
   seed,
+  canFight = () => true,
 }: {
   readonly battle: Pick<
     IContractBattle,
@@ -49,10 +50,16 @@ export function selectBattleOpponents({
   /** The most units the map can hold, where that is fewer than a company. */
   readonly unitLimit?: number;
   readonly seed: string;
+  /** Whether a design can fight in this battle; others are never drawn. */
+  readonly canFight?: (unitRef: string) => boolean;
 }): readonly { readonly unitRef: string; readonly bv: number }[] {
   const target = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
-  const table = fieldedUnitTable(battle.enemy, year);
+  const fielded = (faction: string) =>
+    fieldedUnitTable(faction, year).entries.filter(({ sourceUnitId }) =>
+      canFight(sourceUnitId),
+    );
+  const table = { entries: fielded(battle.enemy) };
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const draws = Array.from({ length: DRAWS }, () =>
     selectUnitsFromRAT(table, target, {
@@ -68,8 +75,8 @@ export function selectBattleOpponents({
   const force = best.length
     ? best
     : [
-        [...table.entries, ...fieldedUnitTable('', year).entries].reduce(
-          (a, b) => (b.bv < a.bv ? b : a),
+        [...table.entries, ...fielded('')].reduce((a, b) =>
+          b.bv < a.bv ? b : a,
         ),
       ];
   return force.map(({ sourceUnitId, bv }) => ({ unitRef: sourceUnitId, bv }));

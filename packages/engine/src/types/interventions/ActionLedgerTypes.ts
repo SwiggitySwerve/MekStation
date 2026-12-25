@@ -8,7 +8,7 @@ export type ActionLedgerRecordKind = 'gm-intervention';
 
 export type ActionLedgerActorRole = 'gm';
 
-export type ActionLedgerRecordStatus = 'approved' | 'manual';
+export type ActionLedgerRecordStatus = 'approved';
 
 export interface IActionLedgerAppendInput<
   TPublic = unknown,
