@@ -198,6 +198,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
         whenAbsent: true,
         ...on.contractsOffered,
       },
+      {
+        key: 'reputationInBargaining',
+        whenAbsent: false,
+        ...on.contractsOffered,
+      },
       { key: 'rentedHospitalPrice', whenAbsent: 0, ...on.theatres },
       { key: 'rentedKitchenPrice', whenAbsent: 0, ...on.tires },
       { key: 'rentedGuardPrice', whenAbsent: 0, ...on.prisoners },
@@ -205,6 +210,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'repaySalvageOverage' },
       { key: 'useClanSalvageClause', about: ['units'] },
       { key: 'useAtBScenarios' },
+      {
+        key: 'reinforcementsArriveLater',
+        whenAbsent: false,
+        ...on.weeklyBattles,
+      },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'useContractEvents', ...on.weeklyBattles },
       { key: 'usePrisonerEvents' },

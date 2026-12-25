@@ -2,11 +2,36 @@
 
 `ContractLifecycleRules.ts` owns the version axis and the saved lifecycle shape.
 Absent and 1 mean the old rules: the first battle, or the end date, closes the
-contract and pays it. Version 2 is a staged contract. Accepting an offer stamps
-version 2 on it (`newContractRules`), on the server and in the browser. A
-contract signed earlier keeps the old rules. Never compare version numbers in
+contract and pays it. Versions 2 and 3 are staged contracts, and version 3 also
+waits for the company ("The start"). Accepting an offer stamps version 3 on it
+(`newContractRules`), on the server and in the browser. A contract signed earlier
+keeps the rules it was signed under. Never compare version numbers in
 consumers; ask `hasContractLifecycleRule`. An unknown newer version is kept as
 it is and no build that does not know it acts on it.
+
+## The start
+
+`contractArrival.ts`, after MekHQ e7adc2c6f (ContractAutomation.java:117-122,
+CampaignNewDayManager.java:2230-2258).
+
+- **Signing** sets the start to today plus the days of travel from where the
+  company is, whether or not it sets off, and the end to the full length after
+  that (`signedContract`). The offer and the card say both before and after.
+- **Before the start** the contract does nothing: `selectActiveContracts` leaves
+  it out, so there is no battle, installment, morale check, event or rental, and
+  no share of parts or housing. Battles are refused by the launch page and the
+  server (`unstartedContractRefusal`). It already counts for the journey:
+  transport share, command circuit and open systems (`selectSignedContracts`).
+- **Not there in time**: the day before a contract would run without the company,
+  both dates move to the day it can be there, with a line in the log. A start
+  still ahead stays, or it would run away while a ship recharges. A contract
+  whose end has come keeps its dates.
+- **Leaving a running contract** is the same case, as in MekHQ: it starts over for
+  its full length once the company is back. The star map warns before the journey.
+  What was paid stays paid and is not paid again.
+- **No way there** (own rule): the start is looked at again every 30 days.
+- A contract signed under version 1 or 2 keeps its dates and its battles wherever
+  the company is. Solo operations have no journeys and are not touched.
 
 ## A staged contract
 
@@ -79,6 +104,16 @@ Solo operations close after one battle and keep the old rules.
   The company may give up four steps on at most two terms, and two steps buy one
   raise, twice at most. One administrator may haggle once for each offer. A
   contract without `terms` keeps the salvage it was signed with.
+  - **Reputation** (`../reputation/companyReputation.ts`) pays for raises before
+    steps do: one for each point above 0, two at most, each on another term
+    (ContractNegotiationDialog.java:231-233, :1045-1065). The points are not
+    used up. MekHQ allows one raise for each term in all; here the raises paid
+    with steps may still go to one term. The option `reputationInBargaining` is
+    on in new campaigns and off in a save without it.
+  - The score is never saved. It is MekHQ's default system
+    (ChaosReputation.java), read from finished contracts, loans, noticed
+    executions and hire dates. A finished contract without a known result or
+    date counts for nothing, and the dashboard says so.
   - Each term of an offer is non-negotiable one time in four
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
     lowered, and haggling does not move it. The one attempt can go to an

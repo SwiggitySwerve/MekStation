@@ -288,11 +288,21 @@ it('removes superseded structure markers without dropping other cells', async ()
 
 it('refuses an edit that overlaps a read-only position', async () => {
   const tab = await openCatalogMech('hachiwara-hca-6p');
-  const state = editor(tab.id).getState();
+  const store = editor(tab.id);
+  const state = store.getState();
   const item = state.equipment.find(
     (mount) => mount.isRemovable && mount.criticalSlots === 1,
   )!;
   state.updateEquipmentLocation(item.instanceId, MechLocation.LEFT_ARM, [5]);
+  expect(store.getState().equipment).toEqual(state.equipment);
+  // A stored draft can still hold such an overlap, so saving checks it too.
+  store.setState({
+    equipment: state.equipment.map((mount) =>
+      mount.instanceId === item.instanceId
+        ? { ...mount, location: MechLocation.LEFT_ARM, slots: [5] }
+        : mount,
+    ),
+  });
   await expect(saveTab(tab.id, 'HCA-6P')).resolves.toMatchObject({
     kind: 'refused',
     reason: expect.stringContaining('PPC Capacitor at Left Arm, slot 6'),

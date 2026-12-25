@@ -24,8 +24,8 @@ export interface IRule {
   /** Whether the audience is told of the record at all. */
   readonly when: (cut: ICut) => boolean;
   readonly fields: Fields;
-  /** A unit that has just left the map was in sight until it did. */
-  readonly leaves?: true;
+  /** Whether a unit left the map with this: it was in sight until it did. */
+  readonly leaves?: (payload: Readonly<Record<string, unknown>>) => boolean;
 }
 
 export interface ICut {
@@ -77,7 +77,7 @@ export function cutRecord(
   parent?: ICut,
 ): Record<string, unknown> | undefined {
   if (!isRecord(value)) return undefined;
-  const viewer: IFogEventAudience = rule.leaves
+  const viewer: IFogEventAudience = rule.leaves?.(value)
     ? { ...audience, sees: (id) => audience.sees(id) || audience.saw(id) }
     : audience;
   const ids: Record<string, unknown> = { ...parent?.ids };

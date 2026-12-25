@@ -10,6 +10,7 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { OfferCard } from '@/components/campaign/command/ContractMarketPanel';
 import { MissionCard } from '@/pages/gameplay/campaigns/[id]/missions';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -36,7 +37,7 @@ describe('inert contract display', () => {
     render(
       <MissionCard
         campaignId="camp"
-        mission={contract(3, MissionStatus.ACTIVE)}
+        mission={contract(LIFECYCLE_RULES_READER_MAX + 1, MissionStatus.ACTIVE)}
       />,
     );
     expect(screen.getByTestId('mission-inert-c1')).toHaveTextContent(
@@ -79,7 +80,7 @@ describe('inert contract display', () => {
   it('an inert market offer shows the badge and a disabled Accept with the reason', () => {
     render(
       <OfferCard
-        offer={contract(3, MissionStatus.PENDING)}
+        offer={contract(LIFECYCLE_RULES_READER_MAX + 1, MissionStatus.PENDING)}
         onAccept={jest.fn()}
         onDecline={jest.fn()}
         isBusy={false}

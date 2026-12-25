@@ -44,7 +44,7 @@ it.each([
     turns: [],
   };
 
-  const flown = flyAircraft(log, 'target', climb, session.getGrid());
+  const flown = flyAircraft(log, 'target', climb, session.getGrid(), () => 6);
 
   if (!flown.ok) throw new Error(flown.reason);
   const { events, id, currentState } = flown.log;

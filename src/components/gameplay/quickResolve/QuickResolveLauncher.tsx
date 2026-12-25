@@ -87,7 +87,7 @@ export function QuickResolveLauncher({
       isOpen
       onClose={onClose}
       title="Quick Resolve"
-      subtitle={`Estimate outcome probabilities for encounter ${encounterId.slice(0, 8)}`}
+      subtitle="Estimate how this battle may end. Nothing is decided yet."
       preventClose={isRunning}
       footer={
         <div className="flex items-center justify-end gap-3">

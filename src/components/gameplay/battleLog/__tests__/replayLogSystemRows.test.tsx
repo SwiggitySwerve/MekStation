@@ -238,6 +238,15 @@ it.each<[GameEventType, unknown, string]>([
     { ...unit, order: 'detonate', troopers: 3 },
     '<ammo-explosion> Atlas Implants detonate 3 <pilot>',
   ],
+  [
+    T.UnitOrderGiven,
+    {
+      ...unit,
+      order: 'detonate-charges',
+      charge: { hex: { q: 2, r: 5 }, damage: 40 },
+    },
+    '<ammo-explosion> Atlas Charges → Hex 2,5, 40 damage <clock>',
+  ],
   [T.UnitOrderGiven, { ...unit, order: 'clear-jam' }, '<jam> Atlas clearing'],
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
   [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],

@@ -11,6 +11,7 @@ import {
   createCalculatedEquipment,
   recalculateTargetingComputers,
 } from '@/unit-editor/unitEquipmentAddition';
+import { mayAddToFrame } from '@/utils/construction/industrialEquipment';
 import {
   singleLocationOptions,
   type IEquipmentPlacementOption,
@@ -48,6 +49,12 @@ export function previewCatalogEquipmentPlacement(
 ): ICatalogEquipmentPlacement {
   if (readOnly)
     return { locations: [], weightChange: 0, error: 'This unit is read-only.' };
+  if (!mayAddToFrame(item.id, state.internalStructureType))
+    return {
+      locations: [],
+      weightChange: 0,
+      error: 'Only an IndustrialMech can mount this equipment.',
+    };
   let equipment: IMountedEquipmentInstance;
   try {
     equipment = createCalculatedEquipment(

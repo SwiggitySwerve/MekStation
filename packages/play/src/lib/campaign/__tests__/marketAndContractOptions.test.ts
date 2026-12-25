@@ -209,6 +209,8 @@ describe('personnelMarketApplicantMultiplier', () => {
         CampaignPersonnelRole.VEHICLE_CREW_VTOL,
         CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
         CampaignPersonnelRole.VESSEL_PILOT,
+        CampaignPersonnelRole.VESSEL_GUNNER,
+        CampaignPersonnelRole.VESSEL_CREW,
       ].includes(role),
     ).length;
     return { others: found.length - rare, rare };

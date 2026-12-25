@@ -14,12 +14,14 @@ import type { KeptCell, SlotAssignment } from './types';
 
 import { getAvailableSlotIndices } from './queries';
 import { findEquipmentSlotAssignment, isOpenTo } from './splitAllocation';
+import { spreadPlan } from './spreadAllocation';
 
 export enum PlacementBlock {
   ReadOnly = 'Read-only unit',
   Fixed = 'Fixed OmniMech equipment',
   Restricted = 'Restricted location',
   NoSpace = 'No contiguous space',
+  SpreadNoSpace = 'One of the locations it fills has no free slot',
 }
 
 export interface IEquipmentPlacementOption {
@@ -50,14 +52,19 @@ export function getEquipmentPlacementOption(
     configuration,
   );
   const start = assignment?.slots[0];
+  const plan =
+    configuration && spreadPlan(equipment.equipmentId, configuration);
   const reason = readOnly
     ? PlacementBlock.ReadOnly
     : !canChangeEquipmentMount(isOmni, equipment)
       ? PlacementBlock.Fixed
-      : !isOpenTo(equipment, location)
+      : !isOpenTo(equipment, location) ||
+          plan?.locations.includes(location) === false
         ? PlacementBlock.Restricted
         : !assignment
-          ? PlacementBlock.NoSpace
+          ? plan
+            ? PlacementBlock.SpreadNoSpace
+            : PlacementBlock.NoSpace
           : undefined;
   return {
     location,
@@ -81,7 +88,8 @@ export interface ISingleLocationLayout {
   readonly keptCells?: readonly KeptCell[];
 }
 
-/** The catalog and quick assignment offer one location at a time.
+/** The catalog and quick assignment offer one location at a time. An item that
+ * fills several locations needs room in all of them, whichever one is chosen.
  * For moves the caller supplies the other mounts, leaving the item's own slots free.
  */
 export function singleLocationOptions(
@@ -89,9 +97,11 @@ export function singleLocationOptions(
   layout: ISingleLocationLayout,
   readOnly = false,
 ): IEquipmentPlacementOption[] {
-  return getLocationsForConfig(layout.configuration).map((location) =>
-    getEquipmentPlacementOption(
-      item,
+  const locations = getLocationsForConfig(layout.configuration);
+  const spreads =
+    spreadPlan(item.equipmentId, layout.configuration) !== undefined;
+  const freeByLocation = new Map(
+    locations.map((location) => [
       location,
       getAvailableSlotIndices(
         location,
@@ -104,8 +114,17 @@ export function singleLocationOptions(
         layout.configuration,
         layout.keptCells,
       ),
+    ]),
+  );
+  return locations.map((location) =>
+    getEquipmentPlacementOption(
+      item,
+      location,
+      freeByLocation.get(location) ?? [],
       layout.isOmni,
       readOnly,
+      spreads ? freeByLocation : undefined,
+      spreads ? layout.configuration : undefined,
     ),
   );
 }

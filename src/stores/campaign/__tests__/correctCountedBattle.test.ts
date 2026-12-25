@@ -7,6 +7,8 @@ import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import campaignHandler from '@/pages/api/campaigns/[id]';
@@ -40,6 +42,7 @@ import {
   buildBattleWorld,
   resetDayWorld,
 } from './campaignDayWorld.test-helpers';
+import { countCopies, oldSalvage } from './unreadCampaignCopies.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -47,7 +50,7 @@ beforeEach(resetDayWorld);
 afterEach(resetDayWorld);
 
 /** The world with real campaign routes, and pilot requests answered at once. */
-async function countedBattle() {
+async function countedBattle(earlier: Partial<ICampaign> = {}) {
   const world = await buildBattleWorld('single');
   const pilotFetch = global.fetch;
   global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
@@ -77,6 +80,7 @@ async function countedBattle() {
     ).toMatchObject({ status: 'saved' });
     await drain(world.held);
   };
+  await store.getState().updateCampaign(earlier);
   await save();
   expect(await store.getState().retryOutcomeApplication(BATTLE)).toBe(true);
   await save();
@@ -161,6 +165,36 @@ it.each([
     ).toHaveLength(1);
   },
 );
+
+it('counts a corrected battle again after the copies older versions left are gone', async () => {
+  const earlier = oldSalvage(['earlier']);
+  const { store, held, id, save } = await countedBattle(earlier);
+  const salvageOf = (of: ICampaign) => ({
+    copies: countCopies(of),
+    award: of.salvageAllocations!.earlier.mercenaryAward,
+  });
+  const light = {
+    copies: 0,
+    award: earlier.salvageAllocations.earlier.mercenaryAward,
+  };
+  expect(salvageOf(store.getState().campaign!)).toEqual(light);
+
+  const { version } = await loadCorrectableBattles(id);
+  expect(
+    await correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'The objective was theirs.',
+      correction: { winner: 'draw' },
+    }),
+  ).toBeNull();
+  await drain(held);
+  await save();
+  const campaign = store.getState().campaign!;
+  expect(campaign.processedBattleIds).toEqual([BATTLE]);
+  expect(campaign.battleCorrections).toHaveLength(1);
+  expect(salvageOf(campaign)).toEqual(light);
+});
 
 it('says the campaign may have gone back when the answer is lost', async () => {
   const { id } = await countedBattle();

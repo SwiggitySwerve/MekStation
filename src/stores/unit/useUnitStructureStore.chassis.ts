@@ -35,6 +35,7 @@ import {
   setFrankenDonorType,
 } from '@/utils/construction/frankenMek';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations';
+import { fitSpreadItem } from '@/utils/construction/slotOperations/spreadAllocation';
 import {
   frankenDonorTypeName,
   syncFrankenStructureToChassis,
@@ -232,9 +233,17 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
             ? withOneStructureType(state)
             : state.equipment
           ).map((item) =>
-            item.location && !locations.has(item.location as MechLocation)
-              ? { ...item, location: undefined, slots: [] }
-              : item,
+            fitSpreadItem(
+              item.location && !locations.has(item.location as MechLocation)
+                ? {
+                    ...item,
+                    location: undefined,
+                    slots: [],
+                    spreadSlots: undefined,
+                  }
+                : item,
+              configuration,
+            ),
           ),
           isModified: true,
           lastModifiedAt: Date.now(),

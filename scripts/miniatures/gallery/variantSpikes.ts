@@ -26,6 +26,7 @@ import {
   sectionSubtree,
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { describeMountStyle } from '@/components/gameplay/miniatureWorkshop/loadout/mountStyle';
 import { createSourceMountIdAllocator } from '@/services/units/unitLoaderService/mountInstanceId';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
@@ -255,7 +256,9 @@ export function fitVariantSpikes(
     roster.heldTool ||
     roster.secondTool ||
     roster.unresolved.length ||
-    roster.loadout.length !== 2 ||
+    // Heat sinks and other internal gear are not on the figure.
+    roster.loadout.filter((m) => !describeMountStyle(m).style.internal)
+      .length !== 2 ||
     roster.warnings.length !== 2
   )
     return;

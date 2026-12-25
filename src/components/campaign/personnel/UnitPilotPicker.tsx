@@ -15,20 +15,22 @@ import { Button, buttonClasses, Notice } from '@/components/ui';
 import {
   hasCrewTrade,
   otherTradesNote,
+  tradeWords,
 } from '@/lib/campaign/personnel/crewTrade';
 import {
-  mechCrewOf,
-  mechCrewsKnown,
-  subscribeMechCrews,
-} from '@/lib/campaign/personnel/knownMechCrews';
+  seatsKnown,
+  subscribeSeats,
+} from '@/lib/campaign/personnel/knownSeats';
 import { canTakeSeat, crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
   crewSeats,
-  EMPTY_SEAT,
+  emptySeatNote,
+  emptySeats,
   seatCount,
   seatName,
   seatSwap,
+  seatTrade,
 } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   assignCampaignPilot,
@@ -61,12 +63,12 @@ export function UnitPilotPicker({
     useCampaignStore(),
     (state) => state.campaign?.id,
   );
-  const trade = limits?.crewRole;
-  // Older 'Mechs show their seats once the load has read their designs.
-  useSyncExternalStore(subscribeMechCrews, mechCrewsKnown, mechCrewsKnown);
+  // Older 'Mechs and small craft show their seats once the load has read their designs.
+  useSyncExternalStore(subscribeSeats, seatsKnown, seatsKnown);
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
+  const trade = seatTrade(unit, limits, pilots);
 
   const seated = pilots.find((pilot) => pilot.pilotId === unit.pilotId);
   const isDestroyed = (id: string) => getUnitReadiness(id) === 'Destroyed';
@@ -125,7 +127,7 @@ export function UnitPilotPicker({
                         title={member.pilotName}
                         facts={
                           <>
-                            <span>{seatName(limits, place)}</span>
+                            <span>{seatName(limits, place, crew)}</span>
                             {badgeOf?.(member)}
                           </>
                         }
@@ -162,17 +164,14 @@ export function UnitPilotPicker({
                       />
                     );
                   })}
-                  {/* A 'Mech's free seats are named: each does its own work. */}
-                  {mechCrewOf(limits) &&
-                    crew.length > 0 &&
-                    Array.from({ length: seats - crew.length }, (_, index) => (
-                      <CampaignRow
-                        key={index}
-                        inline
-                        title={seatName(limits, crew.length + index)}
-                        facts={<span>{EMPTY_SEAT}</span>}
-                      />
-                    ))}
+                  {emptySeats(limits, crew).map((seat) => (
+                    <CampaignRow
+                      key={seat}
+                      inline
+                      title={seat}
+                      facts={<span>{emptySeatNote(limits)}</span>}
+                    />
+                  ))}
                 </ul>
                 {crew.length < seats && (
                   <GroupHeading>Free to Join</GroupHeading>
@@ -182,7 +181,7 @@ export function UnitPilotPicker({
             {crew.length >= seats ? null : free.length === 0 ? (
               <p className="text-text-theme-secondary text-sm">
                 {seats > 1
-                  ? `No other ${trade} is free. Hire one, or unassign one from another unit.`
+                  ? `No other ${trade ? tradeWords(trade) : 'person'} is free. Hire one, or unassign one from another unit.`
                   : 'No fit pilot is free. Select a pilot below and unassign them from their unit first.'}
               </p>
             ) : (
@@ -220,7 +219,7 @@ export function UnitPilotPicker({
                 ))}
               </ul>
             )}
-            {otherTrades && (
+            {otherTrades && (seats === 1 || free.length > 0) && (
               <p className="text-text-theme-secondary text-sm">{otherTrades}</p>
             )}
             <Notice>{error}</Notice>

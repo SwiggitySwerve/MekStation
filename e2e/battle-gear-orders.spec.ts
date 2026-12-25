@@ -615,12 +615,16 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
   const flight = page.getByRole('group', { name: 'Flight Orders' });
   await flight.getByRole('button', { name: 'Increase HE Bombs' }).click();
   await flight.getByRole('button', { name: 'Increase Cluster Bombs' }).click();
+  for (const type of ['Laser-Guided', 'Inferno', 'Thunder'])
+    await flight
+      .getByRole('button', { name: `Increase ${type} Bombs` })
+      .click();
   const fly = flight.getByRole('button', { name: 'Fly', exact: true });
   await onBothScreens(page, info, 'bombs-loaded', async () => {
     await openOrders(page);
     await fly.scrollIntoViewIfNeeded();
     await expect(fly).toBeInViewport({ ratio: 1 });
-    await expect(flight.getByText(/2 of \d+ bombs aboard/)).toBeVisible();
+    await expect(flight.getByText(/5 of \d+ bombs aboard/)).toBeVisible();
   });
   await fly.click();
   await expect

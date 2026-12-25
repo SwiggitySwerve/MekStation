@@ -1,7 +1,14 @@
-import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type {
+  ICriticalSlotPart,
+  IMountedEquipmentInstance,
+} from '@/types/equipment/MountedEquipment';
 
-import { MechLocation } from '@/types/construction';
+import { MechConfiguration, MechLocation } from '@/types/construction';
 import { isOpenTo } from '@/utils/construction/slotOperations/splitAllocation';
+import {
+  spreadPlacement,
+  spreadPlan,
+} from '@/utils/construction/slotOperations/spreadAllocation';
 import { findContiguousSlotStarts } from '@/utils/construction/slotOperations/topology';
 
 import type { LocationData } from '../critical-slots';
@@ -11,7 +18,9 @@ type GetLocationData = (location: MechLocation) => LocationData;
 type UpdateEquipmentLocation = (
   equipmentId: string,
   location: MechLocation,
-  slots: number[],
+  slots: readonly number[],
+  splitSlots?: ICriticalSlotPart,
+  spreadSlots?: readonly ICriticalSlotPart[],
 ) => void;
 type ClearEquipmentLocation = (equipmentId: string) => void;
 
@@ -20,6 +29,7 @@ interface AssignableSlotArgs {
   readonly readOnly: boolean;
   readonly location: MechLocation;
   readonly getLocationData: GetLocationData;
+  readonly configuration?: MechConfiguration;
 }
 
 interface SlotClickActionArgs {
@@ -29,6 +39,7 @@ interface SlotClickActionArgs {
   readonly slotIndex: number;
   readonly getLocationData: GetLocationData;
   readonly getAssignableSlots: (location: MechLocation) => number[];
+  readonly configuration?: MechConfiguration;
   readonly updateEquipmentLocation: UpdateEquipmentLocation;
   readonly onSelectEquipment?: (id: string | null) => void;
 }
@@ -39,6 +50,7 @@ interface EquipmentDropActionArgs {
   readonly location: MechLocation;
   readonly slotIndex: number;
   readonly equipmentId: string;
+  readonly configuration?: MechConfiguration;
   readonly getLocationData: GetLocationData;
   readonly updateEquipmentLocation: UpdateEquipmentLocation;
   readonly onSelectEquipment?: (id: string | null) => void;
@@ -64,25 +76,67 @@ function buildSlotIndexes(slotIndex: number, slotsNeeded: number): number[] {
   return Array.from({ length: slotsNeeded }, (_, index) => slotIndex + index);
 }
 
+function emptySlotsOf(locData: LocationData): number[] {
+  return locData.slots
+    .filter((slot) => slot.type === 'empty')
+    .map((slot) => slot.index);
+}
+
+/**
+ * The item placed at this slot. One that spreads over several locations takes
+ * the first free slots of the others; undefined when any of them is full.
+ */
+function placementAt(
+  item: IMountedEquipmentInstance,
+  location: MechLocation,
+  slotIndex: number,
+  getLocationData: GetLocationData,
+  configuration = MechConfiguration.BIPED,
+):
+  | {
+      readonly slots: readonly number[];
+      readonly spreadSlots?: readonly ICriticalSlotPart[];
+    }
+  | undefined {
+  const plan = spreadPlan(item.equipmentId, configuration);
+  const size = plan?.slotsEach ?? item.criticalSlots;
+  const runAt = (part: MechLocation, wanted?: number) => {
+    const starts = findContiguousSlotStarts(
+      emptySlotsOf(getLocationData(part)),
+      size,
+    );
+    const start = wanted === undefined ? starts[0] : wanted;
+    return start !== undefined && starts.includes(start)
+      ? buildSlotIndexes(start, size)
+      : undefined;
+  };
+  if (plan)
+    return spreadPlacement(plan, location, (part) =>
+      runAt(part, part === location ? slotIndex : undefined),
+    );
+  const slots = runAt(location, slotIndex);
+  return slots && { slots };
+}
+
 export function buildAssignableSlots({
   selectedEquipment,
   readOnly,
   location,
   getLocationData,
+  configuration,
 }: AssignableSlotArgs): number[] {
   if (!selectedEquipment || readOnly) return [];
   if (!isOpenTo(selectedEquipment, location)) return [];
 
-  const locData = getLocationData(location);
-  const emptySlots = locData.slots
-    .filter((slot) => slot.type === 'empty')
-    .map((slot) => slot.index);
-  const assignable = findContiguousSlotStarts(
-    emptySlots,
-    selectedEquipment.criticalSlots,
+  return emptySlotsOf(getLocationData(location)).filter((slotIndex) =>
+    placementAt(
+      selectedEquipment,
+      location,
+      slotIndex,
+      getLocationData,
+      configuration,
+    ),
   );
-
-  return assignable;
 }
 
 function selectClickedEquipment(
@@ -104,6 +158,7 @@ export function handleSlotClickAction({
   slotIndex,
   getLocationData,
   getAssignableSlots,
+  configuration,
   updateEquipmentLocation,
   onSelectEquipment,
 }: SlotClickActionArgs): void {
@@ -124,24 +179,22 @@ export function handleSlotClickAction({
   if (!selectedEquipment || clickedSlot?.type !== 'empty') return;
   if (!getAssignableSlots(location).includes(slotIndex)) return;
 
+  const placement = placementAt(
+    selectedEquipment,
+    location,
+    slotIndex,
+    getLocationData,
+    configuration,
+  );
+  if (!placement) return;
   updateEquipmentLocation(
     selectedEquipment.instanceId,
     location,
-    buildSlotIndexes(slotIndex, selectedEquipment.criticalSlots),
+    placement.slots,
+    undefined,
+    placement.spreadSlots,
   );
   onSelectEquipment?.(null);
-}
-
-function hasEmptySlotRun(
-  locData: LocationData,
-  slotIndex: number,
-  slotsNeeded: number,
-): boolean {
-  for (const targetIndex of buildSlotIndexes(slotIndex, slotsNeeded)) {
-    const targetSlot = locData.slots.find((slot) => slot.index === targetIndex);
-    if (!targetSlot || targetSlot.type !== 'empty') return false;
-  }
-  return true;
 }
 
 export function handleEquipmentDropAction({
@@ -151,6 +204,7 @@ export function handleEquipmentDropAction({
   slotIndex,
   equipmentId,
   getLocationData,
+  configuration,
   updateEquipmentLocation,
   onSelectEquipment,
 }: EquipmentDropActionArgs): void {
@@ -160,13 +214,20 @@ export function handleEquipmentDropAction({
   if (!eq) return;
   if (!isOpenTo(eq, location)) return;
 
-  const locData = getLocationData(location);
-  if (!hasEmptySlotRun(locData, slotIndex, eq.criticalSlots)) return;
-
+  const placement = placementAt(
+    eq,
+    location,
+    slotIndex,
+    getLocationData,
+    configuration,
+  );
+  if (!placement) return;
   updateEquipmentLocation(
     equipmentId,
     location,
-    buildSlotIndexes(slotIndex, eq.criticalSlots),
+    placement.slots,
+    undefined,
+    placement.spreadSlots,
   );
   onSelectEquipment?.(null);
 }
