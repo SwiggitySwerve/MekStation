@@ -151,6 +151,8 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/units/custom/[id]/versions',
   '/api/units/custom/[id]/versions/[version]',
   '/api/units/custom/combat-catalog',
+  // Reads only, for whoever may read the single export; the home door lists neither.
+  '/api/units/custom/export',
   '/api/units/custom/suggest-name',
   '/api/units/import',
   '/api/vault/contacts',
@@ -613,6 +615,8 @@ const ROUTE_CLASSES: ReadonlyArray<readonly [string, string, string]> = [
   ['multiplayer create', 'POST', '/api/multiplayer/matches'],
   ['match rewind', 'POST', '/api/matches/abc/rewind-commit'],
   ['e2e fault hook', 'POST', '/api/e2e/fault'],
+  ['single design export', 'GET', '/api/units/custom/abc/export'],
+  ['group design export', 'POST', '/api/units/custom/export'],
 ];
 
 const FORM = 'application/x-www-form-urlencoded';
