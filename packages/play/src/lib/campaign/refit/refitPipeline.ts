@@ -1,20 +1,6 @@
 /**
- * Refit Pipeline — order creation, validation gate, and hour advancement
- *
- * Pure functions, no IO. The pipeline owns the `IRefitOrder` lifecycle:
- *
- *   - `createRefitOrder` — build a `proposed` order with a fixed estimate
- *   - `advanceRefitOrder` — gate `proposed → in-progress` on construction
- *     validation (design D4); an invalid target keeps the order `proposed`
- *     and surfaces the validation errors
- *   - `applyRefitHours` — advance an `in-progress` order by a day's
- *     tech-hours, completing it when the hour budget is met (design D5)
- *
- * The construction-validation gate reuses the existing
- * `validateConstruction` from `construction-rules-core` — refit never
- * reimplements construction.
- *
- * @module lib/campaign/refit/refitPipeline
+ * The life of a refit order, as pure functions. Whether a target is legal is
+ * `validateConstruction`'s answer; the rest is in refitPipeline.RULES.md.
  */
 
 import type { IRefitOrder, RefitClass } from '@/types/campaign/Refit';
@@ -30,16 +16,7 @@ import {
   type ISystemPart,
 } from '../acquisition/orderableParts';
 
-/**
- * Default tech-hours a campaign's tech pool can dedicate to refit work in
- * one day.
- *
- * Per design D5 and the "tech-hour budget sharing" open question, refit
- * shares the campaign tech pool with repair work; the agreed default is
- * "repairs first, refits consume the remainder". This constant is the
- * per-day refit allowance — callers that have a live remainder pass it
- * explicitly to `applyRefitHours`.
- */
+/** Tech-hours one day gives each refit order. */
 export const DEFAULT_DAILY_REFIT_HOURS = 8;
 
 /** K6 active work blocks deployment; proposed orders only reserve admission. */

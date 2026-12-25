@@ -111,9 +111,6 @@ function mapInjuryLevel(
 ): IMedicalBayItem['injuryLevel'] {
   switch (status) {
     case CampaignPilotStatus.Wounded:
-      // A wounded pilot's severity scales with wound count at the
-      // caller; the base mapping treats Wounded as `light`/`serious`
-      // via the wound count refinement in `projectMedicalBay`.
       return 'light';
     case CampaignPilotStatus.Critical:
       return 'critical';

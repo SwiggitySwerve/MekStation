@@ -13,8 +13,6 @@
  *
  * These are PURE functions of an `ICampaign` — no store subscription, no
  * mutation. Bay pages call them against `getCampaign()`.
- *
- * @module stores/campaign/campaignBaySelectors
  */
 
 import type { IInventoryCampaignExtensions } from '@/lib/campaign/processors/inventoryProjectionProcessor';

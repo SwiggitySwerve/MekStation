@@ -2,10 +2,7 @@
  * Day Report Types - Shared types and constants for day advancement
  *
  * Holds the event/report interfaces and cost constants consumed by the
- * day-advancement processor chain. Extracted from `dayAdvancement.ts`
- * (decompose refactor) so that the individual phase modules and the
- * pipeline coordinator can depend on a single, dependency-light type
- * module rather than on the coordinator file itself.
+ * day-advancement processor chain.
  *
  * @module lib/campaign/dayReportTypes
  */

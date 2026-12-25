@@ -8,16 +8,6 @@
  *
  * Each processor checks its corresponding campaign option before running.
  *
- * Per audit finding D-7 (2026-06-09, remediation W3.4): generated offers
- * are STORED on the campaign's command-extension fields (`unitMarket`,
- * `personnelMarket`, `contractMarket`) — the surfaces the command UI
- * pages read — instead of being discarded while the day report claimed a
- * refresh happened.
- *
- * Per audit finding D-10 (same wave): offer rolls draw from the
- * campaign's seeded daily streams (`createDailyRandom`) instead of raw
- * `Math.random`, so market refreshes are replayable.
- *
  * @module lib/campaign/processors/marketProcessors
  */
 
