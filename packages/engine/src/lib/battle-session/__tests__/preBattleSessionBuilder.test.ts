@@ -2,11 +2,13 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 import type { IInitiativeEquipmentProfile } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
+import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, LockState, MovementType } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
@@ -59,7 +61,7 @@ function makeAdaptedUnit(
   };
 }
 
-function makeForce(unitId: string, pilotId: string): IForce {
+function makeForce(unitId: string, pilotId: string | null): IForce {
   return makeForceWithAssignments([{ unitId, pilotId }]);
 }
 
@@ -163,6 +165,47 @@ describe('buildPreparedBattleData', () => {
     expect(prepared.gameUnits[1].name).not.toContain('undefined');
   });
 
+  it('records a unit without a pilot under the catalog name of its design', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) =>
+      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+    );
+    const index = jest
+      .spyOn(getCanonicalUnitService(), 'getIndex')
+      .mockResolvedValue([
+        { id: 'locust-lct-1v', name: 'Locust LCT-1V' } as IUnitIndexEntry,
+      ]);
+
+    const prepared = await buildPreparedBattleData({
+      playerForce: makeForce('locust-lct-1v', null),
+      opponentForce: makeForce('locust-lct-1v', null),
+      pilots: [],
+    });
+    index.mockRestore();
+
+    expect(prepared.gameUnits).toMatchObject([
+      { name: 'Locust LCT-1V', gunnery: 4, piloting: 5 },
+      { name: 'Locust LCT-1V', gunnery: 4, piloting: 5 },
+    ]);
+  });
+
+  it.each(['player', 'opponent'])(
+    'refuses a battle while a pilot of the %s is not loaded',
+    async (side) => {
+      adaptUnitMock.mockImplementation(async (unitId, options) =>
+        makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+      );
+      const pilotOf = (of: string) => (of === side ? 'pilot-late' : null);
+
+      await expect(
+        buildPreparedBattleData({
+          playerForce: makeForce('locust-lct-1v', pilotOf('player')),
+          opponentForce: makeForce('commando-com-2d', pilotOf('opponent')),
+          pilots: [makePilot('pilot-other')],
+        }),
+      ).rejects.toThrow('The pilots could not be loaded');
+    },
+  );
+
   it('T1: returns a manifest keyed by the exact player session ids, outside the game units', async () => {
     adaptUnitMock.mockImplementation(async (unitId, options) =>
       makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
@@ -175,7 +218,7 @@ describe('buildPreparedBattleData', () => {
         { unitId: 'locust-lct-1v', pilotId: null },
       ]),
       opponentForce: makeForce('commando-com-2d', 'pilot-x'),
-      pilots: [],
+      pilots: [makePilot('pilot-x')],
     });
 
     const playerIds = prepared.gameUnits

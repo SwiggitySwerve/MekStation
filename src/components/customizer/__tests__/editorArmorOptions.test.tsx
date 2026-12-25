@@ -5,8 +5,8 @@
  * passes unchanged on the tree before the native-only armor types were added.
  *
  *   mech        ArmorTab.tsx:324          filteredOptions.armors <- useTechBaseSync.ts:217 filterArmors (:186)
- *   mech (valid) techBaseValidation.ts:89-93 getValidArmorTypes / isArmorTypeValid / getDefaultArmorType
- *               (COMPONENT_VALIDATORS.armor, techBaseValidation.types.ts:97 <- techBaseValidation.filters.ts:74 filterArmorTypes);
+ *   mech (valid) COMPONENT_VALIDATORS.armor getValidTypes / isValid / getDefault
+ *               (techBaseValidation.types.ts:97 <- techBaseValidation.filters.ts:74 filterArmorTypes);
  *               read by getValidatedSelections (techBaseValidation.helpers.ts:99-105)
  *   vehicle     VehicleArmorTab.tsx:143   VehicleArmorTab.constants.ts:3 ARMOR_TYPE_OPTIONS
  *   aerospace   AerospaceArmorTab.tsx:204 ARMOR_TYPE_OPTIONS (:37), read from the rendered select
@@ -33,11 +33,7 @@ import {
   createNewAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { TechBase } from '@/types/enums/TechBase';
-import {
-  getDefaultArmorType,
-  getValidArmorTypes,
-  isArmorTypeValid,
-} from '@/utils/techBaseValidation';
+import { COMPONENT_VALIDATORS } from '@/utils/techBaseValidation.types';
 
 afterEach(cleanup);
 
@@ -51,11 +47,11 @@ const IS_MECH = [
   'Reactive',
   'Reflective',
   'Hardened',
-  'Ferro-Lamellor',
   'Ballistic-Reinforced',
   'Commercial',
 ];
-const CLAN_MECH = ['Standard', 'Ferro-Fibrous (Clan)'];
+// Ferro-Lamellor is Clan armor: ArmorType.java:1035 (48fcb2f64).
+const CLAN_MECH = ['Standard', 'Ferro-Fibrous (Clan)', 'Ferro-Lamellor'];
 
 describe('mech armor selector (ArmorTab.tsx:324 <- useTechBaseSync.ts:217)', () => {
   it('offers exactly this list for an Inner Sphere armor tech base', () => {
@@ -79,25 +75,45 @@ describe('mech armor selector (ArmorTab.tsx:324 <- useTechBaseSync.ts:217)', () 
 
 describe('mech valid-armor validator (techBaseValidation.filters.ts:74 filterArmorTypes)', () => {
   it('lists exactly these types per tech base', () => {
-    expect(getValidArmorTypes(TechBase.INNER_SPHERE)).toEqual(IS_MECH);
-    expect(getValidArmorTypes(TechBase.CLAN)).toEqual(CLAN_MECH);
+    expect(
+      COMPONENT_VALIDATORS.armor.getValidTypes(TechBase.INNER_SPHERE),
+    ).toEqual(IS_MECH);
+    expect(COMPONENT_VALIDATORS.armor.getValidTypes(TechBase.CLAN)).toEqual(
+      CLAN_MECH,
+    );
   });
 
   it('defaults to Standard and treats only listed types as valid', () => {
-    expect(getDefaultArmorType(TechBase.INNER_SPHERE)).toBe('Standard');
-    expect(getDefaultArmorType(TechBase.CLAN)).toBe('Standard');
+    expect(COMPONENT_VALIDATORS.armor.getDefault(TechBase.INNER_SPHERE)).toBe(
+      'Standard',
+    );
+    expect(COMPONENT_VALIDATORS.armor.getDefault(TechBase.CLAN)).toBe(
+      'Standard',
+    );
     expect(
-      isArmorTypeValid('Ferro-Fibrous (IS)' as never, TechBase.INNER_SPHERE),
+      COMPONENT_VALIDATORS.armor.isValid(
+        'Ferro-Fibrous (IS)' as never,
+        TechBase.INNER_SPHERE,
+      ),
     ).toBe(true);
-    expect(isArmorTypeValid('Ferro-Fibrous (IS)' as never, TechBase.CLAN)).toBe(
-      false,
-    );
-    expect(isArmorTypeValid('Primitive' as never, TechBase.INNER_SPHERE)).toBe(
-      false,
-    );
-    expect(isArmorTypeValid('Patchwork' as never, TechBase.INNER_SPHERE)).toBe(
-      false,
-    );
+    expect(
+      COMPONENT_VALIDATORS.armor.isValid(
+        'Ferro-Fibrous (IS)' as never,
+        TechBase.CLAN,
+      ),
+    ).toBe(false);
+    expect(
+      COMPONENT_VALIDATORS.armor.isValid(
+        'Primitive' as never,
+        TechBase.INNER_SPHERE,
+      ),
+    ).toBe(false);
+    expect(
+      COMPONENT_VALIDATORS.armor.isValid(
+        'Patchwork' as never,
+        TechBase.INNER_SPHERE,
+      ),
+    ).toBe(false);
   });
 });
 

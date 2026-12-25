@@ -141,6 +141,7 @@ async function open(
     pilots: [...pilots],
     loadPilots: jest.fn().mockResolvedValue(undefined),
     isLoading: false,
+    vaultLoaded: error === null,
     error,
   });
   const view = render(<ChooseUnitsPage />);
@@ -240,6 +241,7 @@ describe('Choose Units', () => {
       ],
     });
     expect(body.config.optionalRules).toBeUndefined();
+    expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
   });
 
@@ -250,6 +252,43 @@ describe('Choose Units', () => {
     );
     const body = await create();
     expect(body.config.minefields).toEqual({ count: 8, density: 10 });
+  });
+
+  it('sends the chosen battle conditions with the match, and says so', async () => {
+    await open({ conditions: { temperature: 'extreme_heat' } });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent('Extreme Heat');
+    const body = await create();
+    expect(body.config.environmentalConditions).toMatchObject({
+      temperature: 'extreme_heat',
+      light: 'daylight',
+    });
+  });
+
+  it.each([
+    [
+      { objective: 'mission:base:opponent' },
+      'Base, Bravo Attacks',
+      { mission: { kind: 'base', attacker: 'opponent' } },
+    ],
+    [
+      { objective: 'custom', customObjective: 'Hold the gate' },
+      'Custom Objective',
+      { customObjective: 'Hold the gate' },
+    ],
+  ])(
+    'sends the objective %j with the match, and says so',
+    async (draft, label, sent) => {
+      await open(draft);
+      expect(screen.getByTestId('match-setup')).toHaveTextContent(label);
+      expect((await create()).config).toMatchObject(sent);
+    },
+  );
+
+  it('offers no units when information is hidden: the lobby does', async () => {
+    await open({ hiddenInformation: 'identified' });
+    expect(router.replace).toHaveBeenCalledWith('/multiplayer');
+    expect(screen.queryByRole('button', { name: 'Create Match' })).toBeNull();
+    act(() => updateMatchDraft({ hiddenInformation: undefined }));
   });
 
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {
@@ -518,6 +557,36 @@ describe('the pilot of a seat', () => {
       pilot('long', 'x'.repeat(200), 3),
     ]);
     expect((await create()).unitBootstrap?.[0]?.pilotRef).toBe('x'.repeat(128));
+  });
+
+  it('waits for the saved pilot of a seat instead of sending default skills', async () => {
+    await open(
+      { seats: { 'alpha-1': { savedPilotId: ACE.id } } },
+      [],
+      'Failed to load pilots',
+    );
+    const createButton = screen.getByRole('button', { name: 'Create Match' });
+    expect(createButton).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The pilots could not be loaded, so the battle cannot start.',
+    );
+
+    usePilotStore.setState({
+      loadPilots: async () =>
+        usePilotStore.setState({
+          pilots: [ACE],
+          vaultLoaded: true,
+          error: null,
+        }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    });
+    expect((await create()).unitBootstrap?.[0]).toMatchObject({
+      pilotRef: 'Ace Ann',
+      gunnery: 2,
+      piloting: 3,
+    });
   });
 
   it('says when the saved pilots could not be loaded', async () => {

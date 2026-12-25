@@ -37,6 +37,7 @@ import {
   getVehicleWeightClass,
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
+import { plural } from '@/utils/formatting/plural';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
@@ -164,9 +165,25 @@ function collectCriticalEffects({
   // A platoon or squad has no criticals; its dead show trooper by trooper.
   if (infantryKind({ combatStateKind: combatState?.kind })) return effects;
 
+  // A ProtoMech has one kind of critical per location.
+  if (combatState?.kind === 'proto') {
+    const { critsHit = {}, wingHits } = combatState.state;
+    for (const [location, hits] of Object.entries(critsHit)) {
+      if (hits && !destroyedLocations.includes(location))
+        effects.push(`${location} Critical ×${hits}`);
+    }
+    if (wingHits) effects.push(`Wing Hit ×${wingHits}`);
+    effects.push(
+      ...destroyedLocations.map((location) => `${location} Destroyed`),
+    );
+    return effects;
+  }
+
   if (!componentDamage) {
     if (destroyedLocations.length > 0) {
-      effects.push(`${destroyedLocations.length} location(s) destroyed`);
+      effects.push(
+        `${plural(destroyedLocations.length, 'location')} destroyed`,
+      );
     }
     return effects;
   }
@@ -198,7 +215,7 @@ function collectCriticalEffects({
     effects.push(`Heat Sinks Destroyed ×${componentDamage.heatSinksDestroyed}`);
   }
   if (destroyedLocations.length > 0) {
-    effects.push(`${destroyedLocations.length} location(s) destroyed`);
+    effects.push(`${plural(destroyedLocations.length, 'location')} destroyed`);
   }
 
   return effects;

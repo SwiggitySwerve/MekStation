@@ -33,12 +33,12 @@ describe('physicalAttacks', () => {
       expect(result).toBeNull();
     });
 
-    it('should prefer DFA when jumping', () => {
+    it('weighs a DFA by what it does beyond the damage to itself', () => {
       const result = chooseBestPhysicalAttack(80, 5, DEFAULT_COMPONENT_DAMAGE, {
         isJumping: true,
       });
-      // DFA = ceil(80/10)×3 = 24 > kick = 16
-      expect(result).toBe('dfa');
+      // DFA 24 less its own 16 = 8 < kick 16
+      expect(result).toBe('kick');
     });
 
     it('should prefer charge with many hexes moved', () => {
@@ -173,22 +173,22 @@ describe('physicalAttacks', () => {
   describe('phase sequence (via gameSession)', () => {
     // Import inline to avoid circular deps
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getNextPhase } = require('../gameSession');
+    const { nextPhase } = require('../gamePhaseTransitions');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { GamePhase: GP } = require('@/types/gameplay');
 
     it('should have PhysicalAttack between WeaponAttack and Heat', () => {
-      expect(getNextPhase(GP.WeaponAttack)).toBe(GP.PhysicalAttack);
-      expect(getNextPhase(GP.PhysicalAttack)).toBe(GP.Heat);
+      expect(nextPhase(GP.WeaponAttack)).toBe(GP.PhysicalAttack);
+      expect(nextPhase(GP.PhysicalAttack)).toBe(GP.Heat);
     });
 
     it('should have correct full phase order', () => {
-      expect(getNextPhase(GP.Initiative)).toBe(GP.Movement);
-      expect(getNextPhase(GP.Movement)).toBe(GP.WeaponAttack);
-      expect(getNextPhase(GP.WeaponAttack)).toBe(GP.PhysicalAttack);
-      expect(getNextPhase(GP.PhysicalAttack)).toBe(GP.Heat);
-      expect(getNextPhase(GP.Heat)).toBe(GP.End);
-      expect(getNextPhase(GP.End)).toBe(GP.Initiative);
+      expect(nextPhase(GP.Initiative)).toBe(GP.Movement);
+      expect(nextPhase(GP.Movement)).toBe(GP.WeaponAttack);
+      expect(nextPhase(GP.WeaponAttack)).toBe(GP.PhysicalAttack);
+      expect(nextPhase(GP.PhysicalAttack)).toBe(GP.Heat);
+      expect(nextPhase(GP.Heat)).toBe(GP.End);
+      expect(nextPhase(GP.End)).toBe(GP.Initiative);
     });
   });
 });

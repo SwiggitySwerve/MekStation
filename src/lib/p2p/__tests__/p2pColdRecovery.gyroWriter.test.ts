@@ -5,15 +5,11 @@
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
 import * as Y from 'yjs';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import {
-  hydrateRecoverableSessionWithReport,
-  InteractiveSessionRecoveryCorruptError,
-} from '@/engine/InteractiveSession.persistence';
+import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import {
   createHostIntentRouter,
   type HostIntentRouterResult,
@@ -148,6 +144,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
       advancePhase: () => broadcastNew(() => source.advancePhase()),
       stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
       goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
+      changeAltitude: () => undefined,
       activateMovementEnhancement: (unitId, enhancement) =>
         broadcastNew(() =>
           source.activateMovementEnhancement(unitId, enhancement),
@@ -247,11 +244,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         hostLog.flushPendingWrites(),
         guestLog.flushPendingWrites(),
       ]);
-      const observations = [];
-      for (const [peer, storage] of [
-        ['host', hostLog],
-        ['guest', guestLog],
-      ] as const) {
+      for (const storage of [hostLog, guestLog]) {
         const stored = await storage.getEventsForMatch(matchId);
         expect(stored).toHaveLength(source.getSession().events.length);
         const stampedEvents = stored.filter((event) =>
@@ -264,59 +257,9 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         const recovery = await hydrateRecoverableSessionWithReport(
           matchId,
           storage,
-        ).then(
-          (result) => ({ kind: 'recovered' as const, result }),
-          (error: unknown) => {
-            if (!(error instanceof InteractiveSessionRecoveryCorruptError))
-              throw error;
-            return {
-              kind: 'blocked' as const,
-              blockedEvents: error.blockedEvents,
-              message: error.message,
-            };
-          },
         );
-        observations.push({
-          peer,
-          eventCount: stored.length,
-          kind: recovery.kind,
-          stampedEvents,
-          ...(recovery.kind === 'blocked'
-            ? { blockedEvents: recovery.blockedEvents }
-            : { report: recovery.result.report }),
-        });
-        if (recovery.kind === 'recovered') {
-          expect(recovery.result.session.currentState).toEqual(
-            source.getState(),
-          );
-        }
+        expect(recovery.session.currentState).toEqual(source.getState());
       }
-      if (process.env.P2P_GYRO_RECOVERY_EVIDENCE) {
-        writeFileSync(
-          process.env.P2P_GYRO_RECOVERY_EVIDENCE,
-          JSON.stringify(
-            {
-              outcomes,
-              consumedDice,
-              observations,
-              resolved: resolved.map((event) => ({
-                ...event,
-                originalTargetEncoding:
-                  (event.payload as { targetNumber?: number }).targetNumber ===
-                  Infinity
-                    ? 'positive-infinity'
-                    : 'automatic-failure',
-              })),
-            },
-            null,
-            2,
-          ),
-        );
-      }
-      expect(observations.map(({ peer, kind }) => ({ peer, kind }))).toEqual([
-        { peer: 'host', kind: 'recovered' },
-        { peer: 'guest', kind: 'recovered' },
-      ]);
       for (const event of resolved) {
         expect(event.payload).toMatchObject({ automaticFailure: true });
         expect(event.payload).not.toHaveProperty('targetNumber');

@@ -22,6 +22,7 @@ import {
 } from '@/services/campaignPersistence/SoloOperationStore';
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import {
   soloOperationSchema,
   type SoloOperation,
@@ -40,11 +41,17 @@ import { saveSoloProgress } from '../authority/soloProgress';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { materializeSoloDeployment } from './materializeSoloDeployment';
 import { previewSoloEncounter, previewSoloDeployment } from './soloEncounter';
-export { matchReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
 export { launchSoloOperation } from './soloEncounter';
 import { soloContracts } from '@/lib/campaign/battle/soloOffers';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 
 import { withdrawSoloStaging } from './soloOperationWithdrawal';
+
+/** The desk's offers, with each person's pay read from the pilot vault. */
+export const vaultSoloContracts = (
+  body: Parameters<typeof soloContracts>[0],
+): ReturnType<typeof soloContracts> =>
+  soloContracts(body, buildPilotLookup(getPilotRepository().list()));
 
 function acceptSoloOffer(
   access: ISoloCampaignAccess,
@@ -55,7 +62,7 @@ function acceptSoloOffer(
   const roster = body.rosterProjection;
   if (!roster || roster.activeMissionId)
     throw new Error('Another mission is pending');
-  const offer = soloContracts(body).find(
+  const offer = vaultSoloContracts(body).find(
     (item) => item.id === settings.offerId,
   );
   if (!offer) throw new SoloOperationConflict('expired');

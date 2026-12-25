@@ -24,6 +24,7 @@ import type Database from 'better-sqlite3';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
+import { tableExists } from '@/services/persistence/tableExists';
 
 import {
   COMMAND_RECEIPT_COLUMNS,
@@ -104,15 +105,6 @@ const SUPERSESSION_SIBLING_SCHEMA_SQL = `
     ON ${RECEIPTS_SUPERSEDED_TABLE}(command_id, match_id);
 `;
 
-function tableExists(db: Database.Database, table: string): boolean {
-  const row = db
-    .prepare(
-      `SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`,
-    )
-    .get(table) as { ok: number } | undefined;
-  return row !== undefined;
-}
-
 /**
  * A rewind needs every sibling table and compatible receipt columns.
  */
@@ -128,10 +120,6 @@ export function matchStoreNeedsSupersessionMigrate(
   );
 }
 
-function stampSupersessionUserVersion(db: Database.Database): void {
-  db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
-}
-
 export function migrateMatchStoreSupersession(db: Database.Database): void {
   db.transaction(() => {
     db.exec(SUPERSESSION_SIBLING_SCHEMA_SQL);
@@ -141,7 +129,7 @@ export function migrateMatchStoreSupersession(db: Database.Database): void {
       DROP INDEX IF EXISTS idx_mp_match_events_live;
       DROP INDEX IF EXISTS idx_mp_match_outbox_live;
     `);
-    stampSupersessionUserVersion(db);
+    db.pragma(`user_version = ${MATCH_STORE_USER_VERSION}`);
   })();
 }
 
@@ -194,12 +182,9 @@ export function supersedeMatchStoreFrom(
   matchId: string,
   fromSequence: number,
   at: string,
-  mode: 'rewind' | 'coordinated-replacement' = 'rewind',
 ): void {
   db.transaction(() => {
-    // The coordinated correction owns its delivered slot and must be
-    // able to adopt it or update it in place in the enclosing transaction.
-    if (mode === 'rewind') archiveCutOutcome(db, matchId, fromSequence, at);
+    archiveCutOutcome(db, matchId, fromSequence, at);
     db.prepare(`DELETE FROM mp_viewer_delivery WHERE match_id = ?`).run(
       matchId,
     );

@@ -14,6 +14,9 @@ export const battleGlyphs = {
   flame: (
     <path d="M12 2c2 5-4 6-2 11 2-1 4-3 4-6 4 4 6 6 6 9a8 8 0 0 1-16 0c0-4 4-7 8-14Z" />
   ),
+  smoke: (
+    <path d="M7 20h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.7 11 4.6 4.6 0 0 0 7 20ZM9 7c-1.5-1.5 1.5-2.5 0-4.5M14 6c-1.2-1.2 1.2-2 0-3.5" />
+  ),
   swords: crossedSwords,
   roll: (
     <>
@@ -166,6 +169,11 @@ export const battleGlyphs = {
   fall: (
     <path d="M2 21h20M9 3l6 4-6 10-6-4 6-10ZM16 4c4 2 5 6 5 11m-3-2 3 3 2-4" />
   ),
+  aircraft: (
+    <path d="M12 2c1.5 1.5 2 3.5 2 6l8 6v2l-8-2.5V18l3 2v1.5l-5-1-5 1V20l3-2v-4.5L2 16v-2l8-6c0-2.5.5-4.5 2-6Z" />
+  ),
+  crash: <path d="M2 21h20M3 3l9 9m0-6 1 7-7-1M12 17l-2-2m6 2 1-4m2 4 3-2" />,
+  landed: <path d="M2 21h20M3 6l14 9 4 1-2-4-9-3-3-5M3 6l1 5 5 3" />,
   skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,
   sideslip: <path d="M3 5v14M7 8v8M11 12h11m-5-5 5 5-5 5" />,
   bogged: (

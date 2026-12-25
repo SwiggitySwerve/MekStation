@@ -128,7 +128,7 @@ describe('ServerMatchHost rewind rebuild', () => {
       undefined,
       REPLAY_FIDELITY_READER_MAX_VERSION,
     );
-    expect(host.viewerDeliveryIssuedForTests('gm-1')).toBeGreaterThan(0);
+    expect(host.viewerIssued('gm-1')).toBeGreaterThan(0);
 
     // Snapshot before rebuild: getEvents after supersedeFrom is the
     // prefix only, so the superseded-id set has to come from the
@@ -154,9 +154,7 @@ describe('ServerMatchHost rewind rebuild', () => {
       );
     expect(pushedNumbers.length).toBeGreaterThan(0);
     expect(pushedNumbers).toEqual(pushedNumbers.map((_number, index) => index));
-    expect(host.viewerDeliveryIssuedForTests('gm-1')).toBe(
-      pushedNumbers.length,
-    );
+    expect(host.viewerIssued('gm-1')).toBe(pushedNumbers.length);
 
     const resync = makeSocket();
     host.attachSocket(resync, 'gm-1');
@@ -717,7 +715,10 @@ function makeSocket(): IMatchSocket & { sent: ReplayFrame[] } {
   } as IMatchSocket & { sent: ReplayFrame[] };
 }
 
-/** Create the match and commit its play log as one command batch. */
+/**
+ * Create the match and commit its play log as two orders, the first ending
+ * at TARGET_REVISION.
+ */
 async function writePlayLog(store: DurableMatchStore): Promise<IMatchMeta> {
   const meta: IMatchMeta = {
     matchId: MATCH_ID,
@@ -748,14 +749,19 @@ async function writePlayLog(store: DurableMatchStore): Promise<IMatchMeta> {
     { id: MATCH_ID, createdAt: AT },
   );
   session = advancePhase(advancePhase(startGame(session, GameSide.Player)));
-  // One command batch, so the S1 mirror writes the journal as it does
+  // Command batches, so the S1 mirror writes the journal as it does
   // for a live command at mode enabled.
-  const committed = await store.appendCommandBatch(MATCH_ID, {
-    commandId: 'play-log',
-    actorId: meta.hostPlayerId,
-    expectedRevision: 0,
-    events: session.events,
-  });
-  expect(committed.kind).toBe('committed');
+  for (const [commandId, first, events] of [
+    ['play-log', 0, session.events.slice(0, TARGET_REVISION)],
+    ['play-log-rest', TARGET_REVISION, session.events.slice(TARGET_REVISION)],
+  ] as const) {
+    const committed = await store.appendCommandBatch(MATCH_ID, {
+      commandId,
+      actorId: meta.hostPlayerId,
+      expectedRevision: first,
+      events,
+    });
+    expect(committed.kind).toBe('committed');
+  }
   return meta;
 }

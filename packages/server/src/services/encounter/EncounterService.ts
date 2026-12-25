@@ -41,6 +41,7 @@ import {
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
@@ -49,6 +50,7 @@ import { getForceRepository } from '../forces/ForceRepository';
 import { getPilotService } from '../pilots/PilotService';
 import {
   hydrateEncounter,
+  hydrateEncounters,
   resetOrphanWarnDedup,
   type IEncounterWithForces,
 } from './encounterHydration';
@@ -146,28 +148,29 @@ export class EncounterService {
   };
 
   getAllEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getAllEncounters()
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(this.repository.getAllEncounters());
   };
 
   getReadyEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Ready)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(
+      this.repository.getEncountersByStatus(EncounterStatus.Ready),
+    );
   };
 
   getDraftEncounters = (): readonly IEncounter[] => {
-    return this.repository
-      .getEncountersByStatus(EncounterStatus.Draft)
-      .map((e) => hydrateEncounter(e).encounter);
+    return hydrateEncounters(
+      this.repository.getEncountersByStatus(EncounterStatus.Draft),
+    );
   };
 
   updateEncounter = (
     id: string,
     input: IUpdateEncounterInput,
   ): IEncounterOperationResult => {
-    const error = battlePatchError(input);
+    const board = input.mapConfig?.board;
+    const error =
+      battlePatchError(input) ??
+      (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
     return this.repository.updateEncounter(id, input);
   };
@@ -215,13 +218,13 @@ export class EncounterService {
 
     return this.repository.updateEncounter(encounterId, {
       opponentForceId: forceId,
-      opForConfig: undefined, // Clear OpFor config when setting explicit force
+      opForConfig: null, // Clear OpFor config when setting explicit force
     });
   };
 
   clearOpponentForce = (encounterId: string): IEncounterOperationResult => {
     return this.repository.updateEncounter(encounterId, {
-      opponentForceId: undefined,
+      opponentForceId: null,
     });
   };
 

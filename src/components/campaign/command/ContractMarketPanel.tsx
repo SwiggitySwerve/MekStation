@@ -16,6 +16,7 @@
 import Link from 'next/link';
 import React from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
@@ -54,13 +55,15 @@ function formatDuration(contract: IContract): string {
 interface OfferCardProps {
   /** The contract-market offer for this row. */
   readonly offer: IContract;
+  /** Its options and day decide whether salvage is paid in cash. */
+  readonly campaign?: Pick<ICampaign, 'options' | 'currentDate'>;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
   readonly onDecline: (offerId: string) => void;
   /** Opens the negotiation of an offer; absent where nobody can bargain. */
   readonly onNegotiate?: (offerId: string) => void;
-  /** True while an action for this offer is in flight. */
+  /** True while an action for any offer is in flight: they run one by one. */
   readonly isBusy: boolean;
   readonly blockedReason?: string;
 }
@@ -98,6 +101,7 @@ function Term({
 /** One contract-market offer: its terms, with decline / negotiate / accept. */
 export function OfferCard({
   offer,
+  campaign,
   onAccept,
   onDecline,
   onNegotiate,
@@ -118,7 +122,16 @@ export function OfferCard({
   const blockedBy = blockedReason ? MARKET_BLOCKED_ID : undefined;
   return (
     <CampaignRow
-      title={offer.name}
+      title={
+        <>
+          {offer.name}
+          {offer.followUpOf && (
+            <Badge variant="cyan" size="sm" className="ml-2">
+              Follow-Up
+            </Badge>
+          )}
+        </>
+      }
       data-testid={`offer-card-${offer.id}`}
       actions={
         <>
@@ -178,7 +191,7 @@ export function OfferCard({
           {offer.targetId}
         </Term>
         <Term label="Salvage" testId={`offer-salvage-${offer.id}`}>
-          {contractSalvageShare(offer)}
+          {contractSalvageShare(offer, campaign)}
         </Term>
         {contractTermFacts(offer).map(({ label, value }) => (
           <Term key={label} label={label}>
@@ -202,6 +215,8 @@ export function OfferCard({
 export interface ContractMarketPanelProps {
   /** The visible contract-market offers (declined offers already filtered). */
   readonly offers: readonly IContract[];
+  /** Its options and day decide whether salvage is paid in cash. */
+  readonly campaign?: Pick<ICampaign, 'options' | 'currentDate'>;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
@@ -224,6 +239,7 @@ export interface ContractMarketPanelProps {
  */
 export function ContractMarketPanel({
   offers,
+  campaign,
   onAccept,
   onDecline,
   onNegotiate,
@@ -279,10 +295,11 @@ export function ContractMarketPanel({
         <OfferCard
           key={offer.id}
           offer={offer}
+          campaign={campaign}
           onAccept={onAccept}
           onDecline={onDecline}
           onNegotiate={onNegotiate}
-          isBusy={busyOfferId === offer.id}
+          isBusy={!!busyOfferId}
           blockedReason={blockedReason}
         />
       ))}

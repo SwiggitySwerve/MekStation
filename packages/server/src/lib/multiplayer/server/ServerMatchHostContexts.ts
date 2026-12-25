@@ -26,7 +26,6 @@ import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnectio
 import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
-import type { IPublishNetworkedCommandResultContext } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
@@ -42,6 +41,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import type { FogFrames } from './fogFrames';
 import type { IServerMatchHostReconnectContext } from './ServerMatchHostReconnectLifecycle';
 import type { IServerMatchHostReplayContext } from './ServerMatchHostReplay';
 
@@ -73,8 +73,12 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly maybeResume: () => boolean;
   /** Co-op missions: a teammate takes over instead of a concession. */
   readonly takeOverUnits: (playerId: string) => boolean;
+  readonly leaveFreeForAll: (playerId: string) => boolean;
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
+  readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
+  readonly prepareBattle: IServerMatchHostLobbyContext['prepareBattle'];
+  readonly queueTimeout: IServerMatchHostReconnectContext['queueTimeout'];
   readonly unattendedSlots: readonly string[];
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   readonly tryPublishOutcome: () => void;
@@ -94,6 +98,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly acceptedIntents: AcceptedIntentTracker;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
+  readonly fogFrames: FogFrames;
   /** Null until a rewind rebuild bounds ReplayChunk to the new head. */
   readonly rewindReplayCeiling: number | null;
   /** Null = host still serves the root/baseline live-path identity. */
@@ -129,6 +134,10 @@ export function buildReconnectContext(
     tryPublishOutcome: host.tryPublishOutcome,
     pauseSnapshot: host.pauseSnapshot,
     takeOverUnits: host.takeOverUnits,
+    commitConcession: host.commitConcession,
+    queueTimeout: host.queueTimeout,
+    isConnected: host.isConnected,
+    leaveFreeForAll: host.leaveFreeForAll,
   };
 }
 
@@ -149,6 +158,7 @@ export function buildReplayContext(
     isConnected: host.isConnected,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
+    fogFrames: host.fogFrames,
     // The match store can lead the journal while a mirror write is down.
     // Only applied events may receive viewer delivery numbers.
     rewindReplayCeiling:
@@ -194,17 +204,6 @@ export function buildIntentContext(
   };
 }
 
-export function buildCommandResultContext(
-  host: IServerMatchHostInternals,
-): IPublishNetworkedCommandResultContext {
-  return {
-    matchId: host.matchId,
-    store: host.store,
-    session: host.session,
-    broadcastEvent: host.broadcastEvent,
-  };
-}
-
 /**
  * Build the lobby-intent context: lobby intents need the player-ref
  * cache + pending-peer tracker on top of the engine-dispatch bits, but
@@ -226,6 +225,8 @@ export function buildLobbyContext(
     maybeResume: host.maybeResume,
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
+    commitConcession: host.commitConcession,
+    prepareBattle: host.prepareBattle,
     unattendedSlots: host.unattendedSlots,
     isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,

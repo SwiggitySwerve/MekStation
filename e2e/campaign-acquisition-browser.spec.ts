@@ -180,7 +180,10 @@ test.describe(
           await page.getByTestId('acquisition-part-name').fill('PPC');
           await page.getByRole('option', { name: /^PPC/ }).click();
           await page.getByTestId('acquisition-quantity').fill('2');
-          await page.getByTestId('acquisition-availability').selectOption('E');
+          // The part's own rating: the player does not choose it.
+          await expect(
+            page.getByTestId('acquisition-availability'),
+          ).toBeDisabled();
           await page.getByTestId('acquisition-add-request').click();
           const requestTestId = await page
             .getByTestId('acquisition-request-list')

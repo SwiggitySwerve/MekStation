@@ -8,25 +8,15 @@ import {
   ARMOR_STATUS,
   SELECTED_COLOR,
   SELECTED_STROKE,
-  HOVER_LIGHTEN,
   FRONT_ARMOR_COLOR,
   REAR_ARMOR_COLOR,
-  FRONT_ARMOR_LIGHT,
-  REAR_ARMOR_LIGHT,
-  MEGAMEK_COLORS,
   FRONT_RATIO,
   REAR_RATIO,
   getArmorStatusColor,
-  getMegaMekStatusColor,
-  getMegaMekFrontStatusColor,
-  getMegaMekRearStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
-  getTorsoStatusColor,
-  getTorsoFillPercent,
   lightenColor,
   darkenColor,
-  getArmorGradientId,
 } from '../armorColors';
 
 // =============================================================================
@@ -88,21 +78,6 @@ describe('Color Constants', () => {
   it('should use the theme cream for front armor and the secondary text tone for rear armor', () => {
     expect(FRONT_ARMOR_COLOR).toBe('var(--text-primary)');
     expect(REAR_ARMOR_COLOR).toBe('var(--text-secondary)');
-    expect(FRONT_ARMOR_LIGHT).toBe('var(--text-primary)');
-    expect(REAR_ARMOR_LIGHT).toBe('var(--text-secondary)');
-  });
-
-  it('should have valid MegaMek colors', () => {
-    expect(MEGAMEK_COLORS.HEALTHY).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.MODERATE).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.LOW).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.CRITICAL).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.OUTLINE).toMatch(hexPattern);
-    expect(MEGAMEK_COLORS.SHADOW).toMatch(hexPattern);
-  });
-
-  it('should have correct hover lighten value', () => {
-    expect(HOVER_LIGHTEN).toBe(0.15);
   });
 });
 
@@ -160,80 +135,6 @@ describe('getArmorStatusColor', () => {
 });
 
 // =============================================================================
-// getMegaMekStatusColor Tests
-// =============================================================================
-
-describe('getMegaMekStatusColor', () => {
-  it('should return MegaMek HEALTHY color for >= 60%', () => {
-    expect(getMegaMekStatusColor(60, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-    expect(getMegaMekStatusColor(100, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-  });
-
-  it('should return MegaMek MODERATE color for 40-59%', () => {
-    expect(getMegaMekStatusColor(40, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-    expect(getMegaMekStatusColor(50, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-  });
-
-  it('should return MegaMek LOW color for 20-39%', () => {
-    expect(getMegaMekStatusColor(20, 100)).toBe(MEGAMEK_COLORS.LOW);
-    expect(getMegaMekStatusColor(30, 100)).toBe(MEGAMEK_COLORS.LOW);
-  });
-
-  it('should return MegaMek CRITICAL color for < 20%', () => {
-    expect(getMegaMekStatusColor(0, 100)).toBe(MEGAMEK_COLORS.CRITICAL);
-    expect(getMegaMekStatusColor(10, 100)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-
-  it('should return CRITICAL when maximum is 0', () => {
-    expect(getMegaMekStatusColor(0, 0)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-});
-
-// =============================================================================
-// getMegaMekFrontStatusColor Tests
-// =============================================================================
-
-describe('getMegaMekFrontStatusColor', () => {
-  it('should calculate status based on expected front max (75%)', () => {
-    // Total max = 100, expected front = 75
-    // 75 front armor = 100% of expected = HEALTHY
-    expect(getMegaMekFrontStatusColor(75, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 45 front armor = 60% of expected = HEALTHY
-    expect(getMegaMekFrontStatusColor(45, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 30 front armor = 40% of expected = MODERATE
-    expect(getMegaMekFrontStatusColor(30, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-  });
-
-  it('should handle zero total max', () => {
-    expect(getMegaMekFrontStatusColor(0, 0)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-});
-
-// =============================================================================
-// getMegaMekRearStatusColor Tests
-// =============================================================================
-
-describe('getMegaMekRearStatusColor', () => {
-  it('should calculate status based on expected rear max (25%)', () => {
-    // Total max = 100, expected rear = 25
-    // 25 rear armor = 100% of expected = HEALTHY
-    expect(getMegaMekRearStatusColor(25, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 15 rear armor = 60% of expected = HEALTHY
-    expect(getMegaMekRearStatusColor(15, 100)).toBe(MEGAMEK_COLORS.HEALTHY);
-
-    // 10 rear armor = 40% of expected = MODERATE
-    expect(getMegaMekRearStatusColor(10, 100)).toBe(MEGAMEK_COLORS.MODERATE);
-  });
-
-  it('should handle zero total max', () => {
-    expect(getMegaMekRearStatusColor(0, 0)).toBe(MEGAMEK_COLORS.CRITICAL);
-  });
-});
-
-// =============================================================================
 // getTorsoFrontStatusColor Tests
 // =============================================================================
 
@@ -260,52 +161,6 @@ describe('getTorsoRearStatusColor', () => {
 
     // 15 rear = 60% = HEALTHY
     expect(getTorsoRearStatusColor(15, 100)).toBe(ARMOR_STATUS.HEALTHY.color);
-  });
-});
-
-// =============================================================================
-// getTorsoStatusColor Tests
-// =============================================================================
-
-describe('getTorsoStatusColor', () => {
-  it('should calculate status based on total (front + rear) armor', () => {
-    // Total max = 100, front 60 + rear 20 = 80 total = 80% = HEALTHY
-    expect(getTorsoStatusColor(60, 100, 20)).toBe(ARMOR_STATUS.HEALTHY.color);
-
-    // Total max = 100, front 30 + rear 10 = 40 total = 40% = MODERATE
-    expect(getTorsoStatusColor(30, 100, 10)).toBe(ARMOR_STATUS.MODERATE.color);
-  });
-
-  it('should default rear to 0 if not provided', () => {
-    // Front only, 60 of 100 = 60% = HEALTHY
-    expect(getTorsoStatusColor(60, 100)).toBe(ARMOR_STATUS.HEALTHY.color);
-  });
-});
-
-// =============================================================================
-// getTorsoFillPercent Tests
-// =============================================================================
-
-describe('getTorsoFillPercent', () => {
-  it('should calculate fill percentage based on total armor', () => {
-    // Front 50 + rear 25 = 75 of 100 = 75%
-    expect(getTorsoFillPercent(50, 100, 25)).toBe(75);
-
-    // Front 100 + rear 0 = 100 of 100 = 100%
-    expect(getTorsoFillPercent(100, 100, 0)).toBe(100);
-  });
-
-  it('should return 0 when max is 0', () => {
-    expect(getTorsoFillPercent(50, 0, 25)).toBe(0);
-  });
-
-  it('should cap at 100%', () => {
-    // Front 80 + rear 30 = 110 of 100 = capped at 100%
-    expect(getTorsoFillPercent(80, 100, 30)).toBe(100);
-  });
-
-  it('should default rear to 0', () => {
-    expect(getTorsoFillPercent(50, 100)).toBe(50);
   });
 });
 
@@ -371,55 +226,5 @@ describe('darkenColor', () => {
   it('should return valid hex format', () => {
     const result = darkenColor('#abcdef', 0.2);
     expect(result).toMatch(/^#[0-9a-f]{6}$/);
-  });
-});
-
-// =============================================================================
-// getArmorGradientId Tests
-// =============================================================================
-
-describe('getArmorGradientId', () => {
-  it('should return selected gradient when selected', () => {
-    expect(getArmorGradientId(50, 100, true)).toBe(
-      'url(#armor-gradient-selected)',
-    );
-  });
-
-  it('should return critical gradient when max is 0', () => {
-    expect(getArmorGradientId(0, 0, false)).toBe(
-      'url(#armor-gradient-critical)',
-    );
-  });
-
-  it('should return healthy gradient for >= 60%', () => {
-    expect(getArmorGradientId(60, 100, false)).toBe(
-      'url(#armor-gradient-healthy)',
-    );
-    expect(getArmorGradientId(100, 100, false)).toBe(
-      'url(#armor-gradient-healthy)',
-    );
-  });
-
-  it('should return moderate gradient for 40-59%', () => {
-    expect(getArmorGradientId(40, 100, false)).toBe(
-      'url(#armor-gradient-moderate)',
-    );
-    expect(getArmorGradientId(59, 100, false)).toBe(
-      'url(#armor-gradient-moderate)',
-    );
-  });
-
-  it('should return low gradient for 20-39%', () => {
-    expect(getArmorGradientId(20, 100, false)).toBe('url(#armor-gradient-low)');
-    expect(getArmorGradientId(39, 100, false)).toBe('url(#armor-gradient-low)');
-  });
-
-  it('should return critical gradient for < 20%', () => {
-    expect(getArmorGradientId(0, 100, false)).toBe(
-      'url(#armor-gradient-critical)',
-    );
-    expect(getArmorGradientId(19, 100, false)).toBe(
-      'url(#armor-gradient-critical)',
-    );
   });
 });

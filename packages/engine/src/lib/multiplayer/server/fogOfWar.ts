@@ -8,7 +8,6 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameState,
-  type IRedactedAttackResolvedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
@@ -19,11 +18,14 @@ import {
 } from '@/utils/gameplay/visibility';
 
 import {
+  filterAttacksRevealedForViewer,
   filterDamageAppliedForViewer,
   filterUnitDestroyedForViewer,
+  redactAttackResolvedPayload,
   withoutEventActor,
   withoutHiddenShooter,
   withoutHiddenSource,
+  withoutHiddenLitUnits,
   withoutHiddenSpotter,
   withoutHiddenSweptUnits,
 } from './fogOfWarCreditRedaction';
@@ -176,7 +178,7 @@ export function filterEventForPlayer(
 
   switch (classifyEventVisibility(event)) {
     case 'public':
-      return withoutHiddenSweptUnits(event, (id) => isUnitKnown(context, id));
+      return filterPublicEvent(event, context);
     case 'actor-only':
       return isEventActorOwnedByPlayer(event, context) ? event : null;
     case 'observer-visible':
@@ -240,6 +242,17 @@ interface IFilterContext {
   ) => boolean;
 }
 
+/** Everyone is sent a public event, less what it tells of unknown units. */
+function filterPublicEvent(
+  event: IGameEvent,
+  context: IFilterContext,
+): IGameEvent | null {
+  const isKnown = (id: string) => isUnitKnown(context, id);
+  return event.type === GameEventType.AttacksRevealed
+    ? filterAttacksRevealedForViewer(event, isKnown)
+    : withoutHiddenSweptUnits(event, isKnown);
+}
+
 function filterObserverVisibleEvent(
   event: IGameEvent,
   context: IFilterContext,
@@ -261,7 +274,10 @@ function filterObserverVisibleEvent(
   if (!isUnitKnown(context, unitId)) return null;
 
   const isKnown = (id: string) => isUnitKnown(context, id);
-  const shown = withoutHiddenShooter(event, isKnown);
+  const shown = withoutHiddenShooter(
+    withoutHiddenLitUnits(event, isKnown),
+    isKnown,
+  );
   return (
     shown && withoutHiddenSpotter(withoutHiddenSource(shown, isKnown), isKnown)
   );
@@ -316,30 +332,6 @@ function isUnitKnown(context: IFilterContext, unitId: string): boolean {
     isUnitOwnedByPlayer(context.playerId, unitId, context.state) ||
     canSeeUnitCached(context, unitId)
   );
-}
-
-/**
- * What a viewer who does not know the shooter may learn. The number the shot
- * needed is left out because it follows from the shooter's range, movement
- * and gunnery.
- */
-function redactAttackResolvedPayload(
-  payload: IAttackResolvedPayload,
-): IRedactedAttackResolvedPayload {
-  return {
-    targetId: payload.targetId,
-    roll: payload.roll,
-    hit: payload.hit,
-    ...(payload.location !== undefined ? { location: payload.location } : {}),
-    ...(payload.damage !== undefined ? { damage: payload.damage } : {}),
-    ...(payload.targetHeat !== undefined
-      ? { targetHeat: payload.targetHeat }
-      : {}),
-    ...(payload.hitGroups !== undefined
-      ? { hitGroups: payload.hitGroups }
-      : {}),
-    ...(payload.rolls !== undefined ? { rolls: payload.rolls } : {}),
-  };
 }
 
 function invalidateCacheForEvent(

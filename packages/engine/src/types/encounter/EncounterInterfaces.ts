@@ -3,6 +3,8 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { IHexTerrain } from '@/types/gameplay/TerrainTypeDefinitions';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 // =============================================================================
@@ -35,6 +37,8 @@ export enum VictoryConditionType {
   Retreat = 'retreat',
   /** Turn limit reached - compare remaining BV */
   TurnLimit = 'turn_limit',
+  /** A base, a breakthrough or control points (`mission`) */
+  Mission = 'mission',
   /** Custom objective-based condition */
   Custom = 'custom',
 }
@@ -101,6 +105,8 @@ export interface IVictoryCondition {
   readonly turnLimit?: number;
   /** For cripple: percentage threshold (default 50) */
   readonly threshold?: number;
+  /** For a mission: what it is and who attacks */
+  readonly mission?: EncounterMission;
 }
 
 /** What decides a battle when nothing else was chosen. */
@@ -108,14 +114,35 @@ export const DEFAULT_VICTORY_CONDITIONS: readonly IVictoryCondition[] = [
   { type: VictoryConditionType.DestroyAll },
 ];
 
-/**
- * No battle can judge a custom objective, so new encounters do not offer it.
- * An encounter saved with one still opens and shows this.
- */
-export function unjudgedVictoryNote(type: VictoryConditionType): string | null {
+/** Who decides a custom objective; null for a condition the rules judge. */
+export function victoryDecidedByNote(
+  type: VictoryConditionType,
+): string | null {
   return type === VictoryConditionType.Custom
-    ? 'Battles do not judge this. The last side standing wins, and a turn limit ends the battle in a draw.'
+    ? 'People decide when it is met: the game master or both sides in a hosted match, you alone against the computer. The last side standing and a turn limit still end the battle.'
     : null;
+}
+
+/** The longest custom objective description the editor takes. */
+export const CUSTOM_OBJECTIVE_MAX_LENGTH = 100;
+
+/** The part of a MegaMek board file that an encounter is fought on. */
+export interface IImportedBoard {
+  /** The file's name without `.board`. */
+  readonly name: string;
+  /** The map radius cut from the middle of the board. */
+  readonly radius: number;
+  /** Size of the board in the file. */
+  readonly width: number;
+  readonly height: number;
+  /** Hexes of the file that lie outside the map. */
+  readonly hexesOutside: number;
+  /** The map's hexes that are not plain level 0 clear ground. */
+  readonly hexes: readonly IHexTerrain[];
+  /** MegaMek terrain on the map that was not loaded at all. */
+  readonly leftOut: readonly string[];
+  /** Terrain loaded as something simpler, one phrase each. */
+  readonly simplified: readonly string[];
 }
 
 /**
@@ -137,6 +164,11 @@ export interface IMapConfiguration {
    * an update, to take a stored setting away.
    */
   readonly minefields?: IMinefieldSetting | null;
+  /**
+   * A loaded board file. It replaces the terrain preset and decides the
+   * radius. `null` only appears in an update, to take a stored board away.
+   */
+  readonly board?: IImportedBoard | null;
 }
 
 /**
@@ -255,6 +287,11 @@ export interface ICreateEncounterInput {
   readonly description?: string;
   /** Scenario template to apply */
   readonly template?: ScenarioTemplateType;
+  /**
+   * The hosted co-op mission match the encounter is for. A match has one
+   * encounter: a second create returns it.
+   */
+  readonly hostedMatchId?: string;
 }
 
 /**
@@ -265,12 +302,12 @@ export interface IUpdateEncounterInput {
   readonly name?: string;
   /** Updated description */
   readonly description?: string;
-  /** Updated player force */
-  readonly playerForceId?: string;
+  /** Updated player force; null clears it, as for the opponent below */
+  readonly playerForceId?: string | null;
   /** Updated opponent force (explicit) */
-  readonly opponentForceId?: string;
+  readonly opponentForceId?: string | null;
   /** Updated OpFor config */
-  readonly opForConfig?: IOpForConfig;
+  readonly opForConfig?: IOpForConfig | null;
   /** Updated map config */
   readonly mapConfig?: Partial<IMapConfiguration>;
   /** Updated victory conditions */
@@ -412,15 +449,23 @@ export function validateEncounter(
   }
 
   // Required: at least one victory condition
-  if (
-    !encounter.victoryConditions ||
-    encounter.victoryConditions.length === 0
-  ) {
+  if (encounter.victoryConditions.length === 0) {
     errors.push('At least one victory condition is required');
   }
 
   // Validate victory conditions
   for (const vc of encounter.victoryConditions) {
+    if (vc.type === VictoryConditionType.Custom && !vc.description?.trim()) {
+      errors.push('Describe the custom objective');
+    }
+    if (
+      vc.type === VictoryConditionType.Mission &&
+      !encounter.victoryConditions.some(
+        ({ type }) => type === VictoryConditionType.TurnLimit,
+      )
+    ) {
+      errors.push('A mission needs a turn limit');
+    }
     if (
       vc.type === VictoryConditionType.TurnLimit &&
       (!vc.turnLimit || vc.turnLimit <= 0)
@@ -469,13 +514,4 @@ export function isEncounter(obj: unknown): obj is IEncounter {
     typeof enc.mapConfig === 'object' &&
     Array.isArray(enc.victoryConditions)
   );
-}
-
-/**
- * Type guard for IVictoryCondition.
- */
-export function isVictoryCondition(obj: unknown): obj is IVictoryCondition {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const vc = obj as IVictoryCondition;
-  return typeof vc.type === 'string';
 }

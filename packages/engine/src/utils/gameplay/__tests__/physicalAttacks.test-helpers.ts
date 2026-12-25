@@ -284,7 +284,7 @@ export {
   calculateRetractableBladeDamage,
   calculateWreckingBallDamage,
   calculateThrashDamage,
-  calculateBrushOffAttackDamage,
+  calculateBrushOffDamage,
   calculatePunchToHit,
   calculateKickToHit,
   calculateChargeToHit,

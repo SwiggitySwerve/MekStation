@@ -167,14 +167,16 @@ it.each([
     '17d6ebf4ff4e67147423a4278fdd921169d5c071480f30b4594296000d2363d1',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
+  // The launcher carries its catalog name, iNARC Launcher.
   [
     'kintaro-kto-21',
-    '97d4abda6705cc095c69da414701007f64a3a7d5c5516685916a12e6a1cfbca1',
+    'f52e6d7a6425ca86401c17468481adb336294af5148dacdd719baca046aa0418',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
+  // The pulse laser carries its catalog name, Medium X-Pulse Laser.
   [
     'zeus-x-zeu-x4',
-    '0a2db1dbc30bc050cc03dc4c6035c89974e49a66e20e993ab07b5cb9f5ef5d65',
+    '125dcffc0ba0cab1b0deb506c1b601cc5b818c853db3dffdec94c9bbcafe0890',
   ],
 ])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(
@@ -256,7 +258,10 @@ it('shows the guns of an emplacement and nothing it does not have', async () => 
     'Year 2800',
     'Era Early Succession Wars',
     'Rules Level Advanced',
+    // lookUpUnitBV.ts: (2 x 123 + 2 x 46 + 2 x 45 + 6 x 6 ammunition) x 0.44
+    'Battle Value 204',
   ]);
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(cardRows('Weapons')).toEqual([
     'Large Laser ×2',
     'Medium Laser ×2',
@@ -270,7 +275,6 @@ it('shows the guns of an emplacement and nothing it does not have', async () => 
     /armor/i,
     /tonnage/i,
     /cost/i,
-    /battle value/i,
   ])
     expect(screen.queryByText(absent)).not.toBeInTheDocument();
 });
@@ -321,7 +325,12 @@ it('shows what a building file states and nothing it does not', async () => {
     'Year 3075',
     'Era Jihad',
     'Rules Level Advanced',
+    'Battle Value Unavailable',
   ]);
+  // The catalog has no such ammunition, so no part of the sum is shown.
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'No Battle Value is worked out, because these have no known value: Arrow IV Air-Defense Arrow (ADA) Missiles Ammo.',
+  );
   expect(cardRows('Weapons')).toEqual([
     'Arrow IV Launcher ×2',
     'ER Large Laser ×1',
@@ -333,7 +342,7 @@ it('shows what a building file states and nothing it does not', async () => {
     'External Power Generator (16 t) ×1',
   ]);
   expect(cardRows('Other Equipment')).toEqual(['Searchlight (Mounted) ×1']);
-  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+  for (const absent of [/customiz/i, /compare/i, /movement/i])
     expect(screen.queryByText(absent)).not.toBeInTheDocument();
 });
 
@@ -346,10 +355,12 @@ it('shows what a handheld weapon file states and nothing it does not', async () 
     'Era Civil War',
     'Rules Level Experimental',
     'Source TR:Proto',
+    // 16 armour x 2 + MML 7 (67) + one ton of its ammunition (8)
+    'Battle Value 107',
   ]);
   expect(cardRows('Weapons')).toEqual(['MML 7 ×1']);
   expect(cardRows('Ammunition')).toEqual(['MML 7 LRM Ammo (17 shots) ×1']);
-  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+  for (const absent of [/customiz/i, /compare/i, /movement/i])
     expect(screen.queryByText(absent)).not.toBeInTheDocument();
 });
 

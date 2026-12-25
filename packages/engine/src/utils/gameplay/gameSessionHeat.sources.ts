@@ -13,15 +13,23 @@ import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type {
+  HeatDissipationBreakdown,
+  HeatSourceTotals,
   HeatPhaseUnit,
   HeatPhaseUnitContext,
   HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import { tracksHeat } from './damage/plasmaCannon';
-import { externalHeatTaken } from './damage/targetHeat';
+import {
+  externalHeatTaken,
+  hasIntactHeatDissipatingArmor,
+} from './damage/targetHeat';
+import { empInterferenceHeat } from './empInterference';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
+import { fireCrossingHeat } from './fireCrossing';
 import { flawedCoolingHeat } from './flawedCooling';
 import {
   createHeatDissipatedEvent,
@@ -54,24 +62,6 @@ import {
   radicalHeatSinkDamageHeat,
 } from './radicalHeatSinks';
 
-interface HeatSourceTotals {
-  readonly heatFromMovement: number;
-  readonly heatFromWeapons: number;
-  readonly heatFromEngine: number;
-  readonly heatFromStealthArmor: number;
-  readonly heatFromFlawedCooling: number;
-  readonly heatFromEnvironment: number;
-  readonly heatFromOutside: number;
-}
-
-interface HeatDissipationBreakdown {
-  readonly baseDissipation: number;
-  readonly waterBonus: number;
-  readonly environmentalModifier: number;
-  readonly heatGenerationReduction: number;
-  readonly totalDissipation: number;
-}
-
 function applyWeaponCoolingQuirks(
   baseHeat: number,
   weaponId: string,
@@ -91,7 +81,10 @@ function applyWeaponCoolingQuirks(
 }
 
 function weaponAttackHeat(
-  weaponAttack: NonNullable<IAttackDeclaredPayload['weaponAttacks']>[number],
+  weaponAttack: Pick<
+    NonNullable<IAttackDeclaredPayload['weaponAttacks']>[number],
+    'heat' | 'weaponId' | 'weaponName'
+  >,
   unitState: HeatPhaseUnitState,
   unit: HeatPhaseUnit,
 ): number {
@@ -117,6 +110,9 @@ function firingHeatForUnit(
       (entry.attackerId || entry.declarationEvent.actorId) === context.unitId,
   );
 
+  // A weapon heats a strafing aircraft once, however many units it fires at
+  // (WeaponHandler.java:2075-2079).
+  const strafed = new Set<string>();
   for (const declared of unitDeclarations) {
     const payload = declared.declarationEvent.payload as IAttackDeclaredPayload;
     if (!payload.weaponAttacks || payload.weaponAttacks.length === 0) {
@@ -169,6 +165,10 @@ function firingHeatForUnit(
       ) {
         continue;
       }
+      if (payload.strafing) {
+        if (strafed.has(weaponAttack.weaponId)) continue;
+        strafed.add(weaponAttack.weaponId);
+      }
 
       heatFromWeapons += weaponAttackHeat(
         weaponAttack,
@@ -182,10 +182,14 @@ function firingHeatForUnit(
   for (const event of turnEvents) {
     if (
       event.turn !== context.turn ||
-      event.type !== GameEventType.HexAttackResolved
+      (event.type !== GameEventType.HexAttackResolved &&
+        event.type !== GameEventType.ArtilleryFired)
     )
       continue;
-    const shot = event.payload as IHexAttackResolvedPayload;
+    const shot = event.payload as Pick<
+      IHexAttackResolvedPayload,
+      'attackerId' | 'weaponId' | 'weaponName' | 'heat'
+    >;
     if (shot.attackerId === context.unitId && shot.heat > 0)
       heatFromWeapons += weaponAttackHeat(
         shot,
@@ -228,22 +232,37 @@ function collectHeatSourceTotals(
   context: HeatPhaseUnitContext,
 ): HeatSourceTotals {
   const unitPosition = context.unitState.position;
-  const heatFromEnvironment = Math.max(
-    0,
-    context.options?.getEnvironmentHeatEffect?.(context.unitId, unitPosition) ??
-      0,
-  );
+  // Nothing on the ground reaches an aircraft in the air
+  // (HeatResolver.java:253-258).
+  const groundHeat = isRepresentedAerospaceAirborne(context.unitState)
+    ? 0
+    : Math.max(
+        0,
+        context.options?.getEnvironmentHeatEffect?.(
+          context.unitId,
+          unitPosition,
+        ) ?? 0,
+      );
+  // HeatResolver.java:416-427.
+  const heatFromEnvironment = hasIntactHeatDissipatingArmor(context.unitState)
+    ? Math.floor(groundHeat / 2)
+    : groundHeat;
 
   return {
     heatFromMovement:
       (declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0) +
-      standUpTryHeat(turnEvents, context.unitId),
+      standUpTryHeat(turnEvents, context.unitState),
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
+    heatFromEmpInterference: empInterferenceHeat(context.unitState),
     heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
-    heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
+    heatFromOutside: externalHeatTaken(
+      context.unitState,
+      heatFromEnvironment,
+      fireCrossingHeat(turnEvents, context.unitId, context.options?.board),
+    ),
   };
 }
 
@@ -271,6 +290,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromStealthArmor,
       source: 'stealth_armor' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromEmpInterference,
+      source: 'emp_interference' as const,
       addsToRunningHeat: true,
     },
     {
@@ -336,8 +360,7 @@ function calculateHeatDissipation(
     sinkCapacity +
     partialWingHeatCapacity(
       context.unitState,
-      context.options?.criticalManifestsByUnit?.get(context.unitId) ??
-        context.unitState.criticalSlotManifest,
+      context.unitState.criticalSlotManifest,
       context.options?.environmentalConditions ?? battleConditions,
     ) +
     radicalHeatSinkCooling(
@@ -346,7 +369,8 @@ function calculateHeatDissipation(
         (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
     );
   const waterDepth =
-    context.options?.getWaterDepth !== undefined
+    context.options?.getWaterDepth !== undefined &&
+    !isRepresentedAerospaceAirborne(context.unitState)
       ? context.options.getWaterDepth(
           context.unitId,
           context.unitState.position,
@@ -356,13 +380,11 @@ function calculateHeatDissipation(
     waterDepth,
     sinkCapacity,
     context.unitState.prone,
-    legHeatSinkCapacity(
-      context.unitState,
-      context.options?.criticalManifestsByUnit?.get(context.unitId),
-    ),
+    legHeatSinkCapacity(context.unitState),
   );
   const environmentalModifier = calculateEnvironmentalHeatModifier(
     context.options?.environmentalConditions ?? battleConditions,
+    hasIntactHeatDissipatingArmor(context.unitState),
   );
   const heatGenerationReduction = combatComputerCooling(
     context.unitState,

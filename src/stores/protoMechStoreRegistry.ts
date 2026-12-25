@@ -7,7 +7,6 @@
 
 import { StoreApi } from 'zustand';
 
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   ProtoMechStore,
   ProtoMechState,
@@ -80,41 +79,6 @@ export function hydrateOrCreateProtoMech(
 
 export function clearAllProtoMechStores(clearStorage = false): void {
   protoMechRegistry.clearAll(clearStorage);
-}
-
-export function duplicateProtoMech(
-  sourceProtoMechId: string,
-  newName?: string,
-): StoreApi<ProtoMechStore> | null {
-  const sourceStore = protoMechRegistry.get(sourceProtoMechId);
-  if (!sourceStore) {
-    return null;
-  }
-
-  const sourceState = sourceStore.getState();
-  const newState = createDefaultProtoMechState({
-    name: newName ?? `${sourceState.name} (Copy)`,
-    tonnage: sourceState.tonnage,
-    chassisType: sourceState.chassisType,
-  });
-
-  const mergedState: ProtoMechState = {
-    ...newState,
-    ...pickUnitTechBaseIdentity(sourceState),
-    engineRating: sourceState.engineRating,
-    cruiseMP: sourceState.cruiseMP,
-    jumpMP: sourceState.jumpMP,
-    structureByLocation: { ...sourceState.structureByLocation },
-    armorByLocation: { ...sourceState.armorByLocation },
-    hasMainGun: sourceState.hasMainGun,
-    hasMyomerBooster: sourceState.hasMyomerBooster,
-    hasMagneticClamps: sourceState.hasMagneticClamps,
-    hasExtendedTorsoTwist: sourceState.hasExtendedTorsoTwist,
-  };
-
-  const store = createProtoMechStore(mergedState);
-  protoMechRegistry.register(store);
-  return store;
 }
 
 export function createProtoMechFromFullState(

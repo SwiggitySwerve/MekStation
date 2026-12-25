@@ -1,21 +1,25 @@
 /**
  * An HttpOnly cookie is issued before creation, so a lost creation reply
  * cannot strand a committed campaign. A subsequent Begin never takes over
- * an existing workspace. No browser bearer, campaign body or action names
- * its own authority.
+ * an existing workspace. A successful request by the proven owner of one
+ * sends the same credential again for another year. The owner can also read
+ * it for a recovery file; `SignIn` with that file is the one request whose
+ * body holds it, and it must match the campaign's stored hash. No other body
+ * or action names its own authority.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { z } from 'zod';
 
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesCommand';
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
-import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
 import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
+import { SoloPurchaseRefused } from '@/lib/campaign/authority/soloUnitPurchase';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -23,6 +27,7 @@ import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
+import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -46,6 +51,27 @@ const ownerRefusal = {
   error: 'Open this solo campaign in the browser that created it.',
   code: 'OWNER_REQUIRED',
 };
+
+/** Sets the owner's sign-in on the reply, to last a year from now. */
+function sendSignIn(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  campaignId: string,
+  credential: string,
+): void {
+  const secure =
+    'encrypted' in req.socket && req.socket.encrypted ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    COOKIE +
+      '=' +
+      credential +
+      '; Path=' +
+      soloApiPath(campaignId) +
+      '; HttpOnly; SameSite=Strict; Max-Age=31536000' +
+      secure,
+  );
+}
 
 function reportFailure(res: NextApiResponse, error: unknown) {
   if (error instanceof StaleHouseRulesError) {
@@ -74,6 +100,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'HIRING_REFUSED', error: error.message });
+  if (error instanceof SoloPurchaseRefused)
+    return res
+      .status(422)
+      .json({ code: 'PURCHASE_REFUSED', error: error.message });
   if (error instanceof CampaignActionRefused) {
     // Invalid engine events can contain the rejected command and private rolls.
     const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)
@@ -169,27 +199,16 @@ export default async function handler(
     return;
   try {
     const { id: campaignId, matchId } = query.data;
-    const credential = req.cookies[COOKIE];
     const command = post?.data;
+    const credential =
+      command?.kind === 'SignIn' ? command.signIn : req.cookies[COOKIE];
     const bound = hasSoloBinding(soloDatabase(), campaignId);
     if (command?.kind === 'Begin' && !bound) {
       if (readCampaign(campaignId).kind !== 'not_found') {
         res.status(409).json({ error: 'That campaign ID is already in use.' });
         return;
       }
-      const path = soloApiPath(campaignId);
-      const secure =
-        'encrypted' in req.socket && req.socket.encrypted ? '; Secure' : '';
-      res.setHeader(
-        'Set-Cookie',
-        COOKIE +
-          '=' +
-          newSoloCredential() +
-          '; Path=' +
-          path +
-          '; HttpOnly; SameSite=Strict; Max-Age=31536000' +
-          secure,
-      );
+      sendSignIn(req, res, campaignId, newSoloCredential());
       res.status(200).json({ campaignId });
       return;
     }
@@ -198,21 +217,33 @@ export default async function handler(
       return;
     }
     const access = { campaignId, credential };
-    if (bound || command?.kind !== 'Create') assertSoloWorkspace(access);
-    if (command?.kind === 'Begin') {
-      res.status(200).json({ campaignId });
+    // An unbound Create has no owner to check yet; every other request does.
+    const proven = bound || command?.kind !== 'Create';
+    if (proven) assertSoloWorkspace(access);
+    // Only a successful reply to a proven owner renews the sign-in.
+    const answer = (data: unknown): void => {
+      if (proven) sendSignIn(req, res, campaignId, credential);
+      res.status(200).json(data);
+    };
+    if (command?.kind === 'Begin' || command?.kind === 'SignIn') {
+      answer({ campaignId });
       return;
     }
-    // The desk and its commands draw contract offers, which need the map.
-    await loadStarMap();
+    if (command?.kind === 'ReadSignIn') {
+      answer({ campaignId, signIn: credential });
+      return;
+    }
+    // The desk and its commands draw contract offers, which need the map, and
+    // count the seats of vehicles.
+    await Promise.all([loadStarMap(), loadCrewEquipment()]);
     if (command) {
-      res.status(200).json(await executeSoloRequest(access, command));
+      answer(await executeSoloRequest(access, command));
       return;
     }
     const data = matchId
       ? { battle: soloBattleView(access, matchId) }
       : { desk: soloOperationDesk(access) };
-    res.status(200).json(data);
+    answer(data);
   } catch (error) {
     reportFailure(res, error);
   }

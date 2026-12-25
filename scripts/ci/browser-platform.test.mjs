@@ -86,7 +86,7 @@ test('all Linux browser legs use supported Ubuntu 24.04', () => {
       legs++;
     }
   }
-  assert.equal(legs, 13);
+  assert.equal(legs, 7);
 });
 
 test('browser caches consume the same release-scoped namespace as native modules', () => {
@@ -166,7 +166,7 @@ test('system-deps action keys on image + Playwright, installs hits without apt, 
   ])
     assert.ok(key.includes(part), `cache key must include ${part}`);
   assert.equal(steps.restore.uses, 'actions/cache/restore@v5');
-  assert.ok(steps.cached.run.includes('sudo dpkg -i'));
+  assert.ok(steps.cached.run.includes('sudo dpkg --auto-deconfigure -i'));
   assert.ok(
     !/\bapt(-get)? (update|install)|npx playwright/.test(
       steps.cached.run
@@ -181,6 +181,7 @@ test('system-deps action keys on image + Playwright, installs hits without apt, 
     'npx playwright install-deps chromium',
   );
   assert.equal(steps.full.if, "steps.cached.outputs.installed != 'true'");
+  assert.ok(steps.full.run.includes('apt-get --fix-broken install -y'));
   assert.ok(steps.full.run.includes('Keep-Downloaded-Packages'));
   // Stage the whole archive, filtered to installed versions, not a diff.
   assert.ok(steps.stage.run.includes('/var/cache/apt/archives/*.deb'));

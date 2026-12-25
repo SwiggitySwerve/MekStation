@@ -12,7 +12,7 @@ const STOPPED_RESULTS = new Set(['cancelled', 'abandoned']);
 
 const REQUIRED_CHECK = 'Lint and Test';
 export const DRAFT_MESSAGE =
-  'Draft pull request: every check a draft runs passed. The browser, simulation and build jobs wait; mark it ready for review to run them';
+  'Draft pull request: every check a draft runs passed. The test and build jobs wait; mark it ready for review to run them';
 
 /**
  * Throws unless every needed job passed or proved a gate false. A draft's

@@ -18,6 +18,7 @@ import type {
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
+import { AmmoDumpShelf } from './AmmoDumpShelf';
 import {
   CLEAR_WEAPON_JAM_COMMAND,
   isAmmoDumpCommand,
@@ -35,6 +36,10 @@ import {
   filterCommandsForFriendlyToken,
   groupCommandsByCategory,
 } from './useCommandRegistry';
+
+/** Ten game master orders in even columns on a phone, in a row elsewhere. */
+const GM_ORDERS =
+  'flex flex-wrap items-center gap-1.5 max-sm:order-first max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:items-stretch max-sm:[&_button]:h-full max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs max-sm:[&_button]:wrap-anywhere max-sm:[&_button]:whitespace-normal';
 
 type Dispatch = (
   command: ITacticalCommand,
@@ -77,7 +82,12 @@ export function CommandDeck({
   readonly spotTargetRefused?: boolean;
   readonly onDispatch: Dispatch;
 }): React.ReactElement {
-  const onBoard = useBattleSurface() !== null;
+  const surface = useBattleSurface();
+  const onBoard = surface !== null;
+  // While shots are chosen there is no Orders panel to hold the dumps.
+  const dumps = surface?.shooting
+    ? plan.orders.filter(({ command }) => isAmmoDumpCommand(command))
+    : [];
   const refusedSpot =
     onBoard && spotTargetRefused
       ? plan.locked.filter(({ command }) => command.id === REQUEST_SPOT)
@@ -92,7 +102,9 @@ export function CommandDeck({
         command.id.startsWith(UNIT_ORDER_COMMAND)),
   );
   const groups = entryGroups(
-    plan.orders.filter((entry) => !systems.includes(entry)),
+    plan.orders.filter(
+      (entry) => !systems.includes(entry) && !dumps.includes(entry),
+    ),
   );
   const unitOrders = filterCommandsForFriendlyToken(
     plan.orders
@@ -104,7 +116,7 @@ export function CommandDeck({
   return (
     <>
       <MapMenuOrders items={commandMenuItems(unitOrders, onDispatch)} />
-      {systems.length + refusedSpot.length > 0 && (
+      {systems.length + refusedSpot.length + dumps.length > 0 && (
         <BattleOutlet into="systems">
           {[...systems, ...refusedSpot].map((entry) => (
             <CommandButton
@@ -115,13 +127,25 @@ export function CommandDeck({
               onActivate={(trigger) => onDispatch(entry.command, trigger)}
             />
           ))}
+          {dumps.length > 0 && (
+            <AmmoDumpShelf>
+              {dumps.map(({ command, availability }) => (
+                <CommandButton
+                  key={command.id}
+                  command={command}
+                  availability={availability}
+                  onActivate={(trigger) => onDispatch(command, trigger)}
+                />
+              ))}
+            </AmmoDumpShelf>
+          )}
         </BattleOutlet>
       )}
       {groups.length > 0 && (
         <div
           role="group"
           aria-label="Available orders"
-          className="flex min-w-0 flex-wrap items-center gap-1.5"
+          className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:has-[[data-command-category=gm]]:w-full"
           data-testid="tactical-action-dock-orders"
         >
           {groups.map((group, index) => (
@@ -132,7 +156,11 @@ export function CommandDeck({
                 aria-label={`${DOCK_CATEGORY_LABELS[group.category]} orders`}
                 data-testid={`command-group-${group.category}`}
                 data-command-category={group.category}
-                className="flex flex-wrap items-center gap-1.5"
+                className={
+                  group.category === 'gm'
+                    ? GM_ORDERS
+                    : 'flex flex-wrap items-center gap-1.5'
+                }
               >
                 {group.entries.map((entry) => (
                   <CommandButton

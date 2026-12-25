@@ -6,7 +6,7 @@ the runner rejects an invocation that changes any of those policies.
 
 Every invocation collects the live Chromium census. First-attempt passing
 durations in `ci-durations.json` are scheduling weights, never cached test
-results. A new test without a weight still runs and gets the largest recorded
+results. A new test without a weight still runs and gets the average recorded
 weight; a test the census lists as skipped (`test.skip`/`test.fixme`) never
 runs, so when it has no recorded weight it weighs nothing instead (a skipped
 test that still has a recorded weight keeps it until the weights are
@@ -16,11 +16,18 @@ invalid weights fail.
 
 The planner assigns the longest groups first to the lightest of the PR
 shards (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
-PR Checks uses eight shards on ready PRs, pushes to main, scheduled runs and
+PR Checks uses two shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
-split by test, with one worker for gates and four for library-smoke. Data
-and shared-flow specs stay together by file on one worker, except a file listed
-in the suite's `splitFiles`.
+split by test; library-smoke runs on four workers. Data and shared-flow specs
+stay together by file, except a file listed in the suite's `splitFiles`.
+
+Gates and data specs run in lanes (`lanes` in the suite): a shard's part of the
+suite is split again by the same planner, and each lane is its own Playwright run
+with one worker, its own server, port (3600, 3700) and database. Do not
+raise `workers` instead: the multiplayer and solo campaign specs fail when they
+share one server. Each lane must execute exactly its planned tests, one failed
+lane fails the step, and the lanes' reports are joined into
+`e2e-timings/SUITE.json`. Traces and HTML reports are in `lane-N` folders.
 
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
@@ -58,8 +65,8 @@ skipped, an unreadable one is a notice, and the step never fails the job.
 ## Nightly suite set
 
 `ci-e2e-plan.mjs` also owns the Nightly suite (`nightlySuites`): one single-worker
-suite over every spec file in the Chromium census with `@E2E-19|@E2E-25`
-excluded. `node scripts/playwright/run-ci-e2e.mjs --suite-set nightly --shard=I/N`
+suite over every spec file in the Chromium census.
+`node scripts/playwright/run-ci-e2e.mjs --suite-set nightly --shard=I/N`
 (N is required) plans that census with the same planner, using
 `nightly-durations.json`, then runs shard I. Each shard re-derives the plan and
 fails if the N shard plans do not partition the census, if its own shard plans
@@ -92,7 +99,7 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
 `scripts/playwright/shared-flows.mjs`):
 
 - A changed file hits a `pr`-tier flow when it matches one of the flow's
-  `paths`; the flow's `specs` join the data suite, which runs them on one worker,
+  `paths`; the flow's `specs` join the data suite, which runs them in lanes,
   whole files, spread over the E2E shards by `ci-durations.json`
   `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`) and Markdown
   never hit a flow. An edited `pr`-tier spec selects itself.
@@ -105,8 +112,6 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
   trigger (`unit-spec-refs.mjs`) follows the same rule: it drops env-gated
   tooling, and lists nightly-only specs that name a changed unit in one such
   warning instead of running them.
-- PR listings and runs leave out `@E2E-19|@E2E-25` as Nightly does: those
-  privacy-pack rows need the combat-journal arm only Nightly's armed step sets.
 - A PR that changes this file runs every `pr`-tier flow whose `tier`, `paths`
   or `specs` differ between the base and head maps, with both versions' specs; a spec it takes
   off PR selection altogether is printed in the Detect Changes log, not run.

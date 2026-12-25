@@ -19,10 +19,11 @@ import { validateFixedWingSupportSourceFuel } from './fixedWingSupportFuel';
 import { validateFixedWingSupportSourceArmor } from './fixedWingSupportValidation';
 import { resolveAerospaceSourceArmor } from './sourceArmor';
 import { aerospaceBays } from './sourceBays';
+import { aerospaceCrewErrors } from './sourceCrew';
 import { aerospaceSourceCriticalErrors } from './sourceCritical';
 import { isFixedWingSupportSource } from './sourceFamily';
 import {
-  validateAerospaceSourceEquipmentIntroYears,
+  aerospaceSourceMixedTechnologyErrors,
   validateAerospaceSourceIntroYears,
 } from './sourceIntroduction';
 import {
@@ -33,19 +34,6 @@ import {
   sourceClan,
   sourcePoints,
 } from './sourceWeight';
-
-/**
- * MegaMek 48fcb2f64 TestEntity.hasIncorrectIntroYear:1487-1512 (equipment loop),
- * called by TestAero:828 and TestSupportVehicle:1221 only (not TestSmallCraft
- * or TestAdvancedAerospace). Full Omni/Equipment/Armor/Cockpit/Engine checks
- * live in `./sourceIntroduction`.
- */
-export function validateEquipmentIntroYears(
-  s: Source,
-  validationYear?: number,
-): string[] {
-  return validateAerospaceSourceEquipmentIntroYears(s, validationYear);
-}
 
 function isNativeDocument(source: Source): source is IBlkDocument {
   return source.mappedUnitType !== undefined && hasNativeBlkHeader(source);
@@ -91,7 +79,10 @@ export function assessAerospaceSource(
   errors: string[];
   measuredWeight?: number;
 } {
-  const errors = validateAerospaceSourceIntroYears(s, validationYear);
+  const errors = [
+    ...validateAerospaceSourceIntroYears(s, validationYear),
+    ...aerospaceSourceMixedTechnologyErrors(s),
+  ];
   const capital = advanced(s);
   const small = large(s);
   const bays = aerospaceBays(s.transporters ?? [], sourceClan(s));
@@ -133,11 +124,9 @@ export function assessAerospaceSource(
       );
     }
   }
+  errors.push(...aerospaceCrewErrors(s, bays.personnel));
   if (capital || (small && s.tonnage > 25)) {
     const crew = (s.crew ?? 0) - bays.personnel;
-    const officers = Math.ceil(crew / 6);
-    if (capital && (s.officers ?? 0) < officers)
-      errors.push(`Requires at least ${officers} officers`);
     const occupants =
       crew + (s.passengers ?? 0) + (s.marines ?? 0) + (s.battlearmor ?? 0);
     if (bays.berths < occupants)

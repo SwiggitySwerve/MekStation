@@ -49,6 +49,21 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail: 'Takes effect next turn.',
   },
   'ecm-off': { label: 'Switch ECM Off', detail: 'Takes effect next turn.' },
+  'ghost-targets': {
+    label: 'Switch ECM to Ghost Targets',
+    detail:
+      'From next turn it makes a ghost target each turn, but no ECM field.',
+  },
+  'ecm-ghost': {
+    label: 'Switch to ECM & Ghost Targets',
+    detail:
+      'From next turn it makes a ghost target each turn, and its field is that of a standard ECM suite.',
+  },
+  'eccm-ghost': {
+    label: 'Switch to ECCM & Ghost Targets',
+    detail:
+      'From next turn it makes a ghost target each turn, and works as a standard suite on ECCM.',
+  },
   'target-long': {
     label: 'Target Long Range',
     detail: 'Next turn: -1 to hit at long range, +1 at short range.',
@@ -75,6 +90,31 @@ export const UNIT_ORDER_TEXT: Readonly<
     label: 'Clear Jam',
     detail:
       'It may then walk or stand still, but not run or jump. It makes no attacks this turn and rolls to free each jammed Rotary autocannon.',
+  },
+  detonate: {
+    label: 'Detonate Implants',
+    detail:
+      "Every trooper goes before this turn's fire and the unit is destroyed. A platoon also damages every unit in its hex, friend or foe.",
+  },
+  'detonate-half': {
+    label: 'Detonate Half',
+    detail:
+      "Half the troopers go before this turn's fire; the rest stay in the battle but make no attack. A platoon also damages every unit in its hex, friend or foe.",
+  },
+  'lay-charges': {
+    label: 'Lay Charges',
+    detail:
+      'From next turn, each turn of work in this building adds damage, for up to six turns. It cannot move or attack meanwhile.',
+  },
+  'set-charges': {
+    label: 'Set Charges',
+    detail:
+      'Ends the work. Your side can explode the charges in any later turn.',
+  },
+  'detonate-charges': {
+    label: 'Explode Charges',
+    detail:
+      'All charges your side has set explode at the end of this turn. This unit can still attack.',
   },
 };
 

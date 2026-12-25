@@ -25,7 +25,6 @@ import {
 import { projectCustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import {
   GameSide,
-  GameStatus,
   type IGameCreatedPayload,
   type IGameSession,
   type IGameUnit,
@@ -41,7 +40,7 @@ import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { deriveCombatOutcome, isSessionCompleted } from '../combatOutcome';
+import { deriveCombatOutcome } from '../combatOutcome';
 import {
   buildCompletedSession,
   injectKillEvents,
@@ -74,15 +73,27 @@ function compatibilityOutcomes(base: IGameSession): ICombatOutcome[] {
 
 /**
  * The whole outcome without what the current writer adds to the opening:
- * its version, the seed and the house rules.
+ * its version, the torso and melee rules, the seed and the house rules. By the torso
+ * rule a destroyed unit's center torso also lists its rear armor, at 0.
  */
 function withoutOpeningAdditions(outcome: ICombatOutcome) {
   const [opening, ...rest] = outcome.report.log;
-  const { replayFidelityVersion: _version, ...payload } =
-    opening.payload as IGameCreatedPayload;
+  const {
+    replayFidelityVersion: _version,
+    wholeTorsoLoss: _torsos,
+    meleeDamageOnce: _melee,
+    ...payload
+  } = opening.payload as IGameCreatedPayload;
   const { seed: _seed, houseRules: _rules, ...settings } = payload.config;
   return {
     ...outcome,
+    unitDeltas: outcome.unitDeltas.map((delta) => {
+      const { center_torso_rear: rear, ...armorRemaining } =
+        delta.armorRemaining;
+      return delta.destroyed && rear === 0
+        ? { ...delta, armorRemaining }
+        : delta;
+    }),
     report: {
       ...outcome.report,
       log: [{ ...opening, payload: { ...payload, config: settings } }, ...rest],
@@ -113,8 +124,8 @@ describe('outcome compatibility bytes', () => {
       ...current.events.slice(1),
     ]);
     const fixtures = compatibilityOutcomes(session);
-    // The current writer adds a version, a seed and house rules to the
-    // opening. With and without the kill, nothing else in its outcome
+    // The current writer adds a version, the torso and melee rules, a seed and
+    // house rules to the opening. With and without the kill, nothing else in its outcome
     // differs from the pinned one.
     expect(compatibilityOutcomes(current).map(withoutOpeningAdditions)).toEqual(
       fixtures,
@@ -318,20 +329,6 @@ describe('deriveCombatOutcome — determinism', () => {
     expect(round.version).toBe(COMBAT_OUTCOME_VERSION);
     expect(round.matchId).toBe(outcome.matchId);
     expect(round.unitDeltas).toHaveLength(outcome.unitDeltas.length);
-  });
-});
-
-describe('isSessionCompleted', () => {
-  it('returns true for ended sessions', () => {
-    const session = buildCompletedSession();
-    expect(isSessionCompleted(session)).toBe(true);
-    expect(session.currentState.status).toBe(GameStatus.Completed);
-  });
-
-  it('returns false for active sessions', () => {
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-    expect(isSessionCompleted(session)).toBe(false);
   });
 });
 

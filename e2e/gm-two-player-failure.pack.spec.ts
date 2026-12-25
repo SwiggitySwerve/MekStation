@@ -70,9 +70,9 @@
  *   hold on HEARTBEAT_TIMEOUT_MS and belongs with the other long holds.
  * - E2E-67 (pre-rewind client cannot diverge) is double-gated: sections
  *   14/16 branch supersession is unbuilt, and finding #38 records that
- *   the combat wire carries no client-claimed expected head, so
- *   `admitStreamCommand`'s STALE_BRANCH arm is unreachable on the socket
- *   path without a new protocol field.
+ *   the combat wire carries no client-claimed expected head, so a
+ *   STALE_BRANCH verdict is unreachable on the socket path without a new
+ *   protocol field.
  * - E2E-68 (corruption quarantines one session) needs a WRITE-capable
  *   corruption fixture, which deliberately does not exist here — the
  *   evidence reader refuses anything but SELECT. Findings #83/#84 also
@@ -106,6 +106,7 @@ import {
   passActivations,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { sendOrder } from './helpers/gmTwoPlayerOrders';
 
 const HOST_PASSWORD = 'FailureHost123!';
 const GUEST_PASSWORD = 'FailureGuest123!';
@@ -408,14 +409,15 @@ async function partitionThenCommitGoProne(input: {
   const eventsBefore = durableCounts(input.matchId).events;
   const authorityBefore = highWater(durableSequences(input.matchId));
 
-  input.hostTap.inject({
-    kind: 'Intent',
-    matchId: input.matchId,
-    ts: new Date().toISOString(),
-    playerId: input.hostPlayerId,
-    intentId: `failure-e2e66-${crypto.randomUUID()}`,
-    intent: { kind: 'GoProne', unitId },
-  });
+  sendOrder(
+    {
+      tap: input.hostTap,
+      matchId: input.matchId,
+      playerId: input.hostPlayerId,
+    },
+    `failure-e2e66-${crypto.randomUUID()}`,
+    { kind: 'GoProne', unitId },
+  );
 
   await expect
     .poll(() => durableCounts(input.matchId).events, { timeout: 20_000 })
@@ -707,7 +709,7 @@ test.describe('GM two-player failure pack', () => {
         const otherTap = actorPage === hostPage ? guestTap : tap;
 
         // (a) The actor received a typed failure; (a') the peer received none.
-        await actorTap.expectPrivateErrorBeforeClose('STORE_FAILURE', otherTap);
+        await actorTap.expectPrivateError('STORE_FAILURE', otherTap);
 
         // (b) No part of the batch remains. Sequence and row equality, not
         // count equality: a rolled-back-then-retried batch that landed
@@ -717,16 +719,21 @@ test.describe('GM two-player failure pack', () => {
         expect(durableSequences(match.matchId)).toEqual(sequencesBefore);
         expect(journalOutboxCensus(match.matchId)).toEqual(censusBefore);
 
-        // (c) No client saw success. The shipped contract closes the
-        // match on append failure, so the absence-safe form is used on the
-        // phase label only: closed-and-gone and still-on-Heat both satisfy
-        // the letter; any other rendered phase (End of turn, or a later
-        // Initiative) would mean a client applied the failed batch.
+        // (c) No client saw success: both still show Heat.
         for (const page of [hostPage, guestPage]) {
-          await expect(
-            page.getByTestId('phase-name').filter({ hasNotText: /^Heat$/ }),
-          ).toHaveCount(0);
+          await expect(page.getByTestId('phase-name')).toHaveText('Heat');
         }
+
+        // (d) The battle goes on. The same order given again commits whole,
+        // and the other player never heard of the failure.
+        await advancePhase(hostPage, guestPage);
+        for (const page of [hostPage, guestPage]) {
+          await expect(page.getByTestId('phase-name')).not.toHaveText('Heat', {
+            timeout: 20_000,
+          });
+        }
+        expect(durableCounts(match.matchId).receipts).toBe(before.receipts + 1);
+        await actorTap.expectPrivateError('STORE_FAILURE', otherTap);
       } finally {
         await deleteIdentities(request, identityIds);
         await hostPage.context().close();
@@ -936,10 +943,13 @@ test.describe('GM two-player failure pack', () => {
       expect(replayNumbers[0]).toBe(0);
 
       const missed = priorHighWater + 1;
-      expect(
-        flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event')),
-      ).toContain(missed);
       expect(replayNumbers).toContain(missed);
+      // The old socket hands over the event too when it outlived the outage.
+      // When the outage closed it, the replay is the only copy.
+      const live = flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event'));
+      expect(
+        live.filter((value) => value === missed).length,
+      ).toBeLessThanOrEqual(1);
     } finally {
       await deleteIdentities(request, identityIds);
       await hostPage.context().close();
@@ -976,14 +986,11 @@ test.describe('GM two-player failure pack', () => {
       await armScopedFault(request, 'post-commit-send', match.matchId);
 
       const unitId = await hostOwnedUnitId(hostPage);
-      tap.inject({
-        kind: 'Intent',
-        matchId: match.matchId,
-        ts: new Date().toISOString(),
-        playerId: hostToken.playerId,
-        intentId: `failure-e2e70-${crypto.randomUUID()}`,
-        intent: { kind: 'GoProne', unitId },
-      });
+      sendOrder(
+        { tap, matchId: match.matchId, playerId: hostToken.playerId },
+        `failure-e2e70-${crypto.randomUUID()}`,
+        { kind: 'GoProne', unitId },
+      );
 
       await expect
         .poll(() => durableCounts(match.matchId).events, { timeout: 20_000 })

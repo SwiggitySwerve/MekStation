@@ -115,6 +115,7 @@ export function createInitialUnitState(
     ...(unit.designatedUnitType !== undefined && {
       designatedUnitType: unit.designatedUnitType,
     }),
+    ...(unit.commandsForce && { commandsForce: true as const }),
     leftArmCarryingCargo: unit.leftArmCarryingCargo,
     rightArmCarryingCargo: unit.rightArmCarryingCargo,
     initiativeHQBonus: unit.initiativeHQBonus,

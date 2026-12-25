@@ -37,8 +37,8 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
-import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { createRefitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
@@ -728,7 +728,7 @@ describe('T6 co-op host computes the day before the host commits it', () => {
 
   it('(C7) a refit that finishes on the day moves the unit only once the host commits', async () => {
     const { store, server, host } = await buildWorld();
-    getDayPipeline().register(refitProcessor);
+    getDayPipeline().register(createRefitProcessor(campaignDayStores));
     const unit = {
       unitId: 'u1',
       unitRef: 'atlas-as7-d',
@@ -749,7 +749,7 @@ describe('T6 co-op host computes the day before the host commits it', () => {
         {
           id: 'refit-1',
           unitId: 'u1',
-          targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+          targetConfiguration: STANDARD_50_TON_CONFIGURATION,
           targetDesign: {
             unitRef: 'custom-atlas',
             sourceVersion: 1,

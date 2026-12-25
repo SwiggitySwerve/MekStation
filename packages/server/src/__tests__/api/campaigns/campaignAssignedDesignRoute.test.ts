@@ -32,6 +32,7 @@ import {
 } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
+import { logger } from '@/utils/logger';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
@@ -44,10 +45,27 @@ import {
   storedContract,
 } from './campaignLifecycleGateFixture';
 
+/** The unit whose copy cannot be read at all, for one test. */
+let mockThrowFor: string | undefined;
+jest.mock('@/services/campaignPersistence/readAssignedDesign', () => {
+  const actual = jest.requireActual<
+    typeof import('@/services/campaignPersistence/readAssignedDesign')
+  >('@/services/campaignPersistence/readAssignedDesign');
+  return {
+    readAssignedDesign: (
+      ...args: Parameters<typeof actual.readAssignedDesign>
+    ) => {
+      if (args[1].unitId === mockThrowFor) throw new Error('disk fault');
+      return actual.readAssignedDesign(...args);
+    },
+  };
+});
+
 const CAMPAIGN_ID = 'assigned-design-route';
 
 useTempCampaignDatabase('assigned-design-route-');
 afterEach(() => {
+  mockThrowFor = undefined;
   resetUnitRepository();
   resetVersionRepository();
 });
@@ -118,11 +136,17 @@ function query(unit: Partial<IRosterUnitProjection>) {
 
 async function get(
   params: Record<string, string | string[]>,
-  options: { method?: 'GET' | 'POST'; id?: string; reader?: string } = {},
+  options: {
+    method?: 'GET' | 'POST' | 'PUT';
+    id?: string;
+    reader?: string;
+    body?: Record<string, unknown>;
+  } = {},
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method: options.method ?? 'GET',
     query: { id: options.id ?? CAMPAIGN_ID, ...params },
+    body: options.body,
     headers:
       options.reader === undefined
         ? {}
@@ -417,9 +441,9 @@ describe('campaign access checks run first', () => {
     });
   });
 
-  it('accepts only GET', async () => {
+  it('accepts only GET and POST', async () => {
     seed(canonical);
-    expect((await get(query(canonical), { method: 'POST' })).status).toBe(405);
+    expect((await get(query(canonical), { method: 'PUT' })).status).toBe(405);
   });
 
   it.each([
@@ -434,5 +458,116 @@ describe('campaign access checks run first', () => {
   ])('answers 400 for %s', async (_label, params) => {
     seed(canonical);
     expectRefused(await get(params), 400);
+  });
+});
+
+describe('many units in one request', () => {
+  type Row = Record<string, unknown> & { design?: number };
+  type Together = { designs: Record<string, unknown>[]; units: Row[] };
+  const post = (
+    units: unknown,
+    options: { id?: string; reader?: string } = {},
+  ) => get({}, { ...options, method: 'POST', body: { units } });
+  async function together(units: readonly Record<string, unknown>[]) {
+    const answer = await post(units);
+    expect(answer.status).toBe(200);
+    return answer.json as unknown as Together;
+  }
+  const db = () => getSQLiteService().getDatabase();
+  const second = { ...canonical, unitId: 'atlas-2' };
+
+  it('gives each unit the answer it gets alone and sends a design once', async () => {
+    const custom = customUnit();
+    seed(canonical, second, custom, placeholder);
+    const asked = [
+      query(canonical),
+      query(custom),
+      query(placeholder),
+      query(second),
+      { ...query(canonical), unitRef: 'Marauder MAD-3R' },
+      { ...query(canonical), unitId: 'ghost' },
+      { unitId: 'atlas', design: '{}' },
+    ];
+    const answer = await together(asked);
+    expect(answer.designs).toHaveLength(2);
+    const alone = await Promise.all(asked.map((unit) => get(unit)));
+    expect(
+      answer.units.map(({ unitId: _, design, ...rest }) =>
+        design === undefined
+          ? rest
+          : { ...rest, design: answer.designs[design] },
+      ),
+    ).toEqual(alone.map(({ json }) => json));
+    expect(answer.units.map(({ unitId }) => unitId)).toEqual(
+      asked.map(({ unitId }) => unitId),
+    );
+  });
+
+  it('refuses only the unit whose copy was altered', async () => {
+    seed(canonical, second);
+    db().exec('DROP TRIGGER campaign_unit_construction_no_update');
+    db()
+      .prepare(
+        `UPDATE campaign_unit_construction SET data = '{"id":"x"}'
+          WHERE campaign_id = ? AND unit_id = ?`,
+      )
+      .run(CAMPAIGN_ID, canonical.unitId);
+    const { units, designs } = await together([
+      query(canonical),
+      query(second),
+    ]);
+    expect(units.map(({ kind }) => kind)).toEqual(['refused', 'bound']);
+    expect(units[0]).not.toHaveProperty('design');
+    expect(units[0]).not.toHaveProperty('digest');
+    expect(designs).toHaveLength(1);
+  });
+
+  it('refuses only the unit whose read throws, as it is refused alone, and logs it', async () => {
+    seed(canonical, second);
+    mockThrowFor = canonical.unitId;
+    const logged = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const alone = await get(query(canonical));
+    expectRefused(alone, 500);
+    logged.mockClear();
+    const { units } = await together([query(canonical), query(second)]);
+    expect(units[0]).toEqual({ ...alone.json, unitId: canonical.unitId });
+    expect(units[1]).toMatchObject({ kind: 'bound', unitId: second.unitId });
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the campaign record once for the whole roster', async () => {
+    seed(canonical, second, placeholder);
+    const prepare = jest.spyOn(db(), 'prepare');
+    await together([query(canonical), query(second), query(placeholder)]);
+    const reads = prepare.mock.calls.filter(([sql]) =>
+      /payload[\s\S]*FROM campaigns\b/i.test(sql),
+    );
+    prepare.mockRestore();
+    expect(reads).toHaveLength(1);
+  });
+
+  it('runs the campaign checks before any unit is read', async () => {
+    expectRefused(await post([query(canonical)], { id: 'nope' }), 404);
+    const base = envelopeHolding(CAMPAIGN_ID, [storedContract('v2', 2)]);
+    seedRow({
+      ...base,
+      body: {
+        ...base.body,
+        rosterProjection: envelope([placeholder]).body.rosterProjection,
+      },
+    });
+    expectRefused(await post([query(placeholder)], { reader: '1' }), 426);
+    expect((await post([query(placeholder)], { reader: '2' })).status).toBe(
+      200,
+    );
+  });
+
+  it.each([
+    ['no list', undefined],
+    ['text', 'atlas'],
+    ['an entry that is not an object', [null]],
+  ])('answers 400 for %s', async (_label, units) => {
+    seed(canonical);
+    expectRefused(await post(units), 400);
   });
 });

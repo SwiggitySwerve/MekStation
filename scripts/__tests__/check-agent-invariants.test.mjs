@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it } from 'node:test';
+import { after, afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
 
 import { COMBAT_PROOF_TEST } from '../ci/ci-changes.mjs';
@@ -16,6 +16,10 @@ import {
 } from '../qc/wall-clock-gate-env.mjs';
 
 const tempDirs = [];
+// The planted files stay out of the store that real runs share.
+const store = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-agent-inv-store-'));
+process.env.MEKSTATION_PARSE_STORE = store;
+after(() => fs.rmSync(store, { recursive: true, force: true }));
 
 function createTempRepo(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-agent-inv-'));
@@ -88,7 +92,7 @@ function assertJestStepsModeled(
   );
   const MODELED = {
     ...Object.fromEntries(
-      ['engine', 'play', 'server', 'web'].flatMap((name) =>
+      ['engine', 'server', 'web'].flatMap((name) =>
         ['Run package tests', 'Run campaign calendar tests west of UTC'].map(
           (step) => [
             `pr-checks.yml › ${name}-tests › ${step}`,
@@ -97,6 +101,9 @@ function assertJestStepsModeled(
         ),
       ),
     ),
+    'pr-checks.yml › catalog-and-model-tests › Run play tests': [
+      JOB_ENVS.packageTests,
+    ],
     'pr-checks.yml › catalog-and-model-tests › Run corpus tests': [
       JOB_ENVS.corpus,
     ],
@@ -172,7 +179,7 @@ function assertJestStepsModeled(
   // The combat step runs exactly the file the guard and the combat gate name.
   assert.equal(
     steps['Run full-size combat proofs'].trim(),
-    `npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath ${COMBAT_PROOF_TEST}`,
+    `node scripts/ci/background-step.mjs start combat-proofs -- npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath ${COMBAT_PROOF_TEST}`,
   );
 }
 
@@ -299,6 +306,14 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Fine.tsx':
         '/* ✓ <svg> */\n// ✕\nexport const A = () => <AppIcon name="check" />;\n',
       'src/components/gameplay/minimap/Board.tsx': drawing,
+      // Comment marks inside a string open no comment.
+      'src/components/x/Upload.tsx': [
+        'export const A = () => <input accept="image/*" />;',
+        drawing.trim().replace('A', 'B'),
+        '/** A doc comment. */',
+        "export const c = 'https://x'; export const d = () => <svg />;",
+        '',
+      ].join('\n'),
     });
     const found = auditAgentInvariants({ root: dir })
       .violations.filter((v) => v.rule === 'one-icon-component')
@@ -308,6 +323,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Frame.tsx:1',
       'src/components/x/Own.tsx:1',
       'src/components/x/Sign.tsx:1',
+      'src/components/x/Upload.tsx:2',
+      'src/components/x/Upload.tsx:4',
     ]);
   });
 

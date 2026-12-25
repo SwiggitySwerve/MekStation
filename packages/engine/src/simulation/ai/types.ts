@@ -15,6 +15,8 @@ import type {
  * Interfaces for bot behavior, movement, and weapon handling.
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IMountTurn } from '@/utils/gameplay/directionalTorsoMounts';
+import type { IVehicleTerrainFacts } from '@/utils/gameplay/movement/vehicleTerrain';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import type { IAIAttackSight } from './AIAttackSight';
@@ -149,6 +151,9 @@ export interface IAIUnitState {
   /** Unit ID */
   readonly unitId: string;
 
+  /** Where the battle's mission wants it; absent, it simply fights. */
+  readonly missionGoal?: import('./AIMissionGoal').MissionGoal;
+
   /** Its side, the bins it fires from, and the teams with a homing pod on it. */
   readonly side?: import('@/types/gameplay').GameSide;
   readonly ammoState?: Readonly<
@@ -159,8 +164,13 @@ export interface IAIUnitState {
   readonly narcPodTeams?: readonly string[];
   /** Its battle plays the Core rule for Narc pods. */
   readonly narcHelpsToHit?: boolean;
-  /** Prone, it fires the weapons of one arm: the arm of each arm weapon. */
-  readonly oneArmFires?: ReadonlyMap<string, string>;
+  /**
+   * The weapons of one group only may fire: the arms of a prone 'Mech, or a
+   * ProtoMech's arms and its main gun. The group of each such weapon.
+   */
+  readonly oneGroupFires?: ReadonlyMap<string, string>;
+  /** Its battle plays Called Shots. */
+  readonly calledShots?: boolean;
   /** The +1 of a haywire pod it carries. */
   readonly iNarcHaywire?: import('@/types/gameplay').IToHitModifierDetail;
   /** A TAG marks it this turn. */
@@ -179,6 +189,13 @@ export interface IAIUnitState {
 
   /** Available weapons */
   readonly weapons: readonly IWeapon[];
+  /** Its working TAG, kept apart: it does no damage (`AITagMarks.ts`). */
+  readonly tagWeapons?: readonly IWeapon[];
+  /** The targets a friend's homing round would follow a mark to. */
+  readonly targetsToMark?: ReadonlySet<string>;
+
+  /** A fire where it ends its move can wreck it. */
+  readonly canBurn?: true;
 
   /** Ammo counts by weapon ID (-1 = unlimited for energy weapons) */
   readonly ammo: Readonly<Record<string, number>>;
@@ -252,9 +269,22 @@ export interface IAIUnitState {
    * back to `unitType`.
    */
   readonly combatStateKind?: string;
+  /** A four-legged ProtoMech (`onlyMainGunTurns`). */
+  readonly onlyMainGunTurns?: boolean;
+  /** An aircraft's: its altitude and flight are part of every range. */
+  readonly combatState?: IUnitGameState['combatState'];
 
   /** False for a unit without a heat scale (`tracksHeat`); omitted = it has one. */
   readonly tracksHeat?: boolean;
+
+  /** Heat one try to get up costs it (`standUpHeatCost`); omitted = the usual. */
+  readonly heatPerStand?: number;
+
+  /** Heat its tries to get up have built this turn, not yet in `heat`. */
+  readonly standUpHeatThisTurn?: number;
+
+  /** Running would owe a piloting roll for a damaged gyro or hip. */
+  readonly rollsWhenRunning?: boolean;
 
   /** True when an aerospace/DropShip unit is airborne (excludes grounded LOS blocking). */
   readonly isAirborne?: boolean;
@@ -265,6 +295,8 @@ export interface IAIUnitState {
   readonly animalMimicGait?: boolean;
   /** What this mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** Set for a vehicle, for the ground it may enter. */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.2: fraction of
@@ -288,6 +320,14 @@ export interface IAIUnitState {
   readonly secondaryFacing?: Facing;
   /** As `IUnitGameState.mountFacings`. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** The turns its directional mounts may take; absent when it has none. */
+  readonly mountTurns?: readonly IMountTurn[];
+  /** The turns this plan gives its mounts first, one for a mount. */
+  readonly turnedMounts?: readonly IMountTurn[];
+  /** As `IUnitGameState.armsFlipped`. */
+  readonly armsFlipped?: boolean;
+  /** The unit may flip its arms to the rear; absent when it may not. */
+  readonly armsMayFlip?: boolean;
   /** A dual-turret vehicle's front turret, and whether it may still turn. */
   readonly frontTurretFacing?: Facing;
   readonly frontTurretMayTurn?: boolean;
@@ -366,6 +406,8 @@ export interface IAIUnitState {
     ReadonlyMap<string, RangeBracket>
   >;
   readonly nativeDamageUnavailable?: boolean;
+  /** The one unit it may shoot while a chain whip grips it. */
+  readonly chainWhipPartnerId?: string;
   /** Public weather and lighting at this activation, including boardless games. */
   readonly environmentalConditions?: IEnvironmentalConditions;
 }

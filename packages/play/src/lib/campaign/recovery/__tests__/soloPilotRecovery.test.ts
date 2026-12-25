@@ -16,7 +16,9 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 import {
   SOLO_PILOT_DAY_PRICE,
   recoverPilotOverTime,
-  soloPilotOrders,
+  restDaysNeeded,
+  restPilot,
+  soloPilotOrders as soloPilotOrdersOn,
 } from '../soloPilotRecovery';
 
 const entry: SerializedCampaignRosterEntry = {
@@ -74,6 +76,13 @@ function wounded(
     ...patch,
   };
 }
+
+const today = new Date('3025-06-01T00:00:00.000Z');
+const soloPilotOrders = (
+  person: SerializedCampaignRosterEntry,
+  record: IPilot,
+  rules: ICampaignOptions,
+) => soloPilotOrdersOn(person, record, { options: rules, currentDate: today });
 
 const order = (
   orders: ReturnType<typeof soloPilotOrders>,
@@ -189,6 +198,19 @@ describe('recoverPilotOverTime', () => {
       expect(() => recoverPilotOverTime(wounded(), days)).toThrow(RangeError);
     },
   );
+});
+
+it('heals nothing and sells no clinic care under Alternate Medical', () => {
+  const patient = wounded({ injuries: [injury] });
+  expect(recoverPilotOverTime(patient, 30, MedicalSystem.ALTERNATE)).toBe(
+    patient,
+  );
+  const [care] = soloPilotOrders(patient, pilot, {
+    ...options,
+    medicalSystem: MedicalSystem.ALTERNATE,
+  });
+  expect(care?.pilot).toBeUndefined();
+  expect(care?.blocked).toContain('Alternate Medical');
 });
 
 describe('resting under Advanced Medical', () => {
@@ -384,10 +406,10 @@ describe('soloPilotOrders: practice', () => {
     const courses = soloPilotOrders(novice, pilot, options).filter(
       (row) => row.kind === 'practice',
     );
-    expect(courses.map((row) => row.days)).toEqual([1, 4]);
+    expect(courses.map((row) => row.days)).toEqual([1, 6]);
     const course = courses[1];
-    expect(course.cost).toBe(4 * SOLO_PILOT_DAY_PRICE);
-    expect(course.pilot).toMatchObject({ xp: 9, campaignXpEarned: 9 });
+    expect(course.cost).toBe(6 * SOLO_PILOT_DAY_PRICE);
+    expect(course.pilot).toMatchObject({ xp: 13, campaignXpEarned: 13 });
     expect(course.skills).toBeUndefined();
     expect(course.details.join(' ')).toContain('Piloting');
     const ready = soloPilotOrders(course.pilot!, pilot, options);
@@ -396,7 +418,7 @@ describe('soloPilotOrders: practice', () => {
   });
 
   it('does not duplicate a one-day practice order or bypass disabled simulator XP', () => {
-    const novice = { ...entry, xp: 6 };
+    const novice = { ...entry, xp: 10 };
     for (const vocationalXP of [2, 0]) {
       const choices = soloPilotOrders(novice, pilot, {
         ...options,
@@ -469,8 +491,8 @@ describe('soloPilotOrders: train', () => {
 
   it('spends roster XP from the campaign skill table and lowers the vault TN', () => {
     const orders = soloPilotOrders(entry, pilot, options);
-    // Campaign level = catalog TN 7 - vault TN. Gunnery 4 is level 3
-    // (costs[3] = 12); piloting 5 is level 2 (costs[2] = 8).
+    // Campaign level = catalog TN 7 - vault TN. Gunnery 4 is level 3,
+    // so reaching 4 costs 16; piloting 5 is level 2, so reaching 3 costs 12.
     const gunnery = order(orders, 'train', 'gunnery')!;
     expect(gunnery).toMatchObject({
       kind: 'train',
@@ -478,17 +500,17 @@ describe('soloPilotOrders: train', () => {
       days: 1,
       cost: SOLO_PILOT_DAY_PRICE,
       stock: [],
-      pilot: { ...entry, xp: 18 },
+      pilot: { ...entry, xp: 14 },
       skills: { gunnery: 3, piloting: 5 },
     });
     expect(gunnery.blocked).toBeUndefined();
     expect(gunnery.title).toContain('Mara Voss');
     expect(gunnery.title).toContain('4 → 3');
-    expect(gunnery.details.join('\n')).toMatch(/30 → 18/);
+    expect(gunnery.details.join('\n')).toMatch(/30 → 14/);
     expect(gunnery.details.join('\n')).toMatch(/lower is better/i);
 
     const piloting = order(orders, 'train', 'piloting')!;
-    expect(piloting.pilot).toEqual({ ...entry, xp: 22 });
+    expect(piloting.pilot).toEqual({ ...entry, xp: 18 });
     expect(piloting.skills).toEqual({ gunnery: 4, piloting: 4 });
   });
 
@@ -508,8 +530,8 @@ describe('soloPilotOrders: train', () => {
       'train',
       'gunnery',
     )!;
-    // round(12 × 1.2) = 14
-    expect(gunnery.pilot?.xp).toBe(16);
+    // round(16 × 1.2) = 19
+    expect(gunnery.pilot?.xp).toBe(11);
   });
 
   it('applies the campaign XP cost multiplier', () => {
@@ -518,8 +540,8 @@ describe('soloPilotOrders: train', () => {
       'train',
       'gunnery',
     )!;
-    // round(12 × 1.5) = 18
-    expect(gunnery.pilot?.xp).toBe(12);
+    // 16 × 1.5 = 24
+    expect(gunnery.pilot?.xp).toBe(6);
   });
 
   it('never makes training free under a zero multiplier', () => {
@@ -532,20 +554,20 @@ describe('soloPilotOrders: train', () => {
   });
 
   it('is blocked when XP is too low and shows what is needed', () => {
-    const poor = { ...entry, xp: 11 };
+    const poor = { ...entry, xp: 15 };
     const gunnery = order(
       soloPilotOrders(poor, pilot, options),
       'train',
       'gunnery',
     )!;
-    expect(gunnery.blocked).toMatch(/12 XP/);
-    expect(gunnery.blocked).toMatch(/11/);
+    expect(gunnery.blocked).toMatch(/16 XP/);
+    expect(gunnery.blocked).toMatch(/15/);
     expect(gunnery.details.join(' ')).not.toContain('→ -1');
     expect(gunnery.pilot).toBeUndefined();
     expect(gunnery.skills).toBeUndefined();
     // Exactly enough XP is enough.
     const exact = order(
-      soloPilotOrders({ ...entry, xp: 12 }, pilot, options),
+      soloPilotOrders({ ...entry, xp: 16 }, pilot, options),
       'train',
       'gunnery',
     )!;
@@ -566,18 +588,18 @@ describe('soloPilotOrders: train', () => {
     const gunnery = order(orders, 'train', 'gunnery')!;
     expect(gunnery.blocked).toMatch(/best/i);
     expect(gunnery.skills).toBeUndefined();
-    // Piloting 2 is campaign level 5: costs[5] = 24.
+    // Piloting 2 is campaign level 5, so reaching 6 costs 32.
     const piloting = order(orders, 'train', 'piloting')!;
     expect(piloting.skills).toEqual({ gunnery: 1, piloting: 1 });
-    expect(piloting.pilot?.xp).toBe(476);
+    expect(piloting.pilot?.xp).toBe(468);
   });
 
   it('is blocked for a rating outside the campaign skill table', () => {
     const green = { ...pilot, skills: { gunnery: 8, piloting: 7 } };
     const orders = soloPilotOrders({ ...entry, xp: 500 }, green, options);
     expect(order(orders, 'train', 'gunnery')?.blocked).toMatch(/table/i);
-    // Piloting 7 is campaign level 0: costs[0] = 0, raised to the 1 XP floor.
-    expect(order(orders, 'train', 'piloting')?.pilot?.xp).toBe(499);
+    // Piloting 7 is campaign level 0, so reaching 1 costs 8.
+    expect(order(orders, 'train', 'piloting')?.pilot?.xp).toBe(492);
   });
 
   it('is blocked when the vault skill is missing or invalid', () => {
@@ -588,5 +610,58 @@ describe('soloPilotOrders: train', () => {
     const orders = soloPilotOrders({ ...entry, xp: 500 }, broken, options);
     expect(order(orders, 'train', 'gunnery')?.blocked).toMatch(/record/i);
     expect(order(orders, 'train', 'piloting')?.blocked).toMatch(/record/i);
+  });
+});
+
+describe('resting at the campaign healing speed', () => {
+  const at = (healingRateMultiplier: number) => ({
+    options: { ...options, healingRateMultiplier },
+    currentDate: today,
+  });
+
+  it('changes nothing at speed 1', () => {
+    expect(restPilot(wounded(), at(1), 5)).toEqual(
+      recoverPilotOverTime(wounded(), 5),
+    );
+    expect(restDaysNeeded(wounded(), at(1))).toBe(14);
+  });
+
+  it('makes up two days a day at speed 2 and every other day at 0.5', () => {
+    expect(restPilot(wounded(), at(2), 5).recoveryTime).toBe(4);
+    expect(restDaysNeeded(wounded(), at(2))).toBe(7);
+    expect(restPilot(wounded(), at(0.5), 4).recoveryTime).toBe(12);
+    expect(restDaysNeeded(wounded(), at(0.5))).toBe(28);
+    expect(restPilot(wounded(), at(2), 7).status).toBe(
+      CampaignPilotStatus.Active,
+    );
+  });
+
+  it('compares clinic care with the calendar days of rest', () => {
+    const [fast] = soloPilotOrders(
+      wounded({ recoveryTime: 4 }),
+      pilot,
+      at(2).options,
+    );
+    expect(fast.blocked).toBe('Rest alone returns Mara Voss to duty in 2 days');
+    const [slow] = soloPilotOrders(wounded(), pilot, at(0.5).options);
+    expect(slow.details).toContain('2 wounds, 28 days of rest left');
+    expect(slow.blocked).toBeUndefined();
+  });
+
+  it('counts injuries still open after a switch of medical system', () => {
+    // Advanced Medical left the longest injury's days on the clock.
+    const switched = wounded({
+      recoveryTime: 7,
+      injuries: [
+        { ...injury, id: 'a', daysToHeal: 7 },
+        { ...injury, id: 'b', daysToHeal: 7 },
+      ],
+    });
+    expect(restDaysNeeded(switched, at(1))).toBe(14);
+    const advanced = {
+      ...at(1),
+      options: { ...options, medicalSystem: MedicalSystem.ADVANCED },
+    };
+    expect(restDaysNeeded({ ...switched, recoveryTime: 14 }, advanced)).toBe(7);
   });
 });

@@ -11,7 +11,7 @@ import {
   MINEFIELD,
   NIGHT_BATTLE,
 } from '@/constants/scenario/modifiers';
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { finishSpectatorBattle } from '@/engine/spectatorTurn';
 import { scenarioGenerator } from '@/services/generators';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -37,7 +37,7 @@ import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { useQuickGameStore } from '../useQuickGameStore';
-import * as quickGameHelpers from '../useQuickGameStore.helpers';
+import * as quickGameUnits from '../useQuickGameStore.units';
 
 jest.mock('@/engine/InteractiveSession.persistence', () => ({
   ...jest.requireActual<
@@ -46,10 +46,10 @@ jest.mock('@/engine/InteractiveSession.persistence', () => ({
   persistInteractiveLaunchRecoveryLog: jest.fn(async () => {}),
 }));
 
-jest.mock('../useQuickGameStore.helpers', () => {
+jest.mock('../useQuickGameStore.units', () => {
   const actual = jest.requireActual<
-    typeof import('../useQuickGameStore.helpers')
-  >('../useQuickGameStore.helpers');
+    typeof import('../useQuickGameStore.units')
+  >('../useQuickGameStore.units');
   return { __esModule: true, ...actual };
 });
 
@@ -132,7 +132,7 @@ function reviewedGame() {
     difficulty: 1,
     maxModifiers: 0,
     allowNegativeModifiers: true,
-    faction: Faction.PIRATES,
+    faction: 'PIR',
     era: Era.LATE_SUCCESSION_WARS,
   });
   game.scenario = {
@@ -169,6 +169,8 @@ const applied = {
   environmentalCooling: -2,
 };
 
+beforeAll(loadFactionForces);
+
 describe('Quick Game battle modifiers reach the battle', () => {
   beforeEach(() => {
     useQuickGameStore.getState().clearGame();
@@ -178,7 +180,7 @@ describe('Quick Game battle modifiers reach the battle', () => {
       isLoading: false,
     });
     jest
-      .spyOn(quickGameHelpers, 'adaptUnits')
+      .spyOn(quickGameUnits, 'adaptUnits')
       .mockImplementation(async (units, side) =>
         units.map((unit) => laserMech(unit.instanceId, side)),
       );

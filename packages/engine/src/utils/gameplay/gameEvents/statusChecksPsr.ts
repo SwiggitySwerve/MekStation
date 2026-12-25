@@ -67,6 +67,7 @@ type ICreatePSRResolvedEventInput = statusCheckCommon.IStatusCheckEventContext &
     | 'edgePointsRemaining'
     | 'rolls'
     | 'outOfControl'
+    | 'altitudeLost'
   >;
 
 export function createPSRTriggeredEvent(
@@ -118,6 +119,7 @@ export function createPSRResolvedEvent(
     ...(input.outOfControl !== undefined
       ? { outOfControl: input.outOfControl }
       : {}),
+    ...(input.altitudeLost ? { altitudeLost: input.altitudeLost } : {}),
   };
   const payload: IPSRResolvedPayload = buildPsrResolvedPayload(
     input,

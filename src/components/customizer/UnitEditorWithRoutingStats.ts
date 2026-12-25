@@ -125,8 +125,8 @@ export function useUnitEditorRoutingStats(
   );
 
   const maxArmorPoints = useMemo(
-    () => getMaxTotalArmor(tonnage, configuration),
-    [tonnage, configuration],
+    () => getMaxTotalArmor(tonnage, configuration, frankenStructure),
+    [tonnage, configuration, frankenStructure],
   );
 
   const componentSelections = useMemo(
@@ -215,9 +215,6 @@ export function useUnitEditorRoutingStats(
   }, [equipment, calculations.walkMP]);
 
   const effectiveTechBaseMode = useMemo(() => {
-    if (techBaseMode === TechBaseMode.MIXED) {
-      return TechBaseMode.MIXED;
-    }
     if (isEffectivelyMixed(componentTechBases)) {
       return TechBaseMode.MIXED;
     }

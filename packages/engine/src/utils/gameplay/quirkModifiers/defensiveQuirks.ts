@@ -107,21 +107,6 @@ export function hasNoArms(unitQuirks: readonly string[]): boolean {
 }
 
 /**
- * Low Arms is registered in the pinned MegaMek quirk catalog, but that source
- * snapshot does not route it through combat attack legality. Keep the helper
- * as an explicit no-op so older callers do not invent an unsupported local
- * elevation rule.
- */
-export function isLowArmsRestricted(
-  unitQuirks: readonly string[],
-  elevationDifference: number,
-): boolean {
-  void unitQuirks;
-  void elevationDifference;
-  return false;
-}
-
-/**
  * Calculate initiative modifier from quirks across a force.
  * Battle Computer (+2) does not stack with Command Mech (+1).
  * @param allUnitQuirks - Array of quirk arrays for all units in the force

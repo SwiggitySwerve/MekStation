@@ -11,57 +11,25 @@
  *     stay stable across seed sweeps.
  */
 
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-import type { IResolveDamageResult } from '@/utils/gameplay/damage';
-
 import { EngineType } from '@/types/construction/EngineType';
 import {
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
-  IAmmoConsumedPayload,
   type IAmmoExplosionPayload,
   type IDamageAppliedPayload,
   type IAmmoSlotState,
   type IGameEvent,
   IGameState,
-  IHeatEffectAppliedPayload,
-  ILocationDestroyedPayload,
-  IHeatPayload,
   type IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  ITransferDamagePayload,
   type IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
+import { TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { applyHeatInducedAmmoExplosions } from '../phases/heatAmmoExplosions';
 import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import {
-  DEFAULT_COMPONENT_DAMAGE,
-  EVADE_HEAT_BONUS,
-  RUN_HEAT,
-  SPRINT_HEAT,
-} from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 import {
   createAtlasWeapons,
-  createScriptedHeatRandom,
   createUnit,
   makeMinimalState,
 } from './heatEvents.test-helpers';
@@ -202,7 +170,10 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
         center_torso: 10,
       },
     };
-    const state = makeMinimalState({ 'player-1': unit });
+    const state: IGameState = {
+      ...makeMinimalState({ 'player-1': unit }),
+      ...TORSO_LOSS_OPENING,
+    };
     const events: IGameEvent[] = [];
 
     const newState = runHeatPhase({
@@ -229,8 +200,8 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
     expect(events.some((e) => e.type === GameEventType.TransferDamage)).toBe(
       false,
     );
-    expect(newState.units['player-1'].armor.right_torso).toBe(12);
-    expect(newState.units['player-1'].armor.right_torso_rear).toBe(6);
+    expect(newState.units['player-1'].armor.right_torso).toBe(0);
+    expect(newState.units['player-1'].armor.right_torso_rear).toBe(0);
     expect(newState.units['player-1'].structure.right_torso).toBe(0);
     expect(newState.units['player-1'].structure.center_torso).toBe(10);
   });

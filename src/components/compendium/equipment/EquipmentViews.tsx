@@ -16,6 +16,7 @@ import {
   equipmentTechLabel,
   troopLabel,
 } from '@/utils/equipment/equipmentTechSide';
+import { plural } from '@/utils/formatting/plural';
 
 import { getEquipmentDisplayColors } from './equipment.helpers';
 import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
@@ -171,6 +172,7 @@ export function EquipmentListView({
         const colors = getEquipmentDisplayColors(eq.category, eq.name);
         const damage = weaponDamage(eq)?.short;
         const range = weaponRangeText(eq);
+        const slots = fixedAmount(eq.criticalSlots, eq);
 
         return (
           <Link
@@ -196,8 +198,8 @@ export function EquipmentListView({
                 {fixedAmount(eq.weight, eq) !== undefined && (
                   <span className="font-mono">{eq.weight} t</span>
                 )}
-                {fixedAmount(eq.criticalSlots, eq) !== undefined && (
-                  <span className="font-mono">{eq.criticalSlots} slots</span>
+                {slots !== undefined && (
+                  <span className="font-mono">{plural(slots, 'slot')}</span>
                 )}
                 {damage && (
                   <span className="font-mono text-cyan-500">{damage} dmg</span>

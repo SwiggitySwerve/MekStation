@@ -22,6 +22,7 @@ import type {
 } from './MatchRecovery';
 
 import { getDefaultMatchStore } from './getDefaultMatchStore';
+import { picksUnitsInLobby } from './lobby/sealedPicks';
 import { repairHostedEncounterCompletions } from './matchCompletion';
 import { recoverActiveMatches } from './MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from './matchUnitBootstrap';
@@ -90,27 +91,6 @@ export class MatchHostRegistry {
    */
   isQuarantined = (matchId: string): boolean => {
     return this.quarantine.isQuarantined(matchAuthorityScope(matchId));
-  };
-
-  /**
-   * WHAT: match ids recorded on the owned quarantine ledger at recovery.
-   * WHY: 19.x can show posture from this list; this layer does not render.
-   */
-  quarantinedMatchIds = (): readonly string[] => {
-    return Object.freeze(
-      this.blocked
-        .filter((entry) => this.isQuarantined(entry.matchId))
-        .map((entry) => entry.matchId),
-    );
-  };
-
-  /**
-   * WHAT: typed blocked verdicts from the last recovery sweep.
-   * WHY: the previous caller discarded `result.blocked`; the list must
-   * stay visible after boot.
-   */
-  blockedMatches = (): readonly IMatchRecoveryBlock[] => {
-    return this.blocked;
   };
 
   /**
@@ -191,7 +171,10 @@ export class MatchHostRegistry {
         diceSeed: options.diceSeed,
       });
       if (generation !== this.generation) return null;
-      host = ServerMatchHost.create(matchId, this.store, bootstrap);
+      host = ServerMatchHost.create(matchId, this.store, {
+        ...bootstrap,
+        opensAtLaunch: picksUnitsInLobby(meta),
+      });
       // A host whose opening events were refused has closed itself and
       // must never be registered or handed to a socket.
       await host.whenOpeningSaved();
@@ -277,6 +260,12 @@ export class MatchHostRegistry {
   repairHostedEncounters = (): ReturnType<
     typeof repairHostedEncounterCompletions
   > => repairHostedEncounterCompletions(this.store);
+
+  /** Writes the replays of finished matches the library does not have yet. */
+  retryUnsavedReplays = async (): Promise<void> => {
+    const { retryUnsavedReplays } = await import('./publishMatchReplay');
+    await retryUnsavedReplays(this.store);
+  };
 
   /** Number of currently-tracked hosts (open or otherwise). */
   size = (): number => {
@@ -418,6 +407,8 @@ export async function bootstrapMultiplayerServer(
   );
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
+  // After both: an ended match is closed and its encounter link settled.
+  await getMatchHostRegistry().retryUnsavedReplays();
   if (result.recovered > 0 || result.failed > 0) {
     logger.info(
       `[mp-boot] recovered ${result.recovered} active match(es)` +

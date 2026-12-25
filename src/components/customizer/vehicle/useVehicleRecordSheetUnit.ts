@@ -19,6 +19,7 @@ export function useVehicleRecordSheetUnit(): IVehicleRecordSheetUnitInput {
       model: s.model,
       techBase: s.techBase,
       rulesLevel: s.rulesLevel,
+      sourcePublication: s.sourcePublication,
       isSuperheavy: s.isSuperheavy,
       flankMP: s.flankMP,
       engineType: s.engineType,

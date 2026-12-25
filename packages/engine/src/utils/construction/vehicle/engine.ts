@@ -17,7 +17,6 @@
 import {
   ENGINE_DEFINITIONS,
   EngineType,
-  isFusionEngineType,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
@@ -45,13 +44,6 @@ const VEHICLE_MAX_ENGINE_RATING = 400;
  * separately by requiresPowerAmplifiers; fission is exempt there.
  */
 export { NON_FUSION_ENGINE_TYPES } from '@/types/construction/EngineType';
-
-/**
- * Check if an engine type is fusion-powered
- */
-export function isVehicleFusionEngine(engineType: VehicleEngineType): boolean {
-  return isFusionEngineType(engineType);
-}
 
 /** One row of `suspension.json`. */
 interface SuspensionRule {
@@ -451,7 +443,7 @@ export function validateVehicleEngine(
   }
 
   // Warning: cruise MP of 1 is legal but very slow
-  if (cruiseMP < 2) {
+  if (cruiseMP === 1) {
     warnings.push('Cruise MP of 1 is legal but results in a very slow vehicle');
   }
 

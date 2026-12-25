@@ -8,13 +8,6 @@ import {
 } from '../../contractBVUnitAdapter';
 import { getEquipmentEntry } from '../../equipmentBV';
 
-// The converter now writes rifles as `<size>-rifle`
-// (`equipmentId` in scripts/unit-conversion/tables.ts); the committed catalog
-// predates that and still says `rifle-cannon,-<size>`. Use the current spelling,
-// as CAT-Q1b's conversion of the pinned mm-data does.
-const converterSpelling = (id: string): string =>
-  id.replace(/^rifle-cannon,-(heavy|medium|light)$/, '$1-rifle');
-
 const bv = (file: string): number | undefined => {
   const source = JSON.parse(
     readFileSync(
@@ -22,14 +15,7 @@ const bv = (file: string): number | undefined => {
       'utf8',
     ),
   ) as IContractBVSource;
-  const unit = {
-    ...source,
-    equipment: source.equipment?.map((mount) => ({
-      ...mount,
-      id: converterSpelling(mount.id),
-    })),
-  };
-  const result = calculateBattleValueForUnit(contractUnitToBVUnit(unit));
+  const result = calculateBattleValueForUnit(contractUnitToBVUnit(source));
   return result?.kind === 'vehicle' ? result.breakdown.final : undefined;
 };
 

@@ -5,6 +5,7 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, Input, Notice, Select } from '@/components/ui';
+import { plural } from '@/utils/formatting/plural';
 
 import type {
   GmRecordFixType,
@@ -39,7 +40,7 @@ export type GmCorrectionRequest =
   | {
       readonly type: GmRecordFixType;
       /** The repair ticket, salvage battle or unit the GM picked. */
-      readonly targetId: string;
+      readonly target: IGmFixTarget;
       readonly reason: string;
     };
 
@@ -187,8 +188,8 @@ export function GmCampaignInterventionActions({
         !tripDays
           ? `No JumpShip can reach ${destination.name}.`
           : tripDays > MAX_DAYS
-            ? `The trip to ${destination.name} takes ${tripDays} days, more than one time jump can hold.`
-            : `The trip to ${destination.name} takes ${tripDays} days. Enter at least that many.`,
+            ? `The trip to ${destination.name} takes ${plural(tripDays, 'day')}, more than one time jump can hold.`
+            : `The trip to ${destination.name} takes ${plural(tripDays, 'day')}. Enter at least that many.`,
       );
     } else if (!why) {
       setError('Write a reason for this correction.');
@@ -208,7 +209,7 @@ export function GmCampaignInterventionActions({
         reason: why,
       });
     } else if (target) {
-      onPreview({ type: correctionType, targetId: target.id, reason: why });
+      onPreview({ type: correctionType, target, reason: why });
     }
   };
 
@@ -280,7 +281,10 @@ export function GmCampaignInterventionActions({
           <div className="min-w-[16rem] flex-1">
             <Select
               label={FIX_EFFECTS[fixType].field}
-              options={targets.map(({ id, label }) => ({ value: id, label }))}
+              options={targets.map(({ id, label, note }) => ({
+                value: id,
+                label: note ? `${label} (${note})` : label,
+              }))}
               value={target.id}
               onChange={(event) => edit(() => setTargetId(event.target.value))}
               data-testid="gm-ledger-target"

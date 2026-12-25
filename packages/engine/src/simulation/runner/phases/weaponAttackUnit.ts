@@ -1,6 +1,10 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
-import { prefersLegAttack } from '@/engine/aiLegAttack';
+import {
+  chooseAntiMekOrder,
+  type IAntiMekOrder,
+  letGoOrder,
+} from '@/engine/aiLegAttack';
 import {
   GameEventType,
   GamePhase,
@@ -9,11 +13,13 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   canClearTurretJam,
   turretJamClearedEvent,
@@ -143,6 +149,8 @@ export function declareWeaponAttacksForUnit(options: {
 }): {
   readonly state: IGameState;
   readonly shots: readonly IDeclaredWeaponShot[];
+  /** What infantry does instead of firing. */
+  readonly antiMek?: IAntiMekOrder;
 } {
   const unit = options.currentState.units[options.unitId];
   // A charging unit has no weapon turn (`physicalAttacks/chargeAndFire.ts`).
@@ -152,6 +160,15 @@ export function declareWeaponAttacksForUnit(options: {
     unit.madeMovementAttackThisTurn
   ) {
     return { state: options.currentState, shots: [] };
+  }
+
+  // A swarming squad's one order is to let go.
+  if (swarmHostId(unit) !== undefined) {
+    return {
+      state: options.currentState,
+      shots: [],
+      antiMek: letGoOrder(unit) ?? undefined,
+    };
   }
 
   const aiUnit = toAIUnitState(
@@ -176,6 +193,8 @@ export function declareWeaponAttacksForUnit(options: {
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
   const fires = hasDeclaredWeaponAttackEvent(attackEvent);
+  const antiMek = antiMekOrder(options, unit, fires ? attackEvent : null);
+  if (antiMek) return { state: options.currentState, shots: [], antiMek };
   const ordered = giveRunnerGearOrders({
     ...options,
     shooter,
@@ -191,9 +210,6 @@ export function declareWeaponAttacksForUnit(options: {
         );
     return { state, shots: [] };
   }
-  if (holdsFireForLegs(options, unit, attackEvent)) {
-    return { state: options.currentState, shots: [] };
-  }
 
   const plannedState = applyPlannedTorsoTwist(
     { ...options, currentState: ordered },
@@ -202,7 +218,7 @@ export function declareWeaponAttacksForUnit(options: {
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
   const weaponLookup = buildWeaponLookup(unit, hydratedWeapons);
-  const primaryTargetId = selectPrimaryWeaponAttackTargetId(
+  const primary = selectPrimaryWeaponAttackTargetId(
     plannedState,
     options.unitId,
     legalDeclaredTargetIdsForPrimarySelection({
@@ -218,6 +234,17 @@ export function declareWeaponAttacksForUnit(options: {
     }),
   );
 
+  const firedTargetIds = [
+    ...new Set([
+      ...(primary ? [primary] : []),
+      ...declaredWeaponIds.map(
+        (id) =>
+          attackEvent.payload.weaponTargets?.[id] ??
+          attackEvent.payload.targetId,
+      ),
+    ]),
+  ];
+
   const shots: IDeclaredWeaponShot[] = [];
   const seenDeclaredWeaponIds = new Set<string>();
   for (const weaponId of declaredWeaponIds) {
@@ -228,7 +255,7 @@ export function declareWeaponAttacksForUnit(options: {
       unitId: options.unitId,
       weaponId,
       attackEvent,
-      primaryTargetId,
+      firedTargetIds,
       hydratedWeapons,
       weaponLookup,
       seenDeclaredWeaponIds,
@@ -247,23 +274,20 @@ export function declareWeaponAttacksForUnit(options: {
 }
 
 /**
- * Whether infantry or battle armor keeps its fire to attack a 'Mech's legs in
- * the melee phase, on the computer's rule for a player's battle.
+ * The leg attack or swarm that infantry makes instead of firing, on the
+ * computer's rule for a player's battle; null for none.
  */
-function holdsFireForLegs(
+function antiMekOrder(
   options: Parameters<typeof declareWeaponAttacksForUnit>[0],
   unit: IGameState['units'][string],
-  attack: IAttackEvent,
-): boolean {
-  if (!isSmallUnit(unit)) return false;
+  attack: IAttackEvent | null,
+): IAntiMekOrder | null {
+  if (!isSmallUnit(unit)) return null;
   const units = Object.values(options.currentState.units);
-  return prefersLegAttack({
-    // The simulator's melee phase orders no swarm attack.
-    attacks: ['leg-attack'],
+  return chooseAntiMekOrder({
     unit,
     enemies: units.filter(
-      (enemy) =>
-        enemy.side !== unit.side && !enemy.destroyed && !enemy.hasRetreated,
+      (enemy) => enemy.side !== unit.side && getUnitOperability(enemy).onField,
     ),
     attack,
     weapons: options.weaponsByUnit?.get(unit.id) ?? [],

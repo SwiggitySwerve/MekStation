@@ -95,11 +95,11 @@ export function memberProblem(
  * manifest sizes and check every member. Throws before returning anything on
  * any mismatch, so a failed bundle yields no files.
  */
-export function openBundle(
+export async function openBundle(
   bundle: IExpectedBundle,
   entry: IIndexBundle,
   asset: Buffer,
-): IPackFile[] {
+): Promise<IPackFile[]> {
   if (asset.length !== entry.bytes)
     throw new PackCheckError(
       `${bundle.name} is ${asset.length} bytes; the index records ${entry.bytes}`,
@@ -109,7 +109,7 @@ export function openBundle(
     throw new PackCheckError(
       `${bundle.name} has SHA-256 ${actual}; the index records ${entry.sha256}`,
     );
-  const data = decodeBundle(bundle.name, asset, entry.rawBytes);
+  const data = await decodeBundle(bundle.name, asset, entry.rawBytes);
   const files: IPackFile[] = [];
   let offset = 0;
   for (const file of bundle.files) {

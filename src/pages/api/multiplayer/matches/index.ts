@@ -37,6 +37,7 @@ import { campaignCreationCheckpointPorts } from '@/lib/campaign/authority/campai
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { concealedRoster } from '@/lib/multiplayer/server/concealedRoster';
 import { CoopMissionRefusal } from '@/lib/multiplayer/server/coopMissionAdmission';
 import {
   createCoopMissionMatch,
@@ -355,11 +356,23 @@ async function handler(
     }
     return;
   }
+  // With hidden information the players choose their own units in the lobby.
+  const choosesInLobby =
+    body.config.fogOfWar === true && body.layout && !body.coopCampaign;
   let units: IMatchMeta['unitBootstrap'];
   try {
-    units = body.unitBootstrap
-      ? await admitMatchUnits(body.unitBootstrap)
-      : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
+    if (!choosesInLobby)
+      units = body.unitBootstrap
+        ? await admitMatchUnits(
+            body.unitBootstrap,
+            body.config.environmentalConditions?.temperature,
+            body.config.environmentalConditions?.atmosphere,
+          )
+        : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
+    // Only after admission, so a refusal names the id the client sent.
+    if (body.config.fogOfWar && units) {
+      units = concealedRoster(units);
+    }
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
     res.status(400).json({

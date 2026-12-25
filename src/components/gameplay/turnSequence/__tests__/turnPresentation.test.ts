@@ -5,12 +5,17 @@ import {
   GameStatus,
   LockState,
   type IGameEvent,
+  type IGameSession,
   type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
+import { nextStep } from '../../automaticSteps/nextStep';
 import {
+  attackPassLabel,
   attackPassReason,
   EARLY_MELEE_GUIDANCE,
+  GHOST_TARGET_GUIDANCE,
   phaseEntryStage,
   turnInstruction,
   turnStage,
@@ -19,7 +24,12 @@ import {
 type UnitSeed = readonly [
   GameSide,
   LockState,
-  Partial<{ destroyed: boolean; isEvading: boolean }>?,
+  Partial<
+    Pick<
+      IUnitGameState,
+      'destroyed' | 'isEvading' | 'initiativeEquipment' | 'ghostTargetOrders'
+    >
+  >?,
 ];
 
 function state(
@@ -277,4 +287,54 @@ describe('attackPassReason', () => {
       expect(attackPassReason(s, 'u0', P)).toBeNull();
     },
   );
+});
+
+describe('while units name their ghost targets', () => {
+  // A 'Mech command console makes ghost targets without a mode of its own.
+  const console = {
+    isEvading: true,
+    initiativeEquipment: { cockpitType: 'Command Console' },
+  } as const;
+  const step = (
+    flags: UnitSeed[2] = console,
+    extra: Partial<IGameState> = { ghostTargets: true },
+  ) =>
+    state(
+      GamePhase.WeaponAttack,
+      [
+        [P, LockState.Pending, flags],
+        [O, LockState.Pending],
+      ],
+      extra,
+    );
+  const wait = (currentState: IGameState) =>
+    nextStep({
+      session: { currentState, events: [] } as unknown as IGameSession,
+      side: P,
+      activeUnitId: 'u0',
+      available: true,
+      advance: undefined,
+      onPass: () => {},
+      hasMeleeOption: () => false,
+      isHidden: () => false,
+    });
+
+  it('offers the ghost target instead of shots, even to an evading unit', () => {
+    const reason = attackPassReason(step(), 'u0', P);
+    expect(reason).toBe(GHOST_TARGET_GUIDANCE);
+    expect(attackPassLabel(reason!)).toBe('Ghost Targets');
+    expect(attackPassReason(step(), 'u0', O)).toBeNull();
+  });
+
+  it('is a choice that automatic steps leave to the player', () => {
+    expect(wait(step())).toBe('choice');
+    expect(wait(step(console, {}))).toBeInstanceOf(Function);
+  });
+
+  it('goes back to the evading text once the target is named', () => {
+    const named = step({ ...console, ghostTargetOrders: { console: null } });
+    const reason = attackPassReason(named, 'u0', P);
+    expect(attackPassLabel(reason!)).toBe('Evading');
+    expect(wait(named)).toBeInstanceOf(Function);
+  });
 });

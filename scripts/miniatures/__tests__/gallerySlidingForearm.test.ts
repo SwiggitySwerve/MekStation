@@ -48,7 +48,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const invictus = 'preta-c-prt-o-invictus';
 const exanimus = 'preta-c-prt-ou-exanimus';
 const comminus = 'preta-c-prt-oc-comminus';
-const instance = 'mount:recovered:retractable-blade:Left Arm@4,5,6,7';
+const instance = 'mount:Left Arm:retractable-blade:0';
 
 itWithModels(
   'recovers each labeled Preta sliding forearm at the shared elbow, preserving the original hand and rail at both levels',

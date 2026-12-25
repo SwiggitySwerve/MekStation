@@ -74,7 +74,7 @@ export function buildWeaponAttackShotContext(options: {
   readonly gameId: string;
   readonly unitId: string;
   readonly weaponId: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly grid?: IHexGrid;
   readonly optionalRules?: readonly string[];
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
@@ -155,7 +155,7 @@ export function buildWeaponAttackShotContext(options: {
       options.currentState,
       options.unitId,
       options.targetId,
-      options.primaryTargetId,
+      options.firedTargetIds,
     ),
     {
       firingFacts:
@@ -328,6 +328,8 @@ export function buildWeaponAttackShotContext(options: {
     attacker: options.attackerNow,
     target: options.targetNow,
     semiGuidedTagContext,
+    currentState: options.currentState,
+    manifestsByUnit: options.manifestsByUnit,
   });
 
   if (
@@ -380,12 +382,9 @@ function targetEcmProtectedForWeaponAttack(options: {
   readonly targetNow: IGameState['units'][string];
 }): boolean {
   return getECMProtectedFlag(
-    options.attackerNow.position,
-    options.attackerNow.side as string,
-    options.unitId,
     options.targetNow.position,
-    options.targetNow.side as string,
-    options.targetId,
+    options.targetNow.side,
+    options.attackerNow.side,
     electronicWarfareFromUnits(options.currentState.units),
   );
 }

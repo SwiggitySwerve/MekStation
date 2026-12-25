@@ -3,7 +3,6 @@ import {
   isAmmoDependent,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { itemAt } from '@/utils/indexed';
 
@@ -30,11 +29,8 @@ import {
 import { scoreTarget } from './AttackAITargetScoring';
 import {
   type IAttackPlanningOptions,
-  targetArcFromAttacker,
-  weaponCanCoverArc,
   selectPlannableWeapons,
   orderWeaponsByEfficiency,
-  bracketRankFor,
 } from './AttackAIWeaponSelection';
 
 export class AttackAI {
@@ -59,6 +55,11 @@ export class AttackAI {
     return allUnits.filter((target) => {
       if (target.unitId === attacker.unitId) return false;
       if (target.destroyed) return false;
+      if (
+        attacker.chainWhipPartnerId !== undefined &&
+        target.unitId !== attacker.chainWhipPartnerId
+      )
+        return false;
 
       const distance = weaponAttackDistance(attacker, target);
       return distance <= maxWeaponRange;
@@ -324,15 +325,3 @@ function defaultShotsPerTurn(weapon: IWeapon): number {
   }
   return isAmmoDependent(weapon) ? 1 : 0;
 }
-
-/**
- * Per-change test hook: re-export internal helpers so unit tests can
- * assert on them without standing up a full `AttackAI` instance.
- * Not part of the public surface.
- */
-export const __testing__ = {
-  targetArcFromAttacker,
-  weaponCanCoverArc,
-  bracketRankFor,
-  calculateFiringArc, // re-exported for convenience
-};

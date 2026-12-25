@@ -28,6 +28,7 @@ interface ICreateDamageAppliedEventInput
       | 'sourceUnitId'
       | 'phaseDamage'
       | 'cowlDamage'
+      | 'mountJamRoll'
       | 'shieldAbsorbed'
     > {
   readonly unitId: string;
@@ -103,6 +104,7 @@ export function createDamageAppliedEvent(
     gameId,
     location,
     locationDestroyed,
+    mountJamRoll,
     phase = GamePhase.WeaponAttack,
     phaseDamage,
     shieldAbsorbed,
@@ -120,6 +122,7 @@ export function createDamageAppliedEvent(
     damage,
     ...(phaseDamage !== undefined ? { phaseDamage } : {}),
     ...(cowlDamage !== undefined ? { cowlDamage } : {}),
+    ...(mountJamRoll !== undefined ? { mountJamRoll } : {}),
     ...(shieldAbsorbed ? { shieldAbsorbed } : {}),
     armorRemaining,
     structureRemaining,
@@ -146,6 +149,7 @@ interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  readonly blownOff?: true;
   readonly phase?: GamePhase;
 }
 
@@ -193,6 +197,7 @@ export function createLocationDestroyedEvent(
   ...legacy: [] | LocationDestroyedLegacyArgs
 ): IGameEvent {
   const {
+    blownOff,
     cascadedTo,
     gameId,
     location,
@@ -207,6 +212,7 @@ export function createLocationDestroyedEvent(
     location,
     cascadedTo,
     viaTransfer,
+    ...(blownOff ? { blownOff } : {}),
   };
 
   return {

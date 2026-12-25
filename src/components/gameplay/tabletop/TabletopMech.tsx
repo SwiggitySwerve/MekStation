@@ -29,6 +29,7 @@ import {
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { isExtraSide } from '@/components/gameplay/sideLook';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import { GameSide } from '@/types/gameplay';
 
@@ -190,9 +191,11 @@ function VisibleMiniature({
         clearance={clearance}
         radius={radius}
         shape={
-          token.side === GameSide.Opponent
-            ? TabletopBaseShape.Hex
-            : TabletopBaseShape.Round
+          isExtraSide(token.side)
+            ? TabletopBaseShape.Square
+            : token.side === GameSide.Opponent
+              ? TabletopBaseShape.Hex
+              : TabletopBaseShape.Round
         }
         cameraSteps={cameraSteps}
         rim={team.accent}

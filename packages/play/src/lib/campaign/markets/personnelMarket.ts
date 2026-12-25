@@ -21,6 +21,7 @@ import {
 } from '@/lib/campaign/utils/campaignRng';
 import { RECRUIT_SALARY_MONTHS } from '@/lib/finances/salaryRoles';
 import { monthlySalary } from '@/lib/finances/salaryService';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   CampaignPersonnelRole,
   getRoleCategory,
@@ -57,6 +58,21 @@ const COMBAT_ROLES: readonly CampaignPersonnelRole[] = Object.freeze([
   CampaignPersonnelRole.BATTLE_ARMOUR,
   CampaignPersonnelRole.SOLDIER,
 ]);
+
+/** How many applicants are of a combat trade. */
+const COMBAT_SHARE = 0.6;
+
+/** Ground crews on an average day: 2 applicants, one combat trade of these. */
+const GROUND_CREWS_A_DAY = (2 * COMBAT_SHARE) / COMBAT_ROLES.length;
+
+/**
+ * VTOL pilots beside ground vehicle crews in MekHQ's market tables, by the
+ * weights NewPersonnelMarket.java:1188 (MekHQ e7adc2c6f) picks from: mm-data
+ * 50f7efef data/universe/markets/personnelMarket,
+ * innerSphereMarketMekHQ.yaml:116 over :109 and clanMarketMekHQ.yaml:109 over
+ * :102.
+ */
+const VTOL_PER_GROUND_CREW = { innerSphere: 222 / 1888, clan: 114 / 943 };
 
 /** Support roles available on the personnel market. */
 const SUPPORT_ROLES: readonly CampaignPersonnelRole[] = Object.freeze([
@@ -143,9 +159,9 @@ export function calculateDailyRecruits(random: RandomFn): number {
   return Math.floor(random() * 3) + 1;
 }
 
-/** Selects a random role: 60% combat, 40% support. */
+/** Selects a random role: 60% combat, 40% support. VTOL crews come apart. */
 export function selectRandomRole(random: RandomFn): CampaignPersonnelRole {
-  if (random() < 0.6) {
+  if (random() < COMBAT_SHARE) {
     const index = Math.floor(random() * COMBAT_ROLES.length);
     return itemAt(COMBAT_ROLES, index);
   }
@@ -181,9 +197,9 @@ export function calculateHireCost(
   role: CampaignPersonnelRole,
   experience: MarketExperienceLevel,
 ): number {
-  const category = getRoleCategory(role);
-  const base = BASE_COST[category] ?? BASE_COST.civilian;
-  return base * EXPERIENCE_COST_MULTIPLIER[experience];
+  return (
+    BASE_COST[getRoleCategory(role)] * EXPERIENCE_COST_MULTIPLIER[experience]
+  );
 }
 
 /**
@@ -243,6 +259,52 @@ function isPersonnelMarketEnabled(campaign: ICampaign): boolean {
   );
 }
 
+/** One applicant for `role`: experience, then name, from the given dice. */
+function applicant(
+  campaign: ICampaign,
+  id: string,
+  role: CampaignPersonnelRole,
+  random: RandomFn,
+): IPersonnelMarketOffer {
+  const currentDate = itemAt(campaign.currentDate.toISOString().split('T'), 0);
+  const experience = selectExperienceLevel(random);
+  const recruit = {
+    id,
+    name: generateRandomName(random),
+    role,
+    experienceLevel: experience,
+    skills: generateDefaultSkills(role, experience),
+  };
+  return {
+    ...recruit,
+    hireCost: offerHireCost(campaign.options, recruit, campaign.currentDate),
+    expirationDate: addDays(currentDate, getExpirationDays(experience)),
+  };
+}
+
+/**
+ * The day's VTOL pilot, on the few days there is one. Rolled from dice of its
+ * own, so the other applicants are those of a market without VTOL crews.
+ */
+function vtolApplicant(
+  campaign: ICampaign,
+  marketId: string,
+  multiplier: number,
+): IPersonnelMarketOffer[] {
+  const random = createDailyRandom(
+    campaign,
+    campaign.currentDate,
+    `${PERSONNEL_MARKET_STREAM_ID}-vtol`,
+  );
+  const share =
+    campaign.campaignType === CampaignType.CLAN
+      ? VTOL_PER_GROUND_CREW.clan
+      : VTOL_PER_GROUND_CREW.innerSphere;
+  if (random() >= GROUND_CREWS_A_DAY * share * multiplier) return [];
+  const role = CampaignPersonnelRole.VEHICLE_CREW_VTOL;
+  return [applicant(campaign, `${marketId}-vtol`, role, random)];
+}
+
 /** Generates personnel offers for a single day. */
 export function generatePersonnelForDay(
   campaign: ICampaign,
@@ -252,33 +314,22 @@ export function generatePersonnelForDay(
     return [];
   }
 
-  const count = calculateDailyRecruits(random);
+  // NewPersonnelMarket.java:1251-1258; never below a tenth (:110).
+  const multiplier = Math.max(
+    0.1,
+    campaign.options.personnelMarketApplicantMultiplier ?? 1,
+  );
+  const count = Math.round(calculateDailyRecruits(random) * multiplier);
   const currentDate = itemAt(campaign.currentDate.toISOString().split('T'), 0);
   const marketId = `pmo-${campaign.id}-${resolveCampaignSeed(campaign)}-${currentDate}`;
   const offers: IPersonnelMarketOffer[] = [];
 
   for (let i = 0; i < count; i++) {
     const role = selectRandomRole(random);
-    const experience = selectExperienceLevel(random);
-    const skills = generateDefaultSkills(role, experience);
-    const name = generateRandomName(random);
-    const expirationDate = addDays(currentDate, getExpirationDays(experience));
-    const recruit = {
-      id: `${marketId}-${i}`,
-      name,
-      role,
-      experienceLevel: experience,
-      skills,
-    };
-
-    offers.push({
-      ...recruit,
-      hireCost: offerHireCost(campaign.options, recruit, campaign.currentDate),
-      expirationDate,
-    });
+    offers.push(applicant(campaign, `${marketId}-${i}`, role, random));
   }
 
-  return offers;
+  return [...offers, ...vtolApplicant(campaign, marketId, multiplier)];
 }
 
 /**
@@ -314,16 +365,4 @@ export function removeExpiredOffers(
   currentDate: string,
 ): IPersonnelMarketOffer[] {
   return offers.filter((offer) => offer.expirationDate >= currentDate);
-}
-
-/** Finds and returns an offer by ID for hiring. */
-export function hirePerson(
-  offerId: string,
-  offers: readonly IPersonnelMarketOffer[],
-): { hired: IPersonnelMarketOffer | null; reason?: string } {
-  const offer = offers.find((o) => o.id === offerId);
-  if (!offer) {
-    return { hired: null, reason: 'Offer not found' };
-  }
-  return { hired: offer };
 }

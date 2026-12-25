@@ -49,7 +49,6 @@ describe('production builder alias parity', () => {
             ...configTestEnv,
             CONFIG_TEST_PHASE: phase,
             NEXT_PUBLIC_E2E_MODE: e2e,
-            MEKSTATION_SKIP_NEXT_TYPECHECK: 'false',
           },
         },
       );
@@ -84,4 +83,40 @@ describe('production builder alias parity', () => {
       );
     },
   );
+});
+
+describe('build identity', () => {
+  it.each([
+    ['phase-production-build', true],
+    ['phase-development-server', true],
+    ['phase-production-server', true],
+    ['phase-test', false],
+  ])('reads the sources and the catalog in %s: %s', (phase, named) => {
+    // The process that runs Jest may have been given them.
+    const env: NodeJS.ProcessEnv = { ...configTestEnv };
+    delete env.NEXT_PUBLIC_RULES_FINGERPRINT;
+    delete env.CATALOG_FINGERPRINT;
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        `
+          const loaded = (await import('./next.config.ts')).default;
+          const { env } = (loaded.default ?? loaded)('${phase}');
+          console.log(JSON.stringify([
+            env.NEXT_PUBLIC_RULES_FINGERPRINT,
+            env.CATALOG_FINGERPRINT,
+            process.env.NEXT_PUBLIC_RULES_FINGERPRINT,
+            process.env.CATALOG_FINGERPRINT,
+          ].map((value) => /^[0-9a-f]{64}$/.test(value ?? ''))));
+        `,
+      ],
+      { cwd: repoRoot, encoding: 'utf8', env },
+    );
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toEqual(Array(4).fill(named));
+  });
 });

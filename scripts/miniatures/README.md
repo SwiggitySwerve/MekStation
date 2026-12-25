@@ -194,6 +194,8 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts blackjack-bj-1 <dir>/Blackjack-BJ-1.stl <folder with the kit>
 node --import tsx scripts/miniatures/bodies/build.ts spider <dir>/Spider-SDR-5V.stl
+node --import tsx scripts/miniatures/bodies/build.ts valkyrie <dir>/Valkyrie-VLK-QA.stl <models repository>/bodies
+node --import tsx scripts/miniatures/bodies/build.ts phoenixhawk <dir>/Phoenix-Hawk-PXH-1.stl <models repository>/bodies
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
@@ -206,7 +208,15 @@ node --import tsx scripts/miniatures/bodies/build.ts firestarter <dir>/Firestart
 node --import tsx scripts/miniatures/bodies/build.ts charger <dir>/Charger-CGR-1A1.stl <folder with the print>
 ```
 
-The Spider and Shadow Hawk build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
+The Commando, Griffin, Rifleman, Shadow Hawk and Spider build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
+
+The Phoenix Hawk and the Valkyrie are sculpted outside MekStation. The shape, the built STL and the tool that builds it are in the [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures), in `bodies/<mech>/`. MekStation keeps an exact copy of the `parts.json` beside each STL. It pins the STL by SHA-256 and names its parts in order, and [sculpted.ts](bodies/sculpted.ts) splits the file by it. The part names carry the paint: `-glass` is glass, `-frame-` a dark joint, throat or vent, `-rim` and `-bearing` bare metal, and everything else armor. To add such a body:
+
+1. Copy its `parts.json` to `bodies/<mech>/`.
+2. Write `bodies/<mech>/index.ts`, which names the parts of the centre that stay with the legs.
+3. Add it to `SCULPTED` in [sculptedBodies.ts](bodies/sculptedBodies.ts).
+
+Tests of the real body read the STL from the folder in `MEKSTATION_MINIATURE_BODIES`, for example `<models repository>/bodies`. A missing or changed file there fails them. Without the variable they are skipped, or fail with `MEKSTATION_REQUIRE_MODELS=1`. Start the tests of a new body with `describeSoundBody` from [bodyFiles.test-support.ts](__tests__/bodyFiles.test-support.ts), which checks what holds for every body, and pin the number of its parts. A part's name starts with its section: `ct`, `lt`, `rt`, `hd`, `la`, `ra`, `ll` or `rl`.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:
 

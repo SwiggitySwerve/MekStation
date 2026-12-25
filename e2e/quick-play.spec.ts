@@ -10,6 +10,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
+import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
 import { getStoreState } from './helpers/store';
 
 // =============================================================================
@@ -55,6 +56,7 @@ interface QuickPlayRecoverySnapshot {
   readonly unitIds: readonly string[];
   readonly unitRefs: readonly string[];
   readonly stateUnitIds: readonly string[];
+  readonly waitingUnitIds: readonly string[];
   readonly movementReady: Record<string, boolean>;
   readonly weaponsReady: Record<string, boolean>;
 }
@@ -85,7 +87,12 @@ async function readQuickPlayRecoverySnapshot(
     const movementReady: Record<string, boolean> = {};
     const weaponsReady: Record<string, boolean> = {};
 
+    // A reinforcement has no place on the map before its turn.
+    const waiting = Object.keys(
+      state?.session?.currentState.reinforcements ?? {},
+    );
     for (const unit of units) {
+      if (waiting.includes(unit.id)) continue;
       movementReady[unit.id] =
         !!interactiveSession &&
         interactiveSession.getMovementCapability(unit.id) !== null;
@@ -97,7 +104,11 @@ async function readQuickPlayRecoverySnapshot(
       sessionId: state?.session?.id,
       unitIds: units.map((unit) => unit.id),
       unitRefs: units.map((unit) => unit.unitRef),
-      stateUnitIds: Object.keys(state?.session?.currentState.units ?? {}),
+      stateUnitIds: [
+        ...Object.keys(state?.session?.currentState.units ?? {}),
+        ...waiting,
+      ],
+      waitingUnitIds: waiting,
       movementReady,
       weaponsReady,
     };
@@ -287,10 +298,10 @@ test.describe('Quick Play Interactive Recovery', () => {
         ),
       ).toBe(true);
       expect(Object.keys(launched.movementReady)).toHaveLength(
-        launched.unitIds.length,
+        launched.unitIds.length - launched.waitingUnitIds.length,
       );
       expect(Object.keys(launched.weaponsReady)).toHaveLength(
-        launched.unitIds.length,
+        launched.unitIds.length - launched.waitingUnitIds.length,
       );
       expect(Object.values(launched.movementReady).every(Boolean)).toBe(true);
       expect(Object.values(launched.weaponsReady).every(Boolean)).toBe(true);
@@ -317,14 +328,15 @@ test.describe('Quick Play Interactive Recovery', () => {
       expect(recovered.sessionId).toBe(launched.sessionId);
       expect(recovered.unitIds).toEqual(launched.unitIds);
       expect(recovered.unitRefs).toEqual(launched.unitRefs);
+      expect(recovered.waitingUnitIds).toEqual(launched.waitingUnitIds);
       expect([...recovered.stateUnitIds].sort()).toEqual(
         [...recovered.unitIds].sort(),
       );
       expect(Object.keys(recovered.movementReady)).toHaveLength(
-        recovered.unitIds.length,
+        recovered.unitIds.length - recovered.waitingUnitIds.length,
       );
       expect(Object.keys(recovered.weaponsReady)).toHaveLength(
-        recovered.unitIds.length,
+        recovered.unitIds.length - recovered.waitingUnitIds.length,
       );
       expect(Object.values(recovered.movementReady).every(Boolean)).toBe(true);
       expect(Object.values(recovered.weaponsReady).every(Boolean)).toBe(true);
@@ -383,6 +395,45 @@ test.describe('Quick Play Interactive Recovery', () => {
 // =============================================================================
 // Quick Play - Auto-Resolve Battle
 // =============================================================================
+
+test.describe('Quick Play On A Slow Link', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  // The app turns a route change of three seconds into a full page load, which
+  // throws the page away and fetches the battle a second time.
+  test(
+    'should open a skirmish without loading the page again',
+    { tag: ['@smoke', '@game'] },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      const loads: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.isNavigationRequest() &&
+          request.frame() === page.mainFrame()
+        )
+          loads.push(new URL(request.url()).pathname);
+      });
+      await startInteractiveQuickSkirmish(
+        page,
+        [/Atlas AS7-D/i],
+        42,
+        async () => {
+          // Every request from here on takes longer than a route change may.
+          const session = await page.context().newCDPSession(page);
+          await session.send('Network.enable');
+          await session.send('Network.emulateNetworkConditions', {
+            offline: false,
+            latency: 3500,
+            downloadThroughput: -1,
+            uploadThroughput: -1,
+          });
+        },
+      );
+      expect(loads).toEqual(['/gameplay/quick']);
+    },
+  );
+});
 
 test.describe('Quick Play Auto-Resolve', () => {
   test(

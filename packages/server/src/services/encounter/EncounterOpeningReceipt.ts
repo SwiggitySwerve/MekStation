@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
+import { tableExists } from '@/services/persistence/tableExists';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { hashState } from '@/utils/events/hashUtils';
 import {
@@ -59,9 +60,7 @@ export interface IStoredOpeningCheck {
 }
 
 function hasOpeningReceipts(db: Database.Database): boolean {
-  return !!db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
-    .get(ENCOUNTER_OPENINGS_TABLE);
+  return tableExists(db, ENCOUNTER_OPENINGS_TABLE);
 }
 
 export function readOpeningReceipt(

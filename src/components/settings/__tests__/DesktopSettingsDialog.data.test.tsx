@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import type { TabContentProps } from '../DesktopSettingsDialog.tabs';
@@ -116,9 +116,16 @@ describe('Import Data', () => {
       await screen.findByRole('row', { name: 'Campaigns 2 5' }),
     ).toBeInTheDocument();
     expect(api.applyImport).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/every MekStation window closes/),
+    ).toBeInTheDocument();
 
+    // Another window can write between the review and the answer.
+    mockCapture.mockResolvedValue({ ok: true, snapshot: { later: true } });
     fireEvent.click(screen.getByRole('button', { name: 'Replace Everything' }));
-    expect(api.applyImport).toHaveBeenCalledWith('{"now":true}');
+    await waitFor(() =>
+      expect(api.applyImport).toHaveBeenCalledWith('{"later":true}'),
+    );
   });
 
   it('says before the import that solo campaigns go separate ways', async () => {

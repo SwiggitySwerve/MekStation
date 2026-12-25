@@ -66,20 +66,3 @@ export class FileError extends ServiceError {
     this.name = 'FileError';
   }
 }
-
-/**
- * Configuration error
- */
-export class ConfigurationError extends ServiceError {
-  constructor(message: string, details?: Record<string, unknown>) {
-    super(message, 'CONFIGURATION_ERROR', details);
-    this.name = 'ConfigurationError';
-  }
-}
-
-/**
- * Type guard to check if error is a ServiceError
- */
-export function isServiceError(error: unknown): error is ServiceError {
-  return error instanceof ServiceError;
-}

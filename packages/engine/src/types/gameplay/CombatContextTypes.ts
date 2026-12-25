@@ -6,12 +6,8 @@ import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
 import type { MechLocation } from '../construction/CriticalSlotAllocation';
 import type { TurretType } from '../unit/VehicleInterfaces';
-import type {
-  IDiceRoll,
-  IToHitModifierDetail,
-  IWeaponAttack,
-} from './CombatAttackTypes';
-import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
+import type { IToHitModifierDetail } from './CombatAttackTypes';
+import type { AimedLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type {
@@ -66,36 +62,6 @@ export interface IClusterHitRow {
   readonly hits: Record<number, number>;
 }
 
-/**
- * Cluster attack result.
- */
-export interface IClusterResult {
-  /** Weapon fired */
-  readonly weapon: IWeaponAttack;
-  /** Roll on cluster table */
-  readonly clusterRoll: IDiceRoll;
-  /** Number of missiles/projectiles that hit */
-  readonly hitsScored: number;
-  /** Damage per hit */
-  readonly damagePerHit: number;
-  /** Total damage */
-  readonly totalDamage: number;
-  /** Distribution of hits across locations */
-  readonly hitDistribution: readonly IClusterHitLocation[];
-}
-
-/**
- * Single cluster hit location.
- */
-export interface IClusterHitLocation {
-  /** Location hit */
-  readonly location: CombatLocation;
-  /** Hit location roll */
-  readonly roll: IDiceRoll;
-  /** Damage at this location */
-  readonly damage: number;
-}
-
 // =============================================================================
 // Combat Context
 // =============================================================================
@@ -145,10 +111,18 @@ interface IRangedUnitIdentity {
 }
 
 export interface IAttackerState extends IRangedUnitIdentity {
+  /** Moving and lost sensors cost a dual cockpit's gunner half. */
+  readonly dualCockpitGunner?: boolean;
   readonly gunnery: number;
+  /** In a chain whip grip, so shooting the other unit in it. */
+  readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
+  /** A failed skid roll this turn; it replaces the movement modifier. */
+  readonly skiddedThisTurn?: boolean;
   readonly isAirborne?: boolean;
   readonly outOfControl?: boolean;
+  /** An aircraft's sensor and fire control system hits. */
+  readonly aircraftHits?: { readonly sensor: number; readonly fcs: number };
   readonly heat: number;
   readonly damageModifiers: readonly IToHitModifierDetail[];
   readonly pilotWounds?: number;
@@ -158,6 +132,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly hasIndustrialStructure?: boolean;
   /** Arm damage by weapon id, for the weapons in a damaged arm. */
   readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
+  /** What a ProtoMech's arm criticals add, by weapon id. */
+  readonly protoArmCriticalsByWeapon?: Readonly<Record<string, number>>;
   /** What a shield on the arm adds, by weapon id. */
   readonly shieldToHitByWeapon?: Readonly<Record<string, number>>;
   readonly targetingComputer?: boolean;
@@ -225,7 +201,10 @@ export interface IAttackerState extends IRangedUnitIdentity {
  * Target combat state for to-hit calculation.
  */
 export interface ITargetState extends IRangedUnitIdentity {
+  /** Harder to hit while it moves on the ground. */
+  readonly dualCockpitPilot?: boolean;
   readonly motionType?: string;
+  readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
   readonly hexesMoved: number;
@@ -246,6 +225,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** A leg platoon whose prosthetic MASC makes it harder to hit. */
   readonly legMasc?: boolean;
+  /** The to-hit modifier for the size of a target platoon's beast mounts. */
+  readonly mountSizeToHit?: number;
   readonly abilities?: readonly string[];
   readonly isDodging?: boolean;
   readonly isEvading?: boolean;
@@ -316,7 +297,7 @@ export interface ITrooperState {
 
 /**
  * Squad-level combat slice for a BA unit. Carried alongside the immutable
- * `IBattleArmorUnit` construction record so the engine can track per-battle
+ * construction record so the engine can track per-battle
  * mutable state without mutating the unit definition.
  *
  * `swarmedByUnitIds` exists here so this interface can be embedded on ANY

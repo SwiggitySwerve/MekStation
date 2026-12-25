@@ -15,11 +15,9 @@ import {
   calculateEngineWeight,
   calculateIntegralHeatSinks,
   calculateWalkMP,
-  getAllValidEngineRatings,
   getBaseEngineWeight,
   getEngineCTSlots,
   getEngineSideTorsoSlots,
-  getTotalEngineSlots,
   isFusionEngine,
   validateEngineForTonnage,
   validateEngineRating,
@@ -131,7 +129,6 @@ describe('engine slot accounting', () => {
   it('Standard CT slots = 6, side-torso = 0', () => {
     expect(getEngineCTSlots(200, EngineType.STANDARD)).toBe(6);
     expect(getEngineSideTorsoSlots(EngineType.STANDARD)).toBe(0);
-    expect(getTotalEngineSlots(200, EngineType.STANDARD)).toBe(6);
   });
 
   // MegaMek 48fcb2f64 Engine.java:259-261 (LARGE_ENGINE above 400) and
@@ -141,17 +138,14 @@ describe('engine slot accounting', () => {
     expect(getEngineCTSlots(405, EngineType.STANDARD)).toBe(8);
     expect(getEngineCTSlots(450, EngineType.XL_IS)).toBe(8);
     expect(getEngineCTSlots(450, EngineType.COMPACT)).toBe(3);
-    expect(getTotalEngineSlots(450, EngineType.XL_IS)).toBe(14);
   });
 
   it('IS XL: 6 CT + 3 per side = 12 total', () => {
     expect(getEngineSideTorsoSlots(EngineType.XL_IS)).toBe(3);
-    expect(getTotalEngineSlots(200, EngineType.XL_IS)).toBe(12);
   });
 
   it('Clan XL: 6 CT + 2 per side = 10 total', () => {
     expect(getEngineSideTorsoSlots(EngineType.XL_CLAN)).toBe(2);
-    expect(getTotalEngineSlots(200, EngineType.XL_CLAN)).toBe(10);
   });
 
   it('Compact engines use 3 CT slots and 0 side', () => {
@@ -201,20 +195,6 @@ describe('isFusionEngine', () => {
     expect(isFusionEngine(EngineType.ICE)).toBe(false);
     expect(isFusionEngine(EngineType.FUEL_CELL)).toBe(false);
     expect(isFusionEngine(EngineType.FISSION)).toBe(false);
-  });
-});
-
-describe('getAllValidEngineRatings', () => {
-  it('returns a sorted ascending list of multiples of 5 from 10 to 500', () => {
-    const ratings = getAllValidEngineRatings();
-    expect(ratings[0]).toBe(10);
-    expect(ratings[ratings.length - 1]).toBe(500);
-    // Sorted ascending
-    for (let i = 1; i < ratings.length; i++) {
-      expect(ratings[i]).toBeGreaterThan(ratings[i - 1]);
-    }
-    // All multiples of 5
-    expect(ratings.every((r) => r % 5 === 0)).toBe(true);
   });
 });
 

@@ -12,6 +12,7 @@ import { hasPilotingAptitude, rollSkillDice } from '../naturalAptitude';
 import { legsCannotHold } from './legModifiers';
 import {
   calculatePSRModifiers,
+  gyroCannotHold,
   type IPSRModifierCalculationInput,
   type IPSRResolutionOptions,
   normalizeResolutionOptions,
@@ -152,38 +153,18 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
   const input = normalizeResolvePSRInput(args);
   const { pilotingSkill, psr, diceRoller = defaultD6Roller } = input;
   const usesFixedTargetNumber = psr.fixedTargetNumber !== undefined;
-  const modifiers = calculatePSRModifiers({
-    psr,
-    componentDamage: input.componentDamage,
-    pilotWounds: input.pilotWounds,
-    gyroType: input.gyroType,
-    optionalRules: input.optionalRules,
-    unitQuirks: input.unitQuirks,
-    pilotAbilities: input.pilotAbilities,
-    neuralInterfaceActive: input.neuralInterfaceActive,
-    neuralInterfaceMode: input.neuralInterfaceMode,
-    hasDNICockpitMod: input.hasDNICockpitMod,
-    isQuadMek: input.isQuadMek,
-    isTripodMek: input.isTripodMek,
-    destroyedLocations: input.destroyedLocations,
-    unitType: input.unitType,
-    sprintedThisTurn: input.sprintedThisTurn,
-    cockpitType: input.cockpitType,
-    headSensorHits: input.headSensorHits,
-    weatherModifiers: input.weatherModifiers,
-    fatigueModifier: input.fatigueModifier,
-    pilotingSkill,
-  });
+  const modifiers = calculatePSRModifiers(input);
 
   const totalModifier = modifiers.reduce((sum, m) => sum + m.value, 0);
 
   // An unconscious pilot fails every check (MegaMek 48fcb2f64
   // Entity.java:8869-8872, TWGameManager.java:18418-18445), and so does a 'Mech
-  // without the legs to stand on.
+  // without the legs or the gyro to stand on.
   const automaticFailure =
     psr.automaticFailure === true ||
     input.pilotConscious === false ||
-    legsCannotHold(input);
+    legsCannotHold(input) ||
+    gyroCannotHold(input);
 
   // Internal diagnostic TN retains the old arithmetic/dice behavior. Events
   // project the explicit automatic-failure arm and never store this Infinity.
@@ -224,13 +205,7 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
  */
 export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
   const input = normalizeResolveAllPSRsInput(args);
-  const {
-    pilotingSkill,
-    pendingPSRs,
-    componentDamage,
-    pilotWounds,
-    diceRoller = defaultD6Roller,
-  } = input;
+  const { pendingPSRs, diceRoller = defaultD6Roller } = input;
 
   if (pendingPSRs.length === 0) {
     return {
@@ -244,30 +219,7 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
   const clearedPSRs: IPendingPSR[] = [];
 
   for (const [i, psr] of pendingPSRs.entries()) {
-    const result = resolvePSR({
-      pilotingSkill,
-      psr,
-      componentDamage,
-      pilotWounds,
-      diceRoller,
-      gyroType: input.gyroType,
-      optionalRules: input.optionalRules,
-      unitQuirks: input.unitQuirks,
-      pilotAbilities: input.pilotAbilities,
-      neuralInterfaceActive: input.neuralInterfaceActive,
-      neuralInterfaceMode: input.neuralInterfaceMode,
-      hasDNICockpitMod: input.hasDNICockpitMod,
-      isQuadMek: input.isQuadMek,
-      isTripodMek: input.isTripodMek,
-      destroyedLocations: input.destroyedLocations,
-      unitType: input.unitType,
-      sprintedThisTurn: input.sprintedThisTurn,
-      pilotConscious: input.pilotConscious,
-      cockpitType: input.cockpitType,
-      headSensorHits: input.headSensorHits,
-      weatherModifiers: input.weatherModifiers,
-      fatigueModifier: input.fatigueModifier,
-    });
+    const result = resolvePSR({ ...input, psr, diceRoller });
     results.push(result);
 
     if (!result.passed) {

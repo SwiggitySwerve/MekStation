@@ -5,51 +5,24 @@
  * Validates that all 13 handlers work correctly with the UnitTypeRegistry.
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  type UnitTypeRegistry,
-  getUnitTypeRegistry,
-} from '../../UnitTypeRegistry';
+import { getUnitTypeRegistry } from '../../UnitTypeRegistry';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-  getSupportedUnitTypes,
 } from '../initializeHandlers';
-// ============================================================================
-// Test Setup
-// ============================================================================
-import {
-  createBaseDocument,
-  createVehicleDocument,
-  createVTOLDocument,
-  createSupportVehicleDocument,
-  createAerospaceDocument,
-  createConventionalFighterDocument,
-  createSmallCraftDocument,
-  createBattleArmorDocument,
-  createInfantryDocument,
-  createProtoMechDocument,
-  createDropShipDocument,
-  createWarShipDocument,
-  createJumpShipDocument,
-  createSpaceStationDocument,
-  createDocumentForUnitType,
-  DOCUMENT_FACTORIES_BY_UNIT_TYPE,
-} from './HandlerIntegration.test-helpers';
-
 describe('Handler Integration', () => {
   beforeEach(() => {
     // Clear registry before each test
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
 
   afterEach(() => {
     // Clean up
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
@@ -105,7 +78,8 @@ describe('Handler Integration', () => {
     });
 
     it('should return correct supported unit types', () => {
-      const types = getSupportedUnitTypes();
+      initializeUnitTypeHandlers();
+      const types = getUnitTypeRegistry().getRegisteredTypes().map(String);
 
       expect(types).toContain('Vehicle');
       expect(types).toContain('VTOL');

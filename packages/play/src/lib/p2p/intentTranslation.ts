@@ -27,7 +27,6 @@ import type {
   IMovementCapability,
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
-import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import {
   GamePhase,
@@ -37,12 +36,11 @@ import {
   type IGameSession,
   canLocalPeerControlUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { d6RollerFromDice, type DiceRoller } from '@/utils/gameplay/diceTypes';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import { createWithdrawalDeclaredEvent } from '@/utils/gameplay/gameEvents/morale';
 import { createFacingChangedEvent } from '@/utils/gameplay/gameEvents/movement';
-import {
-  createPhysicalAttackDeclaredEvent,
-  createUnitEjectedEvent,
-} from '@/utils/gameplay/gameEvents/statusPhysical';
+import { createPhysicalAttackDeclaredEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
 import { requestSpot, validateTorsoTwist } from '@/utils/gameplay/gameSession';
 import {
   COMMITTED_DECLARATION_REASON,
@@ -55,6 +53,7 @@ import {
   physicalAttackLimbForDeclaration,
   physicalAttackLimbsUsedThisTurn,
 } from '@/utils/gameplay/physicalAttacks';
+import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
 import { entryAt } from '@/utils/indexed';
 
 import {
@@ -67,6 +66,7 @@ import {
   translateConfirmHeat,
   translateEndPhase,
   translateGoProne,
+  translateChangeAltitude,
   translateStand,
   translatePassActivation,
 } from './intentTranslationCommandTranslators';
@@ -87,6 +87,7 @@ export {
   buildEjectIntent,
   buildEndPhaseIntent,
   buildGoProneIntent,
+  buildChangeAltitudeIntent,
   buildRequestSpotIntent,
   buildStandIntent,
   buildTorsoTwistIntent,
@@ -99,6 +100,7 @@ export {
   type IEjectIntentPayload,
   type IEndPhaseIntentPayload,
   type IGoProneIntentPayload,
+  type IChangeAltitudeIntentPayload,
   type IStandIntentPayload,
   type IWithdrawIntentPayload,
 } from './intentTranslationPayloads';
@@ -150,6 +152,11 @@ export type IntentTranslationCommand =
       readonly unitId: string;
     }
   | {
+      readonly kind: 'changeAltitude';
+      readonly unitId: string;
+      readonly direction: 'up' | 'down';
+    }
+  | {
       readonly kind: 'activateMovementEnhancement';
       readonly unitId: string;
       readonly enhancement: 'MASC' | 'Supercharger';
@@ -163,6 +170,7 @@ export type IntentTranslationCommand =
       readonly path?: readonly IHexCoordinate[];
       readonly backward?: boolean;
       readonly backwardHexes?: readonly number[];
+      readonly stayProne?: boolean;
     };
 
 export interface IIntentCommandTranslation {
@@ -187,7 +195,7 @@ export interface IIntentTranslationAuthorityContext {
    * Optional authoritative dice roller used when movement translation needs to
    * resolve a prone stand-up or MASC/Supercharger check inline. When omitted,
    * moves that may need one route through the host-owned `applyMovement` command instead of
-   * rolling uncontrolled randomness.
+   * rolling uncontrolled randomness. An ejection needs it.
    */
   readonly diceRoller?: DiceRoller;
 }
@@ -238,6 +246,7 @@ const INTENT_TRANSLATORS: Partial<
   stand: translateStand,
   passActivation: translatePassActivation,
   goProne: translateGoProne,
+  changeAltitude: translateChangeAltitude,
   activateMovementEnhancement: translateActivateMovementEnhancement,
   torsoTwist: translateTorsoTwist,
   declareAttack: translateDeclareAttack,
@@ -308,7 +317,8 @@ function translateDeclarePhysical(
     return { ok: false, reason: 'malformed-payload' };
   }
 
-  if (session.currentState.phase !== GamePhase.PhysicalAttack) {
+  const phase = phaseOfMeleeOrder(payload.attackType);
+  if (session.currentState.phase !== phase) {
     return { ok: false, reason: 'wrong-phase' };
   }
 
@@ -361,6 +371,11 @@ function translateDeclarePhysical(
     payload.attackType,
     payload.toHitNumber ?? attacker?.piloting ?? 5,
     declaredLimb,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    phase,
   );
 
   return { ok: true, events: [event] };
@@ -406,6 +421,7 @@ function translateRequestSpot(
 function translateEject(
   intent: IGameIntent,
   session: IGameSession,
+  authority: IIntentTranslationAuthorityContext | undefined,
 ): IntentTranslationResult {
   const payload = asEjectPayload(intent.payload);
   if (!payload) {
@@ -416,15 +432,20 @@ function translateEject(
     return { ok: false, reason: 'unowned-unit' };
   }
 
-  const event = createUnitEjectedEvent(
-    session.id,
-    session.events.length,
-    session.currentState.turn,
-    session.currentState.phase,
-    payload.unitId,
-    'player_declared',
-  );
-  return { ok: true, events: [event] };
+  if (!authority?.diceRoller) {
+    return {
+      ok: false,
+      reason: 'unsupported-intent',
+      detail: 'Host dice authority is unavailable',
+    };
+  }
+  return {
+    ok: true,
+    events: ejectionEvents(session, payload.unitId, {
+      reason: 'player_declared',
+      d6Roller: d6RollerFromDice(authority.diceRoller),
+    }),
+  };
 }
 
 function translateWithdraw(

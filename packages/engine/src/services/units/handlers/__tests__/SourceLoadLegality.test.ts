@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -196,18 +195,18 @@ describe('source loading separately from construction validity', () => {
     },
   );
 
-  it('retains parser failures and explicit unsupported dispatch', () => {
+  it('retains parser failures and refuses another type of document', () => {
     expect(parser.parse('malformed')).toMatchObject({ success: false });
     expect(parser.parse('<UnitType>UnknownCraft</UnitType>')).toMatchObject({
       success: false,
     });
     expect(
-      parser.parseByUnitType(
+      parser.parse(
         '<UnitType>Warship</UnitType><Name>Unsupported</Name><tonnage>100000</tonnage><year>3050</year>',
       ),
     ).toMatchObject({
       success: true,
-      result: { kind: 'unsupported' },
+      data: { document: { unitType: 'Warship' } },
     });
     expect(createVTOLHandler().parse(smallCraftDocument()).success).toBe(false);
   });
@@ -267,7 +266,6 @@ it('allows a Quad main-gun mount and checks glider running speed', () => {
   );
 });
 
-const corpus = process.env.CONSTRUCTION_CORPUS;
 it.each([
   [72, true],
   [73, false],
@@ -292,81 +290,3 @@ it.each([
       'kg is greater than 14000.0 kg',
     );
 });
-
-(corpus ? it : it.skip)(
-  'measures pinned ProtoMech, aerospace and capital validity',
-  () => {
-    const parser = new BlkParserService();
-    const families = [
-      'ProtoMek',
-      'AeroSpaceFighter',
-      'ConvFighter',
-      'SmallCraft',
-      'FixedWingSupport',
-      'Dropship',
-      'Jumpship',
-      'Warship',
-      'SpaceStation',
-    ];
-    const rows = readFileSync(join(corpus!, 'oracle.jsonl'), 'utf8')
-      .trim()
-      .split('\n')
-      .map(
-        (line) =>
-          JSON.parse(line) as {
-            path: string;
-            sha256: string;
-            concreteFamily: string;
-            construction: { valid: boolean; diagnostics: string };
-          },
-      )
-      .filter((row) => families.includes(row.concreteFamily));
-    const results = rows.map((row) => {
-      const content = readFileSync(
-        join(corpus!, 'sources', row.path),
-        'utf8',
-      ).replace(/\r\n/g, '\n');
-      expect(createHash('sha256').update(content).digest('hex')).toBe(
-        row.sha256,
-      );
-      const doc = parser.parse(content);
-      if (!doc.success) throw new Error(JSON.stringify(doc.error));
-      const handler = getUnitTypeRegistry().getHandlerForDocument(
-        doc.data.document,
-      );
-      if (!handler) throw new Error(row.path);
-      const parsed = handler.parse(doc.data.document);
-      return {
-        path: row.path,
-        family: row.concreteFamily,
-        java: row.construction.valid,
-        javaDiagnostics: row.construction.diagnostics,
-        loaded: parsed.success,
-        local: parsed.success
-          ? handler.validate(parsed.data.unit)
-          : parsed.error,
-        bv: parsed.success ? handler.calculateBV(parsed.data.unit) : null,
-      };
-    });
-    writeFileSync(
-      join(corpus!, `${process.env.CONSTRUCTION_PHASE}.json`),
-      JSON.stringify(results, null, 2),
-    );
-    expect(results).toHaveLength(1100);
-    if (process.env.CONSTRUCTION_PHASE === 'after') {
-      const before = JSON.parse(
-        readFileSync(join(corpus!, 'before.json'), 'utf8'),
-      ) as Array<{ path: string; loaded: boolean; bv: number | null }>;
-      const loadingAndBV = (rows: typeof before) =>
-        rows.map(({ path, loaded, bv }) => ({ path, loaded, bv }));
-      expect(loadingAndBV(results)).toEqual(loadingAndBV(before));
-      expect(
-        results.filter(
-          (row) =>
-            row.family === 'ProtoMek' &&
-            (!('isValid' in row.local) || row.java !== row.local.isValid),
-        ),
-      ).toEqual([]);
-    }
-  },
-);

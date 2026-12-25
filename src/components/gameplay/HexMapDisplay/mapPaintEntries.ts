@@ -2,7 +2,10 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 
 import {
   MAP_ARC_PAINT,
+  MAP_ARTILLERY_PAINT,
   MAP_COVER_RIM,
+  MAP_EXIT_PAINT,
+  MAP_FIRE_PAINT,
   MAP_FRONT_EDGE,
   MAP_HEX_PAINT,
   MAP_MINE_PAINT,
@@ -10,6 +13,7 @@ import {
   MAP_PIN_PAINT,
   MAP_SENSOR_EDGE,
   MAP_SIGHT_PAINT,
+  MAP_SMOKE_PAINT,
   type IMapPaint,
   type MapFillStrengths,
 } from '@/constants/mapOverlays';
@@ -147,10 +151,28 @@ export function mapKeyEntries(
       dash: '4 3',
     },
     {
+      id: 'fire',
+      label: 'Fire',
+      fill: MAP_FIRE_PAINT.fill,
+      icon: 'flame',
+    },
+    {
+      id: 'smoke',
+      label: 'Smoke',
+      fill: MAP_SMOKE_PAINT.fill,
+      icon: 'smoke',
+    },
+    {
       id: 'mines',
       label: 'Minefield',
       fill: MAP_MINE_PAINT.fill,
       icon: 'mine',
+    },
+    {
+      id: 'artillery',
+      label: 'Your Artillery, Turn It Lands',
+      fill: MAP_ARTILLERY_PAINT.fill,
+      icon: 'indirect-fire',
     },
     {
       id: 'pin',
@@ -162,5 +184,11 @@ export function mapKeyEntries(
     objective('friendly', 'Friendly Objective'),
     objective('enemy', 'Enemy Objective'),
     objective('contested', 'Contested Objective'),
+    {
+      id: 'exit-edge',
+      label: 'Exit Edge',
+      fillOpacity: 0.3,
+      ...MAP_EXIT_PAINT,
+    },
   ];
 }

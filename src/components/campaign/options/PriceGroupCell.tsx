@@ -1,5 +1,5 @@
 /** One group in one technology: its multiplier and whether it may be bought. */
-import React, { useId, useState } from 'react';
+import React, { useId } from 'react';
 
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
@@ -21,6 +21,7 @@ import {
 import { entryAt } from '@/utils/indexed';
 
 import { PRICE_TECH_LABELS } from './PriceGroupRows';
+import { useTypedNumber } from './useTypedNumber';
 
 export interface PriceGroupCellProps {
   readonly options: ICampaignOptions;
@@ -64,8 +65,6 @@ export function PriceGroupCell({
   onChange,
   onEdit,
 }: PriceGroupCellProps): React.ReactElement {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | undefined>();
   const errorId = useId();
   const root = group.parent === undefined;
   const own = root
@@ -73,6 +72,7 @@ export function PriceGroupCell({
     : options.priceGroups?.[priceCellId(group.id, tech)];
   const times = groupMultiplier(options, group.id, tech);
   const buying = groupMayBuy(options, group.id, tech);
+  const { draft, setDraft, error, setError } = useTypedNumber(times.value);
   const inherited = !root && own?.multiplier === undefined;
   const column = PRICE_TECH_LABELS[group.tree][tech];
   const name = `${group.label}, ${column}`;

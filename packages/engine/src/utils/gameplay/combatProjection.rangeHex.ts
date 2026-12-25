@@ -1,6 +1,7 @@
 import type {
   ICombatRangeHex,
   IHexCoordinate,
+  IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -8,8 +9,10 @@ import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { ICombatProjectionInput } from './combatProjection.types';
 
+import { placeOf, unitsPassing } from './aerospace/flightAttack';
 import { canWeaponFireIndirectly } from './attackLegality';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
+import { shelterAbsorption } from './buildingShelter';
 import { expectedDamageForProjection } from './combatProjection.expectedDamage';
 import {
   lineOfSightBlockerForLOS,
@@ -52,6 +55,7 @@ import {
 } from './groundToGround';
 import { isRepresentedVehicleAttacker } from './hullDownRestrictions';
 import { losOptionsForEndpoints } from './lineOfSight.occupied';
+import { loadedStatus } from './mmlRounds';
 import { hasGunneryAptitude } from './naturalAptitude';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from './toHit';
@@ -145,9 +149,23 @@ function buildCombatRangeHex(
     projectedTargetUnit: targetState.projectedTargetUnit,
     directLos: targetHasDirectLos,
     attackerIsRepresentedVehicle,
-    primaryTargetId: input.primaryTargetId,
+    firedTargetIds: input.firedTargetIds,
   });
+  const shelter =
+    combatState && targetState.projectedTargetUnit
+      ? shelterAbsorption(
+          {
+            events: [],
+            turn: combatState.turn,
+            phase: combatState.phase,
+            board: grid,
+          },
+          { ...targetState.projectedTargetUnit, position: hex },
+          attackerUnit && { ...attackerUnit, position: attacker.position },
+        )
+      : 0;
   const mountState = deriveAvailableWeaponState({
+    shelter,
     distance: rangeArc.distance,
     target: targetState.projectedTargetUnit,
     grid,
@@ -186,6 +204,7 @@ function buildCombatRangeHex(
           indirectCandidates,
           rangeArc.distance,
           targetState.projectedTargetUnit,
+          shelter,
         )
       : mountState;
   const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
@@ -217,6 +236,7 @@ function buildCombatRangeHex(
     minimumRangeApplies,
   });
   const baseWeaponRangeOptions = deriveCombatWeaponRangeOptions({
+    shelter,
     weapons: input.weapons,
     target: targetState.projectedTargetUnit,
     shooter: attackerUnit,
@@ -232,6 +252,10 @@ function buildCombatRangeHex(
   const targetVisibilityState = targetState.shouldProjectSelectedTarget
     ? targetState.selectedTargetContact!.visibility
     : summarizeTargetVisibility(targetContacts);
+  const visibilityBlockedReason = visibilityBlockedReasonForHex(
+    targetVisibilityState,
+    targetState.visibleTargetUnitIds.length,
+  );
   const attackInvalidState = deriveAttackInvalidState({
     hasTarget:
       targetState.shouldProjectSelectedTarget ||
@@ -249,10 +273,7 @@ function buildCombatRangeHex(
     los,
     operationalWeaponCount: input.operationalWeapons.length,
     weaponReadinessInvalidState: input.weaponReadinessInvalidState,
-    visibilityBlockedReason: visibilityBlockedReasonForHex(
-      targetVisibilityState,
-      targetState.visibleTargetUnitIds.length,
-    ),
+    visibilityBlockedReason,
     weaponEnvironmentInvalidState: deriveWeaponEnvironmentInvalidState({
       proneFire,
       grid,
@@ -264,7 +285,7 @@ function buildCombatRangeHex(
       projectedTargetUnit: targetState.projectedTargetUnit,
       directLos: targetHasDirectLos,
       attackerIsRepresentedVehicle,
-      primaryTargetId: input.primaryTargetId,
+      firedTargetIds: input.firedTargetIds,
     }),
     indirectFirePermitted: indirectFire?.available === true,
     attackerId: attacker.unitId,
@@ -290,18 +311,19 @@ function buildCombatRangeHex(
   const targetAirborneTerrainFeatures = terrainFeaturesFromString(
     terrainHex?.terrain ?? '',
   );
+  const usableRangeBracket = deriveUsableRangeBracket({
+    availableWeapons: availableWeaponState.availableWeapons,
+    distance: rangeArc.distance,
+    fallbackRangeBracket: rangeArc.rangeBracket,
+  });
   const toHitProjection = attackable
     ? deriveToHitProjection({
         attacker,
-        primaryTargetId: input.primaryTargetId,
+        firedTargetIds: input.firedTargetIds,
         firingFacts: input.firingFactsByUnit?.[attacker.unitId],
         targetUnitId: targetState.projectedTargetUnitId,
         combatState,
-        rangeBracket: deriveUsableRangeBracket({
-          availableWeapons: availableWeaponState.availableWeapons,
-          distance: rangeArc.distance,
-          fallbackRangeBracket: rangeArc.rangeBracket,
-        }),
+        rangeBracket: usableRangeBracket,
         distance: rangeArc.distance,
         weapons: availableWeaponState.availableWeapons,
         targetPartialCover: targetCoverState.targetCover.partialCover,
@@ -316,16 +338,11 @@ function buildCombatRangeHex(
       })
     : undefined;
   const effectiveRangeBracket =
-    toHitProjection?.rangeBracket ??
-    deriveUsableRangeBracket({
-      availableWeapons: availableWeaponState.availableWeapons,
-      distance: rangeArc.distance,
-      fallbackRangeBracket: rangeArc.rangeBracket,
-    });
+    toHitProjection?.rangeBracket ?? usableRangeBracket;
   const weaponRangeOptions = withPerWeaponToHitProjections({
     enabled: attackable && toHitProjection !== undefined,
     options: baseWeaponRangeOptions,
-    primaryTargetId: input.primaryTargetId,
+    firedTargetIds: input.firedTargetIds,
     firingFacts: input.firingFactsByUnit?.[attacker.unitId],
     attacker,
     targetUnitId: targetState.projectedTargetUnitId,
@@ -395,10 +412,7 @@ function buildCombatRangeHex(
     targetVisibilityState,
     visibleTargetUnitIds: targetState.visibleTargetUnitIds,
     obscuredTargetUnitIds: targetState.obscuredTargetUnitIds,
-    visibilityBlockedReason: visibilityBlockedReasonForHex(
-      targetVisibilityState,
-      targetState.visibleTargetUnitIds.length,
-    ),
+    visibilityBlockedReason,
     attackable,
     weaponIdsInRange: rangeArc.weaponIdsInRange,
     weaponIdsInArc: rangeArc.weaponIdsInArc,
@@ -428,13 +442,62 @@ function buildCombatRangeHex(
   };
 }
 
+/**
+ * The projection of a hex. For a shot from or at an aircraft in flight the two
+ * units are shown where they pass each other, as the engine resolves it.
+ */
+function rangeHexThroughFlight(
+  input: IPreparedProjectionInput,
+  hex: IHexCoordinate,
+): ICombatRangeHex {
+  const { attacker, combatState, targetUnitId, tokens } = input;
+  if (!combatState) return buildCombatRangeHex(input, hex);
+  const contacts = targetIdsAtHex(hex, attacker, tokens).filter(
+    ({ attackable }) => attackable,
+  );
+  const target =
+    contacts.find(({ unitId }) => unitId === targetUnitId) ?? contacts[0];
+  const units = target
+    ? unitsPassing(combatState.units, attacker.unitId, target.unitId)
+    : combatState.units;
+  const shown = target && units[target.unitId];
+  if (!shown || units === combatState.units)
+    return buildCombatRangeHex(input, hex);
+  const place = (token: IUnitToken): IUnitToken => {
+    const unit = units[token.unitId];
+    return unit && unit !== combatState.units[token.unitId]
+      ? { ...token, ...placeOf(unit) }
+      : token;
+  };
+  return {
+    ...buildCombatRangeHex(
+      {
+        ...input,
+        attacker: place(attacker),
+        combatState: { ...combatState, units },
+        tokens: tokens
+          .filter(
+            ({ unitId, side }) =>
+              side === attacker.side || unitId === target.unitId,
+          )
+          .map(place),
+      },
+      shown.position,
+    ),
+    hex,
+  };
+}
+
 export function deriveCombatRangeHexes({
   attacker,
   ...input
 }: ICombatProjectionInput): readonly ICombatRangeHex[] {
   if (!attacker) return [];
 
-  const operationalWeapons = input.weapons.filter(isOperationalWeaponStatus);
+  const ammoState = input.combatState?.units[attacker.unitId]?.ammoState;
+  const operationalWeapons = input.weapons
+    .filter(isOperationalWeaponStatus)
+    .map((weapon) => loadedStatus(weapon, ammoState));
   const attackingUnitIds =
     input.attackingUnitIds ??
     (input.combatState
@@ -451,7 +514,7 @@ export function deriveCombatRangeHexes({
   });
 
   return input.hexes.map((hex) =>
-    buildCombatRangeHex(
+    rangeHexThroughFlight(
       {
         ...input,
         attacker,

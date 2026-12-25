@@ -1,5 +1,6 @@
 /**
- * What kind of battle it is. The units come on the next page, so this form
+ * What kind of battle it is. The units come on the next page, or in the lobby
+ * with hidden information, so this form
  * has the same height for every team size.
  *
  * Sizes come from the layout table the server seats players by, and the
@@ -8,8 +9,10 @@
 import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import {
   CORE_RULES,
   CORE_RULES_HEADING,
@@ -20,18 +23,39 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
+import {
+  defaultSeats,
+  hasTwoSides,
+  HOSTED_LAYOUTS,
+} from '@/types/multiplayer/Lobby';
+import {
+  canHideInformation,
+  hidesInformation,
+  HIDDEN_INFORMATION_HELP,
+  HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
+  HIDDEN_INFORMATION_OPTIONS,
+} from '@/utils/gameplay/hiddenInformation';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
+  minefieldSettingOf,
+  minefieldSummary,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import {
+  CUSTOM_OBJECTIVE,
+  OBJECTIVE_NEEDS_TWO_SIDES,
+  OBJECTIVE_OPTIONS,
+  objectiveSummary,
+  playedObjective,
+} from './matchObjective';
 import { teamSize } from './teamSize';
 
 export interface ICreateMatchFormProps {
   readonly draft: IMatchDraft;
   readonly onChange: (patch: Partial<IMatchDraft>) => void;
-  /** Goes on to the units. */
+  /** Goes on to the units, or creates the match when they come later. */
   readonly onSubmit: () => void;
   readonly busy?: boolean;
   readonly error?: string | null;
@@ -45,7 +69,7 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
   const seats = defaultSeats(layout);
   return {
     value: layout,
-    label: `${teamSize(seats)} (${seats.length} Seats)`,
+    label: `${layout.startsWith('ffa') ? 'Free-for-All' : teamSize(seats)} (${seats.length} Seats)`,
   };
 });
 
@@ -55,6 +79,17 @@ const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up 
 
 const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
+
+/** The heading of the folded conditions, with what is set in them. */
+function conditionsTitle({ conditions, minefields }: IMatchDraft): string {
+  const chosen = [
+    minefieldSummary(minefieldSettingOf(minefields ?? '')),
+    conditions &&
+      Object.keys(conditions).length > 0 &&
+      describeBattleConditions(conditions),
+  ].filter(Boolean);
+  return ['Battle Conditions', ...chosen].join(' · ');
+}
 
 export function CreateMatchForm({
   draft,
@@ -66,6 +101,8 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const canHide = canHideInformation(layout);
+  const objective = playedObjective(draft);
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -128,13 +165,65 @@ export function CreateMatchForm({
         />
       </div>
       <Select
-        id="cm-minefields"
-        label="Minefields"
-        description={<span className="text-sm">{MINEFIELD_HELP}</span>}
+        id="cm-objective"
+        label="Objective"
+        description={
+          <span className="text-sm">
+            {hasTwoSides(layout)
+              ? objectiveSummary(objective)
+              : OBJECTIVE_NEEDS_TWO_SIDES}
+          </span>
+        }
         variant="compact"
-        value={draft.minefields ?? ''}
-        onChange={(e) => onChange({ minefields: e.target.value })}
-        options={[...MINEFIELD_OPTIONS]}
+        disabled={!hasTwoSides(layout)}
+        value={objective}
+        onChange={(e) => onChange({ objective: e.target.value })}
+        options={OBJECTIVE_OPTIONS}
+      />
+      {objective === CUSTOM_OBJECTIVE && (
+        <Input
+          id="cm-customObjective"
+          label="Objective Description"
+          variant="compact"
+          type="text"
+          required
+          maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+          value={draft.customObjective ?? ''}
+          onChange={(e) => onChange({ customObjective: e.target.value })}
+        />
+      )}
+      <Disclosure title={conditionsTitle(draft)}>
+        <div className="space-y-4">
+          <Select
+            id="cm-minefields"
+            label="Minefields"
+            description={<span className="text-sm">{MINEFIELD_HELP}</span>}
+            variant="compact"
+            value={draft.minefields ?? ''}
+            onChange={(e) => onChange({ minefields: e.target.value })}
+            options={[...MINEFIELD_OPTIONS]}
+          />
+          <BattleConditionsControls
+            conditions={draft.conditions}
+            onChange={(conditions) => onChange({ conditions })}
+          />
+        </div>
+      </Disclosure>
+      <Select
+        id="cm-hiddenInformation"
+        label="Hidden Information"
+        description={
+          <span className="text-sm">
+            {canHide
+              ? HIDDEN_INFORMATION_HELP
+              : HIDDEN_INFORMATION_NEEDS_TWO_SIDES}
+          </span>
+        }
+        variant="compact"
+        disabled={!canHide}
+        value={canHide ? (draft.hiddenInformation ?? '') : ''}
+        onChange={(e) => onChange({ hiddenInformation: e.target.value })}
+        options={[...HIDDEN_INFORMATION_OPTIONS]}
       />
       <Disclosure
         title={ruleGroupTitle(
@@ -158,7 +247,7 @@ export function CreateMatchForm({
         fullWidth
         disabled={busy}
       >
-        Choose Units
+        {hidesInformation(draft) ? 'Create Match' : 'Choose Units'}
       </Button>
     </form>
   );

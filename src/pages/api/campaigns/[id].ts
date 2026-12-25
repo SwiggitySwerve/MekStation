@@ -29,7 +29,12 @@
  *          takes a unit fighting in this session's battle off the roster is
  *          refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
  *          for a part the campaign's options rule out is refused `403` with
- *          code `PART_NOT_ALLOWED` (`orderableParts`). Every refusal writes
+ *          code `PART_NOT_ALLOWED` (`orderableParts`), one that opens a
+ *          second refit for a unit with `REFIT_ALREADY_OPEN`
+ *          (`savedRefitRefusal`), and one whose money
+ *          does not follow from the stored record with `MONEY_MISMATCH`
+ *          (`savedMoneyRefusal`). Training paid for in the save takes the
+ *          pilot's experience in the same transaction. Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
  *          co-op host holds the campaign, everyone is refused: no usable
@@ -52,6 +57,7 @@ import {
   varyByLifecycleRules,
 } from '@/api-routes/campaignLifecycleGate';
 import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
+import { recordFor } from '@/api-routes/doorGuest';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -66,6 +72,9 @@ import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHost
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
+import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -77,6 +86,7 @@ import {
   getCampaignHostRegistry,
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   deleteCampaign,
@@ -84,7 +94,12 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
+import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  SavedTrainingError,
+  trainSavedPilots,
+} from '@/services/pilots/trainSavedPilots';
 
 /**
  * The typed stale-write refusal (umbrella 8.3/8.4). Carries the server's
@@ -107,6 +122,7 @@ const LIVE_COOP_SESSION_REASON = 'live-coop-session';
 
 type ErrorResponse =
   | { error: string }
+  | { error: string; code: typeof SOLO_CAMPAIGN_CODE }
   | {
       error: string;
       kind: 'blocked';
@@ -177,12 +193,20 @@ const UNIT_IN_BATTLE = 'UNIT_IN_BATTLE';
 /** Why a save with an order the campaign's options rule out is refused. */
 const PART_NOT_ALLOWED = 'PART_NOT_ALLOWED';
 
-type PartOrderRefusal = {
+/** Why a save that opens a second refit for one unit is refused. */
+const REFIT_ALREADY_OPEN = 'REFIT_ALREADY_OPEN';
+
+/** Why a save whose money does not follow from the stored record is refused. */
+const MONEY_MISMATCH = 'MONEY_MISMATCH';
+
+type TradeRefusal = {
   error: string;
   kind: 'refused';
-  code: typeof PART_NOT_ALLOWED;
-  reason: 'part-not-allowed';
-};
+} & (
+  | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
+  | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
+  | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
+);
 
 /** The typed body of a `401`/`403` live-write refusal. */
 type LiveWriteRefusal = {
@@ -308,7 +332,7 @@ export default async function handler(
     | ConflictResponse
     | ErrorResponse
     | LiveWriteRefusal
-    | PartOrderRefusal
+    | TradeRefusal
   >,
 ): Promise<void> {
   if (req.method === 'GET') varyByLifecycleRules(res);
@@ -317,7 +341,10 @@ export default async function handler(
   const id = readCampaignId(req, res, 'id', 'missing or invalid campaign id');
   if (!id) return;
   if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
-    res.status(403).json({ error: 'Open this campaign in solo operations.' });
+    res.status(403).json({
+      error: 'Open this campaign in solo operations.',
+      code: SOLO_CAMPAIGN_CODE,
+    });
     return;
   }
 
@@ -360,7 +387,7 @@ export default async function handler(
       // Readable stored rows are 200, including replica authority.
       // Replica is not not-found: this server does replicate that id.
       // `authority.role` tells the client it is a shared copy.
-      res.status(200).json(result.record);
+      res.status(200).json(recordFor(req, result.record));
       return;
     }
 
@@ -460,6 +487,47 @@ export default async function handler(
         return;
       }
 
+      // A stale save is answered below with the stored record instead.
+      const base =
+        stored.kind === 'ok' && stored.record.version === body.baseVersion
+          ? stored.record.body
+          : undefined;
+      const refitRefusal =
+        base &&
+        savedRefitRefusal(
+          base.refitOrders ?? [],
+          body.envelope.body.refitOrders ?? [],
+        );
+      if (refitRefusal) {
+        res.status(403).json({
+          error: refitRefusal,
+          kind: 'refused',
+          code: REFIT_ALREADY_OPEN,
+          reason: 'refit-already-open',
+        });
+        return;
+      }
+
+      const moneyRefusal =
+        base &&
+        savedMoneyRefusal(
+          base,
+          body.envelope.body,
+          storedSalePrice,
+          live !== null,
+        );
+      const refuseMoney = (error: string): void =>
+        res.status(403).json({
+          error,
+          kind: 'refused',
+          code: MONEY_MISMATCH,
+          reason: 'money-mismatch',
+        });
+      if (moneyRefusal) {
+        refuseMoney(moneyRefusal);
+        return;
+      }
+
       const sessionChanged = new Error('live-session-changed');
       try {
         // Journal-native: checkpoint; a create under journal authority:
@@ -470,6 +538,22 @@ export default async function handler(
             : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
               ? 'genesis'
               : null;
+        // Paid training takes its experience with the save or not at all.
+        const train = () => {
+          if (stored.kind === 'ok')
+            trainSavedPilots(
+              stored.record.body,
+              body.envelope.body,
+              live !== null,
+            );
+        };
+        const saveWithTraining = getSQLiteService()
+          .getDatabase()
+          .transaction(() => {
+            const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
+            if (saved.kind === 'ok') train();
+            return saved;
+          }).immediate;
         const save = async () => {
           // Verification and the writer queue can yield. Recheck at the write
           // boundary; both persistence paths start their SQLite work synchronously.
@@ -481,7 +565,7 @@ export default async function handler(
             throw sessionChanged;
           }
           return purpose === null
-            ? saveOrdinaryCampaign(body.envelope, body.baseVersion)
+            ? saveWithTraining()
             : saveCampaignRecordThroughJournal(
                 new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
                   new Date().toISOString(),
@@ -493,6 +577,7 @@ export default async function handler(
                   hostInstanceId: getOrCreateHostInstanceId(),
                   occurredAt: new Date().toISOString(),
                   origin: 'ordinary-put',
+                  alongside: train,
                 },
               );
         };
@@ -577,10 +662,16 @@ export default async function handler(
           });
           return;
         }
+        if (live !== null && stored.kind === 'ok')
+          announceForceDetails(live, stored.record.body, result.record.body);
         res.status(200).json(result.record);
       } catch (error) {
         if (error === sessionChanged && live !== null) {
           refuseLiveWrite(res, live.matchId, 403, 'live-session-changed');
+          return;
+        }
+        if (error instanceof SavedTrainingError) {
+          refuseMoney(error.message);
           return;
         }
         if (error instanceof CampaignAssignmentError) {

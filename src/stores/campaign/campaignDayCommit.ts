@@ -40,20 +40,11 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { isPromiseLike } from './maybePromise';
+import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-
-function syncReportMissions(get: CampaignGet, campaign: ICampaign): void {
-  const missionsStore = get().missionsStore;
-  if (!missionsStore) {
-    return;
-  }
-  const missionState = missionsStore.getState();
-  Array.from(campaign.missions.values()).forEach((mission) => {
-    missionState.addMission(mission);
-  });
-}
 
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -254,8 +245,14 @@ export function installDays(
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
   recordStoredCampaign(snapshot, campaign);
+  // A save reads the forces from their own store: give it what the days left.
+  const forcesStore = get().forcesStore;
+  if (forcesStore && campaign.forces !== snapshot.campaign.forces) {
+    snapshot.appliedForces = new Map(campaign.forces);
+    forcesStore.setState({ forces: snapshot.appliedForces });
+  }
   installFinishedRefits(snapshot, campaign);
-  syncReportMissions(get, day.report.campaign);
+  addMissionsToStore(get().missionsStore, day.report.campaign.missions);
   days.forEach((each) =>
     emitDailyActivityEntries(get, each.report, each, each.events),
   );
@@ -265,13 +262,4 @@ export function installDays(
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
     events: days.flatMap((each) => each.events),
   };
-}
-
-export function isPromiseLike<T>(value: MaybePromise<T>): value is Promise<T> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'then' in value &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
 }

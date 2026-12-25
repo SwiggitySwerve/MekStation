@@ -2,16 +2,21 @@
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
+import { FUEL_CONSUMPTION } from '@/utils/gameplay/aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
+  CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
   CORE_SEATBELT,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
+import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
+import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import {
   TACOPS_SPRINT,
@@ -86,11 +91,18 @@ export const EASIER_WATER: IBattleSetupRule = {
     "A 'Mech walks into water without a piloting roll and may run through water, still rolling when it runs in.",
 };
 
+export const EASIER_ARTILLERY: IBattleSetupRule = {
+  id: CORE_ARTILLERY,
+  label: 'Easier Long-Range Artillery',
+  description:
+    'Artillery fired at more than 17 hexes gets +4 to hit instead of +7, the same as at shorter range.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
   description:
-    "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
+    "Ground units may walk backwards up or down one level. A 'Mech makes a piloting roll for each such step and a vehicle a driving roll. Without this a backward move stays on one level.",
 };
 
 export const PRONE_ONE_ARM: IBattleSetupRule = {
@@ -120,6 +132,7 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   IMMOBILE_CHARGES,
   SIMPLER_SEATBELT,
   EASIER_WATER,
+  EASIER_ARTILLERY,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,
@@ -132,6 +145,13 @@ export const SPRINTING: IBattleSetupRule = {
     "A 'Mech may sprint, moving up to twice its walking MP for 3 heat. That turn it cannot attack or spot, and its piloting rolls take +2.",
 };
 
+export const STARTING_FIRES: IBattleSetupRule = {
+  id: START_FIRES,
+  label: 'Starting Fires',
+  description:
+    "Woods and buildings can be set on fire, on purpose or by a shot that misses. Fires spread, make smoke and heat a 'Mech standing in them by 5 a turn.",
+};
+
 export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
   id: CALLED_SHOTS,
   label: 'Called Shots',
@@ -139,10 +159,35 @@ export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
     'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
 };
 
+export const PROBES_THROUGH_WOODS: IBattleSetupRule = {
+  id: PROBES_SEE_THROUGH_WOODS,
+  label: 'Active Probes See Through Woods',
+  description:
+    "A shot through woods, or at a target in woods, gets -1 to hit when the shooter's active probe, or one in its C3 network, reaches the target and no enemy ECM is on the line.",
+};
+
+export const GHOST_TARGETS_OPTION: IBattleSetupRule = {
+  id: GHOST_TARGETS,
+  label: 'Ghost Targets',
+  description:
+    "Before anyone fires, an ECM suite or 7 tons of communications set to it, or a command console, may send false echoes to one unit within 6 hexes: +1 to hit a friend, or +1 on an enemy's own shots, up to +3. Each needs a piloting roll at +3. An active probe sees through them.",
+};
+
+export const FUEL_COUNTS: IBattleSetupRule = {
+  id: FUEL_CONSUMPTION,
+  label: 'Aircraft Burn Fuel',
+  description:
+    'Each point of thrust burns 1 fuel, above safe thrust 2. An aircraft without fuel can only glide until it falls.',
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
+  PROBES_THROUGH_WOODS,
+  GHOST_TARGETS_OPTION,
+  STARTING_FIRES,
+  FUEL_COUNTS,
   USE_DESIGN_QUIRKS,
 ];
 

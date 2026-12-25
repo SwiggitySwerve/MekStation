@@ -4,6 +4,7 @@ import type {
   IEncounter,
   IEncounterValidationResult,
   IScenarioTemplate,
+  IVictoryCondition,
 } from '@/types/encounter';
 
 import {
@@ -19,12 +20,18 @@ import {
   PageLayout,
 } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
+import { battleMissionNamed } from '@/lib/quick-game/quickGameScenarios';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
-import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
+import { victoryDecidedByNote, VictoryConditionType } from '@/types/encounter';
 import { plural } from '@/utils/formatting/plural';
 
-function getVictoryConditionLabel(type: VictoryConditionType): string {
+function getVictoryConditionLabel({
+  type,
+  mission,
+}: IVictoryCondition): string {
   switch (type) {
+    case VictoryConditionType.Mission:
+      return battleMissionNamed(mission)?.label ?? 'Mission';
     case VictoryConditionType.DestroyAll:
       return 'Destroy All Enemies';
     case VictoryConditionType.Cripple:
@@ -90,6 +97,25 @@ export function EncounterDetailNotFoundState(): React.ReactElement {
       message="The requested encounter could not be found."
       backLink="/gameplay/encounters"
       backLabel="Back to Encounters"
+    />
+  );
+}
+
+/** The list did not load, so nobody knows whether the encounter exists. */
+export function EncounterLoadError({
+  message,
+  onRetry,
+}: {
+  readonly message: string;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <PageError
+      title="Could Not Load Encounter"
+      message={message}
+      backLink="/gameplay/encounters"
+      backLabel="Back to Encounters"
+      onRetry={onRetry}
     />
   );
 }
@@ -286,7 +312,10 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="map-terrain"
         >
-          Terrain: {settingLabel(encounter.mapConfig.terrain)}
+          Terrain:{' '}
+          {encounter.mapConfig.board
+            ? `MegaMek board ${encounter.mapConfig.board.name}`
+            : settingLabel(encounter.mapConfig.terrain)}
         </div>
         <div
           className="text-text-theme-muted text-sm"
@@ -317,14 +346,15 @@ export function EncounterBattleSettingsCard({
                 data-testid={`victory-condition-${index}`}
               >
                 <span className="text-accent">•</span>
-                {getVictoryConditionLabel(victoryCondition.type)}
+                {getVictoryConditionLabel(victoryCondition)}
                 {victoryCondition.turnLimit &&
-                  ` (${victoryCondition.turnLimit} turns)`}
+                  ` (${plural(victoryCondition.turnLimit, 'turn')})`}
                 {victoryCondition.threshold &&
                   ` (${victoryCondition.threshold}%)`}
-                {unjudgedVictoryNote(victoryCondition.type) && (
+                {victoryDecidedByNote(victoryCondition.type) && (
                   <span className="text-text-theme-muted text-xs">
-                    {unjudgedVictoryNote(victoryCondition.type)}
+                    {victoryCondition.description}{' '}
+                    {victoryDecidedByNote(victoryCondition.type)}
                   </span>
                 )}
               </li>

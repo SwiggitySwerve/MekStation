@@ -20,7 +20,10 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -30,6 +33,14 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { type IPilot, PilotStatus, PilotType } from '@/types/pilot';
+
+jest.mock('@/lib/campaign/maxState/readUnitDesign', () => ({
+  readUnitDesign: jest.fn(async () => ({
+    chassis: 'Locust',
+    variant: 'LCT-1V',
+    tonnage: 20,
+  })),
+}));
 
 jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {
   const actual = jest.requireActual<
@@ -110,10 +121,11 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     const store = useCampaignStore();
     store.getState().createCampaign('Review Failure', 'mercenary');
     store.getState().enqueueOutcome(makeOutcome());
+    render(<PostBattleReviewPage />);
+    // Armed after the first render, whose preview runs the same planner.
     jest.spyOn(battleHelpers, 'applyUnitDelta').mockImplementationOnce(() => {
       throw new Error('unit data unavailable');
     });
-    render(<PostBattleReviewPage />);
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'unit unit-1: unit data unavailable',
@@ -134,7 +146,7 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
 
     expect(store.getState().reviewReady('match-001')).toBe(false);
-    expect(store.getState().getReviewedAt('match-001')).not.toBeNull();
+    expect(store.getState().reviewedBattleIds['match-001']).toBeDefined();
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
   });
 });
@@ -291,5 +303,127 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
       // What the battle earned goes to the pilot's record.
       'POST /api/pilots/campaign-roster',
     ]);
+  });
+});
+
+describe('PostBattleReviewPage — salvage and repairs before the day advances', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetCampaignStore();
+    routerPush.mockReset();
+  });
+
+  /** A contract battle that damages the player's unit and wrecks an enemy. */
+  function seedBattle() {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Review Preview', 'mercenary');
+    const contract = createContract({
+      id: 'contract-1',
+      name: 'Garrison',
+      employerId: 'davion',
+      targetId: 'liao',
+      status: MissionStatus.ACTIVE,
+      salvageRights: 'Integrated',
+    });
+    store.getState().updateCampaign({
+      missions: new Map([[contract.id, contract]]),
+      unitMaxStates: {
+        'unit-1': {
+          unitId: 'unit-1',
+          maxArmorPerLocation: { CT: 30 },
+          maxStructurePerLocation: { CT: 16 },
+          maxAmmoPerBin: {},
+        },
+      },
+    });
+    const base = makeOutcome();
+    store.getState().enqueueOutcome({
+      ...base,
+      contractId: contract.id,
+      unitDeltas: [
+        {
+          ...base.unitDeltas[0],
+          finalStatus: UnitFinalStatus.Damaged,
+          armorRemaining: { CT: 10 },
+          internalsRemaining: { CT: 16 },
+        },
+        {
+          ...base.unitDeltas[0],
+          unitId: 'enemy-1',
+          unitRef: 'locust-lct-1v',
+          side: GameSide.Opponent,
+          destroyed: true,
+          finalStatus: UnitFinalStatus.Destroyed,
+        },
+      ],
+    });
+    return store;
+  }
+
+  it('shows the salvage and repair work of the waiting battle and changes nothing', async () => {
+    const store = seedBattle();
+    const before = store.getState().campaign;
+
+    render(<PostBattleReviewPage />);
+
+    expect(
+      await screen.findByTestId('salvage-candidate-enemy-1'),
+    ).toHaveTextContent('Locust LCT-1V');
+    expect(screen.getByTestId('repair-ticket-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('repair-total-hours')).toHaveTextContent('2');
+    expect(screen.getByTestId('settlement-preview-note')).toHaveTextContent(
+      'This is a preview',
+    );
+    expect(store.getState().campaign).toBe(before);
+    expect(store.getState().reviewReady('match-001')).toBe(true);
+  });
+
+  it('shows the recorded report instead of a preview', () => {
+    const store = seedBattle();
+    store.getState().updateCampaign({
+      salvageReports: {
+        'match-001': {
+          matchId: 'match-001',
+          contractId: 'contract-1',
+          candidates: [],
+          totalValueEmployer: 0,
+          totalValueMercenary: 0,
+          hostileTerritoryPenalty: 1,
+        },
+      },
+    });
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('salvage-empty')).toHaveTextContent(
+      'No salvage recovered from this battle.',
+    );
+    expect(screen.getByTestId('repair-empty')).toHaveTextContent(
+      'This battle opens no repair jobs.',
+    );
+    expect(
+      screen.queryByTestId('settlement-preview-note'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells a co-op guest that the host decides, and writes no vault record', async () => {
+    const store = seedBattle();
+    // A guest mirror cannot save, so put it in the store without saving.
+    store.setState({
+      campaign: {
+        ...store.getState().campaign!,
+        coopSession: createGuestCoopSession('host-match', 'ROOM'),
+      },
+    });
+
+    render(<PostBattleReviewPage />);
+
+    expect(
+      await screen.findByTestId('salvage-candidate-enemy-1'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('settlement-preview-note')).toHaveTextContent(
+      "the host's campaign decides",
+    );
+    expect(usePilotStore.getState().pilots).toEqual([]);
   });
 });

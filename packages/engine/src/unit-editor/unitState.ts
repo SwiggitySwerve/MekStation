@@ -21,6 +21,7 @@ import type {
   ArmLocation,
 } from '@/utils/construction/armActuators';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
+import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -334,6 +335,8 @@ export interface UnitActions {
   setMulId: (mulId: string) => void;
   setYear: (year: number) => void;
   setRulesLevel: (rulesLevel: RulesLevel) => void;
+  /** The level picked in the editor, which may be the loaded Unofficial. */
+  pickRulesLevel: (choice: SourceRulesLevel) => void;
   setRole: (role: string) => void;
   updateFluff: (patch: Partial<ISerializedFluff>) => void;
 
@@ -345,6 +348,10 @@ export interface UnitActions {
   setTonnage: (tonnage: number) => void;
   setConfiguration: (configuration: MechConfiguration) => void;
   setIsOmni: (isOmni: boolean) => void;
+  /** Start or end a FrankenMek; refused where the rules do not allow one. */
+  setFrankenMek: (frankenMek: boolean) => void;
+  /** Set the tonnage of the 'Mech a location came from. */
+  setFrankenDonorTonnage: (location: MechLocation, tonnage: number) => void;
 
   // Mode switching (for transforming units)
   /** Set LAM operating mode (only applies to LAM configuration) */
@@ -366,7 +373,6 @@ export interface UnitActions {
     component: keyof IComponentTechBases,
     techBase: TechBase,
   ) => void;
-  setAllComponentTechBases: (techBases: IComponentTechBases) => void;
 
   // Components
   setEngineType: (type: EngineType) => void;

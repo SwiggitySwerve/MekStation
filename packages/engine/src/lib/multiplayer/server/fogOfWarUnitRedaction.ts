@@ -22,6 +22,9 @@ const UNIT_FIELDS = {
   pilotRef: 'public',
   gunnery: 'public',
   piloting: 'public',
+  arrivesOnTurn: 'public',
+  // The usual start hexes are known to all, and so is the ground.
+  startHex: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',
@@ -31,6 +34,11 @@ const UNIT_FIELDS = {
   conversionMode: 'public',
   isQuad: 'public',
   isTripod: 'public',
+  crewType: 'public',
+  // A lit light shows on the field, and it changes the number to hit.
+  hasSearchlight: 'public',
+  // It decides which hexes the vehicle may enter.
+  terrainGear: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
@@ -55,6 +63,7 @@ const UNIT_FIELDS = {
   infantryInit: 'public',
   protoMechInit: 'public',
   battleArmorInit: 'public',
+  infantryAltitude: 'public',
   // Public blocks with owner-only parts, cut below.
   vehicleInit: 'public',
   campaignCondition: 'public',
@@ -67,6 +76,7 @@ const UNIT_FIELDS = {
   armorTypeByLocation: 'owner',
   c3Equipment: 'owner',
   caseProtection: 'owner',
+  autoEject: 'owner',
   cockpitType: 'owner',
   criticalSlotManifest: 'owner',
   crewFatigue: 'owner',
@@ -84,7 +94,9 @@ const UNIT_FIELDS = {
   hasDNICockpitMod: 'owner',
   hasDroneOS: 'owner',
   hasIndustrialStructure: 'owner',
+  nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
+  standsWithoutHeat: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
@@ -113,6 +125,8 @@ const UNIT_FIELDS = {
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
   unitQuirks: 'owner',
+  clanSensors: 'owner',
+  commandsForce: 'owner',
   weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',
@@ -140,6 +154,7 @@ const CONDITION_FIELDS = {
   destroyedLocations: 'public',
   ammo: 'owner',
   criticalHits: 'owner',
+  bombs: 'owner',
 } as const satisfies Record<keyof CampaignCondition, Audience>;
 
 /** `value` without its owner fields; the same object when it has none. */

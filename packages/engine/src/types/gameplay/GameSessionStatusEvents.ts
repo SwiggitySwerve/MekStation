@@ -3,6 +3,7 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
 import type {
@@ -17,6 +18,7 @@ import type {
   ISwarmDismountedPayload,
   ITrooperKilledPayload,
 } from './BattleArmorCombatInterfaces';
+import type { FogDetail } from './FogView';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
@@ -26,6 +28,7 @@ import type {
   IAttacksRevealedPayload,
   IPhysicalAttackDeclaredPayload,
   IPhysicalAttackResolvedPayload,
+  IPhysicalDisplacement,
   IPilotHitPayload,
   IPSRResolvedPayload,
   IPSRTriggeredPayload,
@@ -48,6 +51,7 @@ import type {
   IGroundObjectPickedUpPayload,
 } from './GameSessionGroundObjectEvents';
 import type {
+  IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
@@ -77,6 +81,8 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
 import type { IRepresentedMinefieldState } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
@@ -179,6 +185,8 @@ export interface IPilotWakeUpRolledPayload {
   readonly targetNumber: number;
   readonly roll: number;
   readonly awake: boolean;
+  /** Of a crew of several: the one who rolled. */
+  readonly crewRole?: MechCrewRole;
 }
 
 export interface ICommandResultPublishedPayload {
@@ -295,6 +303,16 @@ export interface ILocationDestroyedPayload {
   readonly location: string;
   readonly cascadedTo?: string;
   readonly viaTransfer?: boolean;
+  /** An arm or leg blown off whole, which stays lying in the hex. */
+  readonly blownOff?: true;
+}
+
+/** A hull breach. The roll is absent when bare armor or a lost arm settled it. */
+export interface ILocationBreachedPayload {
+  readonly unitId: string;
+  readonly location: string;
+  readonly roll?: number;
+  readonly target?: number;
 }
 
 /**
@@ -397,6 +415,14 @@ export interface IUnitRetreatedPayload {
   readonly turn: number;
 }
 
+/** `UnitArrived` payload: a reinforcement stands on its side's edge. */
+export interface IUnitArrivedPayload {
+  readonly unitId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+}
+
 /**
  * Pilot ejection removes a unit from active combat without damaging the
  * chassis. Reducers keep armor/structure intact and leave `destroyed=false`.
@@ -404,7 +430,18 @@ export interface IUnitRetreatedPayload {
 export interface IUnitEjectedPayload {
   readonly unitId: string;
   readonly turn: number;
-  readonly reason: 'player_declared' | 'forced' | 'pilot_survival';
+  readonly reason:
+    | 'player_declared'
+    | 'automatic'
+    | 'forced'
+    | 'pilot_survival';
+  /** The piloting roll to leave unhurt; absent for a crew that climbs out. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /** Present when Edge replaced a failed roll. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
 }
 
 export interface INeuralInterfaceStateChangedPayload {
@@ -564,12 +601,19 @@ export type IGmCorrectionAppliedPayload =
       readonly secondaryFacing: Facing;
     }
   | {
-      /** Armor and structure left at one location. */
+      /** Armor and structure left at one location. No structure: it is lost. */
       readonly family: 'damage';
       readonly unitId: string;
       readonly location: string;
       readonly armor: number;
       readonly structure: number;
+    }
+  | {
+      /** Rounds left in one ammunition bin of the unit. */
+      readonly family: 'ammo';
+      readonly unitId: string;
+      readonly binId: string;
+      readonly remainingRounds: number;
     }
   | {
       /** The side that won initiative this turn and the side that moves first. */
@@ -589,6 +633,18 @@ export type IGmCorrectionAppliedPayload =
       readonly holdProgress: number;
     };
 
+/** `controllerPlayerId` of a unit whose seat was given to the computer. */
+export const COMPUTER_CONTROLLER = 'computer';
+
+/**
+ * What the game master told the other side about `unitId`: where it is, and
+ * how much they know of it from now on.
+ */
+export interface IUnitRevealedPayload {
+  readonly unitId: string;
+  readonly detail: FogDetail;
+}
+
 /**
  * Names the player who commands a unit of a shared battle from this event
  * on. `ownerPlayerId` is the player it belongs to and never changes, so
@@ -603,11 +659,14 @@ export interface IUnitControlChangedPayload {
    * took over before that.
    * `controller-disconnected`: the teammate standing in dropped as well.
    * `owner-returned`: the owner is back and commands the unit again.
+   * `given-to-computer`: the computer plays the seat for the rest of the
+   * battle.
    */
   readonly reason:
     | 'owner-disconnected'
     | 'controller-disconnected'
-    | 'owner-returned';
+    | 'owner-returned'
+    | 'given-to-computer';
 }
 
 /**
@@ -624,10 +683,14 @@ export interface ITerrainChangedPayload {
   readonly reason:
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
-    | 'weapons_fire';
+    | 'weapons_fire'
+    | 'fire'
+    | 'smoke';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
+  /** Where the wind blows, rolled for the battle's first fire. */
+  readonly windDirection?: Facing;
 }
 
 export interface IMinefieldChangedPayload {
@@ -675,6 +738,8 @@ export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
   readonly on: boolean;
   readonly weaponId?: string;
+  /** The units a searchlight light-up lit, for this phase. */
+  readonly litUnitIds?: readonly string[];
 }
 
 /** A vibroblade is ordered by its arm, in the order's `weaponId`. */
@@ -752,6 +817,41 @@ export interface IBlueShieldCheckedPayload {
   readonly burnedOut: boolean;
 }
 
+/** The 2d6 a hit made against a searchlight (TWDamageManager.java:912-945). */
+export interface ISearchlightCheckedPayload {
+  readonly unitId: string;
+  /** Where the hit landed. */
+  readonly location: string;
+  readonly roll: number;
+  readonly destroyed: boolean;
+}
+
+/** One ghost target made, or not (GhostTargetHelper.java:205-330). */
+export interface IGhostTargetRolledPayload {
+  readonly unitId: string;
+  /** What made it: `ecm`, `console` or `comms`. */
+  readonly gear: string;
+  readonly targetId: string;
+  /** It protects a friend; otherwise it jams an enemy. */
+  readonly protects: boolean;
+  /** Absent when nothing was rolled. */
+  readonly targetNumber?: number;
+  readonly roll?: number;
+  /**
+   * `immune`: a probe sees through it. `capped`: the target has three.
+   * `suppressed`: enemy ECM covers the maker. `lapsed`: no target any more.
+   */
+  readonly result:
+    | 'success'
+    | 'failed'
+    | 'immune'
+    | 'capped'
+    | 'suppressed'
+    | 'lapsed';
+  /** Its own stealth armor turned the Angel suite's success on it as well. */
+  readonly jamsItself?: true;
+}
+
 /** The failure roll of a turn with the Radical Heat Sink System on. */
 export interface IRadicalHeatSinksCheckedPayload {
   readonly unitId: string;
@@ -768,6 +868,24 @@ export interface ICoolingFlawCheckedPayload {
   readonly reason: 'damage' | 'fall' | 'struck';
   readonly roll: number;
   readonly active: boolean;
+}
+
+/** An aircraft came down at altitude 0. Its damage follows as events. */
+export interface IAircraftCrashedPayload {
+  readonly unitId: string;
+  /** Where it comes to rest. */
+  readonly position: IHexCoordinate;
+  /** The last try to land it. Absent when nobody could try. */
+  readonly landing?: {
+    readonly targetNumber: number;
+    readonly roll: number;
+    readonly passed: boolean;
+  };
+  readonly damage: number;
+  /** Units pushed out of the hex it came down in. */
+  readonly displacements?: readonly IPhysicalDisplacement[];
+  /** It is lost whatever the damage: in water or off the map. */
+  readonly lost?: 'water' | 'off-map';
 }
 
 /**
@@ -791,8 +909,11 @@ export type GameEventPayload =
   | IStealthArmorSwitchedPayload
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
+  | ISearchlightCheckedPayload
+  | IGhostTargetRolledPayload
   | IRadicalHeatSinksCheckedPayload
   | ICoolingFlawCheckedPayload
+  | IAircraftCrashedPayload
   | IUnitOrderGivenPayload
   | IC3NetworkChosenPayload
   | IAttackDeclaredPayload
@@ -832,13 +953,16 @@ export type GameEventPayload =
   | ISpottingDeclaredPayload
   | IHexAttackDeclaredPayload
   | IHexAttackResolvedPayload
+  | IArtilleryFiredPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
+  | ILocationBreachedPayload
   | ITransferDamagePayload
   | IComponentDestroyedPayload
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IUnitArrivedPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload
@@ -860,10 +984,13 @@ export type GameEventPayload =
   | IObjectiveCapturedPayload
   | IObjectiveLostPayload
   | IObjectiveProgressPayload
+  | IVictoryPointsScoredPayload
+  | IVictoryProposalChangedPayload
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
   | IUnitControlChangedPayload
+  | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload
   // Wave 8 PR-K4: indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload

@@ -33,6 +33,8 @@ import {
   isFirstOfYear,
 } from '../dayPipeline';
 import { housingStandingMultiplier } from '../factionStanding/housingStanding';
+import { planetaryCostShare } from '../planetaryCostReductions';
+import { buildPilotLookup } from '../utils/pilotLookup';
 
 interface FinancialStepResult {
   readonly events: IDayEvent[];
@@ -219,7 +221,9 @@ function processDailyMaintenance(
     return { events: [], campaign };
   }
 
-  const totalMaintenance = new Money(today.costOf(allUnitIds));
+  const totalMaintenance = new Money(
+    today.costOf(allUnitIds, planetaryCostShare(campaign, 'maintenance', date)),
+  );
 
   return charge(campaign, {
     id: `tx-maintenance-${date.toISOString()}`,
@@ -256,9 +260,7 @@ export function createFinancialProcessor(
       const entries: readonly ICampaignRosterEntry[] =
         stores.roster.getState().pilots;
       const vault = stores.vault.getState().pilots;
-      const pilots: ReadonlyMap<string, IPilot> = new Map(
-        vault.map((p) => [p.id, p]),
-      );
+      const pilots = buildPilotLookup(vault);
 
       if (isFirstOfMonth(date)) {
         const salaryResult = processMonthlySalaries(

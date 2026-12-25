@@ -1,5 +1,5 @@
 /**
- * Replay Library — load events endpoint.
+ * Replay Library — one replay: load its events, or delete it.
  *
  * GET /api/replay-library/<source>/<gameId> — streams an NDJSON event log
  * from `simulation-reports/<source>/<gameId>.jsonl`, parses each line, and
@@ -13,6 +13,10 @@
  * stamped above the requester's `replayFidelityReaderMax` (absent or
  * invalid means 1) answers 409 with the reload reason and no events.
  *
+ * DELETE /api/replay-library/<source>/<gameId> removes the recording and its
+ * index entry. It takes the same-host and rate-limit guards of the other
+ * mutating local routes.
+ *
  * Server-side only — see the sibling `index.ts` route for the `node:fs`
  * isolation rationale.
  */
@@ -25,10 +29,20 @@ import path from 'node:path';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { type ApiErrorResponse } from '@/api-routes/routeHelpers';
+import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import {
+  API_MUTATION_RATE_LIMIT,
+  applySecurityHeaders,
+  clientRateLimitKey,
+  rateLimit,
+  rejectRateLimited,
+} from '@/lib/api/security';
 import {
   loadReplayLibraryNdjson,
   type IReplayLibraryBlockedLine,
 } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import { deleteReplay, isReplayId } from '@/lib/replay-library/deleteReplay';
+import { replayLibraryRoot } from '@/lib/replay-library/libraryRoot';
 import { ReplaySource } from '@/types/gameplay';
 import {
   isReplayLogAboveReaderMax,
@@ -80,32 +94,61 @@ const RECOGNIZED_REPLAY_SOURCES: ReadonlySet<string> = new Set(
   Object.values(ReplaySource),
 );
 
-/**
- * Whitelist regex for `gameId`. Matches the swarm/quick writer naming —
- * `sim-1`, `quick-99`, `sim_42`, etc. Explicitly rejects `.`, `/`, `\`, and
- * any other path metacharacter so a hostile caller cannot escape the
- * partition directory with `..` segments. The `+` quantifier rules out
- * empty-string `gameId` (which would otherwise resolve to the partition
- * directory itself).
- */
-const GAME_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
-
 // =============================================================================
 // Handler
 // =============================================================================
 
+/** Removes one replay: 200 when it was there, 404 when it was not. */
+async function removeReplay(
+  req: NextApiRequest,
+  res: NextApiResponse<{ deleted: true } | ApiErrorResponse>,
+  gameId: string,
+  source: ReplaySource,
+): Promise<void> {
+  const limit = rateLimit(
+    clientRateLimitKey(req, 'replay-delete'),
+    API_MUTATION_RATE_LIMIT,
+  );
+  if (!limit.ok) {
+    rejectRateLimited(res, limit);
+    return;
+  }
+  try {
+    if (await deleteReplay(gameId, { source })) {
+      res.status(200).json({ deleted: true });
+      return;
+    }
+    res.status(404).json({ error: 'replay not found', code: 'NOT_FOUND' });
+  } catch (err) {
+    logger.error('[replay-library] failed to delete replay', {
+      source,
+      gameId,
+      err,
+    });
+    res
+      .status(500)
+      .json({ error: 'failed to delete replay', code: 'DELETE_FAILED' });
+  }
+}
+
 /**
- * GET /api/replay-library/<source>/<gameId> — read + return one event log.
- * Empty file → 200 with `events: []`. Missing file → 404 NOT_FOUND.
+ * GET reads and returns one event log: empty file → 200 with `events: []`,
+ * missing file → 404 NOT_FOUND. DELETE removes the replay.
  */
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<LoadResponse | BlockedResponse | ApiErrorResponse>,
+  res: NextApiResponse<
+    LoadResponse | BlockedResponse | { deleted: true } | ApiErrorResponse
+  >,
 ): Promise<void> {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', ['GET']);
+  if (req.method !== 'GET' && req.method !== 'DELETE') {
+    res.setHeader('Allow', ['GET', 'DELETE']);
     res.status(405).json({ error: `Method ${req.method} Not Allowed` });
     return;
+  }
+  if (req.method === 'DELETE') {
+    applySecurityHeaders(res);
+    if (rejectUnlessSameHost(req, res)) return;
   }
 
   // `req.query` values are `string | string[] | undefined` — Next supplies
@@ -119,7 +162,7 @@ export default async function handler(
       .json({ error: 'unknown replay source', code: 'BAD_SOURCE' });
     return;
   }
-  if (typeof gameIdRaw !== 'string' || !GAME_ID_PATTERN.test(gameIdRaw)) {
+  if (!isReplayId(gameIdRaw)) {
     res.status(400).json({ error: 'invalid gameId', code: 'BAD_GAME_ID' });
     return;
   }
@@ -131,11 +174,16 @@ export default async function handler(
     return;
   }
 
+  if (req.method === 'DELETE') {
+    await removeReplay(req, res, gameIdRaw, sourceRaw as ReplaySource);
+    return;
+  }
+
   // Compose the absolute path under `simulation-reports/`. Both `sourceRaw`
-  // and `gameIdRaw` have been validated by this point — the regex prevents
+  // and `gameIdRaw` have been validated by this point — `isReplayId` prevents
   // path traversal and the enum membership check prevents partition escape.
   const filePath = path.resolve(
-    process.cwd(),
+    replayLibraryRoot(),
     'simulation-reports',
     sourceRaw,
     `${gameIdRaw}.jsonl`,

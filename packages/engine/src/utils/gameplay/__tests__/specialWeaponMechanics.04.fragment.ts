@@ -1,36 +1,15 @@
-import type { WeaponCategory } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 
-import { FiringArc, GameSide } from '@/types/gameplay';
-import { type IWeaponAttack, IDiceRoll } from '@/types/gameplay';
-
+import { isRotaryAutocannon, isUltraAutocannon } from '../autocannonModes';
 import {
-  resolveLBXSlug,
-  resolveLBXCluster,
-  resolveAMS,
-  applyAMSReduction,
-  getArtemisIVBonus,
-  getPrototypeArtemisIVBonus,
-  getArtemisVBonus,
-  getNarcBonus,
-  isTargetTAGDesignated,
-  getMRMClusterModifier,
-  getLowProfileClusterModifier,
-  getSandblasterClusterModifier,
-  calculateClusterModifiers,
-  verifyStreakBehavior,
-  resolveModifiedClusterHits,
-  isUltraAC,
-  isRotaryAC,
   isLBXAC,
   isMissileWeapon,
   isMRM,
   isNarcCompatibleMissileWeapon,
-  isStreakSRM,
   isAMS,
   isTAG,
   isNarc,
   isSemiGuidedLRM,
-  getLBXClusterToHitModifier,
   buildINarcPodBrushOffTargetOptions,
   iNarcPodDisplayName,
   iNarcPodBrushOffTargetId,
@@ -38,61 +17,29 @@ import {
   isEquivalentINarcPod,
   removeEquivalentINarcPod,
   uniqueINarcPodTargets,
-  type DiceRoller,
-  ITargetStatusFlags,
-  IWeaponEquipmentFlags,
 } from '../specialWeaponMechanics';
-
-function createWeapon(overrides: Partial<IWeaponAttack> = {}): IWeaponAttack {
-  return {
-    weaponId: 'uac-5',
-    weaponName: 'Ultra AC/5',
-    damage: 5,
-    heat: 1,
-    category: 'ballistic' as WeaponCategory,
-    minRange: 0,
-    shortRange: 6,
-    mediumRange: 13,
-    longRange: 20,
-    isCluster: false,
-    ...overrides,
-  };
-}
-
-function createDiceRoller(rolls: number[][]): DiceRoller {
-  let index = 0;
-  return () => {
-    const dice = rolls[index % rolls.length];
-    index++;
-    return {
-      dice,
-      total: dice[0] + dice[1],
-      isSnakeEyes: dice[0] === 1 && dice[1] === 1,
-      isBoxcars: dice[0] === 6 && dice[1] === 6,
-    };
-  };
-}
 
 describe('Special Weapon Mechanics', () => {
   // =========================================================================
   // Weapon Type Detection
   // =========================================================================
   describe('Weapon Type Detection', () => {
+    // The ids are mount ids: the live checks drop the trailing mount index.
     it('should detect Ultra AC weapons', () => {
-      expect(isUltraAC('uac-5')).toBe(true);
-      expect(isUltraAC('uac-10')).toBe(true);
-      expect(isUltraAC('uac-20')).toBe(true);
-      expect(isUltraAC('ultra-ac-5')).toBe(true);
-      expect(isUltraAC('ac-5')).toBe(false);
-      expect(isUltraAC('rac-5')).toBe(false);
+      expect(isUltraAutocannon('uac-5-0')).toBe(true);
+      expect(isUltraAutocannon('uac-10-0')).toBe(true);
+      expect(isUltraAutocannon('uac-20-0')).toBe(true);
+      expect(isUltraAutocannon('ultra-ac-5-0')).toBe(true);
+      expect(isUltraAutocannon('ac-5-0')).toBe(false);
+      expect(isUltraAutocannon('rac-5-0')).toBe(false);
     });
 
     it('should detect Rotary AC weapons', () => {
-      expect(isRotaryAC('rac-2')).toBe(true);
-      expect(isRotaryAC('rac-5')).toBe(true);
-      expect(isRotaryAC('rotary-ac-5')).toBe(true);
-      expect(isRotaryAC('ac-5')).toBe(false);
-      expect(isRotaryAC('uac-5')).toBe(false);
+      expect(isRotaryAutocannon('rac-2-0')).toBe(true);
+      expect(isRotaryAutocannon('rac-5-0')).toBe(true);
+      expect(isRotaryAutocannon('rotary-ac-5-0')).toBe(true);
+      expect(isRotaryAutocannon('ac-5-0')).toBe(false);
+      expect(isRotaryAutocannon('uac-5-0')).toBe(false);
     });
 
     it('should detect LB-X AC weapons', () => {
@@ -125,12 +72,6 @@ describe('Special Weapon Mechanics', () => {
       expect(isMRM('mrm-10')).toBe(true);
       expect(isMRM('mrm-40')).toBe(true);
       expect(isMRM('lrm-10')).toBe(false);
-    });
-
-    it('should detect Streak SRM weapons', () => {
-      expect(isStreakSRM('streak-srm-2')).toBe(true);
-      expect(isStreakSRM('streak-srm-6')).toBe(true);
-      expect(isStreakSRM('srm-4')).toBe(false);
     });
 
     it('should detect AMS weapons', () => {

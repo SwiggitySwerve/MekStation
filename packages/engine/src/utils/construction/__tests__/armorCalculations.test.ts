@@ -9,19 +9,16 @@
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getExpectedArmorCapacity } from '@/utils/armor/armorRatios';
 
 import {
   calculateArmorPoints,
   calculateArmorWeight,
   calculateOptimalArmorAllocation,
   getArmorCriticalSlots,
-  getArmorFillPercent,
-  getExpectedArmorCapacity,
   getMaxArmorForLocation,
   getMaxTotalArmor,
-  getRecommendedArmorDistribution,
   MAX_HEAD_ARMOR,
-  validateLocationArmor,
 } from '../armorCalculations';
 
 describe('calculateArmorPoints / calculateArmorWeight', () => {
@@ -88,73 +85,6 @@ describe('getMaxArmorForLocation', () => {
   });
 });
 
-describe('getRecommendedArmorDistribution', () => {
-  it('returns the front and rear percentages', () => {
-    expect(getRecommendedArmorDistribution()).toMatchObject({
-      head: 0.05,
-      centerTorso: 0.2,
-      centerTorsoRear: 0.05,
-      leftTorso: 0.12,
-      leftTorsoRear: 0.03,
-      rightTorso: 0.12,
-      rightTorsoRear: 0.03,
-      leftArm: 0.1,
-      rightArm: 0.1,
-      leftLeg: 0.1,
-      rightLeg: 0.1,
-    });
-  });
-});
-
-describe('validateLocationArmor', () => {
-  it('allows head armor at the maximum', () => {
-    const r = validateLocationArmor(50, 'head', 9);
-    expect(r.isValid).toBe(true);
-    expect(r.errors).toEqual([]);
-  });
-
-  it('rejects head armor above the maximum', () => {
-    const r = validateLocationArmor(50, 'head', 10);
-    expect(r.isValid).toBe(false);
-    expect(r.errors.length).toBeGreaterThan(0);
-  });
-
-  it('rejects torso armor one point above the maximum', () => {
-    const max = getMaxArmorForLocation(50, 'centerTorso');
-    const r = validateLocationArmor(50, 'centerTorso', max + 1, 0);
-    expect(r.isValid).toBe(false);
-  });
-
-  it('allows rear armor on a side torso', () => {
-    const r = validateLocationArmor(50, 'leftTorso', 12, 4);
-    expect(r.isValid).toBe(true);
-  });
-
-  it('rejects negative front and rear armor', () => {
-    expect(validateLocationArmor(50, 'head', -1).isValid).toBe(false);
-    expect(validateLocationArmor(50, 'centerTorso', 10, -1).isValid).toBe(
-      false,
-    );
-  });
-
-  it('rejects rear armor on non-torso locations', () => {
-    const r = validateLocationArmor(50, 'leftArm', 10, 1);
-    expect(r.isValid).toBe(false);
-    expect(r.errors[0]).toContain('does not support rear armor');
-  });
-
-  it('flags total exceeding location max', () => {
-    const r = validateLocationArmor(50, 'centerTorso', 30, 5);
-    expect(r.isValid).toBe(false);
-    expect(r.errors[0]).toMatch(/exceeds maximum/);
-  });
-
-  it('allows rear armor on torso locations', () => {
-    const r = validateLocationArmor(50, 'centerTorso', 20, 5);
-    expect(r.isValid).toBe(true);
-  });
-});
-
 describe('getMaxTotalArmor', () => {
   it('returns the sum across all biped locations', () => {
     // 50 t biped: head 9, CT 32, LT 24, RT 24, LA 16, RA 16, LL 24, RL 24
@@ -173,18 +103,6 @@ describe('getMaxTotalArmor', () => {
     expect(getMaxTotalArmor(50)).toBe(
       getMaxTotalArmor(50, MechConfiguration.BIPED),
     );
-  });
-});
-
-describe('getArmorFillPercent', () => {
-  it('returns 0 for non-positive expectedMax', () => {
-    expect(getArmorFillPercent(10, 0)).toBe(0);
-    expect(getArmorFillPercent(10, -5)).toBe(0);
-  });
-
-  it('returns percentage of expected max (can exceed 100)', () => {
-    expect(getArmorFillPercent(50, 100)).toBe(50);
-    expect(getArmorFillPercent(120, 100)).toBe(120);
   });
 });
 

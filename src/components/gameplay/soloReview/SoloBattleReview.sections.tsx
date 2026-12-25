@@ -2,7 +2,7 @@
  * Report and receipt panels for the solo battle review. They show the
  * server-derived report and the applied receipt exactly as given.
  */
-import { useId, type ReactElement } from 'react';
+import { useId, type ReactElement, type ReactNode } from 'react';
 
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IGameState } from '@/types/gameplay';
@@ -10,7 +10,12 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { formatCBills } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
+import {
+  pilotOrCrewState,
+  type PilotOrCrewState,
+} from '../recordSheetLiveFacts';
 import { cellClass, panelClass } from '../soloUnitDisplay';
 import { sideLabel, unitStatusLabel, OUTCOME_LABEL } from './soloReviewModel';
 
@@ -35,6 +40,34 @@ export function ReviewTableViewport({
   );
 }
 
+/** A dash for a value the unit does not have, said in words to screen readers. */
+export function NoValue({ label }: { label: string }): ReactElement {
+  // `relative` keeps the hidden words inside the table's scroll box.
+  return (
+    <span className="relative">
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** "Pilot Wounds" while every unit has a pilot, else a heading true of all. */
+export function pilotColumn(units: readonly (PilotOrCrewState | undefined)[]): {
+  readonly heading: string;
+  readonly cell: (people: PilotOrCrewState | undefined) => ReactNode;
+} {
+  const pilotsOnly = units.every((people) => people?.kind === 'pilot');
+  return {
+    heading: pilotsOnly ? 'Pilot Wounds' : 'Pilot or Crew',
+    cell: (people) => {
+      if (!people) return <NoValue label="No pilot" />;
+      if (people.kind === 'crew') return people.text;
+      if (pilotsOnly) return people.wounds;
+      return people.wounds === 0 ? 'Unhurt' : plural(people.wounds, 'Wound');
+    },
+  };
+}
+
 export function UnitReportTable({
   report,
   finalState,
@@ -44,6 +77,12 @@ export function UnitReportTable({
 }): ReactElement {
   const headingId = useId();
   const numeric = `${cellClass} text-right`;
+  const people = pilotColumn(
+    report.units.flatMap(({ unitId }) => {
+      const state = finalState.units[unitId];
+      return state ? [pilotOrCrewState(state)] : [];
+    }),
+  );
   return (
     <section
       aria-labelledby={headingId}
@@ -79,7 +118,7 @@ export function UnitReportTable({
                 Physical Attacks
               </th>
               <th scope="col" className={numeric}>
-                Pilot Wounds
+                {people.heading}
               </th>
               <th scope="col" className={`${cellClass} text-left`}>
                 Final Status
@@ -105,7 +144,9 @@ export function UnitReportTable({
                   <td className={numeric}>{unit.heatProblems}</td>
                   <td className={numeric}>{unit.physicalAttacks}</td>
                   <td className={numeric}>
-                    {state ? state.pilotWounds : 'Not recorded'}
+                    {state
+                      ? people.cell(pilotOrCrewState(state))
+                      : 'Not recorded'}
                   </td>
                   <td className={cellClass}>
                     <UnitEndSign
@@ -139,7 +180,10 @@ export function SettlementReceiptPanel({
     ['Payment', formatCBills(receipt.payment)],
     ['Salvage Value', formatCBills(receipt.salvageValue)],
     ['Repair Tickets', String(receipt.repairTickets)],
-    ['Pilots Updated', String(receipt.pilotIds.length)],
+    [
+      'Pilots Updated',
+      String(receipt.pilotIds.length + (receipt.crewIds?.length ?? 0)),
+    ],
     ['Units Updated', String(receipt.unitIds.length)],
   ];
   return (

@@ -33,9 +33,7 @@ runs:
     # The npm download cache is only restored when node_modules misses:
     # on a hit npm ci never runs, so restoring ~280 MB of tarballs is waste.
     - name: Setup Node.js
-      uses: actions/setup-node@v6
-      with:
-        node-version-file: .nvmrc
+      uses: ./.github/actions/node-from-image
 
     - name: Resolve native/browser cache platform
       id: cache-platform

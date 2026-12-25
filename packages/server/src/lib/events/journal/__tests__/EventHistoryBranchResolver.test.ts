@@ -9,6 +9,7 @@ import type {
   IEventHistoryBranch,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import {
   EVENT_HISTORY_GENESIS_DIGEST,
   EventHistoryBranchError,
@@ -24,9 +25,7 @@ import type {
 } from '../EventHistoryBranchResolver';
 
 import {
-  journalBranchSegmentReader,
   materializeBranchPath,
-  readEntityHistoryAtHead,
   resolveBranchPath,
 } from '../EventHistoryBranchResolver';
 
@@ -229,47 +228,6 @@ describe('EventHistoryBranchResolver', () => {
     ).toEqual(['root#1', 'root#2']);
   });
 
-  it('proves entity history at a prior head', async () => {
-    store.createBranch(candidate());
-    const reader = readerOver(completeHistory());
-    const at = (branchId: string, revision: number) =>
-      resolveBranchPath(store, STREAM, branchId, revision);
-
-    // unit-a appears three times on the root and twice on the candidate:
-    // the entity's history is a property of the head you ask at.
-    expect(
-      (
-        await readEntityHistoryAtHead(reader, at('root', 4), {
-          entityType: 'unit',
-          entityId: 'unit-a',
-        })
-      ).map((event) => event.eventId),
-    ).toEqual(['root#1', 'root#3', 'root#4']);
-    expect(
-      (
-        await readEntityHistoryAtHead(reader, at('candidate-1', 4), {
-          entityType: 'unit',
-          entityId: 'unit-a',
-        })
-      ).map((event) => event.eventId),
-    ).toEqual(['root#1', 'candidate-1#3']);
-    // unit-c exists only on the candidate.
-    expect(
-      await readEntityHistoryAtHead(reader, at('root', 4), {
-        entityType: 'unit',
-        entityId: 'unit-c',
-      }),
-    ).toEqual([]);
-    // The role filter narrows within a head rather than across heads.
-    expect(
-      await readEntityHistoryAtHead(reader, at('root', 4), {
-        entityType: 'unit',
-        entityId: 'unit-a',
-        role: 'target',
-      }),
-    ).toEqual([]);
-  });
-
   it('refuses an unresolvable or out-of-range head', () => {
     expect(() => resolveBranchPath(store, STREAM, 'ghost', 1)).toThrow(
       EventHistoryBranchError,
@@ -287,7 +245,7 @@ describe('EventHistoryBranchResolver', () => {
     );
   });
 
-  it('resolves and proves entity history over the real SQLite journal', async () => {
+  it('resolves prior heads over the real SQLite journal', async () => {
     // The production adapter, against real stored events rather than a
     // hand-built view: the digest chain, revisions, and entity refs it
     // verifies are the ones the writer actually produced.
@@ -326,36 +284,28 @@ describe('EventHistoryBranchResolver', () => {
     expect(store.backfillGenesisBranches()).toBe(0);
 
     const journalStream = { streamType: 'match', streamId: 'journal-stream' };
-    const reader = journalBranchSegmentReader(journal);
+    const reader = campaignBranchSegmentReader(journal);
     const head = resolveBranchPath(store, journalStream, 'root', 3);
     expect(
       (await materializeBranchPath(reader, head)).map((e) => e.eventId),
     ).toEqual(['journal-event-1', 'journal-event-2', 'journal-event-3']);
-    // A prior head truncates against the real store, and entity history
-    // follows that head rather than the current tail.
+    // A prior head truncates against the real store.
+    const prior = resolveBranchPath(store, journalStream, 'root', 2);
     expect(
-      (
-        await readEntityHistoryAtHead(
-          reader,
-          resolveBranchPath(store, journalStream, 'root', 2),
-          { entityType: 'unit', entityId: 'unit-a' },
-        )
-      ).map((e) => e.eventId),
-    ).toEqual(['journal-event-1']);
-    // The journal holds one branch; asking it for another is refused, not
-    // answered with root events under a candidate's name.
+      (await materializeBranchPath(reader, prior)).map((e) => e.eventId),
+    ).toEqual(['journal-event-1', 'journal-event-2']);
+    // A branch without events answers with none, never with root events
+    // under a candidate's name.
     expect(
-      await codeOf(() =>
-        reader.read(journalStream, {
-          kind: 'suffix',
-          branchId: 'candidate-1',
-          fromRevision: 0,
-          throughRevision: 3,
-          baseEventId: null,
-          baseDigest: EVENT_HISTORY_GENESIS_DIGEST,
-        }),
-      ),
-    ).toBe('unknown-branch');
+      await reader.read(journalStream, {
+        kind: 'suffix',
+        branchId: 'candidate-1',
+        fromRevision: 0,
+        throughRevision: 3,
+        baseEventId: null,
+        baseDigest: EVENT_HISTORY_GENESIS_DIGEST,
+      }),
+    ).toEqual([]);
   });
 
   it('quarantines a gap, a wrong base, or a broken digest chain', async () => {

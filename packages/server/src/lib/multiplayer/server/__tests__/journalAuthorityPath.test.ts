@@ -10,7 +10,6 @@ import type { IAdaptedUnit } from '@/engine/types';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
-import { COMBAT_JOURNAL_AUTHORITY_ENABLED } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -393,8 +392,8 @@ describe('combat journal-authority path', () => {
     },
   );
 
-  it('FLAG: the process-wide switch is off', () => {
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(false);
+  it('FLAG: the process-wide switch is on', () => {
+    expect(matchJournalAuthority.COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
   });
 
   it('FLAG ON happy path: lock signature, digest, and receipt expected digest', async () => {

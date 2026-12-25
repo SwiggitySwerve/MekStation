@@ -78,6 +78,11 @@
     {
       "id": "medium-laser",
       "location": "RIGHT_ARM"
+    },
+    {
+      "id": "hatchet",
+      "location": "LEFT_ARM",
+      "slots": [7, 8, 9]
     }
   ],
   "criticalSlots": {

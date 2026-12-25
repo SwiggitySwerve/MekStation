@@ -16,7 +16,6 @@ import {
   SCENARIO_TEMPLATES,
   validateEncounter,
   isEncounter,
-  isVictoryCondition,
 } from '../EncounterInterfaces';
 
 // =============================================================================
@@ -293,33 +292,5 @@ describe('isEncounter', () => {
     expect(isEncounter({})).toBe(false);
     expect(isEncounter({ id: 'test' })).toBe(false);
     expect(isEncounter({ id: 'test', name: 'Test' })).toBe(false);
-  });
-});
-
-describe('isVictoryCondition', () => {
-  it('returns true for valid victory condition', () => {
-    const vc: IVictoryCondition = { type: VictoryConditionType.DestroyAll };
-    expect(isVictoryCondition(vc)).toBe(true);
-  });
-
-  it('returns true for victory condition with optional fields', () => {
-    const vc: IVictoryCondition = {
-      type: VictoryConditionType.TurnLimit,
-      turnLimit: 15,
-    };
-    expect(isVictoryCondition(vc)).toBe(true);
-  });
-
-  it('returns false for null', () => {
-    expect(isVictoryCondition(null)).toBe(false);
-  });
-
-  it('returns false for undefined', () => {
-    expect(isVictoryCondition(undefined)).toBe(false);
-  });
-
-  it('returns false for object missing type', () => {
-    expect(isVictoryCondition({})).toBe(false);
-    expect(isVictoryCondition({ turnLimit: 15 })).toBe(false);
   });
 });

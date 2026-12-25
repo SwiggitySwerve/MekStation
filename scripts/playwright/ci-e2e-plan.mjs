@@ -1,7 +1,9 @@
 // Owns the PR and Nightly browser-test inventories, retry policies and duration
 // allocation. A timing miss changes a weight only: selection always comes from
 // live tests. A suite may set `split: 'test'` (allocate per test instead of per
-// file) and `fileWeights: true` (weigh by timing.fileMilliseconds).
+// file) and `fileWeights: true` (weigh by timing.fileMilliseconds). `lanes: n`
+// runs a shard's part of the suite as n Playwright runs side by side, each with
+// its own server, port and database; `workers` counts the workers of one lane.
 import crypto from 'node:crypto';
 
 import { median } from '../lib/statistics.mjs';
@@ -9,7 +11,9 @@ import { median } from '../lib/statistics.mjs';
 export const CI_SUITES = [
   {
     name: 'gates',
+    // A third lane was no faster on the hosted 4-CPU runner (run 51679455621).
     workers: 1,
+    lanes: 2,
     options: ['--retries=0', '--trace=retain-on-failure'],
     split: 'test',
     files: [
@@ -61,7 +65,10 @@ export function suitesForDataSpecs(dataSpecs = []) {
         ...CI_SUITES,
         {
           name: 'data',
+          // Never more workers instead of lanes: the multiplayer and solo
+          // campaign specs fail when they share one server.
           workers: 1,
+          lanes: 2,
           options: [],
           fileWeights: true,
           // Whole files, except one whose independent tests take longer than
@@ -74,10 +81,9 @@ export function suitesForDataSpecs(dataSpecs = []) {
 }
 
 // The Nightly suite set: one single-worker suite over every spec file the live
-// census contains. The census is the Chromium listing with these rows excluded
-// (they run armed in their own step); the runner passes both below to Playwright.
+// census contains. The census is the whole Chromium listing; the runner passes
+// the suite set and durations file below to the planner.
 export const NIGHTLY_SUITE_NAME = 'nightly';
-export const NIGHTLY_GREP_INVERT = '@E2E-19|@E2E-25';
 export const NIGHTLY_DURATIONS = 'config/playwright/nightly-durations.json';
 
 export function nightlySuites(tests) {
@@ -94,7 +100,7 @@ export function nightlySuites(tests) {
 
 // Playwright arguments, owned here so a runner change cannot drift from the
 // invocation the contract tests pin. PR selection names its spec files; Nightly
-// selects by the generated --test-list inside the grep-filtered census.
+// selects by the generated --test-list inside the census.
 
 // No screenshot baselines are committed, so CI compares none: a
 // toHaveScreenshot assertion runs as a page check.
@@ -104,28 +110,26 @@ export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 // A PR suite task that runs longer is killed and fails its shard.
 export const PR_TASK_TIMEOUT_MS = 600_000;
 
-// Rows that pass only with the combat-journal arm, which only Nightly's armed
-// step sets. A PR-selected gm-two-player-privacy pack must leave them out too.
-const UNARMED_ARGS = ['--grep-invert', NIGHTLY_GREP_INVERT];
-
 export const prCensusArgs = (suites) => [
   ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
   ...SNAPSHOT_ARGS,
-  ...UNARMED_ARGS,
 ];
 
-export const prTaskArgs = (suite, list) => [
+export const prTaskArgs = (
+  suite,
+  list,
+  output = `test-results/${suite.name}`,
+) => [
   ...suite.files.map((f) => `e2e/${f}`),
   `--test-list=${list}`,
   '--project=chromium',
   `--workers=${suite.workers}`,
   ...suite.options,
   ...SNAPSHOT_ARGS,
-  ...UNARMED_ARGS,
-  `--output=test-results/${suite.name}`,
+  `--output=${output}`,
 ];
 
-export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS, ...UNARMED_ARGS];
+export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS];
 
 export const nightlyTaskArgs = (suite, list) => [
   `--test-list=${list}`,
@@ -254,7 +258,7 @@ export function recordDurations(reports, sourceRunIds, suites = CI_SUITES) {
     for (const test of collectTests(report)) {
       suiteFor(test, suites);
       // A test.fail() row that fails as expected ran in full: its time is a
-      // real weight, or the planner would give it the largest one.
+      // real weight, or the planner would only guess it.
       const passed = test.results.filter(
         ({ status, retry, duration }) =>
           (status === 'passed' ||
@@ -309,7 +313,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   const observed = Object.values(timing.milliseconds);
   if (!observed.length || observed.some((n) => !Number.isFinite(n) || n <= 0))
     throw new Error('Invalid E2E durations');
-  const fallback = Math.max(...observed);
+  // A new test most likely takes about as long as the others. The longest
+  // time would let a few new tests decide the whole split.
+  const fallback = observed.reduce((sum, n) => sum + n, 0) / observed.length;
   const fileCounts = new Map();
   for (const test of tests)
     fileCounts.set(test.file, (fileCounts.get(test.file) ?? 0) + 1);
@@ -342,15 +348,16 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
         ? timing.milliseconds[test.key]
         : fileWeight / fileCounts.get(test.file);
     // The census lists test.skip/test.fixme rows as skipped. They never run,
-    // so they weigh nothing instead of the largest recorded weight.
+    // so they weigh nothing instead of the average recorded weight.
     if (rawDuration === undefined && test.expectedStatus === 'skipped')
       rawDuration = 0;
     if (rawDuration === undefined) unknownKeys.push(test.key);
     group.tests.push(test);
     // Weigh by effective wall-clock duration (raw test time divided by the
-    // suite's worker count) so 1-worker gate files balance evenly across shards
-    // alongside 4-worker library and smoke tests.
-    group.milliseconds += (rawDuration ?? fallback) / suite.workers;
+    // tests the suite runs at once) so suites with different lane and worker
+    // counts balance evenly across shards.
+    group.milliseconds +=
+      (rawDuration ?? fallback) / (suite.workers * (suite.lanes ?? 1));
     groups.set(groupKey, group);
   }
   const shards = Array.from({ length: shardCount }, (_, index) => ({
@@ -389,6 +396,33 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
 }
 
 /**
+ * Split one shard's part of a suite over its lanes with the same planner, so
+ * files that stay whole across shards stay whole here too. Returns one test
+ * list per lane; a lane that would get no test is left out.
+ */
+export function planLanes(task, suite, timing) {
+  const files = new Set(task.tests.map(({ file }) => file));
+  const plan = planSuiteShards(task.tests, timing, suite.lanes ?? 1, [
+    { ...suite, files: suite.files.filter((file) => files.has(file)) },
+  ]);
+  const lanes = shardTestLists(plan).filter((tests) => tests.length);
+  assertShardsCoverCensus(lanes, task.tests);
+  return lanes;
+}
+
+/** Playwright arguments and environment of one lane; a lone lane adds nothing. */
+export function laneInvocation(suite, lane, laneCount, basePort) {
+  const folder = laneCount > 1 ? `/lane-${lane}` : '';
+  return {
+    name: laneCount > 1 ? `${suite.name}-lane-${lane}` : suite.name,
+    output: `test-results/${suite.name}${folder}`,
+    html: `playwright-report-${suite.name}${folder}`,
+    // Steps of 100 from 3600 pass by the reserved port 3773.
+    port: basePort + (lane - 1) * 100,
+  };
+}
+
+/**
  * One GitHub warning naming the tests that took the fallback weight, or
  * undefined when none did. With files kept whole (Nightly), a few of them can
  * unbalance every shard. A warning only: the plan and the run are unchanged.
@@ -402,7 +436,7 @@ export function unknownWeightWarning(plan, source, limit = 20) {
   const lines = shown.map((line) => line.replaceAll('%', '%25'));
   const count = keys.length === 1 ? '1 test has' : `${keys.length} tests have`;
   const weigh = keys.length === 1 ? 'weighs' : 'weigh';
-  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the largest recorded one:%0A${lines.join('%0A')}`;
+  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the average recorded one:%0A${lines.join('%0A')}`;
 }
 
 export function assertSameTests(expected, observed) {

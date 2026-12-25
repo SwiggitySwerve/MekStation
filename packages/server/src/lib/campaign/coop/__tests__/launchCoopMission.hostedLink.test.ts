@@ -13,6 +13,7 @@ import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   launchCoopMission,
+  prepareCoopMissionLaunch,
   type ICoopMissionLaunchProgress,
 } from '@/lib/campaign/coop/launchCoopMission';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
@@ -24,18 +25,27 @@ import {
   openRouteFixture,
   post,
 } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import encounterByIdHandler from '@/pages/api/encounters/[id]';
 import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
 import encountersHandler from '@/pages/api/encounters/index';
 import matchByIdHandler from '@/pages/api/multiplayer/matches/[id]';
-import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
+import {
+  getEncounterRepository,
+  resetEncounterRepository,
+} from '@/services/encounter/EncounterRepository';
 import { resetEncounterService } from '@/services/encounter/EncounterService';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
 import {
   EncounterStatus,
   TerrainPreset,
   type IEncounter,
 } from '@/types/encounter';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { nowIso } from '@/types/multiplayer/Protocol';
 
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({
   readCoopCampaignToken: jest.fn(),
@@ -211,11 +221,13 @@ describe('launchCoopMission hosted link (browser default)', () => {
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       'POST /api/multiplayer/matches',
       'POST /api/encounters',
+      'GET /api/encounters/repo-enc-1',
       'PATCH /api/encounters/repo-enc-1',
       'POST /api/encounters/repo-enc-1/hosted-link',
       'GET /api/encounters/repo-enc-1',
     ]);
-    const linkCall = calls[3];
+    expect(calls[1].body).toMatchObject({ hostedMatchId: 'coop-shared-1' });
+    const linkCall = calls[4];
     expect(linkCall.headers).toMatchObject({
       Authorization: 'Bearer wire-token',
       'Content-Type': 'application/json',
@@ -436,16 +448,25 @@ describe('launchCoopMission through the real routes', () => {
     });
   });
 
-  it('rejoins a started mission after a failed local link and a page reload', async () => {
+  /**
+   * The real routes behind the global fetch. `failLinks` link requests never
+   * reach the server.
+   */
+  async function withRoutes(
+    failLinks: number,
+    run: (fetchImpl: typeof fetch) => Promise<void>,
+  ): Promise<void> {
     readTokenMock.mockReturnValue({
       matchId: fixture.entry.matchId,
       playerId: fixture.host.playerId,
       wireToken: fixture.host.wireToken,
       displayName: 'Host',
     });
-    let linkFailures = 1;
+    const catalogFetch = globalThis.fetch;
+    let linkFailures = failLinks;
     const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.startsWith('/data/')) return catalogFetch(input, init);
       if (url === '/api/multiplayer/matches') {
         const response = await post(
           JSON.parse(String(init?.body)),
@@ -473,53 +494,231 @@ describe('launchCoopMission through the real routes', () => {
         { id: decodeURIComponent(id) },
       );
     }) as typeof fetch;
-    // Each call reads the campaign's current head, as the page does.
-    const attempt = () => {
-      const request = missionRequest(fixture.entry);
-      const playerUnits = request.unitBootstrap;
-      const identity = {
-        campaignId: request.coopCampaign.campaignId,
-        matchId: request.coopCampaign.sessionId,
-        revision: 1,
-      };
-      return launchCoopMission(
-        {
-          ...BASE,
-          campaignMeta: {
-            campaignId: request.coopCampaign.campaignId,
-            contractId: 'contract-1',
-            scenarioId: request.coopCampaign.missionId,
-          },
-        },
-        request.coopCampaign.contributions.map((entry, i) => ({
-          playerId: fixture.contributors[i]?.playerId ?? `player-${i}`,
-          role: i === 0 ? ('host' as const) : ('guest' as const),
-          force: force(entry.forceId, [...entry.unitIds]),
-          participation: entry.choice,
-        })),
-        undefined,
-        {
-          snapshot: {
-            ...identity,
-            catalog: readyCanonicalCatalog(playerUnits.map((u) => u.unitRef)),
-          },
-          expected: identity,
-          selectedUnits: playerUnits.map((u) => unit(u.unitId, u.unitRef)),
-          mission: { ...request.coopCampaign, fetchImpl },
-        },
-        {},
-      );
+    globalThis.fetch = fetchImpl;
+    try {
+      await run(fetchImpl);
+    } finally {
+      globalThis.fetch = catalogFetch;
+    }
+  }
+
+  const launchEncounterFor = (scenarioId: string): IEncounter => ({
+    ...BASE,
+    campaignMeta: {
+      campaignId: fixture.request.coopCampaign.campaignId,
+      contractId: 'contract-1',
+      scenarioId,
+    },
+  });
+
+  /** The page's first launch of the mission, as far as its link gets. */
+  function startMission(fetchImpl: typeof fetch, scenarioId = 'scenario-a') {
+    const request = missionRequest(fixture.entry);
+    const playerUnits = request.unitBootstrap;
+    const identity = {
+      campaignId: request.coopCampaign.campaignId,
+      matchId: request.coopCampaign.sessionId,
+      revision: 1,
     };
-    const startedHead = missionRequest(fixture.entry).coopCampaign.expectedHead;
-
-    expect(await attempt()).toMatchObject({ ok: false, retryable: true });
-    // Starting the mission moved the campaign head on.
-    expect(missionRequest(fixture.entry).coopCampaign.expectedHead).not.toEqual(
-      startedHead,
+    return launchCoopMission(
+      launchEncounterFor(scenarioId),
+      request.coopCampaign.contributions.map((entry, i) => ({
+        playerId: fixture.contributors[i]?.playerId ?? `player-${i}`,
+        role: i === 0 ? ('host' as const) : ('guest' as const),
+        force: force(entry.forceId, [...entry.unitIds]),
+        participation: entry.choice,
+      })),
+      undefined,
+      {
+        snapshot: {
+          ...identity,
+          catalog: readyCanonicalCatalog(playerUnits.map((u) => u.unitRef)),
+        },
+        expected: identity,
+        selectedUnits: playerUnits.map((u) => unit(u.unitId, u.unitRef)),
+        mission: { ...request.coopCampaign, fetchImpl },
+      },
+      {},
     );
+  }
 
-    const retry = await attempt();
-    if (!retry.ok) throw new Error(retry.error);
-    expect(retry.gameSessionId).toBe(retry.missionMatchId);
+  /** Ends the battle with a result, as the game master's concession does. */
+  async function concede(matchId: string): Promise<void> {
+    const { playerId } = fixture.host;
+    await getMatchHostRegistry()
+      .get(matchId)
+      ?.handleIntent(
+        {
+          kind: 'Intent',
+          matchId,
+          ts: nowIso(),
+          playerId,
+          intentId: 'concede',
+          intent: { kind: 'Concede', side: GameSide.Player },
+        },
+        'host-connection',
+        playerId,
+      );
+    expect((await fixture.store.getMatchMeta(matchId)).status).toBe(
+      'completed',
+    );
+  }
+
+  /**
+   * The page after a reload. It holds no receipt, and a started match needs
+   * no picks and no roster, so none are given.
+   */
+  async function reloadedLaunch(
+    scenarioId = 'scenario-a',
+    battleIds: readonly string[] = [],
+  ) {
+    const { campaignId, sessionId, missionId } = fixture.request.coopCampaign;
+    const mission = createContract({
+      id: missionId,
+      name: 'Border Raid',
+      employerId: 'davion',
+      targetId: 'liao',
+      status: MissionStatus.ACTIVE,
+    });
+    const operation = await prepareCoopMissionLaunch({
+      campaign: {
+        ...createCampaign('Reloaded', 'mercenary'),
+        id: campaignId,
+        missions: new Map([
+          [
+            missionId,
+            {
+              ...mission,
+              battles: battleIds.map((id) => ({
+                id,
+                name: id,
+                dueOn: '3025-02-01',
+              })),
+            },
+          ],
+        ]),
+      },
+      missionKey: missionId,
+      matchId: sessionId,
+      encounter: launchEncounterFor(scenarioId),
+      contributions: [],
+      selectedUnits: [],
+      roster: { units: [], pilots: [] },
+      beforeLaunch: () => undefined,
+      launch: launchCoopMission,
+    });
+    return operation();
+  }
+
+  const encounterRows = () => getEncounterRepository().getAllEncounters();
+
+  it('opens the started match after a failed link and a page reload', async () => {
+    await withRoutes(1, async (fetchImpl) => {
+      expect(await startMission(fetchImpl)).toMatchObject({
+        ok: false,
+        retryable: true,
+      });
+
+      const reloaded = await reloadedLaunch();
+
+      if (!reloaded.ok) throw new Error(reloaded.error);
+      expect(reloaded.gameSessionId).toBe(reloaded.missionMatchId);
+      expect(encounterRows()).toEqual([
+        expect.objectContaining({
+          id: reloaded.encounterId,
+          status: EncounterStatus.Launched,
+          gameSessionId: reloaded.missionMatchId,
+        }),
+      ]);
+    });
+  });
+
+  it('refuses a match that ended before it was ever linked', async () => {
+    await withRoutes(1, async (fetchImpl) => {
+      await startMission(fetchImpl);
+      const [match] = (await fixture.store.listMatches()).filter(
+        (row) => row.coopMission,
+      );
+      await concede(match.matchId);
+      const before = encounterRows();
+
+      expect(await reloadedLaunch()).toEqual({
+        ok: false,
+        retryable: false,
+        error:
+          "This mission's battle has already ended. Its result is on the campaign, or will be when you open the campaign again.",
+      });
+      expect(encounterRows()).toEqual(before);
+    });
+  });
+
+  it('opens the linked encounter of a match that has ended', async () => {
+    await withRoutes(0, async (fetchImpl) => {
+      const first = await startMission(fetchImpl);
+      if (!first.ok) throw new Error(first.error);
+      await concede(first.missionMatchId ?? '');
+
+      expect(await reloadedLaunch()).toMatchObject({
+        ok: true,
+        encounterId: first.encounterId,
+        gameSessionId: first.missionMatchId,
+      });
+    });
+  });
+
+  it('opens a new battle when the last one was closed without a result', async () => {
+    await withRoutes(0, async (fetchImpl) => {
+      const first = await startMission(fetchImpl);
+      if (!first.ok) throw new Error(first.error);
+      await getMatchHostRegistry().closeMatch(first.missionMatchId ?? '');
+
+      const again = await startMission(fetchImpl);
+      if (!again.ok) throw new Error(again.error);
+      expect(again.missionMatchId).not.toBe(first.missionMatchId);
+      expect(again.encounterId).not.toBe(first.encounterId);
+      // The page that lost its receipt finds the new battle, not the closed one.
+      expect(await reloadedLaunch()).toMatchObject({
+        ok: true,
+        encounterId: again.encounterId,
+        gameSessionId: again.missionMatchId,
+      });
+    });
+  });
+
+  it('opens a started contract battle only when that battle is picked', async () => {
+    const battles = ['battle-a', 'battle-b'];
+    await withRoutes(1, async (fetchImpl) => {
+      await startMission(fetchImpl, 'battle-a');
+      const before = encounterRows();
+
+      expect(await reloadedLaunch('battle-b', battles)).toEqual({
+        ok: false,
+        retryable: false,
+        error:
+          'Another battle of this contract has already started. Finish it first.',
+      });
+      expect(encounterRows()).toEqual(before);
+      expect(before[0]?.status).not.toBe(EncounterStatus.Launched);
+
+      expect(await reloadedLaunch('battle-a', battles)).toMatchObject({
+        ok: true,
+        encounterId: before[0]?.id,
+      });
+    });
+  });
+
+  it('stops when it cannot read whether the mission already started', async () => {
+    await withRoutes(0, async () => {
+      const routed = globalThis.fetch;
+      globalThis.fetch = (async () =>
+        ({ ok: false, status: 500 }) as Response) as typeof fetch;
+      try {
+        await expect(reloadedLaunch()).rejects.toThrow(
+          'Could not read whether this mission already started. Try again.',
+        );
+      } finally {
+        globalThis.fetch = routed;
+      }
+    });
   });
 });

@@ -43,7 +43,6 @@ import type Database from 'better-sqlite3';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
-import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type {
@@ -72,10 +71,22 @@ import {
   readRewindBoundary,
   rewindBoundaryRefusal,
 } from './CombatRewindBoundary';
+import { splitsAnOrder } from './gmRewindPoints';
 
 /** The stream a match's authoritative history lives on. */
 export function matchStreamRef(matchId: string): IEventHistoryStreamRef {
   return { streamType: 'match', streamId: matchId };
+}
+
+/**
+ * Whether a rewind to `targetRevision` asks for more than the branch holds:
+ * a revision below the branch's base, or below 1, the first recorded one.
+ */
+export function isBelowRewindFloor(
+  targetRevision: number,
+  baseRevision: number,
+): boolean {
+  return targetRevision < Math.max(1, baseRevision);
 }
 
 export interface IGmCombatRewindPreviewRequest {
@@ -96,10 +107,6 @@ export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   readonly priorHeadRevision: number;
   readonly viewerIds: readonly string[];
   readonly probe: IViewerProjectionProbe;
-  /** Seam for the rebuild consult; absent means the durable reader. */
-  readonly readRebuild?: (
-    stream: IEventHistoryStreamRef,
-  ) => StreamRebuildRefusal | null;
 }
 
 function refuse(
@@ -155,7 +162,7 @@ export async function previewGmCombatRewind(
 
   const stream = matchStreamRef(request.matchId);
 
-  const rebuilding = (deps.readRebuild ?? readDurableStreamRebuild)(stream);
+  const rebuilding = readDurableStreamRebuild(stream);
   if (rebuilding !== null) {
     return refuse(
       'PROJECTION_REBUILDING',
@@ -210,10 +217,24 @@ export async function previewGmCombatRewind(
     );
   }
   const branch = deps.branches.requireBranch(stream, priorHead.branchId);
-  if (request.targetRevision < branch.baseRevision) {
+  if (isBelowRewindFloor(request.targetRevision, branch.baseRevision)) {
     return refuse(
       'rewind-target-below-branch-base',
       `Revision ${request.targetRevision} precedes branch '${branch.branchId}' base revision ${branch.baseRevision}`,
+    );
+  }
+  if (
+    splitsAnOrder(
+      deps.db,
+      deps.branches,
+      stream,
+      branch.branchId,
+      request.targetRevision,
+    )
+  ) {
+    return refuse(
+      'rewind-target-inside-order',
+      `Revision ${request.targetRevision} lies inside an order`,
     );
   }
 

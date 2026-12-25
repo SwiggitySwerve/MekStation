@@ -5,6 +5,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { MatchRecordCheck } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -24,12 +25,10 @@ import { logger } from '@/utils/logger';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { consultMatchRecoveryJournalHead } from './MatchRecoveryJournalHead';
 
-export { hasCommittedGameEnded };
-
 /**
  * Never call with speculative engine events: the whole command must be durable.
- * Reached by journal commit, journal duplicate resume, legacy dispatch, forfeit
- * and boot repair. Host `closeMatch` calls `store.closeMatch` directly and must
+ * Reached by journal commit, journal duplicate resume, legacy dispatch,
+ * forfeit, an expired reconnect time and boot repair. Host `closeMatch` calls `store.closeMatch` directly and must
  * never reach this.
  */
 export async function markMatchCompleted(
@@ -43,25 +42,27 @@ export async function markMatchCompleted(
   // After the close: a link committed concurrently either is seen here or
   // sees the closed match and completes itself (hosted-link route).
   completeLinkedEncounterForMatch(matchId);
-  await recordCompletedCoopMission(store, matchId);
+  await recordFinishedBattle(store, matchId);
   return true;
 }
 
 /**
- * Put a finished co-op mission on its campaign and in the Replay Library.
- * Loaded on demand: both read the battle through this module, and other
- * matches never need them.
+ * Put a finished co-op mission on its campaign, and any finished hosted battle
+ * in the Replay Library. Loaded on demand: both read the battle through this
+ * module.
  */
-async function recordCompletedCoopMission(
+async function recordFinishedBattle(
   store: IMatchStore,
   matchId: string,
 ): Promise<void> {
   const meta = await readMatchMeta(store, matchId);
-  if (!meta?.coopMission) return;
-  const { settleCoopMission } = await import('./coopBattleSettlement');
-  await settleCoopMission(store, meta);
-  const { publishCoopReplay } = await import('./publishCoopReplay');
-  await publishCoopReplay(store, meta);
+  if (!meta) return;
+  if (meta.coopMission) {
+    const { settleCoopMission } = await import('./coopBattleSettlement');
+    await settleCoopMission(store, meta);
+  }
+  const { publishMatchReplay } = await import('./publishMatchReplay');
+  await publishMatchReplay(store, meta);
 }
 
 /**
@@ -70,12 +71,9 @@ async function recordCompletedCoopMission(
  * matches; boot repair (`repairHostedEncounterCompletions`) and a hosted-link
  * retry finish it later.
  */
-function completeLinkedEncounterForMatch(
-  matchId: string,
-  db?: Database.Database,
-): void {
+function completeLinkedEncounterForMatch(matchId: string): void {
   try {
-    const database = db ?? openEncounterDatabase();
+    const database = openEncounterDatabase();
     if (database) completeHostedEncounter(database, matchId);
   } catch (error) {
     logger.error(
@@ -92,12 +90,16 @@ function completeLinkedEncounterForMatch(
  * live (`getEvents`). A rewound stream ends at its effective journal head,
  * even while the old tail still waits for the fold to move it aside; any
  * other stream is bounded the way restart recovery bounds it.
+ *
+ * `record` is the check of the signed record, by default a full one.
  */
 export async function readEffectiveCommittedEvents(
   store: IMatchStore,
   matchId: string,
+  record: MatchRecordCheck | null | undefined = store.checkMatchRecord?.(
+    matchId,
+  ),
 ): Promise<readonly IGameEvent[] | null> {
-  const record = store.checkMatchRecord?.(matchId);
   if (record?.kind === 'broken') {
     logger.error(
       `[matchCompletion] the record of match ${matchId} is damaged: ${record.message}`,

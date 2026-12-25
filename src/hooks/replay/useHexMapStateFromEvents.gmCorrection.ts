@@ -34,19 +34,22 @@ function setCorrectedPip(
     ([, state]) => state === 'destroyed',
   )?.[0];
   if (!pip) return;
-  const corrected = applyDamageAppliedToPips(
-    undefined,
-    acc.mechArchetype,
-    {
-      unitId: acc.unitId,
-      location,
-      damage: 1,
-      armorRemaining: armor,
-      structureRemaining: structure,
-      locationDestroyed: false,
-    },
-    acc.initialStructureByCode,
-  );
+  const corrected =
+    structure === 0
+      ? marked
+      : applyDamageAppliedToPips(
+          undefined,
+          acc.mechArchetype,
+          {
+            unitId: acc.unitId,
+            location,
+            damage: 1,
+            armorRemaining: armor,
+            structureRemaining: structure,
+            locationDestroyed: false,
+          },
+          acc.initialStructureByCode,
+        );
   if (!corrected) return;
   const value = Object.entries(corrected.locations).find(
     ([name]) => name === pip,
@@ -60,7 +63,8 @@ function setCorrectedPip(
 
 /**
  * Puts the values of a GM correction on the replayed unit's token. A token
- * shows nothing of initiative or objectives, and a rescued unit's is removed.
+ * shows nothing of ammunition, initiative or objectives, and a rescued unit's
+ * is removed.
  */
 export function applyGmCorrectionToToken(
   event: IGameEvent,

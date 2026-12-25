@@ -18,6 +18,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   coordToKey,
   hexDistance,
@@ -33,7 +34,16 @@ import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 import { entryAt } from '@/utils/indexed';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { isSmallUnit } from '../infantry/identity';
+import { setOffEmp } from './empPulse';
+import {
+  blastInfantry,
+  infantryFlies,
+  infantryMineModifier,
+  infantrySkims,
+} from './infantryMines';
 import {
   minefieldAfterDetonation,
   minefieldAt,
@@ -54,8 +64,16 @@ export interface IMineHost {
   ) => readonly Pick<ILocationDamage, 'location' | 'structureDamage'>[];
   /** After a unit's last blow: the 20+ damage check and its destruction. */
   readonly settleMech: (unitId: string) => void;
-  /** One blow from the front on the vehicle's own tables. */
-  readonly strikeVehicle: (unitId: string, damage: number) => void;
+  /** One blow from the front on a vehicle's, ProtoMech's or platoon's own tables. */
+  readonly strikeUnit: (
+    unitId: string,
+    damage: number,
+    hex?: IHexCoordinate,
+  ) => void;
+  /** One inferno missile on a vehicle. */
+  readonly infernoVehicle: (unitId: string) => void;
+  /** A field's inferno missiles together on a platoon, squad or ProtoMech. */
+  readonly infernoSalvo: (unitId: string, missiles: number) => void;
   /** The motive roll a mine makes a vehicle take, as from a side hit. */
   readonly shakeVehicleMotive: (unitId: string) => void;
   readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
@@ -78,24 +96,10 @@ type MineStep = {
 const DEFAULT_MINE_DETONATION_TARGET = 9;
 const EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER = 2;
 const FALL_MINE_DETONATION_TARGET = 12;
-const EMP_BATTLEMECH_NO_EFFECT_MAX = 6;
-const EMP_BATTLEMECH_INTERFERENCE_MAX = 8;
 /** Damage comes in blows of five (TWGameManager.java:8152-8161). */
 const MINE_CLUSTER = 5;
 /** `Minefield.HOVER_WIGE_DETONATION_TARGET` (Minefield.java). */
 const HOVER_WIGE_DETONATION_TARGET = 12;
-
-export function isBattleMechLikeUnitType(
-  unitType: string | undefined,
-): boolean {
-  if (unitType === undefined) return true;
-  const canonical = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return (
-    canonical === 'battlemech' ||
-    canonical === 'omnimech' ||
-    canonical === 'industrialmech'
-  );
-}
 
 /** A 'Mech on its own damage tables: vehicles and others carry `combatState`. */
 function isMineableMech(unit: IUnitGameState | undefined): boolean {
@@ -149,17 +153,28 @@ export function enterMinedHex(
 ): void {
   const unit = host.state().units[unitId];
   if (!unit) return;
-  if (unit.combatState?.kind === 'vehicle') {
-    enterMinedHexByVehicle(host, unit, to, entry);
-    return;
-  }
-  if (!isMineableMech(unit)) return;
-
   const minefield = minefieldAt(host.state(), host.grid, to, {
     isGroundEntry: entry.isGroundEntry ?? true,
     terrainEntered: entry.terrainEntered,
   });
-  if (!minefield || minefield.effect === 'active-ground-suppressed') return;
+  // A unit in the air trips nothing (TWGameManager.java:7961-7964).
+  if (!minefield || infantryFlies(unit) || isFlying(unit)) return;
+  // Any kind of unit sets an EMP mine off.
+  if (minefield.effect === 'emp-effect') {
+    if (!minefield.stateMinefield) return;
+    setOffEmp(host, unit, to, minefield.stateMinefield);
+    return;
+  }
+  if (hasOwnMineTable(unit)) {
+    enterMinedHexByNative(host, unit, to, minefield);
+    return;
+  }
+  if (isSmallUnit(unit)) {
+    enterMinedHexByInfantry(host, unit, to, minefield);
+    return;
+  }
+  if (!isMineableMech(unit)) return;
+  if (minefield.effect === 'active-ground-suppressed') return;
   if (!detonates(unit, host.d6Roller, minefield.detonationTarget)) return;
 
   setOffOnMech(host, unitId, to, minefield);
@@ -211,46 +226,37 @@ function setOffOnMech(
 }
 
 /**
- * A vehicle in a mined hex, as `TWGameManager.enterMinefield` at the pinned
+ * A vehicle or a ProtoMech in a mined hex, as `TWGameManager.enterMinefield` at the pinned
  * MegaMek 48fcb2f64: a flying unit sets nothing off (:7964-7966), a jump only
  * an active field (:8051-8055), hover and WiGE need 12 whatever else applies
  * (:8058-8079), and the field's strength comes in blows of five on the front
- * table followed by one motive roll as from a side (:8152-8171). Inferno and
- * EMP fields do nothing to vehicles here.
+ * table, for a vehicle followed by one motive roll as from a side (:8152-8171).
+ * An inferno field delivers half its strength in missiles instead (:8127-8135).
  */
-function enterMinedHexByVehicle(
+function enterMinedHexByNative(
   host: IMineHost,
   unit: IUnitGameState,
   to: IHexCoordinate,
-  entry: {
-    readonly isGroundEntry?: boolean;
-    readonly terrainEntered?: string;
-  },
+  minefield: RepresentedMinefieldEntry,
 ): void {
-  if (unit.combatState?.kind !== 'vehicle') return;
-  const { motionType } = unit.combatState.state;
-  if (isFlyingVehicle(unit)) return;
-
-  const minefield = minefieldAt(host.state(), host.grid, to, {
-    isGroundEntry: entry.isGroundEntry ?? true,
-    terrainEntered: entry.terrainEntered,
-  });
-  if (!minefield || minefield.effect !== 'conventional-damage') return;
-  const skims =
-    motionType === GroundMotionType.HOVER ||
-    motionType === GroundMotionType.WIGE;
-  const triggered = skims
+  if (minefield.effect === 'active-ground-suppressed') return;
+  const burns = minefield.effect === 'inferno-external-heat';
+  const triggered = skimsTheGround(unit)
     ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
   if (!triggered) return;
 
-  blastVehicle(
-    host,
-    unit.id,
-    Math.trunc(
-      minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0,
-    ),
-  );
+  if (burns) {
+    burnNative(host, unit, to, minefield);
+  } else {
+    blastNative(
+      host,
+      unit.id,
+      Math.trunc(
+        minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0,
+      ),
+    );
+  }
 
   if (minefield.stateCoord && minefield.stateMinefield) {
     changeAfterDetonation(
@@ -262,8 +268,59 @@ function enterMinedHexByVehicle(
   }
 }
 
-/** A VTOL is flying unless it is recorded as landed. */
-function isFlyingVehicle(unit: IUnitGameState): boolean {
+/**
+ * Infantry in a mined hex: the blast comes in blows of five on its own table
+ * (TWGameManager.java:8082-8101,8152-8166).
+ */
+function enterMinedHexByInfantry(
+  host: IMineHost,
+  unit: IUnitGameState,
+  to: IHexCoordinate,
+  minefield: RepresentedMinefieldEntry,
+): void {
+  const inferno = minefield.effect === 'inferno-external-heat';
+  if (!inferno && minefield.effect !== 'conventional-damage') return;
+  const triggered = infantrySkims(unit)
+    ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
+    : detonates(unit, host.d6Roller, minefield.detonationTarget);
+  if (!triggered) return;
+  const { stateCoord, stateMinefield } = minefield;
+  if (inferno) {
+    burnTogether(host, unit, to, minefield);
+  } else {
+    const strength = stateMinefield?.density ?? minefield.damagePerLeg ?? 0;
+    blastInfantry(host, unit.id, to, Math.trunc(strength), MINE_CLUSTER);
+  }
+  if (stateCoord && stateMinefield) {
+    changeAfterDetonation(host, unit.id, stateCoord, stateMinefield);
+  }
+}
+
+/** Whether a mine's blast strikes it on the table of its own family. */
+function hasOwnMineTable({ combatState }: IUnitGameState): boolean {
+  return combatState?.kind === 'vehicle' || combatState?.kind === 'proto';
+}
+
+/** Hover, WiGE and glider movement. */
+function skimsTheGround({ combatState }: IUnitGameState): boolean {
+  if (combatState?.kind === 'proto')
+    return combatState.state.chassisType === ProtoChassis.GLIDER;
+  if (combatState?.kind !== 'vehicle') return false;
+  const { motionType } = combatState.state;
+  return (
+    motionType === GroundMotionType.HOVER ||
+    motionType === GroundMotionType.WIGE
+  );
+}
+
+/**
+ * A VTOL is flying unless it is recorded as landed; a glider and an AirMek by
+ * their altitude.
+ */
+function isFlying(unit: IUnitGameState): boolean {
+  if (unit.isAirborne || (unit.lamAirMekAltitude ?? 0) > 0) return true;
+  if (unit.combatState?.kind === 'proto')
+    return (unit.combatState.state.altitude ?? 0) > 0;
   if (unit.combatState?.kind !== 'vehicle') return false;
   const { motionType, altitude } = unit.combatState.state;
   return motionType === GroundMotionType.VTOL
@@ -271,15 +328,56 @@ function isFlyingVehicle(unit: IUnitGameState): boolean {
     : (altitude ?? 0) > 0;
 }
 
-/** The field's strength in blows of five on the front table, then motive. */
-function blastVehicle(host: IMineHost, unitId: string, strength: number): void {
+/** The field's strength in blows of five, then a vehicle's motive roll. */
+function blastNative(host: IMineHost, unitId: string, strength: number): void {
   for (let left = strength; left > 0; left -= MINE_CLUSTER) {
     if (entryAt(host.state().units, unitId).destroyed) break;
-    host.strikeVehicle(unitId, Math.min(MINE_CLUSTER, left));
+    host.strikeUnit(unitId, Math.min(MINE_CLUSTER, left));
   }
-  if (!entryAt(host.state().units, unitId).destroyed) {
+  const unit = entryAt(host.state().units, unitId);
+  if (!unit.destroyed && unit.combatState?.kind === 'vehicle') {
     host.shakeVehicleMotive(unitId);
   }
+}
+
+/** The entry's external heat is two for each missile. */
+const missilesOf = ({ externalHeat = 0 }: RepresentedMinefieldEntry): number =>
+  externalHeat / 2;
+
+/** The field's missiles: on a vehicle one by one, and it takes no heat from them. */
+function burnNative(
+  host: IMineHost,
+  unit: IUnitGameState,
+  hex: IHexCoordinate,
+  minefield: RepresentedMinefieldEntry,
+): void {
+  if (unit.combatState?.kind === 'proto') {
+    burnTogether(host, unit, hex, minefield);
+    return;
+  }
+  for (let left = missilesOf(minefield); left > 0; left -= 1) {
+    if (entryAt(host.state().units, unit.id).destroyed) break;
+    host.infernoVehicle(unit.id);
+  }
+  // Nothing else records that the field is now known to be there.
+  host.infernoHeat(unit.id, 0, hex);
+}
+
+/**
+ * The field's missiles together. The count waits on a squad or ProtoMech as heat, towards
+ * the next three of the turn (`infernoTriples`).
+ */
+function burnTogether(
+  host: IMineHost,
+  { id, combatState }: IUnitGameState,
+  hex: IHexCoordinate,
+  minefield: RepresentedMinefieldEntry,
+): void {
+  const missiles = missilesOf(minefield);
+  if (missiles <= 0) return;
+  host.infernoSalvo(id, missiles);
+  const waits = combatState?.kind === 'squad' || combatState?.kind === 'proto';
+  host.infernoHeat(id, waits ? missiles : 0, hex);
 }
 
 function detonates(
@@ -289,6 +387,7 @@ function detonates(
 ): boolean {
   const target =
     baseTarget +
+    infantryMineModifier(unit) +
     (hasSPA(unit.abilities ?? [], 'eagle_eyes')
       ? EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER
       : 0);
@@ -306,10 +405,6 @@ function applyMinefieldToMech(
     if (!entryAt(host.state().units, unitId).destroyed && heat > 0) {
       host.infernoHeat(unitId, heat, hex);
     }
-    return;
-  }
-  if (minefield.effect === 'emp-effect') {
-    applyEmp(host, unitId, hex);
     return;
   }
   if (minefield.damagePerLeg) {
@@ -351,31 +446,6 @@ function strike(
   if (legStructureHit) host.queuePsr(unitId, createLegDamagePSR(unitId));
 }
 
-function applyEmp(host: IMineHost, unitId: string, hex: IHexCoordinate): void {
-  const unit = entryAt(host.state().units, unitId);
-  if (unit.destroyed) return;
-  const roll = roll2d6(host.d6Roller).total;
-  const modifier = unit.hasDroneOS ? 2 : 0;
-  const modifiedRoll = roll + modifier;
-  const effect =
-    modifiedRoll <= EMP_BATTLEMECH_NO_EFFECT_MAX
-      ? 'none'
-      : modifiedRoll <= EMP_BATTLEMECH_INTERFERENCE_MAX
-        ? 'interference'
-        : 'shutdown';
-  const durationTurns = effect === 'none' ? undefined : host.d6Roller();
-  host.emp({
-    unitId,
-    hex,
-    roll,
-    modifier,
-    modifiedRoll,
-    effect,
-    ...(durationTurns !== undefined ? { durationTurns } : {}),
-    source: 'minefield',
-  });
-}
-
 function changeAfterDetonation(
   host: IMineHost,
   unitId: string,
@@ -399,7 +469,7 @@ function fireVibrabombs(
   fired: Set<string>,
 ): void {
   const unit = host.state().units[unitId];
-  if (!unit || !isMineableMech(unit)) return;
+  if (!unit || !isMineableMech(unit) || isFlying(unit)) return;
   const tonnage = Math.trunc(host.tonnageOf(unitId) ?? Number.NaN);
   if (!Number.isFinite(tonnage)) return;
 
@@ -423,9 +493,13 @@ function fireVibrabombs(
       mineCoord,
       distance === 0,
     )) {
-      const vehicle =
-        host.state().units[target]?.combatState?.kind === 'vehicle';
-      (vehicle ? blastVehicle : strikeByDensity)(host, target, density);
+      const struck = host.state().units[target];
+      if (isSmallUnit(struck)) {
+        blastInfantry(host, target, mineCoord, density, MINE_CLUSTER);
+        continue;
+      }
+      const native = struck !== undefined && hasOwnMineTable(struck);
+      (native ? blastNative : strikeByDensity)(host, target, density);
     }
     changeAfterDetonation(host, unitId, mineCoord, minefield);
   }
@@ -449,8 +523,9 @@ function strikeByDensity(
 }
 
 /**
- * The 'Mech that set it off when it stands in the hex, and every 'Mech and
- * ground vehicle there (TWGameManager.java:8712-8780).
+ * The 'Mech that set it off when it stands in the hex, and every 'Mech,
+ * ProtoMech, ground vehicle and infantry unit there
+ * (TWGameManager.java:8712-8780).
  */
 function vibrabombTargets(
   state: IGameState,
@@ -462,9 +537,9 @@ function vibrabombTargets(
   for (const [id, unit] of Object.entries(state.units)) {
     if (
       unit.destroyed ||
-      unit.isAirborne ||
-      !(isMineableMech(unit) || unit.combatState?.kind === 'vehicle') ||
-      isFlyingVehicle(unit) ||
+      !(isMineableMech(unit) || hasOwnMineTable(unit) || isSmallUnit(unit)) ||
+      isFlying(unit) ||
+      infantryFlies(unit) ||
       (id === movingUnitId && !movingUnitInMineHex) ||
       !hexEquals(unit.position, mineCoord)
     ) {

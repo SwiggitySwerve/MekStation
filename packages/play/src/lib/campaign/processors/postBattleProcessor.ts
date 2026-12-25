@@ -62,6 +62,7 @@ function applyOutcome(
     campaign,
     outcome,
     roster: stores.roster.getState().pilots,
+    units: stores.roster.getState().units,
     pilots: stores.vault.getState().pilots,
     nowIso: new Date().toISOString(),
     writesVault: writesPilotVault(campaign),
@@ -183,14 +184,6 @@ export function createPostBattleProcessor(
           const result = applyOutcome(working, outcome, stores);
           working = result.campaign;
           events.push(...result.events);
-          if (result.summary.errors.length > 0) {
-            events.push(
-              battleApplicationErrorEvent(
-                outcome,
-                result.summary.errors.join('; '),
-              ),
-            );
-          }
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           logger.error(

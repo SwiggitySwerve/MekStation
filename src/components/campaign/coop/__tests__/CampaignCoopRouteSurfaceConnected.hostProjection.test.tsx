@@ -54,6 +54,7 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
+import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
 
@@ -590,6 +591,7 @@ function mockSocket(): IMockSocket {
       socket.sentRaw.push(data);
     },
     close() {
+      clearInterval(beat);
       socket.readyState = 3;
       socket.onclose?.({});
     },
@@ -597,6 +599,16 @@ function mockSocket(): IMockSocket {
       socket.onmessage?.({ data: JSON.stringify(message) });
     },
   };
+  // The server beats every socket, so a quiet channel is never a silent one.
+  const beat = setInterval(
+    () =>
+      socket.inject({
+        kind: 'Heartbeat',
+        matchId: MATCH_ID,
+        ts: '3025-01-01T00:00:00.000Z',
+      }),
+    HEARTBEAT_INTERVAL_MS,
+  );
   return socket;
 }
 

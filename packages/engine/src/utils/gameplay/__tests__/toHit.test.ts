@@ -1,5 +1,4 @@
 import './toHit.01.fragment';
-import './toHit.02.calculaterangemodifier.fragment';
 import './toHit.03.getrangemodifierforbracket.fragment';
 import './toHit.04.calculateheatmodifier.fragment';
 import './toHit.05.calculateimmobilemodifier.fragment';

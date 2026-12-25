@@ -18,9 +18,11 @@
  * sequence-collision: collideNextDelivery forwards a real Event and a
  * twin at the same delivery sequence with a different event.id, the
  * condition client.ts:379-383 emits PROTOCOL_VIOLATION / sequence-collision.
- * duplicate-intent: one accepted GoProne is resent with the same
- * intentId; ServerMatchHostIntent.ts:261-272 answers DUPLICATE_INTENT /
- * Intent id already accepted for this match.
+ * retry: one accepted GoProne is resent unchanged. The journal keeps its
+ * receipt, so the server only confirms it (matchIntentIdentity.ts),
+ * writes no further event and shows no refusal.
+ * intent-identity-conflict: the same intentId on a different order answers
+ * INVALID_INTENT.
  *
  * NON-CLAIMS, measured, not faked. stale-branch: STALE_BRANCH is
  * unreachable for match streams (PK-rewind-branch-reader); this header,
@@ -57,6 +59,7 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
+import { viewerHeadFromFrames } from './helpers/gmTwoPlayerViewerHead';
 import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'ConflictPackHost123!';
@@ -65,8 +68,8 @@ const GUEST_PASSWORD = 'ConflictPackGuest123!';
 const COLLISION_CODE = 'PROTOCOL_VIOLATION';
 const COLLISION_WORDS =
   'The battle shown here no longer matches the server. Reload the page.';
-const DUPLICATE_CODE = 'DUPLICATE_INTENT';
-const DUPLICATE_WORDS = 'That order was already given.';
+const REUSED_ID_CODE = 'INVALID_INTENT';
+const REUSED_ID_WORDS = 'That order is not possible now.';
 
 type WireFrame = Record<string, unknown>;
 
@@ -78,6 +81,8 @@ interface IConflictIdentity {
 
 interface IConflictHarness {
   readonly identity: IConflictIdentity | null;
+  /** Every frame the server sent on this page's match socket. */
+  readonly received: readonly WireFrame[];
   send(frame: WireFrame): void;
   collideNextDelivery(): void;
 }
@@ -106,11 +111,10 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     identityIds = live.identityIds;
 
     // FN-u1c-pending-intent-never-settles. Reloading clears the lobby
-    // SetReady that never settles, so the duplicate arm is this row's
+    // SetReady that never settles, so the refusal below is this row's
     // Intent rather than that defect. BOTH surfaces must be back before
     // the first GoProne: sending while the host is still reconnecting
-    // answers MATCH_PAUSED (measured: toast received that instead of
-    // DUPLICATE_INTENT).
+    // answers MATCH_PAUSED.
     await Promise.all([guestPage.reload(), hostPage.reload()]);
     await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
       timeout: 30_000,
@@ -144,14 +148,15 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     // assertActiveUnit (gameSessionActivation.ts:20-28) refuses any other
     // unit with INVALID_INTENT. Pass the host's activation through the real
     // control so the guest's own unit is the active one; the first GoProne
-    // is then a valid own command and the resend a genuine duplicate.
+    // is then a valid own command and the resend a genuine retry.
     const unitId = await unitIdOnSide(guestPage, 'opponent');
     expect(await passActivation(hostPage, guestPage)).toBe(hostPage);
     await expect(pass(guestPage)).toBeEnabled({ timeout: 15_000 });
     await expect(pass(hostPage)).toHaveCount(0);
 
     const intentId = `conflict-dup-${crypto.randomUUID()}`;
-    sendGoProne(harness, unitId, intentId);
+    const order = goProne(harness, unitId, intentId);
+    harness.send(order);
     // A movement lock is public to the opponent in this no-fog match.
     // Wait for the active seat to give way to the phase lock before resending.
     await expect(pass(guestPage)).toHaveCount(0);
@@ -159,15 +164,27 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
     await expect(
       guestPage.getByTestId('tactical-lifecycle-state'),
     ).toHaveAttribute('data-state', 'live');
-    sendGoProne(harness, unitId, intentId);
+    // A fresh order is answered by its events; only a retry is confirmed.
+    expect(acknowledgements(harness, intentId)).toBe(0);
+    const headAfterOrder = viewerHeadFromFrames(harness.received);
+    harness.send(order);
+    await expect.poll(() => acknowledgements(harness, intentId)).toBe(1);
+    expect(viewerHeadFromFrames(harness.received)).toEqual(headAfterOrder);
+    await expect(guestPage.getByTestId('intent-error-toast')).toHaveCount(0);
+
+    harness.send({
+      ...order,
+      intent: { kind: 'GoProne', unitId: `${unitId}-other` },
+    });
     await captureConflict(
       guestPage,
       secrets,
       captured,
-      'integrity-duplicate',
-      DUPLICATE_CODE,
-      DUPLICATE_WORDS,
+      'integrity-reused-id',
+      REUSED_ID_CODE,
+      REUSED_ID_WORDS,
     );
+    expect(viewerHeadFromFrames(harness.received)).toEqual(headAfterOrder);
 
     // Passes complete BEFORE the arm, so the collided delivery is the
     // phase-close batch rather than a pass event.
@@ -183,7 +200,7 @@ test('E2E-77 reachable conflict messages are actionable and leak-safe @conflict-
       COLLISION_WORDS,
     );
 
-    expect(captured).toEqual(['integrity-duplicate', 'integrity-collision']);
+    expect(captured).toEqual(['integrity-reused-id', 'integrity-collision']);
     console.log(`[conflict-pack] captured=${captured.join(',')}`);
   } finally {
     await deleteIdentities(request, identityIds);
@@ -223,20 +240,29 @@ function requiredIdentity(harness: IConflictHarness): IConflictIdentity {
   return harness.identity;
 }
 
-function sendGoProne(
+/** One order as the real client sends it, quoting the head it was given at. */
+function goProne(
   harness: IConflictHarness,
   unitId: string,
   intentId: string,
-): void {
+): WireFrame {
   const identity = requiredIdentity(harness);
-  harness.send({
+  return {
     kind: 'Intent',
     matchId: identity.matchId,
     ts: new Date().toISOString(),
     playerId: identity.playerId,
     intentId,
+    expectedHead: viewerHeadFromFrames(harness.received),
     intent: { kind: 'GoProne', unitId },
-  });
+  };
+}
+
+/** How often the server has confirmed a retry of one order on this socket. */
+function acknowledgements(harness: IConflictHarness, intentId: string): number {
+  return harness.received.filter(
+    (frame) => frame.kind === 'IntentAck' && frame.intentId === intentId,
+  ).length;
 }
 
 /**
@@ -247,11 +273,14 @@ async function installConflictHarness(page: Page): Promise<IConflictHarness> {
   let identity: IConflictIdentity | null = null;
   let sendToServer: ((text: string) => void) | null = null;
   let collide = false;
+  let received: WireFrame[] = [];
 
   await page.routeWebSocket(
     (url) => url.pathname === '/api/multiplayer/socket',
     (route) => {
       const server = route.connectToServer();
+      // A new socket numbers its deliveries afresh.
+      received = [];
       sendToServer = (text) => server.send(text);
       route.onMessage((message) => {
         const frame = parseFrame(message);
@@ -270,6 +299,7 @@ async function installConflictHarness(page: Page): Promise<IConflictHarness> {
       });
       server.onMessage((message) => {
         const frame = parseFrame(message);
+        if (frame !== null) received.push(frame);
         if (
           collide &&
           frame !== null &&
@@ -292,6 +322,9 @@ async function installConflictHarness(page: Page): Promise<IConflictHarness> {
   return {
     get identity() {
       return identity;
+    },
+    get received() {
+      return received;
     },
     send: (frame) => {
       if (sendToServer === null) throw new Error('No server handle yet');

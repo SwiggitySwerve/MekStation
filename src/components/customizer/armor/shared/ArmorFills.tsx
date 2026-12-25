@@ -12,45 +12,7 @@ import React from 'react';
 export function GradientDefs(): React.ReactElement {
   return (
     <defs>
-      {/* Solid status gradients */}
-      <linearGradient
-        id="armor-gradient-healthy"
-        x1="0%"
-        y1="0%"
-        x2="0%"
-        y2="100%"
-      >
-        <stop offset="0%" stopColor="#4ade80" />
-        <stop offset="100%" stopColor="#16a34a" />
-      </linearGradient>
-
-      <linearGradient
-        id="armor-gradient-moderate"
-        x1="0%"
-        y1="0%"
-        x2="0%"
-        y2="100%"
-      >
-        <stop offset="0%" stopColor="#fde047" />
-        <stop offset="100%" stopColor="#ca8a04" />
-      </linearGradient>
-
-      <linearGradient id="armor-gradient-low" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#fb923c" />
-        <stop offset="100%" stopColor="#ea580c" />
-      </linearGradient>
-
-      <linearGradient
-        id="armor-gradient-critical"
-        x1="0%"
-        y1="0%"
-        x2="0%"
-        y2="100%"
-      >
-        <stop offset="0%" stopColor="#f87171" />
-        <stop offset="100%" stopColor="#dc2626" />
-      </linearGradient>
-
+      {/* Selected location */}
       <linearGradient
         id="armor-gradient-selected"
         x1="0%"
@@ -60,30 +22,6 @@ export function GradientDefs(): React.ReactElement {
       >
         <stop offset="0%" stopColor="#60a5fa" />
         <stop offset="100%" stopColor="#2563eb" />
-      </linearGradient>
-
-      {/* Front armor gradient (amber) */}
-      <linearGradient
-        id="armor-gradient-front"
-        x1="0%"
-        y1="0%"
-        x2="0%"
-        y2="100%"
-      >
-        <stop offset="0%" stopColor="#fbbf24" />
-        <stop offset="100%" stopColor="#d97706" />
-      </linearGradient>
-
-      {/* Rear armor gradient (sky blue) */}
-      <linearGradient
-        id="armor-gradient-rear"
-        x1="0%"
-        y1="0%"
-        x2="0%"
-        y2="100%"
-      >
-        <stop offset="0%" stopColor="#38bdf8" />
-        <stop offset="100%" stopColor="#0284c7" />
       </linearGradient>
 
       {/* Metallic effect */}
@@ -134,27 +72,6 @@ export function GradientDefs(): React.ReactElement {
           floodColor="#000000"
           floodOpacity="0.4"
         />
-      </filter>
-
-      {/* Inner shadow for depth */}
-      <filter
-        id="armor-inner-shadow"
-        x="-10%"
-        y="-10%"
-        width="120%"
-        height="120%"
-      >
-        <feOffset dx="1" dy="1" />
-        <feGaussianBlur stdDeviation="2" result="offset-blur" />
-        <feComposite
-          operator="out"
-          in="SourceGraphic"
-          in2="offset-blur"
-          result="inverse"
-        />
-        <feFlood floodColor="black" floodOpacity="0.3" result="color" />
-        <feComposite operator="in" in="color" in2="inverse" result="shadow" />
-        <feComposite operator="over" in="shadow" in2="SourceGraphic" />
       </filter>
 
       {/* Scanline pattern for HUD effect */}

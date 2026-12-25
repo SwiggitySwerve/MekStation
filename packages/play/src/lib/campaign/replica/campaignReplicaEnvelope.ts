@@ -33,11 +33,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * True when the projected event has the wire shape (no source sequence).
- * Rejects a `sequence` key so a journal position cannot sneak into the
- * replica payload and later leak through a fold.
+ * True when the projected event has the grant-wire shape (no source
+ * sequence). Rejects a `sequence` key so a journal position cannot leak
+ * onto the replica payload, a later fold or the guest CampaignEvent frame.
  */
-function isProjectedDeliveryEvent(
+export function isProjectedDeliveryEvent(
   value: unknown,
 ): value is ICampaignGrantDeliveryItem['event'] {
   if (!isRecord(value)) return false;

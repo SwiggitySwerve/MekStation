@@ -70,11 +70,7 @@ describe('small unit catalog adaptation', () => {
     const result = sweep('infantry', adaptInfantryConstruction);
     expect(result.failed).toEqual([]);
     expect(result.lost).toEqual([]);
-    // The Long Tom piece is never mounted (CompendiumAdapter.weapons.ts).
-    expect(result.unresolved).toEqual([
-      'infantry/field-artillery-century-mhaf-motorized-long-tom-3049+.json: islongtom',
-      'infantry/field-artillery-century-mhaf-motorized-long-tom.json: islongtom',
-    ]);
+    expect(result.unresolved).toEqual([]);
   });
 
   it('adapts every catalog battle armor squad', () => {

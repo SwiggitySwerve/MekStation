@@ -103,7 +103,7 @@ const baselineStructure: Readonly<Record<string, number>> = {
 };
 
 describe('salvage compatibility bytes', () => {
-  it('preserves the existing candidate fixture set outside recovery payloads', () => {
+  it('preserves the existing candidate fixture set outside later additions', () => {
     const fixtures = Object.values(UnitFinalStatus).map((finalStatus) => {
       const outcome = makeOutcome({
         unitDeltas: [
@@ -122,8 +122,11 @@ describe('salvage compatibility bytes', () => {
         }),
       });
     });
+    // Added since: the recovery record, and the weight of the unit a part came
+    // off, which an actuator must match (MekHQ MekActuator.java:130-133).
+    const later = new Set(['recovery', 'unitTonnage']);
     const bytes = JSON.stringify(fixtures, (key, value: unknown) =>
-      key === 'recovery' ? undefined : value,
+      later.has(key) ? undefined : value,
     );
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(
       '6224f3213bbed376211f2495045b24f786f618369896cbd29de9af465dff0881',

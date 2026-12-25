@@ -4,6 +4,7 @@ import type { IGeneratedScenario } from '@/types/scenario';
 
 import { Card, Button } from '@/components/ui';
 import { TerrainPreset } from '@/types/encounter';
+import { plural } from '@/utils/formatting/plural';
 
 import { generatedEncounterMap } from './generatedEncounterMap';
 
@@ -56,7 +57,7 @@ export function ScenarioPreview({
           <div className="flex items-center justify-between">
             <div>
               <span className="text-text-theme-primary font-medium">
-                {opFor.units.length} units
+                {plural(opFor.units.length, 'unit')}
               </span>
               <span className="text-text-theme-muted mx-2">|</span>
               <span className="text-text-theme-primary">

@@ -3,10 +3,11 @@
  *
  * Covers design D5 (spectator connection + intent rejection) and D6
  * (spectator fog-of-war scope): a spectator receives the replay then
- * live events, never an event about a unit hidden from a participant,
- * and any intent from a spectator seat is rejected.
+ * live events, and any intent from a spectator seat is rejected. What a
+ * watcher of a fogged battle may know is proven in `fogStreams.test.ts`.
  */
 
+import type { IFogFramePayload } from '@/types/gameplay/FogView';
 import type {
   IEventMessage,
   IServerMessage,
@@ -26,6 +27,7 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import {
@@ -36,16 +38,7 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
+import { recordOnHost } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
   parsed: IServerMessage;
@@ -431,32 +424,6 @@ describe('ServerMatchHost spectator connection — design D5', () => {
 });
 
 describe('ServerMatchHost spectator fog-of-war scope — design D6', () => {
-  it('a fog-on spectator never receives a hidden-unit event', async () => {
-    // Scenario: Spectator of a fog-on match sees no hidden units.
-    const { host } = await makeHostWithSpectator(true);
-    const watcherSock = makeSocket();
-    host.attachSocket(watcherSock, 'pid_watcher');
-
-    // An opponent-owned unit hidden from the host participant: a
-    // spectator must NOT receive this event.
-    await broadcast(host, movementLockedEvent('opp-3', host.highestSeq() + 1));
-
-    const watcherEvents = watcherSock.sent.filter(
-      (s) => s.parsed.kind === 'Event',
-    );
-    expect(watcherEvents).toHaveLength(0);
-  });
-
-  it('a fog-on spectator still receives public events', async () => {
-    const { host } = await makeHostWithSpectator(true);
-    const watcherSock = makeSocket();
-    host.attachSocket(watcherSock, 'pid_watcher');
-
-    await broadcast(host, publicPhaseEvent(host.highestSeq() + 1));
-
-    expect(watcherSock.sent.some((s) => s.parsed.kind === 'Event')).toBe(true);
-  });
-
   it('a fog-off spectator receives every event unredacted', async () => {
     // Scenario: Spectator of a fog-off match sees everything.
     const { host } = await makeHostWithSpectator(false);
@@ -485,9 +452,10 @@ describe('ServerMatchHost spectator fog-of-war scope — design D6', () => {
 // there. A gm brand is a real campaign-session `gm` row read back through
 // MatchSeatMembershipSource. Ownership and the publication boundary are not
 // mocked; rows read the strings handed to `socket.send`. All three types
-// use real payload shapes through the host's own broadcast seam plus a
-// stored row served by the real replay call (real intents for movement are
-// in sealedChoiceDelivery.test.ts).
+// use real payload shapes, stored and then published through the host's own
+// broadcast seam, and served again by the real replay call (real intents for
+// movement are in sealedChoiceDelivery.test.ts). With fog on the events of a
+// side or a watcher arrive inside frames.
 // ---------------------------------------------------------------------------
 
 const SEALED_CASES = [
@@ -578,14 +546,48 @@ function wireOf(socket: { sent: IRecordedSend[] }): string {
   return socket.sent.map((row) => row.raw).join('\n');
 }
 
-function replayedIds(socket: { sent: IRecordedSend[] }): string[] {
-  return socket.sent.flatMap((row) =>
-    row.parsed.kind === 'ReplayChunk'
-      ? (row.parsed.events as readonly { readonly id?: string }[]).map(
-          (event) => event.id ?? '',
-        )
-      : [],
+/** Every event a socket was given, whether plain or inside a fog frame. */
+function eventsOf(socket: { sent: IRecordedSend[] }): IGameEvent[] {
+  return socket.sent
+    .flatMap(({ parsed }) => {
+      if (parsed.kind === 'Event') return [parsed.event as IGameEvent];
+      if (parsed.kind !== 'ReplayChunk') return [];
+      return parsed.events as readonly IGameEvent[];
+    })
+    .flatMap((event) =>
+      (event.type as string) === FOG_FRAME_TYPE
+        ? ((event.payload as unknown as IFogFramePayload)
+            .events as readonly IGameEvent[])
+        : [event],
+    );
+}
+
+/**
+ * Whether the socket was given this event. A shown event has another id, so
+ * it is told by its kind and the unit it speaks of.
+ */
+function got(socket: { sent: IRecordedSend[] }, wanted: IGameEvent): boolean {
+  const unitOf = (event: IGameEvent) => {
+    const { unitId, attackerId } = event.payload as {
+      readonly unitId?: string;
+      readonly attackerId?: string;
+    };
+    return unitId ?? attackerId;
+  };
+  return eventsOf(socket).some(
+    (event) => event.type === wanted.type && unitOf(event) === unitOf(wanted),
   );
+}
+
+/** Records the event, then publishes it as the running match does. */
+async function publish(
+  host: ServerMatchHost,
+  store: InMemoryMatchStore,
+  event: IGameEvent,
+): Promise<void> {
+  await store.appendEvent('match-spectator', event);
+  recordOnHost(host, event);
+  await broadcast(host, event);
 }
 
 /** A public control then the declaration live; then a real replay. */
@@ -599,9 +601,8 @@ async function deliver(
   host.attachSocket(live, viewerId);
   const control = publicPhaseEvent(await nextSeq(host, store));
   const declaration = sealedEvent(kind, 'opp-0', control.sequence + 1);
-  await broadcast(host, control);
-  await broadcast(host, declaration);
-  await store.appendEvent('match-spectator', declaration);
+  await publish(host, store, control);
+  await publish(host, store, declaration);
   const replay = makeSocket();
   await host.sendReplay(replay, 0, viewerId);
   return { live, replay, control, declaration };
@@ -628,17 +629,17 @@ describe.each(SEALED_CASES)('B10 sealed $type', (kind) => {
       await expectBrand(store, 'pid_watcher', row.brand);
       const sent = await deliver(host, store, 'pid_watcher', kind);
       // Public facts still flow: the row measures withholding, not silence.
-      expect(wireOf(sent.live)).toContain(sent.control.id);
-      expect(replayedIds(sent.replay).length).toBeGreaterThan(0);
-      for (const wire of [wireOf(sent.live), wireOf(sent.replay)]) {
-        expect(wire).not.toContain(sent.declaration.id);
-        expect(wire).not.toContain(kind.marker);
+      expect(got(sent.live, sent.control)).toBe(true);
+      expect(got(sent.replay, sent.control)).toBe(true);
+      for (const socket of [sent.live, sent.replay]) {
+        expect(got(socket, sent.declaration)).toBe(false);
+        expect(wireOf(socket)).not.toContain(kind.marker);
       }
     },
   );
 
   it.each([true, false])(
-    'fog %s: the human actor and a seated gm keep it',
+    'fog %s: the human actor keeps it; a gm who plays the other side only without fog',
     async (fogOfWar) => {
       const { host, store } = await makeHostWithSpectator(fogOfWar, {
         gmHost: true,
@@ -650,11 +651,15 @@ describe.each(SEALED_CASES)('B10 sealed $type', (kind) => {
       const sent = await deliver(host, store, 'pid_host', kind);
       const actorReplay = makeSocket();
       await host.sendReplay(actorReplay, 0, 'pid_opp');
-      for (const socket of [sent.live, actor]) {
-        expect(wireOf(socket)).toContain(sent.declaration.id);
+      for (const socket of [actor, actorReplay]) {
+        expect(got(socket, sent.declaration)).toBe(true);
+        expect(wireOf(socket)).toContain(kind.marker);
       }
-      for (const socket of [sent.replay, actorReplay]) {
-        expect(replayedIds(socket)).toContain(sent.declaration.id);
+      // With fog on, playing outranks the gm role: they know their side only.
+      for (const socket of [sent.live, sent.replay]) {
+        expect(got(socket, sent.control)).toBe(true);
+        expect(got(socket, sent.declaration)).toBe(!fogOfWar);
+        expect(wireOf(socket).includes(kind.marker)).toBe(!fogOfWar);
       }
     },
   );
@@ -668,6 +673,7 @@ describe('B10 current seats govern, not a snapshot', () => {
     const kind = SEALED_CASES[1]!;
     const declaration = sealedEvent(kind, 'opp-0', await nextSeq(host, store));
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
     await host.handleSessionJoin(
@@ -706,9 +712,8 @@ describe('B10 current seats govern, not a snapshot', () => {
       const live = makeSocket();
       host.attachSocket(live, 'pid_watcher');
       const first = sealedEvent(kind, 'opp-0', await nextSeq(host, store));
-      await broadcast(host, first);
-      await store.appendEvent(matchId, first);
-      expect(wireOf(live)).toContain(first.id);
+      await publish(host, store, first);
+      expect(got(live, first)).toBe(true);
 
       // Reseat to spectator; the side assignment is left exactly as it was.
       const reseated = addSpectatorSeat(
@@ -722,15 +727,14 @@ describe('B10 current seats govern, not a snapshot', () => {
         before.sideAssignments,
       );
       const second = sealedEvent(kind, 'opp-1', await nextSeq(host, store));
-      await broadcast(host, second);
-      await store.appendEvent(matchId, second);
-      expect(wireOf(live)).not.toContain(second.id);
+      await publish(host, store, second);
+      expect(got(live, second)).toBe(false);
 
       const replay = makeSocket();
       await host.sendReplay(replay, 0, 'pid_watcher');
-      expect(replayedIds(replay).length).toBeGreaterThan(0);
-      expect(replayedIds(replay)).not.toContain(first.id);
-      expect(replayedIds(replay)).not.toContain(second.id);
+      expect(eventsOf(replay).length).toBeGreaterThan(0);
+      expect(got(replay, first)).toBe(false);
+      expect(got(replay, second)).toBe(false);
     },
   );
 
@@ -746,6 +750,6 @@ describe('B10 current seats govern, not a snapshot', () => {
     expect(sent.live.sent.some((row) => row.parsed.kind === 'Event')).toBe(
       false,
     );
-    expect(replayedIds(sent.replay)).toEqual([]);
+    expect(eventsOf(sent.replay)).toEqual([]);
   });
 });

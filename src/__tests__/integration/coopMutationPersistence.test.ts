@@ -16,7 +16,7 @@ import {
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
@@ -219,7 +219,7 @@ describe('co-op host mutation persistence', () => {
       id,
       unitId: 'unit-refit',
       status,
-      targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+      targetConfiguration: STANDARD_50_TON_CONFIGURATION,
       refitClass: RefitClass.EquipmentSwap,
       estimatedCost: 1000,
       estimatedHours: 16,
@@ -238,7 +238,10 @@ describe('co-op host mutation persistence', () => {
       systems: [],
       technology: {},
     },
-    targetConfiguration: { ...DEFAULT_UNIT_CONFIGURATION, totalHeatSinks: 12 },
+    targetConfiguration: {
+      ...STANDARD_50_TON_CONFIGURATION,
+      totalHeatSinks: 12,
+    },
     saveDesign: async () => ({
       unitRef: 'custom-refit',
       sourceVersion: 1,
@@ -338,7 +341,7 @@ describe('co-op host mutation persistence', () => {
             chassisVariant: 'Test',
             readiness: 'Ready',
           },
-          currentConfiguration: DEFAULT_UNIT_CONFIGURATION,
+          currentConfiguration: STANDARD_50_TON_CONFIGURATION,
           rulesLevel: RulesLevel.EXPERIMENTAL,
         }),
         configuration,
@@ -385,6 +388,25 @@ describe('co-op host mutation persistence', () => {
       expect(server.putBodies).toHaveLength(1);
     },
   );
+
+  it('orders no unpublished design when only published refits are allowed', async () => {
+    const campaign = seedRefitCampaign([]);
+    await seedPersistedServer(campaign);
+    useCampaignStore().setState({
+      campaign: {
+        ...campaign,
+        options: { ...campaign.options, publishedRefitsOnly: true },
+      },
+    });
+    const saveDesign = jest.fn(refitParams.saveDesign);
+    const result = await commitRefitOrder({ ...refitParams, saveDesign });
+    expect(result).toMatchObject({
+      applied: false,
+      reason:
+        'This is not a published catalog design, so it cannot be ordered.',
+    });
+    expect(saveDesign).not.toHaveBeenCalled();
+  });
 
   it.each(['completed', 'cancelled'] as const)(
     'admits a new refit beside %s history',

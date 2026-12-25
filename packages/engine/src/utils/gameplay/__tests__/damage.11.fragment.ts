@@ -5,25 +5,12 @@
  * Tests all exported functions with high coverage.
  */
 
-import type {
-  CombatLocation,
-  CombatLocationValues,
-  IHexTerrain,
-} from '@/types/gameplay';
-
-import { TerrainType } from '@/types/gameplay';
+import type { CombatLocationValues } from '@/types/gameplay';
 
 import {
-  applyDamageToLocation,
   applyDamageWithTransfer,
-  checkCriticalHitTrigger,
-  getCriticalHitCount,
-  applyPilotDamage,
   checkUnitDestruction,
   resolveDamage,
-  createDamageState,
-  getLocationDamageCapacity,
-  getLocationHealthPercent,
   type IUnitDamageState,
 } from '../damage';
 import * as hitLocation from '../hitLocation';
@@ -252,7 +239,3 @@ describe('Integration: Full damage scenarios', () => {
     expect(newState.structure.center_torso).toBe(14);
   });
 });
-
-// =============================================================================
-// Side Torso → Arm Destruction Cascade Tests
-// =============================================================================

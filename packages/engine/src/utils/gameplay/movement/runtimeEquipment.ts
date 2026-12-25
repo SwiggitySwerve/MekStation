@@ -58,8 +58,16 @@ export function withPartialWing(
   unit: IUnitGameState,
   capability: IMovementCapability,
 ): IMovementCapability {
+  // High pressure lifts a heavy 'Mech's wing 1 further (Mek.java:1955-1962).
+  const whole = unit.partialWingJumpBonus;
+  const denser =
+    whole &&
+    unit.airConditions?.atmosphere === 'high' &&
+    (unit.tonnage ?? 0) > 55
+      ? 1
+      : 0;
   return capability.partialWingJumpBonus === undefined
-    ? applyPartialWingJumpBonus(capability, unit.partialWingJumpBonus)
+    ? applyPartialWingJumpBonus(capability, whole && whole + denser)
     : capability;
 }
 

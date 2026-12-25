@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 
-type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose' | 'violet';
+type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose';
 
 interface RuleItem {
   title: string;
@@ -274,13 +274,6 @@ const accentColorStyles: Record<
     border: 'border-rose-500/30',
     navBg: 'hover:bg-rose-500/10',
     navActive: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
-  },
-  violet: {
-    bg: 'bg-violet-500/20',
-    text: 'text-violet-400',
-    border: 'border-violet-500/30',
-    navBg: 'hover:bg-violet-500/10',
-    navActive: 'bg-violet-500/20 text-violet-400 border-violet-500/40',
   },
 };
 

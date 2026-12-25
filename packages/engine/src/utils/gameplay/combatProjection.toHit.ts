@@ -18,7 +18,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { flightAttackModifier } from './aerospace/flightAttack';
 import { buildSecondaryTargetState } from './attackTargets';
 import {
   buildC3TargetingOptions,
@@ -28,6 +28,10 @@ import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
+import {
+  ghostTargetEffect,
+  ghostTargetModifiers,
+} from './electronicWarfare/ghostTargets';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
@@ -42,6 +46,7 @@ import {
   calculateInterveningTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
+import { probeWoodsRelief } from './toHit/probeRelief';
 import {
   applySemiGuidedTag,
   semiGuidedTagPreviewNote,
@@ -57,7 +62,7 @@ interface IToHitProjectionInput {
   readonly firingFacts?: IRecordedFiringFacts;
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly combatState?: IGameState | null;
   readonly rangeBracket: RangeBracket;
   readonly distance: number;
@@ -108,6 +113,7 @@ function formatToHitReason(
 }
 
 export function buildAttackContextModifiers({
+  state,
   attackerUnit,
   targetUnit,
   targetTerrainModifier,
@@ -116,6 +122,7 @@ export function buildAttackContextModifiers({
   environmentalConditions,
   weapon,
 }: {
+  readonly state: IGameState;
   readonly attackerUnit: IGameState['units'][string];
   readonly targetUnit: IGameState['units'][string];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
@@ -134,7 +141,24 @@ export function buildAttackContextModifiers({
       target: targetUnit,
       interveningEffects: interveningTerrainEffects,
     }),
-    calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
+    probeWoodsRelief({
+      state,
+      attackerId: attackerUnit.id,
+      targetId: targetUnit.id,
+      interveningEffects: interveningTerrainEffects,
+      targetTerrain: targetTerrainFeatures,
+    }),
+    ...ghostTargetModifiers(
+      ghostTargetEffect(state, attackerUnit, targetUnit),
+      {
+        isTag: weapon !== undefined && isTagDesignatorWeapon(weapon),
+        followsTag:
+          targetUnit.tagDesignated === true &&
+          weapon !== undefined &&
+          loadedSemiGuided(attackerUnit.ammoState, weapon),
+      },
+    ),
+    flightAttackModifier(attackerUnit, targetUnit),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
       weapon,
@@ -259,7 +283,7 @@ function calculateProjectionToHit(
           combatState,
           attacker.unitId,
           targetUnitId,
-          input.primaryTargetId,
+          input.firedTargetIds,
         ),
   });
   const resolvedTargetTerrainFeatures =
@@ -365,6 +389,7 @@ export function deriveToHitProjection(
     attackerUnit,
     targetUnit,
     contextModifiers: buildAttackContextModifiers({
+      state: combatState,
       attackerUnit,
       targetUnit,
       targetTerrainModifier,

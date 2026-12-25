@@ -21,10 +21,12 @@ import {
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import {
   jamOnAttackRoll,
+  jamSpoilsShot,
   recordWeaponJam,
   rollRotaryJams,
 } from './autocannonJam';
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
+import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
 import { struckArc } from './calledShots';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
@@ -59,11 +61,12 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
-import { resolveHexAttacks } from './hexAttackResolution';
+import { resolveHexAttacks, resolveLandedShells } from './hexAttackResolution';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
+import { sessionThroughFlight } from './sessionThroughFlight';
 import { sessionCombatState } from './unitRosterTypes';
 
 /** Optional live installation identities for old games without a complete manifest. */
@@ -94,10 +97,50 @@ export function resolveAttack(
 
 type CommitShot = (session: IGameSession) => IGameSession;
 
+/** Resolve one declaration, an aircraft in it shown where it passes. */
 function processDeclaration(
   session: IGameSession,
   attackEvent: IGameEvent,
-  diceRoller: DiceRoller = rollDice,
+  diceRoller: DiceRoller,
+  criticalD6Roller?: D6Roller,
+  weaponRosters?: WeaponRostersByUnit,
+  grid?: IHexGrid,
+  volley?: CommitShot[],
+  attackRolls?: ReadonlyMap<string, ReturnType<DiceRoller>>,
+  tagsOnly?: boolean,
+): IGameSession {
+  const { attackerId, targetId } =
+    attackEvent.payload as IAttackDeclaredPayload;
+  const through = (board: IGameSession, act: CommitShot) =>
+    sessionThroughFlight(board, attackerId, targetId, act);
+  const shots: CommitShot[] | undefined = volley && [];
+  const next = through(session, (shown) =>
+    resolveDeclaration(
+      shown,
+      attackEvent,
+      diceRoller,
+      criticalD6Roller,
+      weaponRosters,
+      grid,
+      shots,
+      attackRolls,
+      tagsOnly,
+    ),
+  );
+  volley?.push(
+    ...(shots ?? []).map(
+      (shot): CommitShot =>
+        (board) =>
+          through(board, shot),
+    ),
+  );
+  return next;
+}
+
+function resolveDeclaration(
+  session: IGameSession,
+  attackEvent: IGameEvent,
+  diceRoller: DiceRoller,
   criticalD6Roller?: D6Roller,
   weaponRosters?: WeaponRostersByUnit,
   grid?: IHexGrid,
@@ -298,17 +341,14 @@ function processDeclaration(
       nemesis.taken?.roll ?? attackRolls?.get(weaponId) ?? skillRoll();
     let hit = attackRoll.total >= weaponToHitNumber;
     // The attack that jams the gun still resolves (RACHandler.java:72-120).
-    currentSession = recordWeaponJam(
-      currentSession,
-      attackerId,
-      jamOnAttackRoll(
-        { id: weaponId, name: weaponName },
-        shotsFired,
-        attackRoll.total,
-        entryAt(currentSession.currentState.units, attackerId),
-        d6RollerFromDice(diceRoller),
-      ),
+    const jam = jamOnAttackRoll(
+      { id: weaponId, name: weaponName },
+      shotsFired,
+      attackRoll.total,
+      entryAt(currentSession.currentState.units, attackerId),
+      d6RollerFromDice(diceRoller),
     );
+    currentSession = recordWeaponJam(currentSession, attackerId, jam);
     currentSession = queueHeavyGaussRecoil(
       currentSession,
       attackerId,
@@ -329,11 +369,17 @@ function processDeclaration(
         weaponName,
         mode: weaponData.mode,
         attackRoll: attackRoll.total,
+        jam,
       },
       d6RollerFromDice(diceRoller),
     );
-    // A pulse module's laser still fires; an autocannon that blows up does not.
-    if (currentSession !== intact && weaponData.mode !== 'Pulse') hit = false;
+    // A pulse module's laser still fires; an autocannon that blows up does not,
+    // nor does a prototype Ultra lost as it jams.
+    if (
+      jamSpoilsShot(jam) ||
+      (currentSession !== intact && weaponData.mode !== 'Pulse')
+    )
+      hit = false;
     if (fedFrom) {
       const fed = currentSession;
       currentSession = ammoFeedFault(
@@ -423,7 +469,12 @@ function processDeclaration(
         weaponData: {
           ...weaponData,
           mode,
-          ...(nemesis.taken ? { modifiers: nemesis.taken.modifiers } : {}),
+          ...(nemesis.taken
+            ? {
+                modifiers: nemesis.taken.modifiers,
+                calledShotDirection: undefined,
+              }
+            : {}),
         },
         attackRollTotal: attackRoll.total,
         weaponToHitNumber,
@@ -474,7 +525,7 @@ function processDeclaration(
             board.events.length,
             turn,
             attackerId,
-            targetId,
+            shotTargetId,
             weaponId,
             attackRoll.total,
             weaponToHitNumber,
@@ -554,8 +605,14 @@ export function resolveAllAttacks(
     }
   }
   // Before the reserved impacts, so ammunition is drawn from the same board.
+  const shells = currentSession.events.length;
   currentSession = resolveHexAttacks(currentSession, diceRoller, grid);
-  return volley
+  const resolved = volley
     ? volley.reduce((board, commit) => commit(board), currentSession)
     : currentSession;
+  return dislodgeFromDownedFlyers(
+    session,
+    resolveLandedShells(resolved, shells, diceRoller, grid),
+    d6RollerFromDice(diceRoller),
+  );
 }

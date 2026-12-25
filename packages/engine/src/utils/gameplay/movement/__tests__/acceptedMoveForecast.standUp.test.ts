@@ -15,6 +15,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  type Facing,
   GameSide,
   MovementType,
   PSRTrigger,
@@ -194,6 +195,27 @@ describe('forecastAcceptedMove: voluntary stand-up from prone', () => {
       }),
     );
     expect(standUpRows(forecast.checks)).toBe(1);
+  });
+
+  it('counts neither a roll nor the heat of standing for a turn while prone', () => {
+    const session = sessionAtMovement({ prone: true });
+    const unit = session.currentState.units.m1;
+    const order = {
+      unit,
+      grid: makeGrid(),
+      capability: CAPABILITY,
+      movementType: MovementType.Walk,
+      facing: ((unit.facing + 1) % 6) as Facing,
+      to: unit.position,
+      stayProne: true,
+    };
+    const validated = validateCommittedMovement(order);
+    if (!validated.valid) throw new Error(validated.reason);
+
+    const forecast = forecastAcceptedMove({ ...order, session, validated });
+
+    expect(standUpRows(forecast.checks)).toBe(0);
+    expect(forecast).toMatchObject({ heatGenerated: 1 });
   });
 
   it('keeps the later terrain check after the stand-up roll', () => {

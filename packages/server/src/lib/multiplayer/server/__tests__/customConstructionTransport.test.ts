@@ -15,16 +15,6 @@ import atlas from '../../../../../../../public/data/units/battlemechs/2-star-lea
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
-
 function makeSocket(): IMatchSocket & { sent: IServerMessage[] } {
   const sent: IServerMessage[] = [];
   return {
@@ -62,17 +52,20 @@ function unitFieldKeys(
   const unitId = typeof record.id === 'string' ? record.id : undefined;
   const present =
     unitId !== undefined && record[field] !== undefined ? [unitId] : [];
+  // A view names an own unit twice: in its roster and in its state.
   return [
-    ...present,
-    ...Object.entries(record)
-      .filter(
-        ([key]) =>
-          key !== 'customUnitDefinition' &&
-          key !== 'weaponLocationById' &&
-          key !== 'ammoConstruction' &&
-          key !== 'criticalSlotManifest',
-      )
-      .flatMap(([, child]) => unitFieldKeys(child, field)),
+    ...new Set([
+      ...present,
+      ...Object.entries(record)
+        .filter(
+          ([key]) =>
+            key !== 'customUnitDefinition' &&
+            key !== 'weaponLocationById' &&
+            key !== 'ammoConstruction' &&
+            key !== 'criticalSlotManifest',
+        )
+        .flatMap(([, child]) => unitFieldKeys(child, field)),
+    ]),
   ];
 }
 
@@ -173,7 +166,13 @@ it('keeps custom construction private through live, replay, and reconnect public
       viewer === 'watcher'
         ? []
         : [viewer === 'owner' ? 'instance-0' : 'instance-1'];
-    expect(socket.sent.some((message) => message.kind === 'Event')).toBe(true);
+    expect(
+      socket.sent.flatMap((message) =>
+        message.kind === 'Event'
+          ? [(message.event as { type: string }).type]
+          : [],
+      ),
+    ).toEqual(['fog_view_updated']);
     expect(snapshotIds(socket.sent)).toEqual(expected);
     expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
       expectedUnits,

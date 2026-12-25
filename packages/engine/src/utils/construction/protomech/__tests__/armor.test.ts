@@ -3,11 +3,7 @@ import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHan
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis as C } from '@/types/unit/ProtoMechInterfaces';
 
-import {
-  computeProtoArmorLimits,
-  getProtoArmorMaxByTonnage,
-  computeProtoStructure,
-} from '..';
+import { computeProtoArmorLimits, computeProtoStructure } from '..';
 import { locations } from './armor.test-helpers';
 
 // Explicit observations of pinned TestProtoMek.maxArmorFactor, not product-derived expectations.
@@ -30,13 +26,6 @@ describe('pinned ProtoMech armor limits', () => {
     const limits = computeProtoArmorLimits(tonnage, chassis, gun);
     expect(limits.total).toBe(total);
     expect(locations.map((loc) => limits.byLocation[loc])).toEqual(points);
-    expect(getProtoArmorMaxByTonnage(tonnage, chassis, gun)).toEqual({
-      head: points[0],
-      torso: points[1],
-      arm: points[2],
-      legs: points[4],
-      mainGun: points[5],
-    });
   });
 
   it('uses supplied original structure without deriving total capacity from it', () => {

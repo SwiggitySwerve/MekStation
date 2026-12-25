@@ -24,7 +24,6 @@ import {
 } from '@/types/gameplay';
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network/stateHydration';
 import {
-  createEWState,
   type IECMSuite,
   isLineUnderAngelECM,
   isLineUnderECM,
@@ -187,7 +186,8 @@ describe('a line and ECCM', () => {
   const under = (
     line: typeof isLineUnderECM,
     ...suites: readonly IECMSuite[]
-  ) => line(NEAR, 'player', FAR, createEWState([...suites], []), false);
+  ) =>
+    line(NEAR, 'player', FAR, { ecmSuites: suites, activeProbes: [] }, false);
 
   it('is cleared by friendly ECCM on the jammed hex', () => {
     const enemy = suite('ecm', 'opponent', 'ecm', 'guardian');

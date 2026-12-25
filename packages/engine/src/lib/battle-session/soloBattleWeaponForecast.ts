@@ -10,13 +10,14 @@ import type {
 } from '@/types/gameplay';
 
 import { RangeBracket } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 export interface IWeaponOption {
@@ -55,7 +56,7 @@ function readyNote(
     `${getTwoD6HitProbability(toHit, aptitude)}%`,
     ...(option.minimumRangePenalty ? ['Minimum range'] : []),
     ...(option.ammoRemaining !== undefined
-      ? [`${option.ammoRemaining} rounds`]
+      ? [plural(option.ammoRemaining, 'round')]
       : []),
   ].join(' · ');
 }
@@ -89,7 +90,7 @@ export function weaponOptions(
     const reason =
       option.available &&
       weapon &&
-      proneFireBlockedReason(attacker, weapon, context);
+      volleyFireBlockedReason(attacker, weapon, context);
     return reason ? { ...option, available: false, note: reason } : option;
   });
 }
@@ -141,9 +142,11 @@ function unitWeaponOptions(
         note:
           legal.cause === 'capacitor_charging'
             ? 'Charging Capacitor'
-            : legal.reason === 'WeaponJammed'
-              ? 'Jammed'
-              : 'Destroyed',
+            : legal.cause === 'chain_whip_grapple'
+              ? 'Chain Whip Grip'
+              : legal.reason === 'WeaponJammed'
+                ? 'Jammed'
+                : 'Destroyed',
       };
     if (!target) return { ...base, note: 'Choose a target' };
     const option = projection?.weaponRangeOptions.find(

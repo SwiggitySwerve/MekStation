@@ -196,8 +196,9 @@ describe('DemoBoard', () => {
     const arrow = screen.getByTestId('movement-arrow');
     expect(arrow).toHaveAttribute('data-state', 'pending');
     expect(arrow).toHaveAttribute('data-motion', 'static');
-    expect(arrow.querySelector('[data-flow]')).toBeNull();
-    expect(arrow.querySelector('animate')).toBeNull();
+    expect(
+      screen.getByTestId('movement-arrows').querySelector('[data-flow]'),
+    ).toBeNull();
   });
 
   it('lets the pending route flow when the lesson plays in full motion', () => {

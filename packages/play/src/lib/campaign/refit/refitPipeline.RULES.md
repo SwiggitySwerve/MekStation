@@ -10,6 +10,10 @@ use its predicates instead of repeating status classifications.
   Completed and cancelled orders are terminal no-ops. Hours, validation
   history, estimates and targets remain intact. Cancelled orders cannot
   advance, consume hours or apply their target configuration.
+- A refit starts from a design on record: the unit's design reference, or for a
+  unit without one the configuration the campaign holds for it. A unit with
+  neither cannot be refit, as there is nothing to price it against; the refit
+  editor says so and builds nothing.
 - An order names the complete design the unit becomes (`targetDesign`), saved
   to the library when it is ordered. The server keeps a copy from that save on,
   so later library edits cannot change or stop the refit. On completion the
@@ -45,6 +49,8 @@ use its predicates instead of repeating status classifications.
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation
   by order ID resolves the conflict without choosing a target implicitly.
+  The server refuses a save that opens a second refit for a unit
+  (`savedRefitRefusal`); duplicates it already stores stay savable.
 - Campaign actions refuse guest writes and stale campaign contexts before
   mutation. Host changes use the existing versioned campaign save path.
   Refits have no dedicated journal intent; no protocol is introduced here.
@@ -81,11 +87,28 @@ keep their old class, price and time.
   `Refit.java` 1373-1405); the part limits ask only about what is bought. The
   order takes them out of stores at once and puts them back when it is
   cancelled before work starts. A stored part must say that it fits: equipment,
-  heat sinks, standard armor and an engine with its rating and tons. A gyro,
-  cockpit, actuator or frame names no unit, so a refit buys it.
-- Not taken over: waiting for a part that is on its way to stores, stored
-  ammunition, a refit's difficulty, and the quality a unit loses in a big refit
-  without a kit.
+  heat sinks, standard armor, an engine with its rating and tons, an actuator
+  salvaged from a unit of the same weight, and rounds of the same ammunition
+  from any bin (never converted from another kind). Bought and older actuators
+  record no weight. A gyro, cockpit or frame records nothing that says it fits,
+  so a refit buys it.
+- The bought parts go on the campaign's shopping list, one order for each kind,
+  rated as parts nothing else rates and marked with the refit
+  ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like
+  other orders; a failed search is tried again. No hour is worked until all
+  have arrived, and what arrives goes to the refit, not to stores. Their orders
+  cost nothing themselves, cannot be cancelled on their own, and are removed
+  when the refit is cancelled before work starts (the refund covers them).
+  Orders saved before this have no such orders and go on as before.
+- When the hours are done the best technician on duty rolls
+  ([refitCheck](refitCheck.ts)): skill, the class's difficulty, the
+  [repair site](../maintenance/repairSite.ts) of the active contract and the
+  unit's upkeep quirks. A failed roll starts the hours over, once; the second
+  end needs no roll. The order records the difficulty, so older orders finish without a
+  roll. Work done before a failed roll still counts as started: nothing is paid
+  back.
+- Not taken over: renting a better repair site, a technician of the unit's own,
+  and using a spare that is already on its way to stores.
 
 ## Pinned MekHQ
 
@@ -98,5 +121,5 @@ remain installed and ammunition is unloaded. `ForceShoppingList.java`
 `removeOrdersForRefit` (195) retains purchased parts in transit. `Unit.java`
 (8297) holds one nullable refit per unit.
 
-MekStation does not yet represent those reservations or purchases; K8
-implements the lifecycle rules over facts actually recorded on its orders.
+MekStation differs on cancel: an unstarted refit is refunded, so its ordered
+parts are dropped, arrived or not.

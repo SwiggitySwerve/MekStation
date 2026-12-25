@@ -9,7 +9,7 @@ import React from 'react';
 import type { IPilot } from '@/types/pilot';
 
 import { ToastProvider } from '@/components/shared/Toast';
-import { payForSkillTraining } from '@/stores/campaign/campaignTrainingActions';
+import { trainForMoney } from '@/stores/campaign/campaignTrainingActions';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { PilotStatus, PilotType } from '@/types/pilot';
 
@@ -17,7 +17,7 @@ import { PilotProgressionPanel } from '../PilotProgressionPanel';
 
 /** Gunnery 4 costs 200 XP and Piloting 5 costs 75 XP outside a campaign. */
 jest.mock('@/stores/campaign/campaignTrainingActions', () => ({
-  payForSkillTraining: jest.fn(),
+  trainForMoney: jest.fn(),
 }));
 
 const pilot = (xp: number): IPilot => ({
@@ -34,8 +34,6 @@ const pilot = (xp: number): IPilot => ({
     defeats: 0,
     draws: 0,
     totalKills: 0,
-    killRecords: [],
-    missionHistory: [],
     xp,
     totalXpEarned: xp,
     rank: 'MechWarrior',
@@ -99,22 +97,31 @@ it('refuses an upgrade the campaign cannot pay for, in words', () => {
   );
 });
 
-it('charges once the server took the XP, even if the reload then fails', async () => {
-  global.fetch = jest.fn(async () => ({
-    json: async () => ({ success: true }),
-  })) as unknown as typeof fetch;
-  usePilotStore.setState({
-    loadPilots: async () => usePilotStore.setState({ error: 'offline' }),
-  });
+it('pays for a priced step in one save and shows why it was refused', async () => {
+  global.fetch = jest.fn();
+  const loadPilots = jest.fn(async () => {});
+  usePilotStore.setState({ loadPilots, error: null });
+  jest
+    .mocked(trainForMoney)
+    .mockResolvedValueOnce({ applied: false, reason: 'Look again.' })
+    .mockResolvedValueOnce({ applied: true });
   paidTraining(10_000_000);
+  const upgrade = () =>
+    act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade' })[0]!);
+    });
 
-  await act(async () => {
-    fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade' })[0]!);
-  });
+  await upgrade();
+  expect(screen.getByText('Look again.')).toBeInTheDocument();
+  expect(loadPilots).not.toHaveBeenCalled();
 
-  expect(payForSkillTraining).toHaveBeenCalledWith(
+  await upgrade();
+  expect(screen.queryByText('Look again.')).not.toBeInTheDocument();
+  expect(loadPilots).toHaveBeenCalledTimes(1);
+  expect(trainForMoney).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'progression-pilot' }),
     'gunnery',
-    2_000_000,
   );
+  // The experience is taken by the save, not by the upgrade route.
+  expect(global.fetch).not.toHaveBeenCalled();
 });

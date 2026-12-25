@@ -6,6 +6,7 @@
 
 import {
   EngineType,
+  isFusionEngineType,
   VehicleOnlyEngineType,
 } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -13,7 +14,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   computeSupportVehicleEngineWeight,
   computeVehicleEngineWeight,
-  isVehicleFusionEngine,
   validateVehicleEngine,
 } from '../engine';
 import { requiresPowerAmplifiers } from '../powerAmplifier';
@@ -196,7 +196,7 @@ describe('computeSupportVehicleEngineWeight', () => {
 it.each(Object.values(VehicleOnlyEngineType))(
   'treats %s as non-fusion, needing power amplifiers (Engine.isFusion)',
   (engineType) => {
-    expect(isVehicleFusionEngine(engineType)).toBe(false);
+    expect(isFusionEngineType(engineType)).toBe(false);
     expect(requiresPowerAmplifiers(engineType)).toBe(true);
   },
 );
@@ -236,4 +236,20 @@ it.each([
       [],
     );
   }
+});
+
+describe('the slow-vehicle warning', () => {
+  const warningsAt = (cruiseMP: number, engine: EngineType) =>
+    validateVehicleEngine(20, cruiseMP, engine, GroundMotionType.WHEELED)
+      .warnings;
+
+  it('is given to a vehicle that cruises at 1 MP', () => {
+    expect(warningsAt(1, EngineType.STANDARD)).toEqual([
+      'Cruise MP of 1 is legal but results in a very slow vehicle',
+    ]);
+  });
+
+  it('is not given to a trailer that does not move', () => {
+    expect(warningsAt(0, EngineType.STANDARD)).toEqual([]);
+  });
 });

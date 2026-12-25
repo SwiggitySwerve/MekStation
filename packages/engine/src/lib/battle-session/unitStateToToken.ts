@@ -29,6 +29,7 @@ import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getSurvivingTroopers as baSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
+import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import {
   frontTurretFacingOf,
   hasAvailableTurret,
@@ -36,6 +37,7 @@ import {
 } from '@/utils/gameplay/vehicleFiringArc';
 import {
   attackerArcContextFromUnitState,
+  onlyMainGunTurns,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
@@ -355,6 +357,10 @@ export function unitStateToToken(
     ...(state.mountFacings && !isHidden
       ? { mountFacings: state.mountFacings }
       : {}),
+    ...(state.armsFlipped && !isHidden ? { armsFlipped: true } : {}),
+    ...(chainWhipPartnerId(state) !== undefined && !isHidden
+      ? { chainWhipGripped: true }
+      : {}),
     isSelected: flags.isSelected ?? false,
     isValidTarget: flags.isValidTarget ?? false,
     isActiveTarget: flags.isActiveTarget ?? false,
@@ -438,6 +444,7 @@ export function unitStateToToken(
         protoCount: cs.state.destroyed ? 0 : 1,
         isGlider: cs.state.chassisType === ProtoChassis.GLIDER,
         hasMainGun: cs.state.hasMainGun,
+        ...(onlyMainGunTurns(state) ? { onlyMainGunTurns: true } : {}),
       };
   }
 }

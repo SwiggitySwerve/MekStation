@@ -20,8 +20,9 @@ import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recov
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
-import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { createRefitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
+import { refitWait } from '@/lib/campaign/refit/refitDelivery';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { readRecordedCatalogDesigns } from '@/lib/multiplayer/server/coopMissionAssignedDesign';
@@ -44,7 +45,11 @@ import {
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
-import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
+import {
+  addAcquisitionRequest,
+  removeAcquisitionRequest,
+} from '@/stores/campaign/campaignCommandActions';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   cancelCampaignRefitOrder,
   commitRefitOrder,
@@ -81,7 +86,7 @@ const atlasUnit: IRosterUnitProjection = {
   readiness: 'Ready',
 };
 const current: MechBuildConfig = {
-  ...DEFAULT_UNIT_CONFIGURATION,
+  ...STANDARD_50_TON_CONFIGURATION,
   tonnage: 100,
   engineRating: 300,
   totalArmorPoints: 304,
@@ -152,6 +157,15 @@ const orderRefit = (design = saveRefitDesign(), work = WORK) =>
     targetConfiguration: target,
     saveDesign: async () => design,
   });
+
+const work = () => live().refitOrders![0].hoursCompleted;
+
+/** Advance days until the ordered parts are in and work has begun. */
+async function startRefit(): Promise<void> {
+  for (let day = 0; day < 400 && work() === 0; day += 1)
+    await campaignStore().getState().advanceDay();
+  expect(work()).toBeGreaterThan(0);
+}
 
 /** Advance days until the refit leaves the queue. */
 async function workRefit(): Promise<void> {
@@ -382,8 +396,7 @@ it.each([
   ['keeps the price once work has started', 1],
 ])('%s', async (_name, days) => {
   const { order } = await orderRefit();
-  for (let day = 0; day < days; day += 1)
-    await campaignStore().getState().advanceDay();
+  if (days > 0) await startRefit();
   const before = live().finances.balance.amount;
   expect(await cancelCampaignRefitOrder(live().id, order!.id)).toMatchObject({
     applied: true,
@@ -391,6 +404,49 @@ it.each([
   expect(live().finances.balance.amount - before).toBe(
     days === 0 ? order!.estimatedCost / 2 : 0,
   );
+});
+
+describe('ordered parts', () => {
+  const orders = () => live().shoppingList?.items ?? [];
+  const spares = () => live().partsInventory ?? [];
+
+  it('arrive before any hour is worked, and go into the unit', async () => {
+    const { order } = await orderRefit();
+    expect(orders()).toMatchObject([
+      { partId: 'ppc', quantity: 1, refitOrderId: order!.id },
+    ]);
+    expect(orders()[0].price).toBeUndefined();
+    expect(removeAcquisitionRequest(orders()[0].id)).toMatchObject({
+      applied: false,
+    });
+    await campaignStore().getState().advanceDay();
+    expect(orders()[0].status).toBe('in_transit');
+    expect(refitWait(live(), order!.id)).toMatchObject({
+      arrivesOn: orders()[0].deliveryDate,
+    });
+    expect(work()).toBe(0);
+    await workRefit();
+    expect(live().refitOrders![0].status).toBe('completed');
+    expect(live().currentDate.getTime()).toBeGreaterThan(
+      new Date(orders()[0].deliveryDate!).getTime(),
+    );
+    expect(spares()).toEqual([]);
+  });
+
+  it('are not on their way once the refit is cancelled', async () => {
+    const { order } = await orderRefit();
+    await cancelCampaignRefitOrder(live().id, order!.id);
+    expect(orders()).toEqual([]);
+  });
+
+  it('are not waited for by an order saved before them', async () => {
+    await orderRefit();
+    campaignStore()
+      .getState()
+      .updateCampaign({ shoppingList: { items: [] } });
+    await campaignStore().getState().advanceDay();
+    expect(work()).toBeGreaterThan(0);
+  });
 });
 
 describe('with a PPC in stores', () => {
@@ -456,7 +512,7 @@ describe('with a PPC in stores', () => {
   it('keeps it once work has started', async () => {
     stock(5);
     const { order: placed } = await order();
-    await campaignStore().getState().advanceDay();
+    await startRefit();
     await cancelCampaignRefitOrder(live().id, placed!.id);
     expect(live().partsInventory).toEqual([ppcs(3)]);
   });
@@ -548,7 +604,10 @@ it('closes an old order that never recorded a design, leaving the unit alone', a
     .getState()
     .updateCampaign({ refitOrders: [old] });
   save(1);
-  const day = refitProcessor.process(live(), live().currentDate);
+  const day = createRefitProcessor(campaignDayStores).process(
+    live(),
+    live().currentDate,
+  );
   expect(day.campaign.refitOrders?.[0].status).toBe('cancelled');
   expect(day.events).toEqual([
     expect.objectContaining({

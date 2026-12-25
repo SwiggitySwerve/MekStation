@@ -25,6 +25,21 @@ test('release publishes only after the build and the environment approval, and p
   assert.doesNotMatch(workflow, /^  workflow_run:/m);
 });
 
+test('releases support partial Windows updates', () => {
+  const workflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
+  // Without the installer's blockmap every update is a full download.
+  assert.match(workflow, /^ +-o .*-name "\*(\.exe)?\.blockmap"/m);
+  // 6.8.9 can pair a waiting release's blockmap with the older installer.
+  const { packages } = JSON.parse(
+    fs.readFileSync('desktop/package-lock.json', 'utf8'),
+  );
+  const { version } = packages['node_modules/electron-updater'];
+  assert.ok(
+    version.localeCompare('6.8.12', 'en', { numeric: true }) >= 0,
+    `electron-updater ${version} is older than 6.8.12`,
+  );
+});
+
 for (const [event, input, expected] of [
   ['push', '', 'v2.2.0'],
   ['workflow_dispatch', 'v2.2.0', 'v2.2.0'],

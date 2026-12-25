@@ -14,6 +14,9 @@ import React, { useRef } from 'react';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+
+import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   GmRewindPreviewDialog,
@@ -55,12 +58,28 @@ const COMMIT_REFUSED: GmCombatRewindCommitResult = {
   detail: "A campaign has taken delivery of outcome 'outcome-9'",
 };
 
+const POINTS: readonly IGmRewindPoint[] = [
+  {
+    revision: 3,
+    orderFirstRevision: 3,
+    turn: 1,
+    phase: GamePhase.Movement,
+  },
+  {
+    revision: 6,
+    orderFirstRevision: 4,
+    turn: 2,
+    phase: GamePhase.WeaponAttack,
+  },
+];
+
 /**
  * A harness with a real opener and a real fallback target, because both
  * halves of the focus-restoration contract need a document to restore in.
  */
 function Harness({
   outcome,
+  onChoosePoint = jest.fn(),
   onConfirmRewind,
   onCancel = jest.fn(),
   onRetryPreview = jest.fn(),
@@ -70,6 +89,7 @@ function Harness({
 }: {
   readonly outcome: GmRewindPreviewOutcome | null;
   readonly onConfirmRewind?: () => Promise<GmCombatRewindCommitResult>;
+  readonly onChoosePoint?: (revision: number) => void;
   readonly onCancel?: () => void;
   readonly onRetryPreview?: () => void;
   readonly openerPresent?: boolean;
@@ -95,6 +115,9 @@ function Harness({
       {open && (
         <GmRewindPreviewDialog
           outcome={outcome}
+          points={POINTS}
+          events={[]}
+          onChoosePoint={onChoosePoint}
           onCancel={onCancel}
           onRetryPreview={onRetryPreview}
           onConfirmRewind={onConfirmRewind}
@@ -104,6 +127,50 @@ function Harness({
     </section>
   );
 }
+
+describe('GmRewindPreviewDialog — the point to go back to', () => {
+  it('offers the points by turn, newest first, with the newest chosen', () => {
+    render(<Harness outcome={null} />);
+    const select = screen.getByRole('combobox', { name: 'Go Back To' });
+    expect(select).toHaveValue('6');
+    expect(
+      Array.from(select.querySelectorAll('optgroup')).map(({ label }) => label),
+    ).toEqual(['Turn 2', 'Turn 1']);
+  });
+
+  it('says the chosen point in full under the list', () => {
+    render(<Harness outcome={null} />);
+    const select = screen.getByRole('combobox', { name: 'Go Back To' });
+    expect(select).toHaveAccessibleDescription(/^Turn 2, /);
+    fireEvent.change(select, { target: { value: '3' } });
+    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
+  });
+
+  it('asks for the effect of another point, and Try Again asks for it again', () => {
+    const onChoosePoint = jest.fn();
+    const onRetryPreview = jest.fn();
+    render(
+      <Harness
+        outcome={REFUSED}
+        onChoosePoint={onChoosePoint}
+        onRetryPreview={onRetryPreview}
+      />,
+    );
+    fireEvent.change(screen.getByTestId('gm-rewind-point'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByTestId('gm-rewind-recovery'));
+    expect(onChoosePoint.mock.calls).toEqual([[3], [3]]);
+    expect(onRetryPreview).not.toHaveBeenCalled();
+  });
+
+  it('describes the point the server answered for', () => {
+    render(<Harness outcome={PREVIEW} />);
+    expect(
+      screen.getByTestId('gm-rewind-preview-blast-radius'),
+    ).toHaveTextContent('goes back to Turn 1, Movement');
+  });
+});
 
 describe('GmRewindPreviewDialog — the preview body', () => {
   it('names itself to a screen reader on the element carrying the role', () => {
@@ -120,9 +187,9 @@ describe('GmRewindPreviewDialog — the preview body', () => {
   it('states the blast radius from the preview rows', () => {
     render(<Harness outcome={PREVIEW} />);
     const body = screen.getByTestId('gm-rewind-preview-blast-radius');
-    expect(body).toHaveTextContent('revision 3');
-    expect(body).toHaveTextContent('1 saved artifact');
-    expect(body).toHaveTextContent('2 players see');
+    expect(body).toHaveTextContent('Turn 1, Movement');
+    expect(body).toHaveTextContent('1 saved record');
+    expect(body).toHaveTextContent('2 people will see');
   });
 
   it('keeps both answers reachable on a narrow viewport', () => {
@@ -248,7 +315,7 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     const confirm = screen.getByTestId('gm-rewind-confirm');
     confirm.focus();
     fireEvent.keyDown(dialog, { key: 'Tab' });
-    expect(document.activeElement).toBe(screen.getByTestId('gm-rewind-cancel'));
+    expect(document.activeElement).toBe(screen.getByTestId('gm-rewind-point'));
   });
 
   it('cancels on Escape and commits nothing', () => {
@@ -484,14 +551,29 @@ describe('GmRewindPreviewDialog — the confirm arm', () => {
     expect(onConfirmRewind).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-committed')).toHaveTextContent(
-        /committed/i,
+        /taken back/i,
       ),
     );
     expect(screen.getByTestId('gm-rewind-committed')).toHaveTextContent(
-      /generation advanced to 2/i,
+      /1 saved record of it is now out of date/i,
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('gm-rewind-confirm')).toBeDisabled();
+    // Nothing is left to confirm: the answer and a way out remain.
+    expect(screen.queryByTestId('gm-rewind-confirm')).not.toBeInTheDocument();
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
+  });
+
+  it('hands over the private reason and shows it nowhere', async () => {
+    const onConfirmRewind = jest.fn().mockResolvedValue(COMMITTED);
+    render(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
+    const field = screen.getByLabelText('Private Reason (GM Only)');
+    expect(field).toHaveAttribute('maxlength', '2000');
+    fireEvent.change(field, { target: { value: 'wrong hex' } });
+    fireEvent.click(screen.getByTestId('gm-rewind-confirm'));
+    await screen.findByTestId('gm-rewind-committed');
+    expect(onConfirmRewind).toHaveBeenCalledWith('wrong hex');
+    expect(document.body).not.toHaveTextContent('wrong hex');
+    expect(field).not.toBeInTheDocument();
   });
 
   it('a campaign-receipt-delivered refusal keeps the dialog open with its phrasing', async () => {

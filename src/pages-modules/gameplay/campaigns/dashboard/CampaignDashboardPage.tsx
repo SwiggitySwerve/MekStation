@@ -10,17 +10,18 @@ import {
   CampaignCoopRouteSurfaceConnected,
   CoopSessionControls,
 } from '@/components/campaign/coop';
+import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
-import { factionName } from '@/components/campaign/factionName';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { factionName } from '@/lib/campaign/factionName';
 import { extractForceSnapshot } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
@@ -38,6 +39,7 @@ import {
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import {
   CampaignLoadingState,
   useCampaignRouteLoader,
@@ -183,7 +185,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
         repairBay: selectRepairBay(campaign as ICampaign | null),
         catalog,
         assignedDesigns,
-        maxUnits: 4,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
           : undefined,
@@ -369,6 +370,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
     );
   }
 
+  if (!campaign && routeLoader.loadFailure?.missing === false) {
+    return <CampaignLoadFailurePage failure={routeLoader.loadFailure} />;
+  }
+
   if (!campaign) {
     return (
       <CampaignNotFoundState
@@ -437,6 +442,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         <CoopSessionControls coopSession={campaign.coopSession} />
       )}
       <CoopPlayersPanel coopSession={campaign.coopSession} />
+      <CampaignHomeDoor coopSession={campaign.coopSession} />
 
       {campaign.coopSession && sharePanel}
       {dayWarningDialog}

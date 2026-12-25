@@ -5,11 +5,14 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { ActionMenu, Badge, Button, ConfirmDialog } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { playerLabel } from '@/lib/multiplayer/playerLabel';
 
 export interface ISeatRowProps {
   readonly seat: IMatchSeat;
   /** Names of the units this seat starts with; none when not told. */
   readonly units: readonly string[];
+  /** The unit and pilot, for a seat the caller chooses them for. */
+  readonly controls?: React.ReactNode;
   /** The side has other seats, so the number tells them apart. */
   readonly numbered: boolean;
   /** The caller sits here. */
@@ -69,9 +72,9 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
   return (
     <li
       data-slot-id={seat.slotId}
-      className="flex min-h-[60px] items-center justify-between gap-2 px-4 py-2"
+      className="flex min-h-[60px] flex-wrap items-center justify-between gap-2 px-4 py-2"
     >
-      <div className="flex min-w-0 items-baseline gap-3">
+      <div className="flex min-w-0 flex-1 items-baseline gap-3">
         {props.numbered && (
           <span className="text-text-theme-secondary text-sm tabular-nums">
             {seat.seatNumber}
@@ -82,7 +85,11 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
             className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
-              {seat.occupant?.displayName ?? (isAi ? 'AI' : 'Open Seat')}
+              {seat.occupant
+                ? playerLabel(seat.occupant)
+                : isAi
+                  ? 'AI'
+                  : 'Open Seat'}
             </span>
             {signs.length > 0 && (
               <span className="text-text-theme-secondary text-sm font-normal whitespace-nowrap">
@@ -133,10 +140,11 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
           items={seatChanges(props, () => setReplacing(true))}
         />
       </div>
+      {props.controls}
       {seat.occupant && (
         <ConfirmDialog
           isOpen={replacing}
-          title={`Replace ${seat.occupant.displayName} With AI?`}
+          title={`Replace ${playerLabel(seat.occupant)} With AI?`}
           confirmLabel="Replace With AI"
           onConfirm={() => {
             setReplacing(false);
@@ -144,7 +152,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
           }}
           onCancel={() => setReplacing(false)}
         >
-          {props.isOwn ? 'You lose' : `${seat.occupant.displayName} loses`} the
+          {props.isOwn ? 'You lose' : `${playerLabel(seat.occupant)} loses`} the
           seat to the computer.
         </ConfirmDialog>
       )}

@@ -21,6 +21,7 @@ import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missio
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
+import { refitWait } from '@/lib/campaign/refit/refitDelivery';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
@@ -138,7 +139,7 @@ export default function MechBayPage(): React.ReactElement {
     readonly IUnitIndexEntry[]
   >([]);
   const [savedDesigns, setSavedDesigns] = useState<
-    readonly { id: string; tonnage: number; battleValue?: number }[]
+    readonly { id: string; tonnage: number }[]
   >([]);
 
   const [customBattleValues, setCustomBattleValues] =
@@ -179,9 +180,7 @@ export default function MechBayPage(): React.ReactElement {
         .then((rows) =>
           rows.flatMap((row) => {
             if (!row.id || row.tonnage <= 0) return [];
-            const battleValue =
-              'bv' in row && typeof row.bv === 'number' ? row.bv : undefined;
-            return [{ id: row.id, tonnage: row.tonnage, battleValue }];
+            return [{ id: row.id, tonnage: row.tonnage }];
           }),
         )
         .catch(() => []);
@@ -217,7 +216,6 @@ export default function MechBayPage(): React.ReactElement {
     campaign,
     authority: readinessAuthority,
     repairBay,
-    maxUnits: 4,
     baseCampaignHref: `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`,
   });
   const readinessByUnitId = new Map(
@@ -296,6 +294,7 @@ export default function MechBayPage(): React.ReactElement {
       )}
       <RefitOrdersPanel
         key={campaign.id}
+        waitFor={(orderId) => refitWait(campaign, orderId)}
         orders={campaign.refitOrders ?? []}
         unitNames={new Map(units.map((u) => [u.unitId, u.unitName]))}
         readOnly={campaign.coopSession?.mode === 'guest'}

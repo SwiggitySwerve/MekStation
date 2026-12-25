@@ -64,17 +64,9 @@ export {
 
 // Validation rules (VAL-PROTO-*)
 export {
-  PROTO_VALIDATION_RULE_IDS,
-  RULE_PROTO_CHASSIS,
-  RULE_PROTO_MAIN_GUN,
   RULE_PROTO_MP,
-  RULE_PROTO_TECH_BASE,
   RULE_PROTO_TONNAGE,
-  validateProtoChassis,
-  validateProtoMainGun,
-  validateProtoMech,
   validateProtoMP,
-  validateProtoTechBase,
   validateProtoTonnage,
 } from './validation';
 
@@ -95,5 +87,4 @@ export {
   allocateProtoArmor,
   computeProtoArmorLimits,
   getProtoArmorErrors,
-  getProtoArmorMaxByTonnage,
 } from './armor';

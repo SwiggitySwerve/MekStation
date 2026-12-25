@@ -25,8 +25,8 @@ import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryIm
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
-import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -153,36 +153,42 @@ describe('commitGmCombatRewind', () => {
   }
 
   /**
-   * Appends four probe events to the match stream through the shipped
-   * writer and asserts its first append installed exactly one effective
+   * Appends four probe events, as two orders of two, through the shipped
+   * writer and asserts the first append installed exactly one effective
    * genesis branch and one effective head, without a global backfill.
    */
   async function seedJournal(): Promise<void> {
-    const result = await journal().append({
-      ...STREAM,
-      expectedBranchId: 'root',
-      expectedRevision: 0,
-      commandId: 'command-1',
-      principal: {
-        actorKind: 'human',
-        actorId: 'player-1',
-        authorityType: 'host',
-        authorityId: 'host-1',
-      },
-      events: [1, 2, 3, 4].map((index) => ({
-        eventId: `event-${index}`,
-        eventType: 'probe_damage',
-        eventVersion: 1,
-        correlationId: 'correlation-1',
-        causationEventIds: [],
-        occurredAt: AT,
-        payload: { amount: index },
-        entityRefs: [
-          { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
-        ],
-      })),
-    });
-    expect(result.kind).toBe('committed');
+    // Two orders, the first ending at the revision the rows rewind to.
+    for (const [commandId, indexes] of [
+      ['command-1', [1, 2]],
+      ['command-2', [3, 4]],
+    ] as const) {
+      const result = await journal().append({
+        ...STREAM,
+        expectedBranchId: 'root',
+        expectedRevision: indexes[0] - 1,
+        commandId,
+        principal: {
+          actorKind: 'human',
+          actorId: 'player-1',
+          authorityType: 'host',
+          authorityId: 'host-1',
+        },
+        events: indexes.map((index) => ({
+          eventId: `event-${index}`,
+          eventType: 'probe_damage',
+          eventVersion: 1,
+          correlationId: 'correlation-1',
+          causationEventIds: [],
+          occurredAt: AT,
+          payload: { amount: index },
+          entityRefs: [
+            { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
+          ],
+        })),
+      });
+      expect(result.kind).toBe('committed');
+    }
     expect(branches().listBranches(STREAM)).toMatchObject([
       { branchId: 'root', ancestorDepth: 0, status: 'effective' },
     ]);
@@ -259,7 +265,7 @@ describe('commitGmCombatRewind', () => {
       branches: branches(),
       leases: leases(),
       manifests: manifests(),
-      reader: journalBranchSegmentReader<ProbePayload>(journal()),
+      reader: campaignBranchSegmentReader<ProbePayload>(journal()),
       probe: probe(),
       readOutcomeId: async () => null,
       isMatchCompleted: async () => false,
@@ -326,7 +332,7 @@ describe('commitGmCombatRewind', () => {
   }
 
   function flappingReader(): IBranchSegmentReader<IProjectableBranchEvent> {
-    const inner = journalBranchSegmentReader<ProbePayload>(journal());
+    const inner = campaignBranchSegmentReader<ProbePayload>(journal());
     let reads = 0;
     return {
       read: async (stream, segment) => {
@@ -359,6 +365,22 @@ describe('commitGmCombatRewind', () => {
       branches().requireBranch(STREAM, result.activatedBranchId).baseRevision,
     ).toBe(TARGET_REVISION);
     expect(leases().readLiveLease(STREAM)).toBeNull();
+  });
+
+  it('refuses a target inside an order and writes nothing', async () => {
+    const before = census();
+
+    const result = await commitGmCombatRewind(
+      deps(),
+      gmAuthority(),
+      request({ targetRevision: TARGET_REVISION + 1 }),
+    );
+
+    expect(result).toMatchObject({
+      kind: 'refused',
+      reason: 'rewind-target-inside-order',
+    });
+    expect(census()).toStrictEqual(before);
   });
 
   it.each(['outcome-1', null])(

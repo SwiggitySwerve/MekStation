@@ -1,6 +1,13 @@
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
+import { targetIsSwarmingInfantryOnAttacker } from '@/utils/gameplay/battlearmor/swarm';
+import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import {
+  isTargetDirectlyBehindFeet,
+  terrainAtPosition,
+} from '@/utils/gameplay/gameSessionPhysicalSupport';
+import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
@@ -17,31 +24,29 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
-import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
+import {
+  elevationDifferenceBetween,
+  physicalAttackUnitHeight,
+} from '@/utils/gameplay/physicalAttacks/elevation';
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
+import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
+import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
 
 import {
   DEFAULT_PILOTING,
   DEFAULT_TONNAGE,
 } from '../SimulationRunnerConstants';
-import { elevationDifferenceBetween } from './physicalAttackDisplacement';
 import {
   armForPhysicalLimb,
   defaultPhysicalAttackLimb,
-  targetDirectlyBehindFeet,
   targetHasBrushOffINarcPods,
-  targetIsSwarmingInfantryOnAttacker,
-  terrainAtPosition,
-  weaponsFiredFromPhysicalAttackArm,
 } from './physicalAttackHelpers';
-
-type PhysicalAttackUnit = IGameState['units'][string];
 
 interface BuiltPhysicalAttackInput {
   readonly attackInput: IPhysicalAttackInput;
@@ -82,18 +87,16 @@ export function buildPhysicalAttackInput(options: {
       twoHandedZweihander: selection.declaredTwoHandedZweihander,
       hexesMoved: selection.movement.hexesMoved,
       attackerProne: unit.prone ?? false,
+      attackerHullDown: unit.hullDown,
       attackerStuck: unit.isStuck ?? false,
-      weaponsFiredFromArm: weaponsFiredFromPhysicalAttackArm({
-        attackType,
-        declaredTwoHandedZweihander: selection.declaredTwoHandedZweihander,
-        limb: effectiveLimb,
-        weaponsFiredFromEitherArm:
-          selection.weaponUsage.weaponsFiredFromEitherArm,
-        weaponsFiredFromLeftArm: selection.weaponUsage.weaponsFiredFromLeftArm,
-        weaponsFiredFromRightArm:
-          selection.weaponUsage.weaponsFiredFromRightArm,
-        weaponsFiredThisTurn: selection.weaponUsage.weaponsFiredThisTurn,
-      }),
+      weaponsFiredFromArm: resolveWeaponsFiredForPhysicalAttack(
+        selection.weaponUsage,
+        {
+          attackType,
+          limb: effectiveLimb,
+          twoHandedZweihander: selection.declaredTwoHandedZweihander,
+        },
+      ),
       attackerDestroyedLocations: unit.destroyedLocations,
       attackerUnitType: unit.unitType,
       attackerIsQuad: unit.isQuad,
@@ -135,6 +138,7 @@ export function buildPhysicalAttackInput(options: {
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: unit.isChainWhipGrappled,
+      ...chainWhipInputFields(unit, target),
       targetInFrontArc: isTargetInFrontArc(
         unit.position,
         unit.facing,
@@ -164,11 +168,12 @@ export function buildPhysicalAttackInput(options: {
         unit.facing,
         target.position,
       ),
-      targetDirectlyBehindFeet: targetDirectlyBehindFeet(unit, target),
+      targetDirectlyBehindFeet: isTargetDirectlyBehindFeet(unit, target),
       isUnderwater: isPhysicalAttackUnderwater(grid, unit, target),
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
       targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
+      defenderHasMagneticClaws: hasMagneticClaws(target),
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,

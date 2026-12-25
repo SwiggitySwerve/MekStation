@@ -299,3 +299,38 @@ describe('MoveAI getValidMoveCandidates ground turn rules & standing-up state', 
     }
   });
 });
+
+// MoveStep.java:2489-2494.
+describe('an artillery platoon with 1 MP, as the computer sees it', () => {
+  it('may turn one hexside into the next hex, and no further', () => {
+    const artillery: IMovementCapability = {
+      walkMP: 1,
+      runMP: 1,
+      jumpMP: 0,
+      movementMode: 'wheeled',
+      pavementRoadBonusProfile: 'tacops_infantry',
+    };
+
+    const moves = getValidMoveCandidates(
+      createMinimalGrid(3),
+      positionAtOrigin(Facing.North),
+      MovementType.Walk,
+      artillery,
+    );
+
+    const hexes = new Set(
+      moves
+        .map((move) => coordToKey(move.destination))
+        .filter((key) => key !== coordToKey(ORIGIN)),
+    );
+    expect(Array.from(hexes).sort()).toEqual(
+      [
+        { q: 0, r: -1 },
+        { q: 1, r: -1 },
+        { q: -1, r: 0 },
+      ]
+        .map(coordToKey)
+        .sort(),
+    );
+  });
+});

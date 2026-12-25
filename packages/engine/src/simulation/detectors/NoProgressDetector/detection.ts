@@ -263,8 +263,6 @@ export class NoProgressDetectionEngine {
     battleState: BattleState,
     state: DetectorTrackingState,
   ): CurrentTurnSnapshotState {
-    this.ensureTurnMaps(currentTurn, state);
-
     const currentState: CurrentTurnSnapshotState = {
       armor: new Map(state.unitArmor.get(currentTurn)),
       structure: new Map(state.unitStructure.get(currentTurn)),
@@ -280,21 +278,6 @@ export class NoProgressDetectionEngine {
     }
 
     return currentState;
-  }
-
-  private ensureTurnMaps(
-    currentTurn: number,
-    state: DetectorTrackingState,
-  ): void {
-    if (!state.unitArmor.has(currentTurn)) {
-      state.unitArmor.set(currentTurn, new Map());
-    }
-    if (!state.unitStructure.has(currentTurn)) {
-      state.unitStructure.set(currentTurn, new Map());
-    }
-    if (!state.unitHeat.has(currentTurn)) {
-      state.unitHeat.set(currentTurn, new Map());
-    }
   }
 
   private inheritPreviousUnitState(

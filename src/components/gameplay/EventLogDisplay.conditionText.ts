@@ -8,9 +8,11 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
  * Redacted and imported events can lack any field, so a sentence is used
  * only when it is complete. Otherwise the row says what kind of event it was.
  */
+import { ammoBinTitle } from '@/lib/campaign/repair/partDisplayName';
 import {
   GameEventType,
   GameSide,
+  type IAircraftCrashedPayload,
   type IAmmoConsumedPayload,
   type IAmmoExplosionPayload,
   type IAMSInterceptionPayload,
@@ -26,6 +28,8 @@ import {
   type IC3NetworkChosenPayload,
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
+  type ISearchlightCheckedPayload,
+  type IGhostTargetRolledPayload,
   type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
@@ -33,6 +37,7 @@ import {
   type ILegAttackPayload,
   type ILegAttackResolvedPayload,
   type ILocationDestroyedPayload,
+  type ILocationBreachedPayload,
   type IMinefieldChangedPayload,
   type IMotiveDamagedPayload,
   type IMotivePenaltyAppliedPayload,
@@ -40,10 +45,14 @@ import {
   type IObjectiveCapturedPayload,
   type IObjectiveLostPayload,
   type IObjectiveProgressPayload,
+  type IVictoryPointsScoredPayload,
+  type IVictoryProposalChangedPayload,
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
+  type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
+  type HexTargetKind,
   type IHexAttackResolvedPayload,
   type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
@@ -58,7 +67,9 @@ import {
   type ITurretLockedPayload,
   type IGmCorrectionAppliedPayload,
   type IUnitControlChangedPayload,
+  type IUnitRevealedPayload,
   type IUnitEjectedPayload,
+  type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
@@ -74,10 +85,27 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isBombing } from '@/utils/gameplay/aerospace/bombs';
+import {
+  ammoFeedOrderText,
+  isAmmoFeedOrder,
+} from '@/utils/gameplay/ammoFeedOrder';
+import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
+import { stalkedBy } from '@/utils/gameplay/bloodStalker';
 import {
   isMountOrder,
   mountOrderText,
 } from '@/utils/gameplay/directionalTorsoMounts';
+import {
+  GHOST_TARGET_GEAR_NAME,
+  ghostTargetOrder,
+  ghostTargetSwitch,
+  ghostTargetOrderText,
+} from '@/utils/gameplay/ghostTargetState';
+import {
+  isSearchlightOrder,
+  searchlightOrderText,
+} from '@/utils/gameplay/searchlights';
 
 import { humanLocation } from './damageFeedback';
 import { FACING_LABELS } from './FacingPicker.model';
@@ -89,29 +117,77 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   battlefield_wreckage: 'Wreckage left',
   damageable_cover_hit: 'Cover damaged',
   weapons_fire: 'Terrain damaged',
+  fire: 'Fire',
+  smoke: 'Smoke changed',
 };
+
+/** Whether a hit meant to light the hex did, with its roll. */
+function lightingText({
+  hit,
+  ignitionRoll,
+  ignitionNumber,
+}: IHexAttackResolvedPayload): string {
+  if (!hit || ignitionNumber === undefined) return '';
+  const lit = (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  return `, ${lit ? 'set it on fire' : 'no fire'}${ignitionRoll === undefined ? '' : rollComparison(ignitionRoll, ignitionNumber)}`;
+}
+
+/** What became of one bomb of a run. */
+function bombText(p: IHexAttackResolvedPayload): string {
+  const hex = `${p.hex.q},${p.hex.r}`;
+  const fell = p.landed
+    ? `fell at ${p.landed.q},${p.landed.r}`
+    : 'fell off the map';
+  return `${p.weaponName} ${p.hit ? `hit ${hex}` : `missed ${hex} and ${fell}`}${rollComparison(p.roll, p.toHitNumber)}`;
+}
 
 type UnitName = (unitId: string) => string;
 
 interface IConditionText {
   /** What the row says when the event carries too little to go on. */
   readonly label: string;
-  readonly text?: (event: IGameEvent, unitName: UnitName) => string;
+  readonly text?: (
+    event: IGameEvent,
+    unitName: UnitName,
+    sides: readonly GameSide[],
+  ) => string;
   /** The payload field naming the unit that acted. */
   readonly actor?: 'unitId' | 'attackerId' | 'defenderId';
 }
 
 function condition<TPayload>(
   label: string,
-  text?: (payload: TPayload, unitName: UnitName) => string,
+  text?: (
+    payload: TPayload,
+    unitName: UnitName,
+    sides: readonly GameSide[],
+  ) => string,
   actor: IConditionText['actor'] = 'unitId',
 ): IConditionText {
   return {
     label,
     actor,
     text:
-      text && ((event, unitName) => text(event.payload as TPayload, unitName)),
+      text &&
+      ((event, unitName, sides) =>
+        text(event.payload as TPayload, unitName, sides)),
   };
+}
+
+const HEX_TARGET: Record<HexTargetKind, string> = {
+  woods: 'woods at',
+  building: 'building at',
+  ignite: 'hex',
+  artillery: 'hex',
+};
+
+/** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
+function hexShotEffect(p: IHexAttackResolvedPayload): string {
+  if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
+  if (p.homing && !p.hit) return '';
+  if (p.hit) return ` for ${p.damage}`;
+  if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
+  return p.targetKind === 'artillery' ? ' and landed off the map' : '';
 }
 
 const words = (value: string): string => value.replace(/[_-]/g, ' ');
@@ -150,6 +226,14 @@ export const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   let_go: 'let go',
   host_jumped: 'thrown off by the jump',
   host_fell: 'thrown off by the fall',
+  host_in_fire: 'driven off by the fire',
+  host_in_deep_water: 'drowned in deep water',
+};
+
+const REVEALED: Record<IUnitRevealedPayload['detail'], string> = {
+  contact: 'The game master revealed its position',
+  identified: 'The game master revealed its position and rough condition',
+  exact: 'The game master revealed everything about it',
 };
 
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
@@ -159,24 +243,43 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
     'controller-disconnected':
       'Command changed: stand-in lost connection, another teammate stands in',
     'owner-returned': 'Command changed: player is back',
+    'given-to-computer':
+      'Command changed: player lost connection, the computer takes over',
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
+function gmCorrectionText(
+  p: IGmCorrectionAppliedPayload,
+  sides: readonly GameSide[],
+): string {
   switch (p.family) {
     case 'heat':
       return `Heat: ${p.heat}`;
     case 'position-facing':
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
-      return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+      return p.structure === 0
+        ? `${humanLocation(p.location)} destroyed`
+        : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+    case 'ammo':
+      return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
     case 'initiative':
-      return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
+      return `Initiative: ${turnSideLabel(p.winner, sides)} won, ${turnSideLabel(p.firstMover, sides)} moves first`;
     case 'rescue':
       return 'Rescued from the battlefield';
     case 'objective':
       return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
   }
+}
+
+function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
+  const roll = landing
+    ? rollComparison(landing.roll, landing.targetNumber)
+    : '';
+  if (lost)
+    return lost === 'water' ? 'Crashed into water' : 'Crashed off the map';
+  if (landing?.passed) return `Landed in an emergency${roll}`;
+  return `${landing ? 'Failed to land' : 'Crashed'}: ${damage} damage${roll}`;
 }
 
 function flightText(p: IVTOLCrashCheckPayload): string {
@@ -193,19 +296,70 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   eccm: 'ECM suite on ECCM from next turn',
   'ecm-eccm': 'ECM suite on ECM & ECCM from next turn',
   'ecm-off': 'ECM suite off from next turn',
+  'ghost-targets': 'ECM suite to Ghost Targets from next turn',
+  'ecm-ghost': 'ECM suite to ECM & Ghost Targets from next turn',
+  'eccm-ghost': 'ECM suite to ECCM & Ghost Targets from next turn',
   'target-long': 'Targeting set to long range from next turn',
   'target-short': 'Targeting set to short range from next turn',
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
   'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
+  detonate: "Suicide implants set off; they go before this turn's fire",
+  'detonate-half':
+    "Suicide implants of half the troopers set off; they go before this turn's fire",
+  'lay-charges': 'Starts laying demolition charges',
+  'set-charges': 'Demolition charges set',
+  'detonate-charges': 'Demolition charges explode at the end of the turn',
 };
+
+const GHOST_TARGET_RESULT: Readonly<
+  Record<IGhostTargetRolledPayload['result'], string>
+> = {
+  success: '',
+  failed: ': it fails',
+  immune: ': its probe sees through it',
+  capped: ': it has three already',
+  suppressed: ': suppressed by enemy ECM',
+  lapsed: ': no longer in reach',
+};
+
+/** What a ghost target did. Under fog its maker, or its target, may be missing. */
+function ghostTargetText(
+  p: Partial<IGhostTargetRolledPayload>,
+  name: (unitId: string) => string,
+): string {
+  const maker = p.unitId ? name(p.unitId) : 'An unseen unit';
+  const target = p.targetId ? name(p.targetId) : 'an unseen unit';
+  const act = p.protects ? 'protect' : 'jam';
+  const rolled =
+    p.roll === undefined ? '' : `, rolled ${p.roll} vs ${p.targetNumber}`;
+  const own = p.jamsItself ? '. Its stealth armor jams it as well' : '';
+  return p.result === undefined
+    ? `${maker} makes a ghost target${rolled}`
+    : p.result === 'success'
+      ? `${maker} ${act}s ${target} with a ghost target, +1 to hit${rolled}${own}`
+      : `${maker} tries to ${act} ${target} with a ghost target${rolled}${GHOST_TARGET_RESULT[p.result]}${own}`;
+}
 
 /** What an equipment order says in the log. */
 function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  if (p.weaponId && isSearchlightOrder(p.weaponId))
+    return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
+  const ghost = ghostTargetOrder(p.weaponId);
+  if (ghost) return `${name(p.unitId)} ${ghostTargetOrderText(ghost, name)}`;
+  const gear = ghostTargetSwitch(p.weaponId);
+  if (gear !== undefined)
+    return `${name(p.unitId)} switches ghost targets ${p.on ? 'on' : 'off'} from next turn (${GHOST_TARGET_GEAR_NAME[gear] ?? gear})`;
+  if (p.weaponId === ARM_FLIP_ORDER_ID)
+    return `${name(p.unitId)} ${armFlipOrderText(p.on)}`;
+  if (p.weaponId && isAmmoFeedOrder(p.weaponId))
+    return `${name(p.unitId)} ${ammoFeedOrderText(p.weaponId)}`;
+  const quarry = stalkedBy(p.weaponId);
+  if (quarry !== undefined) return `${name(p.unitId)} hunts ${name(quarry)}`;
   if (p.weaponId && isMountOrder(p.weaponId))
     return `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`;
   const shield = shieldOrder(p.weaponId);
@@ -252,6 +406,15 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
         : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
   ),
+  [GameEventType.SearchlightChecked]: condition<ISearchlightCheckedPayload>(
+    'Searchlight',
+    (p, name) =>
+      `${name(p.unitId)}: searchlight hit, rolled ${p.roll}, ${p.destroyed ? 'and was destroyed' : 'and held'}`,
+  ),
+  [GameEventType.GhostTargetRolled]: condition<IGhostTargetRolledPayload>(
+    'Ghost target',
+    ghostTargetText,
+  ),
   [GameEventType.RadicalHeatSinksChecked]:
     condition<IRadicalHeatSinksCheckedPayload>(
       'Radical Heat Sinks',
@@ -291,13 +454,27 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+      isBombing(p.targetKind)
+        ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
+        : p.targetKind === 'ignite'
+          ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
+          : `${name(p.attackerId)} shoots at the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}`,
+    'attackerId',
+  ),
+  [GameEventType.ArtilleryFired]: condition<IArtilleryFiredPayload>(
+    'Artillery fired',
+    (p, name) =>
+      `${name(p.attackerId)} fires its ${p.weaponName}; the shell lands in turn ${p.landsTurn}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+      isBombing(p.targetKind)
+        ? `${name(p.attackerId)}: ${bombText(p)}`
+        : p.targetKind === 'ignite'
+          ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} the ${HEX_TARGET[p.targetKind]} ${p.hex.q},${p.hex.r}${hexShotEffect(p)}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
@@ -351,7 +528,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.PilotWakeUpRolled]: condition<IPilotWakeUpRolledPayload>(
     'Pilot recovery',
     (p) =>
-      `${p.awake ? 'Pilot came to' : 'Pilot still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
+      `${p.crewRole ?? 'Pilot'} ${p.awake ? 'came to' : 'still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
     'Restart attempt',
@@ -368,6 +545,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       `${humanLocation(p.location)} destroyed${p.cascadedTo ? `, taking ${humanLocation(p.cascadedTo)} with it` : ''}`,
   ),
+  [GameEventType.LocationBreached]: condition<ILocationBreachedPayload>(
+    'Hull breach',
+    (p) =>
+      `${humanLocation(p.location)} breached${p.roll === undefined ? '' : rollComparison(p.roll, p.target)}`,
+  ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',
     (p) =>
@@ -377,15 +559,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation is public. Laying, finding and clearing mines stays
-  // unspecific so the row cannot give a hidden field away.
+  // Only a detonation and a field a probe revealed are public. Laying and
+  // clearing mines stays unspecific so the row cannot give a hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
     (p) =>
       (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
       p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
-        : 'Minefield changed',
+        : p.reason === 'detection' && p.minefield?.revealed && p.hex
+          ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
+          : 'Minefield changed',
   ),
   [GameEventType.EmpMinefieldEffectApplied]:
     condition<IEmpMinefieldEffectAppliedPayload>(
@@ -394,6 +578,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
+  [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
+    'Came down',
+    crashText,
+  ),
   [GameEventType.UnitStood]: condition<IUnitStoodPayload>('Stood up', (p) =>
     p.automaticSuccessReason
       ? 'Stood up (automatic)'
@@ -417,19 +605,28 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p) => `${gmCorrectionText(p)} (GM)`,
+    (p, _unitName, sides) => `${gmCorrectionText(p, sides)} (GM)`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
     (p) => COMMAND_CHANGED_BY[p.reason],
   ),
+  [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
+    'Revealed by the game master',
+    (p) => REVEALED[p.detail],
+  ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',
     (p) => `Left the battlefield by the ${p.retreatEdge} edge`,
   ),
+  [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
+    'Reinforcement',
+    () => 'Arrived as a reinforcement',
+  ),
   [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
     'Pilot ejected',
-    () => 'Pilot ejected',
+    (p) =>
+      `Pilot ejected${p.reason === 'automatic' ? ' automatically' : ''}${p.roll === undefined ? '' : rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.NeuralInterfaceStateChanged]:
     condition<INeuralInterfaceStateChangedPayload>(
@@ -527,8 +724,25 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.ObjectiveProgress]: condition<IObjectiveProgressPayload>(
     'Objective held',
     (p) =>
-      `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'turn')})`,
+      p.controlSide === 'neutral'
+        ? 'Nobody holds an objective'
+        : p.holdTurnsRequired > 0
+          ? `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'turn')})`
+          : `${objectiveSide(p.controlSide)} holds an objective`,
   ),
+  [GameEventType.VictoryPointsScored]: condition<IVictoryPointsScoredPayload>(
+    'Victory points',
+    (p) =>
+      `${objectiveSide(p.side)} scored ${plural(p.points, 'victory point')}`,
+  ),
+  [GameEventType.VictoryProposalChanged]:
+    condition<IVictoryProposalChangedPayload>('Result proposal', (p) =>
+      p.winner === null
+        ? `${objectiveSide(p.by)} closed the proposed result`
+        : p.winner === 'draw'
+          ? `${objectiveSide(p.by)} proposed a draw`
+          : `${objectiveSide(p.by)} proposed a ${objectiveSide(p.winner)} win`,
+    ),
 };
 
 /** False for a sentence with a hole where a missing field belongs. */
@@ -543,6 +757,7 @@ export function isCompleteSentence(text: unknown): text is string {
 export function formatCondition(
   event: IGameEvent,
   unitName: UnitName,
+  sides: readonly GameSide[] = [],
 ): { readonly text: string; readonly unitId?: string } | undefined {
   const entry = CONDITIONS[event.type];
   if (!entry) return undefined;
@@ -550,7 +765,7 @@ export function formatCondition(
   const actor = entry.actor && payload[entry.actor];
   let text: unknown;
   try {
-    text = entry.text?.(event, unitName);
+    text = entry.text?.(event, unitName, sides);
   } catch {
     // A missing nested field; the label still says what happened.
   }

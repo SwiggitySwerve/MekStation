@@ -72,8 +72,6 @@ function makePilot(overrides: Partial<IPilot> = {}): IPilot {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: 50,
       totalXpEarned: 50,
       rank: 'MechWarrior',

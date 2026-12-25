@@ -7,7 +7,6 @@
 
 import type {
   ContentApplyFn,
-  ContentDataFn,
   ContentHashFn,
   ItemNameFn,
 } from '@/services/vault/SyncEngine.types';
@@ -54,10 +53,7 @@ export interface IReconciliationResult {
   skipped: IChangeLogEntry[];
 }
 
-// Re-exported from SyncEngine.types so existing consumers that import these
-// callback types from `@/services/vault/SyncEngine` (or via the vault barrel
-// index) keep working unchanged.
-export type { ContentHashFn, ContentDataFn };
+export type { ContentHashFn };
 
 // =============================================================================
 // Service
@@ -70,7 +66,6 @@ export class SyncEngine {
   private changeLog: ChangeLogRepository;
   private syncStates: Map<string, ISyncState> = new Map();
   private contentHashFn?: ContentHashFn;
-  private contentDataFn?: ContentDataFn;
   private itemNameFn?: ItemNameFn;
   private contentApplyFn?: ContentApplyFn;
 
@@ -83,13 +78,6 @@ export class SyncEngine {
    */
   readonly setContentHashFn = (fn: ContentHashFn): void => {
     this.contentHashFn = fn;
-  };
-
-  /**
-   * Set content data function for getting content data
-   */
-  readonly setContentDataFn = (fn: ContentDataFn): void => {
-    this.contentDataFn = fn;
   };
 
   /**

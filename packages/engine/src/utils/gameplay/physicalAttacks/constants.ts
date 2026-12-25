@@ -6,6 +6,7 @@ export {
 export const PUNCH_DAMAGE_DIVISOR = 10;
 export const KICK_DAMAGE_DIVISOR = 5;
 export const KICK_TO_HIT_BONUS = 2;
+export const SHOULDER_PUSH_MODIFIER = 2;
 export const PUSH_TO_HIT_BONUS = 1;
 export const CHARGE_DAMAGE_DIVISOR = 10;
 export const CHARGE_HIT_PSR_MODIFIER = 2;

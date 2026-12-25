@@ -1,13 +1,9 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
-import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
-import {
-  isTripodUnitData,
-  mekChassisIdentityFromUnitData,
-} from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
-import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
+import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import {
   getStructurePoints,
   STRUCTURE_POINTS_TABLE,
@@ -175,23 +171,4 @@ export function mechStructureByLocation(
       : getStructurePoints(row, location);
   }
   return structure;
-}
-
-export function hydrateStructureFromFullUnit(fullUnit: IFullUnit): {
-  readonly structure: Record<string, number>;
-  readonly totalStructure: number;
-} {
-  const tonnage = typeof fullUnit.tonnage === 'number' ? fullUnit.tonnage : 50;
-  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
-  const structure = mechStructureByLocation(
-    tonnage,
-    isTripod ? MechConfiguration.TRIPOD : fullUnit.configuration,
-    fullUnit.structure as ISerializedStructure | undefined,
-  );
-  const totalStructure = Object.values(structure).reduce(
-    (sum, points) => sum + points,
-    0,
-  );
-
-  return { structure, totalStructure };
 }

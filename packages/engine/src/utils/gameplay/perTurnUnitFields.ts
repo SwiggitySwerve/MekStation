@@ -1,10 +1,12 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { nextTurnImpHits } from './damage/improvedMagneticPulse';
 import { attachPendingPods } from './designatorMarkers';
 import {
   markSwitchedGear,
   nextTurnSwitchedGear,
 } from './gameState/switchedEquipmentState';
+import { nextTurnGhostTargets } from './ghostTargetState';
 import {
   clearPendingMovementCosts,
   perTurnMovementFields,
@@ -54,7 +56,7 @@ export function resetPerTurnUnitFields(
 ): IUnitGameState {
   const explicit = options.presence === 'explicit';
   const next = clearPendingMovementCosts({
-    ...attachPendingPods(unit),
+    ...nextTurnGhostTargets(attachPendingPods(unit)),
     ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],
@@ -76,11 +78,14 @@ export function resetPerTurnUnitFields(
         }
       : {}),
     ...nextTurnSwitchedGear(unit),
+    ...nextTurnImpHits(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),
     ...(unit.firedTag ? { firedTag: undefined } : {}),
+    // Mek.java:1270: a grapple made last round is this round's to keep.
+    ...(unit.grappledThisRound ? { grappledThisRound: false } : {}),
     ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined
       ? { isLoadingOrUnloadingCargo: false }
       : {}),

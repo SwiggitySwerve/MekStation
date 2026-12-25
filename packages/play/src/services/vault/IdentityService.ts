@@ -20,9 +20,6 @@ import type {
 // Constants
 // =============================================================================
 
-/** Current identity format version */
-const IDENTITY_VERSION = '1.0.0';
-
 /** Friend code alphabet (unambiguous characters) */
 const FRIEND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -287,29 +284,6 @@ export function isValidFriendCode(friendCode: string): boolean {
   return pattern.test(friendCode);
 }
 
-/**
- * Check if a friend code matches a public key
- */
-export function friendCodeMatchesPublicKey(
-  friendCode: string,
-  publicKey: Uint8Array,
-): boolean {
-  try {
-    const decoded = decodeFriendCode(friendCode);
-    const prefix = publicKey.slice(0, 10);
-
-    if (decoded.length !== prefix.length) return false;
-
-    for (let i = 0; i < decoded.length; i++) {
-      if (decoded[i] !== prefix[i]) return false;
-    }
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // =============================================================================
 // Key Encryption (for storage at rest)
 // =============================================================================
@@ -504,4 +478,4 @@ export async function verifyMessage(
 // Export Utilities
 // =============================================================================
 
-export { toBase64, fromBase64, IDENTITY_VERSION, FRIEND_CODE_ALPHABET };
+export { toBase64, fromBase64, FRIEND_CODE_ALPHABET };

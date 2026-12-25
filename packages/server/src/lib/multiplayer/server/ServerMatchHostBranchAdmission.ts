@@ -56,14 +56,6 @@ import {
 } from './intentRefusal';
 
 /**
- * What a client refused over persisted history corruption is told. Not
- * a recovery action: there is none it can take until the authority
- * repairs the branch tables.
- */
-export const HISTORY_INTEGRITY_BLOCKED_REASON =
-  INTENT_REFUSAL_REASONS.MATCH_QUARANTINED;
-
-/**
  * LAW-40: total Record over the live-path refusal codes. A new code
  * without a reason sentence fails compilation, and the count row
  * fails if a member is added or dropped silently.
@@ -92,42 +84,22 @@ export interface IBranchAdmissionHost {
 }
 
 /**
- * Intent-path entry so handleIntent stays a two-line call.
+ * Refuse illegal live-path shapes, or accept a RewindRequest, before
+ * validate/reduce. Null means the existing intent path continues;
+ * returned frames mean refuse.
  *
- * Projects the host down to the admission view (the intent context
- * carries many other fields this consult must not see), and treats a
- * non-string principal as the in-process caller — that path has no
- * wire identity, so the envelope's playerId is the actor name.
- * Returning frames means refuse; null means keep validating.
+ * A non-string principal is the in-process caller: that path has no wire
+ * identity, so the envelope's playerId is the actor name.
  */
 export async function refuseLiveBranchFromIntent(
-  host: IBranchAdmissionHost,
+  ctx: IBranchAdmissionHost,
   envelope: IIntent,
   verifiedPrincipalId: string | symbol,
 ): Promise<readonly IServerMessage[] | null> {
-  const view: IBranchAdmissionHost = {
-    matchId: host.matchId,
-    store: host.store,
-    sendRefusal: host.sendRefusal,
-    servedBranchId: host.servedBranchId,
-    privateHead: host.privateHead,
-  };
   const actorId =
     typeof verifiedPrincipalId === 'string'
       ? verifiedPrincipalId
       : envelope.playerId;
-  return refuseLiveBranchAdmission(view, envelope, actorId);
-}
-
-/**
- * Refuse illegal live-path shapes, or accept a RewindRequest, before
- * validate/reduce. Null means the existing intent path continues.
- */
-async function refuseLiveBranchAdmission(
-  ctx: IBranchAdmissionHost,
-  envelope: IIntent,
-  actorId: string,
-): Promise<readonly IServerMessage[] | null> {
   if (!hasHistoryBranchStore(ctx.store)) return null;
   if (!isHistoryBranchStoreReady(ctx.store)) return null;
 

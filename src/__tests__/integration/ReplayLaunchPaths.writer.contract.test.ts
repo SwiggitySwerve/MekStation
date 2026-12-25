@@ -35,6 +35,7 @@ import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
 import { persistQuickGame } from '@/lib/replay-library/persistQuickGame';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { buildEncounterPersistBody } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import {
@@ -73,6 +74,9 @@ import {
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+
+// The enemy is drawn from the faction tables, loaded with the star map.
+beforeAll(loadStarMap);
 
 const SEED = 42;
 const AT = '2026-11-11T00:00:00.000Z';
@@ -275,24 +279,12 @@ function assertAccepted(
   expect(gate.kind === 'blocked' ? gate.blockedEvents : []).toEqual([]);
   expect(gate.kind).toBe('accepted');
   if (gate.kind === 'accepted') expect(gate.events).toHaveLength(events.length);
-  const sourceCounts = expectLibraryRecordingSourceAtEveryBoundary(
+  expectLibraryRecordingSourceAtEveryBoundary(
     session.id,
     events,
     loaded.events,
     session.currentState,
     source,
-  );
-  console.info(
-    'LAUNCH_PATH_CONTRACT',
-    JSON.stringify({
-      path: label,
-      events: events.length,
-      accepted: loaded.events.length,
-      marked: 0,
-      result: loaded.kind,
-      source,
-      sourceCounts,
-    }),
   );
 }
 
@@ -434,7 +426,17 @@ describe('real launch-path production writer/read contract', () => {
         unknown
       >;
       if (url === '/api/forces') {
-        const value = force(`mission-force-${forces.length}`, '');
+        const one = force(`mission-force-${forces.length}`, '');
+        // Room for the drawn enemy, which may be two units more than the one.
+        const value: IForce = {
+          ...one,
+          assignments: [0, 1, 2].map((slot) => ({
+            ...one.assignments[0],
+            id: `${one.id}-slot-${slot}`,
+            slot: slot + 1,
+            unitId: null,
+          })),
+        };
         forces.push(value);
         return {
           ok: true,
@@ -444,20 +446,23 @@ describe('real launch-path production writer/read contract', () => {
       }
       if (url.startsWith('/api/forces/assignments/')) {
         const index = forces.findIndex((value) =>
-          url.endsWith(value.assignments[0].id),
+          value.assignments.some(({ id }) => url.endsWith(id)),
         );
         const value = forces[index];
         if (!value || typeof body.unitId !== 'string')
           throw new Error(`Invalid assignment transport ${url}`);
         forces[index] = {
           ...value,
-          assignments: [
-            {
-              ...value.assignments[0],
-              unitId: body.unitId,
-              pilotId: typeof body.pilotId === 'string' ? body.pilotId : null,
-            },
-          ],
+          assignments: value.assignments.map((slot) =>
+            url.endsWith(slot.id)
+              ? {
+                  ...slot,
+                  unitId: body.unitId as string,
+                  pilotId:
+                    typeof body.pilotId === 'string' ? body.pilotId : null,
+                }
+              : slot,
+          ),
         };
       } else if (url === '/api/encounters') {
         source = encounter('mission-encounter', forces[0], forces[1]);
@@ -467,13 +472,21 @@ describe('real launch-path production writer/read contract', () => {
       ) {
         if (!source) throw new Error('Missing materialized encounter');
         source = { ...source, ...(body as Partial<IEncounter>) };
-      } else if (!url.startsWith('/api/encounters/mission-encounter/')) {
+      } else if (
+        !url.startsWith('/api/encounters/mission-encounter/') &&
+        url !== `/api/forces/${forces[0]?.id}`
+      ) {
         throw new Error(`Unexpected materialization transport ${url}`);
       }
       return {
         ok: true,
         status: 200,
-        json: async () => ({ success: true, id: source?.id }),
+        // The deployed Atlas's Battle Value.
+        json: async () => ({
+          success: true,
+          id: source?.id,
+          force: { stats: { totalBV: 1897 } },
+        }),
       } as Response;
     };
     const mission = createContract({
@@ -488,6 +501,7 @@ describe('real launch-path production writer/read contract', () => {
       campaign: {
         id: 'launch-campaign',
         name: 'Launch campaign',
+        currentDate: new Date(AT),
         missions: new Map([[mission.id, mission]]),
       },
       missionId: mission.id,
@@ -613,16 +627,6 @@ describe('real launch-path production writer/read contract', () => {
       expect(
         events.filter((event) => event.replayIntegrity !== undefined),
       ).toEqual([]);
-      console.info(
-        'LAUNCH_PATH_CONTRACT',
-        JSON.stringify({
-          path: 'hosted-bootstrap',
-          events: events.length,
-          accepted: rows.length,
-          marked: 0,
-          result: accepted.kind,
-        }),
-      );
     } finally {
       await host?.closeMatch();
       store.close();

@@ -74,15 +74,15 @@ const SEATS: readonly IMatchSeat[] = [
   },
 ];
 
-const UNIT_OF: Record<GameSide, string> = {
+const UNIT_OF = {
   [GameSide.Player]: 'player-1',
   [GameSide.Opponent]: 'opponent-1',
-};
+} as Record<GameSide, string>;
 
-const SEAT_OF: Record<GameSide, string> = {
+const SEAT_OF = {
   [GameSide.Player]: HOST,
   [GameSide.Opponent]: GUEST,
-};
+} as Record<GameSide, string>;
 
 function other(side: GameSide): GameSide {
   return side === GameSide.Player ? GameSide.Opponent : GameSide.Player;

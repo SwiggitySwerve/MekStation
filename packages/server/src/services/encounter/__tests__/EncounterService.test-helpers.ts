@@ -54,6 +54,7 @@ const DEFAULT_MAP_CONFIG: IMapConfiguration = {
 jest.mock('@/services/forces/ForceRepository', () => ({
   getForceRepository: () => ({
     getForceById: (id: string) => mockForces.get(id) ?? null,
+    getForcesByIds: () => mockForces,
     getAllForces: () => Array.from(mockForces.values()),
   }),
 }));
@@ -64,7 +65,11 @@ jest.mock('@/services/forces/ForceRepository', () => ({
 
 jest.mock('@/services/pilots/PilotService', () => ({
   getPilotService: () => ({
-    getPilot: () => null,
+    getPilot: (id: string) => ({
+      id,
+      name: id,
+      skills: { gunnery: 4, piloting: 5 },
+    }),
   }),
 }));
 
@@ -155,7 +160,7 @@ function createMockEncounter(
 }
 
 function forceReferenceFromId(
-  forceId: string | undefined,
+  forceId: string | null,
 ): NonNullable<IEncounter['playerForce']> | undefined {
   if (!forceId) return undefined;
 
@@ -180,16 +185,18 @@ function resolveOpponentForce(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opponentForce'] {
-  return 'opponentForceId' in input
-    ? forceReferenceFromId(input.opponentForceId)
-    : encounter.opponentForce;
+  return input.opponentForceId === undefined
+    ? encounter.opponentForce
+    : forceReferenceFromId(input.opponentForceId);
 }
 
 function resolveOpForConfig(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opForConfig'] {
-  return 'opForConfig' in input ? input.opForConfig : encounter.opForConfig;
+  return input.opForConfig === undefined
+    ? encounter.opForConfig
+    : (input.opForConfig ?? undefined);
 }
 
 function encounterStatusFor(updated: IEncounter): EncounterStatus {
@@ -522,6 +529,30 @@ describe('EncounterService', () => {
   // ===========================================================================
   // Filter Methods
   // ===========================================================================
+
+  it('refuses a board that fails the check and stores nothing', () => {
+    const { id } = service.createEncounter({ name: 'Bad Board' });
+    const before = service.getEncounter(id!);
+
+    const result = service.updateEncounter(id!, {
+      mapConfig: {
+        board: {
+          name: 'Ridge',
+          radius: 6,
+          width: 16,
+          height: 17,
+          hexesOutside: 0,
+          hexes: [],
+          leftOut: [],
+          simplified: [],
+        },
+      },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/^The board cannot be used \(radius/);
+    expect(service.getEncounter(id!)).toEqual(before);
+  });
 
   describe('cloneEncounter', () => {
     function playedEncounter(): string {

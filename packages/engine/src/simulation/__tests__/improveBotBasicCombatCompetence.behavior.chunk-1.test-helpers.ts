@@ -14,13 +14,6 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
-
 import {
   AttackAI,
   applyHeatBudget,
@@ -28,12 +21,10 @@ import {
   scoreTarget,
 } from '@/simulation/ai/AttackAI';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { MoveAI, scoreMove } from '@/simulation/ai/MoveAI';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
   type IBotBehavior,
-  type IMove,
   type IWeapon,
 } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -71,37 +62,6 @@ function makeUnit(
     gunnery: 4,
     movementType: MovementType.Stationary,
     hexesMoved: 0,
-    ...overrides,
-  };
-}
-
-function makeGrid(
-  radius: number,
-  terrainOverrides: Map<string, string> = new Map(),
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrainOverrides.get(key) ?? 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
-function makeMove(
-  overrides: Partial<IMove> & { destination: IHexCoordinate; facing: Facing },
-): IMove {
-  return {
-    movementType: MovementType.Walk,
-    mpCost: 1,
-    heatGenerated: 1,
     ...overrides,
   };
 }

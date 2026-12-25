@@ -71,6 +71,15 @@ export interface ITerrainFeature {
   /** Whether this terrain is currently on fire */
   readonly isOnFire?: boolean;
 
+  /** For fire: lit this turn, so it neither heats nor spreads yet */
+  readonly justLit?: true;
+
+  /** For smoke of a fire: the clouds over this hex, each with its own level */
+  readonly smokeClouds?: readonly {
+    readonly id: string;
+    readonly level: number;
+  }[];
+
   /** Whether water/ice is frozen */
   readonly isFrozen?: boolean;
 

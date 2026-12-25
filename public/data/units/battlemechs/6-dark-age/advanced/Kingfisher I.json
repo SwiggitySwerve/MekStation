@@ -178,5 +178,7 @@
   },
   "mulId": 8262,
   "role": "Brawler",
-  "source": "RG18"
+  "source": "RG18",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14
 }

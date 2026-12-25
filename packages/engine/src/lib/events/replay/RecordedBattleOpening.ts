@@ -19,7 +19,7 @@ import { deepFreeze, eventStorageCopy, isCanonicalImage } from './eventValues';
 
 const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
 
-export function isVerifiedOpening(payload: IGameCreatedPayload): boolean {
+function isVerifiedOpening(payload: IGameCreatedPayload): boolean {
   return verifiedOpenings.has(payload);
 }
 
@@ -30,7 +30,9 @@ function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
     (payload.units?.some(
       (unit) =>
         Object.hasOwn(unit, 'campaignCondition') ||
-        Object.hasOwn(unit, 'crewFatigue'),
+        Object.hasOwn(unit, 'crewFatigue') ||
+        Object.hasOwn(unit, 'arrivesOnTurn') ||
+        Object.hasOwn(unit, 'startHex'),
     ) ??
       false)
   );
@@ -52,7 +54,7 @@ export function readBattleOpening(
   if (!battleRuleEnabled(payload, 'recordedHouseRules')) {
     if (hasPrivateBattleFields(payload))
       throw new Error(
-        'houseRules, campaignCondition, crewFatigue and turnSequence require a recorded battle opening',
+        'houseRules, campaignCondition, crewFatigue, arrivesOnTurn, startHex and turnSequence require a recorded battle opening',
       );
     return payload;
   }

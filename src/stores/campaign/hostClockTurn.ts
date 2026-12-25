@@ -12,6 +12,16 @@ import type { CampaignGet, MaybePromise } from './useCampaignStore.types';
 
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
+/** Tells the player that another window moved this day first. */
+export function toastDayAlreadyAdvanced(): void {
+  toast({
+    message:
+      'This day was already advanced in another window, so nothing was applied again.',
+    variant: 'info',
+    duration: 7000,
+  });
+}
+
 /**
  * Run `run` in this window's turn. After a wait the record is read again
  * first; when the other window already moved the date this one was asked to
@@ -46,12 +56,7 @@ export function inHostClockTurn<T>(
     const live = get().campaign;
     if (live?.id !== campaign.id) return skipped;
     if (live.currentDate.getTime() !== asked) {
-      toast({
-        message:
-          'This day was already advanced in another window, so nothing was applied again.',
-        variant: 'info',
-        duration: 7000,
-      });
+      toastDayAlreadyAdvanced();
       return skipped;
     }
     return run();

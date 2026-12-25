@@ -3,6 +3,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
@@ -22,7 +23,14 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 
 import { DayPhase } from '../../dayPipeline';
 import { cancelRefitOrder } from '../../refit/refitPipeline';
-import { refitProcessor } from '../refitProcessor';
+import { createRefitProcessor } from '../refitProcessor';
+
+let pilots: ICampaignRosterEntry[] = [];
+const refitProcessor = createRefitProcessor({
+  roster: {
+    getState: () => ({ units: [], pilots, applyPilotPatches: () => {} }),
+  },
+});
 
 const TEST_DATE = new Date('3025-02-01T00:00:00.000Z');
 
@@ -306,4 +314,73 @@ it('records the day a refit finished, and nothing while it runs', () => {
     ).campaign.refitOrders;
   expect(orders(8)?.[0]?.completedOn).toBe(TEST_DATE.toISOString());
   expect(orders(0)?.[0]?.completedOn).toBeUndefined();
+});
+
+describe('the technician’s roll at the end', () => {
+  const finish = (changes: Partial<IRefitOrder>) =>
+    refitProcessor.process(
+      makeCampaign([
+        makeOrder({ estimatedHours: 12, hoursCompleted: 8, ...changes }),
+      ]),
+      TEST_DATE,
+    );
+
+  it('starts the work over once when it fails, with the rest of the day', () => {
+    // No two dice reach 7 + 6.
+    const { campaign, events } = finish({ difficulty: 6 });
+    expect(campaign.refitOrders?.[0]).toMatchObject({
+      status: 'in-progress',
+      failedCheck: true,
+      hoursCompleted: 4,
+    });
+    expect(campaign.unitConfigurations?.['unit-1']).toBeUndefined();
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'refit-check-failed',
+        severity: 'warning',
+      }),
+    );
+  });
+
+  it('finishes the second time without a roll, and an older order the first', () => {
+    for (const order of [{ difficulty: 6, failedCheck: true as const }, {}])
+      expect(finish(order).campaign.refitOrders?.[0]?.status).toBe('completed');
+  });
+
+  it('finishes when the roll reaches the number', () => {
+    // Any roll but two passes at 7 - 4.
+    const { campaign } = finish({ difficulty: -4 });
+    expect(campaign.refitOrders?.[0]?.status).toBe('completed');
+  });
+});
+
+it('leaves no armor where the new design has none', () => {
+  const order = makeOrder({ estimatedHours: 8 });
+  const design = order.targetDesign!;
+  const limits = (center: number, left: number) => ({
+    unitId: 'unit-1',
+    maxArmorPerLocation: { center_torso: center, left_arm: left },
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+  });
+  const { campaign } = refitProcessor.process(
+    {
+      ...makeCampaign([
+        { ...order, targetDesign: { ...design, limits: limits(16, 0) } },
+      ]),
+      unitCombatStates: {
+        'unit-1': createInitialCombatState({
+          unitId: 'unit-1',
+          armorPerLocation: { center_torso: 10, left_arm: 10 },
+          structurePerLocation: {},
+        }),
+      },
+      unitMaxStates: { 'unit-1': limits(10, 10) },
+    },
+    TEST_DATE,
+  );
+  expect(campaign.unitCombatStates['unit-1'].currentArmorPerLocation).toEqual({
+    center_torso: 16,
+    left_arm: 0,
+  });
 });

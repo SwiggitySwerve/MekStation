@@ -1,6 +1,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay';
 import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
+import type { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
 import {
@@ -57,6 +58,11 @@ function hasInternalDamage(unit: IUnitGameState, location: string): boolean {
   );
 }
 
+/** A raised shield and a chain whip grip both end: the weapons are not lost. */
+function withoutPassingBlocks(unit: IUnitGameState): IUnitGameState {
+  return { ...unit, shieldModes: undefined, isChainWhipGrappled: undefined };
+}
+
 const VIABLE_DAMAGE = 5;
 const VIABLE_LONG_RANGE = 6;
 
@@ -77,11 +83,13 @@ function countedDamage(weapon: IWeapon): number {
 
 /**
  * The facts a battle's opening records for this rule. `ammo` lists the weapons
- * that draw on ammunition (`ammoFromWeapons`).
+ * that draw on ammunition (`ammoFromWeapons`); `arcOf`, given for an aircraft,
+ * also records each gun's name and arc.
  */
 export function weaponFirepowerFromWeapons(
   weapons: readonly IWeapon[],
   ammo: Readonly<Record<string, number>>,
+  arcOf?: (weapon: IWeapon) => AerospaceArc,
 ): Readonly<Record<string, IWeaponFirepower>> | undefined {
   if (weapons.length === 0) return undefined;
   return Object.fromEntries(
@@ -93,6 +101,7 @@ export function weaponFirepowerFromWeapons(
         ...(ammo[weapon.id] !== undefined && {
           ammoType: weapon.ammoWeaponType ?? weapon.name,
         }),
+        ...(arcOf && { name: weapon.name, arc: arcOf(weapon) }),
       },
     ]),
   );
@@ -123,8 +132,7 @@ function weaponStatus(
       facts.ammoType !== undefined &&
       hasBinFor(bins, [facts.ammoType], weapon.id) &&
       getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
-    // A shield that is up can be lowered again: its weapons are not lost.
-    const asFought = { ...unit, shieldModes: undefined };
+    const asFought = withoutPassingBlocks(unit);
     return {
       ...facts,
       works:
@@ -142,11 +150,9 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
     weapons.length > 0 &&
     weapons.every(
       (weapon) =>
-        !getLiveWeaponLegality(
-          weapon,
-          { ...unit, shieldModes: undefined },
-          { roster: weapons },
-        ).legal,
+        !getLiveWeaponLegality(weapon, withoutPassingBlocks(unit), {
+          roster: weapons,
+        }).legal,
     )
   );
 }

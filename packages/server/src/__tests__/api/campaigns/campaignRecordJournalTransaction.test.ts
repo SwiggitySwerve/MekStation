@@ -148,7 +148,7 @@ function refusedEnvelopeFor(campaignId: string): SerializedCampaign {
   );
 }
 
-/** The ordinary single-player save: a later date and a changed balance. */
+/** The ordinary single-player save: a later date and an income. */
 function editedEnvelope(record: SerializedCampaign): SerializedCampaign {
   const next = envelopeFor(record.campaignId, record.version);
   return {
@@ -159,6 +159,16 @@ function editedEnvelope(record: SerializedCampaign): SerializedCampaign {
       finances: {
         ...next.body.finances,
         balance: record.body.finances.balance + 12_345,
+        transactions: [
+          ...next.body.finances.transactions,
+          {
+            id: 'income',
+            type: 'income',
+            amount: 12_345,
+            date: '3025-08-04T00:00:00.000Z',
+            description: 'Income',
+          },
+        ],
       },
     },
   };

@@ -12,13 +12,17 @@ import type { IShakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShak
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button, Select } from '@/components/ui';
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
+import { Facing, MovementType } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import {
   canWalkBackwards,
   mayMoveBackward,
 } from '@/utils/gameplay/movement/backwardMove';
 
+import {
+  AntiMekOrders,
+  type IAntiMekOrdersProps,
+} from '../AttackIntentComposer/AntiMekOrders';
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { backwardLabel } from '../movementTypeLabels';
@@ -30,7 +34,6 @@ import {
 } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
-import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
 import {
   ADVANCE_PHASE_ACTION,
   attackAction,
@@ -215,7 +218,9 @@ export interface IWeaponControlsProps {
 }
 
 export function WeaponControls(
-  props: IWeaponControlsProps & { readonly declaring?: boolean },
+  props: IWeaponControlsProps & {
+    readonly antiMekOptions?: IAntiMekOrdersProps['optionsByTargetId'];
+  },
 ): React.ReactElement {
   const { targets, targetId, weapons, weaponIds, busy } = props;
   const legal = weaponIds.filter((id) =>
@@ -269,6 +274,24 @@ export function WeaponControls(
           </label>
         ))}
       </fieldset>
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <AntiMekOrders
+          optionsByTargetId={props.antiMekOptions}
+          targetName={(id) =>
+            targets.find((target) => target.unitId === id)?.name ?? id
+          }
+          disabled={busy}
+          onOrder={(target, attackType) =>
+            props.onAction({
+              kind: 'Physical',
+              attackerId: props.unitId,
+              targetId: target,
+              attackType,
+            })
+          }
+          buttonClassName={optionClass}
+        />
+      </div>
       {legal.length > 0 && (
         <p className="text-text-theme-secondary text-xs" aria-live="polite">
           {plural(legal.length, 'weapon')} · +{heat} heat
@@ -284,7 +307,7 @@ export function WeaponControls(
             props.onAction(attackAction(props.unitId, targetId, legal))
           }
         >
-          {props.declaring ? 'Declare shots' : 'Fire Weapons'}
+          Fire Weapons
         </Button>
         <PassButton
           unitId={props.unitId}
@@ -300,6 +323,33 @@ function physicalOptionKey(option: IPhysicalAttackOption): string {
   return option.limb
     ? `${option.attackType}:${option.limb}`
     : option.attackType;
+}
+
+/** The roll of one blow and what a hit does. */
+function PhysicalFigures({
+  option,
+}: {
+  readonly option: IPhysicalAttackOption;
+}): React.ReactElement {
+  return (
+    <>
+      <RollText
+        text={
+          option.toHit.automaticHit
+            ? 'Automatic hit'
+            : `TN ${option.toHit.finalToHit}`
+        }
+      />{' '}
+      {!dealsNoDamage(option.attackType) && option.damage.targetDamage > 0 && (
+        <>
+          · <RollText text={`${option.damage.targetDamage} dmg`} />
+        </>
+      )}
+      <PhysicalAttackEffect attackType={option.attackType} separator="· " />
+      {option.damage.damageOnSpikes !== undefined &&
+        ` (${option.damage.damageOnSpikes} on spikes)`}
+    </>
+  );
 }
 
 export interface IPhysicalControlsProps {
@@ -348,30 +398,14 @@ export function PhysicalControls(
             label: (
               <span className="flex w-full flex-wrap justify-between gap-x-2">
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
-                {!needsNoRoll(option.attackType) && (
+                {!needsNoRoll(option.attackType, option.toHit.finalToHit) && (
                   <span className="text-text-theme-secondary text-xs">
-                    <RollText
-                      text={
-                        option.toHit.automaticHit
-                          ? 'Automatic hit'
-                          : `TN ${option.toHit.finalToHit}`
-                      }
-                    />{' '}
-                    {!dealsNoDamage(option.attackType) &&
-                      option.damage.targetDamage > 0 && (
-                        <>
-                          ·{' '}
-                          <RollText
-                            text={`${option.damage.targetDamage} dmg`}
-                          />
-                        </>
-                      )}
-                    <PhysicalAttackEffect
-                      attackType={option.attackType}
-                      separator="· "
-                    />
-                    {option.damage.damageOnSpikes !== undefined &&
-                      ` (${option.damage.damageOnSpikes} on spikes)`}
+                    {(option.arms ?? [option]).map((blow, index) => (
+                      <React.Fragment key={physicalOptionKey(blow)}>
+                        {index > 0 && ' + '}
+                        <PhysicalFigures option={blow} />
+                      </React.Fragment>
+                    ))}
                   </span>
                 )}
               </span>
@@ -402,40 +436,19 @@ export function PhysicalControls(
   );
 }
 
-/**
- * When the enemy's choices become visible. Legacy turns seal every
- * declaration until its phase closes. A version-4 move is public once its
- * unit locks, firing orders once every shooting unit locks (they then
- * resolve together), and physical attacks when their window closes.
- */
-export function opponentRevealGuidance(sequencedPhase?: GamePhase): string {
-  switch (sequencedPhase) {
-    case GamePhase.Movement:
-      return 'Each enemy move shows on the map as soon as that unit locks.';
-    case GamePhase.WeaponAttack:
-      return `Enemy firing orders show once every shooting unit locks. ${SHOTS_LOCK_GUIDANCE}`;
-    case GamePhase.PhysicalAttack:
-      return 'Enemy physical attacks stay sealed until this phase ends.';
-    default:
-      return 'Moves and physical attacks stay sealed until their phase ends; weapon attacks stay sealed until all attacks are revealed.';
-  }
-}
-
 export function OpponentControls({
   busy,
   onOpponent,
-  sequencedPhase,
 }: {
   readonly busy: boolean;
   readonly onOpponent: () => void;
-  /** The phase of a version-4 sequenced turn; omit for legacy turns. */
-  readonly sequencedPhase?: GamePhase;
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-text-theme-secondary text-sm">
-        The enemy commander decides this activation.{' '}
-        {opponentRevealGuidance(sequencedPhase)}
+        The enemy commander decides this activation. Moves and physical attacks
+        stay sealed until their phase ends; weapon attacks stay sealed until all
+        attacks are revealed.
       </p>
       <div className={actionRowClass}>
         <Button
@@ -454,12 +467,10 @@ export function OpponentControls({
 export function AdvanceControls({
   busy,
   detail,
-  label,
   onAction,
 }: {
   readonly busy: boolean;
   readonly detail?: string;
-  readonly label?: string;
   readonly onAction: (action: CampaignAction) => void;
 }): React.ReactElement {
   return (
@@ -472,7 +483,7 @@ export function AdvanceControls({
           disabled={busy}
           onClick={() => onAction(ADVANCE_PHASE_ACTION)}
         >
-          {label ?? 'Advance Phase'}
+          Advance Phase
         </Button>
       </div>
     </div>

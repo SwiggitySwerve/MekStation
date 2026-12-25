@@ -21,14 +21,16 @@ import {
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { loadCampaignRefitDesign } from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   commitRefitOrder,
   quoteRefit,
 } from '@/stores/campaign/campaignRefitActions';
+import { registerCampaignStoreAccessor } from '@/stores/campaign/campaignStoreAccessor';
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { RefitClass } from '@/types/campaign/Refit';
@@ -71,6 +73,7 @@ jest.mock('@/lib/campaign/customizer/campaignCustomizerNavigation', () => ({
 jest.mock('@/stores/campaign/campaignRefitActions', () => ({
   commitRefitOrder: jest.fn(),
   quoteRefit: jest.fn(),
+  refitNeedsStarMap: () => false,
 }));
 
 const mockSaveCampaign = jest.fn();
@@ -127,7 +130,7 @@ function renderCommandBar(options?: {
     editorUnitId: route.editorUnitId,
     unit,
     currentConfiguration:
-      options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
+      options?.currentConfiguration ?? STANDARD_50_TON_CONFIGURATION,
     rulesLevel: RulesLevel.STANDARD,
   });
   const state = { ...built, ...options?.opened };
@@ -147,9 +150,8 @@ function renderCommandBar(options?: {
         unit,
         campaignName: 'Gray Death Legion',
         currentConfiguration:
-          options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
+          options?.currentConfiguration ?? STANDARD_50_TON_CONFIGURATION,
         openedDesign: options?.opened ? state : null,
-        returnHref: '/gameplay/campaigns/campaign-1/missions/mission-1/launch',
       }}
     >
       <UnitStoreContext.Provider value={store}>
@@ -169,16 +171,18 @@ describe('CampaignRefitCommandBar', () => {
     mockPush.mockReset();
     mockNavigateToCampaignCustomizerReturn.mockReset();
     mockSaveCampaign.mockReset().mockResolvedValue({ status: 'saved' });
-    jest
-      .mocked(quoteRefit)
-      .mockReset()
-      .mockReturnValue({ price: 85_000, fromStores: [], limits: [] });
+    jest.mocked(quoteRefit).mockReset().mockReturnValue({
+      price: 85_000,
+      fromStores: [],
+      toBuy: [],
+      limits: [],
+    });
     mockCommitRefitOrder.mockReset().mockResolvedValue({
       applied: true,
       order: {
         id: 'refit-1',
         unitId: 'campaign-unit-atlas',
-        targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+        targetConfiguration: STANDARD_50_TON_CONFIGURATION,
         refitClass: RefitClass.EquipmentSwap,
         estimatedCost: 0,
         estimatedHours: 0,
@@ -187,6 +191,28 @@ describe('CampaignRefitCommandBar', () => {
         createdAt: '3025-01-03T00:00:00.000Z',
       },
     });
+  });
+
+  it('says only published refits may be ordered, and blocks any other', async () => {
+    jest.spyOn(getCanonicalUnitService(), 'getIndex').mockResolvedValue([]);
+    registerCampaignStoreAccessor(
+      () =>
+        ({
+          getState: () => ({
+            campaign: { options: { publishedRefitsOnly: true } },
+          }),
+        }) as never,
+    );
+    renderCommandBar({ changed: true });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('campaign-refit-published')).toHaveTextContent(
+        'there is no published',
+      ),
+    );
+    expect(screen.getByTestId('campaign-refit-unpublished')).toBeVisible();
+    expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
+    registerCampaignStoreAccessor(() => null as never);
   });
 
   it('commits a valid campaign-origin edit as a refit order and returns to readiness', async () => {
@@ -275,6 +301,30 @@ describe('CampaignRefitCommandBar', () => {
     expect(mockSaveCampaign).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [10, 'must roll 10 or more on two dice'],
+    [1, 'must roll 3 or more on two dice'],
+    [13, 'it has to be done twice'],
+  ])('says what a roll of %i asks of the technician', (target, words) => {
+    const quote = { price: 0, fromStores: [], toBuy: [], limits: [], target };
+    jest.mocked(quoteRefit).mockReturnValue(quote);
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-check')).toHaveTextContent(words);
+  });
+
+  it('says work waits for the parts it buys', () => {
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 85_000,
+      fromStores: [],
+      toBuy: [{ partId: 'ppc', value: 85_000 }],
+      limits: [],
+    });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-delivery')).toHaveTextContent(
+      'Work starts when the parts you buy have arrived.',
+    );
+  });
+
   it('shows the price, and refuses a refit the campaign cannot pay for', () => {
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
@@ -282,9 +332,13 @@ describe('CampaignRefitCommandBar', () => {
     );
     cleanup();
     const refusal = 'This costs 85,000 C-bills and the campaign has 10.';
-    jest
-      .mocked(quoteRefit)
-      .mockReturnValue({ price: 85_000, fromStores: [], limits: [], refusal });
+    jest.mocked(quoteRefit).mockReturnValue({
+      price: 85_000,
+      fromStores: [],
+      toBuy: [],
+      limits: [],
+      refusal,
+    });
     renderCommandBar({ changed: true });
     expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
       refusal,
@@ -298,6 +352,7 @@ describe('CampaignRefitCommandBar', () => {
     jest.mocked(quoteRefit).mockReturnValue({
       price: 85_000,
       fromStores: [],
+      toBuy: [],
       limits: [limit],
       refusal: limit,
     });
@@ -326,6 +381,7 @@ describe('CampaignRefitCommandBar', () => {
     cleanup();
     jest.mocked(quoteRefit).mockReturnValue({
       price: 0,
+      toBuy: [],
       fromStores: [
         { partId: 'medium-laser', name: 'Medium Laser', quantity: 1 },
         { partId: 'heat-sink', name: 'Heat Sink', quantity: 2 },
@@ -356,8 +412,10 @@ describe('CampaignRefitCommandBar', () => {
   });
 
   it('counts a donor-only edit against a legacy config without context keys', async () => {
-    expect(DEFAULT_UNIT_CONFIGURATION).not.toHaveProperty('configuration');
-    expect(DEFAULT_UNIT_CONFIGURATION).not.toHaveProperty('frankenStructure');
+    expect(STANDARD_50_TON_CONFIGURATION).not.toHaveProperty('configuration');
+    expect(STANDARD_50_TON_CONFIGURATION).not.toHaveProperty(
+      'frankenStructure',
+    );
     const donor = {
       type: 'STANDARD',
       typeByLocation: { LEFT_ARM: 'ENDO_STEEL' },
@@ -384,7 +442,7 @@ describe('CampaignRefitCommandBar', () => {
 
   it('keeps nested donor no-ops disabled after re-extraction with different key order', () => {
     const currentConfiguration = {
-      ...DEFAULT_UNIT_CONFIGURATION,
+      ...STANDARD_50_TON_CONFIGURATION,
       configuration: MechConfiguration.BIPED,
       frankenStructure: {
         type: 'STANDARD',
@@ -514,6 +572,7 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       .mockImplementation((work) => ({
         price: refitPartsCost(createDefaultCampaignOptions(), work),
         fromStores: [],
+        toBuy: [],
         limits: [],
       }));
     mockCommitRefitOrder

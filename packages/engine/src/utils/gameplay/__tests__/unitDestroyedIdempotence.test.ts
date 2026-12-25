@@ -14,9 +14,11 @@ import {
 } from '@/types/gameplay';
 import { createPilotHitEvent } from '@/utils/gameplay/gameEvents';
 import { createGameSession } from '@/utils/gameplay/gameSession';
-import { appendUnitDestroyedEvent } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import {
+  appendUnitDestroyedEvent,
+  emitCriticalEvents,
+} from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
-import { emitHeatCriticalEvents } from '@/utils/gameplay/gameSessionHeat.criticalEvents';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 const unit = (id: string, side: GameSide) => ({
@@ -100,11 +102,12 @@ describe('L0-05 one destroyed unit is one kill', () => {
     const s = battle((x) =>
       appendUnitDestroyedEvent(x, { ...destroy, cause: 'damage' }),
     );
-    const heat = emitHeatCriticalEvents(
+    const heat = emitCriticalEvents(
       s,
       [{ type: 'unit_destroyed', payload: { unitId: 'hbk', cause: 'damage' } }],
       7,
       'hbk',
+      { phase: GamePhase.Heat },
     );
     expect(destroyedCount(heat)).toBe(1);
   });

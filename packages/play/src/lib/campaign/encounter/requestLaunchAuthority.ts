@@ -26,8 +26,6 @@ import type {
 
 import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 
-export type LaunchAuthorityRefusalCode = string;
-
 /** Launch heads and save row versions are distinct evidence, never interchangeable. */
 export interface ICampaignLaunchConflict {
   readonly code: string;
@@ -54,7 +52,7 @@ export type LaunchAuthority =
   /** The authority refused. Carries the head that IS current. */
   | {
       readonly kind: 'refused';
-      readonly code: LaunchAuthorityRefusalCode;
+      readonly code: string;
       readonly reason: string;
       readonly activeHead: IActiveBranchHead;
       readonly resyncAction: string;

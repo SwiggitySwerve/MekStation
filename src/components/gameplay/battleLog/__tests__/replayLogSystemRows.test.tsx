@@ -46,6 +46,7 @@ function seen(...told: readonly [GameEventType, unknown][]): string {
 }
 
 const hex = { q: 4, r: -1 };
+const FOUND_FIELD = { damagePerLeg: 0, hidden: false, revealed: true };
 const hexShot = {
   attackerId: 'p1',
   hex,
@@ -59,9 +60,52 @@ const unit = { unitId: 'p1' };
 
 it.each<[GameEventType, unknown, string]>([
   [
+    T.EquipmentSwitched,
+    { ...unit, weaponId: 'searchlight', on: false },
+    '<power> Atlas Searchlight off',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, weaponId: 'light:o1', on: true, litUnitIds: ['o1'] },
+    '<eye> Atlas Searchlight → Locust',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'ghost:ecm:o1' },
+    '<sensors> Atlas Ghost target → Locust',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'ghost:ecm:?' },
+    '<sensors> Atlas Ghost target Chosen',
+  ],
+  [
+    T.GhostTargetRolled,
+    {
+      ...unit,
+      gear: 'ecm',
+      targetId: 'o1',
+      protects: false,
+      targetNumber: 8,
+      roll: 9,
+      result: 'success',
+    },
+    '<sensors> Atlas Ghost target jams → Locust <roll>9<to-hit>8+ <check>',
+  ],
+  [
+    T.SearchlightChecked,
+    { ...unit, location: 'left_torso', roll: 8, destroyed: true },
+    '<eye> Atlas Searchlight <roll>8 <close>',
+  ],
+  [
     T.MinefieldChanged,
     { operation: 'detonate', hex, sourceUnitId: 'o1' },
     '<mine> 4,-1',
+  ],
+  [
+    T.MinefieldChanged,
+    { operation: 'set', reason: 'detection', hex, minefield: FOUND_FIELD },
+    '<mine> found 4,-1',
   ],
   // Any other change gives no hex: the field may be hidden.
   [T.MinefieldChanged, { operation: 'add', hex }, '<mine> changed'],
@@ -87,7 +131,12 @@ it.each<[GameEventType, unknown, string]>([
   ],
   [
     T.HexAttackDeclared,
-    { attackerId: 'p1', hex, targetKind: 'building', weaponAttacks: [{}] },
+    {
+      attackerId: 'p1',
+      hex,
+      targetKind: 'building',
+      weaponAttacks: [{ weaponId: 'lrm-15' }],
+    },
     '<swords> Atlas Aimed 1 weapon → Building 4,-1',
   ],
   [
@@ -99,6 +148,21 @@ it.each<[GameEventType, unknown, string]>([
     T.HexAttackResolved,
     { ...hexShot, hit: false, damage: 0 },
     '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ <close>',
+  ],
+  [
+    T.HexAttackResolved,
+    {
+      attackerId: 'p1',
+      hex,
+      targetKind: 'building',
+      weaponId: 'demolition-charge',
+      weaponName: 'Demolition Charge',
+      roll: 0,
+      toHitNumber: 0,
+      hit: true,
+      damage: 32,
+    },
+    '<swords> Atlas Demolition Charge → Building 4,-1 <impact> 32',
   ],
   [
     T.UnitOrderGiven,
@@ -194,11 +258,34 @@ it.each<[GameEventType, unknown, string]>([
 it('tells a shot at a hex once its result is in, as with a unit', () => {
   const events = [
     opening,
-    event(1, T.HexAttackDeclared, { ...hexShot, weaponAttacks: [{}] }),
+    event(1, T.HexAttackDeclared, {
+      ...hexShot,
+      weaponAttacks: [{ weaponId: 'lrm-15' }],
+    }),
     event(2, T.HexAttackResolved, { ...hexShot, hit: true, damage: 12 }),
   ];
   const { rows } = replayLog(events)[0];
   expect(rows.map(({ text }) => text)).toEqual(['Forces deployed', 'LRM 15']);
+});
+
+it('names the unit a homing round follows, or that none was marked', () => {
+  const round = { ...hexShot, targetKind: 'artillery', damage: 20 };
+  const homing = (targetId?: string) => ({ homing: { targetId } });
+  expect(
+    seen([T.HexAttackResolved, { ...round, hit: true, ...homing('o1') }]),
+  ).toMatch(/→ Locust/);
+  expect(
+    seen([T.HexAttackResolved, { ...round, hit: false, ...homing() }]),
+  ).toMatch(/No TAG/);
+});
+
+it('tells when an artillery shell in the air lands', () => {
+  expect(
+    seen([
+      T.ArtilleryFired,
+      { attackerId: 'atlas', weaponName: 'Arrow IV', landsTurn: 5 },
+    ]),
+  ).toMatch(/Arrow IV.*Lands Turn 5/);
 });
 
 it('keeps the plain label for an event a viewer may not read in full', () => {

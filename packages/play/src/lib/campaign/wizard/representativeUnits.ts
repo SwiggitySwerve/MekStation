@@ -2,7 +2,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 
 /**
  * One stock design per weight class for the campaign wizard and solo desk.
- * Tonnage and movement are the canonical design's own facts (pinned against
+ * Tonnage, movement and year are the canonical design's own facts (pinned against
  * the catalog by representativeUnits.dataTest.test.ts), so the wizard shows
  * and enrolls exactly what server enrollment resolves for `unitRef`.
  */
@@ -13,6 +13,8 @@ export interface IWizardRepresentativeUnit {
   readonly tonnage: number;
   readonly walkMP: number;
   readonly jumpMP: number;
+  /** The year the design is first built. */
+  readonly year: number;
 }
 
 export const WIZARD_REPRESENTATIVE_UNITS: readonly IWizardRepresentativeUnit[] =
@@ -24,6 +26,7 @@ export const WIZARD_REPRESENTATIVE_UNITS: readonly IWizardRepresentativeUnit[] =
       tonnage: 20,
       walkMP: 8,
       jumpMP: 0,
+      year: 2499,
     },
     {
       weightClass: WeightClass.MEDIUM,
@@ -32,6 +35,7 @@ export const WIZARD_REPRESENTATIVE_UNITS: readonly IWizardRepresentativeUnit[] =
       tonnage: 50,
       walkMP: 4,
       jumpMP: 0,
+      year: 2572,
     },
     {
       weightClass: WeightClass.HEAVY,
@@ -40,6 +44,7 @@ export const WIZARD_REPRESENTATIVE_UNITS: readonly IWizardRepresentativeUnit[] =
       tonnage: 75,
       walkMP: 4,
       jumpMP: 0,
+      year: 2819,
     },
     {
       weightClass: WeightClass.ASSAULT,
@@ -48,6 +53,7 @@ export const WIZARD_REPRESENTATIVE_UNITS: readonly IWizardRepresentativeUnit[] =
       tonnage: 100,
       walkMP: 3,
       jumpMP: 0,
+      year: 2755,
     },
   ]);
 

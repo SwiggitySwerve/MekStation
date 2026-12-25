@@ -5,10 +5,10 @@
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
+import { foggedContactOf } from '@/lib/battle-session/fogView/foggedContact';
 import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 import { deriveAttackInfeasibleReasons } from '@/lib/battle-session/planning/attackFeasibility';
 import {
@@ -29,6 +29,11 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
+import {
+  declaredAttacksForTurn,
+  declaredWeaponIdsForTurn,
+} from '@/utils/gameplay/attackLegality';
+import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
@@ -49,9 +54,13 @@ import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
+import { useBoardTerrain } from './GameplayLayout.boardTerrain';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
-import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
+import {
+  useFogRedactedEvents,
+  withoutEnemySecrets,
+} from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
@@ -61,6 +70,7 @@ import {
   buildSelectedUnitModel,
   resolveSelectedMovementCapability,
   resolveSelectedStandUpImpossibleReason,
+  unitTonnages,
 } from './GameplayLayout.selection';
 import { useGameplayTacticalProjection } from './GameplayLayout.tacticalProjection';
 import {
@@ -79,6 +89,12 @@ import {
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
+/** Shared lists: a new one on every render rebuilds the tokens and ranges. */
+const NO_TARGETS: readonly string[] = [];
+const NO_RANGE: NonNullable<GameplayLayoutProps['movementRange']> = [];
+/** What the map draws of a move under the game master's tools on a phone. */
+const NOTHING_PLOTTED: readonly never[] = [];
+
 /**
  * Main gameplay layout with split view.
  */
@@ -86,7 +102,7 @@ export function GameplayLayout({
   session,
   serverBattle,
   planningPanel,
-  selectedUnitId,
+  selectedUnitId: orderedUnitId,
   onUnitSelect,
   onAction,
   onHexClick,
@@ -102,8 +118,8 @@ export function GameplayLayout({
   unitSpas = {},
   interactivePhase,
   hitChance,
-  validTargetIds = [],
-  movementRange: movementRangeProp = [],
+  validTargetIds = NO_TARGETS,
+  movementRange: movementRangeProp = NO_RANGE,
   hoveredHex: hoveredHexProp,
   hoverMovementInfo: hoverMovementInfoProp,
   highlightPath: highlightPathProp = [],
@@ -122,6 +138,25 @@ export function GameplayLayout({
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
   const { currentState, config, units } = session;
+  const { compact, phoneLayout, battleLayout } = useBattlePresentation(
+    session.id,
+    Boolean(
+      currentState.sequencedTurns &&
+      (shellMode === 'combat' ||
+        shellMode === 'spectator' ||
+        shellMode === 'gm') &&
+      (serverBattle?.source ?? interactiveSession),
+    ),
+    shellMode === 'gm',
+  );
+  // The game master corrects units here and plots nothing.
+  const gmTools = compact && shellMode === 'gm';
+  // The unit they pick is kept apart from the player's selection, which would
+  // drop the orders drafted for the unit whose turn it is.
+  const [gmPick, setGmPick] = useState<string | null>(null);
+  if (gmPick && shellMode !== 'gm') setGmPick(null);
+  const selectedUnitId = (gmTools && gmPick) || orderedUnitId;
+  const selectUnit = gmTools ? setGmPick : onUnitSelect;
   const {
     hoveredHex,
     onHexHover,
@@ -131,12 +166,12 @@ export function GameplayLayout({
     hoverMpCost,
     hoverUnreachable,
   } = useGameplayLayoutHover({
-    resolveMovementHover,
+    resolveMovementHover: gmTools ? undefined : resolveMovementHover,
     hoveredHex: hoveredHexProp,
     onHexHover: onHexHoverProp,
-    movementRange: movementRangeProp,
+    movementRange: gmTools ? NOTHING_PLOTTED : movementRangeProp,
     hoverMovementInfo: hoverMovementInfoProp,
-    highlightPath: highlightPathProp,
+    highlightPath: gmTools ? NOTHING_PLOTTED : highlightPathProp,
     hoverMpCost: hoverMpCostProp,
     hoverUnreachable: hoverUnreachableProp,
   });
@@ -194,11 +229,18 @@ export function GameplayLayout({
   const visibleEvents = useMemo(
     () =>
       filterEventsForMovementAnimations(
-        fogEvents,
+        withoutEnemySecrets(fogEvents, session.units, playerSide),
         [...activeAnimations, ...queuedAnimations],
         session.id,
       ),
-    [activeAnimations, fogEvents, queuedAnimations, session.id],
+    [
+      activeAnimations,
+      fogEvents,
+      playerSide,
+      queuedAnimations,
+      session.id,
+      session.units,
+    ],
   );
   const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);
   const fogContactMemory = resolveFogContactMemory(
@@ -225,11 +267,23 @@ export function GameplayLayout({
         phaseQueueProjection.activeUnitId !== selectedUnitId))
       ? null
       : selectedUnitId;
+  // Orders for its gear stay open while the unit names a ghost target.
+  const orderingUnitId =
+    actingUnitId ??
+    (!serverBattle?.missingProfile &&
+    phaseQueueProjection.activeUnitId === selectedUnitId &&
+    choosesGhostTarget(session, selectedUnitId)
+      ? selectedUnitId
+      : null);
 
+  const tonnageByUnit = useMemo(
+    () => serverBattle?.tonnageByUnit ?? unitTonnages(source, units),
+    [serverBattle?.tonnageByUnit, source, units],
+  );
   const meleeOptionsFor = useCallback(
     (attackerId: string | null) =>
       buildPhysicalAttackOptionsByTargetId({
-        tonnageByUnitId: serverBattle?.tonnageByUnit,
+        tonnageByUnitId: tonnageByUnit,
         currentState,
         unitBindings: units,
         isTargetHidden: isHiddenFromViewer,
@@ -244,7 +298,7 @@ export function GameplayLayout({
       }),
     [
       source,
-      serverBattle?.tonnageByUnit,
+      tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,
       config.optionalRules,
@@ -262,10 +316,20 @@ export function GameplayLayout({
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
     [physicalAttackOptionsByTargetId],
   );
-  const firingWeapons = useMemo(
-    () => liveFiringWeapons(unitWeapons, currentState.units),
-    [unitWeapons, currentState.units],
-  );
+  const firingWeapons = useMemo(() => {
+    const live = liveFiringWeapons(unitWeapons, currentState.units);
+    if (currentState.phase !== GamePhase.WeaponAttack || !actingUnitId)
+      return live;
+    // Weapons already spent on a hex are no choice for the next target.
+    const spent = declaredWeaponIdsForTurn(session, actingUnitId);
+    if (!spent.length) return live;
+    return {
+      ...live,
+      [actingUnitId]: (live[actingUnitId] ?? []).filter(
+        ({ id }) => !spent.includes(id),
+      ),
+    };
+  }, [unitWeapons, currentState, session, actingUnitId]);
   // Attack Intent Composer map bindings (attack-phase-intent-composer,
   // phase 3): while the composer owns the weapon-attack phase, the primary
   // ring binds to the composed volley's FIRST-assigned target and every
@@ -368,10 +432,7 @@ export function GameplayLayout({
       visibilityState,
     ],
   );
-  const hexTerrain = useMemo(
-    () => (combatGrid ? hexTerrainFromGrid(combatGrid) : []),
-    [combatGrid],
-  );
+  const hexTerrain = useBoardTerrain(combatGrid, currentState.terrainOverrides);
   const { tacticalProjectionFrame, movementProjectionByHex } =
     useGameplayTacticalProjection({
       sessionId: session.id,
@@ -446,10 +507,12 @@ export function GameplayLayout({
   );
   const fogContactFor = useCallback(
     (unitId: string) =>
-      isHiddenFromViewer(unitId)
+      // A battle that arrives as a view says how much is known of each unit.
+      foggedContactOf(currentState, unitId) ??
+      (isHiddenFromViewer(unitId)
         ? fogContactFromToken(tokens.find((token) => token.unitId === unitId))
-        : null,
-    [isHiddenFromViewer, tokens],
+        : null),
+    [currentState, isHiddenFromViewer, tokens],
   );
   const selectedUnitModel = useMemo(
     () =>
@@ -494,7 +557,7 @@ export function GameplayLayout({
         session,
         grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
-          ? actingUnitId
+          ? orderingUnitId
           : selectedUnitId,
         activeTargetId,
         focusedTargetId: attackIntent.focusedTargetId,
@@ -516,7 +579,7 @@ export function GameplayLayout({
       session,
       activeTargetId,
       attackIntent.focusedTargetId,
-      actingUnitId,
+      orderingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,
       currentState.phase,
@@ -553,14 +616,6 @@ export function GameplayLayout({
     shellMode,
     units,
   ]);
-  const { compact, phoneLayout, battleLayout } = useBattlePresentation(
-    session.id,
-    Boolean(
-      currentState.sequencedTurns &&
-      (shellMode === 'combat' || shellMode === 'spectator') &&
-      source,
-    ),
-  );
   const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
   const automaticSteps = useBattleAutomaticSteps({
     // Hosted and peer matches wait for people; old saves keep their buttons.
@@ -601,12 +656,13 @@ export function GameplayLayout({
     onHexClick,
   });
   const controls = useGameplayLayoutControls({
-    compact,
+    // A phone has no room for the minimap in the older layout either.
+    compact: compact || phoneLayout,
     battleLayout,
     tokens,
     selectedUnitId,
     mapInteraction,
-    onUnitSelect,
+    onUnitSelect: selectUnit,
     onHexClick: hexAttack.onHexClick,
   });
 
@@ -627,12 +683,17 @@ export function GameplayLayout({
     () => setPendingMode(null),
     [movementActor, session.id, currentState.turn],
   );
+  // Only the composer's own envelope; it holds still while the pointer moves.
+  const composerReach = intentComposer?.composerActive
+    ? movementRange
+    : undefined;
   const composerDockContext = useMemo<IMovementComposerContext>(
     () => ({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
       ),
       budgetOptions: intentComposer?.budgetOptions,
+      reach: composerReach,
       finalFacing: intentComposer?.finalFacing,
       choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
@@ -648,6 +709,7 @@ export function GameplayLayout({
     [
       intentComposer?.composerActive,
       intentComposer?.budgetOptions,
+      composerReach,
       intentComposer?.finalFacing,
       pendingMode,
       selectedMovementCapability,
@@ -673,7 +735,8 @@ export function GameplayLayout({
         currentState.phase === GamePhase.WeaponAttack &&
         isPlayerTurn &&
         attackerId &&
-        actionContext.activeUnitId,
+        actionContext.activeUnitId &&
+        !choosesGhostTarget(session, attackerId),
       ),
       attackerId,
       unit: unit ?? null,
@@ -691,12 +754,17 @@ export function GameplayLayout({
         ? computeMovementHeat(unit) +
           standUpTryHeat(
             session.events.filter(({ turn }) => turn === currentState.turn),
-            unit.id,
-          )
+            unit,
+          ) +
+          [...declaredAttacksForTurn(session, unit.id)]
+            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
+            .reduce((sum, shot) => sum + shot.heat, 0)
         : 0,
       viewerTokens: tokens,
+      antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
   }, [
+    physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
     currentState.turn,
@@ -746,7 +814,7 @@ export function GameplayLayout({
       localFogPlayerId={localFogPlayerId}
       playerSide={playerSide}
       selectedUnitId={selectedUnitId}
-      onUnitSelect={onUnitSelect}
+      onUnitSelect={selectUnit}
       isNarrow={isNarrow}
       drawerOpen={drawerOpen}
       onToggleDrawer={handleToggleDrawer}

@@ -43,7 +43,6 @@ import {
   buildSubtypeYearProbeDesigns,
   isIntroYearError,
   parseIntroYearError,
-  probeAllYearBehaviorCells,
   probeCellYearSetting,
   yearBehaviorLocalSetting,
   type IYearBehaviorProbeOptions,
@@ -334,30 +333,6 @@ describe('real production validator probes across all 7 ordinary cells and 9 con
     expect('owner' in vehicleSv && vehicleSv.owner).toContain(
       'vehicle/introYear.ts',
     );
-  });
-
-  test('probeAllYearBehaviorCells covers all 7 ordinary cells across all 3 keys', () => {
-    const all = probeAllYearBehaviorCells();
-    for (const key of YEAR_KEYS) {
-      expect(Object.keys(all[key]).sort()).toEqual(
-        [...YEAR_INTRO_CELL_IDS].sort(),
-      );
-    }
-    expect(
-      Object.values(all.showIncorrectIntroYear).filter(
-        (r) => r.status === 'observed' && r.value === true,
-      ),
-    ).toHaveLength(7);
-    expect(
-      Object.values(all.getIntroYearMargin).filter(
-        (r) => r.status === 'observed' && r.value === 5,
-      ),
-    ).toHaveLength(7);
-    expect(
-      Object.values(all.gameYear).filter(
-        (r) => r.status === 'observed' && r.value === -1,
-      ),
-    ).toHaveLength(7);
   });
 
   test('every year-probe design across all 9 concrete subtypes stays within design tonnage and has zero failed equipment', () => {

@@ -17,6 +17,7 @@ import type {
 } from '@/types/gameplay';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
@@ -33,6 +34,9 @@ import {
 /** A refusal in view under its button, on the board's own ground. */
 const REFUSAL_LINE =
   'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
+
+/** Every game master order ends with it; a phone has no room for ten of them. */
+const GM_SUFFIX = ' (GM)';
 
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
@@ -56,17 +60,21 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.activate-supercharger': 'flame',
   'movement.altitudeUp': 'arrow-up',
   'movement.altitudeDown': 'arrow-down',
-  'movement.infantryMount': 'panel-right-open',
-  'movement.infantryDismount': 'panel-right-close',
   'movement.convert.mek': 'mech',
   'movement.convert.airmek': 'chevron-up',
   'movement.convert.fighter': 'play',
   'movement.convert.vehicle': 'chevrons-right',
 };
 
-/** An order whose icon stands before its words; a phone may drop the words. */
+/**
+ * An order whose icon stands before its words. On a small screen two or more of
+ * them share one row as icons (`data-icon-order` in CompactBattle.module.css);
+ * an order without an icon takes a row of its own there.
+ */
 const leadingIcon = (id: string): AppIconName | undefined => {
   if (id === 'utility.request-spot') return 'spotter';
+  if (id === `${SWITCH_EQUIPMENT_COMMAND}.${ARM_FLIP_ORDER_ID}`)
+    return 'firing-arc';
   return isMountOrder(id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1))
     ? 'rotate-right'
     : undefined;
@@ -97,6 +105,7 @@ export function CommandButton({
   return (
     <div
       className="relative"
+      data-icon-order={(leading && !showReason) || undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)}
@@ -126,6 +135,11 @@ export function CommandButton({
           <AppIcon name={icon} className="size-5" />
         ) : leading ? (
           <span data-order-words>{command.label}</span>
+        ) : command.category === 'gm' ? (
+          <span>
+            {command.label.replace(GM_SUFFIX, '')}
+            <span className="max-sm:hidden">{GM_SUFFIX}</span>
+          </span>
         ) : (
           command.label
         )}

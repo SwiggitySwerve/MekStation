@@ -12,6 +12,7 @@ type Keyed = {
   key?: string;
   unkeyable?: string;
   repoWide?: boolean;
+  domains?: string[];
   why?: string[];
   closure?: string[];
 };
@@ -312,6 +313,24 @@ describe('test result cache key', () => {
     });
     const before = keyOf(root, 'src/t.test.ts');
     expect(before.repoWide).toBe(false);
+  });
+
+  it('does not take a folder named only in a comment for a data input', () => {
+    const root = makeRepo({
+      'public/a.json': '{}',
+      'scripts/tool.ts': 'export {};\n',
+      'src/t.test.ts': [
+        "import * as fs from 'node:fs';",
+        '// Pattern taken from `scripts/tool.ts`.',
+        "test('x', () => fs.readFileSync('public/a.json'));",
+      ].join('\n'),
+    });
+    const before = keyOf(root, 'src/t.test.ts');
+    expect(before.domains).toEqual(['public/']);
+    write(root, { 'scripts/tool.ts': 'export const changed = 1;\n' });
+    expect(keyOf(root, 'src/t.test.ts').key).toBe(before.key);
+    write(root, { 'public/a.json': '{"b":1}' });
+    expect(keyOf(root, 'src/t.test.ts').key).not.toBe(before.key);
   });
 
   it('keys on the env vars the closure reads, and refuses a bare process.env', () => {
@@ -1652,6 +1671,98 @@ describe('test result cache key: global inputs that cannot change a result', () 
       'config/jest/shard-planner.js': 'module.exports = { x: 1 };\n',
     });
     expect(keyOf(root, 'src/a.test.ts').key).not.toBe(before);
+  });
+});
+
+describe('test result cache key: the jest-dom skip list', () => {
+  const LIST = 'config/jest/no-jest-dom-tests.json';
+  const listOf = (...files: string[]) => JSON.stringify(files);
+  const repo = (list: string) =>
+    makeRepo({
+      [LIST]: list,
+      'config/jest/jest-dom-skip.js':
+        "module.exports = { skips: (file) => require('./no-jest-dom-tests.json').includes(file) };\n",
+      'jest.setup.js': "require('./config/jest/jest-dom-skip');\n",
+      'src/listed.test.ts': "test('x', () => {});\n",
+      'src/unlisted.test.ts': "test('y', () => {});\n",
+      'src/asks.test.ts': "import '../config/jest/jest-dom-skip';\n",
+      'src/imports.test.ts':
+        "import list from '../config/jest/no-jest-dom-tests.json';\n",
+      'src/reads.test.ts':
+        "import * as fs from 'fs';\nfs.readdirSync('config/jest');\n",
+    });
+  const keysAfter = (
+    root: string,
+    list: string,
+    file: string,
+  ): (string | undefined)[] => {
+    const before = keyOf(root, file).key;
+    write(root, { [LIST]: list });
+    return [before, keyOf(root, file).key];
+  };
+
+  it.each(['src/listed.test.ts', 'src/unlisted.test.ts'])(
+    'keeps the key of %s when the list changes for another file',
+    (file) => {
+      const root = repo(listOf('src/listed.test.ts'));
+      const [before, after] = keysAfter(
+        root,
+        listOf('src/a-new.test.ts', 'src/listed.test.ts'),
+        file,
+      );
+      expect(before).toBeDefined();
+      expect(after).toBe(before);
+    },
+  );
+
+  it.each([
+    ['joins', 'src/unlisted.test.ts'],
+    ['leaves', 'src/listed.test.ts'],
+  ])('changes the key of a file that %s the list', (_, file) => {
+    const root = repo(listOf('src/listed.test.ts'));
+    const [before, after] = keysAfter(
+      root,
+      listOf('src/unlisted.test.ts'),
+      file,
+    );
+    expect(after).not.toBe(before);
+  });
+
+  it.each(['src/asks.test.ts', 'src/imports.test.ts', 'src/reads.test.ts'])(
+    'keys %s, which can see other entries, on the whole list',
+    (file) => {
+      const root = repo(listOf('src/listed.test.ts'));
+      const [before, after] = keysAfter(
+        root,
+        listOf('src/a-new.test.ts', 'src/listed.test.ts'),
+        file,
+      );
+      expect(after).not.toBe(before);
+    },
+  );
+
+  it('keys every file on the whole list when another setup file reads it', () => {
+    const root = repo(listOf('src/listed.test.ts'));
+    write(root, {
+      'jest.setup.js':
+        "require('./config/jest/jest-dom-skip');\nrequire('./config/jest/no-jest-dom-tests.json');\n",
+    });
+    const [before, after] = keysAfter(
+      root,
+      listOf('src/a-new.test.ts', 'src/listed.test.ts'),
+      'src/unlisted.test.ts',
+    );
+    expect(after).not.toBe(before);
+  });
+
+  it('keys every file on the whole list when it does not parse as an array', () => {
+    const root = repo('{ "broken');
+    const [before, after] = keysAfter(
+      root,
+      '{ "broken differently',
+      'src/unlisted.test.ts',
+    );
+    expect(after).not.toBe(before);
   });
 });
 

@@ -72,15 +72,13 @@ export * from './battleValueTotals';
 export * from './battleValuePilot';
 
 // Vehicle BV — separate calculator for combat vehicles, VTOLs, and support vehicles.
-// Callers use `calculateVehicleBV(input)` for vehicle units; the existing
-// `calculateTotalBV(config)` remains the mech/battlemech entry point.
+// Callers use `calculateVehicleBV(input)` for vehicle units; BattleMechs go
+// through `CalculationService`.
 export {
   calculateVehicleBV,
   calculateVehicleDefensiveBV,
   calculateVehicleOffensiveBV,
-  calculateVehicleTMM,
   calculateVehicleSpeedFactor,
-  getVehicleEffectiveMP,
 } from './vehicle/vehicleBV';
 export type {
   VehicleBVInput,
@@ -114,7 +112,6 @@ export {
   calculateBAOffensiveBV,
   getBAArmorBVMultiplier,
   getBAManipulatorMeleeBV,
-  getBAMoveClassMultiplier,
 } from './battlearmor/battleArmorBV';
 export type {
   BAAmmoBVMount,
@@ -133,13 +130,11 @@ export {
 } from './battlearmor/battleArmorBVAdapter';
 
 // Infantry BV — separate calculator for conventional infantry platoons.
-// Callers route IInfantryUnit (store state) through `computeInfantryBVFromState`
+// Callers route infantry store state through `computeInfantryBVFromState`
 // in the adapter, which builds a well-typed `InfantryBVInput` and calls
-// `calculateInfantryBV`. The existing `calculateTotalBV(config)` remains the
-// mech/battlemech entry point.
+// `calculateInfantryBV`.
 export {
   calculateInfantryBV,
-  calculateInfantryPerTrooperBV,
   calculateInfantryPrimaryBV,
   calculateInfantrySecondaryBV,
   calculateInfantryFieldGunBV,
@@ -158,7 +153,6 @@ export type {
 export {
   calculateProtoMechBV,
   calculateProtoPointBV,
-  calculateProtoSpeedFactor,
   getProtoChassisMultiplier,
 } from './protomech/protoMechBV';
 export type {

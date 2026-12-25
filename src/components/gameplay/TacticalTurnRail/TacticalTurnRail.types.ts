@@ -12,6 +12,7 @@ import type {
   GamePhase,
   GameSide,
   MoraleLevel,
+  SideRecord,
 } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
@@ -57,7 +58,6 @@ export interface PhaseAdvanceControlProps {
   readonly label: string;
   readonly disabled: boolean;
   readonly disabledReason?: string;
-  readonly blockerReasons: readonly string[];
   /**
    * Keyboard shortcut that already triggers this command (e.g. `Enter`).
    * Shown as a hint and exposed as `aria-keyshortcuts` only when supplied,
@@ -89,8 +89,12 @@ export interface TacticalTurnRailProps {
   readonly phase: GamePhase;
   readonly stageLabel?: string;
   readonly phaseHelp?: string;
-  /** What decides the battle (`battleGoal`). */
-  readonly goal?: { readonly label: string; readonly detail: string };
+  /** What decides the battle, and how a mission stands (`shownBattleGoal`). */
+  readonly goal?: {
+    readonly label: string;
+    readonly detail: string;
+    readonly standing?: string;
+  };
   readonly passControl?: {
     readonly unitName: string;
     readonly disabled: boolean;
@@ -118,7 +122,7 @@ export interface TacticalTurnRailProps {
   };
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
   /** In-battle morale per side; rendered compactly beside the force groups. */
-  readonly battleMorale?: Readonly<Record<GameSide, MoraleLevel>>;
+  readonly battleMorale?: Readonly<SideRecord<MoraleLevel>>;
   /**
    * Host wrapper for the morale readout, used to mount it in the named
    * `morale-band` ShellSlot while it renders inside the rail.

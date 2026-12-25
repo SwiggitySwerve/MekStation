@@ -9,7 +9,10 @@ import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
-import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
+import {
+  soloAssignmentSchema,
+  soloUnassignmentSchema,
+} from '@/types/campaign/SoloAssignment';
 import {
   setHouseRulesSchema,
   soloRequestIdSchema,
@@ -21,7 +24,9 @@ import {
   soloOperationSchema,
   type ISoloOperationDesk,
 } from '@/types/campaign/SoloOperations';
+import { soloOptionsSchema } from '@/types/campaign/SoloOptions';
 import { soloRecoverySchema } from '@/types/campaign/SoloRecovery';
+import { soloUnitPurchaseSchema } from '@/types/campaign/SoloUnitPurchase';
 
 const position = {
   matchId: soloRequestIdSchema,
@@ -29,13 +34,19 @@ const position = {
 };
 export const soloCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('Begin') }),
+  // The owner's sign-in, for the recovery file, and signing in with that file.
+  z.strictObject({ kind: z.literal('ReadSignIn') }),
+  z.strictObject({ kind: z.literal('SignIn'), signIn: z.string().max(64) }),
   z.strictObject({
     kind: z.literal('Create'),
     enrollment: soloEnrollmentSchema,
   }),
   setHouseRulesSchema,
   soloAssignmentSchema,
+  soloUnassignmentSchema,
   soloHiringSchema,
+  soloUnitPurchaseSchema,
+  soloOptionsSchema,
   soloRecoverySchema,
   z.strictObject({ kind: z.literal('Prepare'), input: soloOperationSchema }),
   z.strictObject({ kind: z.literal('Cancel'), launchId: soloRequestIdSchema }),
@@ -50,6 +61,8 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('Apply'), matchId: soloRequestIdSchema }),
 ]);
 export type SoloCommand = z.infer<typeof soloCommandSchema>;
+/** The requests that find or prove the owner and leave the campaign alone. */
+export type SoloSignInKind = 'Begin' | 'ReadSignIn' | 'SignIn';
 export type SoloScreen =
   | { desk: ISoloOperationDesk }
   | { battle: ISoloBattleView };

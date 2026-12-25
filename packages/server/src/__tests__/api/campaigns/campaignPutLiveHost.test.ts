@@ -35,7 +35,6 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IVaultIdentity } from '@/types/vault';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
 import {
   _resetCampaignHostRegistry,
@@ -111,7 +110,7 @@ function attachGuest(entry: ICampaignHostRegistryEntry): {
   return frames;
 }
 
-/** `record` with balance `balance` and co-op session `coopSession`, PUT at its own version as the bearer `wire`. */
+/** `record` with income up to balance `balance` and co-op session `coopSession`, PUT at its own version as the bearer `wire`. */
 function putBalance(
   record: SerializedCampaign,
   balance: number,
@@ -127,7 +126,20 @@ function putBalance(
         version: record.version + 1,
         body: {
           ...record.body,
-          finances: { ...record.body.finances, balance },
+          finances: {
+            ...record.body.finances,
+            balance,
+            transactions: [
+              ...record.body.finances.transactions,
+              {
+                id: `income-${balance}`,
+                type: 'income',
+                amount: balance - record.body.finances.balance,
+                date: record.body.currentDate,
+                description: 'Income',
+              },
+            ],
+          },
           ...(coopSession === undefined ? {} : { coopSession }),
         },
       },
@@ -148,7 +160,6 @@ describe('U96 whole-campaign PUT while a live co-op host holds the campaign', ()
 
   afterEach(() => {
     _resetCampaignHostRegistry();
-    _resetActiveCoopHosts();
   });
 
   afterAll(async () => {

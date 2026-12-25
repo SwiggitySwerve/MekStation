@@ -24,6 +24,8 @@ import { CryptoDiceRoller } from './CryptoDiceRoller';
 
 export interface IMatchHostBootstrap {
   readonly sequencedTurns?: boolean;
+  /** The players still choose their units: this is only their lobby. */
+  readonly opensAtLaunch?: boolean;
   readonly matchId?: string;
   readonly mapRadius: number;
   readonly turnLimit: number;
@@ -40,6 +42,8 @@ export interface IMatchHostBootstrap {
   readonly minefields?: IGameCreatedPayload['minefields'];
   /** Frozen server-resolved settings; only `buildMatchHostBootstrapFromMeta` binds them. */
   readonly houseRules?: RecordedHouseRules;
+  /** Set when the sides do not see everything. */
+  readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   readonly diceSeed?: number;
   readonly journalAuthority?: boolean;
   readonly randomSeed?: number;
@@ -80,6 +84,8 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
     bootstrap.gameUnits,
     bootstrap.playerUnits,
     bootstrap.opponentUnits,
+    undefined,
+    environmentalConditions?.atmosphere,
   );
   const sourceRoller: IServerDiceRoller =
     bootstrap.diceSeed != null
@@ -111,6 +117,7 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
         id: bootstrap.matchId,
         houseRules: bootstrap.houseRules,
         minefields: bootstrap.minefields,
+        hidden: bootstrap.hidden,
         sequencedTurns: bootstrap.sequencedTurns,
       },
     ),

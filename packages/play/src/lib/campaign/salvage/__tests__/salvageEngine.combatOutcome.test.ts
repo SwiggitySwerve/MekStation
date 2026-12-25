@@ -40,4 +40,24 @@ describe('outcome salvage provenance', () => {
       recovery: { unitSource: 'canonical' },
     });
   });
+
+  it('records the weight of the wreck a part came off', () => {
+    const outcome = deriveCombatOutcome(
+      injectKillEvents(buildCompletedSession(), 'attacker', 'target', 50, true),
+      { capturedAt: '2026-11-07T00:00:00Z' },
+    );
+    const parts = aggregateSalvageCandidates(
+      {
+        ...outcome,
+        unitDeltas: outcome.unitDeltas.map((delta) => ({
+          ...delta,
+          destroyedComponents: ['Hand Actuator'],
+        })),
+      },
+      { lookup: () => ({ designation: 'Marauder', tonnage: 75 }) },
+    ).candidates.filter((candidate) => candidate.source === 'part');
+    expect(parts).toMatchObject([
+      { designation: 'Hand Actuator', unitTonnage: 75 },
+    ]);
+  });
 });

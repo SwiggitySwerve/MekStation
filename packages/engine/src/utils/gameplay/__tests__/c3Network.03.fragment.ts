@@ -1,34 +1,16 @@
 import { RangeBracket } from '@/types/gameplay';
-import { MovementType, IAttackerState, ITargetState } from '@/types/gameplay';
 
 import type { IWeaponRangeProfile } from '../range';
 
 import {
   createC3MasterSlaveNetwork,
   createC3iNetwork,
-  createC3NovaNetwork,
   createEmptyC3State,
   addC3Network,
-  removeC3Network,
-  getUnitNetwork,
-  updateC3UnitPosition,
-  updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
-  destroyC3Unit,
   getC3TargetingBenefit,
-  isBetterBracket,
   createC3Unit,
-  C3_MASTER_SLAVE_MAX_UNITS,
-  C3I_MAX_UNITS,
-  C3_NOVA_MAX_UNITS,
-  IC3NetworkUnit,
   type IC3Network,
 } from '../c3Network';
-import {
-  createEmptyEWState,
-  resolveC3ECMDisruption,
-} from '../electronicWarfare';
-import { calculateToHitWithC3 } from '../toHit';
 
 const MEDIUM_LASER: IWeaponRangeProfile = {
   short: 3,
@@ -352,7 +334,3 @@ describe('C3 Targeting Benefit', () => {
     expect(result.denialReason).toBe('No networked unit has target in range');
   });
 });
-
-// =============================================================================
-// ECM Disruption — C3 Network Benefit Denied
-// =============================================================================

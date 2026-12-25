@@ -18,6 +18,8 @@ import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
 
+import { EXTRA_SIDE_LOOKS, type ExtraSide } from '../sideLook';
+
 /** Silhouette family drawn for a biped (humanoid or LAM) miniature. */
 export enum MiniatureProfile {
   /** Light jump scout: slim, pointed cockpit, twin jump jets. */
@@ -158,6 +160,12 @@ export interface IMiniaturePalette {
 const KEYLINE = '#0a0f1c';
 const BASE = '#1a2233';
 
+/** One object a side: the tabletop caches paint by palette identity. */
+function extraPalette(side: ExtraSide): IMiniaturePalette {
+  const { color, pale } = EXTRA_SIDE_LOOKS[side];
+  return { accent: color, visor: pale, keyline: KEYLINE, base: BASE };
+}
+
 const SIDE_PALETTE: Record<GameSide, IMiniaturePalette> = {
   [GameSide.Player]: {
     accent: '#38bdf8',
@@ -171,6 +179,12 @@ const SIDE_PALETTE: Record<GameSide, IMiniaturePalette> = {
     keyline: KEYLINE,
     base: '#2a1a1a',
   },
+  [GameSide.Third]: extraPalette(GameSide.Third),
+  [GameSide.Fourth]: extraPalette(GameSide.Fourth),
+  [GameSide.Fifth]: extraPalette(GameSide.Fifth),
+  [GameSide.Sixth]: extraPalette(GameSide.Sixth),
+  [GameSide.Seventh]: extraPalette(GameSide.Seventh),
+  [GameSide.Eighth]: extraPalette(GameSide.Eighth),
 };
 
 const DESTROYED_PALETTE: IMiniaturePalette = {

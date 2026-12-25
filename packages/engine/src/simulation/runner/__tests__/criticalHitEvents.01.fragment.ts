@@ -13,57 +13,13 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
-import type { D6Roller } from '@/utils/gameplay/diceTypes';
+import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IComponentDestroyedPayload,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
-} from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { PSRTrigger } from '@/types/gameplay';
+import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
-import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
-import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 // =============================================================================
 // Scripted-roller helpers
 // =============================================================================
@@ -233,6 +189,11 @@ it('VDNI rolls neural feedback on internal structure damage and wounds on 8+', (
   const state: IUnitDamageState = {
     ...buildPrimedDamageState({ location: 'center_torso' }),
     pilotAbilities: ['vdni'],
+    criticalContext: {
+      unitId: 'opponent-1',
+      manifest: buildDefaultCriticalSlotManifest(),
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
+    },
   };
 
   const { state: after, neuralFeedbackPilotDamage } = resolveDamage(
@@ -291,6 +252,11 @@ it('does not infer VDNI neural feedback for Prototype DNI internal damage', () =
   const state: IUnitDamageState = {
     ...buildPrimedDamageState({ location: 'center_torso' }),
     pilotAbilities: ['proto_dni'],
+    criticalContext: {
+      unitId: 'opponent-1',
+      manifest: buildDefaultCriticalSlotManifest(),
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
+    },
   };
 
   const { state: after, neuralFeedbackPilotDamage } = resolveDamage(

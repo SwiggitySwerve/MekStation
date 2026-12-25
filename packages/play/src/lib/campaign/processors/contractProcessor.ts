@@ -15,7 +15,8 @@
  *     closed, so re-emitted bus events don't double-pay.
  *
  * A contract that ends here also moves faction standing
- * (`applyContractStanding` counts each contract once).
+ * (`applyContractStanding` counts each contract once) and can lead to a
+ * follow-up offer (`offerFollowUp`).
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -28,6 +29,7 @@ import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
 import { advanceContract } from '../contracts/advanceContract';
+import { offerFollowUp } from '../contracts/followUpContract';
 import { processContracts } from '../dayAdvancement';
 import {
   type IDayProcessor,
@@ -39,6 +41,7 @@ import {
   applyContractStanding,
   standingChangeEvents,
 } from '../factionStanding/contractStanding';
+import { salvageRepayment } from '../salvage/salvageRepayment';
 import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
@@ -136,6 +139,23 @@ export const contractProcessor: IDayProcessor = {
           payment,
         ));
       events.push(...day.events);
+      // Salvage kept beyond the share is repaid at the final payment.
+      const repaid =
+        !mission.lifecycle?.settlement && day.contract.lifecycle?.settlement
+          ? salvageRepayment(campaign, day.contract)
+          : undefined;
+      if (repaid) {
+        ({ balance, transactions } = recordTransaction(
+          { balance, transactions },
+          repaid,
+        ));
+        events.push({
+          type: 'salvage_repaid',
+          description: `${repaid.description}: ${repaid.amount.format()}`,
+          severity: 'warning',
+          data: { contractId: id, payoutAmount: repaid.amount.amount },
+        });
+      }
     }
 
     // -----------------------------------------------------------------
@@ -177,6 +197,9 @@ export const contractProcessor: IDayProcessor = {
       const before = campaign.missions.get(id)?.status;
       if (mission.status === before && !closedThisRun.includes(id)) continue;
       ended = applyContractStanding(ended, mission, campaign.currentDate);
+      const followUp = offerFollowUp(ended, mission);
+      ended = followUp.campaign;
+      events.push(...followUp.events);
       endedIds.push(id);
     }
     events.push(

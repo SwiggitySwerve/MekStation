@@ -9,7 +9,7 @@ import type {
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
 
-import { Button, Checkbox, Input, Select } from '@/components/ui';
+import { Badge, Button, Checkbox, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
 import {
@@ -22,6 +22,8 @@ import {
   defaultSelection,
   forceUnits,
   MATCHED_OPPONENT_LABEL,
+  OBJECTIVE_OPTIONS,
+  objectiveSummary,
   pilotNameFor,
   prepareInput,
   radiusError,
@@ -139,6 +141,7 @@ export function SoloDeploymentForm({
   );
   const [opponentRef, setOpponentRef] = useState('');
   const [minefields, setMinefields] = useState('');
+  const [objective, setObjective] = useState('');
 
   const offer = desk.offers.find((item) => item.id === offerId);
   const candidates = forceUnits(desk, forceId);
@@ -154,6 +157,7 @@ export function SoloDeploymentForm({
     turnLimit,
     opponentRef,
     minefields,
+    objective,
   });
 
   // Why the proposal cannot be reviewed. The unit messages are already on the
@@ -222,8 +226,13 @@ export function SoloDeploymentForm({
                     onChange={() => setOfferId(item.id)}
                   />
                   <span className="text-sm">
-                    <span className="text-text-theme-primary block font-medium">
+                    <span className="text-text-theme-primary flex flex-wrap items-center gap-x-2 font-medium">
                       {item.name}
+                      {item.followUp && (
+                        <Badge variant="cyan" size="sm">
+                          Follow-Up
+                        </Badge>
+                      )}
                     </span>
                     <span className="text-text-theme-secondary block">
                       {`${item.employer} vs ${item.target}, ${item.system}`}
@@ -282,6 +291,14 @@ export function SoloDeploymentForm({
           )}
         </fieldset>
       </div>
+
+      <Select
+        label="Objective"
+        description={objectiveSummary(objective)}
+        value={objective}
+        onChange={(event) => setObjective(event.target.value)}
+        options={OBJECTIVE_OPTIONS}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Select

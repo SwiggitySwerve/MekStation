@@ -34,7 +34,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { hireCandidate } from '@/stores/campaign/campaignCommandActions';
+import { hireFromMarket } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { plural } from '@/utils/formatting/plural';
 
@@ -53,7 +53,6 @@ export default function HiringPage(): React.ReactElement {
     : undefined;
   const loadStatus = useCampaignLoadStatus();
   // Re-render tick — bumped after a hire so the page re-reads the market.
-  const [, setActionTick] = useState(0);
   // Offer id of a hire in flight, and any action error.
   const [hiringOfferId, setHiringOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -70,7 +69,6 @@ export default function HiringPage(): React.ReactElement {
     const initialized = initializePersonnelMarket(shellCampaign);
     if (initialized === shellCampaign) return;
     store.getState().updateCampaign(initialized);
-    setActionTick((tick) => tick + 1);
   }, [isClient, shellCampaign, store, dayAdvanceInFlight]);
 
   const pendingPage = renderPendingCampaignPage(shell, HIRING_LOADING);
@@ -106,11 +104,10 @@ export default function HiringPage(): React.ReactElement {
       setActionError(coopHireRefusalMessage(refusal));
     }
     setHiringOfferId(null);
-    setActionTick((tick) => tick + 1);
   };
 
   /** Hire a candidate through the existing personnel-management logic. */
-  const handleHire = (offerId: string): void => {
+  const handleHire = async (offerId: string): Promise<void> => {
     if (hiringOfferId !== null) return;
     if (campaign.coopSession?.mode === 'host') {
       void handleCoopHire(offerId);
@@ -118,13 +115,12 @@ export default function HiringPage(): React.ReactElement {
     }
     setActionError(null);
     setHiringOfferId(offerId);
-    const result = hireCandidate(offerId);
+    const result = await hireFromMarket(offerId);
     setHiringOfferId(null);
     if (!result.applied) {
       setActionError(result.reason ?? 'The candidate is no longer available.');
       return;
     }
-    setActionTick((tick) => tick + 1);
   };
 
   const feedback = renderCampaignCommandFeedback({
@@ -144,7 +140,7 @@ export default function HiringPage(): React.ReactElement {
       {feedback ?? (
         <HiringPanel
           candidates={candidates}
-          onHire={handleHire}
+          onHire={(offerId) => void handleHire(offerId)}
           hiringOfferId={hiringOfferId}
           blockedReason={blockedReason}
           campaignHref={`/gameplay/campaigns/${campaign.id}`}

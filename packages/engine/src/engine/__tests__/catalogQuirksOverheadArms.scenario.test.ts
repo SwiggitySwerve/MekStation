@@ -1,3 +1,4 @@
+import type { IAIUnitState } from '@/simulation/ai/types';
 /**
  * The arm weapons of a catalog unit with Overhead Arms shooting over a rise,
  * against the same unit read without the quirk. MegaMek 48fcb2f64
@@ -5,6 +6,9 @@
  */
 import type { IAttackDeclaredPayload } from '@/types/gameplay';
 
+import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
+import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
 import { evaluateRunnerShotSight } from '@/simulation/runner/phases/weaponAttackLineOfSight';
 import { GameEventType } from '@/types/gameplay';
 
@@ -67,4 +71,30 @@ it('shoots over a rise with its arm weapons only', () => {
       expect(withArms[path][location]).toBe(!/arm/i.test(location));
     }
   }
+});
+
+it('the computer counts the extra height for its arm weapons', () => {
+  /** The locations whose weapons the computer thinks shoot past cover. */
+  const uncovered = (file: CatalogUnitFile) => {
+    const battle = catalogBattle(file, 3, ATLAS, [], { hills: [RISE] });
+    const { currentState, events } = battle.session.getSession();
+    const grid = battle.session.getGrid();
+    const [shooter, enemy] = [battle.attacker, battle.target].map((unit) =>
+      projectAIUnit(currentState.units[unit.id]!, unit.weapons, 4, {}),
+    ) as [IAIUnitState, IAIUnitState];
+    const aiming = withAttackSight(shooter, [enemy], grid, {
+      currentState,
+      events,
+    });
+    return aiming.weapons
+      .filter(
+        (weapon) =>
+          !estimateAIAttackToHit(aiming, enemy, { weapon, grid }).partialCover,
+      )
+      .map((weapon) => weapon.location);
+  };
+  expect(uncovered(plain(NAME))).toEqual([]);
+  const arms = uncovered(unit(NAME));
+  expect(arms.length).toBeGreaterThan(0);
+  expect(arms.every((location) => /arm/i.test(location ?? ''))).toBe(true);
 });

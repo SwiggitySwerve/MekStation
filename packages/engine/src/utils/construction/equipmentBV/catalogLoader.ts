@@ -15,7 +15,7 @@ import {
   MISCELLANEOUS_CATALOG_FILES,
   NAME_MAPPINGS_DATA,
   WEAPON_CATALOG_FILES,
-} from './catalogData';
+} from '../equipmentBVCatalogData';
 import {
   createTrackedNameMappings,
   type ITrackedNameMappingsHandle,
@@ -407,15 +407,6 @@ export function getOrBuildLowerMappings(
   if (nameMappings !== nameMappingsHandle?.mappings)
     bumpEquipmentDependencyRevision();
   return index;
-}
-
-export function setLowerMappingsCache(cache: Map<string, string> | null): void {
-  if (cache === lowerMappingsCache) return;
-  lowerMappingsCache?.deactivate();
-  lowerMappingsCache =
-    cache && new TrackedLowerMappings(cache, bumpEquipmentDependencyRevision);
-  lowerMappingsCache?.activate();
-  bumpEquipmentDependencyRevision();
 }
 
 export interface ICapitalEquipmentBVFacts {

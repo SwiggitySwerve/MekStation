@@ -182,5 +182,7 @@
   },
   "mulId": 9350,
   "role": "Scout",
-  "source": "RG27"
+  "source": "RG27",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

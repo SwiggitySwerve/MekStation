@@ -122,14 +122,14 @@ describe.each<Presentation>(['key', 'interactive'])(
       const pending = within(route).getByTestId('mp-legend-route-pending');
       const locked = within(route).getByTestId('mp-legend-route-locked');
       expect(pending).toHaveAttribute('data-motion', 'flow');
-      expect(pending.querySelector('animate')).not.toBeNull();
+      expect(pending.querySelector('.flow')).not.toBeNull();
       expect(pending.querySelector('[data-end-marker="open"]')).not.toBeNull();
       expect(pending).toHaveAttribute(
         'aria-label',
         'Pending route: animated dashes, open end ring',
       );
       expect(locked).toHaveAttribute('data-motion', 'static');
-      expect(locked.querySelector('animate')).toBeNull();
+      expect(locked.querySelector('.flow')).toBeNull();
       expect(locked.querySelector('[data-end-marker="solid"]')).not.toBeNull();
       expect(locked).toHaveAttribute(
         'aria-label',
@@ -143,7 +143,7 @@ describe.each<Presentation>(['key', 'interactive'])(
         renderLegend(presentation);
         const pending = screen.getByTestId('mp-legend-route-pending');
         expect(pending).toHaveAttribute('data-motion', 'static');
-        expect(pending.querySelector('animate')).toBeNull();
+        expect(pending.querySelector('.flow')).toBeNull();
         expect(pending.querySelector('[data-route-shaft]')).toHaveAttribute(
           'stroke-dasharray',
         );

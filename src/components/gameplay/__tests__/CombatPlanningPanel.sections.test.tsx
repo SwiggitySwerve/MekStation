@@ -8,7 +8,7 @@ import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import * as ammoOwner from '@/utils/gameplay/ammoTracking/weapons';
 
 import * as sections from '../CombatPlanningPanel.sections';
-import { lrm10 } from './addWhatIfToHitPreview.smoke.test-helpers';
+import { lrm10 } from './lrm10.fixtures';
 
 const { MovementPlanningSection, PhysicalAttackPlanningSection } = sections;
 
@@ -72,7 +72,6 @@ describe('MovementPlanningSection command surface', () => {
         plannedMovement={null}
         planReady={false}
         mpCost={0}
-        onTypeChange={jest.fn()}
         onFacingSelect={jest.fn()}
         onCommit={jest.fn()}
       />,
@@ -121,7 +120,6 @@ describe('planning-section ammunition memoization', () => {
         selectedWeapons: [],
         weaponModeError: null,
       },
-      selectedWeaponModes: {},
       weapons: [lrm10],
       onIntentChange,
     };

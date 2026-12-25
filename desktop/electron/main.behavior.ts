@@ -20,6 +20,7 @@ interface IMenuCommandContext {
   readonly command: MenuCommand;
   readonly mainWindow: BrowserWindow | null;
   readonly menuManager: MenuManager | null;
+  readonly openNewWindow: () => void;
   readonly recentFilesService: RecentFilesService | null;
   readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
   readonly showAboutDialog: () => void;
@@ -29,6 +30,7 @@ type MenuCommandAction = (context: IMenuCommandContext) => void;
 
 const menuCommandActions: Record<AppMenuCommand, MenuCommandAction> = {
   'file:quit': () => app.quit(),
+  'window:new': ({ openNewWindow }) => openNewWindow(),
   'file:preferences': ({ sendToRenderer }) => {
     sendToRenderer(APP_IPC_CHANNELS.OPEN_SETTINGS);
   },
@@ -78,6 +80,7 @@ interface ISettingsChangeContext {
     newValue: unknown;
   };
   readonly recentFilesService: RecentFilesService | null;
+  /** Every window hears of a settings change. */
   readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
   readonly settingsService: SettingsService | null;
 }
@@ -131,10 +134,12 @@ export async function updateLinuxAutostart(enabled: boolean): Promise<void> {
   const desktopFile = path.join(autostartDir, 'mekstation.desktop');
 
   if (enabled) {
+    // An AppImage runs from a mount that is gone after it exits; APPIMAGE
+    // names the AppImage file itself.
     const desktopContent = `[Desktop Entry]
 Type=Application
 Name=MekStation
-Exec=${process.execPath}
+Exec=${process.env.APPIMAGE ?? process.execPath}
 Terminal=false
 StartupNotify=false
 X-GNOME-Autostart-enabled=true

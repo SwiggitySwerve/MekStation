@@ -32,7 +32,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
-import type { IContract, IMission } from '@/types/campaign/Mission';
+import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
 import {
@@ -68,23 +68,13 @@ import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
+import { addMissionsToStore } from './missionsStoreSync';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 // This public API returns the singleton StoreApi; it is not a React hook.
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
-
-function syncMissionsStore(missions: Map<string, IMission>): void {
-  const store = getCampaignStoreForRoster();
-  const missionsStore = store?.getState().getMissionsStore?.();
-  if (!missionsStore) return;
-
-  const missionState = missionsStore.getState();
-  missions.forEach((mission) => {
-    missionState.addMission(mission);
-  });
-}
 
 // =============================================================================
 // Campaign Mutation Surface
@@ -115,7 +105,7 @@ export function applyCampaignMutation(
 
   store.getState().updateCampaign(updates);
   if (updates.missions instanceof Map) {
-    syncMissionsStore(updates.missions);
+    addMissionsToStore(store.getState().getMissionsStore?.(), updates.missions);
   }
   // Route through the persistence store so the debounced auto-save picks
   // up the change (design D6). No direct server write.
@@ -167,11 +157,7 @@ function isAvailabilityRating(value: unknown): value is AvailabilityRating {
 
 /** Orders move money, so only the campaign's owner places or cancels one. */
 function orderChangeRefusal(campaign: ICampaign): string | undefined {
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can order parts.';
-  return getCampaignStore().getState().dayAdvanceInFlight
-    ? 'Wait for the campaign clock to finish advancing.'
-    : undefined;
+  return hostChoiceRefusal(campaign, 'Only the host can order parts.');
 }
 
 /**
@@ -265,9 +251,11 @@ export function removeAcquisitionRequest(
       campaign.partsInventory,
     ) ?? { items: [] };
     const request = shoppingList.items.find((item) => item.id === requestId);
-    const refusal = request
-      ? orderChangeRefusal(campaign)
-      : 'Acquisition request not found';
+    const refusal = !request
+      ? 'Acquisition request not found'
+      : request.refitOrderId && request.status !== 'delivered'
+        ? 'A refit is waiting for this part. Cancel the refit in the Mech Bay.'
+        : orderChangeRefusal(campaign);
     if (refusal || !request) {
       result = { applied: false, reason: refusal };
       return null;
@@ -354,8 +342,6 @@ export function hireCandidate(offerId: string): ICommandActionResult {
     };
   }
   useCampaignPersistenceStore.getState().markDirty();
-  // Gives the recruit a pilot record; a mission launch tries again if it fails.
-  void syncCampaignPilotRecords();
   return { applied: true };
 }
 

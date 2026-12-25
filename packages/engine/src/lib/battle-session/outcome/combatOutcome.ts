@@ -15,6 +15,7 @@
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { IBombLoad } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type { AerospaceCritCategory } from '@/utils/gameplay/aerospace/criticalHits';
 
 import {
@@ -28,21 +29,23 @@ import {
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
   GameEventType,
-  GameStatus,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
   type IMotiveDamagedPayload,
+  type IMovementDeclaredPayload,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import { bombCount, carriedBombs } from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 
 /** Options consumed by `deriveCombatOutcome`. */
@@ -151,15 +154,17 @@ function computeUnitFinalStatus(state: IUnitGameState): UnitFinalStatus {
  * A pilot is dead at 6 hits, as in MekHQ (`PersonStatus.setHits`/`isDead`,
  * ResolveScenarioTracker.java:2615-2645). MegaMek sets the hits to 6 when
  * the crew is killed or doomed (Crew.java:1201-1215, 1252-1258), as a
- * destroyed head does (TWGameManager.java:23879-23880), and never once the
- * crew has ejected. A knocked-out pilot in a destroyed unit is not dead.
+ * destroyed head does (TWGameManager.java:23879-23880). What happens to a unit
+ * its crew has left is no harm to them, but a bad ejection can kill
+ * (TWGameManager.java:30158-30163). A knocked-out pilot in a destroyed unit is
+ * not dead.
  */
 function isPilotKilled(state: IUnitGameState): boolean {
-  if (state.hasEjected === true) return false;
+  if (state.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD) return true;
   return (
-    state.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD ||
-    state.destructionCause === 'pilot_death' ||
-    state.destructionCause === 'head_destroyed'
+    state.hasEjected !== true &&
+    (state.destructionCause === 'pilot_death' ||
+      state.destructionCause === 'head_destroyed')
   );
 }
 
@@ -196,6 +201,8 @@ const AIRCRAFT_SYSTEMS: Partial<Record<AerospaceCritCategory, string>> = {
   avionics: 'Avionics',
   controlSurfaces: 'Control Surfaces',
   engine: 'Engine',
+  sensor: 'Sensors',
+  fcs: 'Fire Control',
 };
 
 /** The systems one hit damaged on an aircraft. */
@@ -206,6 +213,8 @@ function aircraftSystemHits({
   if (!isAerospaceHitArc(location)) return [];
   return aerospaceEvents.flatMap((event) => {
     if (event.type !== AerospaceEventType.COMPONENT_DESTROYED) return [];
+    // A control hit that only called for a roll left nothing to repair.
+    if (event.noLastingDamage) return [];
     const componentName = AIRCRAFT_SYSTEMS[event.component];
     return componentName
       ? [
@@ -295,12 +304,50 @@ function lastingCriticalHits(
   return byUnit;
 }
 
+/** What each unit took aboard out of a campaign's stores. */
+function bombsLoaded({
+  events,
+  units,
+}: IGameSession): ReadonlyMap<string, IBombLoad> {
+  const counted = new Set(
+    units.flatMap(({ id, campaignCondition }) =>
+      campaignCondition?.bombs ? [id] : [],
+    ),
+  );
+  return new Map(
+    events.flatMap(({ type, payload }) => {
+      if (type !== GameEventType.MovementDeclared) return [];
+      const { unitId, flight } = payload as IMovementDeclaredPayload;
+      return flight?.bombs && counted.has(unitId)
+        ? [[unitId, flight.bombs] as const]
+        : [];
+    }),
+  );
+}
+
+/** Bombs taken aboard that are not back; a lost aircraft brings none. */
+function bombsUsed(
+  loaded: IBombLoad | undefined,
+  state: IUnitGameState | undefined,
+): IBombLoad | undefined {
+  if (!loaded) return undefined;
+  const lost = state?.destroyed === true || state?.hasEjected === true;
+  const back = lost ? undefined : carriedBombs(state);
+  const used = {
+    he: loaded.he - (back?.he ?? 0),
+    cluster: loaded.cluster - (back?.cluster ?? 0),
+  };
+  return bombCount(used) > 0 ? used : undefined;
+}
+
 /** Build the per-unit delta from the session's derived state. */
 function unitToDelta(
   unit: IGameUnit,
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
+  loaded: IBombLoad | undefined,
 ): IUnitCombatDelta {
+  const used = bombsUsed(loaded, state);
   // Defensive default when a unit is in `IGameSession.units` but has no
   // entry in `currentState.units` yet (shouldn't happen for completed
   // sessions but keeps the function total).
@@ -348,12 +395,13 @@ function unitToDelta(
       ]),
     ),
     internalsRemaining: { ...structure },
-    destroyedLocations: state?.destroyedLocations ?? [],
+    destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
     destroyedComponents: state?.destroyedEquipment ?? [],
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
     }),
     ...(criticalHits && { criticalHits }),
+    ...(used && { bombsUsed: used }),
     heatEnd: state?.heat ?? 0,
     ammoRemaining,
     pilotState: {
@@ -372,11 +420,13 @@ export function deriveUnitCombatDeltas(
   session: IGameSession,
 ): IUnitCombatDelta[] {
   const criticalHits = lastingCriticalHits(session.events);
+  const loaded = bombsLoaded(session);
   return session.units.map((unit) =>
     unitToDelta(
       unit,
       session.currentState.units[unit.id],
       criticalHits.get(unit.id),
+      loaded.get(unit.id),
     ),
   );
 }
@@ -410,14 +460,4 @@ export function deriveCombatOutcome(
     unitDeltas,
     capturedAt: options.capturedAt ?? new Date().toISOString(),
   };
-}
-
-/**
- * Convenience guard for callers that want to refuse to derive outcomes
- * for active sessions. Mirrors the contract on
- * `InteractiveSession.getOutcome` but lives here so non-engine callers
- * can use it too.
- */
-export function isSessionCompleted(session: IGameSession): boolean {
-  return session.currentState.status === GameStatus.Completed;
 }

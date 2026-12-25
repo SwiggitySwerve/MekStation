@@ -9,15 +9,17 @@ import type {
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
 import { applyFacingChanged } from './actionLocking';
-import { applyHeatChange } from './damageResolution';
+import { applyDamageApplied, applyHeatChange } from './damageResolution';
 import { applyObjectiveProgress } from './objectiveReducer';
 import { applyInitiativeOrderSet } from './phaseManagement';
+import { applyAmmoConsumed } from './statusReplay';
 import { applyUnitRetreated } from './unitExitState';
 import { updateUnitState } from './unitStatePatch';
 
 /**
  * The unit with one location's armor and structure set, and nothing else
- * changed. A vehicle keeps the values on its combat state too.
+ * changed. A lost limb is back, but what a critical hit destroyed in it stays
+ * destroyed. A vehicle keeps the values on its combat state too.
  */
 function withLocation(
   unit: IUnitGameState,
@@ -37,6 +39,9 @@ function withLocation(
     ...unit,
     armor: { ...unit.armor, [location]: armor },
     structure: values(unit.structure),
+    destroyedLocations: unit.destroyedLocations.filter(
+      (lost) => lost !== location,
+    ),
   };
   if (unit.combatState?.kind !== 'vehicle') return next;
   const vehicle = unit.combatState.state;
@@ -74,11 +79,28 @@ export function applyGmCorrectionApplied(
   if (payload.family === 'objective')
     return applyObjectiveProgress(state, payload);
   if (payload.family === 'rescue') return applyUnitRetreated(state, payload);
+  // The bin keeps everything else it holds, a dump order included.
+  if (payload.family === 'ammo')
+    return applyAmmoConsumed(state, {
+      unitId: payload.unitId,
+      binId: payload.binId,
+      roundsRemaining: payload.remainingRounds,
+    });
 
   const unit = state.units[payload.unitId];
   if (!unit) return state;
 
   if (payload.family === 'damage') {
+    // No structure left: the location is lost as any damage would take it.
+    if (payload.structure === 0)
+      return applyDamageApplied(state, {
+        unitId: payload.unitId,
+        location: payload.location,
+        damage: 0,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      });
     return updateUnitState(state, payload.unitId, () =>
       withLocation(unit, payload.location, payload.armor, payload.structure),
     );

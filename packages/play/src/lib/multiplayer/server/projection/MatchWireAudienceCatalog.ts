@@ -16,6 +16,7 @@
  * stay outside this catalog.
  */
 
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
@@ -64,7 +65,9 @@ const SEALED_TO_ACTOR_UNTIL_REVEALED = Object.freeze({
 });
 
 /**
- * Exhaustive v2 map: only tactical declaration events are sealed.
+ * Exhaustive v2 map: only tactical declaration events are sealed, and unit
+ * orders: `isMatchWireSealedDeclaration` names those revealed with the shots,
+ * `isSecretOrder` those that stay sealed.
  */
 export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.GameCreated]: PUBLIC,
@@ -83,15 +86,19 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.MovementEnhancementActivated]: PUBLIC,
   [GameEventType.FacingChanged]: PUBLIC,
   [GameEventType.StealthArmorSwitched]: PUBLIC,
-  [GameEventType.UnitOrderGiven]: PUBLIC,
+  [GameEventType.UnitOrderGiven]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.C3NetworkChosen]: PUBLIC,
   [GameEventType.EquipmentSwitched]: PUBLIC,
   [GameEventType.BlueShieldChecked]: PUBLIC,
+  [GameEventType.SearchlightChecked]: PUBLIC,
+  [GameEventType.GhostTargetRolled]: PUBLIC,
   [GameEventType.RadicalHeatSinksChecked]: PUBLIC,
   [GameEventType.CoolingFlawChecked]: PUBLIC,
+  [GameEventType.AircraftCrashed]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.HexAttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.HexAttackResolved]: PUBLIC,
+  [GameEventType.ArtilleryFired]: PUBLIC,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,
   [GameEventType.AttackResolved]: PUBLIC,
@@ -132,9 +139,11 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.WeaponJamChanged]: PUBLIC,
   [GameEventType.AttackInvalid]: PUBLIC,
   [GameEventType.LocationDestroyed]: PUBLIC,
+  [GameEventType.LocationBreached]: PUBLIC,
   [GameEventType.TransferDamage]: PUBLIC,
   [GameEventType.ComponentDestroyed]: PUBLIC,
   [GameEventType.RetreatTriggered]: PUBLIC,
+  [GameEventType.UnitArrived]: PUBLIC,
   [GameEventType.UnitRetreated]: PUBLIC,
   [GameEventType.UnitEjected]: PUBLIC,
   [GameEventType.NeuralInterfaceStateChanged]: PUBLIC,
@@ -157,10 +166,13 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.ObjectiveCaptured]: PUBLIC,
   [GameEventType.ObjectiveLost]: PUBLIC,
   [GameEventType.ObjectiveProgress]: PUBLIC,
+  [GameEventType.VictoryPointsScored]: PUBLIC,
+  [GameEventType.VictoryProposalChanged]: PUBLIC,
   [GameEventType.MoraleShifted]: PUBLIC,
   [GameEventType.WithdrawalDeclared]: PUBLIC,
   [GameEventType.ForcedWithdrawalTriggered]: PUBLIC,
   [GameEventType.UnitControlChanged]: PUBLIC,
+  [GameEventType.UnitRevealed]: PUBLIC,
   [GameEventType.GmCorrectionApplied]: PUBLIC,
 } as const satisfies Record<
   GameEventType,
@@ -188,6 +200,8 @@ export function matchWireAudienceDefinition(): IViewerAudienceProjectorDefinitio
       decision: MATCH_WIRE_V2_DECISIONS[eventType],
     });
   }
+  // Folded for one audience already: see `fogView/FogView.RULES.md`.
+  decisions.push({ eventType: FOG_FRAME_TYPE, decision: PUBLIC });
   return {
     projectorVersion: MATCH_WIRE_PROJECTOR_VERSION,
     streamType: MATCH_WIRE_STREAM_TYPE,

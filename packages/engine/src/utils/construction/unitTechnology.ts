@@ -16,7 +16,6 @@ export {
   decodeBlkUnitTechnology,
   decodeMtfUnitTechnology,
   isCompoundTechLevel,
-  toChassisTechBase,
   toCompoundTechLevel,
   toSimpleRulesLevel,
   toSimpleRulesOrdinal,

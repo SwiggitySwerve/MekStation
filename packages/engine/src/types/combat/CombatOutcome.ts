@@ -21,6 +21,7 @@ import type {
   CampaignCondition,
   CarriedCriticalHit,
 } from '@/types/gameplay/CampaignCondition';
+import type { IBombLoad } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import type { UnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -141,6 +142,11 @@ export interface IUnitCombatDelta {
   readonly openingCondition?: CampaignCondition;
   /** Lasting critical hits taken in this battle, in order. Omitted when none. */
   readonly criticalHits?: readonly CarriedCriticalHit[];
+  /**
+   * Bombs this aircraft took from the campaign's stores and did not bring back:
+   * dropped, or aboard when it was lost. Omitted when none.
+   */
+  readonly bombsUsed?: IBombLoad;
   /** Heat reading at session end (post heat phase). */
   readonly heatEnd: number;
   /** Ammo bin remaining-rounds, keyed by binId. */

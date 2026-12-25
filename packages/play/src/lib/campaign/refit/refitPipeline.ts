@@ -57,6 +57,13 @@ export function isOpenRefitOrder(order: Pick<IRefitOrder, 'status'>): boolean {
   return order.status === 'proposed' || isActiveRefitOrder(order);
 }
 
+/** Work was done on the unit, also when a failed roll set the hours back. */
+export function hasRefitWorkStarted(
+  order: Pick<IRefitOrder, 'hoursCompleted' | 'failedCheck'>,
+): boolean {
+  return order.hoursCompleted > 0 || order.failedCheck === true;
+}
+
 export function getOpenRefitOrders(
   orders: readonly IRefitOrder[],
 ): readonly IRefitOrder[] {
@@ -74,6 +81,24 @@ export function getConflictingRefitUnitIds(
     seen.add(order.unitId);
   }
   return conflicts;
+}
+
+/**
+ * Why a save cannot be taken: it opens a refit for a unit that already has
+ * one. Duplicates the stored campaign holds stay savable, so that an old save
+ * can be played on and its extra order cancelled.
+ */
+export function savedRefitRefusal(
+  stored: readonly IRefitOrder[],
+  incoming: readonly IRefitOrder[],
+): string | undefined {
+  const known = new Set(getOpenRefitOrders(stored).map(({ id }) => id));
+  const conflicts = getConflictingRefitUnitIds(incoming);
+  return getOpenRefitOrders(incoming).some(
+    ({ id, unitId }) => conflicts.has(unitId) && !known.has(id),
+  )
+    ? 'A unit can have only one open refit. Cancel the extra order in the Mech Bay'
+    : undefined;
 }
 
 /** Closes the order only; `campaignRefitActions.ts` returns its price. */

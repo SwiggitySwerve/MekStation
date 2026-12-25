@@ -4,6 +4,10 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  INFANTRY_BEAST_SIZE_SPECS,
+  parseInfantryMount,
+} from '@/utils/construction/infantry/infantryMounts';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
 import {
@@ -118,6 +122,10 @@ function buildAerospaceCombatState(
     nextVelocity: init.nextVelocity,
     airborneState: init.airborneState,
     dogfightWith: init.dogfightWith,
+    spheroid: init.spheroid,
+    // A campaign's bombs come out of its stores; its opponents bring none.
+    bombCapacity: condition && !condition.bombs ? undefined : init.bombCapacity,
+    bombStock: condition?.bombs,
   });
   // The factory also records the repair ceilings. Keep them independent
   // of the current damage carried by the campaign.
@@ -128,6 +136,16 @@ function buildAerospaceCombatState(
     state.heat = condition.heat;
   }
   return { kind: 'aero', state };
+}
+
+/** A unit that may land starts at the altitude its opening records. */
+function atOpeningAltitude<T extends { readonly altitude?: number }>(
+  state: T,
+  { infantryAltitude }: IGameUnit,
+): T {
+  return infantryAltitude === undefined
+    ? state
+    : { ...state, altitude: infantryAltitude };
 }
 
 /**
@@ -154,14 +172,30 @@ function buildInfantryCombatState(
   // ComputeTargetToHitMods.java:337 asks for leg infantry, on foot or on a
   // beast that walks. Added only with the ability, so other battles' states
   // are as before.
+  // Powered flight takes it off its legs (ConvInfantry.java:1117-1119).
   const legMasc =
     hasSPA(unit.abilities ?? [], 'pl_masc') &&
+    !hasSPA(unit.abilities ?? [], 'pl_flight') &&
     (init.motionType === SquadMotionType.FOOT ||
       (init.motionType === SquadMotionType.BEAST &&
         unit.movementMode === 'walk'));
+  const mount = init.beastMount
+    ? parseInfantryMount(init.beastMount)
+    : undefined;
+  const mountSizeToHit = mount
+    ? INFANTRY_BEAST_SIZE_SPECS[mount.size].toHit
+    : 0;
   return {
     kind: 'platoon',
-    state: legMasc ? { ...state, legMasc } : state,
+    state: atOpeningAltitude(
+      {
+        ...state,
+        ...(legMasc && { legMasc }),
+        // Added only when it counts, so other battles' states are as before.
+        ...(mountSizeToHit !== 0 && { mountSizeToHit }),
+      },
+      unit,
+    ),
   };
 }
 
@@ -189,6 +223,10 @@ function buildProtoMechCombatState(
         init.chassisType === ProtoChassis.GLIDER
           ? (init.altitude ?? 0)
           : init.altitude,
+      torsoMounts: init.torsoMounts,
+      hasMyomerBooster: init.hasMyomerBooster,
+      hasPartialWing: init.hasPartialWing,
+      meleeSystem: init.meleeSystem,
     }),
   };
 }
@@ -223,9 +261,11 @@ function buildBattleArmorCombatState(
     hasMagneticClaws: init.hasMagneticClaws,
     swarmDamage: init.swarmDamage,
     jumpsOnBooster: init.jumpsOnBooster,
+    fireResistant: init.fireResistant,
     motion: init.motion,
   });
-  if (!condition) return { kind: 'squad', state: whole };
+  const opened = atOpeningAltitude(whole, unit);
+  if (!condition) return { kind: 'squad', state: opened };
   const troopers = whole.troopers.map((trooper, index) => {
     const location = trooperLocation(index);
     const alive = entryAt(condition.structure, location) > 0;
@@ -235,7 +275,7 @@ function buildBattleArmorCombatState(
       armorRemaining: alive ? entryAt(condition.armor, location) : 0,
     };
   });
-  return { kind: 'squad', state: { ...whole, troopers } };
+  return { kind: 'squad', state: { ...opened, troopers } };
 }
 
 function requireInit<K extends keyof IGameUnit>(

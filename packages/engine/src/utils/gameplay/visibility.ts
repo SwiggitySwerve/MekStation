@@ -23,7 +23,7 @@ import { combatStateWithRosterUnitTypes } from './unitRosterTypes';
 
 // IUnitGameState has no canonical sensor-range field today, so use the
 // fog-of-war spec baseline until a state field is introduced.
-const DEFAULT_SENSOR_RANGE = 10;
+export const DEFAULT_SENSOR_RANGE = 10;
 
 export interface IVisibilitySideAssignment {
   readonly playerId: string;

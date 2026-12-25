@@ -357,6 +357,39 @@ describe('ForceService', () => {
   // Pilot Assignment
   // ===========================================================================
 
+  describe('updateForce applies the checks createForce applies', () => {
+    function newForce(forceType: ForceType): string {
+      return service.createForce({ name: forceType, forceType }).id!;
+    }
+
+    it.each(['', '   '])('refuses the name %j', (name) => {
+      const id = newForce(ForceType.Company);
+
+      expect(service.updateForce(id, { name })).toEqual({
+        success: false,
+        error: 'Force name is required',
+      });
+      expect(service.getForce(id)?.name).toBe(ForceType.Company);
+    });
+
+    it('refuses a parent that cannot have sub-forces or does not exist', () => {
+      const company = newForce(ForceType.Company);
+      const lance = newForce(ForceType.Lance);
+
+      expect(service.updateForce(company, { parentId: lance })).toEqual({
+        success: false,
+        error: 'lance cannot have sub-forces',
+      });
+      expect(service.updateForce(lance, { parentId: 'gone' })).toEqual({
+        success: false,
+        error: 'Parent force not found',
+      });
+      expect(service.updateForce(lance, { parentId: company }).success).toBe(
+        true,
+      );
+    });
+  });
+
   describe('Pilot Assignment', () => {
     it('should assign a pilot to a slot', () => {
       const pilot = createMockPilot('pilot-1', 'John Doe');
@@ -627,8 +660,11 @@ describe('ForceService', () => {
       const validation = service.validateForce(forceResult.id!);
 
       expect(validation.isValid).toBe(true); // Empty slots are warnings, not errors
-      expect(validation.warnings.some((w) => w.code === 'EMPTY_SLOTS')).toBe(
-        true,
+      expect(validation.warnings).toContainEqual(
+        expect.objectContaining({
+          code: 'EMPTY_SLOTS',
+          message: expect.stringMatching(/^Force has \d+ empty slots$/),
+        }),
       );
     });
 

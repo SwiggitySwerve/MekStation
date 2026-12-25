@@ -10,9 +10,7 @@
  */
 
 import {
-  getCatalogSize,
   getEquipmentEntry,
-  isResolvable,
   normalizeEquipmentId,
   resolveAmmoBV,
   resolveEquipmentBV,
@@ -96,16 +94,6 @@ describe('resolveEquipmentBV — heat overrides (BV context)', () => {
   });
 });
 
-describe('isResolvable', () => {
-  it('returns true for canonical IDs', () => {
-    expect(isResolvable('medium-laser')).toBe(true);
-  });
-
-  it('returns false for fake IDs', () => {
-    expect(isResolvable('definitely-not-a-real-weapon-99')).toBe(false);
-  });
-});
-
 describe('resolveAmmoBV', () => {
   it('returns the weaponType derived from the ammo id', () => {
     const r = resolveAmmoBV('ac-5-ammo');
@@ -119,12 +107,5 @@ describe('resolveAmmoBV', () => {
     const r = resolveAmmoBV('not-a-real-ammo');
     expect(r.resolved).toBe(false);
     expect(r.battleValue).toBe(0);
-  });
-});
-
-describe('getCatalogSize', () => {
-  it('returns a positive integer (catalog is non-empty)', () => {
-    expect(getCatalogSize()).toBeGreaterThan(0);
-    expect(Number.isInteger(getCatalogSize())).toBe(true);
   });
 });

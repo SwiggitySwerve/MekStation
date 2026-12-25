@@ -1,7 +1,9 @@
 import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
+import type { ImprovisedClubType } from '@/types/gameplay/GameSessionAttackEvents';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
+import type { IFrenzyFacts } from './frenzy';
 import type { IGasAttackFacts } from './gasAttack';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
@@ -58,6 +60,10 @@ export interface IPhysicalAttackInput {
   /** The arc a kick reaches from: the legs' facing, a tripod's torso. */
   readonly targetArcFromFeet?: FiringArc;
   readonly attackerIsTripod?: boolean;
+  /** A QuadVee on its tracks or wheels, or a LAM in fighter mode. */
+  readonly attackerOutOfMekMode?: boolean;
+  /** A QuadVee on its tracks or wheels. */
+  readonly targetIsDrivingQuadVee?: boolean;
   /** A weapon in a quad's front leg, its arm location, fired this turn. */
   readonly leftFrontLegWeaponFiredThisTurn?: boolean;
   readonly rightFrontLegWeaponFiredThisTurn?: boolean;
@@ -65,6 +71,8 @@ export interface IPhysicalAttackInput {
   readonly legAttack?: ILegAttackFacts;
   readonly gasAttack?: IGasAttackFacts;
   readonly swarm?: ISwarmFacts;
+  /** Present when the attacker is a ProtoMech. */
+  readonly frenzy?: IFrenzyFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
@@ -137,6 +145,8 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerStuck?: boolean;
   readonly attackerHasModularArmor?: boolean;
+  /** A tripod with a pilot who does not also fire the guns. */
+  readonly attackerTripodPilot?: boolean;
   /** The target is a large support vehicle. */
   readonly targetIsLargeSupport?: boolean;
   /**
@@ -376,6 +386,13 @@ export interface IPhysicalAttackInput {
   readonly attackerIsGrappleAttacker?: boolean;
   readonly targetIsGrappleAttacker?: boolean;
   readonly attackerChainWhipGrappled?: boolean;
+  /** The improvised club the attacker carries. */
+  readonly attackerCarriedClub?: ImprovisedClubType;
+  /** Lost arms and legs lying in the attacker's hex. */
+  readonly limbsInAttackerHex?: number;
+  /** The attacker's arm in a chain whip grip, and whether the target has one. */
+  readonly attackerChainWhipArm?: 'left' | 'right';
+  readonly targetChainWhipGrappled?: boolean;
   readonly leftArmAesFunctional?: boolean;
   readonly rightArmAesFunctional?: boolean;
   readonly attackerWeightClass?: number;

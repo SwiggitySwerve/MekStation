@@ -73,9 +73,6 @@ test.each([true, false])(
     expect(result.byFamily.battlearmor).toMatchObject({
       matched: 1,
       nativeWeightMaps: 1,
-      weightCompared: 0,
-      quantitiesCompared: 0,
-      settingsCompared: 0,
     });
   },
 );
@@ -166,7 +163,6 @@ test('preserves captured validation failure and unsupported-weight reasons witho
   expect(result.byFamily.battlearmor).toMatchObject({
     matched: 0,
     nativeUnsupportedWeights: 1,
-    weightCompared: 0,
   });
 });
 

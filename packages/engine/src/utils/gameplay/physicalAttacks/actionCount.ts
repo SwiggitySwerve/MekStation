@@ -46,6 +46,30 @@ export function physicalAttackLimbsUsedThisTurn(
   );
 }
 
+/**
+ * Whether the unit's melee is used up for the turn: its attacks are at the
+ * limit, or one of them picked up a club, which is all of its melee
+ * (TWRulesGame.java:73, a unit finding a club acts no more). A punch with each
+ * arm is one attack (PunchAttackAction.java, BOTH).
+ */
+export function physicalAttacksSpent(
+  declared: readonly Pick<
+    IPhysicalAttackDeclaredPayload,
+    'attackType' | 'limb'
+  >[],
+  limit: number,
+): boolean {
+  const bothArms = (['leftArm', 'rightArm'] as const).every((arm) =>
+    declared.some(
+      ({ attackType, limb }) => attackType === 'punch' && limb === arm,
+    ),
+  );
+  return (
+    declared.length - (bothArms ? 1 : 0) >= limit ||
+    declared.some(({ attackType }) => attackType === 'find-club')
+  );
+}
+
 export function physicalAttackLimbForDeclaration(
   attackType: PhysicalAttackType,
   options: {

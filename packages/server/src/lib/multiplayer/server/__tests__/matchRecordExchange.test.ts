@@ -21,11 +21,24 @@ import type {
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type {
   IGameCreatedPayload,
+  IGameEvent,
   IMinefieldChangedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
 import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents/turnPhase';
@@ -80,6 +93,14 @@ function signedChain(
   });
 }
 
+/** Each device holds its own event journal beside its match file. */
+const journalOf = (file: string): string => `${file}.journal`;
+
+function useJournal(file: string): void {
+  resetSQLiteService();
+  getSQLiteService({ path: journalOf(file) }).initialize();
+}
+
 describe('passing a match record between two devices', () => {
   let root: string;
   let earlyFile: string;
@@ -92,12 +113,16 @@ describe('passing a match record between two devices', () => {
   const openCopy = (file: string): DurableMatchStore => {
     const own = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'm.db');
     fs.copyFileSync(file, own);
+    fs.copyFileSync(journalOf(file), journalOf(own));
     return new DurableMatchStore({ path: own });
   };
   const playOn = async (
     store: DurableMatchStore,
     play: (host: ServerMatchHost) => Promise<void>,
-  ) => play((await recoverActiveMatches(store)).hosts.get(MATCH)!);
+  ) => {
+    useJournal(store.getDatabase().name);
+    await play((await recoverActiveMatches(store)).hosts.get(MATCH)!);
+  };
   const turns = createHostedTurnDriver(MATCH);
 
   beforeAll(async () => {
@@ -105,21 +130,25 @@ describe('passing a match record between two devices', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'match-exchange-'));
     earlyFile = path.join(root, 'early.db');
     fullFile = path.join(root, 'full.db');
+    useJournal(earlyFile);
     const store = new DurableMatchStore({ path: earlyFile });
-    await startRewindableDuel(store, false);
+    await startRewindableDuel(store, true);
     // The device that was away has everything up to the closed phase.
     await turns.step(
       (await recoverActiveMatches(store)).hosts.get(MATCH)!,
       'play',
     );
     store.close();
+    resetSQLiteService();
     fs.copyFileSync(earlyFile, fullFile);
+    fs.copyFileSync(journalOf(earlyFile), journalOf(fullFile));
     const further = new DurableMatchStore({ path: fullFile });
     await playOn(further, async (host) => {
       await turns.driveTo(host, 'further', GamePhase.Initiative, 2);
       await turns.driveTo(host, 'further', GamePhase.Movement, 2);
     });
     further.close();
+    resetSQLiteService();
   });
 
   beforeEach(() => {
@@ -134,6 +163,7 @@ describe('passing a match record between two devices', () => {
     jest.restoreAllMocks();
     leader.close();
     away.close();
+    resetSQLiteService();
   });
 
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -445,6 +475,72 @@ describe('passing a match record between two devices', () => {
       });
       expect(rowsOf(away)).toEqual(rowsOf(leader));
     });
+
+    it.each<[string, GameEventType, object]>([
+      [
+        'artillery that is still in the air',
+        GameEventType.HexAttackDeclared,
+        {
+          attackerId: atlas,
+          hex: { q: 3, r: 0 },
+          targetKind: 'artillery',
+          range: 20,
+          weaponAttacks: [
+            {
+              weaponId: 'arrow-iv',
+              weaponName: 'Arrow IV',
+              damage: 20,
+              heat: 10,
+              landsTurn: 4,
+            },
+          ],
+        },
+      ],
+      [
+        'demolition charges',
+        GameEventType.UnitOrderGiven,
+        { unitId: atlas, order: 'lay-charges' },
+      ],
+    ])(
+      'passes on an order for %s once the battle is over, and not before',
+      async (_, type, payload) => {
+        const at = next();
+        await leader.appendEvent(MATCH, {
+          ...createEventBase(MATCH, at, type, 2, GamePhase.WeaponAttack, atlas),
+          payload,
+        } as IGameEvent);
+        await leader.appendEvent(
+          MATCH,
+          createPhaseChangedEvent(
+            MATCH,
+            at + 1,
+            2,
+            GamePhase.WeaponAttack,
+            GamePhase.PhysicalAttack,
+          ),
+        );
+        // Its phase is closed, and it is still nobody's but its side's.
+        expect(copyOf(leader).entries).toHaveLength(at);
+        refuses(everyEntry(), { ...hidden, sequence: at });
+
+        await leader.appendEvent(
+          MATCH,
+          createGameEndedEvent(
+            MATCH,
+            at + 2,
+            2,
+            GamePhase.PhysicalAttack,
+            GameSide.Player,
+            'concede',
+          ),
+        );
+        expect(copyOf(leader).entries).toHaveLength(at + 3);
+        expect(away.receiveMatchRecord(MATCH, copyOf(leader))).toMatchObject({
+          kind: 'accepted',
+        });
+        expect(rowsOf(away)).toEqual(rowsOf(leader));
+      },
+    );
 
     it('keeps hidden minefields back until they are shown', async () => {
       await mines({ minefield: { damagePerLeg: 6, hidden: true } });

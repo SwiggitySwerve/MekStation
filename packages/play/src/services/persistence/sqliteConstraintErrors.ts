@@ -18,8 +18,13 @@
  * prebuilt binary and a locally compiled one.
  */
 
-/** Reads `error.message` from any shape without assuming a realm. */
-function messageOf(error: unknown): string {
+/**
+ * Reads `error.message` from any shape without assuming a realm; empty
+ * string when absent. Callers key on it to find the colliding column (for
+ * example telling a duplicate-identity collision apart from a
+ * sequence-slot collision).
+ */
+export function sqliteConstraintMessage(error: unknown): string {
   if (typeof error !== 'object' || error === null) return '';
   const { message } = error as { message?: unknown };
   return typeof message === 'string' ? message : '';
@@ -39,14 +44,7 @@ function codeOf(error: unknown): string {
  */
 export function isSqliteUniqueConstraintError(error: unknown): boolean {
   if (codeOf(error).startsWith('SQLITE_CONSTRAINT')) return true;
-  return /UNIQUE constraint failed|PRIMARY KEY/i.test(messageOf(error));
-}
-
-/**
- * The violation's message, for callers that key on the colliding
- * column (for example telling a duplicate-identity collision apart
- * from a sequence-slot collision). Empty string when absent.
- */
-export function sqliteConstraintMessage(error: unknown): string {
-  return messageOf(error);
+  return /UNIQUE constraint failed|PRIMARY KEY/i.test(
+    sqliteConstraintMessage(error),
+  );
 }

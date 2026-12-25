@@ -17,7 +17,7 @@ import {
   detectAmmoSubType,
   getAmmoColors,
   getCategoryAccentClass,
-  getCategoryLabel,
+  getCategoryColors,
   getEquipmentAccentClasses,
   HEATSINK_COLORS,
 } from '@/utils/colors/equipmentColors';
@@ -335,7 +335,10 @@ describe('critical slot rows apply the protected hues', () => {
       EquipmentCategory.BALLISTIC_WEAPON,
       EquipmentCategory.MISSILE_WEAPON,
     ])
-      expectTinted(chip(getCategoryLabel(category)), equipment[category]);
+      expectTinted(
+        chip(getCategoryColors(category).label),
+        equipment[category],
+      );
     expectTinted(chip(heatSink.label), equipment.heatsink);
     expect(chip(heatSink.label).className).not.toMatch(/HeatSink|criticalAmmo/);
     expectTinted(chip(ammo.keyLabel), equipment[EquipmentCategory.AMMUNITION]);

@@ -1,15 +1,22 @@
 import { render, screen, waitFor } from '@testing-library/react';
 
+import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { joinCoopCampaign } from '@/pages-modules/gameplay/campaigns/joinCoopCampaign';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 import { HomeDoorGate } from '../HomeDoorGate';
 import { readMultiplayerToken } from '../multiplayerAuthTokenStore';
 
 const mockRouter = {
+  isReady: true,
   pathname: '/multiplayer/lobby/[roomCode]',
   query: { roomCode: 'ABC234' } as Record<string, string>,
 };
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
+
+jest.mock('@/pages-modules/gameplay/campaigns/joinCoopCampaign', () => ({
+  joinCoopCampaign: jest.fn(),
+}));
 
 const token = encodeTokenForWire({
   playerId: 'pid_guest',
@@ -30,8 +37,15 @@ beforeEach(() => {
   window.sessionStorage.clear();
   fetchMock.mockReset().mockResolvedValue({
     ok: true,
-    json: async () => ({ token, displayName: 'Robin', matchId: 'match-1' }),
+    json: async () => ({
+      token,
+      displayName: 'Robin',
+      matchId: 'match-1',
+      roomCode: 'ABC234',
+    }),
   });
+  jest.mocked(joinCoopCampaign).mockReset().mockResolvedValue('camp-1');
+  mockRouter.query = { roomCode: 'ABC234' };
   global.fetch = fetchMock;
   mockRouter.pathname = '/multiplayer/lobby/[roomCode]';
 });
@@ -64,10 +78,62 @@ it('refuses every other screen in plain words', async () => {
   mockRouter.pathname = '/gameplay/campaigns';
   render(page());
   expect(
-    await screen.findByText(/co-op campaign from another computer/),
+    await screen.findByText(/only play the game you were invited to/),
   ).toBeInTheDocument();
   expect(screen.queryByText('the page')).not.toBeInTheDocument();
-  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('joins the co-op campaign before one of its pages mounts', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  fetchMock.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      token,
+      displayName: 'Robin',
+      matchId: 'session-1',
+      roomCode: 'ABC234',
+      campaignId: 'camp-1',
+    }),
+  });
+  mockRouter.pathname = '/gameplay/campaigns/[id]/missions';
+  mockRouter.query = { id: 'camp-1' };
+  let joined = (_id: string): void => undefined;
+  jest
+    .mocked(joinCoopCampaign)
+    .mockReturnValue(new Promise((resolve) => (joined = resolve)));
+  render(page());
+  await waitFor(() =>
+    expect(joinCoopCampaign).toHaveBeenCalledWith(
+      expect.objectContaining({ roomCode: 'ABC234' }),
+    ),
+  );
+  expect(readCoopCampaignToken('session-1')).toMatchObject({
+    playerId: 'pid_guest',
+    wireToken: token,
+  });
+  expect(screen.queryByText('the page')).not.toBeInTheDocument();
+  joined('camp-1');
+  expect(await screen.findByText('the page')).toBeInTheDocument();
+});
+
+it('refuses another campaign than the one the door is open for', async () => {
+  document.cookie = 'mekstation_door=1; Path=/';
+  fetchMock.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      token,
+      displayName: 'Robin',
+      matchId: 'session-1',
+      roomCode: 'ABC234',
+      campaignId: 'camp-1',
+    }),
+  });
+  mockRouter.pathname = '/gameplay/campaigns/[id]';
+  mockRouter.query = { id: 'camp-2' };
+  render(page());
+  expect(
+    await screen.findByText(/only play the game you were invited to/),
+  ).toBeInTheDocument();
 });
 
 it('says so when the host has closed the door', async () => {

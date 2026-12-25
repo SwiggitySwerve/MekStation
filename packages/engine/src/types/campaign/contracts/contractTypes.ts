@@ -9,8 +9,6 @@
  * @module campaign/contracts/contractTypes
  */
 
-import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
-
 // =============================================================================
 // Contract Type Enum
 // =============================================================================
@@ -96,12 +94,6 @@ export interface IContractTypeDefinition {
     readonly min: number;
     readonly max: number;
   };
-
-  /** Primary combat roles for this contract type */
-  readonly primaryRoles: readonly CombatRole[];
-
-  /** Whether this contract type is available for player selection */
-  readonly available: boolean;
 }
 
 // =============================================================================
@@ -132,8 +124,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Defend a fixed position or installation',
     durationMonths: 18,
     opsTempo: { min: 1.0, max: 1.0 },
-    primaryRoles: [CombatRole.FRONTLINE, CombatRole.AUXILIARY],
-    available: true,
   },
 
   [AtBContractType.CADRE_DUTY]: {
@@ -142,8 +132,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Train and mentor local forces',
     durationMonths: 12,
     opsTempo: { min: 0.8, max: 0.8 },
-    primaryRoles: [CombatRole.TRAINING, CombatRole.CADRE],
-    available: true,
   },
 
   [AtBContractType.SECURITY_DUTY]: {
@@ -152,8 +140,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Provide security for a location or convoy',
     durationMonths: 6,
     opsTempo: { min: 1.2, max: 1.2 },
-    primaryRoles: [CombatRole.PATROL, CombatRole.AUXILIARY],
-    available: true,
   },
 
   [AtBContractType.RIOT_DUTY]: {
@@ -162,8 +148,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Suppress civil unrest and maintain order',
     durationMonths: 4,
     opsTempo: { min: 1.0, max: 1.0 },
-    primaryRoles: [CombatRole.FRONTLINE, CombatRole.PATROL],
-    available: true,
   },
 
   [AtBContractType.RETAINER]: {
@@ -172,8 +156,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Maintain readiness on standby',
     durationMonths: 12,
     opsTempo: { min: 1.3, max: 1.3 },
-    primaryRoles: [CombatRole.RESERVE, CombatRole.AUXILIARY],
-    available: true,
   },
 
   // =========================================================================
@@ -186,8 +168,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Conduct a raid to distract enemy forces',
     durationMonths: 3,
     opsTempo: { min: 1.8, max: 1.8 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.PATROL],
-    available: true,
   },
 
   [AtBContractType.OBJECTIVE_RAID]: {
@@ -196,8 +176,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Raid to capture or destroy a specific objective',
     durationMonths: 3,
     opsTempo: { min: 1.6, max: 1.6 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.FRONTLINE],
-    available: true,
   },
 
   [AtBContractType.RECON_RAID]: {
@@ -206,8 +184,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Conduct reconnaissance in force',
     durationMonths: 3,
     opsTempo: { min: 1.6, max: 1.6 },
-    primaryRoles: [CombatRole.PATROL, CombatRole.MANEUVER],
-    available: true,
   },
 
   [AtBContractType.EXTRACTION_RAID]: {
@@ -216,8 +192,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Raid to extract personnel or assets',
     durationMonths: 3,
     opsTempo: { min: 1.6, max: 1.6 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.FRONTLINE],
-    available: true,
   },
 
   [AtBContractType.ASSASSINATION]: {
@@ -226,8 +200,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Eliminate a high-value target',
     durationMonths: 3,
     opsTempo: { min: 1.9, max: 1.9 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.PATROL],
-    available: true,
   },
 
   [AtBContractType.OBSERVATION_RAID]: {
@@ -236,8 +208,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Raid to observe and report on enemy activity',
     durationMonths: 3,
     opsTempo: { min: 1.6, max: 1.6 },
-    primaryRoles: [CombatRole.PATROL, CombatRole.MANEUVER],
-    available: true,
   },
 
   // =========================================================================
@@ -250,8 +220,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Conduct sustained guerrilla operations',
     durationMonths: 24,
     opsTempo: { min: 2.1, max: 2.1 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.PATROL],
-    available: true,
   },
 
   [AtBContractType.ESPIONAGE]: {
@@ -260,8 +228,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Gather intelligence through covert operations',
     durationMonths: 12,
     opsTempo: { min: 2.4, max: 2.4 },
-    primaryRoles: [CombatRole.PATROL, CombatRole.AUXILIARY],
-    available: true,
   },
 
   [AtBContractType.SABOTAGE]: {
@@ -270,8 +236,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Conduct sabotage operations against enemy infrastructure',
     durationMonths: 24,
     opsTempo: { min: 2.4, max: 2.4 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.PATROL],
-    available: true,
   },
 
   [AtBContractType.TERRORISM]: {
@@ -280,8 +244,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Conduct terror operations to demoralize enemy',
     durationMonths: 3,
     opsTempo: { min: 1.9, max: 1.9 },
-    primaryRoles: [CombatRole.MANEUVER, CombatRole.PATROL],
-    available: true,
   },
 
   // =========================================================================
@@ -294,8 +256,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Conduct a large-scale planetary assault',
     durationMonths: 9,
     opsTempo: { min: 1.5, max: 1.5 },
-    primaryRoles: [CombatRole.FRONTLINE, CombatRole.MANEUVER],
-    available: true,
   },
 
   [AtBContractType.RELIEF_DUTY]: {
@@ -304,8 +264,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Provide relief and humanitarian assistance',
     durationMonths: 9,
     opsTempo: { min: 1.4, max: 1.4 },
-    primaryRoles: [CombatRole.AUXILIARY, CombatRole.TRAINING],
-    available: true,
   },
 
   [AtBContractType.PIRATE_HUNTING]: {
@@ -314,8 +272,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Hunt and eliminate pirate forces',
     durationMonths: 6,
     opsTempo: { min: 1.0, max: 1.0 },
-    primaryRoles: [CombatRole.PATROL, CombatRole.MANEUVER],
-    available: true,
   },
 
   [AtBContractType.MOLE_HUNTING]: {
@@ -324,29 +280,8 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     description: 'Hunt and eliminate infiltrators and saboteurs',
     durationMonths: 6,
     opsTempo: { min: 1.2, max: 1.2 },
-    primaryRoles: [CombatRole.PATROL, CombatRole.FRONTLINE],
-    available: true,
   },
 };
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-/**
- * Type guard to check if a value is an AtBContractType.
- *
- * @param value - The value to check
- * @returns true if the value is a valid AtBContractType
- *
- * @example
- * if (isAtBContractType(value)) {
- *   // value is AtBContractType
- * }
- */
-export function isAtBContractType(value: unknown): value is AtBContractType {
-  return Object.values(AtBContractType).includes(value as AtBContractType);
-}
 
 // =============================================================================
 // Helper Functions
@@ -367,51 +302,5 @@ export function getContractTypesByGroup(
 ): AtBContractType[] {
   return Object.entries(CONTRACT_TYPE_DEFINITIONS)
     .filter(([_, def]) => def.group === group)
-    .map(([type]) => type as AtBContractType);
-}
-
-/**
- * Gets the operational tempo range for a contract type.
- *
- * @param contractType - The contract type
- * @returns The ops tempo range (min and max multipliers)
- *
- * @example
- * const tempo = getOpsTempo(AtBContractType.GARRISON_DUTY);
- * // Returns: { min: 1.0, max: 1.0 }
- */
-export function getOpsTempo(contractType: AtBContractType): {
-  min: number;
-  max: number;
-} {
-  const def = CONTRACT_TYPE_DEFINITIONS[contractType];
-  return def.opsTempo;
-}
-
-/**
- * Gets the contract duration in months for a contract type.
- *
- * @param contractType - The contract type
- * @returns Duration in months
- *
- * @example
- * const duration = getContractDuration(AtBContractType.GARRISON_DUTY);
- * // Returns: 18
- */
-export function getContractDuration(contractType: AtBContractType): number {
-  return CONTRACT_TYPE_DEFINITIONS[contractType].durationMonths;
-}
-
-/**
- * Gets all available contract types.
- *
- * @returns Array of available contract types
- *
- * @example
- * const available = getAvailableContractTypes();
- */
-export function getAvailableContractTypes(): AtBContractType[] {
-  return Object.entries(CONTRACT_TYPE_DEFINITIONS)
-    .filter(([_, def]) => def.available)
     .map(([type]) => type as AtBContractType);
 }

@@ -47,6 +47,7 @@ import {
   protoJumpLimit,
   protoTonnageChangeError,
 } from '@/utils/construction/protomech';
+import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuirks';
 
 export type { ProtoMechStore } from '@/unit-editor/protoMechState';
 
@@ -122,6 +123,7 @@ export function createProtoMechStore(
           // =================================================================
 
           ...createUnitIdentityActions<ProtoMechStore>(set),
+          ...createSmallUnitQuirkActions<ProtoMechStore>(set),
 
           // =================================================================
           // Classification Actions
@@ -224,22 +226,6 @@ export function createProtoMechStore(
                 walkMP,
                 cruiseMP: walkMP,
                 flankMP: computeRunMP(walkMP, state.hasMyomerBooster),
-                ...modificationPatch(),
-              };
-            }),
-
-          setCruiseMP: (cruiseMP) =>
-            set((state) => {
-              const walkMP = Math.max(1, cruiseMP);
-              return {
-                walkMP,
-                cruiseMP: walkMP,
-                flankMP: computeRunMP(walkMP, state.hasMyomerBooster),
-                engineRating: computeProtoEngineRating(
-                  state.tonnage,
-                  walkMP,
-                  state.chassisType,
-                ),
                 ...modificationPatch(),
               };
             }),
@@ -357,8 +343,8 @@ export function createProtoMechStore(
                 state.chassisType,
                 hasMainGun,
               ),
-              // Clear the weapon ID when disabling the main gun mount
-              mainGunWeaponId: hasMainGun ? undefined : undefined,
+              // Clear the weapon ID on every main gun toggle
+              mainGunWeaponId: undefined,
               ...modificationPatch(),
             })),
 

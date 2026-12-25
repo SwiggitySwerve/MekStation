@@ -10,6 +10,7 @@
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   type Facing,
+  type ICombatLog,
   type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
@@ -32,14 +33,18 @@ import {
   terrainPilotingModifier,
 } from '../movement/terrainFeatureQueries';
 import { effectiveSessionGrid } from '../sessionTerrain';
+import { appendImplantReactions } from '../suicideImplants';
 import { getUnitOperability } from '../unitOperability';
 import { drivingTarget } from '../vehicleAirborneCrash';
-import { dislodgeByShakeOff } from './swarmDislodge';
+import { swarmDamage } from './swarmDamage';
+import { dislodgeByShakeOff, swarmerFlies } from './swarmDislodge';
 
 /** The order's name on the movement bar and in hosted matches. */
 export const SHAKE_OFF_SWARM_LABEL = 'Shake Off Swarm';
 /** The reason its roll records, which names the roll in the log. */
 export const SHAKE_OFF_SWARM_REASON = 'Shake off swarming infantry';
+/** The same for a swarmed 'Mech that drops prone. */
+export const DROP_ON_SWARM_REASON = 'Drop prone on swarming infantry';
 
 function mpFor(
   unit: Pick<IUnitGameState, 'heat'>,
@@ -109,6 +114,7 @@ interface IDraftedMove {
   readonly path: readonly IHexCoordinate[];
   readonly backward?: true;
   readonly backwardHexes?: readonly number[];
+  readonly stayProne?: true;
 }
 
 /**
@@ -139,7 +145,7 @@ interface IShakeOffInput {
  * one more against magnetic claws. Undefined when nothing is attached.
  */
 export function shakeOffSwarmTargetNumber(
-  session: IGameSession,
+  session: ICombatLog,
   { unitId, grid }: IShakeOffInput,
 ): number | undefined {
   const unit = session.currentState.units[unitId];
@@ -153,7 +159,7 @@ export function shakeOffSwarmTargetNumber(
   const airborne = (vehicle.altitude ?? 0) > 0;
   const piloting =
     unit.piloting ??
-    session.units.find(({ id }) => id === unitId)?.piloting ??
+    session.units?.find(({ id }) => id === unitId)?.piloting ??
     5;
   return (
     drivingTarget({ unit: { ...unit, piloting }, vehicle }) +
@@ -168,15 +174,33 @@ export function shakeOffSwarmTargetNumber(
 }
 
 /**
+ * Whether the riders can still hurt the vehicle (a squad's hit also rolls for
+ * a critical) and the roll can succeed on 2D6: the computer's reason to try.
+ */
+export function worthShakingOff(
+  session: ICombatLog,
+  input: IShakeOffInput,
+): boolean {
+  const { units } = session.currentState;
+  const squad = units[units[input.unitId]?.swarmedByUnitId ?? ''];
+  return (
+    squad !== undefined &&
+    getUnitOperability(squad).canAct &&
+    (squad.combatState?.kind === 'squad' || swarmDamage(squad) > 0) &&
+    (shakeOffSwarmTargetNumber(session, input) ?? Infinity) <= 12
+  );
+}
+
+/**
  * Roll the order once the move is made. On a success the squad comes off: it
  * drowns in water; otherwise a platoon takes 3D6 and each trooper of a squad
  * 1 point, or the vehicle's height when it is in the air, where jumping and
  * flying infantry take none (SwarmShakeOffHandler.java:82-150).
  */
-export function appendShakeOffSwarm(
-  session: IGameSession,
+export function appendShakeOffSwarm<Log extends ICombatLog>(
+  session: Log,
   input: IShakeOffInput & { readonly d6Roller: D6Roller },
-): IGameSession {
+): Log {
   const unit = session.currentState.units[input.unitId];
   const squadId = unit?.swarmedByUnitId;
   const targetNumber = shakeOffSwarmTargetNumber(session, input);
@@ -205,7 +229,9 @@ export function appendShakeOffSwarm(
       roll,
       modifiers:
         targetNumber -
-        (session.units.find(({ id }) => id === unit.id)?.piloting ?? 5),
+        (session.units?.find(({ id }) => id === unit.id)?.piloting ??
+          unit.piloting ??
+          5),
       passed,
       reason,
     }),
@@ -213,12 +239,20 @@ export function appendShakeOffSwarm(
   if (!passed) return rolled;
   const board = effectiveSessionGrid(session, input.grid);
   const altitude = unit.combatState.state.altitude ?? 0;
-  return dislodgeByShakeOff(rolled, squadId, {
+  const shaken = dislodgeByShakeOff(rolled, squadId, {
     trooperDamage: altitude > 0 ? altitude : 1,
-    unharmed: altitude > 0 && input.squadFlies === true,
+    unharmed:
+      altitude > 0 &&
+      (input.squadFlies === true ||
+        swarmerFlies(session.units?.find(({ id }) => id === squadId))),
     intoWater: board ? fallWaterDepth(board, unit.position) > 0 : false,
     d6Roller: input.d6Roller,
   });
+  return appendImplantReactions(
+    shaken,
+    shaken.events.slice(rolled.events.length),
+    input,
+  );
 }
 
 /** What a player is told before giving the order. */

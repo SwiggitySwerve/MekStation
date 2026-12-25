@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { DamagedMatch } from '@/components/multiplayer/DamagedMatch';
 import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
@@ -31,7 +32,6 @@ import {
   readMultiplayerToken,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
-import { useGmCorrectionProducers } from '@/pages-modules/multiplayer/useGmCorrectionProducers';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
@@ -100,6 +100,8 @@ function useAutoOccupySeat(
 ): void {
   useEffect(() => {
     if (!session.lobbyState || !tokenState) return;
+    // The host got a seat with the match. Without one they left it on purpose.
+    if (session.lobbyState.hostPlayerId === tokenState.token.playerId) return;
     const ownSeat = session.lobbyState.seats.find(
       (s) => s.occupant?.playerId === tokenState.token.playerId,
     );
@@ -415,26 +417,11 @@ export default function LobbyPage(): React.ReactElement {
     setTokenState(null);
   }, [roomCode, terminalStaleCredentialRejected]);
 
-  const { onPreviewRewind, onConfirmRewind } = useGmRewindProducers({
-    matchId: resolution?.matchId ?? null,
-    wireToken: tokenState?.wireToken ?? null,
-    mirrorEvents: session.mirrorEvents,
-  });
-  // WHY here and not in the surface: the correction producers need the
-  // match identity and the wire token, which only the page holds. Without
-  // this the host GM's correction controls never mounted in production -
-  // the surface renders them only when both handlers are passed, and the
-  // sole caller that passed them was the /e2e proof page.
-  const {
-    onPreviewHostGmCorrection,
-    setPrivateReason,
-    onApproveHostGmCorrection,
-    canApproveHostGmCorrection,
-  } = useGmCorrectionProducers({
-    matchId: resolution?.matchId ?? null,
-    wireToken: tokenState?.wireToken ?? null,
-    mirrorEvents: session.mirrorEvents,
-  });
+  const { rewindPoints, onPreviewRewind, onConfirmRewind } =
+    useGmRewindProducers({
+      matchId: resolution?.matchId ?? null,
+      wireToken: tokenState?.wireToken ?? null,
+    });
   const roster = useLobbyBattleRoster(
     session.mirrorSession,
     session.lobbyState?.seats,
@@ -477,6 +464,14 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
+
+  if (session.closedInfo?.code === 'MATCH_QUARANTINED' && resolution)
+    return (
+      <DamagedMatch
+        matchId={resolution.matchId}
+        wireToken={tokenState.wireToken}
+      />
+    );
 
   const failure = lobbyFailure(session);
   if (failure) {
@@ -541,16 +536,21 @@ export default function LobbyPage(): React.ReactElement {
           onMarkSeatAi={(slotId) =>
             session.sendIntent({ kind: 'MarkSeatAi', slotId })
           }
+          // A host without a side runs the battle and gives no unit orders.
+          spectator={lobbySeats.some(
+            (seat) =>
+              seat.kind === 'spectator' && seat.occupant?.playerId === playerId,
+          )}
+          onRevealUnit={(unitId, detail) =>
+            session.sendIntent({ kind: 'RevealUnit', unitId, detail })
+          }
           status={session.status}
           pausedInfo={session.pausedInfo}
           closedInfo={session.closedInfo}
           intentError={session.intentError}
           onClearIntentError={session.clearIntentError}
           onSendGameIntent={session.sendGameIntent}
-          onPreviewHostGmCorrection={onPreviewHostGmCorrection}
-          onApproveHostGmCorrection={onApproveHostGmCorrection}
-          canApproveHostGmCorrection={canApproveHostGmCorrection}
-          onPrivateReasonChange={setPrivateReason}
+          rewindPoints={rewindPoints}
           onPreviewRewind={onPreviewRewind}
           onConfirmRewind={onConfirmRewind}
           clientLifecycle={session.clientLifecycle}
@@ -607,11 +607,23 @@ export default function LobbyPage(): React.ReactElement {
           </div>
         )}
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        {session.intentError?.reason && (
+          <Notice
+            className="mb-4"
+            tone={session.intentError.kind ? 'info' : 'warning'}
+          >
+            {session.intentError.reason}
+          </Notice>
+        )}
         <LobbyPanel
           lobbyState={session.lobbyState}
+          ownPicks={session.ownPicks}
           myPlayerId={playerId}
           offline={reconnecting}
-          onIntent={session.sendIntent}
+          onIntent={(intent) => {
+            session.clearIntentError();
+            session.sendIntent(intent);
+          }}
           onLeave={() => {
             const ownSeat = lobbySeats.find(
               (seat) => seat.occupant?.playerId === playerId,

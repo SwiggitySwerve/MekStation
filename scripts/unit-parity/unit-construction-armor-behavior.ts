@@ -32,15 +32,12 @@ import {
 import {
   buildSubtypeBoundaryProbeDesigns,
   probeBoundaryCell,
-  type BoundaryProbeVariant,
   type IBoundaryBehaviorProbeOptions,
-  type IBoundaryEvaluationRequest,
   type IBoundaryProbeConfig,
   type ISubtypeBoundaryProbeDesign,
   type ISubtypeBoundarySpecBuilder,
 } from './unit-construction-behavior-boundary';
 import {
-  probeCellsById,
   removeBlkTag,
   replaceBlkTag,
   replaceBlkTransporterPrefix,
@@ -124,13 +121,7 @@ const NON_CONSUMER_REASONS: Readonly<Record<ArmorNonConsumerCellId, string>> = {
 
 export type ArmorProbeStatus = BehaviorProbeStatus | 'non-armor-rejection';
 
-export type ArmorProbeVariant = BoundaryProbeVariant;
-
-export type IArmorEvaluationRequest = IBoundaryEvaluationRequest;
-
 export type IArmorBehaviorProbeOptions = IBoundaryBehaviorProbeOptions;
-
-export type ISubtypeArmorProbeDesign = ISubtypeBoundaryProbeDesign;
 
 export interface ISubtypeArmorObservation {
   readonly subtype: string;
@@ -335,7 +326,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
   WarShip: {
     owner: AEROSPACE_ARMOR_OWNER('WarShipUnitHandler'),
     mutation:
-      'Armor 162.0 t (121 pts) > 160.0 t max (WarShip SI 40; cargobay 74440 -> 73940 t, 199602.0 t <= 200000.0 t)',
+      'Armor 162.0 t (121 pts) > 160.0 t max (WarShip SI 40; cargobay 74258 -> 73758 t, 199602.0 t <= 200000.0 t)',
     build: (spec) => {
       if (spec.kind !== 'blk') {
         throw new Error('WarShip armor probe requires blk spec');
@@ -343,7 +334,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
       const headroom = replaceBlkTransporterPrefix(
         spec.baseline,
         'cargobay:',
-        'cargobay:73940.0:1:1::-1:0',
+        'cargobay:73758.0:1:1::-1:0',
         'armor',
       );
       return {
@@ -395,7 +386,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
   SpaceStation: {
     owner: AEROSPACE_ARMOR_OWNER('SpaceStationUnitHandler'),
     mutation:
-      'Armor 894.0 t (721 pts) > 893.0 t max (SpaceStation SI 5; cargobay 48596.5 -> 47596.5 t, 49826.5 t <= 50000.0 t)',
+      'Armor 894.0 t (721 pts) > 893.0 t max (SpaceStation SI 5; cargobay 48288.5 -> 47288.5 t, 49826.5 t <= 50000.0 t)',
     build: (spec) => {
       if (spec.kind !== 'blk') {
         throw new Error('SpaceStation armor probe requires blk spec');
@@ -403,7 +394,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
       const headroom = replaceBlkTransporterPrefix(
         spec.baseline,
         'cargobay:',
-        'cargobay:47596.5:1:1::-1:0',
+        'cargobay:47288.5:1:1::-1:0',
         'armor',
       );
       return {
@@ -446,7 +437,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
  */
 export function buildSubtypeArmorProbeDesigns(
   cellId: ArmorConsumerCellId,
-): readonly ISubtypeArmorProbeDesign[] {
+): readonly ISubtypeBoundaryProbeDesign[] {
   return buildSubtypeBoundaryProbeDesigns(
     cellId,
     CELL_DESIGN_SPECS,
@@ -530,14 +521,5 @@ export function armorBehaviorLocalSetting(
     ctx.family,
     ctx.verifierClass,
     probeCellShowCorrectArmor(ctx.family, ctx.verifierClass, options),
-  );
-}
-
-/** Probe every pinned `showCorrectArmor` consumer cell deterministically. */
-export function probeAllArmorBehaviorCells(
-  options: IArmorBehaviorProbeOptions = {},
-): Record<ArmorConsumerCellId, IArmorBehaviorCellResult> {
-  return probeCellsById(ARMOR_CONSUMER_CELL_IDS, (family, verifierClass) =>
-    probeCellShowCorrectArmor(family, verifierClass, options),
   );
 }

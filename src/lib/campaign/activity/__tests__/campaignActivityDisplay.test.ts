@@ -5,6 +5,7 @@ import {
   campaignActivityFeedNotice,
   displayRowsFromCampaignActivityFeed,
   SHARED_ACTIVITY_LOG_EMPTY_MESSAGE,
+  activityCategoriesFor,
   toCampaignActivityDisplayRow,
   toCampaignActivityDisplayRows,
 } from '../campaignActivityDisplay';
@@ -40,6 +41,16 @@ const LOCAL: IActivityLogEntry = {
   },
 };
 
+describe('activityCategoriesFor', () => {
+  it('offers the game master category only when a row has it', () => {
+    const row = toCampaignActivityDisplayRow(FIRST);
+    expect(activityCategoriesFor([row])).not.toContain('game-master');
+    expect(
+      activityCategoriesFor([row, { ...row, category: 'game-master' }]),
+    ).toContain('game-master');
+  });
+});
+
 describe('toCampaignActivityDisplayRow', () => {
   it('maps ordinal to id and copies day, category, and message', () => {
     expect(toCampaignActivityDisplayRow(FIRST)).toEqual({
@@ -49,6 +60,15 @@ describe('toCampaignActivityDisplayRow', () => {
       message: 'Spent 1,000 C-bills on Refit.',
     });
     expect(toCampaignActivityDisplayRow(SECOND).id).toBe('12');
+  });
+});
+
+describe('a removed player in the log', () => {
+  it('is never shown by their stored id', () => {
+    const removed = 'Removed participant pid_7Qx';
+    expect(
+      toCampaignActivityDisplayRow({ ...FIRST, message: removed }).message,
+    ).toBe('Removed participant Player');
   });
 });
 

@@ -5,12 +5,12 @@ import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
 import { firedMovementAttackRestriction } from './chargeAndFire';
 import { physicalElevationRestriction } from './elevation';
 import {
-  bothArmsCarryingCargo,
   chargeAttackerCapabilityRestriction,
   chargeAttackerMovementRestriction,
   chargeTargetClassRestriction,
   chargeTargetStateRestriction,
-} from './restrictionActionValidationHelpers';
+} from './restrictionChargeValidationHelpers';
+import { bothArmsCarryingCargo } from './restrictionLimbValidationHelpers';
 import {
   DEFAULT_STANDING_MEK_HEIGHT,
   PUSH_BLOCKED_TARGET_OBJECT_TYPES,
@@ -284,7 +284,9 @@ function pushPostureAndActionRestriction(
   if (input.pushDestinationValid === false) {
     return blocked('Push destination blocked', 'DestinationBlocked');
   }
-  if (input.pushTargetDirectlyAhead === false) {
+  // Nothing in the attacker's own hex is ahead of its feet
+  // (PushAttackAction.java:245-248).
+  if (input.pushTargetDirectlyAhead === false || input.targetDistance === 0) {
     return blocked(
       'Push target must be directly ahead of attacker facing',
       'TargetNotDirectlyAhead',

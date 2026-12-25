@@ -6,6 +6,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { convertToLegacyDayReport } from '@/lib/campaign/dayAdvancement';
 import { unitMarketProcessor } from '@/lib/campaign/processors/marketProcessors';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
@@ -25,6 +26,8 @@ const NEW_OPTIONS = [
   'standingChangesUnitMarket',
   'standingChangesHousing',
 ] as const;
+
+beforeAll(loadFactionForces);
 
 /** A save from before the options, with `set` on top. */
 function company(set: Partial<ICampaignOptions> = {}, regard = 0): ICampaign {

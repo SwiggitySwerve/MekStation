@@ -1,4 +1,8 @@
+import type { IUnitGameState, UnitOrder } from '@/types/gameplay';
+
 import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
+
+import { hasSPA } from '../spaModifiers/canonicalize';
 
 /**
  * MegaMek 48fcb2f64, ConvInfantry.java:92 and BattleArmor.java:69.
@@ -29,4 +33,20 @@ export function isSmallUnit(
   return (
     infantryKind({ combatStateKind: unit?.combatState?.kind }) !== undefined
   );
+}
+
+/** Whether this is a platoon or squad whose troopers carry the implants. */
+export function carriesSuicideImplants(
+  unit: Pick<IUnitGameState, 'combatState' | 'abilities'>,
+): boolean {
+  const kind = unit.combatState?.kind;
+  return (
+    (kind === 'platoon' || kind === 'squad') &&
+    hasSPA(unit.abilities ?? [], 'suicide_implants')
+  );
+}
+
+/** An order to set the implants off, an attack of the weapon phase. */
+export function isDetonationOrder(order: UnitOrder): boolean {
+  return order === 'detonate' || order === 'detonate-half';
 }

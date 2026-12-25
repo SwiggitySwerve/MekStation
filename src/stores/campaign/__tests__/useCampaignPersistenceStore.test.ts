@@ -81,7 +81,8 @@ function jsonResponse(status: number, body: unknown): Response {
 /**
  * The typed 409 the PUT boundary now returns: the reason the base could
  * not be reconstructed, the one safe recovery, and the server's record so
- * take-server still has something to adopt.
+ * take-server still has something to adopt. The record differs from what was
+ * sent, or there would be no conflict.
  */
 function conflictResponse(record: SerializedCampaign): Response {
   return jsonResponse(409, {
@@ -90,7 +91,10 @@ function conflictResponse(record: SerializedCampaign): Response {
     recoveryAction: 'resync-to-active-head',
     conflictingFields: [],
     currentVersion: record.version,
-    current: record,
+    current: {
+      ...record,
+      body: { ...record.body, description: 'Saved elsewhere' },
+    },
   });
 }
 
@@ -832,14 +836,6 @@ describe('useCampaignPersistenceStore', () => {
     const state = useCampaignPersistenceStore.getState();
     expect(state.saveState).toBe('error');
     expect(state.errorMessage).toBe('network down');
-  });
-
-  it('clearError returns an errored store to idle', async () => {
-    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network down'));
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-    useCampaignPersistenceStore.getState().clearError();
-    expect(useCampaignPersistenceStore.getState().saveState).toBe('idle');
   });
 
   // ---------------------------------------------------------------------------

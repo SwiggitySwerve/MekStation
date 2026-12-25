@@ -13,17 +13,26 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import {
-  unjudgedVictoryNote,
+  battleMissionNamed,
+  BATTLE_MISSIONS,
+} from '@/lib/quick-game/quickGameScenarios';
+import {
+  CUSTOM_OBJECTIVE_MAX_LENGTH,
+  victoryDecidedByNote,
   VictoryConditionType,
   type IVictoryCondition,
 } from '@/types/encounter';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
 
+import { WholeNumberField } from './WholeNumberField';
+
+/** A primary objective; a mission is chosen by its name. */
 type PrimaryVictoryConditionType =
   | VictoryConditionType.DestroyAll
   | VictoryConditionType.Cripple
   | VictoryConditionType.Retreat
-  | VictoryConditionType.Custom;
+  | VictoryConditionType.Custom
+  | `mission:${string}`;
 
 interface ScenarioRulesEditorProps {
   victoryConditions: readonly IVictoryCondition[];
@@ -72,8 +81,18 @@ const PRIMARY_VICTORY_OPTIONS: readonly {
   { type: VictoryConditionType.DestroyAll, label: 'Destroy All Enemies' },
   { type: VictoryConditionType.Cripple, label: 'Cripple Enemy Force' },
   { type: VictoryConditionType.Retreat, label: 'Force Enemy Retreat' },
+  ...BATTLE_MISSIONS.map(({ label }) => ({
+    type: `mission:${label}` as const,
+    label,
+  })),
   { type: VictoryConditionType.Custom, label: 'Custom Objective' },
 ];
+
+/** Turns a mission starts with where the encounter had no limit. */
+const MISSION_TURNS = 15;
+
+const missionOf = (primaryType: PrimaryVictoryConditionType) =>
+  BATTLE_MISSIONS.find(({ label }) => primaryType === `mission:${label}`);
 
 function clampInteger(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -112,6 +131,15 @@ function buildVictoryConditions({
   readonly customDescription: string;
 }): readonly IVictoryCondition[] {
   const next: IVictoryCondition[] = [];
+  const chosen = missionOf(primaryType);
+  if (chosen)
+    return [
+      { type: VictoryConditionType.Mission, mission: chosen.mission },
+      {
+        type: VictoryConditionType.TurnLimit,
+        turnLimit: clampInteger(turnLimit || MISSION_TURNS, 1, 99),
+      },
+    ];
 
   switch (primaryType) {
     case VictoryConditionType.Cripple:
@@ -126,7 +154,7 @@ function buildVictoryConditions({
     case VictoryConditionType.Custom:
       next.push({
         type: VictoryConditionType.Custom,
-        description: customDescription || 'Custom objective',
+        description: customDescription,
       });
       break;
     case VictoryConditionType.DestroyAll:
@@ -148,6 +176,8 @@ function buildVictoryConditions({
 function normalizedPrimaryType(
   condition: IVictoryCondition,
 ): PrimaryVictoryConditionType {
+  const mission = battleMissionNamed(condition.mission);
+  if (mission) return `mission:${mission.label}`;
   if (
     condition.type === VictoryConditionType.Cripple ||
     condition.type === VictoryConditionType.Retreat ||
@@ -169,7 +199,8 @@ export function ScenarioRulesEditor({
   const threshold = primary.threshold ?? 50;
   const turnLimit = turnLimitFrom(victoryConditions);
   const customDescription = primary.description ?? '';
-  const unjudged = unjudgedVictoryNote(primaryType);
+  const mission = missionOf(primaryType);
+  const decidedBy = victoryDecidedByNote(primary.type);
   // Force Enemy Retreat turns Forced Withdrawal on by itself.
   const setByObjective = (ruleId: string) =>
     ruleId === FORCED_WITHDRAWAL &&
@@ -180,6 +211,7 @@ export function ScenarioRulesEditor({
       readonly primaryType: PrimaryVictoryConditionType;
       readonly threshold: number;
       readonly turnLimit: number;
+      readonly customDescription: string;
     }>,
   ) => {
     onChange({
@@ -187,7 +219,7 @@ export function ScenarioRulesEditor({
         primaryType: patch.primaryType ?? primaryType,
         threshold: patch.threshold ?? threshold,
         turnLimit: patch.turnLimit ?? turnLimit,
-        customDescription,
+        customDescription: patch.customDescription ?? customDescription,
       }),
     });
   };
@@ -223,47 +255,37 @@ export function ScenarioRulesEditor({
               primaryType: event.target.value as PrimaryVictoryConditionType,
             })
           }
-          options={PRIMARY_VICTORY_OPTIONS.filter(
-            ({ type }) =>
-              type === primaryType || unjudgedVictoryNote(type) === null,
-          ).map(({ type, label }) => ({ value: type, label }))}
+          options={PRIMARY_VICTORY_OPTIONS.map(({ type, label }) => ({
+            value: type,
+            label,
+          }))}
         />
 
-        <Input
+        <WholeNumberField
           label="Max Turns"
           variant="compact"
           id="turn-limit-input"
           data-testid="turn-limit-input"
-          type="number"
-          min={0}
+          min={mission ? 1 : 0}
           max={99}
-          // An empty field reads "No limit".
           placeholder="No limit"
-          value={turnLimit || ''}
+          emptyValue={mission ? undefined : 0}
+          value={turnLimit}
           disabled={disabled}
-          onChange={(event) =>
-            emitVictoryConditions({
-              turnLimit: clampInteger(Number(event.target.value), 0, 99),
-            })
-          }
+          onValue={(turns) => emitVictoryConditions({ turnLimit: turns })}
         />
 
         {primaryType === VictoryConditionType.Cripple ? (
-          <Input
+          <WholeNumberField
             label="Cripple Threshold %"
             variant="compact"
             id="cripple-threshold-input"
             data-testid="cripple-threshold-input"
-            type="number"
             min={1}
             max={100}
             value={threshold}
             disabled={disabled}
-            onChange={(event) =>
-              emitVictoryConditions({
-                threshold: clampInteger(Number(event.target.value), 1, 100),
-              })
-            }
+            onValue={(percent) => emitVictoryConditions({ threshold: percent })}
           />
         ) : null}
       </div>
@@ -280,14 +302,42 @@ export function ScenarioRulesEditor({
           Forced Withdrawal is on.
         </p>
       )}
-      {unjudged && (
+      {mission && (
         <p
-          role="note"
-          className="mt-3 text-sm text-amber-300"
-          data-testid="unjudged-victory-note"
+          className="text-text-theme-muted mt-3 text-xs"
+          data-testid="mission-summary"
         >
-          {unjudged}
+          {mission.summary} {mission.wipeOut}
         </p>
+      )}
+      {primaryType === VictoryConditionType.Custom && (
+        <div className="mt-3 max-w-2xl">
+          <Input
+            label="Objective Description"
+            variant="compact"
+            id="custom-objective-input"
+            data-testid="custom-objective-input"
+            required
+            maxLength={CUSTOM_OBJECTIVE_MAX_LENGTH}
+            value={customDescription}
+            error={
+              customDescription.trim()
+                ? undefined
+                : 'Describe the custom objective.'
+            }
+            disabled={disabled}
+            onChange={(event) =>
+              emitVictoryConditions({ customDescription: event.target.value })
+            }
+          />
+          <p
+            role="note"
+            className="text-text-theme-muted mt-2 text-xs"
+            data-testid="custom-objective-note"
+          >
+            {decidedBy}
+          </p>
+        </div>
       )}
 
       <div className="mt-6 max-w-2xl space-y-6">

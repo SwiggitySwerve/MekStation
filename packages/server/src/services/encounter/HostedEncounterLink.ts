@@ -14,6 +14,7 @@ import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
+import { tableExists } from '@/services/persistence/tableExists';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
@@ -22,7 +23,6 @@ import { writeEncounterStatus } from './encounterStatusWrite';
 import {
   HOSTED_ENCOUNTER_LINKS_TABLE,
   readHostedEncounterRow,
-  tableExists,
 } from './hostedEncounterCompletion';
 
 export {
@@ -117,6 +117,8 @@ function hostedEncounterConfigError(
     | 'optionalRules'
     | 'crippleThreshold'
     | 'forceRetreat'
+    | 'customObjective'
+    | 'mission'
     | 'environmentalConditions'
     | 'minefields'
   >,
@@ -126,6 +128,9 @@ function hostedEncounterConfigError(
     local.turnLimit === match.turnLimit &&
     local.crippleThreshold === match.crippleThreshold &&
     local.forceRetreat === match.forceRetreat &&
+    local.customObjective === match.customObjective &&
+    toCanonicalJson(local.mission ?? null) ===
+      toCanonicalJson(match.mission ?? null) &&
     toCanonicalJson(local.optionalRules) ===
       toCanonicalJson(match.optionalRules ?? []) &&
     toCanonicalJson(local.environmentalConditions ?? null) ===
@@ -159,6 +164,8 @@ export function linkHostedEncounter(
       | 'optionalRules'
       | 'crippleThreshold'
       | 'forceRetreat'
+      | 'customObjective'
+      | 'mission'
       | 'environmentalConditions'
       | 'minefields'
     >;

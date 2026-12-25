@@ -16,10 +16,12 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 import { InteractivePhase } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
 
+import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { GameplayActionDockSlot } from '../../GameplayLayout.actionDockSlot';
 import { WithdrawalTrailingActions } from '../../GameplayLayout.sections';
 import { TacticalCommandShell } from '../../TacticalCommandShell';
 import { TacticalActionDock } from '../TacticalActionDock';
+import { CommandDeck } from '../TacticalActionDock.deck';
 import {
   describeDockInstruction,
   describeLockedOrders,
@@ -87,6 +89,86 @@ describe('planDockCommands', () => {
       expect(entry.availability).toBe(gate);
     }
     expect(plan.gateRefusal).toBe('Board is behind.');
+  });
+});
+
+describe('CommandDeck while the unit chooses its shots', () => {
+  it('marks the orders with an icon, which share one row on a small screen', () => {
+    const order = (weaponId: string, label: string) => ({
+      weaponId,
+      on: true,
+      label,
+      detail: '',
+    });
+    const ctx = makeCtx({
+      phase: GamePhase.WeaponAttack,
+      activeUnitEquipmentOrders: [
+        order('flip_arms', 'Flip Arms to the Rear'),
+        order('dump-ammo:bin', 'Dump Ammunition (AC/20)'),
+        order('blue-shield', 'Blue Shield On'),
+      ],
+    });
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'combat'),
+      ctx,
+      undefined,
+      { hidePhaseAdvance: true },
+    );
+    const systems = document.body.appendChild(document.createElement('div'));
+    const surface = { shooting: {}, movementActor: null, systems } as never;
+    render(
+      <BattleSurface.Provider value={surface}>
+        <CommandDeck plan={plan} onDispatch={jest.fn()} />
+      </BattleSurface.Provider>,
+    );
+    const marked = (text: string) =>
+      Array.from(systems.children)
+        .find((child) => child.textContent?.includes(text))
+        ?.hasAttribute('data-icon-order');
+    expect(marked('Flip Arms to the Rear')).toBe(true);
+    expect(marked('Dump Ammunition')).toBe(true);
+    expect(marked('Blue Shield On')).toBe(false);
+    systems.remove();
+  });
+
+  it('holds the ammunition dumps at the unit, behind one button', () => {
+    const ctx = makeCtx({
+      phase: GamePhase.WeaponAttack,
+      activeUnitEquipmentOrders: [
+        {
+          weaponId: 'dump-ammo:bin',
+          on: true,
+          label: 'Dump Ammunition (AC/20)',
+          detail: '',
+        },
+      ],
+    });
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'combat'),
+      ctx,
+      undefined,
+      { hidePhaseAdvance: true },
+    );
+    const systems = document.body.appendChild(document.createElement('div'));
+    const onDispatch = jest.fn();
+    // Only what the deck reads of the live board.
+    const surface = { shooting: {}, movementActor: null, systems } as never;
+    render(
+      <BattleSurface.Provider value={surface}>
+        <CommandDeck plan={plan} onDispatch={onDispatch} />
+      </BattleSurface.Provider>,
+    );
+    const dump = () =>
+      screen.getByRole('button', {
+        name: 'Dump Ammunition (AC/20)',
+        hidden: true,
+      });
+    expect(systems).toContainElement(dump());
+    expect(dump()).not.toBeVisible();
+    fireEvent.click(within(systems).getByText('Dump Ammunition'));
+    fireEvent.click(dump());
+    expect(onDispatch).toHaveBeenCalledTimes(1);
+    systems.remove();
   });
 });
 
@@ -378,7 +460,7 @@ describe('TacticalActionDock command deck', () => {
 function makeSession(): never {
   return {
     isGameOver: () => false,
-    getSession: () => ({ id: 's-1', events: [] }),
+    getSession: () => ({ id: 's-1', events: [], currentState: {} }),
     declareWithdrawal: jest.fn(),
     concede: jest.fn(),
   } as unknown as IGameplaySessionPort as never;

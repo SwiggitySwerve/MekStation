@@ -26,10 +26,12 @@ import {
   type IHex,
   type IHexGrid,
 } from '@/types/gameplay';
+import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from '../ai/types';
 
-import { AttackAI, __testing__ } from '../ai/AttackAI';
+import { AttackAI } from '../ai/AttackAI';
+import { attackerArcContextFromAIUnit } from '../ai/AttackAIWeaponSelection';
 
 function makeWeapon(overrides: Partial<IWeapon> & { id: string }): IWeapon {
   return {
@@ -267,9 +269,9 @@ describe('AttackAI shot-planning parity (Phase 2 Seam 3)', () => {
         position: { q: 0, r: -2 },
       });
 
-      expect(__testing__.targetArcFromAttacker(proneMech, eastTarget)).toBe(
-        FiringArc.Right,
-      );
+      expect(
+        resolveAttackerTorsoFacing(attackerArcContextFromAIUnit(proneMech)),
+      ).toBe(Facing.North);
       expect(ai.selectWeapons(proneMech, eastTarget)).toEqual([]);
       expect(ai.selectWeapons(proneMech, northTarget).map((w) => w.id)).toEqual(
         ['ct-front'],

@@ -9,11 +9,13 @@ import type {
 
 import { legAttackDamage } from '../battlearmor/baCombat';
 import { getSurvivingTroopers } from '../battlearmor/state';
+import { squadAltitude } from '../movement/squadFlight';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import {
   antiMekFacts,
   antiMekModifiers,
   antiMekRestriction,
+  antiMekToHit,
   type IAntiMekFacts,
 } from './antiMek';
 import {
@@ -21,20 +23,21 @@ import {
   knownMekUnitType,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+import { refusedToHit } from './toHitResult';
 
 /** What a leg attack reads from the infantry and from the 'Mech it climbs. */
 export interface ILegAttackFacts extends IAntiMekFacts {
   /** A conventional platoon, not battle armor. */
   readonly platoon?: true;
-  /** A platoon without anti-'Mek gear, whose skill is no better than 8. */
-  readonly noAntiMekGear?: true;
   readonly squadSize: number;
   readonly activeTroopers: number;
   readonly vibroClaws: number;
   readonly myomerBooster: boolean;
   /** Too heavy, or without the hands for it. */
   readonly cannotClimb?: boolean;
-  readonly motion?: 'vtol' | 'umu';
+  readonly motion?: 'vtol' | 'umu' | 'hover';
+  /** From the recorded altitude; absent when none is recorded. */
+  readonly flying?: boolean;
   readonly targetHasTracks: boolean;
   readonly targetDestroyedLocations: readonly string[];
 }
@@ -46,8 +49,10 @@ export function legAttackFacts(
 ): ILegAttackFacts | undefined {
   const shared = antiMekFacts(attacker, target);
   if (!shared) return undefined;
+  const altitude = squadAltitude(attacker);
   const climbed = {
     ...shared,
+    ...(altitude !== undefined && { flying: altitude > 0 }),
     targetHasTracks: Object.values(target.criticalSlotManifest ?? {}).some(
       (slots) =>
         slots.some(({ componentName }) =>
@@ -61,7 +66,6 @@ export function legAttackFacts(
     return {
       ...climbed,
       platoon: true,
-      noAntiMekGear: platoon.hasAntiMechTraining ? undefined : true,
       squadSize: platoon.startingTroopers,
       activeTroopers: platoon.survivingTroopers,
       vibroClaws: 0,
@@ -116,8 +120,12 @@ export function canLegAttack(
   if ((input.weaponsFiredFromArm?.length ?? 0) > 0) {
     return blocked('The unit fired weapons this turn', 'SquadFiredThisTurn');
   }
-  // A VTOL squad has no landed state here, so it is always in flight.
-  if (facts.motion === 'vtol' || (input.elevationDifference ?? 0) < 0) {
+  // Not from above the 'Mech (Compute.java:6052-6054). With no altitude
+  // recorded, a VTOL squad is in the air.
+  if (
+    (facts.flying ?? facts.motion === 'vtol') ||
+    (input.elevationDifference ?? 0) < 0
+  ) {
     return blocked('The unit is above the target', 'SquadFlying');
   }
   const targetDepth =
@@ -156,16 +164,8 @@ export function calculateLegAttackToHit(
 ): IPhysicalToHitResult {
   const restriction = canLegAttack(input);
   const facts = input.legAttack;
-  if (!restriction.allowed || !facts) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
-  }
+  if (!restriction.allowed || !facts)
+    return refusedToHit(restriction, input.pilotingSkill);
   const modifiers: IPhysicalModifier[] = [];
   const add = (name: string, value: number, source: string): void => {
     if (value !== 0) modifiers.push({ name, value, source });
@@ -176,16 +176,7 @@ export function calculateLegAttackToHit(
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');
-  // ConvInfantry.java:279-285, BVCalculator.java:1321-1322.
-  const skill = facts.noAntiMekGear
-    ? Math.max(input.pilotingSkill, 8)
-    : input.pilotingSkill;
-  return {
-    baseToHit: skill,
-    finalToHit: modifiers.reduce((sum, { value }) => sum + value, skill),
-    modifiers,
-    allowed: true,
-  };
+  return antiMekToHit(input, facts, modifiers);
 }
 
 /**

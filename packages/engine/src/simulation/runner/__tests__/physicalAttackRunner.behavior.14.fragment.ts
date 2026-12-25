@@ -128,10 +128,6 @@ it('queues represented terrain and building PSR fallout for domino displacement 
   expect(result.units['domino-blocker'].pendingPSRs).not.toContainEqual(
     expect.objectContaining({ reasonCode: PSRTrigger.EnteringRubble }),
   );
-  expectPendingPSR(result, 'domino-tail', PSRTrigger.BuildingCollapse, {
-    reason: 'Building collapse',
-    triggerSource: PSRTrigger.BuildingCollapse,
-  });
   expectPendingPSR(result, 'domino-blocker', PSRTrigger.DominoEffect);
   expectPendingPSR(result, 'domino-tail', PSRTrigger.DominoEffect);
   expect(physicalPsrPayloads).toContainEqual(
@@ -147,11 +143,11 @@ it('queues represented terrain and building PSR fallout for domino displacement 
       reasonCode: PSRTrigger.EnteringRubble,
     }),
   );
-  expect(physicalPsrPayloads).toContainEqual(
+  // The ground floor of a building carries any load.
+  expect(physicalPsrPayloads).not.toContainEqual(
     expect.objectContaining({
       unitId: 'domino-tail',
       reasonCode: PSRTrigger.BuildingCollapse,
-      triggerSource: PSRTrigger.BuildingCollapse,
     }),
   );
   expect(physicalPsrPayloads).not.toContainEqual(

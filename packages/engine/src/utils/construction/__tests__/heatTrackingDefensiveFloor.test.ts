@@ -21,7 +21,6 @@ import {
 } from '../aerospace/aerospaceBV';
 import { calculateMountedAerospaceExplosivePenalty } from '../aerospace/aerospaceBVEquipment';
 import { calculateDefensiveBV } from '../battleValueDefensive';
-import { calculateTotalBV, getBVBreakdown } from '../battleValueTotals';
 import { calculateUnitBV, type UnitData } from '../bvAdapter';
 import { calculateUnitBV as calculateMechBVDirect } from '../mechBV/calculator';
 
@@ -169,7 +168,7 @@ describe('HeatTrackingBVCalculator defensive floor (MegaMek 48fcb2f64)', () => {
       expect(calculateUnitBV(ammoBombMech)).toBe(14);
     });
 
-    it('flows floored defensive BV through calculateTotalBV and getBVBreakdown', () => {
+    it('floors the defensive BV of a fully penalised pool at 1', () => {
       const cfg = {
         totalArmorPoints: 0,
         totalStructurePoints: 33,
@@ -181,10 +180,7 @@ describe('HeatTrackingBVCalculator defensive floor (MegaMek 48fcb2f64)', () => {
         weapons: [],
         explosivePenalties: 75,
       };
-      const breakdown = getBVBreakdown(cfg);
-      expect(breakdown.defensiveBV).toBe(1);
-      expect(calculateTotalBV(cfg)).toBe(breakdown.totalBV);
-      expect(breakdown.totalBV).toBeGreaterThan(0);
+      expect(calculateDefensiveBV(cfg).totalDefensiveBV).toBe(1);
     });
 
     it('no-penalty controls: preserves above-floor pools and floors positive sub-1 pools before TMM', () => {

@@ -5,6 +5,7 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 /**
  * The context the composer needs to derive legality, forecasts, and ledger
@@ -26,7 +27,7 @@ export interface IAttackComposerContext {
   readonly session: IGameSession | null;
   /** Hex grid for environment legality + cover derivation. */
   readonly grid: IHexGrid | null;
-  /** Attacker gunnery — feeds `buildToHitForecast`. */
+  /** Attacker gunnery, used when the unit state records none. */
   readonly gunnery: number;
   /** Heat dissipation capacity (heat sinks) for the ledger's net heat. */
   readonly heatDissipation: number;
@@ -38,4 +39,8 @@ export interface IAttackComposerContext {
    * projection frame. Omitted means a full-information view.
    */
   readonly viewerTokens?: readonly IUnitToken[];
+  /** Infantry's leg and swarm orders against each target in its hex. */
+  readonly antiMekOptionsByTargetId?: Readonly<
+    Record<string, readonly IPhysicalAttackOption[]>
+  >;
 }

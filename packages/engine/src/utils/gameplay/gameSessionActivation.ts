@@ -5,11 +5,16 @@ import {
   GameSide,
   LockState,
   type IGameSession,
+  type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { entryAt } from '@/utils/indexed';
 
+import { isInFlight } from './aerospace/flightState';
 import { alternatingOrder } from './alternatingOrder';
+import { battleSides } from './battleSides';
+import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
   isEarlyPhysical,
   physicalWindowStart,
@@ -19,7 +24,15 @@ import {
 } from './physicalTiming';
 import { isPhaseActivationEligible } from './unitOperability';
 
-export function assertActiveUnit(session: IGameSession, unitId: string): void {
+/**
+ * Refuses a command for a unit that has not the activation. While units still
+ * name their ghost targets the active one may only do that, or pass.
+ */
+export function assertActiveUnit(
+  session: IGameSession,
+  unitId: string,
+  { namesGhostTarget = false }: { readonly namesGhostTarget?: boolean } = {},
+): void {
   if (
     session.currentState.sequencedTurns &&
     (session.currentState.status !== GameStatus.Active ||
@@ -27,6 +40,10 @@ export function assertActiveUnit(session: IGameSession, unitId: string): void {
   ) {
     throw new Error('Only the active unit can declare or lock an action');
   }
+  if (!namesGhostTarget && choosesGhostTarget(session, unitId))
+    throw new GameplayActionRefused(
+      'Name a ghost target, or pass, before anyone fires',
+    );
 }
 
 /** A refused proposal can be corrected or passed. Engine failures propagate. */
@@ -88,17 +105,92 @@ function phaseCommitments(
   return { locked, volleyStarted };
 }
 
+/** ProtoMechs of a Point (TWGameManager.java:26394-26410). */
+const POINT_SIZE = 5;
+
+/**
+ * The activations of one side: a unit each, except that the ProtoMechs of a
+ * Point act one after the other in a single activation. A Point is five
+ * ProtoMechs in roster order, whoever of them is left
+ * (TWGameManager.java:2020-2050, 3160-3190).
+ */
+function activationsOf(
+  unitIds: readonly string[],
+  units: Readonly<Record<string, IUnitGameState>>,
+): readonly (readonly string[])[] {
+  const side = units[unitIds[0] ?? '']?.side;
+  const protoMechs = Object.values(units)
+    .filter((unit) => unit.side === side && unit.combatState?.kind === 'proto')
+    .map(({ id }) => id);
+  const activations: string[][] = [];
+  const points = new Map<number, string[]>();
+  for (const id of unitIds) {
+    const place = protoMechs.indexOf(id);
+    const number = Math.floor(place / POINT_SIZE);
+    const point = place < 0 ? undefined : points.get(number);
+    if (point) {
+      point.push(id);
+      continue;
+    }
+    const activation = [id];
+    if (place >= 0) points.set(number, activation);
+    activations.push(activation);
+  }
+  return activations;
+}
+
+/** In the Movement phase: 0 for the ground, 1 for small craft, 2 for aircraft. */
+function moveClass(phase: GamePhase, unit: IUnitGameState | undefined) {
+  if (phase !== GamePhase.Movement || !isInFlight(unit)) return 0;
+  return unit?.unitType === UnitType.SMALL_CRAFT ? 1 : 2;
+}
+
+/**
+ * The sides in turn. In the Movement phase the ground units come first,
+ * then small craft in flight, then the other aircraft
+ * (TWGameManager.java:3202-3209 and 3340-3375, MegaMek 48fcb2f64).
+ */
+export function phaseAlternation(
+  { phase, units }: Pick<IGameState, 'phase' | 'units'>,
+  ...sides: readonly (readonly string[])[]
+): string[] {
+  return [0, 1, 2].flatMap((rank) =>
+    alternatingOrder(
+      ...sides.map((ids) =>
+        activationsOf(
+          ids.filter((id) => moveClass(phase, units[id]) === rank),
+          units,
+        ),
+      ),
+    ).flat(),
+  );
+}
+
+/**
+ * The sides in the order they act this turn. A game master can name another
+ * first side; the others then keep their places behind it.
+ */
+export function sideActingOrder({
+  firstMover = GameSide.Player,
+  sideOrder,
+  units,
+}: Pick<
+  IGameState,
+  'firstMover' | 'sideOrder' | 'units'
+>): readonly GameSide[] {
+  const sides = sideOrder ?? battleSides(units);
+  return [firstMover, ...sides.filter((side) => side !== firstMover)];
+}
+
 /** Eligible actors in alternating order, preserving slots already consumed. */
 export function getPhaseActivationOrder(session: IActivationSource): string[] {
   const { phase, units } = session.currentState;
   const early = isEarlyPhysical(session.currentState);
   const { locked, volleyStarted } = phaseCommitments(session);
   const resolving = volleyStarted || physicalResolutionStarted(session);
-  const firstMover = session.currentState.firstMover ?? GameSide.Player;
-  const opposingSide =
-    firstMover === GameSide.Player ? GameSide.Opponent : GameSide.Player;
-  const firstMoverUnits: string[] = [];
-  const opposingUnits: string[] = [];
+  const bySide = new Map<GameSide | null, string[]>(
+    sideActingOrder(session.currentState).map((side) => [side, []]),
+  );
   for (const gameUnit of session.units) {
     const unit = units[gameUnit.id];
     if (
@@ -110,27 +202,49 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
     )
       continue;
     const side = unit?.side ?? gameUnit.side ?? null;
-    if (side === firstMover) firstMoverUnits.push(gameUnit.id);
-    else if (side === opposingSide) opposingUnits.push(gameUnit.id);
+    bySide.get(side)?.push(gameUnit.id);
   }
-  const order = alternatingOrder(firstMoverUnits, opposingUnits);
+  const eligible = [...bySide.values()].map((ids) =>
+    ids.filter((id) => isPhaseActivationEligible(units[id], phase)),
+  );
+  // Before anyone fires, the units that make ghost targets name them in turn.
+  if (eligible.flat().some((id) => choosesGhostTarget(session, id)))
+    return phaseAlternation(
+      session.currentState,
+      ...eligible.map((ids) =>
+        ids.filter(
+          (id) =>
+            units[id]?.ghostTargetOrders !== undefined ||
+            choosesGhostTarget(session, id),
+        ),
+      ),
+    );
+  const order = phaseAlternation(session.currentState, ...bySide.values());
   return order.filter((unitId) =>
     isPhaseActivationEligible(units[unitId], phase),
   );
 }
 
 /** Lock state identifies unfinished work; a shrinking roster cannot skip it. */
-export function getActivePhaseUnitId(session: IGameSession): string | null {
+export function getActivePhaseUnitId(
+  session: IActivationSource,
+): string | null {
+  // A fogged view lacks units, so the server's answer replaces the count.
+  const { fogView } = session.currentState;
+  if (fogView) return fogView.activeUnitId;
   const { sequencedTurns, phase, status } = session.currentState;
   if (
     sequencedTurns &&
     (status !== GameStatus.Active || !PHASE_LOCK_EVENTS[phase])
   )
     return null;
+  const order = getPhaseActivationOrder(session);
   return (
-    getPhaseActivationOrder(session).find((unitId) => {
+    order.find((unitId) => choosesGhostTarget(session, unitId)) ??
+    order.find((unitId) => {
       const lock = entryAt(session.currentState.units, unitId).lockState;
       return lock === LockState.Pending || lock === LockState.Planning;
-    }) ?? null
+    }) ??
+    null
   );
 }

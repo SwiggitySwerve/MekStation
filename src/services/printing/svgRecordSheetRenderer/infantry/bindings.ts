@@ -2,7 +2,7 @@
  * Conventional Infantry family — template bindings.
  *
  * Pure function mapping an `IInfantryRecordSheetData` to the
- * `{ texts, pips, pipCounts }` structure consumed by the templated
+ * `{ texts, pipCounts }` structure consumed by the templated
  * render path. Text targets are keyed against the Phase-0
  * `INFANTRY_TEMPLATE_IDS` catalog; the typed `PipCounts` contract
  * carries the platoon trooper count, and the damage row is computed via
@@ -10,7 +10,7 @@
  *
  * The infantry sheet's pips are NOT per-location single-region groups
  * (the Wave-1 `PipFill` model) — they are a single platoon grid.
- * `pips` is therefore the typed `PipCounts` structure the
+ * `pipCounts` is therefore the typed `PipCounts` structure the
  * `layoutInfantryPlatoonPipGrid` pip-engine helper consumes directly;
  * the dispatch wrapper hands it straight to that helper rather than
  * through the shared `applyPips` path.
@@ -55,8 +55,6 @@ export interface InfantryBindings {
    * `layoutInfantryPlatoonPipGrid` pip-engine helper — infantry does not
    * use the Wave-1 `PipFill` per-location model.
    */
-  readonly pips: InfantryPipCounts;
-  /** Alias of `pips` — the fidelity-gate input (mirrors Wave-1 naming). */
   readonly pipCounts: InfantryPipCounts;
   /**
    * The per-trooper-count damage row — 30 integers, `DAMAGE+j` for `j`
@@ -206,5 +204,5 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
     (weapon) => (weapon.unresolved ? [weapon.unresolved] : []),
   );
 
-  return { texts, pips: pipCounts, pipCounts, damageRow, notes, visibleIds };
+  return { texts, pipCounts, damageRow, notes, visibleIds };
 }

@@ -2,25 +2,36 @@
  * The operation URL names the campaign and, while playing or reviewing,
  * the selected private match. No client campaign store can publish results.
  */
-import type { ReactElement } from 'react';
+import dynamic from 'next/dynamic';
+import { useEffect, type ReactElement } from 'react';
 
 import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { SoloBattleBoard } from '@/components/gameplay/soloBattle/SoloBattleBoard';
 import { SoloAssignmentPanel } from '@/components/gameplay/soloDesk/assignment/SoloAssignmentPanel';
 import { SoloDeploymentPanel } from '@/components/gameplay/soloDesk/deployment/SoloDeploymentPanel';
 import { SoloHiringPanel } from '@/components/gameplay/soloDesk/hiring/SoloHiringPanel';
 import { SoloRecoveryPanel } from '@/components/gameplay/soloDesk/recovery/SoloRecoveryPanel';
 import { SoloRosterPanel } from '@/components/gameplay/soloDesk/roster/SoloRosterPanel';
 import { SoloCampaignHistory } from '@/components/gameplay/soloDesk/SoloCampaignHistory';
+import { SoloOptionsPanel } from '@/components/gameplay/soloDesk/SoloOptionsPanel';
 import { SoloRulesPanel } from '@/components/gameplay/soloDesk/SoloRulesPanel';
+import { SoloUnitMarketPanel } from '@/components/gameplay/soloDesk/unitMarket/SoloUnitMarketPanel';
 import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleReview';
 import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { GameStatus } from '@/types/gameplay';
 
+import { OpenRecoveryFile, RecoveryFilePanel } from './RecoveryFileControls';
 import { usePrepareCommandId } from './usePrepareCommandId';
 import { useSoloOperations, type ISoloScreenProps } from './useSoloOperations';
+
+/** The battle screen holds the map and the rules, more than half of this page. */
+const loadBoard = () =>
+  import('@/components/gameplay/soloBattle/SoloBattleBoard');
+const SoloBattleBoard = dynamic(
+  () => loadBoard().then((module) => module.SoloBattleBoard),
+  { loading: () => <LoadingState message="Loading battle…" /> },
+);
 
 type Controller = ReturnType<typeof useSoloOperations>;
 function ErrorNotice({ controller }: { controller: Controller }): ReactElement {
@@ -144,6 +155,11 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   const prepareIds = usePrepareCommandId();
   const { screen, busy, submit, reload } = controller;
   const { onOpen } = props;
+  useEffect(() => {
+    // Fetched now, so a launched battle does not wait. A failed fetch is tried
+    // again when the battle opens.
+    loadBoard().catch(() => undefined);
+  }, []);
   if (!screen)
     return (
       <PageLayout
@@ -153,6 +169,9 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
       >
         <ErrorNotice controller={controller} />
         {busy && <LoadingState message="Loading saved campaign…" />}
+        {controller.signedOut && (
+          <OpenRecoveryFile campaignId={props.campaignId} onSignedIn={reload} />
+        )}
         {props.matchId && !busy && (
           <Button onClick={() => onOpen()}>Return to Campaign</Button>
         )}
@@ -230,6 +249,13 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
               void submit({ kind: 'Hire', expected: desk.head, offerId })
             }
           />
+          <SoloUnitMarketPanel
+            desk={desk}
+            busy={busy}
+            onBuy={(offerId) =>
+              void submit({ kind: 'Buy', expected: desk.head, offerId })
+            }
+          />
           {desk.rules && (
             <SoloAssignmentPanel
               desk={desk}
@@ -242,13 +268,22 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
                   pilotId,
                 })
               }
+              onUnassign={(pilotId) =>
+                void submit({
+                  kind: 'UnassignPilot',
+                  expected: desk.head,
+                  pilotId,
+                })
+              }
             />
           )}
           <SoloRosterPanel desk={desk} />
         </div>
         <div className="min-w-0 space-y-5">
           <SoloRulesPanel desk={desk} busy={busy} onSave={submit} />
+          <SoloOptionsPanel desk={desk} busy={busy} onSave={submit} />
           <SoloCampaignHistory desk={desk} busy={busy} onOpen={onOpen} />
+          <RecoveryFilePanel campaignId={desk.campaignId} name={desk.name} />
         </div>
       </div>
     </PageLayout>

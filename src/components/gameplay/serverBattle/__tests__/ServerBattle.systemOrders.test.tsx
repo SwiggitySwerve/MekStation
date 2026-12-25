@@ -19,8 +19,11 @@ import {
   blindTankBattle,
   boosterBattle,
   enemyStealthBattle,
+  flyingSquadBattle,
   jammedGunBattle,
   jammedTankBattle,
+  quadVeeBattle,
+  shootingAmmunitionBattle,
   stealthBattle,
   tankBattle,
 } from '@/lib/campaign/battle/__tests__/systemOrders.test-helpers';
@@ -109,6 +112,22 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', { name: label })).toBeNull();
   });
 
+  it('proposes landing a flying squad, and then offers to take off', async () => {
+    const battle = flyingSquadBattle();
+    const descend = {
+      kind: 'ChangeAltitude',
+      unitId: playerId,
+      direction: 'down',
+    } as const;
+    const view = render(<Campaign battle={battle} />);
+    expect(screen.queryByRole('button', { name: 'Climb' })).toBeNull();
+    await userEvent.click(corner().getByRole('button', { name: 'Descend' }));
+    expect(onAction.mock.calls).toEqual([[descend]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, descend)} />);
+    expect(corner().getByRole('button', { name: 'Climb' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Descend' })).toBeNull();
+  });
+
   it('keeps the question open while the pointer crosses the map', async () => {
     render(<Campaign battle={stealthBattle()} />);
     await userEvent.click(
@@ -132,6 +151,24 @@ describe('a campaign battle', () => {
     );
     view.rerender(<Campaign battle={battle} busy />);
     expect(corner().getByRole('button', STEALTH)).toBeDisabled();
+  });
+
+  it('proposes the other mode of a QuadVee, and then offers the way back', async () => {
+    const battle = quadVeeBattle();
+    const order = {
+      kind: 'UnitOrder',
+      unitId: playerId,
+      order: 'vehicle-mode',
+    };
+    const view = render(<Campaign battle={battle} />);
+    expect(corner().queryByRole('button', { name: 'Mek Mode' })).toBeNull();
+    await userEvent.click(
+      corner().getByRole('button', { name: 'Vehicle Mode' }),
+    );
+    expect(onAction.mock.calls).toEqual([[order]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, order)} />);
+    expect(corner().getByRole('button', { name: 'Mek Mode' })).toBeVisible();
+    expect(corner().queryByRole('button', { name: 'Vehicle Mode' })).toBeNull();
   });
 
   it('proposes a supercharger, and then takes the button away', async () => {
@@ -200,6 +237,21 @@ describe('a campaign battle', () => {
           weaponId: expect.stringMatching(/^dump-ammo:.*ac-20/),
         },
       ],
+    ]);
+  });
+
+  it('opens the ammunition from one button while the unit chooses shots', async () => {
+    render(<Campaign battle={shootingAmmunitionBattle()} />);
+    const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
+    const dump = () => corner().getAllByRole('button', { name: label })[0];
+    expect(dump()).not.toBeVisible();
+    await userEvent.click(corner().getByText('Dump Ammunition'));
+    await userEvent.click(dump());
+    await userEvent.click(
+      corner().getByRole('button', { name: `Confirm ${label}` }),
+    );
+    expect(onAction.mock.calls).toMatchObject([
+      [{ kind: 'SwitchEquipment', unitId: playerId, on: true }],
     ]);
   });
 

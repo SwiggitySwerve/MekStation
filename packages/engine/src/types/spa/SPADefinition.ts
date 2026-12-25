@@ -80,16 +80,10 @@ export type SPADesignationType =
  * words that follow "the game has no".
  */
 export const SPA_MISSING_SYSTEM_LABELS = {
-  infantry: 'infantry ability rules',
   artillery: 'artillery fire',
-  bombing: 'bombing',
   aircraft_maneuvers: 'aircraft maneuvers',
-  aircraft_criticals: 'aircraft lucky hits or fuel explosions',
   sensors: 'sensor detection',
   lifting: 'lifting or carrying of objects',
-  target_choice: "way to choose the pilot's target in battle",
-  force_commander: 'force commander',
-  vehicle_terrain: 'terrain that keeps vehicles out',
 } as const;
 
 export type SPAMissingSystem = keyof typeof SPA_MISSING_SYSTEM_LABELS;

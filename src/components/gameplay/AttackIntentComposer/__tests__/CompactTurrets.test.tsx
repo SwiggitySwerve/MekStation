@@ -8,16 +8,16 @@ import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-import { Facing } from '@/types/gameplay';
+import { Facing, type IUnitGameState } from '@/types/gameplay';
 
 import { AttackIntentComposer } from '../AttackIntentComposer';
 
-function show(file: string): void {
+function show(file: string, change: Partial<IUnitGameState> = {}): void {
   const battle = catalogBattle(file, 3);
   const session = battle.session.getSession();
   const context = {
     active: true,
-    unit: session.currentState.units.attacker,
+    unit: { ...session.currentState.units.attacker, ...change },
     attackerId: 'attacker',
     weapons: deriveSupplementalDisplayData(battle.session).unitWeapons.attacker,
     session,
@@ -61,5 +61,22 @@ describe('the turret control', () => {
     show('vehicles/Manticore Heavy Tank');
     expect(screen.getByTestId('turret-option-rear')).toBeInTheDocument();
     expect(screen.queryByTestId('show-turret')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'Turret',
+      'battlemechs/6-dark-age/experimental/Harpagos Unknown',
+      { conversionMode: 'vehicle' as const },
+    ],
+    ['Main Gun', 'protomechs/Boggart Ultraheavy ProtoMech', {}],
+  ])('frames the all-round %s like a turret', (name, file, change) => {
+    show(file, change);
+    const dial = screen.getByRole('radiogroup', { name });
+    expect(dial.parentElement).toHaveClass('turrets');
+    fireEvent.click(screen.getByTestId('twist-option-rear'));
+    expect(useGameplayStore.getState().attackIntent.composedTwist).toBe(
+      Facing.South,
+    );
   });
 });

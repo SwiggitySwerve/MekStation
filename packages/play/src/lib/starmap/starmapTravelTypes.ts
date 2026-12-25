@@ -33,7 +33,6 @@ export interface IStarmapProgressSummary {
   readonly repairCompletedEvents: number;
   /** Units with a repair that waits for parts. */
   readonly repairBlockedUnits: number;
-  readonly medicalProjection: 'external-roster';
   readonly medicalSummary: string;
 }
 
@@ -56,6 +55,8 @@ export interface IStarmapTravelPreview {
   readonly arrivalDate: string;
   /** What the company pays; an employer's share is already taken off. */
   readonly travelFees: Money;
+  /** The JumpShips recharge on a command circuit. */
+  readonly commandCircuit?: boolean;
   /** The share of the journey an employer there pays, 0 to 1. */
   readonly employerShare?: number;
   readonly dailyCosts: Money;
@@ -63,6 +64,5 @@ export interface IStarmapTravelPreview {
   readonly deadlineWarnings: readonly IStarmapDeadlineWarning[];
   readonly progressSummary: IStarmapProgressSummary;
   readonly generatedEvents: readonly IDayEvent[];
-  readonly routeAssumptions: readonly string[];
   readonly generatedAt: string;
 }

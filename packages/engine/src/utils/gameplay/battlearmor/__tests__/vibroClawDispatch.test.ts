@@ -15,6 +15,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createGameSession, startGame } from '../../gameSessionCore';
+import { makeInfantryUnit } from '../../gameState/__tests__/initialization.combatState.fixtures';
 import { dispatchVibroClawAttack } from '../vibroClawDispatch';
 
 const CONFIG: IGameConfig = {
@@ -225,6 +226,30 @@ describe('dispatchVibroClawAttack', () => {
       session,
       squadId: 'squad-a',
       targetUnitId: 'squad-b',
+      d6Roller: fixedRoller([3, 4]),
+    });
+    expect(result).toEqual({ ok: false, reason: 'unsupported-target-type' });
+  });
+
+  it('rejects a conventional infantry platoon target', () => {
+    const session = startGame(
+      createGameSession(CONFIG, [
+        squadUnit('squad-a', GameSide.Player, 2), // (-2, 5)
+        {
+          ...mechUnit('platoon', GameSide.Player), // (-1, 5)
+          unitType: UnitType.INFANTRY,
+          infantryInit: makeInfantryUnit(),
+        },
+      ]),
+      GameSide.Player,
+    );
+    expect(session.currentState.units.platoon.combatState?.kind).toBe(
+      'platoon',
+    );
+    const result = dispatchVibroClawAttack({
+      session,
+      squadId: 'squad-a',
+      targetUnitId: 'platoon',
       d6Roller: fixedRoller([3, 4]),
     });
     expect(result).toEqual({ ok: false, reason: 'unsupported-target-type' });

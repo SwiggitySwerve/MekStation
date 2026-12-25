@@ -6,6 +6,7 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
+import { fireCrossingHeat } from '@/utils/gameplay/fireCrossing';
 import {
   declaredMovementHeatForUnit,
   standUpTryHeat,
@@ -69,7 +70,7 @@ export function runHeatPhase(options: {
 
   for (const unitId of Object.keys(currentState.units)) {
     const unit = entryAt(currentState.units, unitId);
-    if (unit.destroyed) {
+    if (unit.destroyed || unit.hasEjected) {
       continue;
     }
 
@@ -78,7 +79,8 @@ export function runHeatPhase(options: {
       unit,
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
-      standUpHeat: standUpTryHeat(turnEvents, unitId),
+      standUpHeat: standUpTryHeat(turnEvents, unit),
+      fireCrossingHeat: fireCrossingHeat(turnEvents, unitId, grid),
       pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,
@@ -149,15 +151,17 @@ export function runHeatPhase(options: {
       emission,
     });
 
-    const criticalResult = applyHeatCriticalDamage({
-      unit: heatPhaseUnit,
+    currentState = applyHeatCriticalDamage({
+      state: {
+        ...currentState,
+        units: { ...currentState.units, [unitId]: heatPhaseUnit },
+      },
       unitId,
       heat: accounting.newHeat,
-      turn: currentState.turn,
-      componentDamage,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       manifestsByUnit,
+      optionalRules: options.optionalRules,
       emission,
     });
     currentState = commitHeatPhaseUnit({
@@ -165,13 +169,12 @@ export function runHeatPhase(options: {
       unitId,
       // A pilot comes to after the heat of the turn is settled.
       unit: wakePilotIfConsciousnessReturns({
-        unit: criticalResult.unit,
+        unit: entryAt(currentState.units, unitId),
         turn: currentState.turn,
         emission,
       }),
       heat: accounting.newHeat,
       shutdown: shutdownResult.shutdown,
-      criticalEvents: criticalResult.criticalEvents,
     });
     currentState = applyHeatBlueShield(currentState, unitId, emission);
   }

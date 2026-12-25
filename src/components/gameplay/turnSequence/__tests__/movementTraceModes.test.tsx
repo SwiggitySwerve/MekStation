@@ -19,6 +19,7 @@ import { hexToPixel } from '../../HexMapDisplay/renderHelpers';
 import { LAST_WAYPOINT_RADIUS } from '../../overlays/waypointBadge';
 import {
   movementTraceGait,
+  previewBackwardLegs,
   visibleMovementTraces,
   type IMovementTrace,
 } from '../movementTraceModel';
@@ -219,11 +220,9 @@ describe('movement arrow rendering', () => {
     const pending = arrow(trace({ mode: MovementType.Walk, draft: true }));
     expect(pending).toHaveAttribute('data-state', 'pending');
     expect(pending).toHaveAttribute('data-motion', 'flow');
-    const flow = pending.querySelector('[data-flow] animate');
-    expect(flow).toHaveAttribute('attributeName', 'stroke-dashoffset');
-    expect(Number(flow!.getAttribute('from'))).toBeGreaterThan(
-      Number(flow!.getAttribute('to')),
-    );
+    // Each leg's dashes slide towards its end by one period, 2 + 14.
+    const flow = document.querySelector<SVGElement>('[data-flow] .flow');
+    expect(flow!.style.getPropertyValue('--flow-period')).toBe('16px');
     expect(pending.querySelector('[data-end-marker]')).toHaveAttribute(
       'data-end-marker',
       'open',
@@ -232,8 +231,7 @@ describe('movement arrow rendering', () => {
     const locked = arrow(trace({ mode: MovementType.Walk, draft: false }));
     expect(locked).toHaveAttribute('data-state', 'locked');
     expect(locked).toHaveAttribute('data-motion', 'static');
-    expect(locked.querySelector('animate')).toBeNull();
-    expect(locked.querySelector('[data-flow]')).toBeNull();
+    expect(document.querySelector('[data-flow]')).toBeNull();
     expect(locked.querySelector('[data-end-marker]')).toHaveAttribute(
       'data-end-marker',
       'solid',
@@ -243,7 +241,8 @@ describe('movement arrow rendering', () => {
   it('runs walk and run flow at different rhythms', () => {
     const dash = (mode: MovementType) => {
       document.body.innerHTML = '';
-      return arrow(trace({ mode, draft: true }))
+      arrow(trace({ mode, draft: true }));
+      return document
         .querySelector('[data-flow]')!
         .getAttribute('stroke-dasharray');
     };
@@ -254,7 +253,7 @@ describe('movement arrow rendering', () => {
     const pending = arrow(trace({ mode: MovementType.Run, draft: true }), true);
     expect(pending).toHaveAttribute('data-state', 'pending');
     expect(pending).toHaveAttribute('data-motion', 'static');
-    expect(pending.querySelector('animate')).toBeNull();
+    expect(document.querySelector('[data-flow]')).toBeNull();
     expect(pending.querySelector('[stroke-dasharray]')).toBeTruthy();
     expect(pending.querySelectorAll('[data-chevron]').length).toBeGreaterThan(
       0,
@@ -325,5 +324,84 @@ describe('movement arrow rendering', () => {
       </svg>,
     );
     expect(container.innerHTML).toBe(first);
+  });
+});
+
+describe('the legs a move takes backwards', () => {
+  const declared = (gears: {
+    backward?: true;
+    backwardHexes?: readonly number[];
+  }) => {
+    const event = move(1, 'one', MovementType.Walk);
+    return visibleMovementTraces(
+      state,
+      [{ ...event, payload: { ...event.payload, ...gears } }],
+      tokens,
+      GameSide.Player,
+    )[0];
+  };
+
+  it('are read from a declared move, all of it or the listed hexes', () => {
+    expect(declared({}).backwardLegs).toBeUndefined();
+    expect(declared({ backward: true }).backwardLegs).toEqual([1, 2]);
+    expect(declared({ backwardHexes: [2] }).backwardLegs).toEqual([2]);
+  });
+
+  it('are read from a preview: the placed legs, then the hovered hexes', () => {
+    const preview = [from, bend, to];
+    expect(
+      previewBackwardLegs([{ path: [bend], backward: true }], preview, false),
+    ).toEqual([1]);
+    expect(previewBackwardLegs([{ path: [bend] }], preview, true)).toEqual([2]);
+    expect(previewBackwardLegs([], preview, true)).toEqual([1, 2]);
+    expect(
+      visibleMovementTraces(
+        state,
+        [],
+        tokens,
+        GameSide.Player,
+        preview,
+        MovementType.Walk,
+        undefined,
+        [2],
+      )[0].backwardLegs,
+    ).toEqual([2]);
+  });
+
+  it('are dashed and carry the backwards icon, the others not', () => {
+    const drawn = arrow(trace({ mode: MovementType.Walk, backwardLegs: [2] }));
+    const legs = drawn.querySelectorAll('[data-leg]');
+    expect(
+      Array.from(legs, (leg) => [
+        leg.getAttribute('data-leg'),
+        leg.hasAttribute('stroke-dasharray'),
+      ]),
+    ).toEqual([
+      ['forward', false],
+      ['backward', true],
+    ]);
+    expect(drawn.querySelectorAll('[data-icon-name="backwards"]')).toHaveLength(
+      1,
+    );
+    expect(drawn).toHaveAccessibleName(/backwards in part/);
+    document.body.innerHTML = '';
+    const whole = arrow(
+      trace({ mode: MovementType.Walk, backwardLegs: [1, 2] }),
+    );
+    expect(whole.querySelectorAll('[data-icon-name="backwards"]')).toHaveLength(
+      2,
+    );
+    // The price of a drafted route names one walked backwards throughout.
+    document.body.innerHTML = '';
+    const draft = arrow(
+      trace({ mode: MovementType.Walk, backwardLegs: [1, 2], draft: true }),
+    );
+    expect(draft.querySelector('[data-icon-name="backwards"]')).toBeNull();
+    document.body.innerHTML = '';
+    expect(
+      arrow(trace({ mode: MovementType.Walk })).querySelector(
+        '[data-icon-name="backwards"]',
+      ),
+    ).toBeNull();
   });
 });

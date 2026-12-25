@@ -15,7 +15,11 @@ const nightly = () => parse(fs.readFileSync(workflowFile, 'utf8'));
 
 test('Nightly builds the production image and health-checks it, outside every PR trigger', () => {
   const wf = nightly();
-  assert.deepEqual(Object.keys(wf.on).sort(), ['workflow_dispatch']);
+  assert.deepEqual(Object.keys(wf.on).sort(), [
+    'schedule',
+    'workflow_dispatch',
+  ]);
+  assert.deepEqual(wf.on.schedule, [{ cron: '17 6 * * *' }], 'once a night');
   const census = inducedWorkflowCensus(process.cwd(), ['Dockerfile']);
   assert.ok(!census.files.includes('nightly-validation.yml'));
   const job = wf.jobs['docker-health'];
@@ -99,9 +103,10 @@ function runScript(t, env = {}) {
   );
   const runtime = path.join(root, 'server-runtime');
   fs.mkdirSync(runtime);
-  for (const { output } of Object.values(SERVER_RUNTIME_BUNDLES))
-    if (output !== env.FAKE_RUNTIME_DROP)
-      fs.writeFileSync(path.join(runtime, output), 'module.exports = {};\n');
+  for (const { output, map } of Object.values(SERVER_RUNTIME_BUNDLES))
+    for (const file of map ? [output, map] : [output])
+      if (file !== env.FAKE_RUNTIME_DROP)
+        fs.writeFileSync(path.join(runtime, file), 'module.exports = {};\n');
   const result = spawnSync('bash', [script, out], {
     cwd: root,
     encoding: 'utf8',

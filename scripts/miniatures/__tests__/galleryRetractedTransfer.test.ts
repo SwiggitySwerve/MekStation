@@ -43,7 +43,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const sourceId = 'grigori-c-grg-o-invictus',
   carrierId = 'grigori-c-grg-oa-dominus';
-const instanceId = 'mount:recovered:retractable-blade:Left Arm@7,8,9,10';
+const instanceId = 'mount:Left Arm:retractable-blade:0';
 
 async function fixture() {
   const {

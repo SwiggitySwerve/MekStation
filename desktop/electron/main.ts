@@ -16,7 +16,7 @@
  * - Recent files tracking
  */
 
-import { app, BrowserWindow, Tray, protocol, session, shell } from 'electron';
+import { app, Tray, protocol, session, shell } from 'electron';
 
 // Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
@@ -62,14 +62,21 @@ import {
   isAutoUpdateSupported,
   RELEASES_PAGE_URL,
 } from './main.updater';
-import { createMainWindow, PACKAGED_APP_ORIGIN } from './main.window';
+import {
+  createMainWindow,
+  openAppWindow,
+  PACKAGED_APP_ORIGIN,
+} from './main.window';
+import { AppWindows } from './main.windows';
 import { MenuManager } from './MenuManager';
 
 /**
  * Main application class
  */
 class MekStationApp {
-  private mainWindow: BrowserWindow | null = null;
+  private readonly windows = new AppWindows((commands) =>
+    this.menuManager?.setPageCommands(commands),
+  );
   private tray: Tray | null = null;
   private localStorage: LocalStorageService | null = null;
   private settingsService: SettingsService | null = null;
@@ -147,7 +154,7 @@ class MekStationApp {
     registerAppEvents({
       cleanup: () => this.cleanup(),
       createMainWindow: () => this.createMainWindow(),
-      getMainWindow: () => this.mainWindow,
+      getMainWindow: () => this.windows.main,
     });
   }
 
@@ -257,8 +264,11 @@ class MekStationApp {
     handleMenuCommand({
       checkForUpdates: () => this.checkForUpdates(),
       command,
-      mainWindow: this.mainWindow,
+      mainWindow: this.windows.main,
       menuManager: this.menuManager,
+      openNewWindow: () => {
+        void openAppWindow(this.windowContext());
+      },
       recentFilesService: this.recentFilesService,
       sendToRenderer: (channel, ...rendererArgs) => {
         void this.sendToRenderer(channel, ...rendererArgs);
@@ -287,7 +297,7 @@ class MekStationApp {
       event,
       recentFilesService: this.recentFilesService,
       sendToRenderer: (channel, ...args) => {
-        void this.sendToRenderer(channel, ...args);
+        this.windows.broadcast(channel, ...args);
       },
       settingsService: this.settingsService,
     });
@@ -306,9 +316,9 @@ class MekStationApp {
       this.updateTrayMenu();
     }
 
-    // Notify renderer
+    // Notify every window
     if (this.recentFilesService) {
-      this.sendToRenderer(
+      this.windows.broadcast(
         RECENT_FILES_IPC_CHANNELS.ON_UPDATE,
         this.recentFilesService.list(),
       );
@@ -319,34 +329,35 @@ class MekStationApp {
    * Apply startup settings
    */
   private async applyStartupSettings(): Promise<void> {
-    applyStartupSettings(this.mainWindow, this.settingsService);
+    applyStartupSettings(this.windows.main, this.settingsService);
   }
 
   /**
    * Show about dialog
    */
   private showAboutDialog(): void {
-    showAboutDialog(this.mainWindow);
+    showAboutDialog(this.windows.main);
   }
 
   /**
    * Create the main application window
    */
   private async createMainWindow(): Promise<void> {
-    this.mainWindow = await createMainWindow({
+    await createMainWindow({
+      ...this.windowContext(),
+      recentFilesService: this.recentFilesService,
+    });
+  }
+
+  private windowContext() {
+    return {
       appPath: this.appPath,
       config: this.config,
       getAppIcon: () => this.getAppIcon(),
-      onClosed: () => {
-        this.mainWindow = null;
-      },
-      recentFilesService: this.recentFilesService,
-      sendToRenderer: (channel, ...args) => {
-        void this.sendToRenderer(channel, ...args);
-      },
       settingsService: this.settingsService,
       userDataPath: this.userDataPath,
-    });
+      windows: this.windows,
+    };
   }
 
   /**
@@ -368,12 +379,13 @@ class MekStationApp {
     this.tray.setToolTip('MekStation');
 
     this.tray.on('click', () => {
-      if (!this.mainWindow) return;
-      if (this.mainWindow.isVisible()) {
-        this.mainWindow.hide();
+      const window = this.windows.main;
+      if (!window) return;
+      if (window.isVisible()) {
+        window.hide();
       } else {
-        this.mainWindow.show();
-        this.mainWindow.focus();
+        window.show();
+        window.focus();
       }
     });
 
@@ -392,9 +404,9 @@ class MekStationApp {
       onMenuCommand: (command) => this.handleMenuCommand(command),
       recentFiles: this.recentFilesService?.list() ?? [],
       showMainWindow: () => {
-        if (!this.mainWindow) return;
-        this.mainWindow.show();
-        this.mainWindow.focus();
+        const window = this.windows.main;
+        window?.show();
+        window?.focus();
       },
     });
 
@@ -408,12 +420,12 @@ class MekStationApp {
     setupIpcHandlers({
       checkForUpdates: () => this.checkForUpdates(),
       developmentMode: this.config.developmentMode,
-      exportData: async (browserData) =>
+      exportData: async (browserData, ownerWindow) =>
         exportData({
           appVersion: app.getVersion(),
           browserData,
           databases: await serverDatabases(this.userDataPath),
-          mainWindow: this.mainWindow,
+          ownerWindow,
           settings: this.settingsService?.getAll() ?? null,
           userDataPath: this.userDataPath,
         }),
@@ -424,7 +436,7 @@ class MekStationApp {
           await this.settingsService?.setMultiple(settings);
         },
         databases: () => serverDatabases(this.userDataPath),
-        getMainWindow: () => this.mainWindow,
+        holdOtherWindows: (keep) => this.windows.holdOthers(keep),
         getSettings: () => this.settingsService?.getAll() ?? null,
         setCookies: async (cookies) => {
           const jar = session.defaultSession.cookies;
@@ -435,10 +447,10 @@ class MekStationApp {
         versionRefusal: (versions) =>
           serverVersionRefusal(PACKAGED_APP_ORIGIN, versions),
       }),
-      getMainWindow: () => this.mainWindow,
-      getMenuManager: () => this.menuManager,
       getRecentFilesService: () => this.recentFilesService,
       getSettingsService: () => this.settingsService,
+      setPageCommands: (window, commands) =>
+        this.windows.setPageCommands(window, commands),
       userDataPath: this.userDataPath,
     });
   }
@@ -464,10 +476,9 @@ class MekStationApp {
       }
 
       // Bring window to front
-      if (this.mainWindow) {
-        this.mainWindow.show();
-        this.mainWindow.focus();
-      }
+      const window = this.windows.main;
+      window?.show();
+      window?.focus();
     } catch (error) {
       console.error('Deep link handling failed:', error);
     }
@@ -480,9 +491,7 @@ class MekStationApp {
     channel: string,
     ...args: unknown[]
   ): Promise<void> {
-    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-      this.mainWindow.webContents.send(channel, ...args);
-    }
+    this.windows.main?.webContents.send(channel, ...args);
   }
 
   /**
@@ -516,7 +525,7 @@ class MekStationApp {
   private async notifyUpdateAvailable(
     info: IUpdateAvailableInfo,
   ): Promise<void> {
-    await notifyUpdateAvailableAction(this.mainWindow, info, (percent) =>
+    await notifyUpdateAvailableAction(this.windows.main, info, (percent) =>
       this.updateDownloadProgress(percent),
     );
   }
@@ -525,28 +534,30 @@ class MekStationApp {
    * Update download progress
    */
   private updateDownloadProgress(percent: number): void {
-    updateDownloadProgressAction(this.mainWindow, percent);
+    for (const window of this.windows.all) {
+      updateDownloadProgressAction(window, percent);
+    }
   }
 
   /**
    * Clear any download progress indicator
    */
   private resetProgressBar(): void {
-    resetProgressBarAction(this.mainWindow);
+    for (const window of this.windows.all) resetProgressBarAction(window);
   }
 
   /**
    * Notify about update errors
    */
   private notifyUpdateError(error: unknown): void {
-    notifyUpdateErrorAction(this.mainWindow, error);
+    notifyUpdateErrorAction(this.windows.main, error);
   }
 
   /**
    * Notify about ready update
    */
   private async notifyUpdateReady(): Promise<void> {
-    await notifyUpdateReadyAction(this.mainWindow);
+    await notifyUpdateReadyAction(this.windows.main);
   }
 
   private isCleaningUp = false;

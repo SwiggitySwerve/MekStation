@@ -1,0 +1,20 @@
+name: Node from the runner image
+description: Puts the Node version of .nvmrc on PATH. Uses the copy on the runner image and runs actions/setup-node only when there is none.
+
+runs:
+  using: composite
+  steps:
+    # actions/setup-node also starts node, npm and yarn to print their versions.
+    # On a cold disk that takes seconds, and no job reads the result.
+    - name: Find Node on the runner image
+      id: image
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/find-node.sh"
+
+    - name: Install Node (not on the runner image)
+      if: steps.image.outputs.found != 'true'
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: .nvmrc

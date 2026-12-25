@@ -7,6 +7,7 @@ import {
   deserializeRosterEntry,
   serializeRosterEntry,
 } from '@/lib/campaign/persistence/rosterEntry';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -122,6 +123,22 @@ describe('origin faction', () => {
     expect(from('Wolf')).toMatchObject({ 'Clan Origin': -2 });
     expect(from('Kell Hounds')).toMatchObject({ 'Mercenary Origin': 1 });
     expect(from('Pirates')).toMatchObject({ 'Pirate Origin': 1 });
+  });
+
+  it('knows its own people and its enemies once the campaign names its House', async () => {
+    await loadStarMap();
+    const davion = force(CampaignType.HOUSE_COMMAND, {
+      factionId: 'Davion',
+      currentDate: new Date('3029-01-01'),
+    });
+    const from = (originFaction: string) =>
+      reasons(person('recruit', { originFaction }), davion);
+    expect(from('Davion')).toMatchObject({ 'Faction Loyalty': -1 });
+    expect(from('Liao')).toMatchObject({ 'At War With Their Faction': 4 });
+    expect(from('Steiner')).not.toHaveProperty('At War With Their Faction');
+    expect(reasons(person('own'), davion)).toMatchObject({
+      'Faction Loyalty': -1,
+    });
   });
 });
 

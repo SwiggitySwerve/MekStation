@@ -1,10 +1,8 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import {
-  quickGameTonnage,
-  resolveQuickGameDefinitionBV,
-} from '@/lib/battle-session/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -54,10 +52,8 @@ export async function loadQuickGameSavedDesign(
   const outcome = await registry.initialize();
   if (outcome !== 'ready') {
     throw new SavedQuickGameDesignError(
-      outcome === 'interrupted'
-        ? 'Equipment loading was interrupted. Retry the saved design.'
-        : (registry.getError()?.message ??
-            "Can't load equipment data. Retry the saved design."),
+      registry.getError()?.message ??
+        "Can't load equipment data. Retry the saved design.",
     );
   }
   await getEquipmentLookupService().initialize();

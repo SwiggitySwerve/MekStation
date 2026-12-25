@@ -5,6 +5,7 @@ import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWr
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
 interface CampaignStoreForRosterState {
@@ -30,6 +31,7 @@ interface CampaignStoreForRosterState {
     pendingSource?: CampaignPendingOutcomeSource,
   ) => void;
   getMissionsStore?: () => StoreApi<MissionsStore> | null;
+  getForcesStore?: () => StoreApi<ForcesStore> | null;
 }
 
 type CampaignStoreForRoster = StoreApi<CampaignStoreForRosterState> & {
@@ -67,30 +69,37 @@ export function isInstallingServerCampaign(
   return serverInstall.campaign === null || serverInstall.campaign === next;
 }
 
+/** Runs one store installation whose changes are the server's, not edits. */
+function duringServerInstall(
+  store: object,
+  campaign: ICampaign | null,
+  install: () => void,
+): void {
+  const previous = serverInstall;
+  serverInstall = { store, campaign };
+  try {
+    install();
+  } finally {
+    serverInstall = previous;
+  }
+}
+
 /** Install an authoritative row without making the dirty bridge treat it as an edit. */
 export function installServerCampaign(campaign: ICampaign): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
-  const previous = serverInstall;
-  serverInstall = { store, campaign: null };
-  try {
-    store.getState().switchCampaign(campaign, 'server');
-  } finally {
-    serverInstall = previous;
-  }
+  duringServerInstall(store, null, () =>
+    store.getState().switchCampaign(campaign, 'server'),
+  );
 }
 
 /** Read the stored campaign back into the store, without that being an edit. */
 export function rehydrateStoredCampaign(): void {
   const store = getCampaignStoreForRoster();
   if (!store) return;
-  const previous = serverInstall;
-  serverInstall = { store, campaign: null };
-  try {
+  duringServerInstall(store, null, () => {
     void store.persist?.rehydrate();
-  } finally {
-    serverInstall = previous;
-  }
+  });
 }
 
 /**
@@ -102,11 +111,7 @@ export function rehydrateStoredCampaign(): void {
 export function installProjectedServerCampaign<
   S extends { campaign: ICampaign | null },
 >(store: StoreApi<S>, campaign: ICampaign): void {
-  const previous = serverInstall;
-  serverInstall = { store, campaign };
-  try {
-    store.setState({ campaign } as Partial<S>);
-  } finally {
-    serverInstall = previous;
-  }
+  duringServerInstall(store, campaign, () =>
+    store.setState({ campaign } as Partial<S>),
+  );
 }

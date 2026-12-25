@@ -3,8 +3,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
+  ALREADY_FOUGHT,
   openBattles,
   refuseBattle,
+  waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
 import { ForceRole } from '@/types/campaign/enums';
@@ -17,18 +19,8 @@ import {
   applyCampaignMutation,
   type ICommandActionResult,
 } from './campaignCommandActions';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
-
-/** The host owns contracts and forces, and no choice changes a running day. */
-export function hostChoiceRefusal(
-  campaign: Pick<ICampaign, 'coopSession'>,
-): string | undefined {
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can change this.';
-  return getCampaignStore().getState().dayAdvanceInFlight
-    ? 'Wait for the campaign clock to finish advancing.'
-    : undefined;
-}
 
 /** Runs one change on the loaded campaign and says why it was refused, if it was. */
 export function applyHostChoice(
@@ -57,8 +49,12 @@ export function declineContractBattle(
 ): ICommandActionResult {
   return applyHostChoice((campaign) => {
     const contract = campaign.missions.get(contractId);
-    if (!contract || !openBattles(contract).some(({ id }) => id === battleId))
-      return 'This battle is no longer open.';
+    const battle = openBattles(contract).find(({ id }) => id === battleId);
+    if (!contract || !battle) return 'This battle is no longer open.';
+    if (
+      waitingResult(battle, getCampaignStore().getState().pendingBattleOutcomes)
+    )
+      return ALREADY_FOUGHT;
     return {
       missions: new Map(campaign.missions).set(
         contractId,

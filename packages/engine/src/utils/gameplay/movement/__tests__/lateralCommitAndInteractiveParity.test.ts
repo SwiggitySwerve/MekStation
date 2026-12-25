@@ -409,7 +409,7 @@ describe('Finding 1: SimulationRunner hull-down / standing reserve parity for le
     expect(psrRecords(directEvents)).toEqual([]);
   });
 
-  it('C2: hull-down Biped MA (tie policy 1 < 1 false) and hull-down non-MA Quad (legality scope preserved) stay turn-forward-turn and emit Skidding / double Ice', () => {
+  it('C2: hull-down Biped MA (tie policy 1 < 1 false) and hull-down non-MA Quad (legality scope preserved) stay turn-forward-turn and emit double Ice', () => {
     const pavementGrid = makeGrid({
       [coordToKey(LATERAL_RIGHT)]: TerrainType.Pavement,
     });
@@ -443,13 +443,7 @@ describe('Finding 1: SimulationRunner hull-down / standing reserve parity for le
       'forward',
       'turn',
     ]);
-    expect(psrRecords(bipedRun.events)).toEqual([
-      {
-        reasonCode: PSRTrigger.Skidding,
-        additionalModifier: -1,
-        triggerSource: 'movement-step:2',
-      },
-    ]);
+    expect(psrRecords(bipedRun.events)).toEqual([]);
 
     // Hull-down non-MA Quad: ordinary Quad lateral surcharge (+1) ties post-stand turning (1 < 1 false) -> NOT lateral.
     // 2 hull-down exit + 2 ice entry + 1 final turn = 5 MP.

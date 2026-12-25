@@ -16,6 +16,7 @@ import {
   type RepresentedGyroType,
   gyroPsrModifierForType,
   gyroPsrModifierName,
+  isGyroDestroyedForType,
 } from '../gyroRules';
 import { calculatePilotingQuirkPSRModifier } from '../quirkModifiers';
 import {
@@ -46,6 +47,11 @@ export interface IPSRResolutionOptions extends Pick<
   readonly isQuadMek?: boolean;
   /** Tripod BattleMech; with `destroyedLocations` drives the tripod bonus. */
   readonly isTripodMek?: boolean;
+  /**
+   * Only on a QuadVee on its tracks or wheels: whether a leg, or the track or
+   * wheel in it, is lost.
+   */
+  readonly motiveDamage?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   /** The unit sprinted this turn. */
@@ -59,6 +65,7 @@ export interface IPSRResolutionOptions extends Pick<
   readonly cockpitType?: string;
   /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
   readonly headSensorHits?: number;
+  readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
 }
@@ -69,28 +76,10 @@ export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
   readonly pilotWounds: number;
 }
 
-interface INormalizedPSRResolutionOptions extends Pick<
-  IUnitGameState,
-  'neuralInterfaceMode' | 'hasDNICockpitMod'
-> {
-  readonly gyroType?: RepresentedGyroType;
-  readonly optionalRules?: readonly string[];
+interface INormalizedPSRResolutionOptions extends IPSRResolutionOptions {
   readonly unitQuirks: readonly string[];
   readonly pilotAbilities: readonly string[];
-  readonly neuralInterfaceActive?: boolean;
   readonly isQuadMek: boolean;
-  readonly isTripodMek?: boolean;
-  readonly destroyedLocations?: readonly string[];
-  readonly unitType?: string;
-  readonly sprintedThisTurn?: boolean;
-  readonly fatigueModifier?: number;
-  readonly pilotingSkill?: number;
-  readonly pilotConscious?: boolean;
-  /** Recorded only for the cockpits that change a piloting roll. */
-  readonly cockpitType?: string;
-  /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
-  readonly headSensorHits?: number;
-  readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
 }
 
 type LegacyCalculatePSRModifiersArgs = readonly [
@@ -140,24 +129,12 @@ export function normalizeResolutionOptions(
   const options = unitQuirksOrOptions ?? {};
 
   return {
-    gyroType: options.gyroType,
-    optionalRules: options.optionalRules,
+    ...options,
     unitQuirks: options.unitQuirks ?? [],
     pilotAbilities: options.pilotAbilities ?? fallbackPilotAbilities,
-    neuralInterfaceActive: options.neuralInterfaceActive,
-    neuralInterfaceMode: options.neuralInterfaceMode,
-    hasDNICockpitMod: options.hasDNICockpitMod,
     isQuadMek: options.isQuadMek ?? fallbackIsQuadMek,
-    isTripodMek: options.isTripodMek,
-    destroyedLocations: options.destroyedLocations,
     unitType: options.unitType ?? fallbackUnitType,
     pilotingSkill: options.pilotingSkill ?? fallbackPilotingSkill,
-    pilotConscious: options.pilotConscious,
-    cockpitType: options.cockpitType,
-    headSensorHits: options.headSensorHits,
-    weatherModifiers: options.weatherModifiers,
-    sprintedThisTurn: options.sprintedThisTurn,
-    fatigueModifier: options.fatigueModifier,
   };
 }
 
@@ -174,26 +151,10 @@ function normalizeModifierInput(
     const input = args[0];
 
     return {
-      psr: input.psr,
-      componentDamage: input.componentDamage,
-      pilotWounds: input.pilotWounds,
-      gyroType: input.gyroType,
-      optionalRules: input.optionalRules,
+      ...input,
       unitQuirks: input.unitQuirks ?? [],
       pilotAbilities: input.pilotAbilities ?? [],
-      neuralInterfaceActive: input.neuralInterfaceActive,
-      neuralInterfaceMode: input.neuralInterfaceMode,
-      hasDNICockpitMod: input.hasDNICockpitMod,
       isQuadMek: input.isQuadMek ?? false,
-      isTripodMek: input.isTripodMek,
-      destroyedLocations: input.destroyedLocations,
-      unitType: input.unitType,
-      pilotingSkill: input.pilotingSkill,
-      cockpitType: input.cockpitType,
-      headSensorHits: input.headSensorHits,
-      weatherModifiers: input.weatherModifiers,
-      sprintedThisTurn: input.sprintedThisTurn,
-      fatigueModifier: input.fatigueModifier,
     };
   }
 
@@ -301,7 +262,12 @@ function appendDamageStateModifiers(
     input.psr,
   );
 
-  if (!useLandingSpecificDamage) {
+  if (input.motiveDamage !== undefined) {
+    // Tracks and wheels need no gyro, and one loss counts as much as four
+    // (QuadVee.java:492-499).
+    const value = input.motiveDamage ? 3 : 0;
+    appendModifier(modifiers, 'Motive damage', value, 'leg');
+  } else if (!useLandingSpecificDamage) {
     appendGyroModifier(input, modifiers);
     modifiers.push(...legPilotingModifiers(input));
   }
@@ -443,6 +409,22 @@ function appendUniversalSpaModifiers(
       'spa',
     );
   }
+}
+
+/**
+ * A 'Mech with a destroyed gyro fails its piloting rolls. A QuadVee on tracks
+ * or wheels, a landing AirMek and a MASC or supercharger check need no gyro
+ * (MegaMek 48fcb2f64 Entity.java:8873-8884, 16472).
+ */
+export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
+  return (
+    input.psr.fixedTargetNumber === undefined &&
+    input.motiveDamage === undefined &&
+    !usesAirMekLandingSpecificDamageModifiers(input.psr) &&
+    isGyroDestroyedForType(input.componentDamage, input.gyroType, {
+      optionalRules: input.optionalRules,
+    })
+  );
 }
 
 function usesAirMekLandingSpecificDamageModifiers(psr: IPendingPSR): boolean {

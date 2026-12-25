@@ -18,12 +18,24 @@ jest.mock('electron', () => ({
   },
 }));
 
+jest.mock('fs/promises', () => ({
+  mkdir: jest.fn(),
+  writeFile: jest.fn(),
+  unlink: jest.fn(),
+}));
+
+import { writeFile } from 'fs/promises';
+
 import {
   APP_IPC_CHANNELS,
   MENU_IPC_CHANNELS,
   SETTINGS_IPC_CHANNELS,
 } from '../../types/BaseTypes';
-import { handleMenuCommand, handleSettingsChange } from '../main.behavior';
+import {
+  handleMenuCommand,
+  handleSettingsChange,
+  updateLinuxAutostart,
+} from '../main.behavior';
 
 function menuContext(overrides: Record<string, unknown> = {}) {
   return {
@@ -31,6 +43,7 @@ function menuContext(overrides: Record<string, unknown> = {}) {
     command: 'file:quit',
     mainWindow: null,
     menuManager: null,
+    openNewWindow: jest.fn(),
     recentFilesService: null,
     sendToRenderer: jest.fn(),
     showAboutDialog: jest.fn(),
@@ -90,6 +103,18 @@ describe('desktop main behavior dispatch', () => {
     expect(showAboutDialog).toHaveBeenCalled();
   });
 
+  it('opens a new window itself', () => {
+    const openNewWindow = jest.fn();
+    const sendToRenderer = jest.fn();
+
+    handleMenuCommand(
+      menuContext({ command: 'window:new', openNewWindow, sendToRenderer }),
+    );
+
+    expect(openNewWindow).toHaveBeenCalledTimes(1);
+    expect(sendToRenderer).not.toHaveBeenCalled();
+  });
+
   it('opens known help links externally', () => {
     handleMenuCommand(menuContext({ command: 'help:documentation' }));
     handleMenuCommand(menuContext({ command: 'help:report-issue' }));
@@ -144,5 +169,38 @@ describe('desktop main behavior dispatch', () => {
       SETTINGS_IPC_CHANNELS.ON_CHANGE,
       event,
     );
+  });
+});
+
+describe('Linux autostart file', () => {
+  const appImage = process.env.APPIMAGE;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    if (appImage === undefined) delete process.env.APPIMAGE;
+    else process.env.APPIMAGE = appImage;
+  });
+
+  const written = () => jest.mocked(writeFile).mock.calls[0]?.[1];
+
+  it('starts an AppImage from its own file, not from the mount it runs in', async () => {
+    process.env.APPIMAGE = '/home/pilot/Apps/MekStation.AppImage';
+
+    await updateLinuxAutostart(true);
+
+    expect(written()).toContain(
+      '\nExec=/home/pilot/Apps/MekStation.AppImage\n',
+    );
+  });
+
+  it('starts an installed app from its executable', async () => {
+    delete process.env.APPIMAGE;
+
+    await updateLinuxAutostart(true);
+
+    expect(written()).toContain(`\nExec=${process.execPath}\n`);
   });
 });

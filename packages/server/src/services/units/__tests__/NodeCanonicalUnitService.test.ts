@@ -209,7 +209,9 @@ describe('NodeCanonicalUnitService — index and unit loading (Task 2.7)', () =>
 
   it('sample-loads 50 representative units and all have a numeric tonnage', async () => {
     // Task 2.7 Test 2 — bulk parse 50 spread-sample units
-    const loaded = await service.getByIds(SAMPLE_50_IDS as string[]);
+    const loaded = (
+      await Promise.all(SAMPLE_50_IDS.map((id) => service.getById(id)))
+    ).filter((unit) => unit !== null);
 
     // All 50 must resolve — none may return null / be filtered out.
     expect(loaded.length).toBe(50);
@@ -219,6 +221,19 @@ describe('NodeCanonicalUnitService — index and unit loading (Task 2.7)', () =>
       expect(typeof unit.tonnage).toBe('number');
       expect(unit.tonnage as number).toBeGreaterThan(0);
     }
+  });
+
+  it('leaves the model blank where the catalog file says "Unknown"', async () => {
+    const index = await service.getIndex();
+    expect(index.filter((entry) => entry.variant === 'Unknown')).toEqual([]);
+    expect(index.find((entry) => entry.id === 'bruin-unknown')).toMatchObject({
+      name: 'Bruin',
+      variant: '',
+    });
+    expect(await service.getById('bruin-unknown')).toMatchObject({
+      chassis: 'Bruin',
+      model: '',
+    });
   });
 
   it('adaptUnitFromData runs on a Node-loaded IFullUnit without error (Task 2.7 Test 3)', async () => {

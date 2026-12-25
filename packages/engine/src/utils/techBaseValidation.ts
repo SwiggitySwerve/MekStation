@@ -2,9 +2,8 @@
  * Tech Base Validation Utilities - Public Aggregator
  *
  * High-level entry point used by stores and UI code. Re-exports the
- * shared types, the validator registry, and the helper functions, and
- * provides the orchestrating `getFullyValidatedSelections` function
- * plus the per-component getValidTypes/isValid/getDefault aliases.
+ * shared types and the helper functions, and provides the orchestrating
+ * `getFullyValidatedSelections` function.
  *
  * The shared interfaces and the COMPONENT_VALIDATORS registry live in
  * `techBaseValidation.types.ts`. The selection-update helpers live in
@@ -37,23 +36,6 @@ export {
   getValidatedSelectionUpdates,
   getSelectionWithMemory,
 } from './techBaseValidation.helpers';
-
-// =============================================================================
-// Public API - Generic Functions
-// =============================================================================
-
-/** Get valid engine types for a tech base */
-export const getValidEngineTypes = COMPONENT_VALIDATORS.engine.getValidTypes;
-
-/** Check if heat sink type is valid for a tech base */
-export const isHeatSinkTypeValid = COMPONENT_VALIDATORS.heatSink.isValid;
-
-/** Get valid armor types for a tech base */
-export const getValidArmorTypes = COMPONENT_VALIDATORS.armor.getValidTypes;
-/** Check if armor type is valid for a tech base */
-export const isArmorTypeValid = COMPONENT_VALIDATORS.armor.isValid;
-/** Get default armor type for a tech base */
-export const getDefaultArmorType = COMPONENT_VALIDATORS.armor.getDefault;
 
 /** Mixed components retain their own legal family independently of chassis. */
 function getMixedSelection<T>(
