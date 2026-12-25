@@ -134,6 +134,24 @@ describe('a hole in a vehicle', () => {
   });
 });
 
+describe("a hole in a 'Mech", () => {
+  it.each<[AirTaint, AirTaintKind, boolean]>([
+    ['toxic', 'poison', true],
+    ['toxic', 'caustic', true],
+    ['tainted', 'caustic', false],
+  ])('in %s air, %s: the head opens %s', (taint, kind, opens) => {
+    const start = battle(ATLAS, taint, kind).session.getSession();
+    const bare = struck(start, 'head', { armor: 0 });
+    expect(bare.breached).toEqual(opens ? ['head'] : []);
+    expect(bare.causes).toEqual(opens ? ['pilot_death'] : []);
+    expect(struck(start, 'head', { die: 4 }).causes).toEqual([]);
+    expect(struck(start, 'head', { die: 5 }).causes).toEqual(bare.causes);
+
+    const arm = struck(start, 'left_arm', { armor: 0 });
+    expect(arm.breached).toEqual([]);
+  });
+});
+
 it('a battle begun before holes let the air in goes on as it was', () => {
   const { id, events } = battle(SEALED, 'toxic', 'poison').session.getSession();
   const { badAirGetsIn, ...opening } = events[0]!

@@ -2,8 +2,8 @@
  * Air too thin to breathe (trace atmosphere and vacuum), as MegaMek 48fcb2f64
  * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
  * location, a hit life support wounds the pilot and battle armor takes double
- * damage. Through a hole in a vehicle, caustic or poisonous air gets at the
- * crew. Player, hosted and computer battles all resolve it here. ProtoMeks
+ * damage. Caustic or poisonous air gets at the crew through a hole in a vehicle
+ * or a 'Mech's head. Player, hosted and computer battles all resolve it here. ProtoMeks
  * only get a report (TWGameManager.java:23923) and battle armor is infantry, so
  * neither is breached.
  */
@@ -80,9 +80,17 @@ function crewHarm({
     : undefined;
 }
 
-/** Whether a hit there can breach (`airExposureStatus`, TWGameManager.java:8938). */
-function canBreach(unit: IUnitGameState): boolean {
-  return airTooThin(unit) || crewHarm(unit) !== undefined;
+/**
+ * Whether a hit there can breach (`airExposureStatus`, TWGameManager.java:8938).
+ * In toxic air that is only the head of a 'Mech.
+ */
+function canBreach(unit: IUnitGameState, location: string): boolean {
+  if (airTooThin(unit) || crewHarm(unit)) return true;
+  return (
+    !unit.combatState &&
+    location === 'head' &&
+    unit.airConditions?.taint === 'toxic'
+  );
 }
 
 /**
@@ -134,7 +142,7 @@ function afterDamage(
     unit.destroyed ||
     hit.damage <= 0 ||
     hit.locationDestroyed ||
-    !canBreach(unit) ||
+    !canBreach(unit, baseLocation(hit.location)) ||
     (unit.combatState && !vehicle)
   )
     return session;
