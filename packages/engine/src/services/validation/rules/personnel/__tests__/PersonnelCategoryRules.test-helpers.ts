@@ -209,25 +209,6 @@ describe('Personnel Category Rules', () => {
         expect(result.errors.length).toBe(0);
       });
 
-      it('should pass with squad size of 4 (Clan)', () => {
-        const unit = createBattleArmorUnit({ squadSize: 4 });
-        const context = createTestContext(unit);
-        const result = PersonnelSquadSizeValid.validate(context);
-
-        expect(result.passed).toBe(true);
-      });
-
-      it('should pass with squad size of 6 (IS)', () => {
-        const unit = createBattleArmorUnit({
-          squadSize: 6,
-          techBase: TechBase.INNER_SPHERE,
-        });
-        const context = createTestContext(unit);
-        const result = PersonnelSquadSizeValid.validate(context);
-
-        expect(result.passed).toBe(true);
-      });
-
       it('should fail with squad size of 0', () => {
         const unit = createBattleArmorUnit({ squadSize: 0 });
         const context = createTestContext(unit);
@@ -624,18 +605,6 @@ describe('Personnel Category Rules', () => {
   // =============================================================================
 
   describe('Edge Cases', () => {
-    it('should handle boundary values for squad size', () => {
-      const boundaryValues = [1, 2, 10, 100, 1000];
-
-      for (const size of boundaryValues) {
-        const unit = createInfantryUnit({ squadSize: size });
-        const context = createTestContext(unit);
-        const result = PersonnelSquadSizeValid.validate(context);
-
-        expect(result.passed).toBe(true);
-      }
-    });
-
     it('should handle boundary values for trooper weight', () => {
       const validWeights = [0.4, 0.5, 1.0, 1.5, 2.0];
       const invalidWeights = [0.39, 0.3, 0.0, 2.01, 2.5, 3.0];

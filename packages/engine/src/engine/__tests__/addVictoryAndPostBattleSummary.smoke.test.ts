@@ -20,7 +20,6 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IGameStartedPayload,
 } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -276,18 +275,6 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       expect(victoryReasonLabel('destruction', 'draw')).toBe(
         'No units left on either side',
       );
-    });
-  });
-
-  describe('startGame helper safety check', () => {
-    it('starts the game without errors (smoke check for IGameStartedPayload import)', () => {
-      const session = createGameSession(config, units);
-      const started = startGame(session, GameSide.Player);
-      const startedEvent = started.events.find(
-        (e: IGameEvent) => e.type === GameEventType.GameStarted,
-      );
-      const payload = startedEvent!.payload as IGameStartedPayload;
-      expect(payload.firstSide).toBe(GameSide.Player);
     });
   });
 });

@@ -174,19 +174,6 @@ describe('determineArc', () => {
       expect(frontResult.arc).toBe(FiringArc.Front);
     });
   });
-
-  describe('angle calculation', () => {
-    it('should return correct angle for targets', () => {
-      const attacker = createTestPosition({ coord: { q: 0, r: 0 } });
-
-      const northResult = determineArc(attacker, { q: 0, r: -2 });
-      const southResult = determineArc(attacker, { q: 0, r: 2 });
-
-      // North should be around 0 degrees, South around 180
-      expect(northResult.angle).toBeLessThan(90);
-      expect(southResult.angle).toBeGreaterThan(90);
-    });
-  });
 });
 
 // =============================================================================

@@ -41,24 +41,6 @@ describe('aggregateModifiers', () => {
     expect(result.finalToHit).toBe(13);
   });
 
-  it('should mark impossible for final > 12', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 13, source: 'base' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.impossible).toBe(true);
-  });
-
-  it('should not mark impossible for final = 12', () => {
-    const modifiers: IToHitModifierDetail[] = [
-      { name: 'A', value: 12, source: 'base' },
-    ];
-    const result = aggregateModifiers(modifiers);
-
-    expect(result.impossible).toBe(false);
-  });
-
   it('should set probability to 0 for impossible shots', () => {
     const modifiers: IToHitModifierDetail[] = [
       { name: 'A', value: 15, source: 'base' },

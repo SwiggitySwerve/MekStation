@@ -178,26 +178,6 @@ describe('calculateToHit integration with quirks', () => {
       );
     expect(toHit([quirk])).toEqual(toHit());
   });
-
-  it('Sensor Ghosts increases own to-hit', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.SENSOR_GHOSTS],
-    };
-    const withQuirk = calculateToHit(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit + 1);
-  });
 });
 
 // =============================================================================

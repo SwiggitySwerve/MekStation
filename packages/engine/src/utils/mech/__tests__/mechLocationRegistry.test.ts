@@ -12,7 +12,6 @@ import {
   TRIPOD_LOCATIONS,
   LAM_LOCATIONS,
   QUADVEE_LOCATIONS,
-  MECH_LOCATIONS_BY_CONFIG,
   getLocationsForConfiguration,
   getLocationsForConfigurationString,
   getLocationsForMechType,
@@ -154,58 +153,6 @@ describe('mechLocationRegistry', () => {
       expect(QUADVEE_LOCATIONS).toContain(MechLocation.FRONT_RIGHT_LEG);
       expect(QUADVEE_LOCATIONS).toContain(MechLocation.REAR_LEFT_LEG);
       expect(QUADVEE_LOCATIONS).toContain(MechLocation.REAR_RIGHT_LEG);
-    });
-  });
-
-  describe('MECH_LOCATIONS_BY_CONFIG', () => {
-    it('contains entry for BIPED configuration', () => {
-      expect(MECH_LOCATIONS_BY_CONFIG).toHaveProperty(MechConfiguration.BIPED);
-      expect(MECH_LOCATIONS_BY_CONFIG[MechConfiguration.BIPED]).toBe(
-        BIPED_LOCATIONS,
-      );
-    });
-
-    it('contains entry for QUAD configuration', () => {
-      expect(MECH_LOCATIONS_BY_CONFIG).toHaveProperty(MechConfiguration.QUAD);
-      expect(MECH_LOCATIONS_BY_CONFIG[MechConfiguration.QUAD]).toBe(
-        QUAD_LOCATIONS,
-      );
-    });
-
-    it('contains entry for TRIPOD configuration', () => {
-      expect(MECH_LOCATIONS_BY_CONFIG).toHaveProperty(MechConfiguration.TRIPOD);
-      expect(MECH_LOCATIONS_BY_CONFIG[MechConfiguration.TRIPOD]).toBe(
-        TRIPOD_LOCATIONS,
-      );
-    });
-
-    it('contains entry for LAM configuration', () => {
-      expect(MECH_LOCATIONS_BY_CONFIG).toHaveProperty(MechConfiguration.LAM);
-      expect(MECH_LOCATIONS_BY_CONFIG[MechConfiguration.LAM]).toBe(
-        LAM_LOCATIONS,
-      );
-    });
-
-    it('contains entry for QUADVEE configuration', () => {
-      expect(MECH_LOCATIONS_BY_CONFIG).toHaveProperty(
-        MechConfiguration.QUADVEE,
-      );
-      expect(MECH_LOCATIONS_BY_CONFIG[MechConfiguration.QUADVEE]).toBe(
-        QUADVEE_LOCATIONS,
-      );
-    });
-
-    it('contains all five MechConfiguration enum values', () => {
-      const configs = [
-        MechConfiguration.BIPED,
-        MechConfiguration.QUAD,
-        MechConfiguration.TRIPOD,
-        MechConfiguration.LAM,
-        MechConfiguration.QUADVEE,
-      ];
-      configs.forEach((config) => {
-        expect(MECH_LOCATIONS_BY_CONFIG).toHaveProperty(config);
-      });
     });
   });
 

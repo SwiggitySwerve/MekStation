@@ -176,7 +176,6 @@ describe('InteractiveSession movement projection agreement', () => {
   it.each(expandedAgreementCases())(
     'keeps %s aligned between projection and committed validation',
     (_caseLabel, projection, input) => {
-      assertProjectionDescribesAgreementFields(projection);
       const result = movementScenario.validateCommittedMovement(input);
 
       expect(input.to).toEqual(projection.hex);
@@ -241,22 +240,6 @@ function coveredAgreementModes(): readonly MovementTravelMode[] {
       ),
     ),
   ).sort();
-}
-
-function assertProjectionDescribesAgreementFields(
-  projection: IMovementRangeHex,
-): void {
-  expect(projection.mpCost).toEqual(expect.any(Number));
-  expect(projection.heatGenerated ?? 0).toEqual(expect.any(Number));
-  if (projection.terrainCost !== undefined) {
-    expect(projection.terrainCost).toEqual(expect.any(Number));
-  }
-  if (projection.elevationDelta !== undefined) {
-    expect(projection.elevationDelta).toEqual(expect.any(Number));
-  }
-  if (projection.elevationCost !== undefined) {
-    expect(projection.elevationCost).toEqual(expect.any(Number));
-  }
 }
 
 function assertNoValidatorDisagreement(

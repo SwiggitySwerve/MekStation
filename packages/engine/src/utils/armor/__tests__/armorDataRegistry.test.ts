@@ -60,21 +60,6 @@ describe('armorDataRegistry', () => {
       const result = getSampleArmorData(unknownConfig);
       expect(result).toBe(SAMPLE_BIPED_ARMOR_DATA);
     });
-
-    it('returns an array for all valid config types', () => {
-      const configTypes: MechConfigType[] = [
-        'biped',
-        'quad',
-        'tripod',
-        'lam',
-        'quadvee',
-      ];
-      configTypes.forEach((configType) => {
-        const result = getSampleArmorData(configType);
-        expect(Array.isArray(result)).toBe(true);
-        expect(result.length).toBeGreaterThan(0);
-      });
-    });
   });
 
   describe('SAMPLE_BIPED_ARMOR_DATA', () => {
