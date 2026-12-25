@@ -34,10 +34,7 @@ export function InfantryPreviewTab({
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);
 
   const source = useInfantryStore((s) => s);
-  const unitObject = useMemo(
-    () => buildInfantryUnitObject({ ...source, source }),
-    [source],
-  );
+  const unitObject = useMemo(() => buildInfantryUnitObject(source), [source]);
 
   const toolbarActions = useRecordSheetToolbarActions(
     unitObject,

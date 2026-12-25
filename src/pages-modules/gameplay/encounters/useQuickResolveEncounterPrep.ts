@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { useToast } from '@/components/shared/Toast';
+import {
+  DEFAULT_RUN_COUNT,
+  type IQuickResolveBattleConfig,
+} from '@/simulation/QuickResolveService';
 import { logger } from '@/utils/logger';
 
 import {
@@ -51,7 +54,7 @@ export function useQuickResolveEncounterPrep({
   readonly onInvalidate?: () => void;
 }): QuickResolvePrepResult {
   const [showQuickResolveModal, setShowQuickResolveModal] = useState(false);
-  const [runCount, setRunCount] = useState(100);
+  const [runCount, setRunCount] = useState(DEFAULT_RUN_COUNT);
   const [prepared, setPrepared] = useState<IPreparedEncounterForecast | null>(
     null,
   );

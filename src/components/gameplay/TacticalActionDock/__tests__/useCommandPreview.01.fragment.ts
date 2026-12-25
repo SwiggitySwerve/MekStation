@@ -8,7 +8,6 @@ const {
   fire,
   makeCombatInfo,
   makeCtx,
-  makeWeapon,
   walk,
 } = H;
 
@@ -185,7 +184,6 @@ describe('buildCommandPreview', () => {
           rangeBracket: RangeBracket.Medium,
           weaponIdsAvailable: ['medium-laser'],
         }),
-        weaponStatuses: [makeWeapon()],
       },
     );
 

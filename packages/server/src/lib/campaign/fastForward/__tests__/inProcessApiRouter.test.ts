@@ -36,9 +36,7 @@ import {
   initializeInProcessApiDatabase,
 } from '../inProcessApiRouter';
 
-// =============================================================================
-// Response shapes (test-local — mirrors the materializer's own narrow views)
-// =============================================================================
+// Response shapes: they mirror the materializer's own narrow views.
 
 interface ForceOperationResponse {
   readonly success: boolean;
@@ -86,22 +84,12 @@ interface EncounterValidationResponse {
   };
 }
 
-// =============================================================================
-// Setup
-// =============================================================================
-
 function resetDatabaseState(): void {
   resetForceService();
   resetForceRepository();
   resetEncounterService();
-  // Correction (verified during group-3 authoring, task 3.3):
-  // `EncounterRepository` guards its `CREATE TABLE` DDL behind its own
-  // `this.initialized` instance flag — the same pattern `ForceRepository`
-  // uses — so it DOES need its own reset; only `PilotRepository` has no
-  // module-level singleton cache beyond the shared SQLite handle.
-  // Skipping this reset is latent in a single-encounters-touching-test
-  // file like this one, but bites the moment a second test in the same
-  // file also touches encounters (see `fastForwardCombatRunner.test.ts`).
+  // `EncounterRepository` remembers that it created its tables, so without its
+  // own reset the next test runs on a fresh database without them.
   resetEncounterRepository();
   resetPilotRepository();
   resetSQLiteService();

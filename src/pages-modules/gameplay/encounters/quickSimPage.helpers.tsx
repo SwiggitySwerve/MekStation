@@ -26,8 +26,6 @@ import {
   type IPreparedEncounterForecast,
 } from './encounterForecast';
 
-export const DEFAULT_RUN_COUNT = 100;
-
 type PreparedQuickSimBattle = {
   readonly battle: IQuickResolveBattleConfig | null;
   readonly isPreparing: boolean;
@@ -290,11 +288,6 @@ export function usePreparedQuickSimBattle({
   routeMissionId,
   showToast,
 }: {
-  /**
-   * Kept for compatibility and ignored: the page never runs a battle that
-   * was not prepared from this encounter.
-   */
-  readonly battle?: IQuickResolveBattleConfig | null;
   /** Required for a forecast; without it the page has nothing to run. */
   readonly encounter?: IEncounter | null;
   readonly isInitialized: boolean;

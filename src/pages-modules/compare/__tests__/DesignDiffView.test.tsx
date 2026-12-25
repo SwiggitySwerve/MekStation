@@ -69,6 +69,13 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 }
 
 describe('DesignDiffView', () => {
+  it('keeps the padding and the accent colour on a changed cell', () => {
+    render(<DesignDiffView result={ready()} />);
+    const row = screen.getByRole('row', { name: /Jump MP/ });
+    const change = within(row).getAllByRole('cell').at(-1);
+    expect(change).toHaveClass('sm:px-3', 'text-accent', 'font-semibold');
+  });
+
   it('labels the base as the recorded original and links both sides', () => {
     render(<DesignDiffView result={ready()} />);
     expect(screen.getByText('Recorded Original')).toBeInTheDocument();

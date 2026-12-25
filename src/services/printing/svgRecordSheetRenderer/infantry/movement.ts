@@ -1,7 +1,7 @@
 import type { IInfantryRecordSheetData } from '@/types/printing';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryEffectiveFacts';
+import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 
 interface IMovementLine {

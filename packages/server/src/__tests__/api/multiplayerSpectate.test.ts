@@ -197,6 +197,26 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
     expect(spectator?.occupant?.playerId).toBe('pid_watcher');
   });
 
+  it('answers 500 when the stored match lacks the new seat', async () => {
+    authMock.mockResolvedValue({
+      ok: true,
+      playerId: 'pid_watcher',
+      publicKey: 'pk',
+      token: {},
+    });
+    await seedMatch('m1', 'active');
+    const store = getDefaultMatchStore();
+    const meta = await store.getMatchMeta('m1');
+    const write = jest
+      .spyOn(store, 'updateMatchMetaIf')
+      .mockResolvedValue({ kind: 'applied', meta });
+    const { req, res, result } = mockReqRes({ id: 'm1' });
+    await handler(req, res);
+    write.mockRestore();
+    expect(result.statusCode).toBe(500);
+    expect(result.body).toEqual({ error: 'Failed to add spectator seat' });
+  });
+
   it('rejects spectating a lobby match with 409', async () => {
     authMock.mockResolvedValue({
       ok: true,

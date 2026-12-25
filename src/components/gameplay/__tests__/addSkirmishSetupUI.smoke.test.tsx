@@ -20,7 +20,6 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -28,6 +27,7 @@ import {
   buildFromSkirmishConfig,
   getSkirmishConfigError,
 } from '@/utils/gameplay/preBattleSessionBuilder';
+import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures

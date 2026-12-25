@@ -52,12 +52,15 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { isCampaignEnvelope } from '@/api-routes/campaignEnvelope';
 import {
   refuseCampaignLifecycle,
   varyByLifecycleRules,
 } from '@/api-routes/campaignLifecycleGate';
 import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
 import { recordFor } from '@/api-routes/doorGuest';
+import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
+import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -78,14 +81,7 @@ import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import {
-  authenticateRequest,
-  expectedScopeForSocket,
-} from '@/lib/multiplayer/server/auth';
-import {
-  getCampaignHostRegistry,
-  type ICampaignHostRegistryEntry,
-} from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
@@ -153,9 +149,8 @@ interface PutBody {
 }
 
 /**
- * Narrow guard for the `PUT` body. Phase 1 trusts the caller for the
- * deep envelope shape (the client builds it via `buildSerializedCampaign`)
- * but verifies the fields the route itself depends on.
+ * Narrow guard for the `PUT` body: the envelope and the fields only this
+ * route takes.
  */
 function isValidPutBody(value: unknown): value is PutBody {
   if (typeof value !== 'object' || value === null) {
@@ -171,16 +166,7 @@ function isValidPutBody(value: unknown): value is PutBody {
   ) {
     return false;
   }
-  const envelope = body.envelope as Partial<SerializedCampaign> | undefined;
-  if (!envelope || typeof envelope !== 'object') {
-    return false;
-  }
-  return (
-    typeof envelope.campaignId === 'string' &&
-    typeof envelope.schemaVersion === 'number' &&
-    typeof envelope.body === 'object' &&
-    envelope.body !== null
-  );
+  return isCampaignEnvelope(body.envelope);
 }
 
 /** Why a write to a live co-op campaign is refused for want of the host. */
@@ -221,34 +207,6 @@ type LiveWriteRefusal = {
   reason: string;
   matchId: string;
 };
-
-/**
- * Who a write to a campaign held by the live co-op host `live` comes from,
- * decided only from the verified bearer. The caller never names its own
- * role: `body.coopSession` is a client-written field and is not read here.
- * The scope is the live session's, taken from the registry entry, so a
- * token minted for another session is refused.
- */
-async function judgeLiveWrite(
-  req: NextApiRequest,
-  live: ICampaignHostRegistryEntry,
-): Promise<
-  | { readonly kind: 'host' }
-  | { readonly kind: 'member'; readonly reason: 'not-live-host' }
-  | { readonly kind: 'unverified'; readonly reason: string }
-> {
-  const auth = await authenticateRequest(
-    // Record writes require a bearer header; the shared verifier also serves
-    // clients that use query tokens, so omit that transport fallback here.
-    Object.create(req, { query: { value: {} } }) as NextApiRequest,
-    undefined,
-    expectedScopeForSocket('campaign', live.matchId),
-  );
-  if (!auth.ok) return { kind: 'unverified', reason: auth.reason };
-  return auth.playerId === live.hostPlayerId
-    ? { kind: 'host' }
-    : { kind: 'member', reason: 'not-live-host' };
-}
 
 /**
  * Answers a live-write refusal: `401` when no usable bearer was presented,
@@ -316,6 +274,32 @@ function refuseForLiveSession(
 }
 
 /**
+ * Answers a write the campaign's authority turned down. A replica's local
+ * change is a typed 403, not a 409 and not a generic 500. The stored row is
+ * unchanged.
+ */
+function sendAuthorityRefusal(
+  res: NextApiResponse<ErrorResponse>,
+  result:
+    | { kind: 'refused'; reason: typeof REPLICA_NOT_SOURCE_REFUSAL_REASON }
+    | { kind: 'failed'; reason: typeof UNKNOWN_AUTHORITY_ROLE_REASON },
+): void {
+  if (result.kind === 'refused') {
+    res.status(403).json({
+      error: 'replica instance cannot accept local mutation',
+      kind: 'refused',
+      reason: result.reason,
+    });
+    return;
+  }
+  res.status(422).json({
+    error: 'campaign authority is invalid',
+    kind: 'failed',
+    reason: result.reason,
+  });
+}
+
+/**
  * A campaign carries the event log of each battle that awaits review or was
  * applied in the last 31 days, so it soon passes Next's 1 MB default and
  * every save was refused 413. Same ceiling as the battle routes.
@@ -342,7 +326,7 @@ export default async function handler(
   if (!id) return;
   if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
     res.status(403).json({
-      error: 'Open this campaign in solo operations.',
+      error: SOLO_WORKSPACE_REFUSAL,
       code: SOLO_CAMPAIGN_CODE,
     });
     return;
@@ -600,9 +584,7 @@ export default async function handler(
         if (result.kind === 'conflict') {
           // A solo enrollment can win the race while this PUT awaits its lock.
           if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
-            res
-              .status(403)
-              .json({ error: 'Open this campaign in solo operations.' });
+            res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
             return;
           }
           // A stale whole-envelope write, refused in the same typed shape
@@ -644,22 +626,8 @@ export default async function handler(
           });
           return;
         }
-        if (result.kind === 'refused') {
-          // Replica local mutation is a typed refusal, not a 409 and
-          // not a generic 500. The stored row is unchanged.
-          res.status(403).json({
-            error: 'replica instance cannot accept local mutation',
-            kind: 'refused',
-            reason: result.reason,
-          });
-          return;
-        }
-        if (result.kind === 'failed') {
-          res.status(422).json({
-            error: 'campaign authority is invalid',
-            kind: 'failed',
-            reason: result.reason,
-          });
+        if (result.kind === 'refused' || result.kind === 'failed') {
+          sendAuthorityRefusal(res, result);
           return;
         }
         if (live !== null && stored.kind === 'ok')
@@ -706,20 +674,8 @@ export default async function handler(
           });
           return;
         }
-        if (result.kind === 'refused') {
-          res.status(403).json({
-            error: 'replica instance cannot accept local mutation',
-            kind: 'refused',
-            reason: result.reason,
-          });
-          return;
-        }
-        if (result.kind === 'failed') {
-          res.status(422).json({
-            error: 'campaign authority is invalid',
-            kind: 'failed',
-            reason: result.reason,
-          });
+        if (result.kind === 'refused' || result.kind === 'failed') {
+          sendAuthorityRefusal(res, result);
           return;
         }
         res.status(204).end();

@@ -36,7 +36,7 @@ import {
   createDamageAppliedEvent,
   createPilotHitEvent,
 } from './gameEvents';
-import { isDropShipUnit } from './lineOfSight.terrain';
+import { isDropShipUnit } from './unitFootprint';
 
 export function emitAerospaceAttackHit(
   input: INativeAttackHit,

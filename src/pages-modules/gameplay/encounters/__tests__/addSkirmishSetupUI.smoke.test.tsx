@@ -19,10 +19,12 @@ import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap'
 import {
   ForceCard,
   MapConfigEditor,
-  SCENARIO_OPTIONAL_RULES,
-  ScenarioTemplateCard,
-  ScenarioRulesEditor,
 } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
+import {
+  SCENARIO_OPTIONAL_RULES,
+  ScenarioRulesEditor,
+} from '@/pages-modules/gameplay/encounters/ScenarioRulesEditor';
+import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
 import {
   SCENARIO_TEMPLATES,
   ScenarioTemplateType,

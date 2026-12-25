@@ -17,10 +17,6 @@
  * without importing the heavier `MetricsCollector` module — keeps the
  * core directory free of metrics-layer dependencies and sidesteps any
  * future circular-import risk between query / metrics surfaces.
- *
- * `MetricsCollector` re-exports this function as a named export so the
- * documented `MetricsCollector.sideFromUnitId` surface stays stable for
- * downstream consumers (specs, scenario tests, future UI replays).
  */
 export function sideFromUnitId(unitId: string): 'player' | 'opponent' | null {
   if (unitId.startsWith('player-')) return 'player';

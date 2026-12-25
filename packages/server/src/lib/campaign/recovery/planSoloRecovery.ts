@@ -24,6 +24,7 @@ import {
   addCampaignDays,
   nextCampaignDay,
 } from '@/lib/campaign/campaignCalendar';
+import { projectRosterUnits } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
   effectiveFatigue,
   fatigueAfterDays,
@@ -72,7 +73,6 @@ import { itemAt } from '@/utils/indexed';
 
 import type { ISoloAuthority } from '../authority/soloAuthority';
 
-import { projectRosterUnits } from '../authority/campaignSourceGenesis';
 import { withArrivedUnits } from '../authority/soloUnitPurchase';
 
 export interface ISoloRecoveryPlan {
@@ -264,10 +264,7 @@ function projectElapsedDays(
   const authority = source.journalState
     ? projectReadinessAuthority(
         { kind: 'journal' },
-        projectRosterUnits({
-          ...source.record,
-          body: updated,
-        }),
+        projectRosterUnits(new Map(updated.forces), units),
       )
     : projectReadinessAuthority({ kind: 'snapshot' });
   const readiness = units.flatMap((unit, index) => {

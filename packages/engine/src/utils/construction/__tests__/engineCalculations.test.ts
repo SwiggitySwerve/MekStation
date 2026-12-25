@@ -8,7 +8,10 @@
  * Side-torso crit slots come from the engine definition (0 for std, 3 for IS XL, etc.).
  */
 
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  EngineType,
+  getEngineSideTorsoSlots,
+} from '@/types/construction/EngineType';
 
 import {
   calculateEngineRating,
@@ -17,8 +20,6 @@ import {
   calculateWalkMP,
   getBaseEngineWeight,
   getEngineCTSlots,
-  getEngineSideTorsoSlots,
-  isFusionEngine,
   validateEngineForTonnage,
   validateEngineRating,
 } from '../engineCalculations';
@@ -182,19 +183,6 @@ describe('validateEngineForTonnage', () => {
 
   it('passes for legal engine/tonnage combinations', () => {
     expect(validateEngineForTonnage(200, 50).isValid).toBe(true);
-  });
-});
-
-describe('isFusionEngine', () => {
-  it('returns true for fusion family', () => {
-    expect(isFusionEngine(EngineType.STANDARD)).toBe(true);
-    expect(isFusionEngine(EngineType.XL_IS)).toBe(true);
-  });
-
-  it('returns false for ICE / fuel cell / fission', () => {
-    expect(isFusionEngine(EngineType.ICE)).toBe(false);
-    expect(isFusionEngine(EngineType.FUEL_CELL)).toBe(false);
-    expect(isFusionEngine(EngineType.FISSION)).toBe(false);
   });
 });
 

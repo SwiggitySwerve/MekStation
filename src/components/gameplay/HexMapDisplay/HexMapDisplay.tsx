@@ -20,12 +20,11 @@ import {
 import { MapControls } from './HexMapDisplay.controls';
 import { IsometricSceneLayer } from './HexMapDisplay.isometricSceneLayer';
 import { TerrainOverlayLayers, UnitTokensLayer } from './HexMapDisplay.layers';
-import { MovementLegendOutlet } from './HexMapDisplay.mpLegend';
+import { MapLegends } from './HexMapDisplay.legends';
 import {
   OptionalLayers,
   useLayerAvailability,
 } from './HexMapDisplay.optionalLayers';
-import { MapPaintKey } from './HexMapDisplay.paintKey';
 import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
 import {
   TabletopMovementPrices,
@@ -39,7 +38,7 @@ import {
   TabletopDefs,
 } from './HexMapDisplay.tabletop';
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
-import { TerrainPatternDefs } from './Overlays';
+import { TerrainPatternDefs } from './Overlays.patternDefs';
 import { BoardProjectionProvider } from './TabletopContext';
 import { useMapMenuTrigger } from './useMapMenuTrigger';
 import { useTabletopCursor } from './useTabletopCursor';
@@ -136,15 +135,6 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     objectives,
     orderedTokens,
     props.mission,
-  );
-
-  const paintKey = !boardOverridden && (
-    <MapPaintKey
-      svgRef={interaction.svgRef}
-      viewportWidth={interaction.viewportSize?.width}
-      inMovementLegend={Boolean(mpLegend)}
-      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
-    />
   );
 
   // Stamped on both the container and the projection layer.
@@ -370,15 +360,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           {screenShake.liveMessage}
           {cursor.announcement}
         </div>
-        {compact ? (
-          mpLegend && (
-            <MovementLegendOutlet
-              {...mpLegend}
-              onMovementModeSelect={onMovementModeSelect}
-              paintKey={paintKey}
-            />
-          )
-        ) : (
+        {!compact && (
           <MapHtmlOverlays
             compactTabletop={compactTabletop}
             tokens={tokens}
@@ -389,12 +371,15 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
             hoverTerrainInfo={hoverTerrainInfo}
             hoverProjectionInfo={hoverProjectionInfo}
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
-            mpLegend={mpLegend}
-            onMovementModeSelect={onMovementModeSelect}
-            paintKey={paintKey}
           />
         )}
-        {!mpLegend && paintKey}
+        <MapLegends
+          boardOverridden={boardOverridden}
+          mpLegend={mpLegend}
+          onMovementModeSelect={onMovementModeSelect}
+          svgRef={interaction.svgRef}
+          viewportWidth={interaction.viewportSize?.width}
+        />
         <MapControls
           edgeControls={props.edgeControls}
           interaction={interaction}

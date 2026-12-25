@@ -77,6 +77,10 @@ export function hydrateOrCreateProtoMech(
   return protoMechRegistry.hydrateOrCreate(protoMechId, fallbackOptions);
 }
 
+export function unregisterProtoMechStore(protoMechId: string): boolean {
+  return protoMechRegistry.unregister(protoMechId);
+}
+
 export function clearAllProtoMechStores(clearStorage = false): void {
   protoMechRegistry.clearAll(clearStorage);
 }

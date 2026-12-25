@@ -1,17 +1,6 @@
 /**
- * Vehicle Equipment Mounting Rules
- *
- * Enforces legal mounting arcs for weapons and equipment on combat vehicles.
- *
- * Rules (TechManual):
- * - Sponson turrets fire forward-side arcs only (Front + Left or Front + Right)
- *   → equipment cannot be mounted in a Rear-arc sponson
- * - Standard turret: 360° arc, any combat vehicle with a turret
- * - Chin turret: VTOL only
- * - Rear-mounted weapons fire the rear arc
- * - Body location: internal components only (no weapons)
- * - Rotor: VTOL only, no weapons (structural component)
- * - Pod-mounted flag for OmniVehicles
+ * What a stored vehicle mount is: its source identity, its rear, turret,
+ * sponson and pod flags, and the turrets its vehicle has.
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';

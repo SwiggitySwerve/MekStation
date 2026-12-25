@@ -17,10 +17,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   AerospaceStore,
   AerospaceState,
-  aerospaceEngineTypeForEngine,
   createDefaultAerospaceState,
   CreateAerospaceOptions,
 } from '@/unit-editor/aerospaceState';
+import { aerospaceEngineTypeForEngine } from '@/utils/construction/aerospace/engineRating';
 import {
   calculateFuelPoints,
   FUEL_POINTS_PER_TON,
@@ -148,6 +148,10 @@ export function hydrateOrCreateAerospace(
   fallbackOptions: CreateAerospaceOptions,
 ): StoreApi<AerospaceStore> {
   return aerospaceRegistry.hydrateOrCreate(aerospaceId, fallbackOptions);
+}
+
+export function unregisterAerospaceStore(aerospaceId: string): boolean {
+  return aerospaceRegistry.unregister(aerospaceId);
 }
 
 export function clearAllAerospaceStores(clearStorage = false): void {

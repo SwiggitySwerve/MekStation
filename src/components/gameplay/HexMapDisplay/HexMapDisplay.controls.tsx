@@ -52,7 +52,6 @@ import {
   ZoomButtons,
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
-export { desktopControlsLayout } from './HexMapDisplay.edgeControls';
 
 /**
  * A resize can replace, for example, the focused Cover button with the same
@@ -176,7 +175,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
         onFocusCapture={rememberFocus}
       >
         {surface.fullscreen && (
-          <BattleFullscreenButton fullscreen={surface.fullscreen} iconOnly />
+          <BattleFullscreenButton fullscreen={surface.fullscreen} />
         )}
         {!boardOverridden && <ZoomButtons interaction={interaction} />}
       </div>

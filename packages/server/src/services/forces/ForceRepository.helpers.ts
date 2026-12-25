@@ -1,13 +1,11 @@
 import type { IAssignment, IForceStats } from '@/types/force';
 
 import { unitBVCache } from '@/services/forces/ForceRepository.bvCache.server';
-import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import {
-  isUnitFamily,
-  parseUnitReference,
-  type UnitFamily,
-} from '@/types/unit/UnitIndex';
+  familyForUnitType,
+  resolveDesignFamily,
+} from '@/services/units/designFamily';
+import { parseUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
 import { calculateUnitBV as calculateBV } from '@/utils/construction/bvAdapter';
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 
@@ -169,59 +167,6 @@ export function validateCalculatedStats(
   };
 }
 
-function familyForUnitType(unitType: unknown): UnitFamily | undefined {
-  if (typeof unitType !== 'string' || unitType.trim().length === 0) {
-    return undefined;
-  }
-  const canonicalFamily = getFamilyForUnitType(unitType);
-  if (canonicalFamily) {
-    return canonicalFamily;
-  }
-  if (isMechUnit({ unitType }) || unitType === 'Biped' || unitType === 'Quad') {
-    return 'battlemechs';
-  }
-  return undefined;
-}
-
-export function resolveSavedDesignFamily(
-  unitData: Record<string, unknown>,
-  rowUnitType?: unknown,
-): UnitFamily | undefined {
-  let explicitFamily: UnitFamily | undefined;
-  if (Object.hasOwn(unitData, 'family') && unitData.family !== undefined) {
-    if (!isUnitFamily(unitData.family)) {
-      throw new Error(`Invalid saved unit family: ${String(unitData.family)}`);
-    }
-    explicitFamily = unitData.family;
-  }
-
-  const rawUnitType = unitData.unitType;
-  const hasPayloadUnitType =
-    typeof rawUnitType === 'string' && rawUnitType.trim().length > 0;
-  const unitTypeFamily = familyForUnitType(rawUnitType);
-
-  if (
-    explicitFamily !== undefined &&
-    unitTypeFamily !== undefined &&
-    explicitFamily !== unitTypeFamily
-  ) {
-    throw new Error(
-      `Saved unit family "${explicitFamily}" conflicts with unitType "${String(rawUnitType)}" (${unitTypeFamily})`,
-    );
-  }
-
-  if (explicitFamily !== undefined) {
-    return explicitFamily;
-  }
-  if (unitTypeFamily !== undefined) {
-    return unitTypeFamily;
-  }
-  if (hasPayloadUnitType) {
-    return undefined;
-  }
-  return familyForUnitType(rowUnitType) ?? 'battlemechs';
-}
-
 function savedUnitError(unitId: string, error: unknown): Error {
   return new Error(
     `Cannot calculate BV for saved unit ${unitId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -304,7 +249,7 @@ function calculateCustomUnitStats(
       unitData !== null &&
       !Array.isArray(unitData)
     ) {
-      const savedFamily = resolveSavedDesignFamily(
+      const savedFamily = resolveDesignFamily(
         unitData as Record<string, unknown>,
         customUnit.unit_type,
       );
@@ -350,7 +295,7 @@ export function calculateSavedDesignStats(
     throw new Error('Saved unit payload must be a JSON object');
   }
   const record = unitData as Record<string, unknown>;
-  const savedFamily = resolveSavedDesignFamily(record);
+  const savedFamily = resolveDesignFamily(record);
   if (savedFamily !== undefined && savedFamily !== requestedFamily) {
     throw new Error(
       `Saved unit family mismatch for ${unitId}: expected ${requestedFamily}, got ${savedFamily}`,

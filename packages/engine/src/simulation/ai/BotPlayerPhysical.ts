@@ -1,3 +1,4 @@
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import {
   calculatePhysicalDamage,
   type IPhysicalAttackInput,
@@ -52,17 +53,7 @@ export function damageOfOrder(
       pilotAbilities: abilities,
       attackerTonnage,
       pilotingSkill,
-      componentDamage: {
-        engineHits: 0,
-        gyroHits: 0,
-        sensorHits: 0,
-        lifeSupport: 0,
-        cockpitHit: false,
-        actuators: {},
-        weaponsDestroyed: [],
-        heatSinksDestroyed: 0,
-        jumpJetsDestroyed: 0,
-      },
+      componentDamage: DEFAULT_COMPONENT_DAMAGE,
     }).targetDamage;
   // Only a vibroblade's own size sets its damage, so ask about each arm.
   if (order.attackType === 'vibroblade' && !ordered) {

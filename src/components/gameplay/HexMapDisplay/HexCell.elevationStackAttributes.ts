@@ -9,8 +9,6 @@ export function buildElevationStackAttributes({
   elevationStackMetrics,
 }: ElevationStackAttributeOptions): SvgDataAttributes {
   return {
-    'data-elevation-layers':
-      elevationStackMetrics.renderedLayerCount || undefined,
     'data-elevation-effective-height':
       elevationStackMetrics.effectiveHeight || undefined,
     'data-elevation-rendered-layers':

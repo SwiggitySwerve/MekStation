@@ -36,6 +36,7 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { integer, SqliteLinkReader, text } from '../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../links/sqliteLinkTypes';
+import { compareText } from '../sqlite/sqliteCanonical';
 import { digestOf } from './historyCollector';
 import {
   readCommandReceipts,
@@ -82,8 +83,6 @@ function copyReaders(campaign: SqliteLinkReader): CopyReaders {
       readAssignedDesign(campaignId, unit, campaign.ownerReadHandle()),
   };
 }
-
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * An effective head off the live path. The inspection either proved its
@@ -305,7 +304,7 @@ export async function inspectAndVerifyHostedContinuations(
       checks.push({ matchId, verified: false, reason: error.reason });
     }
   }
-  checks.sort((a, b) => compare(a.matchId, b.matchId));
+  checks.sort((a, b) => compareText(a.matchId, b.matchId));
 
   const clean = checks.every((check) => check.verified);
   return {

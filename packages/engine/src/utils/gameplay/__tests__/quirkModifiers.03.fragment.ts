@@ -1,10 +1,10 @@
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
 import { RangeBracket, MovementType } from '@/types/gameplay';
+import { parseBlkWeaponQuirkEntries } from '@/utils/serialization/weaponQuirkParsing';
 
 import {
   UNIT_QUIRK_IDS,
-  parseWeaponQuirksFromBLK,
   calculateAttackerQuirkModifiers,
 } from '../quirkModifiers';
 
@@ -15,20 +15,20 @@ import {
 describe('Weapon Quirk Parsing — BLK', () => {
   it('parses quirk_name:weapon_name entries', () => {
     const entries = ['accurate:Medium Laser', 'inaccurate:PPC'];
-    const result = parseWeaponQuirksFromBLK(entries);
+    const result = parseBlkWeaponQuirkEntries(entries);
     expect(result['Medium Laser']).toEqual(['accurate']);
     expect(result['PPC']).toEqual(['inaccurate']);
   });
 
   it('groups multiple quirks for same weapon', () => {
     const entries = ['accurate:Large Laser', 'stable_weapon:Large Laser'];
-    const result = parseWeaponQuirksFromBLK(entries);
+    const result = parseBlkWeaponQuirkEntries(entries);
     expect(result['Large Laser']).toEqual(['accurate', 'stable_weapon']);
   });
 
   it('skips entries without colon', () => {
     const entries = ['nocolon', ''];
-    const result = parseWeaponQuirksFromBLK(entries);
+    const result = parseBlkWeaponQuirkEntries(entries);
     expect(Object.keys(result)).toHaveLength(0);
   });
 });

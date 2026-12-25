@@ -4,12 +4,14 @@ import { MovementType } from '@/types/gameplay';
 
 import {
   resolveIndirectFire,
-  resolveSemiGuidedLRM,
   resolveIndirectFireWithSemiGuided,
   type ISpotterCandidate,
   type IIndirectFireRequest,
-  type ISemiGuidedContext,
 } from '../indirectFire';
+import {
+  resolveSemiGuidedLRM,
+  type ISemiGuidedContext,
+} from '../indirectFireSemiGuided';
 
 // =============================================================================
 // Helpers

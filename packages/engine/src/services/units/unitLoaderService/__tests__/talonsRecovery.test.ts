@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { Era } from '@/types/temporal/Era';
-import {
-  getSlotParts,
-  hasAssignedCriticalSlots,
-} from '@/utils/construction/slotOperations/placement';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 import { buildSlotsByLocation } from '@/utils/validation/slotValidationUtils';

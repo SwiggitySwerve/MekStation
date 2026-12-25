@@ -31,8 +31,6 @@ export {
   calculateStableWeaponModifier,
   getWeaponCoolingHeatModifier,
   getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-  parseWeaponQuirksFromBLK,
 } from './weaponQuirks';
 export {
   getBattleFistPunchToHitModifier,

@@ -6,6 +6,8 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
+import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+
 import type { IsometricElevationStackMetrics } from './HexCell.isometricStack';
 import type { HexOverlayState } from './HexCell.overlayModel';
 
@@ -35,7 +37,6 @@ import {
   terrainCliffExitDirectionsAttribute,
   terrainCliffExitLabelsAttribute,
 } from './HexMapDisplay.terrainMetadata';
-import { getPrimaryTerrainFeature } from './renderHelpers';
 
 export interface HexCellRenderModelOptions extends HexTacticalProjectionProps {
   readonly combatInfo?: ICombatRangeHex;

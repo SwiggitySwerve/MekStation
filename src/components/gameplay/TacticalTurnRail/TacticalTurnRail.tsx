@@ -2,7 +2,7 @@
  * TacticalTurnRail
  *
  * Horizontal top-band rail that displays the activation order for the
- * current phase. Replaces `PhaseBanner` in the `top-band` ShellSlot.
+ * current phase. Replaces `PhaseBanner` above the board.
  *
  * Layout (desktop — one compact dark-ink strip, hairline dividers):
  *   [Round N / PHASE · pending] [Allied force chips] [Opposing force chips]
@@ -108,7 +108,7 @@ function BlockerBadge({
 // ---------------------------------------------------------------------------
 
 /**
- * TacticalTurnRail — replaces PhaseBanner in the `top-band` ShellSlot.
+ * TacticalTurnRail — replaces PhaseBanner above the board.
  *
  * Shows phase/round header, per-unit activation tokens, and blocker badge.
  * The drawer toggle (mobile record-sheet) is preserved from PhaseBanner.
@@ -132,7 +132,6 @@ export function TacticalTurnRail({
   drawer,
   phaseAdvanceControl,
   battleMorale,
-  wrapMorale,
   className = '',
 }: TacticalTurnRailProps): React.ReactElement {
   const phaseStripe = getPhaseBgClass(phase);
@@ -361,8 +360,7 @@ export function TacticalTurnRail({
         )}
       </div>
 
-      {moraleReadout &&
-        (wrapMorale ? wrapMorale(moraleReadout) : moraleReadout)}
+      {moraleReadout}
     </div>
   );
 }

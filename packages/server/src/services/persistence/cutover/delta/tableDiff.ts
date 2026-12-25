@@ -106,3 +106,15 @@ export function integerCell(
   const number = Number(value);
   return Number.isSafeInteger(number) ? number : undefined;
 }
+
+/** Keys of the added rows whose text cells hold these values. */
+export function addedWhere(
+  table: ITableDiff | undefined,
+  cells: Readonly<Record<string, string>>,
+): string[] {
+  return (table?.added ?? []).filter((key) =>
+    Object.entries(cells).every(
+      ([column, value]) => textCell(table?.after.get(key), column) === value,
+    ),
+  );
+}

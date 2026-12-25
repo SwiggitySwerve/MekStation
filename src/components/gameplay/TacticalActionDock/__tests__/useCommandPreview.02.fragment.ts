@@ -9,7 +9,6 @@ const {
   makeCombatInfo,
   makeCtx,
   makePhysicalOption,
-  makeWeapon,
   punch,
 } = H;
 
@@ -47,22 +46,6 @@ describe('buildCommandPreview', () => {
           availableWeaponDamage: 10,
           expectedDamage: 7.25,
         }),
-        weaponStatuses: [
-          makeWeapon({ heat: 12 }),
-          makeWeapon({
-            id: 'ac-5',
-            name: 'AC/5',
-            heat: 8,
-            damage: '5',
-            ammoRemaining: 20,
-          }),
-          makeWeapon({
-            id: 'out-of-arc-ppc',
-            name: 'PPC',
-            heat: 10,
-            damage: 10,
-          }),
-        ],
       },
     );
 
@@ -97,7 +80,6 @@ describe('buildCommandPreview', () => {
           weaponIdsAvailable: ['medium-laser'],
           availableWeaponHeat: 3,
         }),
-        weaponStatuses: [makeWeapon()],
       },
     );
 

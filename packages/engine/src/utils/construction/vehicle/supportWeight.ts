@@ -1,11 +1,3 @@
-import { barRatingFromArmorCode } from '@/types/construction/SupportArmorCodes';
-
-import {
-  ceilSupportWeight,
-  ceilSupportComponent,
-  roundSupportComponentWeight,
-} from './supportRounding';
-export { ceilSupportWeight } from './supportRounding';
 import type {
   ISupportVehicle,
   IVehicleMountedEquipment,
@@ -14,6 +6,7 @@ import type {
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
 import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
+import { barRatingFromArmorCode } from '@/types/construction/SupportArmorCodes';
 import { TechBase } from '@/types/enums/TechBase';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
@@ -39,6 +32,11 @@ import {
   type SupportPayloadUnitInput,
   type SupportRegistryMass,
 } from './supportPayload';
+import {
+  ceilSupportWeight,
+  ceilSupportComponent,
+  roundSupportComponentWeight,
+} from './supportRounding';
 import { computeSupportTransportWeights } from './supportTransport';
 
 // MegaMek 48fcb2f64a1b TestSupportVehicle.java:90-121 & FixedWingSupport.java:337-345.

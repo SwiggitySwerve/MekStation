@@ -31,6 +31,7 @@ import {
   EncounterBattleRules,
   useEncounterBattleRules,
 } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
+import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
 import {
   PilotsNotLoadedNotice,
   usePilotsMissing,
@@ -40,16 +41,15 @@ import {
   BVComparison,
   ForceCard,
   MapConfigEditor,
-  ModeSelection,
-  ScenarioRulesEditor,
-  ScenarioTemplateCard,
-  SkirmishLauncher,
 } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
 import {
   PreBattleLoadError,
   PreBattleLoading,
   PreBattleNotFound,
 } from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
+import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/ScenarioRulesEditor';
+import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
+import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
 import {
   usePreBattleLaunch,

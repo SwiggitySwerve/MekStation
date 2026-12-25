@@ -43,8 +43,6 @@ export interface CoopParticipationPickerProps {
   readonly cannotDeployReason?: React.ReactNode;
   /** What belongs to the choice, such as which force. */
   readonly children?: React.ReactNode;
-  /** Optional class override. */
-  readonly className?: string;
 }
 
 // =============================================================================
@@ -87,7 +85,6 @@ export function CoopParticipationPicker({
   canDeploy = true,
   cannotDeployReason,
   children,
-  className = '',
 }: CoopParticipationPickerProps): React.ReactElement {
   const noForceId = useId();
   // A launch is blocked when BOTH players chose `command-hq` — there is
@@ -100,7 +97,6 @@ export function CoopParticipationPicker({
       title={`${playerName} — Mission Participation`}
       level={3}
       data-testid="coop-participation-picker"
-      className={className}
     >
       <div className="space-y-2">
         {OPTIONS.map((option) => {

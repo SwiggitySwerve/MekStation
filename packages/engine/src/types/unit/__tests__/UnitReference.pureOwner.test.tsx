@@ -144,27 +144,4 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
       expect(isValidCatalogBV(invalid)).toBe(false);
     }
   });
-
-  it('keeps source-compatible exact function re-exports on assignedUnitLookup', () => {
-    const unitRef = jest.requireActual<
-      typeof import('@/types/unit/UnitReference')
-    >('@/types/unit/UnitReference');
-    const lookup = jest.requireActual<
-      typeof import('@/services/units/assignedUnitLookup')
-    >('@/services/units/assignedUnitLookup');
-
-    expect(lookup.normalizeUnitReferenceSafe).toBe(
-      unitRef.normalizeUnitReferenceSafe,
-    );
-    expect(lookup.buildNormalizedUnitReferenceSet).toBe(
-      unitRef.buildNormalizedUnitReferenceSet,
-    );
-    expect(lookup.isUnitReferenceAssigned).toBe(
-      unitRef.isUnitReferenceAssigned,
-    );
-    expect(lookup.sameNormalizedUnitIdentity).toBe(
-      unitRef.sameNormalizedUnitIdentity,
-    );
-    expect(lookup.toKnownNonNegativeStat).toBe(unitRef.toKnownNonNegativeStat);
-  });
 });

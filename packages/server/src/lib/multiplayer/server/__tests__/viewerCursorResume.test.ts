@@ -1,12 +1,6 @@
 /**
- * A client resumes by quoting its OWN delivery cursor.
- *
- * This is what lets the authority sequence eventually leave player
- * frames. Today a resuming client quotes `lastSeq`, which is an
- * authority sequence — a number it can only have because the server
- * hands it one, and handing it one is exactly the leak
- * `fogStreams` measures. A client that resumes on
- * its own numbering does not need that number at all.
+ * A client resumes by quoting its OWN delivery cursor, so player frames need
+ * no authority sequence.
  *
  * The translation lives on the server, where the viewer's delivery
  * record is: cursor N means "the first authority event after the Nth
@@ -108,6 +102,35 @@ describe('ViewerDeliveryCursors resume translation', () => {
  * than any authority behind a delivery the viewer lacks - or the replay
  * from it silently drops the reveal.
  */
+describe('ViewerDeliveryCursors number lookup', () => {
+  it('names the first slot of an event and follows every change of the record', () => {
+    const cursors = new ViewerDeliveryCursors();
+    cursors.assign('p1', 5);
+    expect(cursors.deliverySequenceOf('p1', 5)).toBe(0);
+    // Assigned after a lookup; a repeated event keeps its first number.
+    cursors.assign('p1', null);
+    cursors.assign('p1', 3);
+    cursors.assign('p1', 5);
+    cursors.assign('p1', null);
+    expect(cursors.deliverySequenceOf('p1', 3)).toBe(2);
+    expect(cursors.deliverySequenceOf('p1', 5)).toBe(0);
+    expect(cursors.deliverySequenceOf('p1', -1)).toBe(1);
+
+    cursors.loadFromRecords([
+      { playerId: 'p1', deliverySequence: 0, authoritySequence: 3 },
+    ]);
+    expect(cursors.deliverySequenceOf('p1', 3)).toBe(0);
+    expect(cursors.deliverySequenceOf('p1', 5)).toBeNull();
+
+    cursors.forget('p1');
+    expect(cursors.deliverySequenceOf('p1', 3)).toBeNull();
+    cursors.assign('p1', 9);
+    expect(cursors.deliverySequenceOf('p1', 9)).toBe(0);
+    cursors.discardAll();
+    expect(cursors.deliverySequenceOf('p1', 9)).toBeNull();
+  });
+});
+
 describe('ViewerDeliveryCursors resume after an out-of-order sealed reveal', () => {
   const REVEAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 8, 12, 13, 14];
 

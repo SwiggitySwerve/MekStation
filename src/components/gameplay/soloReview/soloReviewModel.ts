@@ -21,11 +21,6 @@ import {
 } from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
-export {
-  battleResultForSide as outcomeFor,
-  BATTLE_RESULT_LABEL as OUTCOME_LABEL,
-} from '@/types/gameplay/BattleResult';
-
 export function winnerLabel(winner: IPostBattleReport['winner']): string {
   if (winner === 'draw') return 'No winner';
   return sideLabel(winner);

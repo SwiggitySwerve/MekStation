@@ -43,8 +43,12 @@ import {
 } from '@/services/persistence/cutover/browser';
 import { LocalBattleRandomError } from '@/simulation/core/recoverLocalBattleRandom';
 
-import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
-import { compareText, readItemValue } from './reconcileContext';
+import {
+  canonicalJson,
+  compareText,
+  sha256Hex,
+} from '../sqlite/sqliteCanonical';
+import { readItemValue } from './reconcileContext';
 import { verifySnapshot } from './reconcileInputs';
 import {
   analyzeBrowserMatchLog,

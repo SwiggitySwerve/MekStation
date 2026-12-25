@@ -6,10 +6,6 @@ import type {
   IMovementRangeHex,
   IUnitToken,
 } from '@/types/gameplay';
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -31,7 +27,6 @@ import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
 import { MovementModeOptionRows } from './HexMapDisplay.movementOptionRows';
 import { MovementReasonContextRows } from './HexMapDisplay.movementReasonContext';
 import { MovementStandUpContextRows } from './HexMapDisplay.movementStandUpContext';
-import { MovementLegendOutlet } from './HexMapDisplay.mpLegend';
 import { ProjectionContextRows } from './HexMapDisplay.projectionTooltipRows';
 import {
   IsometricOccluderContextRows,
@@ -57,8 +52,6 @@ interface MapHtmlOverlaysProps {
   readonly hoverTerrainInfo?: IHexTerrain;
   readonly hoverProjectionInfo?: ITacticalMapHexProjection;
   readonly hoverIsometricOccluderInfo?: IsometricTerrainOccluderInfo;
-  readonly mpLegend?: MapMovementPointLegendState;
-  readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
   /**
    * Tabletop reading: a short player tooltip (choices, cost, heat, terrain,
    * real block/hazard/target reasons). False keeps the full diagnostics.
@@ -154,15 +147,9 @@ export function MapHtmlOverlays({
   hoverTerrainInfo,
   hoverProjectionInfo,
   hoverIsometricOccluderInfo,
-  mpLegend,
-  onMovementModeSelect,
   compactTabletop = false,
   tokens,
-  paintKey,
-}: MapHtmlOverlaysProps & {
-  /** Folded into the movement legend when there is one. */
-  readonly paintKey?: React.ReactNode;
-}): React.ReactElement {
+}: MapHtmlOverlaysProps): React.ReactElement {
   return (
     <>
       {renderMapHoverTooltip({
@@ -176,13 +163,6 @@ export function MapHtmlOverlays({
         compactTabletop,
         tokens,
       })}
-      {mpLegend && (
-        <MovementLegendOutlet
-          {...mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-          paintKey={paintKey}
-        />
-      )}
     </>
   );
 }

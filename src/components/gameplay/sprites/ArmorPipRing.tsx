@@ -147,38 +147,17 @@ export interface ArmorPipRingProps {
    */
   readonly state?: ArmorPipState;
   /**
-   * Current map zoom level. Below 0.6 the ring simplifies (still shows a
-   * single dot per location but suppresses stripes). Below 0.35 the ring
-   * is hidden entirely (too small to read).
-   */
-  readonly zoom?: number;
-  /**
    * Unique suffix for the SVG pattern def — typically the unit id. Keeps
    * multiple rings on the same map from stomping each other's <pattern>.
    */
   readonly patternKey: string;
 }
 
-/**
- * Render a ring of small pip dots, one per hit location.
- *
- * Returns `null` when `zoom < 0.35` — the ring is too small to read, and
- * the spec says "ring rendering SHALL be suppressed entirely below zoom
- * 0.35x".
- */
+/** Render a ring of small pip dots, one per hit location. */
 export const ArmorPipRing = React.memo(function ArmorPipRing({
   state,
-  zoom = 1,
   patternKey,
-}: ArmorPipRingProps): React.ReactElement | null {
-  if (zoom < 0.35) return null;
-
-  // Low-zoom simplification: hide the stripe pattern since it won't read.
-  // We still render the dots themselves per spec "each location SHALL
-  // collapse to a single aggregate dot" — our layout is already one dot
-  // per location, so the only simplification is dropping the stripe.
-  const simplified = zoom < 0.6;
-
+}: ArmorPipRingProps): React.ReactElement {
   const locations = resolveLocations(state);
   const stripeId = `armor-pip-stripe-${patternKey}`;
 
@@ -192,27 +171,18 @@ export const ArmorPipRing = React.memo(function ArmorPipRing({
       transform={`scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
     >
       {/* <defs> scope is local to this <g> — pattern fill resolves via url(#id). */}
-      {!simplified && (
-        <defs>
-          <pattern
-            id={stripeId}
-            patternUnits="userSpaceOnUse"
-            width="4"
-            height="4"
-            patternTransform="rotate(45)"
-          >
-            <rect width="4" height="4" fill={PIP_FILL.structure} />
-            <line
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="4"
-              stroke="#7c2d12"
-              strokeWidth="2"
-            />
-          </pattern>
-        </defs>
-      )}
+      <defs>
+        <pattern
+          id={stripeId}
+          patternUnits="userSpaceOnUse"
+          width="4"
+          height="4"
+          patternTransform="rotate(45)"
+        >
+          <rect width="4" height="4" fill={PIP_FILL.structure} />
+          <line x1="0" y1="0" x2="0" y2="4" stroke="#7c2d12" strokeWidth="2" />
+        </pattern>
+      </defs>
 
       {locations.map(({ name, pos, pipState }) => (
         <PipDot
@@ -222,7 +192,6 @@ export const ArmorPipRing = React.memo(function ArmorPipRing({
           cy={pos.y}
           state={pipState}
           stripeId={stripeId}
-          simplified={simplified}
         />
       ))}
     </g>
@@ -266,7 +235,6 @@ interface PipDotProps {
   readonly cy: number;
   readonly state: ResolvedPip['pipState'];
   readonly stripeId: string;
-  readonly simplified: boolean;
 }
 
 /**
@@ -279,7 +247,6 @@ function PipDot({
   cy,
   state,
   stripeId,
-  simplified,
 }: PipDotProps): React.ReactElement {
   if (state === 'destroyed') {
     return (
@@ -296,12 +263,8 @@ function PipDot({
     );
   }
 
-  // `structure` uses a stripe pattern for colorblind distinction — unless
-  // we're in simplified (low-zoom) mode, where we just use the flat orange.
-  const fill =
-    state === 'structure' && !simplified
-      ? `url(#${stripeId})`
-      : PIP_FILL[state];
+  // `structure` uses a stripe pattern for colorblind distinction.
+  const fill = state === 'structure' ? `url(#${stripeId})` : PIP_FILL[state];
 
   return (
     <circle

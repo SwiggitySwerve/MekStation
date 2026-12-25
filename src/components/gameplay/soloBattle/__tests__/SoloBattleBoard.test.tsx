@@ -8,6 +8,7 @@ import '@testing-library/jest-dom';
 import type { IGameSession } from '@/types/gameplay';
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
 
+import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   open,
   opponentId,
@@ -33,8 +34,8 @@ import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
+import { unitNames } from '../../soloUnitDisplay';
 import { SoloBattleBoard } from '../SoloBattleBoard';
-import { unitNames, physicalOptionsByTarget } from '../soloBattleBoard.model';
 
 type Stop = (battle: ICampaignBattle) => boolean;
 

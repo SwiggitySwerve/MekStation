@@ -1,11 +1,3 @@
-/**
- * Hosts without a BattleSurface that ask for edge controls (full-window
- * hosted matches, replays) keep camera controls at the upper right, with
- * independent layer buttons stowable on the left rail or in the short-board
- * row. Every PlayableBattle, compact or full desktop, uses the round battle
- * controls instead: fullscreen and zoom at the left, turns at the bottom and
- * the View, Terrain and Targeting groups in the shared Map flyout.
- */
 import {
   act,
   cleanup,
@@ -23,7 +15,16 @@ import type { MapProjectionMode } from '@/types/gameplay';
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
-import { desktopControlsLayout, MapControls } from '../HexMapDisplay.controls';
+import { MapControls } from '../HexMapDisplay.controls';
+/**
+ * Hosts without a BattleSurface that ask for edge controls (full-window
+ * hosted matches, replays) keep camera controls at the upper right, with
+ * independent layer buttons stowable on the left rail or in the short-board
+ * row. Every PlayableBattle, compact or full desktop, uses the round battle
+ * controls instead: fullscreen and zoom at the left, turns at the bottom and
+ * the View, Terrain and Targeting groups in the shared Map flyout.
+ */
+import { desktopControlsLayout } from '../HexMapDisplay.edgeControls';
 import { LAYER_TOGGLES } from '../HexMapDisplay.layerToggles';
 
 type Surface = React.ContextType<typeof BattleSurface>;

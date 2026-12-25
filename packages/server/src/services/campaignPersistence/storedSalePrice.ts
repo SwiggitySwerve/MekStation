@@ -5,7 +5,7 @@
  */
 import type { StoredUnitSalePrice } from '@/lib/campaign/finances/savedMoneyRefusal';
 
-import { unitSaleValue } from '@/lib/campaign/markets/unitSale';
+import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 

@@ -79,7 +79,7 @@ async function mapWithLimit<T, R>(
 
 /** Every folder with its members of one kind: one items request per folder. */
 export async function listUnitFolders(
-  kind: FolderItemKind = 'unit',
+  kind: FolderItemKind,
 ): Promise<IUnitFolder[]> {
   const { folders } = await send<{ folders: IVaultFolder[] }>(FOLDERS_URL);
   return mapWithLimit(folders, async ({ id, name, parentId }) => {
@@ -131,7 +131,7 @@ export async function deleteUnitFolder(folderId: string): Promise<void> {
 export async function addUnitsToFolder(
   folderId: string,
   itemIds: readonly string[],
-  itemType: FolderItemKind = 'unit',
+  itemType: FolderItemKind,
 ): Promise<IAddToFolderResult> {
   return send<IAddToFolderResult>(`${folderUrl(folderId)}/items`, 'POST', {
     items: itemIds.map((itemId) => ({ itemId, itemType })),
@@ -147,7 +147,7 @@ export interface IFiling {
 /** The route removes one item per request; returns the filings it kept. */
 export async function removeFilings(
   filings: readonly IFiling[],
-  itemType: FolderItemKind = 'unit',
+  itemType: FolderItemKind,
 ): Promise<IFiling[]> {
   const removed = await mapWithLimit(filings, ({ folderId, itemId }) =>
     send(`${folderUrl(folderId)}/items`, 'DELETE', {

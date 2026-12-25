@@ -6,13 +6,11 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { createSupportRegistryMass } from '@/services/units/handlers/supportRegistryMass';
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
+import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
 
 import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { computeSupportVehicleWeight } from '../supportWeight';
-import {
-  getMountSourceSize,
-  resolveVehicleVariableMass,
-} from '../variableEquipmentMass';
+import { resolveVehicleVariableMass } from '../variableEquipmentMass';
 import { supportChassisBlk } from './supportChassisBlk.test.helpers';
 import sources from './supportSmallVehicle.pinned.json';
 
@@ -131,7 +129,7 @@ it.each([
   ['Communications Equipment:OMNI:SIZE:7.0', 7],
   ['LRT 10', 1],
 ])('reads the %s mount size as %s', (token, size) => {
-  expect(getMountSourceSize(token)).toBe(size);
+  expect(parseMountSourceSize(token)).toBe(size);
 });
 
 describe('fire control mass owner', () => {

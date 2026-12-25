@@ -24,7 +24,6 @@ import {
   setCruiseMPLogic,
   setEngineRatingLogic,
 } from '@/unit-editor/vehicleActions';
-import { calculateFlankMP } from '@/unit-editor/vehicleSelectors';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   computeFlankMP,
@@ -91,9 +90,8 @@ describe('vehicle base flank consumers', () => {
   );
 
   it.each(FLANK_BY_CRUISE)(
-    'store helper and cruise edit give cruise %s flank %s',
+    'cruise edit gives cruise %s flank %s',
     (cruise, flank) => {
-      expect(calculateFlankMP(cruise)).toBe(flank);
       expect(
         setCruiseMPLogic(baseState() as VehicleStore, cruise).flankMP,
       ).toBe(flank);

@@ -4,9 +4,7 @@
  * `projectBAMounts` keeps BA's grouping policy (`baAmmoPool`) and its per-pool
  * `{ id, bvOverride }` entries, but pooled accumulation and the
  * `min(ammo, launcher cap)` rule belong to `battleValueAmmo.ts`
- * (`addBVToAmmoCapGroup`, `sumCappedAmmoBV`). The behavior tests pin the
- * pre-fold output; the delegation test is the only one that depended on the
- * extraction.
+ * (`addBVToAmmoCapGroup`, `sumCappedAmmoBV`).
  */
 
 import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfaces';

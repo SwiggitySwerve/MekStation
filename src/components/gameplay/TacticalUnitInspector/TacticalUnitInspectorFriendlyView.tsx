@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
+import { useElectedSpotters } from '@/components/gameplay/ElectedSpotters';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 import type { FriendlyProjection } from './TacticalUnitInspectorViewPrimitives';

@@ -62,11 +62,7 @@ import {
 } from '@/types/campaign/LegacyCombatStateMigration';
 import { createMission as createCampaignMission } from '@/types/campaign/Mission';
 
-import type {
-  CampaignDashboardCampaign,
-  CampaignMissionHistoryItem,
-  CampaignRosterUnit,
-} from './CampaignDashboardPage.types';
+import type { CampaignRosterUnit } from './CampaignDashboardPage.types';
 
 import { BattleLossOffers } from './BattleLossOffers';
 import {
@@ -98,17 +94,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
   const store = useCampaignStore();
   const rosterStore = useCampaignRosterStore;
 
-  const liveCampaign = useStore(
-    store,
-    (state) => state.campaign as CampaignDashboardCampaign | null,
-  );
+  const liveCampaign = useStore(store, (state) => state.campaign);
   const rosterUnits = rosterStore(
     (state) => state.units as CampaignRosterUnit[],
   );
   const pilots = rosterStore((state) => state.pilots);
-  const missions = rosterStore(
-    (state) => state.getMissionHistory() as CampaignMissionHistoryItem[],
-  );
+  const missions = rosterStore((state) => state.getMissionHistory());
   const missionCount = rosterStore((state) => state.missionCount);
   const isAdvancing = useDayAdvanceInFlight();
 
@@ -120,12 +111,12 @@ export default function CampaignDashboardPage(): React.ReactElement {
     (state) => state.rehydratedCampaignId,
   );
   const routeLoader = useCampaignRouteLoader({
-    campaign: liveCampaign as ICampaign | null,
+    campaign: liveCampaign,
     isClient,
     router,
     rehydratedCampaignId,
   });
-  const campaign = routeLoader.campaign as CampaignDashboardCampaign | null;
+  const campaign = routeLoader.campaign;
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
 
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
@@ -180,9 +171,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
         mission: undefined,
         units: rosterUnits,
         pilots,
-        campaign: campaign as ICampaign | null,
+        campaign,
         authority: readinessAuthority,
-        repairBay: selectRepairBay(campaign as ICampaign | null),
+        repairBay: selectRepairBay(campaign),
         catalog,
         assignedDesigns,
         baseCampaignHref: campaign
@@ -349,7 +340,8 @@ export default function CampaignDashboardPage(): React.ReactElement {
           await response.json().catch(() => null),
         );
         throw new Error(
-          refusal?.message ?? `server responded ${response.status}`,
+          refusal?.message ??
+            `MekStation answered with error ${response.status}`,
         );
       }
 
@@ -434,7 +426,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
        * session so host-review proposals are visible from the dashboard.
        */}
       <CampaignCoopRouteSurfaceConnected
-        campaign={campaign as CampaignDashboardCampaign & ICampaign}
+        campaign={campaign}
         routeId="dashboard"
         dashboardMount
       />
@@ -453,10 +445,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       />
 
       {liveCampaign && (
-        <BattleLossOffers
-          campaign={liveCampaign as CampaignDashboardCampaign & ICampaign}
-          isAdvancing={isAdvancing}
-        />
+        <BattleLossOffers campaign={liveCampaign} isAdvancing={isAdvancing} />
       )}
 
       <LegacyCombatStateFlagsBanner
@@ -511,11 +500,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         counts={
           <ForceCounts
             campaignId={campaign.id}
-            snapshot={extractForceSnapshot(
-              campaign as CampaignDashboardCampaign & ICampaign,
-              units,
-              pilots,
-            )}
+            snapshot={extractForceSnapshot(campaign, units, pilots)}
           />
         }
         units={units}

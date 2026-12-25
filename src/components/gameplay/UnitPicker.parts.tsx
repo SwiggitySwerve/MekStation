@@ -20,9 +20,14 @@ import {
   isUnitFamily,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 
 import { stockModel } from './miniatureAssets/catalog';
+import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
+import { useMiniatureChoices } from './miniatureAssets/preferences';
+import { SmallUnitLine } from './smallUnitLine';
 import {
   bodyForRow,
   CATALOG_RESULT_LIMIT,
@@ -30,18 +35,6 @@ import {
   type ICatalogFilterResult,
   type TonnageFilter,
 } from './UnitPicker.catalog';
-
-export {
-  CATALOG_RESULT_LIMIT,
-  filterCatalog,
-  type TonnageFilter,
-} from './UnitPicker.catalog';
-import { plural } from '@/utils/formatting/plural';
-import { fullChassis } from '@/utils/unit/composeUnitName';
-
-import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
-import { useMiniatureChoices } from './miniatureAssets/preferences';
-import { SmallUnitLine } from './smallUnitLine';
 
 const FAMILY_LABELS = {
   battlemechs: 'BattleMechs',

@@ -17,12 +17,10 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
-import {
-  useTabManagerStore,
-  UNIT_TEMPLATES,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import * as vehicleRegistry from '@/stores/vehicleStoreRegistry';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 import { logger } from '@/utils/logger';
 
 export function exposeStoresForE2E(): void {

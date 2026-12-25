@@ -46,7 +46,6 @@ import type {
   IPhysicalAttackCommandPreview,
   ITacticalCommand,
   ITacticalCommandContext,
-  IWeaponStatus,
   IWeaponAttackCommandPreview,
 } from '@/types/gameplay';
 import type {
@@ -81,8 +80,6 @@ export interface ICommandPreviewInputs {
   readonly combatInfo?: ICombatRangeHex;
   /** Target-id keyed shared combat projections for command availability. */
   readonly combatInfoByTargetId?: Readonly<Record<string, ICombatRangeHex>>;
-  /** Selected unit weapon statuses retained for call-site compatibility. */
-  readonly weaponStatuses?: readonly IWeaponStatus[];
   /** Target unit selected in the physical-attack planning projection. */
   readonly physicalTargetUnitId?: string | null;
   /** Active physical attack type from the physical-attack plan. */

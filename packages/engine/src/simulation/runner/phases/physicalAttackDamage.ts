@@ -14,13 +14,13 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   resolveCriticalHits,
   type CriticalSlotManifest,
   type ICriticalResolutionResult,
 } from '@/utils/gameplay/criticalHitResolution';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { physicalCriticalLocationEvents } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {

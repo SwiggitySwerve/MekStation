@@ -36,13 +36,6 @@ import { campaignRankSystem } from '../campaign/ranks/rankSystems';
 import { DEFAULT_DAILY_SALARY } from './FinanceService';
 import { getBaseSalaryForRole, type RoleSalaries } from './salaryRoles';
 
-export {
-  BASE_MONTHLY_SALARY,
-  getBaseSalaryForRole,
-  PAY_ROLE_OF,
-  ROLE_SALARY_MAPPING,
-} from './salaryRoles';
-
 // =============================================================================
 // Experience Level Types
 // =============================================================================

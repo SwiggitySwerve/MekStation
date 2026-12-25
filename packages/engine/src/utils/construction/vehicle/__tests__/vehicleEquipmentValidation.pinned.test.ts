@@ -14,7 +14,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   validateCombatVehicleEquipment,
   validateSupportVehicleEquipment,
-} from '../vehicleValidation';
+} from '../equipmentValidation';
 
 // MegaMek 48fcb2f64: TestTank:979-980,1079-1093 (body equipment),
 // TestSupportVehicle:1618-1640 (ammo starts at 5 t). Synthetic BLKs were

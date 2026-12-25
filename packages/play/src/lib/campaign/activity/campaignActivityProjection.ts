@@ -129,6 +129,7 @@ function describeCampaignFact(
   event: ICampaignEvent,
   seesGmPrivateDetail: boolean,
   contracts: ICampaignAuthoritativeState['contracts'],
+  recorded: ReadonlySet<string>,
 ): ICampaignActivityDescription | null {
   switch (event.type) {
     case 'CampaignDayAdvanced':
@@ -207,12 +208,15 @@ function describeCampaignFact(
       };
     }
     case 'BattleResultRecorded': {
-      const { contractPay, pilots } = event.payload;
+      const { battleId, contractPay, pilots } = event.payload;
+      const what = recorded.has(battleId)
+        ? 'Battle corrected and recorded again'
+        : 'Battle recorded';
       const paid =
         contractPay > 0 ? `, contract paid ${formatCBills(contractPay)}` : '';
       return {
         category: 'battle',
-        message: `Battle recorded: ${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
+        message: `${what}: ${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
       };
     }
     default: {
@@ -241,6 +245,7 @@ export function projectCampaignActivityForViewer(
   const visible = new Set(campaignViewerVisibleEvents(events, viewer.admits));
   let state: ICampaignAuthoritativeState = createEmptyCampaignState(campaignId);
   const entries: ICampaignActivityEntry[] = [];
+  const recorded = new Set<string>();
   let lastAct: string | null = null;
   for (const event of events) {
     let described: ICampaignActivityDescription | null = null;
@@ -250,7 +255,10 @@ export function projectCampaignActivityForViewer(
         event,
         viewer.seesGmPrivateDetail,
         state.contracts,
+        recorded,
       );
+      if (event.type === 'BattleResultRecorded')
+        recorded.add(event.payload.battleId);
     } else {
       const act = privateActKey(event);
       if (act !== null && act !== lastAct) {

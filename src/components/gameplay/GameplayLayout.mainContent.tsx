@@ -31,7 +31,6 @@ import {
 import { DesktopRightTray } from './GameplayLayout.desktopRightTray';
 import { GameplayMapPanel } from './GameplayLayout.mapPanel';
 import { GameplayMapTools } from './GameplayLayout.mapTools';
-import { useTacticalShell } from './TacticalCommandShell';
 
 export function GameplayMainContentArea({
   serverBattle,
@@ -119,13 +118,11 @@ export function GameplayMainContentArea({
   readonly pilotNames: Record<string, string>;
   readonly heatSinks: Record<string, number>;
 }): React.ReactElement {
-  const { state } = useTacticalShell();
   const equipment = React.useMemo(
     () => mapEquipment(session, playerSide, unitWeapons, serverBattle),
     [session, playerSide, unitWeapons, serverBattle],
   );
-  const inspected = state.inspectedUnit ?? selectedUnitId;
-  const showPanel = !isNarrow && inspected !== null;
+  const showPanel = !isNarrow && selectedUnitId !== null;
   const width = showPanel ? layout.mapPanelWidth : 100;
   // Keep the world viewport stable between a token's first and second click.
   // Only the inspector and the instruments on the right edge move.

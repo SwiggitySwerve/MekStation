@@ -31,9 +31,9 @@ import {
 import { TRANSACTION_TYPE_SIGN } from '@/lib/finances/transactionSign';
 import { formatCBills } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
+import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
-import { OUTCOME_LABEL } from '../soloReview/soloReviewModel';
-import { panelClass } from './deployment/SoloDeploymentSections';
+import { panelClass } from '../soloUnitDisplay';
 import { plural } from './roster/soloRosterModel';
 
 interface IHistoryProps {
@@ -205,7 +205,7 @@ export function SoloCampaignHistory({
               <li key={mission.id} className="py-1">
                 <KindLogRow
                   kind={mission.result}
-                  word={OUTCOME_LABEL[mission.result]}
+                  word={BATTLE_RESULT_LABEL[mission.result]}
                   text={
                     <h3 className="inline font-semibold">{mission.name}</h3>
                   }

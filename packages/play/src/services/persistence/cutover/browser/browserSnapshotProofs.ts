@@ -7,12 +7,16 @@
 
 import { sha256Sync } from '@/utils/events/hashUtils';
 
-import type {
-  IBrowserStoreSnapshot,
-  ICapturedDatabase,
-  ICapturedLocalStorage,
-  ICapturedStore,
-  ILocalStorageEntry,
+import {
+  BROWSER_SNAPSHOT_FORMAT,
+  BROWSER_SNAPSHOT_FORMAT_VERSION,
+  BrowserRefusalCode,
+  type IBrowserRefusal,
+  type IBrowserStoreSnapshot,
+  type ICapturedDatabase,
+  type ICapturedLocalStorage,
+  type ICapturedStore,
+  type ILocalStorageEntry,
 } from './browserStoreTypes';
 
 export function valueProof(value: string): string {
@@ -66,7 +70,7 @@ export function snapshotProof(
 }
 
 /** Recomputes every proof; returns the locations whose proof disagrees. */
-export function findProofMismatches(
+function findProofMismatches(
   snapshot: IBrowserStoreSnapshot,
 ): readonly string[] {
   const mismatches: string[] = [];
@@ -102,4 +106,27 @@ export function findProofMismatches(
     mismatches.push('snapshot');
   }
   return mismatches;
+}
+
+/** Why a snapshot may not be used: unknown format, or content that moved. */
+export function snapshotRefusals(
+  snapshot: IBrowserStoreSnapshot,
+): IBrowserRefusal[] {
+  if (
+    snapshot?.format !== BROWSER_SNAPSHOT_FORMAT ||
+    snapshot.formatVersion !== BROWSER_SNAPSHOT_FORMAT_VERSION
+  ) {
+    return [
+      {
+        code: BrowserRefusalCode.InvalidSnapshot,
+        location: 'snapshot',
+        detail: 'Unknown snapshot format or version',
+      },
+    ];
+  }
+  return findProofMismatches(snapshot).map((location) => ({
+    code: BrowserRefusalCode.ProofMismatch,
+    location,
+    detail: 'Content does not match its recorded proof',
+  }));
 }

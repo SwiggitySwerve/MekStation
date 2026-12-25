@@ -119,7 +119,6 @@ export function processContractOutcome(
     ? `Contract ${outcome}: ${contract.name}`
     : `Contract ${outcome}`;
 
-  // Get delta for outcome
   const delta =
     outcome === 'success'
       ? REGARD_DELTAS.CONTRACT_SUCCESS
@@ -129,7 +128,6 @@ export function processContractOutcome(
           ? REGARD_DELTAS.CONTRACT_FAILURE
           : REGARD_DELTAS.CONTRACT_BREACH;
 
-  // Adjust employer standing
   const employerStanding =
     updated[employerFactionId] || createDefaultStanding(employerFactionId);
   updated[employerFactionId] = adjustRegard(

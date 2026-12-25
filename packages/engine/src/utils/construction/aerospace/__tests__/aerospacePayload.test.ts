@@ -2,11 +2,9 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  computeAerospacePayload,
-  resolveAerospacePayloadFamily,
-} from '../aerospacePayload';
+import { computeAerospacePayload } from '../aerospacePayload';
 import { resolveAerospaceAmmoMount } from '../aerospacePayloadLookup';
+import { resolveAerospaceChassisFamily } from '../sourceFamily';
 
 function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {
   return {
@@ -36,18 +34,18 @@ function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {
  */
 describe('aerospacePayload (pinned MegaMek 48fcb2f64)', () => {
   it('maps aerospace/capital BLK UnitTypes and rejects FixedWingSupport', () => {
-    expect(resolveAerospacePayloadFamily('AeroSpaceFighter')).toBe(
+    expect(resolveAerospaceChassisFamily('AeroSpaceFighter')).toBe(
       'aerospaceFighter',
     );
-    expect(resolveAerospacePayloadFamily('ConvFighter')).toBe(
+    expect(resolveAerospaceChassisFamily('ConvFighter')).toBe(
       'conventionalFighter',
     );
-    expect(resolveAerospacePayloadFamily('SmallCraft')).toBe('smallCraft');
-    expect(resolveAerospacePayloadFamily('Dropship')).toBe('dropShip');
-    expect(resolveAerospacePayloadFamily('Jumpship')).toBe('jumpShip');
-    expect(resolveAerospacePayloadFamily('Warship')).toBe('warShip');
-    expect(resolveAerospacePayloadFamily('SpaceStation')).toBe('spaceStation');
-    expect(resolveAerospacePayloadFamily('FixedWingSupport')).toBeUndefined();
+    expect(resolveAerospaceChassisFamily('SmallCraft')).toBe('smallCraft');
+    expect(resolveAerospaceChassisFamily('Dropship')).toBe('dropShip');
+    expect(resolveAerospaceChassisFamily('Jumpship')).toBe('jumpShip');
+    expect(resolveAerospaceChassisFamily('Warship')).toBe('warShip');
+    expect(resolveAerospaceChassisFamily('SpaceStation')).toBe('spaceStation');
+    expect(resolveAerospaceChassisFamily('FixedWingSupport')).toBeUndefined();
 
     const fws = computeAerospacePayload(
       makeBlk({ unitType: 'FixedWingSupport' }),

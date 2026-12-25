@@ -12,12 +12,6 @@ import {
   tacticalProjectionDataAttributes,
 } from './HexMapDisplay.tacticalProjectionAttributes';
 
-export {
-  formatMovementModeTitle,
-  formatMovementReachBadgeLabel,
-  MovementReachBadge,
-} from './HexCell.movementReachBadge';
-
 const formatElevationDeltaLabel = (elevationDelta: number): string =>
   elevationDelta > 0 ? `UP${elevationDelta}` : `DN${Math.abs(elevationDelta)}`;
 

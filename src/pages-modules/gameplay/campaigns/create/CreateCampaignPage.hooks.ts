@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
+import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
 import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
 import { pinSourceVersion } from '@/lib/game-plugin/mapRosterInstanceProvenance';
 import {
@@ -25,7 +26,6 @@ import {
   removePilotAssignments,
   removeUnitAssignment,
 } from './CreateCampaignPage.utils';
-import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 interface UseCampaignWizardNavigationOptions {
   stepCount: number;

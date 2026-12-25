@@ -11,8 +11,15 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { Notice } from '@/components/ui';
-import { hasPhysicalOrders } from '@/lib/battle-session/planning/physicalAttackOptions';
-import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
+import {
+  hasPhysicalOrders,
+  legalPhysicalOptions,
+  physicalOptionsByTarget,
+} from '@/lib/battle-session/planning/physicalAttackOptions';
+import {
+  filterSealedChoices,
+  soloPlayerEvents,
+} from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -45,19 +52,16 @@ import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
  */
 import { physicalTargetHiddenPredicate } from '../PhysicalAttackPanel.visibility';
 import { ServerBattle } from '../serverBattle/ServerBattle';
+import { unitNames } from '../soloUnitDisplay';
 import {
   activationOwner,
   buildSoloTokens,
   CONCEDE_ACTION,
   enemyTargets,
   hexKey,
-  legalPhysicalOptions,
   passAction,
-  physicalOptionsByTarget,
   previewMoveOrder,
-  publicEvents,
   reachableDestinations,
-  unitNames,
 } from './soloBattleBoard.model';
 import {
   MovementControls,
@@ -239,7 +243,7 @@ function LegacySoloBoard({
     [session, tonnageByUnit],
   );
   const visibleEvents = useMemo(
-    () => publicEvents(session, playerIds),
+    () => filterSealedChoices(session, playerIds),
     [session, playerIds],
   );
 

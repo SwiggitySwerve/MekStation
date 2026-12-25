@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-import type { TurnoverDepartureEvent } from '@/lib/campaign/dayAdvancement';
+import type { TurnoverDepartureEvent } from '@/lib/campaign/dayReportTypes';
 
 import { RollText } from '@/components/gameplay/RollText';
 import { AppIcon } from '@/components/ui/AppIcon';

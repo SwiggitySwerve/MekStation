@@ -24,7 +24,6 @@ import {
 import {
   MovementAutomaticLandingBadge,
   MovementPathStepBadge,
-  MovementReachBadge,
   MovementStandUpBadge,
   MovementStepCostBadge,
 } from './HexCell.movementBadges';
@@ -33,6 +32,7 @@ import {
   movementOptionHeatGeneratedAttribute,
   movementOptionMaxReachableHeatGenerated,
 } from './HexCell.movementOptionSummaries';
+import { MovementReachBadge } from './HexCell.movementReachBadge';
 import { ProjectionStatusBadge } from './HexCell.projectionBadges';
 import {
   ElevationBadge,

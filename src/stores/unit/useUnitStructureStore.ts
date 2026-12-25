@@ -37,7 +37,7 @@ import {
   removeWeaponQuirk,
 } from '@/utils/serialization/designQuirks';
 
-import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
+import type { UnitSliceSetFn } from './unitSliceTypes';
 
 import {
   createChassisActions,
@@ -97,7 +97,6 @@ export interface UnitStructureActions extends IdentityActions, ChassisActions {
 
 export function createStructureSlice(
   set: UnitSliceSetFn,
-  _get: UnitSliceGetFn,
 ): UnitStructureActions {
   return {
     ...createIdentityActions(set),

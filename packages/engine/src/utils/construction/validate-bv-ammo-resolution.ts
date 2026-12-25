@@ -2,7 +2,6 @@ import {
   extractWeaponTypeFromAmmoId,
   normalizeWeaponKey,
 } from './battleValueAmmo';
-export { normalizeWeaponKey } from './battleValueAmmo';
 import { AMMUNITION_CATALOG_FILES } from './equipmentBVCatalogData';
 import { normalizeEquipmentId } from './equipmentBVResolver';
 import {
@@ -53,7 +52,6 @@ function buildAmmoLookup(): Map<string, { bv: number; weaponType: string }> {
 
 export function resolveAmmoByPattern(
   name: string,
-  _techBase: string,
 ): { bv: number; weaponType: string } | null {
   const lu = buildAmmoLookup();
 

@@ -3,11 +3,7 @@
  * These are not native-source total-BV goldens; complete totals await part 2.
  */
 
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 
 import { calculateBattleArmorBV } from '../battleArmorBV';
 
@@ -18,7 +14,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
   );
   it('Clan Elemental (Heavy, 5 troopers, SRM-2 + Small Laser)', () => {
     const b = calculateBattleArmorBV({
-      weightClass: BAWeightClass.HEAVY,
       squadSize: 5,
       groundMP: 1,
       jumpMP: 3,
@@ -34,7 +29,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
         { id: 'small-laser', bvOverride: 9 },
       ],
       ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      hasMagneticClamp: true,
       gunnery: 4,
       piloting: 5,
     });
@@ -45,7 +39,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
 
   it('IS Cavalier (Medium, 4 troopers, twin MG + Battle Claw)', () => {
     const b = calculateBattleArmorBV({
-      weightClass: BAWeightClass.MEDIUM,
       squadSize: 4,
       groundMP: 2,
       jumpMP: 0,
@@ -61,7 +54,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
         { id: 'machine-gun', bvOverride: 5 },
       ],
       ammo: [{ id: 'mg-ammo', bvOverride: 1 }],
-      hasMagneticClamp: false,
       gunnery: 4,
       piloting: 5,
     });
@@ -71,7 +63,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
 
   it('Clan Sylph (Light VTOL, 5 troopers, ER Small Laser)', () => {
     const b = calculateBattleArmorBV({
-      weightClass: BAWeightClass.LIGHT,
       squadSize: 5,
       groundMP: 1,
       jumpMP: 7,
@@ -84,7 +75,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
       },
       weapons: [{ id: 'er-small-laser', bvOverride: 17 }],
       ammo: [],
-      hasMagneticClamp: false,
       gunnery: 4,
       piloting: 5,
     });
@@ -94,7 +84,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
 
   it('IS Standard (Medium, 4 troopers, SRM-2)', () => {
     const b = calculateBattleArmorBV({
-      weightClass: BAWeightClass.MEDIUM,
       squadSize: 4,
       groundMP: 1,
       jumpMP: 3,
@@ -107,7 +96,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
       },
       weapons: [{ id: 'srm-2', bvOverride: 21 }],
       ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      hasMagneticClamp: true,
       gunnery: 4,
       piloting: 5,
     });
@@ -117,7 +105,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
 
   it('Clan Gnome (Assault, 5 troopers, Heavy Battle Claw + heavy armor)', () => {
     const b = calculateBattleArmorBV({
-      weightClass: BAWeightClass.ASSAULT,
       squadSize: 5,
       groundMP: 1,
       jumpMP: 0,
@@ -133,7 +120,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
         { id: 'heavy-support-laser', bvOverride: 15 },
       ],
       ammo: [{ id: 'srm-4-ammo', bvOverride: 5 }],
-      hasMagneticClamp: true,
       gunnery: 4,
       piloting: 5,
     });

@@ -9,6 +9,7 @@ import {
   STRUCTURE_POINTS_TABLE,
 } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
+import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   getBattleMechLocationStructurePoints,
@@ -16,10 +17,7 @@ import {
 } from '@/utils/construction/armorCalculations/limits';
 import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
 
-import {
-  CATALOG_TO_RUNNER_LOC,
-  runnerCriticalLocationFromCatalogLocation,
-} from './UnitHydrationLocations';
+import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 
 type ArmorAllocationEntry = number | { front?: number; rear?: number };
 

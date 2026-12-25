@@ -11,12 +11,12 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { MechBay } from '@/components/campaign/bays/MechBay';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { unitSaleValue } from '@/lib/campaign/markets/unitSale';
 import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,

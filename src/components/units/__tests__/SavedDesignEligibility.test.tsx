@@ -195,7 +195,7 @@ describe('SavedDesignEligibility', () => {
     expect(alert).toHaveTextContent('Check failed: Database locked');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Retry Eligibility Check' }),
+      screen.getByRole('button', { name: 'Try Again: Eligibility Check' }),
     );
     expect(
       await screen.findByRole('listitem', { name: 'Combat' }),

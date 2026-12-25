@@ -25,10 +25,6 @@ import type {
   SerializedCampaignBody,
 } from '@/types/campaign/SerializedCampaign';
 
-import {
-  isSourceInstance,
-  parseCampaignAuthority,
-} from '@/lib/campaign/authority/campaignAuthority';
 import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { rehydrateContractMarket } from '@/lib/campaign/persistence/missionSerialization';
@@ -38,7 +34,7 @@ import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDig
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
-import { materializeCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
+import { applyCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IContract } from '@/types/campaign/Mission';
 
@@ -52,19 +48,7 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { bodyWithSignedContract } from './signedContractBody';
-
-/**
- * The branch a campaign command commits to.
- *
- * A constant because `JournalCampaignEventStore` pins campaign streams to
- * the genesis branch, so this is a FACT about the pipeline rather than an
- * assumption about the journal. When the root-branch pin is lifted this
- * becomes a read of the resolved effective branch, and this function is
- * the only place that has to change.
- */
-export function campaignCommandBranchId(): string {
-  return ROOT_EVENT_BRANCH_ID;
-}
+import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
 /**
  * Why an accept-contract command could not find its offer in the source.
@@ -111,7 +95,8 @@ export function lostRaceConflict(
   return {
     kind: 'conflict',
     reason: 'lost-race',
-    head: { branchId: campaignCommandBranchId(), revision: actualSequence },
+    // Campaign commands always commit to the root branch.
+    head: { branchId: ROOT_EVENT_BRANCH_ID, revision: actualSequence },
     // A lost race is not a field collision: this command never got to be
     // compared against anything. Resync is the honest advice.
     recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
@@ -148,14 +133,6 @@ export interface ICampaignSourceMarketRead {
   readonly storedOffers: readonly StoredOffer[];
 }
 
-export function asRecord(
-  value: unknown,
-): Readonly<Record<string, unknown>> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : null;
-}
-
 /**
  * Whether the stored `missions` map can be read.
  *
@@ -170,24 +147,6 @@ function missionsAreReadable(body: Readonly<Record<string, unknown>>): boolean {
     missions === undefined ||
     (Array.isArray(missions) && missions.every((entry) => Array.isArray(entry)))
   );
-}
-
-/**
- * True when the stored record's authority PARSES as something other than
- * source - the one state this command must not write into.
- *
- * Deliberately `parsed-and-not-source`, never `not-parsed-as-source`: a
- * record predating D2 carries no `authority` at all, `parseCampaignAuthority`
- * answers `failed` for it, and refusing those would refuse every legacy row.
- * `saveCampaign` can afford the stricter reading because it re-stamps the
- * authority it writes; this command only reads, so it declines to invent a
- * verdict about a record that never claimed one.
- */
-export function storedRecordIsNotSource(
-  storedRecord: Readonly<Record<string, unknown>>,
-): boolean {
-  const parsed = parseCampaignAuthority(storedRecord.authority);
-  return parsed.kind === 'ok' && !isSourceInstance(parsed.authority);
 }
 
 /**
@@ -283,27 +242,9 @@ export function readCampaignSourceMarket(
   db: Database.Database,
   campaignId: string,
 ): ICampaignSourceMarketRead | null {
-  const row = db
-    .prepare('SELECT version, payload FROM campaigns WHERE id = ?')
-    .get(campaignId) as
-    | { readonly version: number; readonly payload: string }
-    | undefined;
-  if (row === undefined) return null;
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(row.payload);
-  } catch {
-    return null;
-  }
-  const storedRecord = asRecord(parsedJson);
-  const storedBody = storedRecord === null ? null : asRecord(storedRecord.body);
-  if (storedRecord === null || storedBody === null) return null;
-  // D2's source-mutation gate, honored here because the acceptance's row
-  // write is a writer of `campaigns` like any other. `saveCampaign` runs it
-  // through `prepareCampaignWrite` and `storeRedeemedReplica` runs its own
-  // would-overwrite-source refusal; this command must not be the one door
-  // into that table that skips it.
-  if (storedRecordIsNotSource(storedRecord)) return null;
+  const source = readStoredSourceRecord(db, campaignId);
+  if (source === null) return null;
+  const { version, storedRecord, storedBody } = source;
   const storedMarket = asRecord(storedBody.contractMarket);
   if (storedMarket === null) return null;
   const rawOffers = storedMarket.offers;
@@ -317,7 +258,7 @@ export function readCampaignSourceMarket(
   if (market === undefined) return null;
   return {
     sourceRecordBody: JSON.stringify(storedBody),
-    sourceRowVersion: row.version,
+    sourceRowVersion: version,
     market,
     storedRecord,
     storedBody,
@@ -608,23 +549,7 @@ export async function appendDurableAcceptContract(
       // Routed through the service's fenced writer (task 6.1) rather than
       // written raw, so the write carries the compare-and-swap predicate and
       // leaves the durable `sourceReplayFence` a later replay is judged by.
-      const materialized = materializeCampaignSourceRow(db, {
-        campaignId: request.campaignId,
-        expectedRowVersion: context.sourceRecord.expectedRowVersion,
-        fenceRevision: context.fenceRevision,
-        record: context.sourceRecord.record,
-        nextVersion: context.sourceRecord.version,
-      });
-      if (materialized.kind !== 'ok') {
-        // Unreachable from here: the row read, the append and this write are
-        // one immediate transaction, and the new fence is strictly above any
-        // the row can hold. Throwing rather than returning a refusal is
-        // deliberate - it rolls the transaction back, append included, so a
-        // ledger entry can never survive a materialization that did not.
-        throw new Error(
-          `Source materialization did not apply: ${materialized.kind}`,
-        );
-      }
+      applyCampaignSourceRow(db, request.campaignId, context);
       return {
         kind: 'appended',
         events: context.events,

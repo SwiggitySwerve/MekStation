@@ -2,11 +2,8 @@
 
 import React from 'react';
 
-import {
-  AccentColor,
-  ACCENT_COLOR_CSS,
-  UITheme,
-} from '@/stores/useAppearanceStore';
+import { ACCENT_COLOR_CSS } from '@/constants/appearance';
+import { AccentColor, UITheme } from '@/stores/useAppearanceStore';
 
 import { UI_THEME_INFO } from './SettingsShared.constants';
 

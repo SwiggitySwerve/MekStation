@@ -86,20 +86,6 @@ describe('TacticalTurnRail compact battle header', () => {
     ).toHaveAccessibleName('Allied morale: Shaken, 3 of 7');
   });
 
-  it('wraps the morale readout with the host-supplied slot', () => {
-    render(
-      <TacticalTurnRail
-        {...props({
-          battleMorale: MORALE,
-          wrapMorale: (node) => <div data-testid="morale-slot">{node}</div>,
-        })}
-      />,
-    );
-    expect(
-      within(screen.getByTestId('morale-slot')).getByTestId('morale-indicator'),
-    ).toBeInTheDocument();
-  });
-
   it('omits morale when the session has none', () => {
     render(<TacticalTurnRail {...props()} />);
     expect(screen.queryByTestId('morale-indicator')).toBeNull();

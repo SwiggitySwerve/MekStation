@@ -1,5 +1,5 @@
+import { hasOptionalRule } from '../optionalRuleKeys';
 import {
-  NO_HOVER_CHARGE_OPTION_KEYS,
   blocked,
   canonicalUnitType,
   chargeCapableUnitType,
@@ -14,37 +14,6 @@ import {
   type IPhysicalAttackRestriction,
 } from './types';
 import { normalizedLamConversionMode } from './unitState';
-
-/** True when any optional-rule string matches an alias set. */
-export function optionalRuleEnabled(
-  optionalRules: readonly string[] | undefined,
-  aliases: ReadonlySet<string>,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      aliases.has(
-        rule
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, '_'),
-      ),
-    ) ?? false
-  );
-}
-
-/** Normalizes optional-rule labels for set membership checks. */
-export function normalizedOptionalRuleKey(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
-}
-
-/** No-Hover-Charge optional rule present. */
-function hasNoHoverChargeOptionalRule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (optionalRules ?? []).some((rule) =>
-    NO_HOVER_CHARGE_OPTION_KEYS.has(normalizedOptionalRuleKey(rule)),
-  );
-}
 
 /**
  * Movement-mode / LAM conversion cases that forbid charging.
@@ -69,7 +38,11 @@ function chargeBlockedByMovementMode(input: IPhysicalAttackInput): boolean {
         conversionMode === 'airmek' && knownMekUnitType(input.attackerUnitType)
       );
     case 'hover':
-      return hasNoHoverChargeOptionalRule(input.optionalRules);
+      return hasOptionalRule(
+        input.optionalRules,
+        'nohovercharge',
+        'advancedgroundmovementnohovercharge',
+      );
     default:
       return false;
   }

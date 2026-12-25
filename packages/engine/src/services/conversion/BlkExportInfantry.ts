@@ -21,17 +21,14 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import {
-  getInfantryKitDivisor,
-  resolveInfantryProtection,
-} from '@/utils/construction/infantry/infantryBVAdapter';
+import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
 import { parseInfantryProstheticEnhancements } from '@/utils/construction/infantry/infantryBVFactors';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import {
   hasExplicitInfantryCatalogFacts,
-  resolveEffectiveInfantryFacts,
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
-} from '@/utils/construction/infantry/infantryEffectiveFacts';
+} from '@/utils/construction/infantry/infantryMotionFacts';
 import {
   hasTroopersAntiMekGear,
   infantryEditedEquipment,
@@ -41,7 +38,10 @@ import {
   EDITOR_ARMOR_KIT_TO_MEGAMEK,
   parseAugmentationTokens,
 } from '@/utils/construction/infantry/libraryMappingHelpers';
-import { resolveInfantryArmorFlags } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from '@/utils/construction/infantry/nativeArmorKits';
 
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 

@@ -146,7 +146,7 @@ describe('ammunition resolution compatibility', () => {
     ['Clan Ammo LRM-15', 21, 'lrm-15'],
     ['Clan Heavy Machine Gun Ammo - Full', 1, 'heavy-machine-gun'],
   ])('retains %s catalog BV and derived family', (name, bv, weaponType) => {
-    expect(resolveAmmoByPattern(name, 'INNER_SPHERE')).toEqual({
+    expect(resolveAmmoByPattern(name)).toEqual({
       bv,
       weaponType,
     });

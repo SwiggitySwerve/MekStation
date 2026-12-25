@@ -25,12 +25,14 @@ import type {
 } from './carryingWeightTypes';
 
 import { hasNativeBlkHeader } from '../blkSourceMass';
+import { buildEquipmentSource } from './infantryEffectiveFacts';
 import {
   AMBIGUOUS_INFANTRY_MECHANIZED_REASON,
   MISSING_INFANTRY_BEAST_REASON,
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
-} from './infantryEffectiveFacts';
+  normalizeFootToken,
+} from './infantryMotionFacts';
 import {
   infantryEditedEquipment,
   isAntiMekGearName,
@@ -49,12 +51,6 @@ import {
   type InfantrySourceConstructionResult,
 } from './sourceWeight';
 
-export type {
-  InfantryCarryingWeightStateInput,
-  InfantryCarryingWeightContractInput,
-  InfantryCarryingWeightUnitInput,
-} from './carryingWeightTypes';
-
 type MotionResolution =
   | { readonly ok: true; readonly motion: string }
   | { readonly ok: false; readonly reason: string };
@@ -70,9 +66,6 @@ interface ProjectedInfantryBlkInputs {
   readonly troopersEquipment: readonly string[];
   readonly fieldGunsEquipment: readonly string[];
 }
-
-const MISSING_BEAST_REASON = MISSING_INFANTRY_BEAST_REASON;
-const AMBIGUOUS_MECHANIZED_REASON = AMBIGUOUS_INFANTRY_MECHANIZED_REASON;
 
 const MOTION_TOKEN_TO_BLK: Readonly<Record<string, string>> = {
   FOOT: 'Leg',
@@ -96,13 +89,10 @@ const unavailable = (reason: string): InfantrySourceConstructionResult => ({
 const isPositiveSafeInt = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 
-const normalizeMotionToken = (raw: string): string =>
-  raw.trim().toLowerCase() === 'foot' ? 'Leg' : raw.trim();
-
 const rejectAmbiguousMechanized = (token: string): MotionResolution =>
   token.toLowerCase() === 'mechanized'
-    ? { ok: false, reason: AMBIGUOUS_MECHANIZED_REASON }
-    : { ok: true, motion: normalizeMotionToken(token) };
+    ? { ok: false, reason: AMBIGUOUS_INFANTRY_MECHANIZED_REASON }
+    : { ok: true, motion: normalizeFootToken(token) };
 
 const equipmentByLocation = (
   equipment: ReadonlyArray<{
@@ -204,13 +194,10 @@ function measureEditorWeight(
   });
   if (!resolvedMotion.ok) return unavailable(resolvedMotion.reason);
 
-  const equipmentSource =
-    state.mountedInstallations !== undefined
-      ? { mountedInstallations: state.mountedInstallations }
-      : state.librarySource !== undefined
-        ? { equipment: state.librarySource.equipment }
-        : undefined;
-  const equipment = infantryEditedEquipment(equipmentSource, state.fieldGuns);
+  const equipment = infantryEditedEquipment(
+    buildEquipmentSource(state),
+    state.fieldGuns,
+  );
   const baseSpecMask =
     state.specializationMask ??
     (state.mountedInstallations === undefined
@@ -282,14 +269,14 @@ function resolveContractMotionType(
 
   const rawMotionUpper = contract.motionType?.trim().toUpperCase();
   if (rawMotionUpper === 'BEAST')
-    return { ok: false, reason: MISSING_BEAST_REASON };
+    return { ok: false, reason: MISSING_INFANTRY_BEAST_REASON };
 
   const rawMotive = contract.motiveType?.trim();
   if (rawMotive) return rejectAmbiguousMechanized(rawMotive);
 
   if (rawMotionUpper) {
     if (rawMotionUpper === 'MECHANIZED')
-      return { ok: false, reason: AMBIGUOUS_MECHANIZED_REASON };
+      return { ok: false, reason: AMBIGUOUS_INFANTRY_MECHANIZED_REASON };
     return {
       ok: true,
       motion:
@@ -367,11 +354,11 @@ function resolveHandlerUnitMotionType(
       unit.beastMount?.trim() || (token.startsWith('Beast:') ? token : '');
     return beast
       ? { ok: true, motion: beast }
-      : { ok: false, reason: MISSING_BEAST_REASON };
+      : { ok: false, reason: MISSING_INFANTRY_BEAST_REASON };
   }
   if (token) return rejectAmbiguousMechanized(token);
   if (unit.motionType === SquadMotionType.MECHANIZED) {
-    return { ok: false, reason: AMBIGUOUS_MECHANIZED_REASON };
+    return { ok: false, reason: AMBIGUOUS_INFANTRY_MECHANIZED_REASON };
   }
   if (unit.motionType === SquadMotionType.UMU) {
     return {

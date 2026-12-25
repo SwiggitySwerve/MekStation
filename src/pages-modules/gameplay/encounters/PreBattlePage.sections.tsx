@@ -12,6 +12,7 @@ import {
 } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
+import { plural } from '@/utils/formatting/plural';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
@@ -20,6 +21,7 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { MapBoardControl } from './MapBoardControl';
+import { settingLabel } from './settingLabel';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -284,8 +286,8 @@ export function BattlefieldCard({
                 MegaMek board: {mapConfig.board.name}
               </p>
             ) : (
-              <p className="text-text-theme-primary capitalize">
-                {mapConfig.terrain.replace('_', ' ')}
+              <p className="text-text-theme-primary">
+                {settingLabel(mapConfig.terrain)}
               </p>
             )}
           </div>
@@ -364,9 +366,7 @@ export function MapConfigEditor({
               }
               options={Object.values(TerrainPreset).map((preset) => ({
                 value: preset,
-                label: preset
-                  .replace('_', ' ')
-                  .replace(/\b\w/g, (c) => c.toUpperCase()),
+                label: settingLabel(preset),
               }))}
             />
           </div>
@@ -411,14 +411,3 @@ export function MapConfigEditor({
     </Card>
   );
 }
-
-/** BV imbalance threshold above which a warning is shown (spec § 8). */
-
-export { ModeSelection } from './ModeSelection';
-export {
-  ScenarioRulesEditor,
-  SCENARIO_OPTIONAL_RULES,
-} from './ScenarioRulesEditor';
-import { plural } from '@/utils/formatting/plural';
-export { ScenarioTemplateCard } from './ScenarioTemplateCard';
-export { SkirmishLauncher } from './SkirmishLauncher';

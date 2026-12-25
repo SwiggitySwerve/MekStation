@@ -6,7 +6,7 @@ import { equipmentNameResolver } from '@/services/conversion/EquipmentNameResolv
 import type { IRawSerializedUnit } from '../types';
 
 import { mapMechLocation } from '../componentMappers';
-import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 
 export const cells = (
   entries: readonly IUnrecoveredCriticalSlot[] | undefined,

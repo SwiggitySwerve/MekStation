@@ -5,7 +5,6 @@
  * - Identity management (create, unlock, update)
  * - Folder operations (CRUD, hierarchy)
  * - Share links (create, redeem, expire)
- * - Version history (create, list, diff, rollback)
  * - Permissions (bulk operations)
  * - Signing (bundle creation)
  */
@@ -14,7 +13,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
-import { resetApiRateLimitersForTests } from '@/lib/api/security';
+import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import folderByIdHandler from '@/pages/api/vault/folders/[id]';
 import foldersHandler from '@/pages/api/vault/folders/index';
 // Import API handlers
@@ -23,14 +22,12 @@ import unlockHandler from '@/pages/api/vault/identity/unlock';
 import shareIndexHandler from '@/pages/api/vault/share/index';
 import shareRedeemHandler from '@/pages/api/vault/share/redeem';
 import signHandler from '@/pages/api/vault/sign';
-import versionsHandler from '@/pages/api/vault/versions/index';
 
 // Mock services
 jest.mock('@/services/vault/IdentityService');
 jest.mock('@/services/vault/IdentityRepository');
 jest.mock('@/services/vault/VaultService');
 jest.mock('@/services/vault/ShareLinkService');
-jest.mock('@/services/vault/VersionHistoryService');
 
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
@@ -41,7 +38,6 @@ import {
 } from '@/services/vault/IdentityService';
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
 import { getVaultService } from '@/services/vault/VaultService';
-import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 // =============================================================================
 // Response Types
@@ -87,12 +83,6 @@ interface MockShareLinkService {
   create: jest.Mock;
   redeem: jest.Mock;
   redeemByUrl: jest.Mock;
-}
-
-interface MockVersionHistoryService {
-  getHistory: jest.Mock;
-  getHistorySummary: jest.Mock;
-  saveVersion: jest.Mock;
 }
 
 // Helper to get typed response data
@@ -160,18 +150,6 @@ const mockShareLink = {
   currentUses: 0,
   isActive: true,
   label: 'Test Share',
-};
-
-const mockVersion = {
-  id: 'version-123',
-  itemId: 'item-123',
-  contentType: 'unit' as const,
-  versionNumber: 1,
-  contentHash: 'mock-content-hash',
-  content: JSON.stringify({ name: 'Test Unit' }),
-  createdBy: 'user-123',
-  createdAt: '2024-01-01T00:00:00.000Z',
-  message: 'Initial version',
 };
 
 // =============================================================================
@@ -1523,247 +1501,6 @@ describe('Vault Share Redeem API', () => {
 });
 
 // =============================================================================
-// Versions API Tests
-// =============================================================================
-
-describe('Vault Versions API', () => {
-  let mockVersionService: MockVersionHistoryService;
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-
-    mockVersionService = {
-      getHistory: jest.fn(),
-      getHistorySummary: jest.fn(),
-      saveVersion: jest.fn(),
-    };
-
-    (getVersionHistoryService as jest.Mock).mockReturnValue(mockVersionService);
-  });
-
-  describe('GET /api/vault/versions', () => {
-    it('should list version history for item', async () => {
-      const versions = [mockVersion];
-      const summary = {
-        totalVersions: 1,
-        oldestVersion: '2024-01-01T00:00:00.000Z',
-        newestVersion: '2024-01-01T00:00:00.000Z',
-      };
-      mockVersionService.getHistory.mockResolvedValue(versions);
-      mockVersionService.getHistorySummary.mockResolvedValue(summary);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: {
-          itemId: 'item-123',
-          contentType: 'unit',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = getResponseData<Record<string, unknown>>(res);
-      expect(data.versions).toEqual(versions);
-      expect(data.summary).toEqual(summary);
-    });
-
-    it('should respect limit parameter', async () => {
-      mockVersionService.getHistory.mockResolvedValue([]);
-      mockVersionService.getHistorySummary.mockResolvedValue({});
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: {
-          itemId: 'item-123',
-          contentType: 'unit',
-          limit: '10',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(mockVersionService.getHistory).toHaveBeenCalledWith(
-        'item-123',
-        'unit',
-        10,
-      );
-    });
-
-    it('should use default limit of 50', async () => {
-      mockVersionService.getHistory.mockResolvedValue([]);
-      mockVersionService.getHistorySummary.mockResolvedValue({});
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: {
-          itemId: 'item-123',
-          contentType: 'unit',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(mockVersionService.getHistory).toHaveBeenCalledWith(
-        'item-123',
-        'unit',
-        50,
-      );
-    });
-
-    it('should reject missing itemId', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: {
-          contentType: 'unit',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(JSON.parse(res._getData())).toEqual({
-        error: 'itemId is required',
-      });
-    });
-
-    it('should reject invalid contentType', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: {
-          itemId: 'item-123',
-          contentType: 'invalid',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(JSON.parse(res._getData())).toEqual({
-        error: 'Invalid or missing contentType',
-      });
-    });
-  });
-
-  describe('POST /api/vault/versions', () => {
-    it('should create new version', async () => {
-      mockVersionService.saveVersion.mockResolvedValue(mockVersion);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          contentType: 'unit',
-          itemId: 'item-123',
-          content: JSON.stringify({ name: 'Test Unit' }),
-          createdBy: 'user-123',
-          message: 'Initial version',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(201);
-      const data = getResponseData<Record<string, unknown>>(res);
-      expect(data.version).toEqual(mockVersion);
-    });
-
-    it('should skip version if content unchanged', async () => {
-      mockVersionService.saveVersion.mockResolvedValue(null);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          contentType: 'unit',
-          itemId: 'item-123',
-          content: JSON.stringify({ name: 'Test Unit' }),
-          createdBy: 'user-123',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = getResponseData<Record<string, unknown>>(res);
-      expect(data.version).toBeNull();
-      expect(data.skipped).toBe(true);
-    });
-
-    it('should reject invalid contentType', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          contentType: 'invalid',
-          itemId: 'item-123',
-          content: '{}',
-          createdBy: 'user-123',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(JSON.parse(res._getData())).toEqual({
-        error: 'Invalid contentType',
-      });
-    });
-
-    it('should reject missing itemId', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          contentType: 'unit',
-          content: '{}',
-          createdBy: 'user-123',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(JSON.parse(res._getData())).toEqual({
-        error: 'itemId is required',
-      });
-    });
-
-    it('should reject missing content', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          contentType: 'unit',
-          itemId: 'item-123',
-          createdBy: 'user-123',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(JSON.parse(res._getData())).toEqual({
-        error: 'content is required',
-      });
-    });
-
-    it('should reject missing createdBy', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          contentType: 'unit',
-          itemId: 'item-123',
-          content: '{}',
-        },
-      });
-
-      await versionsHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      expect(JSON.parse(res._getData())).toEqual({
-        error: 'createdBy is required',
-      });
-    });
-  });
-});
-
-// =============================================================================
 // Sign API Tests
 // =============================================================================
 
@@ -1775,7 +1512,7 @@ describe('Vault Sign API', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    resetApiRateLimitersForTests();
+    _resetRateLimitBucketsForTests();
     previousE2EMode = process.env.NEXT_PUBLIC_E2E_MODE;
     process.env.NEXT_PUBLIC_E2E_MODE = 'false';
     (getIdentityRepository as jest.Mock).mockReturnValue(mockRepository);
@@ -1786,7 +1523,7 @@ describe('Vault Sign API', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    resetApiRateLimitersForTests();
+    _resetRateLimitBucketsForTests();
     if (previousE2EMode === undefined) {
       delete process.env.NEXT_PUBLIC_E2E_MODE;
     } else {

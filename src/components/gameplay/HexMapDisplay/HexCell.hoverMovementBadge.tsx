@@ -8,11 +8,11 @@ import {
   HexCellSvgTextBadge,
   type MovementProjectionBadgeProps,
 } from './HexCell.badgePrimitives';
+import { movementCostBreakdownParts } from './HexCell.movementOptionSummaries';
 import {
   formatMovementModeTitle,
   formatMovementReachBadgeLabel,
-} from './HexCell.movementBadges';
-import { movementCostBreakdownParts } from './HexCell.movementOptionSummaries';
+} from './HexCell.movementReachBadge';
 import {
   movementProjectionSourceMetadata,
   tacticalProjectionDataAttributes,

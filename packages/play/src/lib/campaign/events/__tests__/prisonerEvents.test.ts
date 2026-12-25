@@ -10,14 +10,14 @@ import {
 } from '@/types/campaign/events/randomEventTypes';
 
 import { EVENT_RESPONSES } from '../prisoner/eventResponses';
+import { MAJOR_EVENT_DEFINITIONS } from '../prisoner/majorEventDefinitions';
+import { MINOR_EVENT_DEFINITIONS } from '../prisoner/minorEventDefinitions';
 import {
-  MINOR_EVENT_DEFINITIONS,
-  MAJOR_EVENT_DEFINITIONS,
   calculatePrisonerCapacity,
   processPrisonerEvents,
   generateEventId,
   _resetEventCounter,
-} from '../prisonerEvents';
+} from '../prisoner/prisonerEventProcessor';
 
 beforeEach(() => {
   _resetEventCounter();

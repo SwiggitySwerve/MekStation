@@ -162,17 +162,10 @@ export function asMovementPayload(
   };
 }
 
-export function asStandPayload(payload: unknown): IStandIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
-    return null;
-  }
-  return { unitId: payload.unitId };
-}
-
-export function asGoPronePayload(
+/** An order that names only its unit: stand, go prone, eject, pass. */
+export function asUnitIdPayload(
   payload: unknown,
-): IGoProneIntentPayload | null {
+): { readonly unitId: string } | null {
   if (!isRecord(payload)) return null;
   if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
     return null;
@@ -302,14 +295,6 @@ export function asEndPhasePayload(
   if (!isRecord(payload)) return null;
   if (!isGamePhase(payload.phase)) return null;
   return { phase: payload.phase };
-}
-
-export function asEjectPayload(payload: unknown): IEjectIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  if (typeof payload.unitId !== 'string' || payload.unitId.length === 0) {
-    return null;
-  }
-  return { unitId: payload.unitId };
 }
 
 export function asWithdrawPayload(

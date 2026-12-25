@@ -42,10 +42,7 @@ import {
 } from '@/utils/construction/aerospace/crewCalculations';
 import {
   aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
   engineTypeForAerospaceEngine,
-  type AerospaceDesignRatingInput,
 } from '@/utils/construction/aerospace/engineRating';
 import {
   calculateFuelPoints,
@@ -476,14 +473,6 @@ export function unitTypeForAerospaceSubType(
 }
 
 export const generateAerospaceId = (): string => generateUUID();
-
-export {
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
-  engineTypeForAerospaceEngine,
-  type AerospaceDesignRatingInput,
-};
 
 /**
  * Create default aerospace state
