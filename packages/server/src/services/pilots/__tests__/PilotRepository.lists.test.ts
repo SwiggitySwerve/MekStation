@@ -114,7 +114,7 @@ it('reads a list with the same number of queries for any number of pilots', () =
   );
 });
 
-it('gives each pilot their own history, newest first and ties as saved', () => {
+it('lists abilities and totals without histories, which a single pilot keeps', () => {
   const repository = getPilotRepository();
   const [ann, bob, statblock] = [
     addPilot('Ann'),
@@ -131,32 +131,57 @@ it('gives each pilot their own history, newest first and ties as saved', () => {
     for (const id of pilots) addAbility(id, ability);
   for (const add of [addKill, addMission]) {
     add(ann, 'tie 1', '3025-02-01');
-    add(bob, 'bob old', '3025-01-01');
+    add(bob, 'bob', '3025-04-01');
     add(ann, 'newest', '3025-03-01');
     add(ann, 'tie 2', '3025-02-01');
-    add(statblock, 'not shown', '3025-02-01');
-    add(bob, 'bob new', '3025-04-01');
-    add(ann, 'oldest', '3024-12-01');
-    add(ann, 'tie 3', '3025-02-01');
   }
+  repository.recordMission(ann, {
+    gameId: 'game',
+    missionName: 'latest',
+    outcome: 'victory',
+    xpEarned: 7,
+    kills: 1,
+  });
 
   const list = repository.list();
-  const shown = list.map((pilot) => [
-    pilot.name,
-    pilot.abilities.map((ability) => ability.abilityId),
-    pilot.career?.killRecords.map((kill) => kill.targetName),
-    pilot.career?.missionHistory.map((mission) => mission.missionName),
+  expect(
+    list.map(({ name, abilities }) => [
+      name,
+      abilities.map(({ abilityId }) => abilityId),
+    ]),
+  ).toEqual([
+    ['Ann', ['weapon-specialist', 'dodge', 'marksman']],
+    ['Bob', ['weapon-specialist', 'marksman']],
+    ['Cid', ['dodge']],
+    ['Dee', []],
   ]);
-  const annHistory = ['newest', 'tie 1', 'tie 2', 'tie 3', 'oldest'];
-  const bobHistory = ['bob new', 'bob old'];
-  expect(shown).toEqual([
-    ['Ann', ['weapon-specialist', 'dodge', 'marksman'], annHistory, annHistory],
-    ['Bob', ['weapon-specialist', 'marksman'], bobHistory, bobHistory],
-    ['Cid', ['dodge'], undefined, undefined],
-    ['Dee', [], [], []],
-  ]);
-  expect(list).toEqual(list.map(({ id }) => repository.getById(id)));
+  expect(list[0]!.career).toEqual({
+    missionsCompleted: 1,
+    victories: 1,
+    defeats: 0,
+    draws: 0,
+    totalKills: 0,
+    xp: 7,
+    totalXpEarned: 7,
+    rank: 'MechWarrior',
+  });
+  expect(list[2]!.career).toBeUndefined();
   expect(repository.listByStatus(PilotStatus.Active)).toEqual(
     list.filter(({ name }) => name !== 'Bob'),
   );
+
+  const { career, ...single } = repository.getById(ann)!;
+  const { killRecords, missionHistory, ...totals } = career!;
+  expect({ ...single, career: totals }).toEqual(list[0]);
+  expect(killRecords.map(({ targetName }) => targetName)).toEqual([
+    'newest',
+    'tie 1',
+    'tie 2',
+  ]);
+  expect(missionHistory.map(({ missionName }) => missionName)).toEqual([
+    'newest',
+    'tie 1',
+    'tie 2',
+    'latest',
+  ]);
 });

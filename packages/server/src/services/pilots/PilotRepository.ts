@@ -25,6 +25,7 @@ import {
   type IKillRecord,
   type IMissionRecord,
   type IPilotAbilityDesignation,
+  type IPilotWithHistory,
   type ICreatePilotOptions,
   PilotStatus,
   DEFAULT_PILOT_SKILLS,
@@ -36,8 +37,8 @@ import { getSQLiteService } from '../persistence/SQLiteService';
 import * as careerOps from './PilotRepository.career';
 import {
   encodeDesignation,
-  hydratePilots,
   readPilot,
+  rowsToPilots,
   type PilotRow,
 } from './PilotRepository.helpers';
 
@@ -73,7 +74,8 @@ export interface IPilotRepository {
   create(options: ICreatePilotOptions): IPilotOperationResult;
   update(id: string, updates: Partial<IPilot>): IPilotOperationResult;
   delete(id: string): IPilotOperationResult;
-  getById(id: string): IPilot | null;
+  getById(id: string): IPilotWithHistory | null;
+  /** Pilots without their kill and mission records. */
   list(): readonly IPilot[];
   listByStatus(status: PilotStatus): readonly IPilot[];
   exists(id: string): boolean;
@@ -263,7 +265,7 @@ export class PilotRepository implements IPilotRepository {
   /**
    * Get a pilot by ID
    */
-  getById = (id: string): IPilot | null =>
+  getById = (id: string): IPilotWithHistory | null =>
     readPilot(getSQLiteService().getDatabase(), id);
 
   /**
@@ -275,7 +277,7 @@ export class PilotRepository implements IPilotRepository {
     const rows = db
       .prepare('SELECT * FROM pilots ORDER BY name')
       .all() as PilotRow[];
-    return hydratePilots(rows, db);
+    return rowsToPilots(rows, db);
   };
 
   listByStatus = (status: PilotStatus): readonly IPilot[] => {
@@ -284,7 +286,7 @@ export class PilotRepository implements IPilotRepository {
     const rows = db
       .prepare('SELECT * FROM pilots WHERE status = ? ORDER BY name')
       .all(status) as PilotRow[];
-    return hydratePilots(rows, db);
+    return rowsToPilots(rows, db);
   };
 
   /**

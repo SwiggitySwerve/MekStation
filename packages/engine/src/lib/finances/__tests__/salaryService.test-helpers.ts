@@ -77,8 +77,6 @@ function makeVaultPilot(
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: totalXpEarned,
       totalXpEarned,
       rank: 'MechWarrior',
