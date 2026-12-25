@@ -70,16 +70,6 @@ test.describe('Compendium Hub @smoke @compendium', () => {
     const sectionCount = await compendiumPage.getRuleSectionCount();
     expect(sectionCount).toBeGreaterThan(3);
   });
-
-  test('rule section cards link to rules pages', async ({ page }) => {
-    // Navigate directly to a rules page to verify it loads
-    await page.goto('/compendium/rules/structure');
-    await page.waitForLoadState('domcontentloaded');
-
-    // Verify we're on the rules page
-    await expect(page).toHaveURL(/\/compendium\/rules\/structure/);
-    await expect(page.locator('main').first()).toBeVisible();
-  });
 });
 
 // ============================================================================
@@ -102,26 +92,17 @@ test.describe('Unit Browser @compendium', () => {
 
   test('search filters units', async ({ page }) => {
     const unitBrowser = new UnitBrowserPage(page);
-    const unitBrowserRead = new UnitBrowserReadPage(page);
     await unitBrowser.goto();
-
-    // Get initial count (shown in subtitle)
-    const _initialSubtitle = await unitBrowserRead.getSubtitleText();
-
-    // Search for something specific
+    await unitBrowser.waitForUnits();
     await unitBrowser.search('atlas');
 
-    // Wait for filter to apply
-    await page.waitForTimeout(500);
-
-    // The count should change (or stay same if no units match)
-    const _filteredSubtitle = await unitBrowserRead.getSubtitleText();
-    // We can't guarantee results, but the search should work without errors
+    const rows = page.locator('table tbody tr');
+    await expect(rows.filter({ hasNotText: /atlas/i })).toHaveCount(0);
+    await expect(rows.first()).toBeVisible();
   });
 
   test('filter button toggles filter panel', async ({ page }) => {
     const unitBrowser = new UnitBrowserPage(page);
-    const unitBrowserRead = new UnitBrowserReadPage(page);
     await unitBrowser.goto();
 
     // Filter panel should be hidden initially
@@ -138,19 +119,6 @@ test.describe('Unit Browser @compendium', () => {
     // shipped. Swap to the actual filters that exist.
     await expect(page.getByLabel(/filter by tech base/i)).toBeVisible();
     await expect(page.getByLabel(/filter by weight class/i)).toBeVisible();
-  });
-
-  test('view mode toggle works', async ({ page }) => {
-    const unitBrowser = new UnitBrowserPage(page);
-    const unitBrowserRead = new UnitBrowserReadPage(page);
-    await unitBrowser.goto();
-    await unitBrowser.waitForUnits();
-
-    // Default should be table view
-    const table = page.locator('table');
-
-    expect(await unitBrowserRead.getDisplayedUnitCount()).toBeGreaterThan(0);
-    await expect(table).toBeVisible();
   });
 
   test.describe('without units', () => {
@@ -183,6 +151,8 @@ test.describe('Unit Browser @compendium', () => {
     await unitBrowser.waitForUnits();
 
     expect(await unitBrowserRead.getDisplayedUnitCount()).toBeGreaterThan(1);
+    // The table is the default view.
+    await expect(page.locator('table')).toBeVisible();
   });
 
   test('pagination displays when many units', async ({ page }) => {
@@ -202,7 +172,6 @@ test.describe('Unit Browser @compendium', () => {
 test.describe('Equipment Browser @compendium', () => {
   test('equipment page loads', async ({ page }) => {
     const equipmentBrowser = new EquipmentBrowserPage(page);
-    const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
     await equipmentBrowser.goto();
 
     // Verify page title
@@ -219,23 +188,19 @@ test.describe('Equipment Browser @compendium', () => {
     const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
     await equipmentBrowser.goto();
 
-    // Wait for API response
-    await page.waitForTimeout(500);
-
-    // Check subtitle for item count
-    const subtitleText = await equipmentBrowserRead.getSubtitleText();
-    const match = subtitleText.match(/(\d+)/);
-
-    // Should have some equipment items
-    if (match) {
-      const totalItems = parseInt(match[1], 10);
-      expect(totalItems).toBeGreaterThan(0);
-    }
+    await expect
+      .poll(async () =>
+        Number.parseInt(
+          (await equipmentBrowserRead.getSubtitleText()).match(/\d+/)?.[0] ??
+            '0',
+          10,
+        ),
+      )
+      .toBeGreaterThan(0);
   });
 
   test('filter button toggles filter panel', async ({ page }) => {
     const equipmentBrowser = new EquipmentBrowserPage(page);
-    const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
     await equipmentBrowser.goto();
 
     // Click filter button
@@ -249,43 +214,18 @@ test.describe('Equipment Browser @compendium', () => {
 
   test('empty state displays when no results', async ({ page }) => {
     const equipmentBrowser = new EquipmentBrowserPage(page);
-    const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
     await equipmentBrowser.goto();
 
-    // Wait for initial load
-    await page.waitForTimeout(500);
-
-    // Search for something that won't match
     await equipmentBrowser.search('zzznonexistent999');
-    await page.waitForTimeout(500);
-
-    // Empty state should be visible, or count should be 0
-    const emptyStateVisible = await page
-      .getByText(/no equipment found/i)
-      .isVisible();
-    const displayCount =
-      await equipmentBrowserRead.getDisplayedEquipmentCount();
-
-    // Either empty state is shown or no items are displayed
-    expect(emptyStateVisible || displayCount === 0).toBeTruthy();
+    await expect(page.getByText(/no equipment found/i)).toBeVisible();
   });
 
   test('clicking equipment row navigates to detail', async ({ page }) => {
     const equipmentBrowser = new EquipmentBrowserPage(page);
-    const equipmentBrowserRead = new EquipmentBrowserReadPage(page);
     await equipmentBrowser.goto();
 
-    // Wait for equipment to load
-    await page.waitForTimeout(500);
-
-    const itemCount = await equipmentBrowserRead.getDisplayedEquipmentCount();
-    if (itemCount > 0) {
-      // Click first equipment item
-      await equipmentBrowser.clickEquipment(0);
-
-      // Should navigate to detail page
-      await expect(page).toHaveURL(/\/compendium\/equipment\/.+/);
-    }
+    await equipmentBrowser.clickEquipment(0);
+    await expect(page).toHaveURL(/\/compendium\/equipment\/.+/);
   });
 });
 
@@ -307,56 +247,10 @@ test.describe('Rules Reference @compendium', () => {
   for (const section of ruleSections) {
     test(`${section} rules page loads`, async ({ page }) => {
       await page.goto(`/compendium/rules/${section}`);
-
-      // Wait for network to settle (router needs to hydrate)
-      await page.waitForLoadState('networkidle');
-
-      // Page should load without errors - use first() to avoid strict mode
-      await expect(page.locator('main').first()).toBeVisible({
-        timeout: 10000,
-      });
-
-      // Wait for router to fully hydrate and content to appear
-      // The page shows "Loading..." then transitions to content
-      await page.waitForTimeout(1000);
-
-      // Check for successful page load indicators
-      const hasRuleContent = (await page.locator('article').count()) > 0;
-      const hasHeading = await page.getByRole('heading').first().isVisible();
-      const hasNotFound = await page
-        .getByText('Rule Section Not Found')
-        .isVisible();
-
-      // Either rule content, a heading, or a proper "not found" page
-      expect(hasRuleContent || hasHeading || hasNotFound).toBeTruthy();
+      await expect(page.locator('article').first()).toBeVisible();
+      await expect(page.getByText('Rule Section Not Found')).toHaveCount(0);
     });
   }
-});
-
-// ============================================================================
-// Breadcrumb Navigation Tests
-// ============================================================================
-
-test.describe('Breadcrumb Navigation @compendium', () => {
-  test('units page is accessible', async ({ page }) => {
-    // Verify units page loads correctly
-    await page.goto('/compendium/units', { timeout: 30000 });
-    await page.waitForLoadState('domcontentloaded');
-    await expect(page).toHaveURL(/\/compendium\/units/);
-    await expect(
-      page.getByRole('heading', { name: /unit database/i }).first(),
-    ).toBeVisible();
-  });
-
-  test('equipment page is accessible', async ({ page }) => {
-    // Verify equipment page loads correctly
-    await page.goto('/compendium/equipment', { timeout: 30000 });
-    await page.waitForLoadState('domcontentloaded');
-    await expect(page).toHaveURL(/\/compendium\/equipment/);
-    await expect(
-      page.getByRole('heading', { name: /equipment catalog/i }).first(),
-    ).toBeVisible();
-  });
 });
 
 // ============================================================================

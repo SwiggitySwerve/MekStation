@@ -595,9 +595,6 @@ test.describe('Campaign economy browser proof', () => {
         await page.getByTestId('advance-day-btn').click();
         await expect(
           page.getByTestId('day-advance-current-date'),
-        ).not.toHaveAttribute('datetime', '3025-01-01');
-        await expect(
-          page.getByTestId('day-advance-current-date'),
         ).toHaveAttribute('datetime', '3025-01-02');
         const advancedSnapshot = await readCampaignEconomySnapshot(page);
         expect(advancedSnapshot.currentDate).toBe('3025-01-02');

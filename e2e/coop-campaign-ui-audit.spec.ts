@@ -17,7 +17,6 @@ import {
   type Browser,
   type BrowserContextOptions,
   type ConsoleMessage,
-  type Locator,
   type Page,
 } from '@playwright/test';
 import fs from 'node:fs';

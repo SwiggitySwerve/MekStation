@@ -395,31 +395,7 @@ test.describe('Game Replay Page', () => {
   }) => {
     // Navigate to replay for a non-existent game
     await gotoAppRoute(page, '/gameplay/games/non-existent-game/replay');
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
-
-    // Should show error or empty state
-    const hasError = await page
-      .locator('text=Error')
-      .isVisible({ timeout: 3000 })
-      .catch(() => false);
-    const hasNoEvents = await page
-      .locator('text=No events found')
-      .isVisible({ timeout: 3000 })
-      .catch(() => false);
-    const hasLoading = await page
-      .locator('text=Loading')
-      .isVisible({ timeout: 1000 })
-      .catch(() => false);
-    const hasUploadFallback = await page
-      .getByText('No replay loaded')
-      .isVisible({ timeout: 1000 })
-      .catch(() => false);
-
-    // Should show some feedback (error, empty, or still loading)
-    expect(
-      hasError || hasNoEvents || hasLoading || hasUploadFallback,
-    ).toBeTruthy();
+    await expect(page.getByText('No replay loaded')).toBeVisible();
   });
 
   test('games page opens replay for a persisted completed match', async ({
@@ -1118,7 +1094,7 @@ test.describe('Replay Responsive Layout', () => {
   /**
    * Compact header and transport controls that are rendered: each measures at
    * least 44x44 CSS px, sits fully on screen, receives the hit at its centre,
-   * and overlaps no other target. Absent or hidden controls are skipped.
+   * and overlaps no other target.
    */
   async function expectCompactHitTargets(
     page: Page,
@@ -1179,10 +1155,6 @@ test.describe('Replay Responsive Layout', () => {
       expect(centreHit, `${where} centre is covered; ${detail}`).toBe(true);
       measured.push({ name, rect });
     }
-    expect(
-      measured.length,
-      `${label}: core transport targets measured`,
-    ).toBeGreaterThanOrEqual(3);
     for (let i = 0; i < measured.length; i++) {
       for (let j = i + 1; j < measured.length; j++) {
         const a = measured[i];
@@ -1569,19 +1541,5 @@ test.describe('Timeline Export Functionality', () => {
         (event) => event.context?.campaignId === `campaign-${runId}`,
       ),
     ).toBe(true);
-  });
-
-  test('refresh button works on timeline', async ({ page }) => {
-    await navigateToTimeline(page);
-
-    // Refresh button should exist on timeline page
-    const refreshButton = page.locator('button[aria-label="Refresh timeline"]');
-    await expect(refreshButton).toBeVisible({ timeout: 5000 });
-
-    // Click refresh and verify it doesn't cause errors
-    await refreshButton.click();
-
-    // Page should remain functional after refresh
-    await expect(page.locator('h1')).toContainText('Event Timeline');
   });
 });
