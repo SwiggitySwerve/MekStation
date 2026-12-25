@@ -31,6 +31,11 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 
+import {
+  type CampaignLoadFailure,
+  CampaignLoadFailurePage,
+  useCampaignLoadFailure,
+} from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
 import { useHostSessionHandover } from './useHostSessionHandover';
@@ -49,6 +54,7 @@ interface CampaignPageShell {
   readonly isClient: boolean;
   readonly routeCampaignId: string | null;
   readonly isLoadingCampaign: boolean;
+  readonly loadFailure: CampaignLoadFailure | null;
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
 }
 
@@ -126,6 +132,7 @@ interface CampaignPageGateProps extends LoadingStateProps {
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
   readonly isClient: boolean;
   readonly isLoadingCampaign?: boolean;
+  readonly loadFailure?: CampaignLoadFailure | null;
 }
 
 interface CampaignPageFrameConfig {
@@ -158,6 +165,8 @@ interface CampaignRouteLoaderState {
   readonly campaign: ICampaign | null;
   readonly routeCampaignId: string | null;
   readonly isLoadingCampaign: boolean;
+  /** Why there is no campaign to show, when reading it failed. */
+  readonly loadFailure: CampaignLoadFailure | null;
 }
 
 /** How long a campaign page waits before it asks again after a failed read. */
@@ -242,6 +251,10 @@ export function useCampaignRouteLoader({
 
   const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
+  const loadFailure = useCampaignLoadFailure(
+    routeCampaignId,
+    needsRouteLoad && requestedCampaignId === routeCampaignId,
+  );
   const awaitsHostSession = useHostSessionHandover(
     routeMatches ? campaign?.coopSession : undefined,
     isClient,
@@ -253,7 +266,11 @@ export function useCampaignRouteLoader({
     isLoadingCampaign:
       awaitsHostSession ||
       (needsRouteLoad &&
-        (requestedCampaignId !== routeCampaignId || saveState === 'saving')),
+        !loadFailure &&
+        (requestedCampaignId !== routeCampaignId ||
+          saveState === 'saving' ||
+          saveState === 'error')),
+    loadFailure: needsRouteLoad ? loadFailure : null,
   };
 }
 
@@ -287,6 +304,7 @@ export function useCampaignPageShell(pageLabel: string): CampaignPageShell {
     isClient,
     routeCampaignId: routeLoader.routeCampaignId,
     isLoadingCampaign: routeLoader.isLoadingCampaign,
+    loadFailure: routeLoader.loadFailure,
     breadcrumbs: [
       { label: 'Home', href: '/' },
       { label: 'Gameplay', href: '/gameplay' },
@@ -334,6 +352,7 @@ export function renderCampaignPageGate({
   breadcrumbs,
   isLoadingCampaign = false,
   isClient,
+  loadFailure,
   subtitle,
   title,
   variant,
@@ -346,6 +365,10 @@ export function renderCampaignPageGate({
         variant={variant}
       />
     );
+  }
+
+  if (!campaign && loadFailure && !loadFailure.missing) {
+    return <CampaignLoadFailurePage failure={loadFailure} />;
   }
 
   if (!campaign) {
@@ -364,6 +387,7 @@ export function renderCampaignPageGateForShell(
       campaign: shell.campaign,
       breadcrumbs: shell.breadcrumbs,
       isLoadingCampaign: shell.isLoadingCampaign,
+      loadFailure: shell.loadFailure,
       isClient: shell.isClient,
       ...loading,
     }) ?? <></>

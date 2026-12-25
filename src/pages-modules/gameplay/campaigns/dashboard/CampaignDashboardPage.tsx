@@ -39,6 +39,7 @@ import {
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import {
   CampaignLoadingState,
   useCampaignRouteLoader,
@@ -367,6 +368,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
     return (
       <CampaignLoadingState title="Campaign" subtitle="Loading campaign..." />
     );
+  }
+
+  if (!campaign && routeLoader.loadFailure?.missing === false) {
+    return <CampaignLoadFailurePage failure={routeLoader.loadFailure} />;
   }
 
   if (!campaign) {
