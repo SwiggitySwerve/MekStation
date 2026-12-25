@@ -79,6 +79,10 @@ describe('Artillery Support', () => {
     });
   });
 
+  it('needs 3 less under the Core rule', () => {
+    expect(shot(battleWith(OURS, 'core_artillery'))?.toHitNumber).toBe(8);
+  });
+
   it('lands after the next movement and hits whoever is there', () => {
     const battle = battleWith(OURS);
     call(battle);

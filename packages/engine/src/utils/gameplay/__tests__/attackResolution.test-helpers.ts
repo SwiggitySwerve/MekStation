@@ -24,7 +24,6 @@ import {
   type IAttackResolvedPayload,
   type IDamageAppliedPayload,
   RangeBracket,
-  FiringArc,
   MovementType,
   WeaponCategory,
 } from '@/types/gameplay';

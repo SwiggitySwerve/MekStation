@@ -1,6 +1,6 @@
 /**
  * Rows for shots at a hex. A shell on its way is a secret of its side; where
- * it comes down is seen by all.
+ * it comes down is seen by all. So are demolition charges going off.
  */
 import type {
   IArtilleryFiredPayload,
@@ -9,6 +9,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { DEMOLITION_CHARGE_ID } from '@/utils/gameplay/demolitionState';
 
 import { isSecretFireMission } from '../sealedChoices';
 import { BY, SHEET, SHOOTER, WEAPON, weaponRows } from './shownEvents.attack';
@@ -24,9 +25,18 @@ import {
 const hasLanded = ({ payload }: ICut): boolean =>
   payload.targetKind === 'artillery' && isRecord(payload.landed);
 
+const wentOff = ({ payload }: ICut): boolean =>
+  payload.weaponId === DEMOLITION_CHARGE_ID;
+
 /** Where a shell fell is for everyone; any other shot goes with the shooter. */
 const landing: Field = (value, cut) =>
-  hasLanded(cut) || cut.reads('attacker', 'contact') ? value : undefined;
+  hasLanded(cut) || wentOff(cut) || cut.reads('attacker', 'contact')
+    ? value
+    : undefined;
+
+/** The charge that went off is for everyone; a weapon goes with the shooter. */
+const blast: Field = (value, cut) =>
+  wentOff(cut) || cut.reads('attacker', 'identified') ? value : undefined;
 
 /** What a homing round followed, unless that is a unit out of sight. */
 const homingTarget: Field = (value, cut) =>
@@ -69,7 +79,7 @@ export const HEX_ATTACK_RULES = {
   [GameEventType.HexAttackResolved]: {
     roles: SHOOTER,
     when: (cut: ICut): boolean =>
-      cut.reads('attacker', 'contact') || hasLanded(cut),
+      cut.reads('attacker', 'contact') || hasLanded(cut) || wentOff(cut),
     fields: {
       attackerId: BY,
       hex: landing,
@@ -78,12 +88,12 @@ export const HEX_ATTACK_RULES = {
       homing: homingTarget,
       spotter: { attacker: 'owner' },
       targetKind: landing,
-      weaponId: WEAPON,
-      weaponName: WEAPON,
+      weaponId: blast,
+      weaponName: blast,
       roll: BY,
       toHitNumber: WEAPON,
       hit: landing,
-      damage: WEAPON,
+      damage: blast,
       heat: SHEET,
       shotsFired: WEAPON,
       ignitionRoll: BY,

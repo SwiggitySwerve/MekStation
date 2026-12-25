@@ -131,6 +131,20 @@ Solo operations close after one battle and keep the old rules.
   employer and enemy, after MekHQ (`MissionTargetFinder.java:119-190`). On
   garrison types the enemy attacks, otherwise the company does. It needs the
   star map and takes one random number. Saved contracts keep their system.
+- **Follow-up** (`followUpContract.ts`, own rule, 24 December 2026): a
+  contract that ends as a success leads, half the time, to another offer of the
+  same employer. The day step and the battle step both call `offerFollowUp`; a
+  partial success, a failure and a breach lead to none, and neither does a
+  campaign whose contract market is off.
+  - It is other work of the same group, in the same system, against the same
+    enemy unless the work decides that (`fixedEnemy`). The pay is 10% more for
+    each month, because the length differs with the work. Terms are rolled and
+    can be bargained over as for any offer.
+  - The dice are keyed by the contract, so every device rolls the same and no
+    other offer moves. `followUpOf` names the contract it came from.
+  - It outlasts one monthly refresh, starting then with the new offers, because
+    a contract can end the day before. The Solo desk lists it after the three
+    offers of the next round only.
 - **Signing** costs regard with the faction the contract is against
   (`standingsAfterAccept`), in the browser and on the server.
 

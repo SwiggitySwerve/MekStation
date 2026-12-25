@@ -14,8 +14,11 @@ import {
   type IGameEvent,
   type IGameSession,
   type IHexAttackDeclaredPayload,
+  type IUnitOrderGivenPayload,
 } from '@/types/gameplay';
 import { isIndirectOrder } from '@/utils/gameplay/artillery/indirectFire';
+import { isDemolitionOrder } from '@/utils/gameplay/demolitionState';
+import { isDetonationOrder } from '@/utils/gameplay/infantry/identity';
 
 /** Whether this audience may see the unit whose movement lock is given. */
 export type SealedLockAudience = (lock: IGameEvent) => boolean;
@@ -40,7 +43,8 @@ type SealedDeclarationType =
   | GameEventType.MovementInterrupted
   | GameEventType.AttackDeclared
   | GameEventType.HexAttackDeclared
-  | GameEventType.PhysicalAttackDeclared;
+  | GameEventType.PhysicalAttackDeclared
+  | GameEventType.UnitOrderGiven;
 
 interface IWireEvent {
   readonly type: string;
@@ -51,14 +55,18 @@ interface IWireEvent {
   readonly payload: unknown;
 }
 
-export function isMatchWireSealedDeclaration(
-  event: Pick<IGameEvent, 'type'> | { readonly type?: unknown },
-): event is Pick<IGameEvent, 'type'> & {
+/** Setting off implants is an attack too, given as an order to the unit. */
+export function isMatchWireSealedDeclaration(event: {
+  readonly type?: unknown;
+  readonly payload?: unknown;
+}): event is Pick<IGameEvent, 'type'> & {
   readonly type: SealedDeclarationType;
 } {
   return (
-    typeof event.type === 'string' &&
-    MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)
+    (typeof event.type === 'string' &&
+      MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)) ||
+    (event.type === GameEventType.UnitOrderGiven &&
+      isDetonationOrder((event.payload as IUnitOrderGivenPayload).order))
   );
 }
 
@@ -77,6 +85,22 @@ export function isSecretFireMission({
   return (
     type === GameEventType.HexAttackDeclared &&
     isIndirectOrder(payload as IHexAttackDeclaredPayload)
+  );
+}
+
+/**
+ * An order only its side is ever told of: such artillery, or work on
+ * demolition charges. The others learn of it from what comes of it, the shell
+ * coming down or the charges going off.
+ */
+export function isSecretOrder(event: {
+  readonly type: string;
+  readonly payload: unknown;
+}): boolean {
+  return (
+    isSecretFireMission(event) ||
+    (event.type === GameEventType.UnitOrderGiven &&
+      isDemolitionOrder((event.payload as IUnitOrderGivenPayload).order))
   );
 }
 
@@ -104,7 +128,8 @@ export function filterSealedChoices(
     events.at(-1)?.sequence ?? -1,
   );
   return events.filter((event) => {
-    if (!isMatchWireSealedDeclaration(event)) return true;
+    if (!isMatchWireSealedDeclaration(event) && !isSecretOrder(event))
+      return true;
     const actor = declarationActorId(event);
     return (
       (actor !== null && ownedIds.has(actor)) || revealed(event, everyUnit)
@@ -130,13 +155,10 @@ export function createSealedChoiceReveal(
     canSeeFinalized?: SealedFinalizedAudience,
   ): boolean => {
     const declaration = readWireEvent(event);
-    if (
-      declaration === null ||
-      !isMatchWireSealedDeclaration(declaration) ||
-      isSecretFireMission(declaration)
-    ) {
-      return false;
-    }
+    if (declaration === null || isSecretOrder(declaration)) return false;
+    // Any other order was never sealed.
+    if (!isMatchWireSealedDeclaration(declaration))
+      return declaration.type === GameEventType.UnitOrderGiven;
     const declarationPhase = phaseForDeclaration(declaration);
     if (declarationPhase === null) return false;
     // Replay consults exactly the closes that offered this order live.
@@ -403,7 +425,8 @@ function phaseForDeclaration({ type, phase }: IWireEvent): GamePhase | null {
     return GamePhase.Movement;
   if (
     type === GameEventType.AttackDeclared ||
-    type === GameEventType.HexAttackDeclared
+    type === GameEventType.HexAttackDeclared ||
+    type === GameEventType.UnitOrderGiven
   )
     return GamePhase.WeaponAttack;
   if (type === GameEventType.PhysicalAttackDeclared) {

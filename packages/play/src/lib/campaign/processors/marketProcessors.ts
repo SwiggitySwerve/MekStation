@@ -25,6 +25,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { followUpsToKeep } from '@/lib/campaign/contracts/followUpContract';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import {
   PERSONNEL_MARKET_STREAM_ID,
@@ -188,7 +189,8 @@ export function refreshesContractMarket(
  * `isFirstOfMonth`. The refresh REPLACES `campaign.contractMarket.offers`
  * and clears `declinedOfferIds` — per the `ICampaignContractMarket`
  * contract, declined offers stay hidden only "until the next
- * contractMarketProcessor refresh replaces the offers list".
+ * contractMarketProcessor refresh replaces the offers list". A follow-up made
+ * since the last refresh stays once more (`followUpsToKeep`).
  */
 export const createContractMarketProcessor = (
   stores?: Pick<ICampaignDayStores, 'roster' | 'vault'>,
@@ -241,7 +243,10 @@ export const createContractMarketProcessor = (
     // declined ids reset so previously-hidden offers can reappear.
     const updated: ICampaignWithCommand = {
       ...campaign,
-      contractMarket: { offers: contracts, declinedOfferIds: [] },
+      contractMarket: {
+        offers: [...followUpsToKeep(campaign, date), ...contracts],
+        declinedOfferIds: [],
+      },
     };
     return { events, campaign: updated };
   },

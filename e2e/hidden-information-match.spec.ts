@@ -181,7 +181,10 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     await watcher.page.goto('/multiplayer');
     await watcher.page.getByLabel('Vault Password').fill(PASSWORD);
     await watcher.page.getByRole('button', { name: 'Sign In' }).click();
-    await watcher.page.locator('a[href^="/multiplayer/spectate/"]').click();
+    await watcher.page
+      .getByRole('link', { name: 'Watch Hidden Host vs Hidden Guest' })
+      .first()
+      .click();
     await expect(watcher.page.getByTestId('spectator-indicator')).toBeVisible({
       timeout: 30_000,
     });

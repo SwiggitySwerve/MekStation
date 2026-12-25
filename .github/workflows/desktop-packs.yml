@@ -1,39 +1,20 @@
 name: Desktop Packs
 
-# Packs the Windows and macOS Electron apps (pack mode, unsigned) daily, on
-# demand, and on a push to main that changes a packaging input (`paths`, held
-# to PR Checks' desktop gate by scripts/ci/push-paths.test.mjs). Every push
-# still packs Linux in PR Checks. Pull requests pack them in PR Checks
-# `build-test` when their changes reach desktop packaging inputs. This runs
-# in its own workflow so a macOS leg waiting for a runner never holds PR
-# Checks' main concurrency group (run 41923023147, 2026-11-04); a pack
-# failure shows red on main through this workflow's own check.
+# Packs the Windows and macOS Electron apps (pack mode, unsigned) daily and on
+# demand. Pull requests pack them in PR Checks `build-test` when their changes
+# reach desktop packaging inputs, so a push to main does not pack them again.
+# This runs in its own workflow so a macOS leg waiting for a runner never
+# holds PR Checks' main concurrency group (run 41923023147, 2026-11-04); a
+# pack failure shows red on main through this workflow's own check.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/desktop-packs.yml'
-      - '.github/actions/**'
-      - 'desktop/**'
-      - 'electron-builder.yml'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'server.js'
-      - 'packages/server/src/lib/server/**'
-      - 'next.config.*'
-      - 'tsconfig.json'
-      - 'scripts/next/**'
-      - 'scripts/lib/package-roots.cjs'
-      - 'scripts/ci/check-server-runtime.mjs'
   schedule:
-    # Daily at 09:30 UTC, with PR Checks' daily run: the backstop for a pack
-    # that a change outside `paths` breaks.
+    # Daily at 09:30 UTC, with PR Checks' daily run: it finds a pack broken by
+    # a change outside those inputs, or by two pull requests together.
     - cron: '30 9 * * *'
   workflow_dispatch:
 
-# The running pack is never cancelled. A newer push replaces only a run
+# The running pack is never cancelled. A newer run replaces only a run
 # still pending, and the tip it packs contains every replaced commit, so
 # a macOS shortage queues at most one more run.
 concurrency:

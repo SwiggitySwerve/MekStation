@@ -65,7 +65,11 @@ jest.mock('@/services/forces/ForceRepository', () => ({
 
 jest.mock('@/services/pilots/PilotService', () => ({
   getPilotService: () => ({
-    getPilot: () => null,
+    getPilot: (id: string) => ({
+      id,
+      name: id,
+      skills: { gunnery: 4, piloting: 5 },
+    }),
   }),
 }));
 

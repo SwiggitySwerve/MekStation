@@ -1,6 +1,5 @@
 import type {
   ICommandCommitResult,
-  ICommandReason,
   ICommandStateSummary,
   ICommandSubjectRef,
 } from '@/types/command-screen';
@@ -32,17 +31,6 @@ const stateSummary = (label: string): ICommandStateSummary => ({
   fields: {
     heat: 8,
   },
-});
-
-const reason = (
-  code: string,
-  kind: ICommandReason['kind'],
-): ICommandReason => ({
-  code,
-  kind,
-  severity: 'error',
-  message: code,
-  affectedRefs: [subject],
 });
 
 const makeCommitResult = (

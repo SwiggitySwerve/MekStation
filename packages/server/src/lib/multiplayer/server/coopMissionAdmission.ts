@@ -26,6 +26,7 @@ import {
   unitCrewFatigue,
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
+import { storedBombs } from '@/lib/campaign/battle/bombStores';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -335,6 +336,7 @@ export function admitCoopMission(
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
+      bombs: storedBombs(campaign.record.body),
       pilotId: pilot?.pilotId,
       isCommander: pilot?.isCommander,
       skills: crewSkills ?? (pilot && pilotSkills(pilot)),

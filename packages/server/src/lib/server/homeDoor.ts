@@ -16,6 +16,7 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
+import { scannedCode } from '@/lib/multiplayer/homeDoorStatus';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { InMemoryHomeGuestBook } from '@/lib/multiplayer/server/homeGuestBook';
@@ -221,6 +222,14 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         return answerDesign(shelf, res, target);
       if (seats && target.path === '/door/enter')
         return enter(seats, res, target.query);
+      const code = target.path === '/' ? scannedCode(target.query) : null;
+      if (seats && code) {
+        // Nothing is given away here: the code still has to be sent in.
+        const known = seats.guests.guestOf(sessionOf(req, seats.game));
+        return known
+          ? redirect(res, doorGamePage(seats.game))
+          : writeEntryPage(res, 200, '', code);
+      }
     }
     if (!fromHome(at, req)) return writeRefusal(res);
     if (!seats)

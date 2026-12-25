@@ -6,25 +6,14 @@ import type {
 } from './reachable.test-helpers';
 
 import {
-  AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON,
-  AIRBORNE_VTOL_GROUND_MOVEMENT_BLOCKED_REASON,
-  AIRBORNE_WIGE_GROUND_MOVEMENT_BLOCKED_REASON,
   Facing,
-  GroundMotionType,
-  GyroType,
   MovementType,
   TerrainType,
-  createAerospaceCombatState,
   createEnvironmentalConditions,
   createHexGrid,
-  createVehicleCombatState,
   deriveMovementRangeHexForDestination,
-  deriveReachableHexes,
-  makeComponentDamage,
   makeUnitAtOrigin,
   setHex,
-  setOccupant,
-  terrainStringFromFeatures,
   validateCommittedMovement,
   validateMovement,
 } from './reachable.test-helpers';

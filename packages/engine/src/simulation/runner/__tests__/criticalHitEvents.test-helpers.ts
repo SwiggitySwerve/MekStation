@@ -13,44 +13,22 @@
  *     specific slot is destroyed.
  */
 
-import type { ICriticalHitPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  CriticalHitEvent,
-  CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution/types';
-import type {
-  IResolveDamageResult,
-  IUnitDamageState,
-} from '@/utils/gameplay/damage';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+import type { IUnitDamageState } from '@/utils/gameplay/damage';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import {
   Facing,
-  GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
-  IAmmoExplosionPayload,
   type IAmmoSlotState,
-  IComponentDestroyedPayload,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
   type IGameEvent,
   type IGameState,
-  IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IUnitDestroyedPayload,
   type IUnitGameState,
   LockState,
   MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
-import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IWeapon } from '../../ai/types';
 import type { IViolation } from '../../invariants/types';
@@ -59,11 +37,7 @@ import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases/weaponAttack';
-import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
-import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { buildDamageState } from '../SimulationRunnerState';
 
 // =============================================================================
 // Scripted-roller helpers

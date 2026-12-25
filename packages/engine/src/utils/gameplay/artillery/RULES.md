@@ -46,7 +46,9 @@ a hosted battle, the computer and the simulator use these same functions.
   sheets of 17 hexes; Oblique Artilleryman adds a tenth, rounded up
   (`ComputeToHitIsImpossible.java:1212-1235`, `ArtilleryRange.java`). A cruise
   missile has no direct fire.
-- The number is gunnery, +7, the pilot's abilities and the unit's quirks. Heat,
+- The number is gunnery, +7, the pilot's abilities and the unit's quirks. The
+  house rule `core_artillery` makes it +4 (`CoreRulesArtillery.java`); homing
+  rounds and cannons keep theirs. Heat,
   movement and damage do not count (`ComputeToHit.java:1820-1829, 1965-2031`).
 - The shell flies 1 turn up to 8 map sheets, 2 up to 15, 3 up to 21, 4 up to 26,
   then 5; a cruise missile 1 and one more for each 5 sheets
