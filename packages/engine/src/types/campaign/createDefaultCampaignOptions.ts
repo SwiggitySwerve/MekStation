@@ -109,6 +109,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
     useNonNegotiableTerms: true,
+    reputationInBargaining: true,
     repaySalvageOverage: false,
     // MekHQ starts both of these on (CampaignOption.java:1053 and 1099).
     useClanSalvageClause: false,

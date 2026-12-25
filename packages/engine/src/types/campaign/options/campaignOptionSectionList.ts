@@ -198,6 +198,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
         whenAbsent: true,
         ...on.contractsOffered,
       },
+      {
+        key: 'reputationInBargaining',
+        whenAbsent: false,
+        ...on.contractsOffered,
+      },
       { key: 'rentedHospitalPrice', whenAbsent: 0, ...on.theatres },
       { key: 'rentedKitchenPrice', whenAbsent: 0, ...on.tires },
       { key: 'rentedGuardPrice', whenAbsent: 0, ...on.prisoners },
