@@ -206,5 +206,15 @@ export function resizeJumpJetEquipment(
     JUMP_JET_EQUIPMENT_IDS,
     jumpMP,
     (missing) => createJumpJetEquipmentList(tonnage, missing, jumpJetType),
+  ).map((item) =>
+    item.equipmentId === PROTOTYPE_JUMP_JET_ID
+      ? {
+          ...item,
+          weight: mountedJumpJetWeight(
+            { id: item.equipmentId, weight: item.weight },
+            tonnage,
+          ),
+        }
+      : item,
   );
 }

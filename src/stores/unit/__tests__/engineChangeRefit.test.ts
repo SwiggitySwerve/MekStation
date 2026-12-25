@@ -90,6 +90,26 @@ describe.each([
   });
 });
 
+it.each([JumpJetType.STANDARD, JumpJetType.PROTOTYPE_IMPROVED])(
+  'mounted %s jump jets weigh what the new tonnage asks',
+  (type) => {
+    const store = newStore();
+    store.getState().setTonnage(50);
+    store.getState().setJumpJetType(type);
+    store.getState().setJumpMP(3);
+    const jets = () =>
+      store
+        .getState()
+        .equipment.filter(({ name }) => /jump jet/i.test(name))
+        .map(({ weight }) => weight);
+    expect(jets()).toEqual([0.5, 0.5, 0.5]);
+
+    store.getState().setTonnage(90);
+
+    expect(jets()).toEqual([2, 2, 2]);
+  },
+);
+
 it('keeps the jump MP and the placed jets when the engine still allows them', () => {
   const store = newStore();
   store.getState().setJumpMP(3);
