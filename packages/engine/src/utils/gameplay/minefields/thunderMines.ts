@@ -6,7 +6,8 @@
  * A hex here holds one field, so another kind of field keeps its hex and gets
  * no Thunder mines, where MegaMek keeps both. Everyone sees them fall; MegaMek
  * rolls for a side that has nobody in sight of the hex
- * (TWGameManager.java:8659-8704).
+ * (TWGameManager.java:8659-8704). So a hidden field that gets no mines, being of
+ * another kind or already at full strength, shows by the hex left out.
  */
 import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
