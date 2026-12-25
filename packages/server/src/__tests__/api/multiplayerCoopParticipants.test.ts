@@ -1,6 +1,6 @@
 /**
  * `GET /api/multiplayer/matches/:id/participants` and the host's
- * `RemoveParticipant`: who the host of a co-op session sees, and what
+ * `RemoveParticipant`: whom the members of a co-op session see, and what
  * removing one of them does.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -136,11 +136,12 @@ function nameSeat(wireToken: string, label: string): void {
   });
 }
 
-it('lists the session members with their seat names, for the host only', async () => {
-  const { entry, host, guest } = fixture;
+it('lists the session members with their seat names, for members only', async () => {
+  const { entry, host, guest, ally: outsider } = fixture;
   nameSeat(guest.wireToken, 'Sam');
 
-  expect(await list(entry.matchId, host)).toEqual({
+  const answer = await list(entry.matchId, host);
+  expect(answer).toEqual({
     status: 200,
     body: {
       campaignId: entry.campaignId,
@@ -160,7 +161,8 @@ it('lists the session members with their seat names, for the host only', async (
       ],
     },
   });
-  expect((await list(entry.matchId, guest)).status).toBe(404);
+  expect(await list(entry.matchId, guest)).toEqual(answer);
+  expect((await list(entry.matchId, outsider)).status).toBe(404);
   expect((await list(entry.matchId)).status).toBe(401);
   expect((await list('no-such-session', host)).status).toBe(404);
 });
@@ -259,6 +261,7 @@ it('removes a player from the session and its battle, until the session is hoste
   expect((await connected()).participants).toEqual([
     expect.objectContaining({ participantId: host.playerId }),
   ]);
+  expect((await list(entry.matchId, guest)).status).toBe(404);
   await until(() => inBattle.readyState === 3);
   expect(inBattle.reasons()).toContain('membership revoked');
   expect(await battle.admitSocket(new Wire(), guest.playerId)).toBeNull();

@@ -89,9 +89,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   } = useMissionForces(campaign, missionKey);
   useGuestForces(campaign);
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
-  const { list: members } = useCoopParticipants(
-    isGameMaster && matchId ? matchId : undefined,
-  );
+  const { list: members } = useCoopParticipants(matchId ?? undefined);
   const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
   const assignedDesigns = useAssignedDesignAdmissions(
@@ -152,7 +150,10 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const others = useMemo<readonly IMissionPlayer[]>(() => {
     const names = new Map(
       (members?.participants ?? [])
-        .filter((member) => !member.isGameMaster)
+        .filter(
+          (member) =>
+            !member.isGameMaster && member.participantId !== localPlayerId,
+        )
         .map((member) => [member.participantId, coopMemberName(member)]),
     );
     const picked = records.filter(
