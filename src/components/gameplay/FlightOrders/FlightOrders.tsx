@@ -85,8 +85,8 @@ function Summary({
   readonly summary: IFlightSummary;
   readonly leavesForGood: boolean;
 }): React.ReactElement {
-  const { thrust, safeThrust, maxThrust, controlRolls, strikes, passed } =
-    summary;
+  const { thrust, safeThrust, maxThrust, strikes, passed } = summary;
+  const { controlRolls, strainRolls } = summary;
   const aboveSafe = thrust > safeThrust;
   return (
     <>
@@ -103,9 +103,11 @@ function Summary({
         {passed && ` Flies over ${passed.names.join(', ')}. ${passed.reason}.`}
       </p>
       <Notice tone="warning">
-        {(aboveSafe || controlRolls.length > 0) && (
+        {(aboveSafe || controlRolls.length + strainRolls.length > 0) && (
           <>
             {aboveSafe && 'Above safe thrust. '}
+            {strainRolls.length > 0 &&
+              `Rolls during the flight: ${strainRolls.join('; ')}. `}
             {controlRolls.length > 0 &&
               `Control roll at the end of the turn: ${controlRolls.join(', ')}.`}
           </>

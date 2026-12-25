@@ -322,7 +322,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly damage: number;
   /**
    * Damage counted toward the 20 point piloting roll, recorded only when
-   * hardened or Ferro-Lamellor armor makes it differ from `damage`.
+   * hardened or Ferro-Lamellor armor makes it differ from `damage`, or when an
+   * aircraft's own thrust took the structure (0).
    */
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
@@ -430,6 +431,7 @@ export interface IPilotHitPayload {
     | 'heat'
     | 'neural_feedback'
     | 'myomer_booster'
+    | 'g_forces'
     | 'suffocation'
     | 'suicide_implants'
     | 'ejection';

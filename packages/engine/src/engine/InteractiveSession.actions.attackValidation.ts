@@ -3,6 +3,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { isStrafing } from '@/utils/gameplay/aerospace/strafing';
 import {
   canWeaponFireIndirectly,
@@ -335,6 +336,7 @@ export function classifyInteractiveAttackWeapons({
   const eligible = rangeAndArcWeaponAttacks.filter((weapon) => {
     const details =
       volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      spheroidGunBlockedReason(attackerUnit, targetUnit, weapon) ??
       indirectTrajectoryBlockedReason(
         attackerUnit,
         targetUnit,

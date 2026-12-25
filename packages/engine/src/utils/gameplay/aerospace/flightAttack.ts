@@ -232,7 +232,7 @@ export function groundFireBlockedReason(
 
 /**
  * Why the attack cannot be made for the flight of either unit
- * (ComputeToHitIsImpossible.java:940-1110, 1620-1700).
+ * (ComputeToHitIsImpossible.java:940-1110, 1620-1700, Compute.java:1551).
  */
 export function flightAttackBlockedReason(
   attacker: IUnitGameState,
@@ -249,7 +249,16 @@ export function flightAttackBlockedReason(
     return 'Its fire control is destroyed';
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
-  if (strikes === airTarget) return undefined;
+  if (strikes && airTarget) {
+    // A spheroid's nose and aft guns bear there (spheroidGuns.ts).
+    const spheroid =
+      attacker.combatState?.kind === 'aero' &&
+      attacker.combatState.state.spheroid;
+    return !spheroid && isInDeadZone(attacker, target)
+      ? 'The target is too steeply above or below'
+      : undefined;
+  }
+  if (!strikes && !airTarget) return undefined;
   if (airTarget)
     return (
       groundFireBlockedReason(target) ??
@@ -300,6 +309,30 @@ export function flightRange(
   return Math.max(
     1,
     Math.ceil(hexes / AIR_RANGE_HEXES) + Math.abs(own - altitude),
+  );
+}
+
+/**
+ * Two aircraft are in each other's dead zone when the height between them is no
+ * less than the way along the ground (Compute.inDeadZone, Compute.java:7247).
+ */
+export function isInDeadZone(
+  attacker: AirborneGameUnitInput & { readonly position: IHexCoordinate },
+  target: AirborneGameUnitInput & { readonly position: IHexCoordinate },
+): boolean {
+  if (
+    !isAirborneGameUnit(attacker) ||
+    !isAirborneGameUnit(target) ||
+    attacker.combatState?.kind !== 'aero' ||
+    target.combatState?.kind !== 'aero'
+  )
+    return false;
+  const height = Math.abs(
+    attacker.combatState.state.altitude - target.combatState.state.altitude,
+  );
+  return (
+    height >=
+    Math.ceil(hexDistance(attacker.position, target.position) / AIR_RANGE_HEXES)
   );
 }
 

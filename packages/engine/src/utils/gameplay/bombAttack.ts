@@ -447,12 +447,18 @@ export function resolveBomb<Log extends ICombatLog>(
     (each) => BOMBS[each].weaponId === shot.weaponId,
   );
   if (!attacker || !type || !grid) return start;
-  const toHitNumber = bombNeeds(
-    type,
-    shot.toHitNumber ?? 0,
-    isMarked(start, hex, attacker.side),
+  const rolled = bombRoll(
+    attacker,
+    {
+      ...shot,
+      toHitNumber: bombNeeds(
+        type,
+        shot.toHitNumber ?? 0,
+        isMarked(start, hex, attacker.side),
+      ),
+    },
+    diceRoller,
   );
-  const rolled = bombRoll(attacker, { ...shot, toHitNumber }, diceRoller);
   const flight =
     attacker.combatState?.kind === 'aero'
       ? attacker.combatState.state.flight

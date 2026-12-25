@@ -37,6 +37,8 @@ export function checkName(reasonCode?: string, reason?: string): string {
   if (reason === DROP_ON_SWARM_REASON) return 'Drop on swarm';
   if (reason === FIRE_CHECK_REASON) return 'Fire check';
   if (reasonCode === PSRTrigger.OutOfControl) return 'Control roll';
+  if (reasonCode === PSRTrigger.StructuralStress) return 'Structure check';
+  if (reasonCode === PSRTrigger.GForces) return 'G-force check';
   return boosterCheckName(reasonCode) ?? 'Piloting check';
 }
 
