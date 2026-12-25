@@ -176,6 +176,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
         'weapons_fire',
         'fire',
         'smoke',
+        'melted',
       ]),
       sourceEventId: z.string().optional(),
       sourceUnitId: z.string().optional(),

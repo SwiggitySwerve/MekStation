@@ -66,6 +66,7 @@ import {
   rollIgnition,
 } from './hexFire';
 import { coordToKey } from './hexMath';
+import { isHotGun, meltHex, rollMelting } from './hexMelting';
 import {
   computeHexTargetTerrainChange,
   hexTargetAllShotsHit,
@@ -318,8 +319,12 @@ function resolveHexShot<Log extends ICombatLog>(
           attacker.smallUnitWeaponsById?.[weaponId],
         )
       : undefined;
+  const melts =
+    hit &&
+    (inferno || (lights && isHotGun(weaponId, weaponName))) &&
+    rollMelting(session, hex, inferno, d6, grid);
   const ignition =
-    number === undefined
+    number === undefined || melts
       ? undefined
       : accident
         ? rollAccidentalIgnition(session, hex, number, 5, d6, grid)
@@ -386,6 +391,7 @@ function resolveHexShot<Log extends ICombatLog>(
       { hex, attackerId, damage, weaponId, weaponName, board },
       d6,
     );
+  if (melts) return meltHex(session, hex, attackerId, { d6Roller: d6, grid });
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 

@@ -53,7 +53,7 @@ What the building does for the units inside it, and to them:
 Limits. No charge or death from above at a building; the computer strikes
 none. No magma clearing, building armour or
 damage scaling, or fuel tanks. Ice breaks only under shots: not under a unit
-that moves or lands on it, nor from a blast, and hot guns do not melt it. Ultra heavy woods do not exist here, but
+that moves or lands on it, nor from a blast. Hot guns melt it: [hexFire.RULES.md](hexFire.RULES.md). Ultra heavy woods do not exist here, but
 ultra heavy jungle does (`foliage.ts`). A shot at a
 hex has no chosen fire mode: an MML that sees the hex picks its own rounds, and
 a mortar that sees it cannot lob its shells. An aircraft

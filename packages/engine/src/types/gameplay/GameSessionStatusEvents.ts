@@ -737,7 +737,8 @@ export interface ITerrainChangedPayload {
     | 'damageable_cover_hit'
     | 'weapons_fire'
     | 'fire'
-    | 'smoke';
+    | 'smoke'
+    | 'melted';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;

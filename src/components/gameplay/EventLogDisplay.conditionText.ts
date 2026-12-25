@@ -120,6 +120,7 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   weapons_fire: 'Terrain damaged',
   fire: 'Fire',
   smoke: 'Smoke changed',
+  melted: 'Snow or ice melted',
 };
 
 /** Whether a hit meant to light the hex did, with its roll. */
