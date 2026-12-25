@@ -40,7 +40,7 @@ export interface CampaignSharePanelProps {
   /** Grants the server reported, newest first; revoked ones included. */
   readonly grants: readonly ICampaignGrant[];
   /** Invoked when the owner withdraws a grant. */
-  readonly onRevoke?: (grantId: string) => void;
+  readonly onRevoke: (grantId: string) => void;
   /**
    * True for a browser copy this server has never held (D8). Such a copy
    * is perfectly readable and is NOT an error, but it cannot be shared:
@@ -141,9 +141,7 @@ export function CampaignSharePanel(
     authority,
     grants,
     legacyUnadopted = false,
-    onRevoke = () => {
-      /* caller wires the mutation */
-    },
+    onRevoke,
     children,
   } = props;
 

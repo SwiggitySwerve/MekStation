@@ -153,7 +153,6 @@ function renderStepContent({
           description={description}
           campaignType={campaignType}
           homeFaction={homeFaction}
-          selectedPreset={selectedPreset}
           selectedPresetName={selectedPresetDef?.name}
           selectedPresetDescription={selectedPresetDef?.description}
           unitCount={selectedUnits.length}

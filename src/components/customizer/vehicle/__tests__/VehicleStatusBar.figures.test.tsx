@@ -39,9 +39,9 @@ import {
   createEmptyVehicleArmorAllocation,
 } from '@/unit-editor/vehicleState';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
+import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';
-import { computeVehicleWeightBreakdown } from '../VehicleStatusBar.utils';
 
 jest.mock('@/stores/useVehicleStore');
 const mockUseVehicleStore = useVehicleStore as jest.MockedFunction<

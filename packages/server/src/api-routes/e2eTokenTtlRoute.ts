@@ -10,7 +10,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { requestRunId } from '@/api-routes/e2eRunGuard';
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRequestGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 
 const MIN_TOKEN_TTL_MS = 1_000;
@@ -73,13 +73,6 @@ export default async function handler(
   }
 
   rejectUnexpectedMethod(req, res, ['GET', 'POST']);
-}
-
-/** Unlike the shared guard, lets an empty run id in when the server's is empty. */
-function isAuthorizedE2ERequest(req: NextApiRequest): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MODE !== 'true') return false;
-  const expectedRunId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  return expectedRunId !== undefined && requestRunId(req) === expectedRunId;
 }
 
 function readTokenTtlMs(body: unknown): number | null {

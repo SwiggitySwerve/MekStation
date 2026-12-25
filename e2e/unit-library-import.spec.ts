@@ -59,7 +59,7 @@ test('retains unsupported-family, malformed-source and server diagnostics with r
   const response = page.waitForResponse(
     (res) => res.url().endsWith('/api/units/import') && res.status() === 201,
   );
-  await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Try Again', exact: true }).click();
   const body = await (await response).json();
   try {
     await expect(dialog.getByRole('status')).toContainText('Imported');

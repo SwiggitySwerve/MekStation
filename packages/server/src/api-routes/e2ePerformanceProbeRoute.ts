@@ -23,7 +23,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { CampaignProgressionGate } from '@/lib/multiplayer/server/CampaignProgressionGate';
 
-import { RUN_ID_HEADER } from '@/api-routes/e2eRunGuard';
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRequestGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 
@@ -91,23 +91,5 @@ export default async function handler(
 function firstQueryValue(value: string | string[] | undefined): string | null {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value[0] ?? null;
-  return null;
-}
-
-/** Unlike the shared guard, never reads the run id from the body. */
-function isAuthorizedE2ERequest(req: NextApiRequest): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MODE !== 'true') return false;
-  const expectedRunId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!expectedRunId) return false;
-  return requestRunId(req) === expectedRunId;
-}
-
-function requestRunId(req: NextApiRequest): string | null {
-  const header = req.headers[RUN_ID_HEADER];
-  if (typeof header === 'string') return header;
-  if (Array.isArray(header)) return header[0] ?? null;
-  const query = req.query.runId;
-  if (typeof query === 'string') return query;
-  if (Array.isArray(query)) return query[0] ?? null;
   return null;
 }

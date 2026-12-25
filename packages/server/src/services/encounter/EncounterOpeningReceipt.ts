@@ -15,7 +15,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { hashState } from '@/utils/events/hashUtils';
 import {

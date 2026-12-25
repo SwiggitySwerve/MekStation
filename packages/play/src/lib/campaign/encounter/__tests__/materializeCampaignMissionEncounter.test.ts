@@ -1,13 +1,12 @@
 import type { OwnedForceMaterializationResult } from '@/lib/campaign/encounter/campaignOwnedForceMaterialization';
 import type { CampaignArtifactUseConsult } from '@/lib/interventions/GmCampaignArtifactUseGuard';
+import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import {
-  CampaignOwnedForceStaleError,
-  materializeCampaignMissionEncounter,
-} from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -372,7 +371,10 @@ describe('materializeCampaignMissionEncounter', () => {
   );
 
   it('makes a new encounter against other units once the last one was fought', async () => {
-    const opponents = async (fought: readonly string[]) => {
+    const opponents = async (
+      fought: readonly string[],
+      lost: readonly string[] = [],
+    ) => {
       const calls: FetchCall[] = [];
       const make = makeMaterializationFetch(calls, 'enc-next', 5000);
       const fetchImpl = jest.fn(async (input, init) =>
@@ -380,11 +382,16 @@ describe('materializeCampaignMissionEncounter', () => {
           ? jsonResponse({ encounter: { id: 'enc-1', gameSessionId: 'm1' } })
           : make(input, init),
       ) as unknown as typeof fetch;
-      const campaign = makeCampaign(fought.length ? ['enc-1'] : []);
+      const campaign = makeCampaign(
+        fought.length + lost.length > 0 ? ['enc-1'] : [],
+      );
       const contract = campaign.missions.get('contract-1');
       const result = await materializeCampaignMissionEncounter({
         campaign: {
           ...campaign,
+          battleCorrections: [
+            { lost: { battleIds: lost } } as unknown as IBattleCorrectionRecord,
+          ],
           missions: new Map([
             [
               'contract-1',
@@ -415,6 +422,8 @@ describe('materializeCampaignMissionEncounter', () => {
     const first = await opponents([]);
     expect(first.length).toBeGreaterThan(1);
     expect(await opponents(['m1'])).not.toEqual(first);
+    // A battle that a correction took off the campaign is over as well.
+    await opponents([], ['m1']);
   });
 
   it('reuses an existing mission scenario encounter when it still exists', async () => {

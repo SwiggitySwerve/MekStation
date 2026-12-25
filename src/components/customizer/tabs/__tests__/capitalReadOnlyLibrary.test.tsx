@@ -31,10 +31,8 @@ import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { unitLoaderService } from '@/services/units/unitLoaderService';
-import {
-  getCapitalShipView,
-  mapCapitalDefinitionToView,
-} from '@/services/units/unitLoaderService/capitalShipView';
+import { mapCapitalDefinitionToView } from '@/services/units/unitLoaderService/capitalShipView';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
@@ -42,18 +40,16 @@ import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
 import { getProtoMechStore } from '@/stores/protoMechStoreRegistry';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
-import {
-  UNIT_TEMPLATES,
-  useTabManagerStore,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { PaperSize } from '@/types/printing';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 describe('custom library index projection', () => {
   const row = {

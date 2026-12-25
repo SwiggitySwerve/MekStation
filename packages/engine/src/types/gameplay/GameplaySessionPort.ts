@@ -29,7 +29,7 @@ export interface IGameplaySessionPort {
 
 /**
  * Transitional: the three writes views still call on the session directly.
- * Deleted once they become store actions (view-model PR5).
+ * Deleted once they become store actions.
  */
 export interface IGameplaySessionIntents {
   concede(side: GameSide): void;

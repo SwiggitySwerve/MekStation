@@ -18,7 +18,6 @@ import type {
 import type { ISkirmishLaunchConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core';
 import {
   EncounterStatus,
@@ -35,6 +34,7 @@ import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { forcedWithdrawalApplies } from '@/utils/gameplay/morale';
 import {
   createEncounterGrid,
+  createGridFromTerrainPreset,
   createRecoveredGridFromSession,
   seedHexTerrainFromGrid,
 } from '@/utils/gameplay/sessionTerrain';

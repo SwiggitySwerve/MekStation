@@ -31,6 +31,7 @@ import {
 import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
+import { pruneUnitVersions } from './pruneUnitVersions';
 import {
   getUnitRepository,
   malformedStoredUnitDataResult,
@@ -283,7 +284,13 @@ export class VersionRepository implements IVersionRepository {
           targetVersion,
         );
 
-        this.pruneVersions(unitId);
+        // A revert always keeps two: the version it made and the one that was
+        // current before it.
+        pruneUnitVersions(
+          db,
+          unitId,
+          Math.max(getSQLiteService().getConfig().maxVersionHistory, 2),
+        );
         return { success: true, data: { id: unitId, version: newVersion } };
       });
 
@@ -314,35 +321,6 @@ export class VersionRepository implements IVersionRepository {
 
     return result.count;
   };
-
-  /**
-   * Prune old versions beyond the configured limit. A revert always keeps two:
-   * the version it made and the one that was current before it.
-   */
-  private pruneVersions(unitId: string): void {
-    const db = getSQLiteService().getDatabase();
-    const config = getSQLiteService().getConfig();
-    const maxVersions = Math.max(config.maxVersionHistory, 2);
-
-    const count = this.getVersionCount(unitId);
-    if (count <= maxVersions) {
-      return;
-    }
-
-    // Delete oldest versions beyond limit
-    const deleteOld = db.prepare(`
-      DELETE FROM unit_versions
-      WHERE unit_id = ?
-      AND version NOT IN (
-        SELECT version FROM unit_versions
-        WHERE unit_id = ?
-        ORDER BY version DESC
-        LIMIT ?
-      )
-    `);
-
-    deleteOld.run(unitId, unitId, maxVersions);
-  }
 }
 
 function versionRowToRecord(row: VersionRow): IVersionRecord {

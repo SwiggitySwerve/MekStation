@@ -13,13 +13,12 @@ import type { IEquipmentItem } from '@/types/equipment';
 
 import {
   EngineType,
+  NON_FUSION_ENGINE_TYPES,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { formatTonnage, toTonnageHundredths } from '@/utils/physical/tonnage';
 import { ceilComponentTons, isValidWeight } from '@/utils/physical/weightUtils';
-
-import { NON_FUSION_ENGINE_TYPES } from './engine';
 
 // TestTank.java:748-749 at 48fcb2f6 excludes the VehicleFlamerWeapon class.
 // ISVehicleFlamer.java:52, ISHeavyFlamer.java:54, CLHeavyFlamer.java:54.

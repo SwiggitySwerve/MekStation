@@ -1,11 +1,10 @@
 # Cluster table ownership
 
 `hitTable.ts` owns cluster counts and both lookup policies. `resolution.ts`
-preserves its public lookup export by forwarding to that owner, and the
-`clusterWeapons.ts` facade re-exports the `clusterWeapons/index.ts` barrel
-instead of keeping a second export list. The owner imports no types or
-consumers. The gameplay
-lookup keeps a ceiling fallback and integer-roll clamping.
+preserves its public lookup export by forwarding to that owner, and
+`clusterWeapons/index.ts` is the one export list. The owner imports no types or
+consumers. The gameplay lookup keeps a ceiling fallback and integer-roll
+clamping.
 
 ## What kind of weapon a mount is
 

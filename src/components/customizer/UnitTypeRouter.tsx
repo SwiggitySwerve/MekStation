@@ -10,15 +10,16 @@
 
 import React from 'react';
 
-import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { CustomizerRouteTabId } from '@/hooks/useCustomizerRouter';
+
 import { TabInfo } from '@/stores/useTabManagerStore';
 
 import { getCustomizerDescriptor } from './shared/customizerTypeRegistry';
 
 interface UnitTypeRouterProps {
   activeTab: TabInfo | null;
-  activeTabId: CustomizerTabId;
-  onTabChange: (tabId: CustomizerTabId) => void;
+  activeTabId: CustomizerRouteTabId;
+  onTabChange: (tabId: CustomizerRouteTabId) => void;
 }
 
 export function UnitTypeRouter({

@@ -34,9 +34,9 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   buildGmCombatRewindCommitDeps,
-  readEffectiveRevision,
   REWIND_COMMIT_REASON,
 } from '@/api-routes/rewindCommitDeps';
+import { readEffectiveRevision } from '@/api-routes/rewindPreviewRouteSupport';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';

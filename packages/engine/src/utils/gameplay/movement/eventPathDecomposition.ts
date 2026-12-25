@@ -65,7 +65,7 @@ interface IDecomposeMovementInput {
   readonly startedProne?: boolean;
   readonly turnRules?: IGroundTurnRules;
   readonly startsAfterStanding?: boolean;
-  readonly movementContext?: IMovementCostContext;
+  readonly movementContext: IMovementCostContext;
 }
 
 interface IGroundDecompositionState {
@@ -314,9 +314,7 @@ function lateralMovementCost(
         input.movementCapability,
         input.movementContext,
       )
-    : (input.movementContext ?? {
-        declaredMovementType: input.movementType,
-      });
+    : input.movementContext;
   return calculateSingleForwardLateralShiftCost(
     {
       grid: input.grid,

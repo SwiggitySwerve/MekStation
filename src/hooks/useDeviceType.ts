@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 
 import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
 
@@ -26,6 +26,16 @@ export interface DeviceType {
   viewportWidth: number;
 }
 
+/** Device type of the current window. */
+function computeDeviceType(): DeviceType {
+  const width = window.innerWidth;
+
+  return {
+    isMobile: width < BREAKPOINTS.mobile,
+    viewportWidth: width,
+  };
+}
+
 /**
  * Hook to detect device type for adaptive UI rendering.
  *
@@ -41,30 +51,7 @@ export function useDeviceType(): DeviceType {
     viewportWidth: 0,
   });
 
-  // Compute device type from current window state
-  const computeDeviceType = useCallback((): DeviceType => {
-    if (typeof window === 'undefined') {
-      return {
-        isMobile: false,
-        viewportWidth: 0,
-      };
-    }
-
-    const width = window.innerWidth;
-    const isMobile = width < BREAKPOINTS.mobile;
-
-    return {
-      isMobile,
-      viewportWidth: width,
-    };
-  }, []);
-
   useEffect(() => {
-    // SSR safety check
-    if (typeof window === 'undefined') {
-      return;
-    }
-
     // Initial computation
     setDeviceType(computeDeviceType());
 
@@ -83,7 +70,7 @@ export function useDeviceType(): DeviceType {
       window.removeEventListener('resize', handleResize);
       clearTimeout(timeoutId);
     };
-  }, [computeDeviceType]);
+  }, []);
 
   return deviceType;
 }

@@ -5,12 +5,10 @@ import {
   getUnitStore,
   hydrateOrCreateUnit,
 } from '@/stores/unitStoreRegistry';
-import {
-  UNIT_TEMPLATES,
-  useTabManagerStore,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 const TAB_ID = '550e8400-e29b-41d4-a716-446655440000';
 

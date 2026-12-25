@@ -30,7 +30,6 @@ import path from 'node:path';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
@@ -51,6 +50,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import {
   advancePhase,
   createGameSession,
@@ -67,11 +67,11 @@ import {
 } from '@/utils/gameplay/movement/runningDamagePsr';
 import {
   canFall,
-  isBattleMechLikeUnitType,
   planDisplacementTerrainPSRs,
   planMovementTerrainEffects,
   type TerrainBearingMovementStep,
 } from '@/utils/gameplay/movement/terrainPsrTriggers';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 const UNITS_ROOT = path.resolve(process.cwd(), 'public/data/units');
 const ARION_PATH = 'battlemechs/6-dark-age/experimental/Arion Unknown.json';

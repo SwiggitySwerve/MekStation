@@ -10,7 +10,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { isAuthorizedE2ERequest } from '@/api-routes/e2eRunGuard';
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRequestGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { createIdentity } from '@/services/vault/IdentityService';

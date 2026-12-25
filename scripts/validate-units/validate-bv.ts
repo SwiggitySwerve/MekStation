@@ -7,7 +7,7 @@ import type {
   ValidationResult,
 } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV } from './validate-bv-calculator';
+import { calculateUnitBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';
 import { writeValidationReportArtifacts } from './validate-bv-reporting';
 
@@ -326,11 +326,10 @@ async function main(): Promise<void> {
     // If no index fallback exists either, route the unit into an explicit
     // reference-missing tally that feeds the coverage floor instead of silently
     // treating an absent index field as a usable source.
-    if (!referenceBV || referenceBV === 0) {
+    if (!referenceBV) {
       excluded.push({
         unit: `${iu.chassis} ${iu.model}`,
-        reason:
-          referenceBV === 0 ? 'Zero reference BV' : 'No reference BV available',
+        reason: 'No reference BV available',
       });
       continue;
     }

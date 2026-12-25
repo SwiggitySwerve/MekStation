@@ -385,8 +385,8 @@ offensive equipment split. Reusing it would change this rule's exact identity
 matching and its defensive ammo cap; this change does not alter that policy.
 
 All supported aerospace subtypes use the sum of defense and offense before
-pilot adjustment and rounding. `getAerospaceSubTypeMultiplier` and the public
-breakdown field remain as neutral 1 for compatibility. Java's full path uses
+pilot adjustment and rounding; the breakdown's `subTypeMultiplier` stays 1.
+Java's full path uses
 `AeroBVCalculator` for all four families (factory at `BVCalculator.java:103-118`),
 inherits `HeatTrackingBVCalculator` without a summary override, and sums at
 `BVCalculator.java:1159-1182`. `AeroBVCalculator.java:159-179` then handles

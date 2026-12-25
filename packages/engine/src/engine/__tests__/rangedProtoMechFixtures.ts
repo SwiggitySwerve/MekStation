@@ -116,17 +116,17 @@ export function battle(
       if (hits === 'destroyed') {
         s = appendEvent(
           s,
-          createDamageAppliedEvent(
-            s.id,
-            s.events.length,
-            1,
-            'p1',
-            'Head',
-            3,
-            0,
-            0,
-            true,
-          ),
+          createDamageAppliedEvent({
+            gameId: s.id,
+            sequence: s.events.length,
+            turn: 1,
+            unitId: 'p1',
+            location: 'Head',
+            damage: 3,
+            armorRemaining: 0,
+            structureRemaining: 0,
+            locationDestroyed: true,
+          }),
         );
       } else {
         for (let i = 0; i < hits; i++)

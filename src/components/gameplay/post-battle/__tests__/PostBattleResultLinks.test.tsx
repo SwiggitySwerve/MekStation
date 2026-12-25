@@ -252,11 +252,8 @@ describe('victory page result links', () => {
     expect(screen.getByTestId('victory-watch-replay')).toBeInTheDocument();
   });
 
-  it('renders the presentational screen without quick-game state and keeps onBack', () => {
-    const onBack = jest.fn();
-    render(
-      <VictoryScreen session={completedSession('match-q1')} onBack={onBack} />,
-    );
+  it('renders the presentational screen without quick-game state', () => {
+    render(<VictoryScreen session={completedSession('match-q1')} />);
 
     expect(screen.getByTestId('victory-watch-replay')).toHaveAttribute(
       'href',
@@ -265,8 +262,6 @@ describe('victory page result links', () => {
     expect(
       screen.queryByTestId('victory-quick-game-results'),
     ).not.toBeInTheDocument();
-    screen.getByTestId('victory-back').click();
-    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
 

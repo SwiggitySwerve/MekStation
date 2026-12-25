@@ -63,19 +63,18 @@ function setupSessionAtMovement(
   for (const [location, armor] of Object.entries(armorByLocation)) {
     session = appendEvent(
       session,
-      createDamageAppliedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        'lam-1',
+      createDamageAppliedEvent({
+        gameId: session.id,
+        sequence: session.events.length,
+        turn: session.currentState.turn,
+        unitId: 'lam-1',
         location,
-        0,
-        armor,
-        structureByLocation[location] ?? 0,
-        false,
-        undefined,
-        GamePhase.Movement,
-      ),
+        damage: 0,
+        armorRemaining: armor,
+        structureRemaining: structureByLocation[location] ?? 0,
+        locationDestroyed: false,
+        phase: GamePhase.Movement,
+      }),
     );
   }
   return session;

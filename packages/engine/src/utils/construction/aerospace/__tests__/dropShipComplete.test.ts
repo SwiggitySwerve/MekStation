@@ -2,7 +2,7 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
-import { calculateDropShipFinalBV } from '../dropShipComplete';
+import { calculateAerospaceFinalBV } from '../aerospaceBVCalculations';
 
 describe('DropShip final stage and complete scope (MegaMek 48fcb2f64)', () => {
   const unit = {
@@ -16,12 +16,12 @@ describe('DropShip final stage and complete scope (MegaMek 48fcb2f64)', () => {
 
   it('rounds the base before pilot skill, including fractional and zero pools', () => {
     expect(
-      calculateDropShipFinalBV(0.49, 0, { gunnery: 0, piloting: 0 }),
+      calculateAerospaceFinalBV(0.49, 0, { gunnery: 0, piloting: 0 }),
     ).toMatchObject({ baseBV: 0, final: 0 });
     expect(
-      calculateDropShipFinalBV(0.5, 0, { gunnery: 0, piloting: 0 }),
+      calculateAerospaceFinalBV(0.5, 0, { gunnery: 0, piloting: 0 }),
     ).toMatchObject({ baseBV: 1, final: 2 });
-    expect(calculateDropShipFinalBV(1632, 2339.75)).toEqual({
+    expect(calculateAerospaceFinalBV(1632, 2339.75)).toEqual({
       baseBV: 3972,
       summaryModifier: 1,
       pilotMultiplier: 1,
@@ -40,7 +40,7 @@ describe('DropShip final stage and complete scope (MegaMek 48fcb2f64)', () => {
   it.each(['SMALL', 'COMMAND_CONSOLE'])(
     'applies the inherited %s cockpit factor',
     (cockpit) => {
-      expect(calculateDropShipFinalBV(1000, 0, { cockpit }).final).toBe(950);
+      expect(calculateAerospaceFinalBV(1000, 0, { cockpit }).final).toBe(950);
       expect(
         calculateBattleValueForUnit({ ...unit, totalArmorPoints: 400, cockpit })
           ?.breakdown.final,
@@ -50,11 +50,11 @@ describe('DropShip final stage and complete scope (MegaMek 48fcb2f64)', () => {
 
   it('applies both inherited drone reductions, without a third cockpit reduction', () => {
     expect(
-      calculateDropShipFinalBV(1000, 0, { hasDroneOperatingSystem: true })
+      calculateAerospaceFinalBV(1000, 0, { hasDroneOperatingSystem: true })
         .final,
     ).toBe(903);
     expect(
-      calculateDropShipFinalBV(1000, 0, {
+      calculateAerospaceFinalBV(1000, 0, {
         hasDroneOperatingSystem: true,
         cockpit: 'SMALL',
       }).final,

@@ -159,7 +159,7 @@ export function UnitImportDialog({
                 isLoading={busy}
               >
                 {state.status === 'error'
-                  ? 'Retry'
+                  ? 'Try Again'
                   : busy
                     ? 'Importing…'
                     : 'Import'}

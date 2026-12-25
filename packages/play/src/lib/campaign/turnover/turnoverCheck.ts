@@ -6,7 +6,7 @@ import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
 import { isOfficer } from '@/lib/campaign/ranks/rankService';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
 import { monthlySalary } from '@/lib/finances/salaryService';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { Money } from '@/types/campaign/Money';
 
 import type { TurnoverModifierResult } from './modifiers/types';

@@ -102,7 +102,7 @@ export async function createCoopMissionMatch(
         .digest('hex');
     const current = await readCurrentCoopMission(store, {
       ...mission,
-      battlesFought: coopBattlesFought(mission),
+      ...coopBattlesFought(mission),
     });
     const { matchId } = current;
     let meta = current.match;

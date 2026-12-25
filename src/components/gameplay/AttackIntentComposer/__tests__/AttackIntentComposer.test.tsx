@@ -358,6 +358,55 @@ describe('AttackIntentComposer', () => {
     expect(useGameplayStore.getState().session).toBeNull();
   });
 
+  it('quotes the heat target numbers of a Hot Dog pilot as the heat phase rolls them', () => {
+    render(
+      <AttackIntentComposer
+        context={context({
+          unit: {
+            ...ATTACKER_STATE,
+            abilities: ['hot_dog'],
+          } as unknown as IUnitGameState,
+          weapons: [weapon('hot-gun', { heat: 25 })],
+          heatDissipation: 0,
+        })}
+      />,
+    );
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-hot-gun'));
+
+    // Heat 25: shutdown 8 and ammunition 6, each one lower for Hot Dog.
+    expect(screen.getByTestId('ledger-chip-shutdown')).toHaveTextContent(
+      'TN 7 to avoid',
+    );
+    expect(screen.getByTestId('ledger-chip-ammo')).toHaveTextContent(
+      'TN 5 to avoid',
+    );
+  });
+
+  it.each([
+    ['Multi-Trac', { unitQuirks: ['multi_trac'] }, 'secondary +0'],
+    ['Multi-Tasker', { abilities: ['multi_tasker'] }, 'secondary +0'],
+  ])(
+    'quotes the secondary target penalty left by %s',
+    (_name, facts, expected) => {
+      const unit = {
+        ...ATTACKER_STATE,
+        ...facts,
+      } as unknown as IUnitGameState;
+      const session = makeSession();
+      session.currentState.units.a1 = unit;
+      render(<AttackIntentComposer context={context({ unit, session })} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+      act(() => useGameplayStore.getState().focusAttackTarget('t2'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
+
+      expect(
+        screen.getByTestId('weapon-secondary-penalty-laser-2'),
+      ).toHaveTextContent(expected);
+    },
+  );
+
   it('SECOND TARGET SHOWS SECONDARY PENALTY: assignment to a second target renders +1 inline', () => {
     render(<AttackIntentComposer context={context()} />);
 

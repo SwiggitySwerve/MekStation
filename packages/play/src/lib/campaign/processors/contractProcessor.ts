@@ -28,9 +28,9 @@ import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
+import { processContracts } from '../contractProcessing';
 import { advanceContract } from '../contracts/advanceContract';
 import { offerFollowUp } from '../contracts/followUpContract';
-import { processContracts } from '../dayAdvancement';
 import {
   type IDayProcessor,
   type IDayProcessorResult,

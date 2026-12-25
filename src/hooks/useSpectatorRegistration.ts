@@ -18,6 +18,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
+import { requestOk } from '@/utils/loadJson';
+
 /** Extra registrations allowed between two successful binds. */
 export const MAX_SPECTATOR_RE_REGISTRATIONS = 1;
 
@@ -43,7 +45,8 @@ export function useSpectatorRegistration(
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(
+        await requestOk(
+          'You could not join as a spectator',
           `/api/multiplayer/matches/${encodeURIComponent(matchId)}/spectate`,
           {
             method: 'POST',
@@ -51,10 +54,6 @@ export function useSpectatorRegistration(
           },
         );
         if (cancelled) return;
-        if (!res.ok) {
-          const data = (await res.json()) as { error?: string };
-          throw new Error(data.error ?? `HTTP ${res.status}`);
-        }
         setRegistered(true);
       } catch (e) {
         if (!cancelled) {

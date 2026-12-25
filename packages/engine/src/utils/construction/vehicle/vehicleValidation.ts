@@ -493,13 +493,3 @@ export function validateVehicleConstruction(
     computedWeights,
   };
 }
-
-export {
-  validateVehicleCaseLocations,
-  validateCombatVehicleEquipment,
-  validateSupportVehicleEquipment,
-} from './equipmentValidation';
-export {
-  validateVehicleSourceRules,
-  type VehicleSourceRuleInput,
-} from './sourceRules';

@@ -21,22 +21,22 @@ import {
 describe('BattleMech movement, terrain, and modifier behavior', () => {
   it('charges path-alignment turns before entering a bent ground path segment', () => {
     const grid = createHexGrid({ radius: 3 });
-    const result = validateMovement(
+    const result = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 1, r: -2 },
-      Facing.Northeast,
-      MovementType.Walk,
-      { walkMP: 3, runMP: 5, jumpMP: 0 },
-    );
-    const overBudget = validateMovement(
+      position: positionAtOrigin(),
+      destination: { q: 1, r: -2 },
+      newFacing: Facing.Northeast,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
+    });
+    const overBudget = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 1, r: -2 },
-      Facing.Northeast,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
+      position: positionAtOrigin(),
+      destination: { q: 1, r: -2 },
+      newFacing: Facing.Northeast,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
     const decomposition = decomposeMovementSteps({
       from: { q: 0, r: 0 },
       to: { q: 1, r: -2 },
@@ -50,6 +50,7 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
         { q: 1, r: -2 },
       ],
       grid,
+      movementContext: {},
     });
 
     expect(result).toMatchObject({
@@ -79,14 +80,14 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
           terrain,
         },
       );
-      const result = validateMovement(
+      const result = validateMovement({
         grid,
-        positionAtOrigin(),
-        { q: 0, r: -1 },
-        Facing.North,
-        MovementType.Walk,
-        { walkMP: 20, runMP: 30, jumpMP: 0 },
-      );
+        position: positionAtOrigin(),
+        destination: { q: 0, r: -1 },
+        newFacing: Facing.North,
+        movementType: MovementType.Walk,
+        capability: { walkMP: 20, runMP: 30, jumpMP: 0 },
+      });
 
       expect(result.valid).toBe(true);
       expect(result.mpCost).toBe(
@@ -141,25 +142,24 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     let grid = createHexGrid({ radius: 3 });
     grid = setHex(grid, { q: 1, r: 0 }, { terrain: TerrainType.Rubble });
 
-    const blockedWithoutAbility = validateMovement(
+    const blockedWithoutAbility = validateMovement({
       grid,
-      { ...positionAtOrigin(), facing: Facing.Southeast },
-      { q: 1, r: 0 },
-      Facing.Southeast,
-      MovementType.Walk,
-      { walkMP: 1, runMP: 1, jumpMP: 0 },
-    );
-    const allowedWithAbility = validateMovement(
+      position: { ...positionAtOrigin(), facing: Facing.Southeast },
+      destination: { q: 1, r: 0 },
+      newFacing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 1, runMP: 1, jumpMP: 0 },
+    });
+    const allowedWithAbility = validateMovement({
       grid,
-      { ...positionAtOrigin(), facing: Facing.Southeast },
-      { q: 1, r: 0 },
-      Facing.Southeast,
-      MovementType.Walk,
-      { walkMP: 1, runMP: 1, jumpMP: 0 },
-      0,
-      undefined,
-      mountaineer,
-    );
+      position: { ...positionAtOrigin(), facing: Facing.Southeast },
+      destination: { q: 1, r: 0 },
+      newFacing: Facing.Southeast,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 1, runMP: 1, jumpMP: 0 },
+      currentHeat: 0,
+      movementContext: mountaineer,
+    });
 
     expect(blockedWithoutAbility.valid).toBe(false);
     expect(blockedWithoutAbility.error).toContain('costs 2 MP');
@@ -191,42 +191,40 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
     let grid = createHexGrid({ radius: 3 });
     grid = setHex(grid, { q: 0, r: -1 }, { elevation: 2 });
 
-    const withoutAbility = validateMovement(
+    const withoutAbility = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-    );
-    const withAbility = validateMovement(
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+    });
+    const withAbility = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      { walkMP: 2, runMP: 3, jumpMP: 0 },
-      0,
-      undefined,
-      mountaineer,
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+      currentHeat: 0,
+      movementContext: mountaineer,
+    });
 
     expect(withoutAbility.valid).toBe(false);
     expect(withoutAbility.error).toContain('costs 3 MP');
     expect(withAbility).toMatchObject({ valid: true, mpCost: 2 });
 
     grid = setHex(grid, { q: 0, r: -1 }, { elevation: 3 });
-    const stillTooSteep = validateMovement(
+    const stillTooSteep = validateMovement({
       grid,
-      positionAtOrigin(),
-      { q: 0, r: -1 },
-      Facing.North,
-      MovementType.Walk,
-      standardMove,
-      0,
-      undefined,
-      mountaineer,
-    );
+      position: positionAtOrigin(),
+      destination: { q: 0, r: -1 },
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: standardMove,
+      currentHeat: 0,
+      movementContext: mountaineer,
+    });
     expect(stillTooSteep.valid).toBe(false);
     expect(stillTooSteep.error).toContain(
       'Elevation change of 3 exceeds ground movement limit',

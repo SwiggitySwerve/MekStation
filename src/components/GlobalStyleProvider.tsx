@@ -12,13 +12,13 @@
 
 import { useEffect } from 'react';
 
-import { UI_THEMES } from '@/constants/appearance';
-import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
 import {
-  useAppearanceStore,
+  UI_THEMES,
   ACCENT_COLOR_CSS,
   FONT_SIZE_CSS,
-} from '@/stores/useAppearanceStore';
+} from '@/constants/appearance';
+import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
+import { useAppearanceStore } from '@/stores/useAppearanceStore';
 
 /**
  * Applies user settings as CSS custom properties on document root

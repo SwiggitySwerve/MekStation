@@ -14,6 +14,30 @@ import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 const TRACK_IDS: ReadonlySet<string> = new Set(['tracks', 'quadvee-wheels']);
 const TRACK_NAMES: ReadonlySet<string> = new Set(['tracks', 'quadveewheels']);
 
+/** Catalog ids and native names (EquipmentTypeLookup.java:154-164), letters only. */
+const MASC_NAMES: ReadonlySet<string> = new Set([
+  'masc',
+  'clanmasc',
+  'ismasc',
+  'clmasc',
+]);
+const MYOMER_NAMES: ReadonlyMap<string, string> = new Map([
+  ['tsm', 'Triple Strength Myomer'],
+  ['istsm', 'Triple Strength Myomer'],
+  // `MovementEnhancementType.TSM`, and the native name.
+  ['triplestrengthmyomer', 'Triple Strength Myomer'],
+  ['prototypetsm', 'Prototype Triple Strength Myomer'],
+  ['prototypetriplestrengthmyomer', 'Prototype Triple Strength Myomer'],
+  ['industrialtsm', 'Industrial Triple Strength Myomer'],
+  ['isindustrialtsm', 'Industrial Triple Strength Myomer'],
+  ['industrialtriplestrengthmyomer', 'Industrial Triple Strength Myomer'],
+  ['issupercooledmyomer', 'RISC Super-Cooled Myomer'],
+  ['riscsupercooledmyomer', 'RISC Super-Cooled Myomer'],
+]);
+
+const letters = (name: string): string =>
+  name.toLowerCase().replace(/[^a-z]/g, '');
+
 /**
  * List each arm's actuators and gear. An arm the design says nothing about
  * has both actuators, as the critical grid shows it (getFixedLimbSlotNames).
@@ -39,15 +63,17 @@ function projectArms(
 }
 
 /**
- * Count track and talon cells per leg. Talons are mounts; the editor does not
- * model tracks a design was loaded with, so those are read from the source
- * cells it keeps. A track mount counts its leg once even with no slots.
+ * Count track and talon cells per leg and name MASC and the myomers. Talons
+ * are mounts; the editor does not model the tracks, MASC and most myomers a
+ * design was loaded with, so those are read from the source cells it keeps. A
+ * track mount counts its leg once even with no slots.
  */
 export function projectMechFrame(
   state: Pick<
     UnitState,
     | 'configuration'
     | 'equipment'
+    | 'enhancement'
     | 'armActuators'
     | 'bvContext'
     | 'unrecoveredCriticalSlots'
@@ -58,16 +84,24 @@ export function projectMechFrame(
     ...(state.unrecoveredCriticalSlots ?? []),
   ].map((cell) => ({
     location: cell.location,
-    name: parseCriticalSlotToken(cell.text)
-      .lookupToken.toLowerCase()
-      .replace(/[^a-z]/g, ''),
+    name: letters(parseCriticalSlotToken(cell.text).lookupToken),
   }));
   const parts = state.equipment.flatMap((mount) =>
     getSlotParts(mount).map((part) => ({ ...part, id: mount.equipmentId })),
   );
+  const names = [
+    ...cells.map((cell) => cell.name),
+    ...state.equipment.map((mount) => letters(mount.equipmentId)),
+    // A file can name its enhancement without giving it cells.
+    letters(state.enhancement ?? ''),
+  ];
   return {
     configuration: state.configuration,
     arms: projectArms(state),
+    masc: names.some((name) => MASC_NAMES.has(name)),
+    myomers: [
+      ...new Set(names.flatMap((name) => MYOMER_NAMES.get(name) ?? [])),
+    ].sort(),
     legs: configurationRegistry
       .getValidLocations(state.configuration)
       .filter(isLegLocation)

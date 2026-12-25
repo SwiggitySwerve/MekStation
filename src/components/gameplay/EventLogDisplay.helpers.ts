@@ -1,7 +1,5 @@
 import { GamePhase } from '@/types/gameplay';
 
-export { formatEvent, getIconColor } from './EventLogDisplay.formatters';
-
 interface IPhaseUiLabels {
   readonly displayName: string;
   readonly railLabel: string;

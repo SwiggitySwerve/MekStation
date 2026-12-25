@@ -26,11 +26,6 @@ type BadgeVariant =
   | 'teal' // Alternative to cyan
   | 'lime' // Alternative green
   | 'pink' // Light rose for ammo
-  // Light variants for ammunition (softer versions)
-  | 'orange-light' // Ballistic ammo
-  | 'sky-light' // Missile ammo
-  | 'violet-light' // Artillery ammo
-  | 'rose-light' // Energy-related ammo
   // Semantic aliases
   | 'muted'
   | 'warning'
@@ -68,11 +63,6 @@ const variantClasses: Record<BadgeVariant, string> = {
   teal: 'bg-teal-600/20 text-teal-400 border-teal-600/30',
   lime: 'bg-lime-600/20 text-lime-400 border-lime-600/30',
   pink: 'bg-pink-600/20 text-pink-400 border-pink-600/30',
-  // Light variants for ammunition (higher opacity, softer look)
-  'orange-light': 'bg-orange-500/10 text-orange-300 border-orange-400/20',
-  'sky-light': 'bg-sky-500/10 text-sky-300 border-sky-400/20',
-  'violet-light': 'bg-violet-500/10 text-violet-300 border-violet-400/20',
-  'rose-light': 'bg-rose-500/10 text-rose-300 border-rose-400/20',
   // Semantic aliases
   muted:
     'bg-surface-raised/50 text-text-theme-muted border-border-theme-subtle/30',

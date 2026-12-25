@@ -16,6 +16,7 @@ import sharedItemRoute from '@/pages/api/vault/shared/[scope]/[id]';
 const mockVault = {
   getFolder: jest.fn(),
   shareFolderWithContact: jest.fn(),
+  shareFolderWithContacts: jest.fn(),
   shareItemsWithContact: jest.fn(),
   shareFolderContentsWithContact: jest.fn(),
   shareCategoryWithContact: jest.fn(),
@@ -62,6 +63,11 @@ async function send(
 beforeEach(() => {
   jest.clearAllMocks();
   mockVault.getFolder.mockResolvedValue({ id: 'folder-1', name: 'Folder' });
+  mockVault.shareFolderWithContact.mockResolvedValue(true);
+  mockVault.shareFolderWithContacts.mockResolvedValue({
+    success: 1,
+    failed: 0,
+  });
   mockVault.shareItemsWithContact.mockResolvedValue({ success: 1, failed: 0 });
   mockVault.shareFolderContentsWithContact.mockResolvedValue({
     folderShared: true,
@@ -121,6 +127,34 @@ const levelDoors: [string, ILevelDoor][] = [
           },
         }),
       grant: mockVault.shareFolderContentsWithContact,
+    },
+  ],
+  [
+    'sharing a folder with contacts in bulk',
+    {
+      send: (level) =>
+        send(bulkRoute, 'POST', {
+          body: {
+            operation: 'share_folder_with_contacts',
+            folderId: 'folder-1',
+            contacts: [{ friendCode: 'FRND', level }],
+          },
+        }),
+      grant: mockVault.shareFolderWithContacts,
+    },
+  ],
+  [
+    'sharing a category with contacts in bulk',
+    {
+      send: (level) =>
+        send(bulkRoute, 'POST', {
+          body: {
+            operation: 'share_category_with_contacts',
+            category: 'units',
+            contacts: [{ friendCode: 'FRND', level }],
+          },
+        }),
+      grant: mockVault.shareCategoryWithContact,
     },
   ],
   [

@@ -16,7 +16,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { isAuthorizedE2ERequest } from '@/api-routes/e2eRunGuard';
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRequestGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import {
   E2E_FAULT_KINDS,

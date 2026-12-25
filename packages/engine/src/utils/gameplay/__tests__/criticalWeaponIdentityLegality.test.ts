@@ -19,14 +19,16 @@ import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupp
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydration';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import {
-  analyzeLegacyNameOnlyWeaponEntries,
   applyLiveWeaponLegalityToWeapons,
   evaluateInitialAttackLiveLegality,
   filterLiveLegalWeaponAttacks,
   getLiveWeaponLegality,
-  getManifestWeaponCriticalStatus,
   isWeaponLocationDestroyed,
 } from '@/utils/gameplay/attackLegality';
+import {
+  analyzeLegacyNameOnlyWeaponEntries,
+  getManifestWeaponCriticalStatus,
+} from '@/utils/gameplay/criticalWeaponIdentity';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui';
 import { KindSign } from '@/components/ui/LogKind';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { loadJson, requestOk } from '@/utils/loadJson';
 
 import { teamSize } from './teamSize';
 
@@ -33,12 +34,6 @@ const FIRST_MATCHES = 10;
 export interface IMatchHistoryProps {
   /** Bearer token of the signed-in player. */
   readonly wireToken: string;
-}
-
-/** The server's own message for a refused request, else its status. */
-async function refusal(res: Response): Promise<string> {
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  return data.error ?? `HTTP ${res.status}`;
 }
 
 /** Who played, side against side. */
@@ -138,12 +133,12 @@ export function MatchHistory({
   const load = useCallback(async (): Promise<void> => {
     setError(null);
     try {
-      const res = await fetch(
+      const list = await loadJson<IMatchHistory>(
+        'The match history could not be loaded',
         `/api/multiplayer/history${showAll ? '' : `?limit=${FIRST_MATCHES}`}`,
         { headers: { Authorization: `Bearer ${wireToken}` } },
       );
-      if (!res.ok) throw new Error(await refusal(res));
-      setHistory((await res.json()) as IMatchHistory);
+      setHistory(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unknown error');
     }
@@ -158,14 +153,14 @@ export function MatchHistory({
     setDeleting(true);
     setDeleteError(null);
     try {
-      const res = await fetch(
+      await requestOk(
+        'The battle could not be deleted',
         `/api/multiplayer/history/${encodeURIComponent(matchId)}`,
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${wireToken}` },
         },
       );
-      if (!res.ok) throw new Error(await refusal(res));
       setAsking(null);
       await load();
     } catch (e) {
@@ -187,7 +182,7 @@ export function MatchHistory({
           data-testid="match-history-error"
           action={<Button onClick={() => void load()}>Try Again</Button>}
         >
-          Match history could not be loaded: {error}
+          {error}
         </Notice>
       )}
 

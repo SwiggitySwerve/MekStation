@@ -1,3 +1,4 @@
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 /**
  * Every critical slot that names a weapon belongs to a weapon the BattleMech
  * mounted, so a critical hit there takes that gun. MegaMek builds each mount
@@ -8,10 +9,7 @@ import { isNonWeaponCriticalSlot } from '@/simulation/runner/UnitHydrationCritic
 import { GameEventType } from '@/types/gameplay';
 import { TRAILING_SLOT_TAG_REGEX } from '@/utils/gameplay/criticalSlotMarkers';
 
-import {
-  adaptUnitFromData,
-  getWeaponData,
-} from '../adapters/CompendiumAdapter';
+import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import {
   catalogBattle,
   catalogUnitFiles,

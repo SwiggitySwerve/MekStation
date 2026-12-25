@@ -11,6 +11,8 @@
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
+import type { IBrowserStoreSnapshot } from './browserStoreTypes';
+
 import { readIndexedDbItems } from './browserInventoryIndexedDb';
 import { finishItem, type IItemDraft } from './browserInventoryItems';
 import { readLocalStorageItems } from './browserInventoryLocal';
@@ -26,13 +28,7 @@ import {
   type IBrowserInventoryItem,
   type IBrowserInventorySource,
 } from './browserInventoryTypes';
-import { findProofMismatches, valueProof } from './browserSnapshotProofs';
-import {
-  BROWSER_SNAPSHOT_FORMAT,
-  BROWSER_SNAPSHOT_FORMAT_VERSION,
-  BrowserRefusalCode,
-  type IBrowserStoreSnapshot,
-} from './browserStoreTypes';
+import { snapshotRefusals, valueProof } from './browserSnapshotProofs';
 
 /** Which item kinds a cross-store link resolves against. */
 const TARGETS: Partial<Record<LinkKind, readonly Kind[]>> = {
@@ -102,32 +98,8 @@ function countItems(
 export function buildBrowserInventory(
   snapshot: IBrowserStoreSnapshot,
 ): BrowserInventoryResult {
-  if (
-    snapshot?.format !== BROWSER_SNAPSHOT_FORMAT ||
-    snapshot.formatVersion !== BROWSER_SNAPSHOT_FORMAT_VERSION
-  ) {
-    return {
-      ok: false,
-      refusals: [
-        {
-          code: BrowserRefusalCode.InvalidSnapshot,
-          location: 'snapshot',
-          detail: 'Unknown snapshot format or version',
-        },
-      ],
-    };
-  }
-  const mismatches = findProofMismatches(snapshot);
-  if (mismatches.length > 0) {
-    return {
-      ok: false,
-      refusals: mismatches.map((location) => ({
-        code: BrowserRefusalCode.ProofMismatch,
-        location,
-        detail: 'Content does not match its recorded proof',
-      })),
-    };
-  }
+  const refusals = snapshotRefusals(snapshot);
+  if (refusals.length > 0) return { ok: false, refusals };
   const drafts = [
     ...readLocalStorageItems(snapshot.localStorage.entries),
     ...readIndexedDbItems(snapshot.databases),

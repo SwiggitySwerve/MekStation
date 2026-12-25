@@ -9,12 +9,7 @@ const {
 
 function resolveDevPort(value = '3600') {
   const port = Number(value);
-  if (
-    !/^\d+$/.test(value) ||
-    !Number.isInteger(port) ||
-    port < 1 ||
-    port > 65535
-  )
+  if (!/^\d+$/.test(value) || port < 1 || port > 65535)
     throw new Error(
       `Invalid PORT: ${JSON.stringify(value)}; expected an integer from 1 to 65535.`,
     );

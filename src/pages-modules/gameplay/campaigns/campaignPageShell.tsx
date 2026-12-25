@@ -125,7 +125,7 @@ function loadErrorAction(
     onRetry: () => {
       void loadStatus.loadCampaign(campaignId);
     },
-    retryLabel: 'Retry',
+    retryLabel: 'Try Again',
   };
 }
 
@@ -506,7 +506,7 @@ function CampaignErrorNotice({
   surface,
   message,
   onRetry,
-  retryLabel = 'Retry',
+  retryLabel = 'Try Again',
 }: {
   readonly surface: keyof typeof campaignErrorTitles;
   readonly message: string;

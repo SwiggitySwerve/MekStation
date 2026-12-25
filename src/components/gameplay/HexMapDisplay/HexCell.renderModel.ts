@@ -15,6 +15,8 @@ import type {
   TacticalMapMovementProjectionStatus,
 } from '@/utils/gameplay/tacticalMapProjection';
 
+import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+
 import type { ElevationStackAttributeState } from './HexCell.elevationStackAttributes';
 import type { HexOverlayState } from './HexCell.overlayModel';
 
@@ -43,7 +45,6 @@ import {
   terrainCliffExitDirectionsAttribute,
   terrainCliffExitLabelsAttribute,
 } from './HexMapDisplay.terrainMetadata';
-import { getPrimaryTerrainFeature } from './renderHelpers';
 
 export interface HexCellRenderModelOptions {
   readonly combatInfo?: ICombatRangeHex;

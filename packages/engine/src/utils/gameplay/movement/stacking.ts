@@ -24,7 +24,7 @@ import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { getSurvivingTroopers } from '@/utils/gameplay/battlearmor/state';
 import { deriveTargetIsAirborne } from '@/utils/gameplay/combatAirborne';
 import { isPlatoonDestroyed } from '@/utils/gameplay/infantry/state';
-import { isDropShipUnit } from '@/utils/gameplay/lineOfSight.terrain';
+import { isDropShipUnit } from '@/utils/gameplay/unitFootprint';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
   isLamUnitType,

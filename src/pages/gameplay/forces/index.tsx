@@ -100,7 +100,7 @@ export default function ForceRosterPage(): React.ReactElement {
               Manage Pilots
             </Link>
             <Button
-              variant="primary"
+              variant={loadFailed ? 'secondary' : 'primary'}
               onClick={handleCreateForce}
               data-testid="create-force-btn"
               leftIcon={<AppIcon name="add" size="inline" />}
@@ -138,7 +138,9 @@ export default function ForceRosterPage(): React.ReactElement {
             className="mb-6"
             action={
               loadFailed && (
-                <Button onClick={() => void loadForces()}>Try Again</Button>
+                <Button variant="primary" onClick={() => void loadForces()}>
+                  Try Again
+                </Button>
               )
             }
           >

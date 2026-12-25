@@ -96,8 +96,6 @@ export function armorResultToAllocation(
   };
 }
 
-export { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
-
 // =============================================================================
 // Selection Memory Types
 // =============================================================================

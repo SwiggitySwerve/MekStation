@@ -141,18 +141,18 @@ describe('calculateToHitWithC3', () => {
 
     const c3State = addC3Network(createEmptyC3State(), network);
 
-    const result = calculateToHitWithC3(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Long,
-      8,
-      {
+    const result = calculateToHitWithC3({
+      attacker: baseAttacker,
+      target: baseTarget,
+      rangeBracket: RangeBracket.Long,
+      range: 8,
+      c3Input: {
         attackerEntityId: 'attacker',
         targetPosition: { q: 0, r: 0 },
         weaponRangeProfile: MEDIUM_LASER,
         c3State,
       },
-    );
+    });
 
     expect(result.c3Result.benefitApplied).toBe(true);
     expect(result.c3Result.bestBracket).toBe(RangeBracket.Short);
@@ -183,18 +183,18 @@ describe('calculateToHitWithC3', () => {
 
     const c3State = addC3Network(createEmptyC3State(), network);
 
-    const result = calculateToHitWithC3(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      2,
-      {
+    const result = calculateToHitWithC3({
+      attacker: baseAttacker,
+      target: baseTarget,
+      rangeBracket: RangeBracket.Short,
+      range: 2,
+      c3Input: {
         attackerEntityId: 'attacker',
         targetPosition: { q: 0, r: 0 },
         weaponRangeProfile: MEDIUM_LASER,
         c3State,
       },
-    );
+    });
 
     expect(result.c3Result.benefitApplied).toBe(false);
 
@@ -223,19 +223,19 @@ describe('calculateToHitWithC3', () => {
 
     const c3State = addC3Network(createEmptyC3State(), network);
 
-    const result = calculateToHitWithC3(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Long,
-      8,
-      {
+    const result = calculateToHitWithC3({
+      attacker: baseAttacker,
+      target: baseTarget,
+      rangeBracket: RangeBracket.Long,
+      range: 8,
+      c3Input: {
         attackerEntityId: 'attacker',
         targetPosition: { q: 0, r: 0 },
         weaponRangeProfile: MEDIUM_LASER,
         c3State,
         attackerEcmDisrupted: true,
       },
-    );
+    });
 
     expect(result.c3Result.benefitApplied).toBe(false);
     expect(result.c3Result.denialReason).toBe('C3 Network disrupted by ECM');
@@ -289,18 +289,18 @@ describe('calculateToHitWithC3', () => {
       disruption.get('spotter') ?? false,
     );
 
-    const result = calculateToHitWithC3(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Long,
-      8,
-      {
+    const result = calculateToHitWithC3({
+      attacker: baseAttacker,
+      target: baseTarget,
+      rangeBracket: RangeBracket.Long,
+      range: 8,
+      c3Input: {
         attackerEntityId: 'attacker',
         targetPosition: { q: 0, r: 0 },
         weaponRangeProfile: MEDIUM_LASER,
         c3State,
       },
-    );
+    });
 
     expect(result.c3Result.benefitApplied).toBe(false);
     expect(result.c3Result.denialReason).toBe('C3 Network disrupted by ECM');

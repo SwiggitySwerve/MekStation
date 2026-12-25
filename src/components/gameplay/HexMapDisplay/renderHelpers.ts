@@ -96,19 +96,6 @@ export function hexPath(
 // Terrain Helpers
 // =============================================================================
 
-/**
- * `getPrimaryTerrainFeature` and `getTerrainMovementCost` were extracted into
- * the simulation-accessible utility `packages/engine/src/utils/gameplay/terrainMovementCost.ts`
- * per `add-ai-terrain-aware-movement` design D1 so the AI can consult terrain
- * cost without importing this rendering module. They are re-exported here so
- * existing rendering call sites are unchanged; `getPrimaryTerrainFeature` is
- * also imported below for use by the remaining rendering helpers in this file.
- */
-export {
-  getPrimaryTerrainFeature,
-  getTerrainMovementCost,
-} from '@/utils/gameplay/terrainMovementCost';
-
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 
 export function getTerrainCoverLevel(

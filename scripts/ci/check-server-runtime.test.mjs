@@ -194,6 +194,7 @@ test('every CI job that packs the desktop app checks the packed server runtime',
   for (const [workflow, job, name] of [
     ['pr-checks.yml', 'simulation-checks', 'Verify linux build output'],
     ['pr-checks.yml', 'build-test', 'Verify build output'],
+    ['pr-checks.yml', 'build-test-mac', 'Verify build output'],
     ['desktop-packs.yml', 'pack', 'Verify build output'],
     ['release.yml', 'build', 'Validate installer inventory'],
   ])

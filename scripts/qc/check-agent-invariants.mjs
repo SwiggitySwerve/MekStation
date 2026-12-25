@@ -84,7 +84,6 @@ function isCheckableDocToken(token, line) {
   }
   if (
     token.startsWith('@/') ||
-    token.startsWith('npm ') ||
     token.startsWith('http') ||
     token.startsWith('.next/') ||
     token.startsWith('/') ||
@@ -469,21 +468,12 @@ function printHumanResult(result) {
 function main() {
   const args = process.argv.slice(2);
   let root = process.cwd();
-  let postPrune = true;
   let json = false;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--root' && args[i + 1]) {
       root = path.resolve(args[++i]);
-      continue;
-    }
-    if (arg === '--post-prune') {
-      postPrune = true;
-      continue;
-    }
-    if (arg === '--allow-legacy-clutter') {
-      postPrune = false;
       continue;
     }
     if (arg === '--json') {
@@ -496,7 +486,7 @@ function main() {
     }
   }
 
-  const result = auditAgentInvariants({ root, postPrune });
+  const result = auditAgentInvariants({ root });
   if (json) {
     console.log(JSON.stringify(result, null, 2));
   } else {

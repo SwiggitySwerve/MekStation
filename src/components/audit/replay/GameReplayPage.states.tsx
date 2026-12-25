@@ -22,7 +22,7 @@ export function ReplayError({
       className="m-2 shrink-0"
       action={
         <Button onClick={onRetry} isLoading={isRetrying} aria-busy={isRetrying}>
-          {isRetrying ? 'Retrying...' : 'Retry'}
+          {isRetrying ? 'Trying Again...' : 'Try Again'}
         </Button>
       }
     >

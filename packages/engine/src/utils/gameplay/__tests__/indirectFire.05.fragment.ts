@@ -7,6 +7,10 @@ import {
   type ISpotterCandidate,
   type IIndirectFireRequest,
 } from '../indirectFire';
+import {
+  resolveSemiGuidedLRM,
+  ISemiGuidedContext,
+} from '../indirectFireSemiGuided';
 
 // =============================================================================
 // Helpers

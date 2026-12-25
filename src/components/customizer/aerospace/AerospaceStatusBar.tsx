@@ -17,16 +17,16 @@ import {
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { ceilSupportWeight } from '@/utils/construction/vehicle/supportRounding';
 import { formatTons } from '@/utils/formatting';
+import {
+  formatKilograms,
+  formatNativeUnitMass,
+  usesSmallSupportKilogramReadout,
+} from '@/utils/physical/unitMassFormatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { type IFamilyBuildField } from '../shared/familyBuildGuidance';
 import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
-import {
-  formatKilograms,
-  formatNativeUnitMass,
-  usesSmallSupportKilogramReadout,
-} from '../shared/unitMassFormatting';
 import { overweightHeading } from '../shared/validationMessageFormatting';
 import {
   budgetText,

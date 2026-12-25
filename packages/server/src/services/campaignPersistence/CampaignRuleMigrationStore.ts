@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 const decisionSchema = z.strictObject({
   campaignId: z.string().min(1),

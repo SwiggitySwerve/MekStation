@@ -111,7 +111,7 @@ it('retries only the failed line and imports a taken one under the edited name',
   expect(onImported).not.toHaveBeenCalled();
 
   await user.click(
-    within(line('Wasp.mtf')).getByRole('button', { name: 'Retry' }),
+    within(line('Wasp.mtf')).getByRole('button', { name: 'Try Again' }),
   );
   await waitFor(() => expect(line('Wasp.mtf')).toHaveTextContent('Imported'));
   expect(post).toHaveBeenCalledTimes(3);
@@ -129,7 +129,7 @@ it('retries only the failed line and imports a taken one under the edited name',
   expect(post).toHaveBeenCalledTimes(4);
   expect(onImported.mock.calls).toEqual([['custom-wasp'], ['custom-atlas']]);
   // Nothing imported can be sent again.
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Import With New Name' }),
   ).toBeNull();

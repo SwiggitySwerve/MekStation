@@ -88,3 +88,16 @@ describe('StatsSummary BV readout', () => {
     );
   });
 });
+
+describe('StatsSummary heat readout', () => {
+  it('marks heat over dissipation as a warning, not an error', () => {
+    render(
+      <StatsSummary
+        stats={stats({ heatGenerated: 25, heatDissipation: 20 })}
+      />,
+    );
+    const heat = screen.getByText('Heat').nextElementSibling!;
+    expect(heat).toHaveClass('text-warning');
+    expect(heat).not.toHaveClass('text-red-400');
+  });
+});

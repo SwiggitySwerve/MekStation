@@ -57,11 +57,6 @@ interface IBindLocationCriticalSlotWeaponsOptions {
   readonly isExcludedSlot?: (slotText: string, slotIndex: number) => boolean;
 }
 
-export {
-  catalogCriticalSlotsForSlotText,
-  catalogCriticalSlotsForWeapon,
-} from './UnitHydrationCatalogSlots';
-
 const resolvedSlotWeaponIds = new Map<string, string | undefined>();
 
 /** The catalog weapon a slot names, for MTF names such as `ISLBXAC10`. */

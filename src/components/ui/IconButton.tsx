@@ -13,8 +13,6 @@ interface IconButtonProps extends Omit<
   /** What the button does; read out and shown as a tooltip. */
   label: string;
   iconSize?: IconSize;
-  /** For a button that stays on or off. */
-  pressed?: boolean;
 }
 
 /** A button that is only an icon, square, in the size of `controlSize`. */
@@ -22,7 +20,6 @@ export function IconButton({
   icon,
   label,
   iconSize = 'control',
-  pressed,
   className = '',
   type = 'button',
   ...props
@@ -32,13 +29,8 @@ export function IconButton({
       {...props}
       type={type}
       aria-label={label}
-      aria-pressed={pressed}
       title={label}
-      className={`focus-visible:ring-accent inline-flex ${CONTROL_SQUARE} shrink-0 items-center justify-center rounded p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed ${
-        pressed
-          ? 'bg-accent/20 text-accent'
-          : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary'
-      } ${className}`}
+      className={`focus-visible:ring-accent text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary inline-flex ${CONTROL_SQUARE} shrink-0 items-center justify-center rounded p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed ${className}`}
     >
       <AppIcon name={icon} size={iconSize} />
     </button>

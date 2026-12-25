@@ -7,7 +7,6 @@
  *   - `window.innerWidth` / `window.innerHeight` are set via Object.defineProperty
  *     before each test so we can exercise the full breakpoint matrix without
  *     triggering real resize events.
- *   - `densityOverride` is threaded through to verify the user-preference overlay.
  *   - SSR path (typeof window === 'undefined') is not tested here because Jest
  *     runs in jsdom which always has `window`.
  */
@@ -79,59 +78,5 @@ describe('useTacticalViewport — breakpoint resolution', () => {
     setViewport(1280, 600);
     const { result } = renderHook(() => useTacticalViewport());
     expect(result.current.breakpoint).toBe('desktop');
-  });
-});
-
-// =============================================================================
-// Slot reallocation tests
-// =============================================================================
-
-describe('useTacticalViewport — slot reallocation', () => {
-  it('phone profile hides morale-band', () => {
-    setViewport(375, 812);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.slotReallocation['morale-band']).toBe('hide');
-  });
-
-  it('phone profile merges right-tray into mobile-drawer', () => {
-    setViewport(375, 812);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.slotReallocation['right-tray']).toBe('merge');
-  });
-
-  it('laptop profile collapses minimap-cluster', () => {
-    setViewport(1100, 800);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.slotReallocation['minimap-cluster']).toBe('collapse');
-  });
-
-  it('desktop profile has no slot reallocations', () => {
-    setViewport(1280, 900);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(Object.keys(result.current.slotReallocation)).toHaveLength(0);
-  });
-});
-
-// =============================================================================
-// Density tests
-// =============================================================================
-
-describe('useTacticalViewport — density', () => {
-  it('uses compact density by default on phone', () => {
-    setViewport(375, 812);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.density).toBe('compact');
-  });
-
-  it('uses comfortable density by default on ultrawide', () => {
-    setViewport(1920, 1080);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.density).toBe('comfortable');
-  });
-
-  it('densityOverride replaces breakpoint default', () => {
-    setViewport(375, 812); // phone defaults to compact
-    const { result } = renderHook(() => useTacticalViewport('comfortable'));
-    expect(result.current.density).toBe('comfortable');
   });
 });

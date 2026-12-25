@@ -376,5 +376,3 @@ function computeEquipmentId(
   const fallback = stripped || lower;
   return generated ?? (isLegacyEquipmentId(fallback) ? fallback : rawLower);
 }
-
-export { getOrBuildLowerMappings };

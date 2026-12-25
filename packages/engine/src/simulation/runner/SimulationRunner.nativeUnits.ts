@@ -8,7 +8,6 @@ import {
   isInfantryDefinition,
 } from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { isVehicleDefinition } from '@/engine/adapters/CompendiumAdapter.vehicle';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -26,6 +25,7 @@ import {
 } from '@/types/gameplay';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { withBattleFuel } from '@/utils/gameplay/aerospace/fuel';
 import { isAntiArmorBin } from '@/utils/gameplay/antiArmorMissiles';
 import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
@@ -236,15 +236,15 @@ export function applyNativeRunnerEvents(
 ): IGameState {
   let state = currentState;
   for (const event of resolved) {
-    const transported = createGameEvent({
-      gameId: event.gameId,
-      sequence: events.length,
-      type: event.type,
-      turn: event.turn,
-      phase: event.phase,
-      payload: event.payload,
-      actorId: event.actorId,
-    });
+    const transported = createGameEvent(
+      event.gameId,
+      events.length,
+      event.type,
+      event.turn,
+      event.phase,
+      event.payload,
+      event.actorId,
+    );
     events.push(transported);
     state = applyEvent(state, transported);
   }
@@ -260,14 +260,13 @@ export function appendNativeRunnerDeploymentEvents(
   for (const unit of Object.values(state.units)) {
     if (!unit.combatState) continue;
     events.push(
-      createGameEvent({
+      createGameEvent(
         gameId,
-        sequence: events.length,
-        type: GameEventType.MovementDeclared,
-        turn: 0,
-        phase: GamePhase.Movement,
-        actorId: unit.id,
-        payload: {
+        events.length,
+        GameEventType.MovementDeclared,
+        0,
+        GamePhase.Movement,
+        {
           unitId: unit.id,
           from: unit.position,
           to: unit.position,
@@ -276,7 +275,8 @@ export function appendNativeRunnerDeploymentEvents(
           mpUsed: 0,
           heatGenerated: 0,
         },
-      }),
+        unit.id,
+      ),
     );
   }
 }

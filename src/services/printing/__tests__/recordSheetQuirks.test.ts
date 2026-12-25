@@ -303,7 +303,7 @@ describe('quirks on printed record sheets', () => {
       ...mapped,
       librarySource: { ...source, quirks: ['distracting', 'easy_maintain'] },
     };
-    const unit = buildInfantryUnitObject({ ...state, source: state });
+    const unit = buildInfantryUnitObject(state);
     const template = svg(
       174,
       `<rect id="notes" x="3.46" y="100.441" width="110.14" height="42.345"/>`,
