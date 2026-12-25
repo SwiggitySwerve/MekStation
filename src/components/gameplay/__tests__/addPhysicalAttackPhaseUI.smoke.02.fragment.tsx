@@ -101,7 +101,6 @@ describe('PhysicalAttackPreview', () => {
     expect(
       screen.getByTestId('physical-forecast-self-damage'),
     ).toHaveTextContent(/7 damage to attacker/);
-    expect(screen.queryByTestId('physical-forecast-leg-damage')).toBeNull();
   });
 
   it('shows the restriction reason and blocks Declare when the attack is blocked', () => {

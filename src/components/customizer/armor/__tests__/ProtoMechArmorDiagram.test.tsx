@@ -49,11 +49,6 @@ beforeEach(() => {
 });
 
 describe('ProtoMechArmorDiagram', () => {
-  it('renders the diagram container with data-testid', () => {
-    render(<ProtoMechArmorDiagram />);
-    expect(screen.getByTestId('protomech-armor-diagram')).toBeInTheDocument();
-  });
-
   it('renders all 5 base location blocks', () => {
     render(<ProtoMechArmorDiagram />);
     expect(screen.getByLabelText(/^Head armor:/)).toBeInTheDocument();

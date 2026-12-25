@@ -101,19 +101,6 @@ describe('scenarioConditions', () => {
       expect(share(({ wind }) => wind === 'strong')).toBeCloseTo(0.11, 1);
     });
 
-    it('should use random function for deterministic generation', () => {
-      let callCount = 0;
-      const mockRandom: RandomFn = () => {
-        callCount++;
-        return 0.5;
-      };
-
-      generateRandomConditions(mockRandom, 1);
-
-      // Should call random multiple times (at least once per field)
-      expect(callCount).toBeGreaterThan(0);
-    });
-
     it('should generate different conditions with different random values', () => {
       let randomIndex = 0;
       const randomSequence1 = [0.1, 0.1, 0.1, 0.1, 0.1];

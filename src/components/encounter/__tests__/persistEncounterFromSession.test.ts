@@ -191,15 +191,6 @@ describe('buildEncounterPersistBody', () => {
     const body = buildEncounterPersistBody(session);
     expect(body.templateType).toBeNull();
   });
-
-  it('passes through arbitrary string templateType (e.g. "skirmish")', () => {
-    const session = makeEncounterSession({
-      winner: GameSide.Player,
-      meta: { templateType: 'skirmish' },
-    });
-    const body = buildEncounterPersistBody(session);
-    expect(body.templateType).toBe('skirmish');
-  });
 });
 
 // =============================================================================

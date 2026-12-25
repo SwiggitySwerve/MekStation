@@ -186,13 +186,6 @@ describe('CustomizerTabs — error markers', () => {
       const marker = screen.getByRole('img', { name: 'Validation error' });
       expect(marker).toBeInTheDocument();
     });
-
-    it('falls back to generic label when errorTabs is a plain Set', () => {
-      renderTabs({ errorTabs: new Set(['armor']) });
-
-      const marker = screen.getByRole('img', { name: 'Validation error' });
-      expect(marker).toBeInTheDocument();
-    });
   });
 });
 

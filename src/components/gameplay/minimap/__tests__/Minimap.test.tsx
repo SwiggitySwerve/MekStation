@@ -135,7 +135,6 @@ describe('Minimap contacts', () => {
       }),
     ]);
     const own = screen.getByTestId('minimap-dot-own');
-    expect(own.getAttribute('fill')).not.toBe('#3b82f6');
     expect(own).toHaveAttribute('fill', 'var(--tactical-allied)');
     expect(own).toHaveAttribute('stroke', 'var(--tactical-surface)');
     const ghost = screen.getByTestId('minimap-dot-ghost');

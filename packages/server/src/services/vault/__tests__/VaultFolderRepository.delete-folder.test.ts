@@ -404,14 +404,4 @@ describe('VaultFolderRepository', () => {
       expect(instance1).not.toBe(instance2);
     });
   });
-
-  describe('resetVaultFolderRepository', () => {
-    it('should clear the singleton', () => {
-      const instance1 = getVaultFolderRepository();
-      resetVaultFolderRepository();
-      const instance2 = getVaultFolderRepository();
-
-      expect(instance1).not.toBe(instance2);
-    });
-  });
 });

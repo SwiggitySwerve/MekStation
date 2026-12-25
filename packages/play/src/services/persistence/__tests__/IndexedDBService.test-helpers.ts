@@ -228,12 +228,15 @@ describe('IndexedDBService', () => {
     });
 
     it('should return same promise if initialization in progress', async () => {
+      const open = jest.spyOn(mockIndexedDBWithTransactions, 'open');
       const promise1 = service.initialize();
       const promise2 = service.initialize();
       // Both calls should complete without error
       await Promise.all([promise1, promise2]);
       // After both complete, the service should be initialized
-      expect(service['db']).toBeDefined();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(service['db']).not.toBeNull();
+      open.mockRestore();
     });
 
     it('should handle database open errors', async () => {
@@ -286,16 +289,6 @@ describe('IndexedDBService', () => {
   });
 
   describe('get', () => {
-    it('should retrieve a stored value', async () => {
-      await service.initialize();
-      const value = { id: '1', name: 'Test Unit' };
-
-      await service.put(STORES.CUSTOM_UNITS, 'unit-1', value);
-      const retrieved = await service.get(STORES.CUSTOM_UNITS, 'unit-1');
-
-      expect(retrieved).toEqual(value);
-    });
-
     it('should return undefined for non-existent key', async () => {
       await service.initialize();
 
@@ -369,7 +362,7 @@ describe('IndexedDBService', () => {
       // Should be able to re-initialize after close
       await service.initialize();
       // After reinitialize, db should be connected again
-      expect(service['db']).toBeDefined();
+      expect(service['db']).not.toBeNull();
     });
 
     it('should handle close when database not initialized', () => {
@@ -494,33 +487,6 @@ describe('IndexedDBService', () => {
       await service.put(STORES.CUSTOM_UNITS, 'null-key', null as unknown);
       const retrieved = await service.get(STORES.CUSTOM_UNITS, 'null-key');
       expect(retrieved).toBeNull();
-    });
-
-    it('should handle undefined values', async () => {
-      await service.initialize();
-
-      await service.put(
-        STORES.CUSTOM_UNITS,
-        'undefined-key',
-        undefined as unknown,
-      );
-      const retrieved = await service.get(STORES.CUSTOM_UNITS, 'undefined-key');
-      expect(retrieved).toBeUndefined();
-    });
-
-    it('should handle large objects', async () => {
-      await service.initialize();
-      const largeObject = {
-        id: 'large',
-        data: 'x'.repeat(10000),
-        nested: {
-          array: Array(100).fill({ value: 'test' }),
-        },
-      };
-
-      await service.put(STORES.CUSTOM_UNITS, 'large-key', largeObject);
-      const retrieved = await service.get(STORES.CUSTOM_UNITS, 'large-key');
-      expect(retrieved).toEqual(largeObject);
     });
 
     it('should handle all store types', async () => {

@@ -1604,7 +1604,7 @@ it.each(infantrySources)(
             }
           : {}),
         damageDivisor: unit.damageDivisor,
-        specializations: unit.bvOffense?.specializations,
+        specializations: facts.specializations,
         augmentations: facts.augmentations,
         effectiveArmorFlags:
           'effectiveArmorFlags' in facts ? facts.effectiveArmorFlags : [],

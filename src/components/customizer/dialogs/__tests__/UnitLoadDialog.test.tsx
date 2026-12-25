@@ -398,14 +398,6 @@ describe('UnitLoadDialog', () => {
     });
   });
 
-  it('should display unit rows', async () => {
-    render(<UnitLoadDialog {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Atlas')).toBeInTheDocument();
-    });
-  });
-
   it('selects a catalog row by keyboard and loads the selected unit', async () => {
     const user = userEvent.setup();
     render(<UnitLoadDialog {...defaultProps} />);

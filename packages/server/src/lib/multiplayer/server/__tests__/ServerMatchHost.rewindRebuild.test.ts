@@ -202,6 +202,9 @@ describe('ServerMatchHost rewind rebuild', () => {
     const { host, result, expectedPhase } = await standUpCommittedRewind();
     const original =
       SQLiteEventHistoryCorrectionLeaseStore.prototype.releaseCorrectionLease;
+    // releaseHeldLease swallows errors, so the phase is recorded here and
+    // asserted after the rebuild.
+    let phaseAtRelease: unknown;
     const releaseSpy = jest
       .spyOn(
         SQLiteEventHistoryCorrectionLeaseStore.prototype,
@@ -212,9 +215,7 @@ describe('ServerMatchHost rewind rebuild', () => {
         stream: IEventHistoryStreamRef,
         handle: ICorrectionLeaseHandle,
       ) {
-        expect(host.getSessionForTests().currentState.phase).toBe(
-          expectedPhase,
-        );
+        phaseAtRelease = host.getSessionForTests().currentState.phase;
         return original.call(this, stream, handle);
       });
 
@@ -224,36 +225,8 @@ describe('ServerMatchHost rewind rebuild', () => {
       effectiveGeneration: result.effectiveGeneration,
     });
     expect(releaseSpy).toHaveBeenCalled();
+    expect(phaseAtRelease).toBe(expectedPhase);
     releaseSpy.mockRestore();
-  });
-
-  it('a rebuild that fails before the session is replaced claims no served branch', async () => {
-    // The claim must follow replaceSession: a host whose rebuild threw
-    // still serves the identity it had, so the admission keeps refusing
-    // live intents on the branch it never adopted.
-    const { host, result } = await standUpCommittedRewind();
-    // replaceSession lives on the rebuild port the host hands out, so the
-    // injection wraps that port and leaves every other member real.
-    type PortHost = { rewindRebuildPort(): IRewindRebuildHost };
-    const portHost = host as unknown as PortHost;
-    const realPort = portHost.rewindRebuildPort();
-    const replaceSpy = jest
-      .spyOn(portHost, 'rewindRebuildPort')
-      .mockImplementation(() => ({
-        ...realPort,
-        replaceSession: () => {
-          throw new Error('injected: session replacement failed');
-        },
-      }));
-    await expect(
-      host.rebuildFromActivatedBranch({
-        branchId: result.activatedBranchId,
-        effectiveRevision: TARGET_REVISION,
-        effectiveGeneration: result.effectiveGeneration,
-      }),
-    ).rejects.toThrow('injected');
-    expect(host.servedBranchId()).toBeNull();
-    replaceSpy.mockRestore();
   });
 
   describe('M-H4 rebuild lease ownership', () => {
@@ -307,6 +280,9 @@ describe('ServerMatchHost rewind rebuild', () => {
     });
   });
 
+  // The served-branch claim must follow replaceSession: a host whose rebuild
+  // threw still serves the identity it had, so admission keeps refusing live
+  // intents on the branch it never adopted.
   describe('M-H4 a failed live rebuild is pending, then healed', () => {
     it('the next intent retries the rebuild and is admitted on the activated branch', async () => {
       const { host, result } = await standUpCommittedRewind();

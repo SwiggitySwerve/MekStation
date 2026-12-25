@@ -165,13 +165,9 @@ describe('aerospace armor selector (AerospaceArmorTab.tsx:204, rendered)', () =>
 
 describe('protomech armor selector (ProtoMechArmorTab.sections.tsx:119)', () => {
   it('offers exactly these two pinned types', () => {
-    expect(PROTO_ARMOR_TYPE_OPTIONS.map((o) => [o.value, o.label])).toEqual([
-      [PROTO_ARMOR_TYPE_OPTIONS[0].value, 'Standard ProtoMech'],
-      [
-        PROTO_ARMOR_TYPE_OPTIONS[1].value,
-        'Electric Discharge ProtoMech (Experimental)',
-      ],
+    expect(PROTO_ARMOR_TYPE_OPTIONS.map((o) => o.label)).toEqual([
+      'Standard ProtoMech',
+      'Electric Discharge ProtoMech (Experimental)',
     ]);
-    expect(PROTO_ARMOR_TYPE_OPTIONS).toHaveLength(2);
   });
 });

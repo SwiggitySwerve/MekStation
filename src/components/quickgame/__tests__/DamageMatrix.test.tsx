@@ -159,18 +159,6 @@ describe('DamageMatrix', () => {
   });
 
   describe('Damage Values Display', () => {
-    it('shows damage values in cells', () => {
-      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
-      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
-
-      const events = [createDamageEvent('unit-1', 'unit-2', 25, 'dmg-1')];
-
-      render(<DamageMatrix events={events} units={[unit1, unit2]} />);
-
-      const cells = screen.getAllByText('25');
-      expect(cells.length).toBeGreaterThan(0);
-    });
-
     it('aggregates multiple damage events between same units', () => {
       const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
       const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
@@ -240,8 +228,8 @@ describe('DamageMatrix', () => {
 
       render(<DamageMatrix events={events} units={[unit1, unit2, unit3]} />);
 
-      const cells = screen.getAllByText('25');
-      expect(cells.length).toBeGreaterThan(0);
+      const row = screen.getByRole('row', { name: /^Unit A/ });
+      expect(row.lastElementChild).toHaveTextContent(/^25$/);
     });
 
     it('calculates correct column totals (damage received)', () => {
@@ -255,8 +243,9 @@ describe('DamageMatrix', () => {
 
       render(<DamageMatrix events={events} units={[unit1, unit2]} />);
 
-      const cells = screen.getAllByText('30');
-      expect(cells.length).toBeGreaterThan(0);
+      // Unit B is the only target, so its cell follows the row header.
+      const row = screen.getByRole('row', { name: /^Total Received/ });
+      expect(row.children[1]).toHaveTextContent(/^30$/);
     });
 
     it('shows grand total in corner cell', () => {

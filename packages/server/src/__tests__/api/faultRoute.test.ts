@@ -398,10 +398,6 @@ describe('e2e fault route session scope (finding #72)', () => {
     // repo-relative file with no run in it, so an aborted run's sentinel
     // was indistinguishable from this run's.
     await armFault({ kind: 'append-head-update', matchId: 'm-fault' });
-
-    expect(existsSync(join('data', '.e2e-fault-append-head-update'))).toBe(
-      false,
-    );
     expect(
       existsSync(join('data', '.e2e-fault', RUN_ID, 'append-head-update')),
     ).toBe(true);

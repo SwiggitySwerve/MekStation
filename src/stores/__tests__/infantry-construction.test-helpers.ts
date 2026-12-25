@@ -407,12 +407,6 @@ describe('VAL-INF-ANTI-MECH: Anti-mech training eligibility', () => {
       expect(errors).toHaveLength(0);
     }
   });
-
-  it('Motorized is absent from ANTI_MECH_ELIGIBLE_MOTIVES', () => {
-    expect(ANTI_MECH_ELIGIBLE_MOTIVES.has(InfantryMotive.MOTORIZED)).toBe(
-      false,
-    );
-  });
 });
 
 // =============================================================================

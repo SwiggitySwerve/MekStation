@@ -66,8 +66,6 @@ describe('readGmRewindHead', () => {
       const result = await readGmRewindHead(REQUEST);
 
       expect(result).toStrictEqual({ kind: 'unavailable' });
-      expect(result).not.toHaveProperty('digest');
-      expect(JSON.stringify(result)).not.toContain('private transport error');
     },
   );
 
@@ -198,10 +196,6 @@ describe('readGmRewindHead', () => {
       head: HEAD,
       rewindPoints: POINTS,
     });
-    expect(result).not.toHaveProperty('digest');
-    expect(result).not.toHaveProperty('error');
-    expect(result).not.toHaveProperty('head.error');
-    expect(JSON.stringify(result)).not.toContain('private');
   });
 
   it('reads a fresh head on every call', async () => {

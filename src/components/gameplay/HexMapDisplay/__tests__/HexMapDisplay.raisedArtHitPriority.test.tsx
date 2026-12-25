@@ -377,16 +377,6 @@ describe('raised miniature artwork over legal destinations', () => {
       expect(tall.length).toBeGreaterThan(0);
     });
 
-    it('keeps tactical-base bounds without artist parts or when only another unit has parts', () => {
-      expect(coverage(new Map(), atlas)).toEqual([]);
-      expect(coverage(new Map([['enemy', fitted([plate])]]), atlas)).toEqual(
-        [],
-      );
-      expect(
-        raisedArtCoveredDestinations(atlas, camera(), 0, keys, new Map()),
-      ).toEqual(raisedArtCoveredDestinations(atlas, camera(), 0, keys));
-    });
-
     it('never yields for a moving piece or an unseen contact, fitted or not', () => {
       const models = new Map([['atlas', fitted([plate, barrel])]]);
       expect(

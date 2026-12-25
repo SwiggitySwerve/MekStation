@@ -499,16 +499,4 @@ describe('encounter link owners', () => {
       { label: 'Quick Sim' },
     ]);
   });
-
-  it('the page and helper exports are the route-identity builders', () => {
-    expect(pageBuildEncounterPreBattleHref).toBe(
-      routeIdentity.buildEncounterPreBattleHref,
-    );
-    expect(detailHelpers.buildEncounterQuickSimHref).toBe(
-      routeIdentity.buildEncounterQuickSimHref,
-    );
-    expect(detailHelpers.buildEncounterBreadcrumbs).toBe(
-      routeIdentity.buildEncounterBreadcrumbs,
-    );
-  });
 });

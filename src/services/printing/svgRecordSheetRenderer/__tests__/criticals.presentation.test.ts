@@ -81,13 +81,12 @@ describe('critical table text fit (presentation)', () => {
     expect(contentEl!.textContent).not.toMatch(/\.\.$/);
 
     const fittedWidth = contentEl!.attributes.textLength;
-    if (fittedWidth !== undefined) {
-      const contentX = parseFloat(contentEl!.attributes.x);
-      const maxRight = US_LA.x + US_LA.width - 2;
-      expect(contentX + parseFloat(fittedWidth)).toBeLessThanOrEqual(
-        maxRight + 0.01,
-      );
-    }
+    expect(fittedWidth).toBeDefined();
+    const contentX = parseFloat(contentEl!.attributes.x);
+    const maxRight = US_LA.x + US_LA.width - 2;
+    expect(contentX + parseFloat(fittedWidth)).toBeLessThanOrEqual(
+      maxRight + 0.01,
+    );
 
     const fontPx = parseFloat(contentEl!.attributes['font-size']);
     expect(fontPx).toBeGreaterThanOrEqual(6);

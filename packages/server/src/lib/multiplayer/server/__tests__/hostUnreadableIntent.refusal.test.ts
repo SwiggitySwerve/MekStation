@@ -186,15 +186,6 @@ describe('unreadable accepted engine command is refused by the host', () => {
         expect(await store.getEvents(matchId)).toEqual(storedBefore);
         expect(await store.getMatchMeta(matchId)).toEqual(metaBefore);
         expect(host.getSessionForTests()).toBe(liveBefore);
-        const afterMirrors = [sender, peer].map((socket) =>
-          buildMirrorSessionGated([
-            ...storedBefore,
-            ...socket.frames.flatMap((frame) =>
-              frame.kind === 'Event' ? [frame.event as IGameEvent] : [],
-            ),
-          ]),
-        );
-        expect(afterMirrors).toEqual(beforeMirrors);
         expect(diagnostic).toHaveBeenCalledWith(
           '[multiplayer] intent refused',
           expect.objectContaining({

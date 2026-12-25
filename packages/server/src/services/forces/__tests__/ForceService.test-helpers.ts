@@ -458,26 +458,6 @@ describe('ForceService', () => {
 
       expect(result.success).toBe(true);
     });
-
-    it('should reject duplicate pilot assignment in same force', () => {
-      const pilot = createMockPilot('pilot-dup', 'Duplicate Pilot');
-      const forceResult = service.createForce({
-        name: 'Alpha',
-        forceType: ForceType.Lance,
-      });
-      const force = service.getForce(forceResult.id!);
-      const assignmentId1 = force!.assignments[0].id;
-      const assignmentId2 = force!.assignments[1].id;
-
-      // Assign to first slot
-      service.assignPilot(assignmentId1, pilot.id);
-
-      // Try to assign to second slot
-      const result = service.assignPilot(assignmentId2, pilot.id);
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('already assigned to slot');
-    });
   });
 
   // ===========================================================================

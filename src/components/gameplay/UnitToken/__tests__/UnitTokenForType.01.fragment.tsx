@@ -60,17 +60,6 @@ describe('UnitTokenForType dispatcher routing', () => {
     );
   });
 
-  it('draws nothing for a hidden contact: its position is the live hex', () => {
-    const token = makeToken({
-      unitType: TokenUnitType.Mech,
-      fogStatus: 'hidden',
-    });
-    renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
-
-    expect(screen.queryByTestId('unit-token-unit-1')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('fog-marker-unit-1')).not.toBeInTheDocument();
-  });
-
   it('renders a fogged contact as the neutral contact symbol only', () => {
     const token = makeToken({
       unitType: TokenUnitType.Mech,
@@ -107,14 +96,6 @@ describe('UnitTokenForType dispatcher routing', () => {
       'data-token-source-position',
     );
     expect(screen.getByTestId('fog-marker-unit-1')).toBeInTheDocument();
-  });
-
-  it('Mech → renders circular mech body (r attribute present)', () => {
-    const token = makeToken({ unitType: TokenUnitType.Mech });
-    renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
-    // MechToken renders a <circle> element as the body — assert at least one circle exists.
-    const wrapper = screen.getByTestId('unit-token-unit-1');
-    expect(wrapper.querySelectorAll('circle').length).toBeGreaterThan(0);
   });
 
   it('Vehicle → renders a <rect> body element', () => {
@@ -226,9 +207,8 @@ describe('UnitTokenForType dispatcher routing', () => {
       hasMainGun: false,
     });
     renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
-    const wrapper = screen.getByTestId('unit-token-unit-1');
-    // ProtoMechToken renders individual proto silhouette circles.
-    expect(wrapper.querySelectorAll('circle').length).toBeGreaterThan(0);
+    // Only ProtoMechToken draws a lead pip.
+    expect(screen.getByTestId('proto-pip-lead')).toBeInTheDocument();
   });
 
   it('BattleArmor standalone → renders pip cluster (circles), no ba-badge testid', () => {

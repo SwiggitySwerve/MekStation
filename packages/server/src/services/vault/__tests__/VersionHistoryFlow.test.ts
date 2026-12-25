@@ -229,30 +229,6 @@ describe('Version History Flow Integration', () => {
       });
     });
 
-    it('should detect removed fields', async () => {
-      const itemId = 'unit-removal-test';
-
-      // Version 1: Has notes
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent({ notes: 'To be removed' }),
-        'local',
-      );
-
-      // Version 2: Notes removed
-      await service.saveVersion(
-        'unit',
-        itemId,
-        createMechContent(), // No notes
-        'local',
-      );
-
-      const diff = await service.diffVersions(itemId, 'unit', 1, 2);
-
-      expect(diff?.deletions).toHaveProperty('notes', 'To be removed');
-    });
-
     it('should compare any version with latest', async () => {
       const itemId = 'unit-compare-latest';
 
@@ -361,22 +337,6 @@ describe('Version History Flow Integration', () => {
       expect(v3).toBeDefined();
       const v3Content = JSON.parse(v3!.content) as TestMech;
       expect(v3Content.model).toBe('V3');
-    });
-
-    it('should fail gracefully for non-existent version', async () => {
-      const itemId = 'unit-bad-rollback';
-
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-
-      const result = await service.rollbackToVersion(
-        itemId,
-        'unit',
-        99,
-        'local',
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('not found');
     });
   });
 

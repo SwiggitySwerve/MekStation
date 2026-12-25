@@ -227,18 +227,11 @@ describe('useCustomizerTabs — navigation confirm (Task 9.2)', () => {
     expect(result.current.activeTab).toBe('armor');
   });
 
-  it('stays on the current tab when user cancels confirm', () => {
-    const { result } = renderTabsHook('overview');
-    act(() => result.current.markDirty('overview'));
-    act(() => result.current.setActiveTab('armor'));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(result.current.activeTab).toBe('overview');
-  });
-
   it('does not show confirm when setActiveTab is called with the current tab id', () => {
     const { result } = renderTabsHook('overview');
     act(() => result.current.markDirty('overview'));
     act(() => result.current.setActiveTab('overview'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.confirm).not.toHaveBeenCalled();
     expect(result.current.activeTab).toBe('overview');
   });
@@ -247,6 +240,7 @@ describe('useCustomizerTabs — navigation confirm (Task 9.2)', () => {
     const { result } = renderTabsHook('overview');
     act(() => result.current.markDirty('overview'));
     act(() => result.current.setActiveTab('nonexistent'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.confirm).not.toHaveBeenCalled();
     expect(result.current.activeTab).toBe('overview');
   });

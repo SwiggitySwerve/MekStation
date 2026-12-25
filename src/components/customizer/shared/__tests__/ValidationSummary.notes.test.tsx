@@ -168,8 +168,6 @@ describe('ValidationSummary readout warnings', () => {
     const unit = within(title).getByText(
       'Atlas AS7-D (Danielle) with a very long name',
     );
-    expect(unit).toHaveAttribute('title', unit.textContent);
-    expect(unit).toHaveClass('truncate');
     expect(within(title).getByText('Build Status')).toBeInTheDocument();
     // The verdict is its own label; each count is one unbreakable unit in
     // the status button's format: coloured words, no pill.

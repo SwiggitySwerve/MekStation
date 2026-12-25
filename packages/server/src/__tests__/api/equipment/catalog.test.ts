@@ -63,16 +63,6 @@ describe('/api/equipment/catalog', () => {
       expect(data.success).toBe(false);
       expect(data.error).toContain('Method not allowed');
     });
-
-    it('should reject PUT requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
   });
 
   describe('GET all equipment', () => {

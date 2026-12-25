@@ -102,11 +102,6 @@ describe('calculateAcquisitionTN', () => {
       expect(tn).toBe(expected);
     });
   });
-
-  it('should handle empty modifier array', () => {
-    const tn = calculateAcquisitionTN(AvailabilityRating.D, false, []);
-    expect(tn).toBe(8);
-  });
 });
 
 describe('roll2d6', () => {
@@ -132,19 +127,6 @@ describe('roll2d6', () => {
     const roll = roll2d6(randomFor2d6(6, 6));
     expect(roll).toBe(12);
   });
-
-  it('should use Math.random by default', () => {
-    const roll = roll2d6();
-    expect(typeof roll).toBe('number');
-    expect(roll).toBeGreaterThanOrEqual(2);
-    expect(roll).toBeLessThanOrEqual(12);
-  });
-
-  it('should accept injectable random function', () => {
-    const random = randomFor2d6(4, 5);
-    const roll = roll2d6(random);
-    expect(roll).toBe(9);
-  });
 });
 
 describe('performAcquisitionRoll', () => {
@@ -160,6 +142,7 @@ describe('performAcquisitionRoll', () => {
     expect(result.success).toBe(true);
     expect(result.roll).toBe(9);
     expect(result.targetNumber).toBe(8);
+    expect(result.margin).toBe(1);
   });
 
   it('should fail when roll < TN', () => {
@@ -174,30 +157,7 @@ describe('performAcquisitionRoll', () => {
     expect(result.success).toBe(false);
     expect(result.roll).toBe(5);
     expect(result.targetNumber).toBe(8);
-  });
-
-  it('should calculate correct margin on success', () => {
-    const random = randomFor2d6(5, 4); // rolls 9
-    const result = performAcquisitionRoll(
-      'req-001',
-      AvailabilityRating.D,
-      false,
-      [],
-      random,
-    );
-    expect(result.margin).toBe(1); // 9 - 8 = 1
-  });
-
-  it('should calculate correct margin on failure', () => {
-    const random = randomFor2d6(2, 3); // rolls 5
-    const result = performAcquisitionRoll(
-      'req-001',
-      AvailabilityRating.D,
-      false,
-      [],
-      random,
-    );
-    expect(result.margin).toBe(-3); // 5 - 8 = -3
+    expect(result.margin).toBe(-3);
   });
 
   it('should include request ID in result', () => {
@@ -280,26 +240,6 @@ describe('performAcquisitionRoll', () => {
       random,
     );
     expect(result.success).toBe(false);
-    expect(result.margin).toBe(-1);
-  });
-
-  it('should handle complex modifier stacking', () => {
-    const modifiers: IAcquisitionModifier[] = [
-      { name: 'Negotiator', value: -2 },
-      { name: 'Clan Parts', value: 3 },
-      { name: 'Contract', value: -1 },
-    ];
-    const random = randomFor2d6(3, 4); // rolls 7
-    const result = performAcquisitionRoll(
-      'req-001',
-      AvailabilityRating.D,
-      false,
-      modifiers,
-      random,
-    );
-    // TN = 8 + (-2) + 3 + (-1) = 8
-    expect(result.targetNumber).toBe(8);
-    expect(result.success).toBe(false); // 7 < 8
     expect(result.margin).toBe(-1);
   });
 });

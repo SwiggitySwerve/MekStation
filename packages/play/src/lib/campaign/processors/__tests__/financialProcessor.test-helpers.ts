@@ -163,36 +163,11 @@ describe('financialProcessor - monthly salary', () => {
   });
 
   it('should NOT process salaries on non-1st days', () => {
+    seedRoster();
     const campaign = createTestCampaign({});
 
     const secondOfMonth = new Date('3025-01-02T00:00:00Z');
     const result = financialProcessor.process(campaign, secondOfMonth);
-
-    const salaryEvents = filterByTransactionType(
-      result.events,
-      TransactionType.Salary,
-    );
-    expect(salaryEvents.length).toBe(0);
-  });
-
-  it('should NOT process salaries on 15th of month', () => {
-    const campaign = createTestCampaign({});
-
-    const fifteenth = new Date('3025-01-15T00:00:00Z');
-    const result = financialProcessor.process(campaign, fifteenth);
-
-    const salaryEvents = filterByTransactionType(
-      result.events,
-      TransactionType.Salary,
-    );
-    expect(salaryEvents.length).toBe(0);
-  });
-
-  it('should NOT process salaries on 31st of month', () => {
-    const campaign = createTestCampaign({});
-
-    const thirtyFirst = new Date('3025-01-31T00:00:00Z');
-    const result = financialProcessor.process(campaign, thirtyFirst);
 
     const salaryEvents = filterByTransactionType(
       result.events,

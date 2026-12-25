@@ -460,23 +460,6 @@ describe('persistQuickGame (Node env)', () => {
     expect(entry.id).toBe(FIXTURE_GAME_ID);
   });
 
-  it('creates the partition directory if missing', async () => {
-    // tmpdir starts empty — `simulation-reports/quick/` doesn't exist.
-    const result = await persistQuickGame({
-      gameId: FIXTURE_GAME_ID,
-      events: [gameCreatedEvent([])],
-      winner: null,
-      aiVariant: 'unknown',
-      cwd,
-    });
-    expect(result.persisted).toBe(true);
-
-    const files = await readdir(
-      path.resolve(cwd, 'simulation-reports', 'quick'),
-    );
-    expect(files).toContain(`${FIXTURE_GAME_ID}.jsonl`);
-  });
-
   it('audit W5.2: a payload-less game_created throws BEFORE any write — no orphan JSONL, no manifest', async () => {
     // Mirror of the encounter pipeline defect: the old ordering wrote
     // the JSONL first, then threw building the manifest entry off

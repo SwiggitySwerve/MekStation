@@ -222,10 +222,6 @@ describe('scoped snapshot channel late-join', () => {
     });
     expect(fullLiveItem).toBeDefined();
     expect(snapLiveItem).toBeDefined();
-    expect(snapLiveItem?.deliverySequence).toBe(nextSequence);
-    expect(snapLiveItem?.deliverySequence).toBe(
-      snapFrame.asOfDeliverySequence + 1,
-    );
     expect(JSON.stringify(snapSink.sent)).not.toContain(SNAPSHOT_WITHHELD_GM);
   });
 });

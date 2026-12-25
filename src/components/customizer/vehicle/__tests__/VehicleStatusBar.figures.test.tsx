@@ -172,14 +172,6 @@ describe('VehicleStatusBar — reference unit', () => {
     ],
   };
 
-  it('exposes the unresolved converted rating with installed shielding', () => {
-    renderBar({ ...TAMERLANE, engineRating: 240 });
-    expect(item('Weight')).toEqual(['29.0', '/ 20.0 t']);
-    expect(screen.getByText('Weight').nextElementSibling?.className).toContain(
-      'text-red-400',
-    );
-  });
-
   it('explicit no-controls removes only the one-ton control term', () => {
     expect(
       weightFree({
@@ -384,16 +376,6 @@ describe('VehicleStatusBar — turret weight', () => {
       ...SMALL_ENGINE,
     });
     expect(item('Turret')).toEqual(['12.0 t', 'mounted']);
-  });
-
-  it('does not flag a turret heavier than 10% of the tonnage', () => {
-    // 12 t on a 50 t vehicle is 24%, past the retired cap, within the weight.
-    renderBar({
-      turret: turretConfig(),
-      equipment: AC10_IN_TURRET,
-      ...SMALL_ENGINE,
-    });
-    expect(screen.getByText('12.0 t').className).not.toContain('text-red-400');
   });
 
   it('identifies the total excess without blaming a valid turret', () => {

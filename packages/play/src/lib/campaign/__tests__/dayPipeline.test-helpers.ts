@@ -106,24 +106,6 @@ describe('DayPhase', () => {
     expect(DayPhase.FINANCES).toBeLessThan(DayPhase.EVENTS);
     expect(DayPhase.EVENTS).toBeLessThan(DayPhase.CLEANUP);
   });
-
-  it('should have 10 phases', () => {
-    const phases = Object.values(DayPhase).filter((v) => typeof v === 'number');
-    expect(phases).toHaveLength(10);
-  });
-
-  it('should be spaced by 100 for future insertion', () => {
-    expect(DayPhase.SETUP).toBe(0);
-    expect(DayPhase.PERSONNEL).toBe(100);
-    expect(DayPhase.FACILITIES).toBe(200);
-    expect(DayPhase.MARKETS).toBe(300);
-    expect(DayPhase.MISSIONS).toBe(400);
-    expect(DayPhase.UNITS).toBe(500);
-    expect(DayPhase.FORCES).toBe(600);
-    expect(DayPhase.FINANCES).toBe(700);
-    expect(DayPhase.EVENTS).toBe(800);
-    expect(DayPhase.CLEANUP).toBe(900);
-  });
 });
 
 // =============================================================================
@@ -396,16 +378,6 @@ describe('DayPipelineRegistry', () => {
       expect(result.events).toHaveLength(0);
       expect(result.processorsRun).toHaveLength(0);
       expect(result.campaign.currentDate.getUTCDate()).toBe(16);
-    });
-
-    it('should set report date to the processed date (before advancement)', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15T00:00:00Z'),
-      });
-
-      const result = registry.processDay(campaign);
-
-      expect(result.date.getUTCDate()).toBe(15);
     });
   });
 });

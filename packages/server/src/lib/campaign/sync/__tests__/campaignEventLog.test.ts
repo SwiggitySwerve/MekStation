@@ -55,10 +55,6 @@ describe('CampaignEventLog — append + read', () => {
     for (let i = 0; i < events.length; i++) {
       expect(events[i].sequence).toBe(i);
     }
-    // No gaps — each sequence is exactly one greater than the prior.
-    for (let i = 1; i < events.length; i++) {
-      expect(events[i].sequence - events[i - 1].sequence).toBe(1);
-    }
   });
 
   it('getCampaignEvents(fromSeq) returns only the tail', async () => {

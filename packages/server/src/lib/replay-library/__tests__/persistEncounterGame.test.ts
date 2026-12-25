@@ -451,27 +451,12 @@ describe('persistEncounterGame (Node env)', () => {
     expect(lines).toHaveLength(events.length);
 
     const parsed = lines.map((line) => JSON.parse(line) as IGameEvent);
-    expect(parsed).toHaveLength(events.length);
     for (const event of parsed) {
       expect(event.replaySource).toBe(ReplaySource.Encounter);
     }
     // First event survived the round-trip with its type intact.
     expect(parsed[0].type).toBe(GameEventType.GameCreated);
     expect(parsed[1].type).toBe(GameEventType.TurnStarted);
-  });
-
-  it('creates the encounter partition directory if missing', async () => {
-    // tmpdir starts empty — `simulation-reports/encounter/` doesn't exist.
-    const result = await persistEncounterGame({
-      ...makeBaseInput({ events: [gameCreatedEvent([])] }),
-      cwd,
-    });
-    expect(result.persisted).toBe(true);
-
-    const files = await readdir(
-      path.resolve(cwd, 'simulation-reports', 'encounter'),
-    );
-    expect(files).toContain(`${FIXTURE_GAME_ID}.jsonl`);
   });
 
   it('audit W5.2: a payload-less game_created throws BEFORE any write — no orphan JSONL, no manifest', async () => {

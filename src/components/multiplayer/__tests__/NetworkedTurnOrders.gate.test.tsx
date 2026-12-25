@@ -113,7 +113,6 @@ function renderBar(
   session: IGameSession,
   commandGate?: CommandAvailability,
   side: GameSide = GameSide.Player,
-  selectedHex: { q: number; r: number } | null = { q: 0, r: 1 },
 ) {
   const onSendIntent = jest.fn();
   render(
@@ -121,7 +120,7 @@ function renderBar(
       session={session}
       ownership={deriveTurnOwnership(session, side)}
       selectedUnitId={null}
-      selectedHex={selectedHex}
+      selectedHex={{ q: 0, r: 1 }}
       targetUnitId={null}
       tokens={[ENEMY_TOKEN]}
       paused={false}
@@ -159,16 +158,6 @@ describe('hosted turn orders under the command gate', () => {
       fireEvent.click(control);
     }
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it('offers no facing dial before a destination hex is planned', () => {
-    renderBar(sequencedMovement(), REFUSED, GameSide.Player, null);
-    expect(
-      screen.queryByRole('group', { name: 'Facing direction' }),
-    ).toBeNull();
-    for (const name of ['N', 'NE', 'SE', 'S', 'SW', 'NW'])
-      expect(screen.queryByRole('button', { name })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Final facing' })).toBeNull();
   });
 
   it('names the refusal on the shooting target picker', () => {

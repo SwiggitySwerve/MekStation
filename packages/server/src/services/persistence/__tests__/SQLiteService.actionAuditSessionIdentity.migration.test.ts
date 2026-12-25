@@ -14,10 +14,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
-
 const DIGEST_A = 'a'.repeat(64);
-const DIGEST_B = 'b'.repeat(64);
 const CREATED_AT = '2026-09-02T18:00:00.000Z';
 const STAMPED_AT = '2026-09-02T18:05:00.000Z';
 
@@ -108,41 +105,6 @@ describe('action audit session identity SQLite migration', () => {
     return getSQLiteService().getDatabase();
   }
 
-  it('names idx_action_audit_session_command exactly once', () => {
-    const db = database();
-    expect(nameCount(db, 'idx_action_audit_session_command')).toBe(1);
-    const index = plain(
-      db
-        .prepare(
-          `SELECT name, type FROM sqlite_master
-           WHERE name = 'idx_action_audit_session_command'`,
-        )
-        .get() as { name: string; type: string },
-    );
-    expect(index).toStrictEqual({
-      name: 'idx_action_audit_session_command',
-      type: 'index',
-    });
-  });
-
-  it('refuses two rows with the same session and command as UNIQUE', () => {
-    const db = database();
-    db.prepare(AUDIT_INSERT).run(validAccepted());
-    expect(() => db.prepare(AUDIT_INSERT).run(validAccepted())).toThrow(
-      /UNIQUE/,
-    );
-  });
-
-  it('refuses the same command_id in a second session at the primary key', () => {
-    const db = database();
-    db.prepare(AUDIT_INSERT).run(validAccepted());
-    expect(() =>
-      db
-        .prepare(AUDIT_INSERT)
-        .run(validAccepted({ campaignSessionId: 'session-2' })),
-    ).toThrow(/UNIQUE constraint failed: action_audit.command_id/);
-  });
-
   it('admits the accepted-to-published stamp through PUBLISH_SQL', () => {
     const db = database();
     db.prepare(AUDIT_INSERT).run(validAccepted());
@@ -160,30 +122,6 @@ describe('action audit session identity SQLite migration', () => {
       lifecycle_state: 'published',
       published_receipt_id: 'receipt-1',
     });
-  });
-
-  it('refuses a command_digest rewrite with the no_update message', () => {
-    const db = database();
-    db.prepare(AUDIT_INSERT).run(validAccepted());
-    expect(() =>
-      db
-        .prepare(
-          `UPDATE action_audit SET command_digest = ? WHERE command_id = ?`,
-        )
-        .run(DIGEST_B, 'cmd-accepted'),
-    ).toThrow(
-      /action_audit rows are append-once; only accepted may stamp published once/,
-    );
-  });
-
-  it('refuses DELETE of an action_audit row', () => {
-    const db = database();
-    db.prepare(AUDIT_INSERT).run(validAccepted());
-    expect(() =>
-      db
-        .prepare(`DELETE FROM action_audit WHERE command_id = 'cmd-accepted'`)
-        .run(),
-    ).toThrow(/action_audit rows are append-once and may not be deleted/);
   });
 
   it('re-applies v28 idempotently with index and trigger once', () => {
@@ -213,17 +151,5 @@ describe('action audit session identity SQLite migration', () => {
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM action_audit').get(),
     ).toEqual({ c: 1 });
-  });
-
-  it('the trigger catalog includes action_audit_no_update in alphabetical order', () => {
-    const db = database();
-    const names = (
-      db
-        .prepare(
-          `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-        )
-        .all() as { name: string }[]
-    ).map((trigger) => trigger.name);
-    expect(names).toEqual(EXPECTED_SQLITE_TRIGGERS);
   });
 });

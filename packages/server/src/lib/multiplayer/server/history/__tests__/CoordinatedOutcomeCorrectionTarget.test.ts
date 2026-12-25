@@ -424,6 +424,10 @@ describe('recordCoordinatedCorrectionTarget', () => {
       ),
     ).not.toBeNull();
     expect(inboxRow()).toEqual(inboxBefore);
+    expect(inboxRow()).toMatchObject({
+      outcome_id: OUTCOME,
+      outcome_version: 1,
+    });
   });
 
   it('the consequence command id is scoped to the candidate that carries it', async () => {
@@ -515,16 +519,6 @@ describe('recordCoordinatedCorrectionTarget', () => {
     expect(retry.saga.candidateBranchId).toBe(minted);
     expect(campaignCandidateCount()).toBe(1);
     expect(replacementCount()).toBe(1);
-  });
-
-  it('the accepted inbox row is unchanged after the whole flow', async () => {
-    sealSource();
-    await recordTarget();
-    expect(inboxRow()).toEqual(inboxBefore);
-    expect(inboxRow()).toMatchObject({
-      outcome_id: OUTCOME,
-      outcome_version: 1,
-    });
   });
 
   it('a saga not yet manifest-sealed answers not-ready and writes nothing', async () => {
@@ -776,7 +770,6 @@ describe('recordCoordinatedCorrectionTarget', () => {
       expectedGeneration: 1,
     });
     const result = await recordTarget();
-    expect(result.kind).toBe('not-ready');
     expect(result).toMatchObject({
       kind: 'not-ready',
       state: 'manifest-sealed',

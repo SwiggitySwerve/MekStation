@@ -1155,26 +1155,6 @@ describe('T6 co-op: re-review findings (r5)', () => {
     );
   });
 
-  it('(F2) the refresh after the commit fails: nothing is saved, and the toast says the host advanced the day', async () => {
-    const { store, server, host, startDate, startVersion } = await buildWorld();
-    host.onIntent = (intent) => {
-      if (intent.kind !== 'AdvanceDay') return;
-      host.commit();
-      server.getMode = 'fail';
-    };
-
-    expect(await store.getState().advanceDay()).toBeNull();
-
-    expect(campaignPuts(server)).toEqual([]);
-    expect(server.record!.version).toBe(startVersion + 1);
-    expect(dayMs()).toBe(startDate);
-    expect(currentPilot().xp).toBe(0);
-    expect(vaultAwards()).toBe(0);
-    expect(toastMessages().join('\n')).toMatch(
-      /The host advanced the day, but the campaign could not be re-read here\. Advance the day again to finish it\./,
-    );
-  });
-
   it('(F4) a transport error is unconfirmed, not a refusal: nothing is saved, and the toast says it is safe to try again', async () => {
     const { store, server, host, startDate } = await buildWorld();
     host.onIntent = (intent) => {
@@ -1206,6 +1186,10 @@ describe('T6 co-op: re-review findings (r5)', () => {
     expect(dayMs()).toBe(startDate);
     expect(currentPilot().xp).toBe(0);
     expect(vaultAwards()).toBe(0);
+    expect(server.record!.version).toBe(startVersion + 1);
+    expect(toastMessages().join('\n')).toMatch(
+      /The host advanced the day, but the campaign could not be re-read here\. Advance the day again to finish it\./,
+    );
 
     // The retry is dirty: its pre-save is refused by the row the host moved,
     // which brings back the record that owes day D.

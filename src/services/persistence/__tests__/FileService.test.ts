@@ -107,18 +107,6 @@ describe('FileService', () => {
   });
 
   describe('exportBatch', () => {
-    it('should export multiple units as JSON array', async () => {
-      const units = [
-        { id: '1', chassis: 'Atlas', variant: 'AS7-D' },
-        { id: '2', chassis: 'Marauder', variant: 'MAD-3R' },
-      ];
-
-      await service.exportBatch(units);
-
-      expect(mockCreateObjectURL).toHaveBeenCalled();
-      expect(mockClick).toHaveBeenCalled();
-    });
-
     it('should use default filename for batch export', async () => {
       const units = [{ id: '1' }];
 

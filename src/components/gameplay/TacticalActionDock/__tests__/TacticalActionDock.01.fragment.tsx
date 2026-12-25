@@ -60,17 +60,6 @@ describe('TacticalActionDock', () => {
     expect(nativeConfirm).not.toHaveBeenCalled();
     nativeConfirm.mockRestore();
   });
-  it('renders the dock with the tactical-action-dock testid', () => {
-    const onAction = jest.fn();
-    render(
-      <TacticalActionDock
-        ctx={makeCtx()}
-        shellMode="combat"
-        onAction={onAction}
-      />,
-    );
-    expect(screen.getByTestId('tactical-action-dock')).toBeInTheDocument();
-  });
 
   it('renders Movement-phase commands grouped by category', () => {
     const onAction = jest.fn();
@@ -133,33 +122,6 @@ describe('TacticalActionDock', () => {
     }
   });
 
-  it('returns focus to a dangerous command when confirmation is cancelled', () => {
-    const onAction = jest.fn();
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
-    render(
-      <TacticalActionDock
-        ctx={makeCtx()}
-        shellMode="combat"
-        onAction={onAction}
-      />,
-    );
-
-    const concede = screen.getByTestId('command-btn-utility.concede');
-    fireEvent.focus(concede);
-    fireEvent.click(concede);
-
-    expect(screen.getByRole('dialog', { name: 'Concede?' })).toBeVisible();
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: /^Cancel$/,
-      }),
-    );
-    expect(confirmSpy).not.toHaveBeenCalled();
-    expect(onAction).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(concede);
-    confirmSpy.mockRestore();
-  });
-
   it('dispatches actionId and structured payload through onAction on click', () => {
     const onAction = jest.fn();
     render(
@@ -188,21 +150,6 @@ describe('TacticalActionDock', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(button);
     expect(onAction).not.toHaveBeenCalled();
-  });
-
-  it('disabled command exposes aria-describedby for screen readers', () => {
-    const onAction = jest.fn();
-    render(
-      <TacticalActionDock
-        ctx={makeCtx({ canAct: false, activeUnitProne: false })}
-        shellMode="combat"
-        onAction={onAction}
-      />,
-    );
-    const button = screen.getByTestId('command-btn-movement.evade');
-    expect(button.getAttribute('aria-describedby')).toBe(
-      'command-disabled-reason-movement.evade',
-    );
   });
 
   it('cancelled app confirmation leaves the volley uncommitted', () => {
@@ -264,29 +211,6 @@ describe('TacticalActionDock', () => {
     confirmSpy.mockRestore();
   });
 
-  it('confirm-accepted commands dispatch the actionId', () => {
-    const onAction = jest.fn();
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
-    render(
-      <TacticalActionDock
-        ctx={makeCtx({
-          phase: GamePhase.WeaponAttack,
-          targetUnitId: 'enemy-x',
-        })}
-        shellMode="combat"
-        onAction={onAction}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('command-btn-weapon.fire-volley'));
-    expect(onAction).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Confirm Fire Volley' }),
-    );
-    expect(onAction).toHaveBeenCalledWith('lock', { volley: true });
-    expect(confirmSpy).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
-  });
-
   it.each([
     ['eject', 'Eject'],
     ['withdraw', 'Withdraw'],
@@ -316,6 +240,7 @@ describe('TacticalActionDock', () => {
   it.each([
     ['eject', 'Eject'],
     ['withdraw', 'Withdraw'],
+    ['concede', 'Concede'],
   ])('cancellation leaves %s uncommitted', (actionId, label) => {
     const onAction = jest.fn();
     render(

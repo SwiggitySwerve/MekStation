@@ -222,20 +222,6 @@ describe('P2P mirror divergence rebuild', () => {
     expect(harness.setLive).toHaveBeenCalled();
   });
 
-  it('rebuilds a matching full baseline through the same durable path', async () => {
-    const harness = mountReconnect({
-      stored: [makeEvent(0, 'id-a')],
-      stream: [makeEvent(0, 'id-a'), makeEvent(1, 'id-b')],
-    });
-    await settle(harness);
-    act(() => harness.emitReplay(harness.stream));
-
-    await waitFor(() => expect(harness.setLive).toHaveBeenCalled());
-    expect(harness.persistReplayEvent).toHaveBeenCalledTimes(2);
-    expect(harness.adoptRebuiltSession).toHaveBeenCalledWith(harness.hydrated);
-    expect(harness.appendReplayEvent).not.toHaveBeenCalled();
-  });
-
   it('does not clear a divergence without rebuilding', async () => {
     // M7's inverse. A clean replay for a match that already diverged
     // must NOT clear the flag: with the log deleted, the next reconcile

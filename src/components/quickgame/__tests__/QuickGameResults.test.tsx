@@ -543,9 +543,10 @@ describe('QuickGameResults', () => {
 
     it('shows victory reason', () => {
       render(<QuickGameResults />);
-      expect(
-        screen.getAllByText('all enemies destroyed').length,
-      ).toBeGreaterThan(0);
+      // The explanation card repeats the reason, so look in the banner only.
+      expect(screen.getByText('Victory!').parentElement).toHaveTextContent(
+        'all enemies destroyed',
+      );
     });
   });
 

@@ -93,11 +93,5 @@ describe('GameplayLayout shared tactical projection frame', () => {
     expect(screen.getByTestId('command-preview-reason')).toHaveTextContent(
       blockedReason,
     );
-
-    // tactical-movement-intent-composer: the dock no longer renders a Walk
-    // verb button — the shared blocked reason surfaces through the movement
-    // preview panel above (Single Movement Authority; the composer owns
-    // movement composition).
-    expect(screen.queryByTestId('command-btn-movement.walk')).toBeNull();
   });
 });

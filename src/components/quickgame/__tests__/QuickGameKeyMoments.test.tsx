@@ -37,7 +37,6 @@ describe('KeyMomentsCard tier labels', () => {
 
     expect(screen.getByText('Tier 2')).toBeInTheDocument();
     expect(screen.getByText('Turn 7')).toBeInTheDocument();
-    expect(screen.queryByText('T2')).not.toBeInTheDocument();
     expect(screen.queryByText('Tier 1')).not.toBeInTheDocument();
   });
 

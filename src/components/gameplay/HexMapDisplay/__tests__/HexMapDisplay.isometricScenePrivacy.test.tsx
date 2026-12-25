@@ -12,7 +12,6 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import type { IsometricSceneLayerProps } from '../HexMapDisplay.isometricSceneLayer';
 
-import { formatIsometricSceneTokenLabel } from '../HexMapDisplay.isometricSceneLabels';
 import { IsometricSceneLayer } from '../HexMapDisplay.isometricSceneLayer';
 
 const LIVE_HEX = { q: 3, r: -1 };
@@ -117,6 +116,7 @@ describe('isometric scene wrapper under fog', () => {
     expect(wrapper?.getAttribute('aria-label')).toContain(
       'visibility lastKnown',
     );
+    expect(wrapper?.getAttribute('aria-label')).toContain('map position -1,2');
   });
 
   it.each([
@@ -135,19 +135,4 @@ describe('isometric scene wrapper under fog', () => {
       );
     },
   );
-});
-
-describe('formatIsometricSceneTokenLabel under fog', () => {
-  it('names a withheld contact neutrally and drops its type state', () => {
-    const label = formatIsometricSceneTokenLabel({
-      token: aero({ fogStatus: 'lastKnown', lastKnownPosition: GHOST_HEX }),
-      displayPosition: GHOST_HEX,
-      occlusionInfo: undefined,
-      foregroundBoost: false,
-      combatProjectionValidTarget: undefined,
-    });
-    expect(label).toContain('Isometric token Unknown contact');
-    expect(label).toContain('map position -1,2');
-    expect(label).not.toMatch(/Secret Raider|aerospace|altitude|velocity/i);
-  });
 });

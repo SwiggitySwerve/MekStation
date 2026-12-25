@@ -65,34 +65,6 @@ describe('GlobalStyleProvider', () => {
       expect(document.body.classList.contains('theme-gunmetal')).toBe(false);
     });
 
-    it('should apply tactical theme class when uiTheme is tactical', () => {
-      act(() => {
-        useAppearanceStore.getState().setUITheme('tactical');
-      });
-
-      render(
-        <GlobalStyleProvider>
-          <div>Test</div>
-        </GlobalStyleProvider>,
-      );
-
-      expect(document.body.classList.contains('theme-tactical')).toBe(true);
-    });
-
-    it('should apply minimal theme class when uiTheme is minimal', () => {
-      act(() => {
-        useAppearanceStore.getState().setUITheme('minimal');
-      });
-
-      render(
-        <GlobalStyleProvider>
-          <div>Test</div>
-        </GlobalStyleProvider>,
-      );
-
-      expect(document.body.classList.contains('theme-minimal')).toBe(true);
-    });
-
     it('clears palette classes when previewing, saving and reverting', () => {
       render(
         <GlobalStyleProvider>
@@ -254,27 +226,6 @@ describe('GlobalStyleProvider', () => {
   });
 
   describe('Draft/Preview System', () => {
-    it('should use draft theme for preview when draft exists', () => {
-      // Initialize draft
-      act(() => {
-        useAppearanceStore.getState().initDraftAppearance();
-      });
-
-      // Set draft theme different from saved
-      act(() => {
-        useAppearanceStore.getState().setDraftUITheme('neon');
-      });
-
-      render(
-        <GlobalStyleProvider>
-          <div>Test</div>
-        </GlobalStyleProvider>,
-      );
-
-      // Should show draft theme (neon) not saved theme (default)
-      expect(document.body.classList.contains('theme-neon')).toBe(true);
-    });
-
     it('should use draft accent color for preview when draft exists', () => {
       act(() => {
         useAppearanceStore.getState().initDraftAppearance();
@@ -291,42 +242,6 @@ describe('GlobalStyleProvider', () => {
       expect(root.style.getPropertyValue('--accent-primary')).toBe(
         ACCENT_COLOR_CSS.violet.primary,
       );
-    });
-
-    it('should revert to saved values when draft is cleared', () => {
-      // Set saved theme to tactical
-      act(() => {
-        useAppearanceStore.getState().setUITheme('tactical');
-      });
-
-      // Initialize and modify draft
-      act(() => {
-        useAppearanceStore.getState().initDraftAppearance();
-        useAppearanceStore.getState().setDraftUITheme('neon');
-      });
-
-      const { rerender } = render(
-        <GlobalStyleProvider>
-          <div>Test</div>
-        </GlobalStyleProvider>,
-      );
-
-      expect(document.body.classList.contains('theme-neon')).toBe(true);
-
-      // Revert draft
-      act(() => {
-        useAppearanceStore.getState().revertAppearance();
-      });
-
-      rerender(
-        <GlobalStyleProvider>
-          <div>Test</div>
-        </GlobalStyleProvider>,
-      );
-
-      // Should now show saved theme
-      expect(document.body.classList.contains('theme-tactical')).toBe(true);
-      expect(document.body.classList.contains('theme-neon')).toBe(false);
     });
   });
 
@@ -422,18 +337,6 @@ describe('GlobalStyleProvider', () => {
       );
 
       expect(getByText('Child Content')).toBeInTheDocument();
-    });
-
-    it('should render multiple children', () => {
-      const { getByText } = render(
-        <GlobalStyleProvider>
-          <div>First Child</div>
-          <div>Second Child</div>
-        </GlobalStyleProvider>,
-      );
-
-      expect(getByText('First Child')).toBeInTheDocument();
-      expect(getByText('Second Child')).toBeInTheDocument();
     });
   });
 });

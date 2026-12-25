@@ -208,13 +208,6 @@ function clearStores(): void {
 describe('postBattleProcessor', () => {
   afterEach(() => clearStores());
 
-  describe('metadata', () => {
-    it('has correct id and displayName', () => {
-      expect(postBattleProcessor.id).toBe('post-battle');
-      expect(postBattleProcessor.displayName).toBe('Post-Battle Processing');
-    });
-  });
-
   describe('empty queue', () => {
     it('returns no events when no pending outcomes', () => {
       const campaign = createTestCampaign();
@@ -251,19 +244,6 @@ describe('postBattleProcessor', () => {
       expect(state?.destroyedLocations).toContain('CT');
       expect(state?.currentStructurePerLocation['CT']).toBe(0);
       expect(state?.combatReady).toBe(false);
-    });
-
-    it('clamps ammo at zero', () => {
-      const campaign = createTestCampaign();
-      const outcome = createOutcome({
-        unitDeltas: [createDelta('unit-A', { ammoRemaining: { 'lrm-1': 0 } })],
-      });
-      const { campaign: next } = applyPostBattle(
-        outcome,
-        campaign,
-        campaignDayStores,
-      );
-      expect(next.unitCombatStates?.['unit-A']?.ammoRemaining['lrm-1']).toBe(0);
     });
 
     it('marks combatReady false when finalStatus = Destroyed', () => {

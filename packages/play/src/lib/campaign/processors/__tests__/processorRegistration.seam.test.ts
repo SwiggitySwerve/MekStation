@@ -202,15 +202,6 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     jest.restoreAllMocks();
   });
 
-  it('registerBuiltinProcessors registers all four D-2 processors', () => {
-    registerBuiltinProcessors(campaignDayStores);
-    const ids = getDayPipeline()
-      .getProcessors()
-      .map((p) => p.id);
-
-    expect(ids).toEqual(expect.arrayContaining([...D2_PROCESSOR_IDS]));
-  });
-
   it('payday seam: a day-advance on the 1st posts a role-based salary transaction and reduces the balance', () => {
     // Force every 2d6 roll high so turnover passes (no departure noise)
     // and the assertion isolates the financial processor's effect.

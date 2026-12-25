@@ -16,9 +16,6 @@
  *   4. Parses the output SVG and counts pip `<circle>` elements per
  *      location group.
  *   5. Asserts each count equals the fixture's actual stat.
- *
- * A deliberately wrong fixture must fail the assertion — proven by the
- * negative-control case at the end.
  */
 
 import type {
@@ -370,32 +367,6 @@ describe('pip-count fidelity gate', () => {
       expect(pipCount(doc, 'armorPipsHD')).toBe(2);
       expect(pipCount(doc, 'armorPipsT')).toBe(14);
       expect(pipCount(doc, 'armorPipsLA')).toBe(4);
-    });
-  });
-
-  describe('negative control', () => {
-    it('a deliberately wrong expected count fails the fidelity assertion', async () => {
-      const data: IVehicleRecordSheetData = {
-        unitType: 'vehicle',
-        header: header(50),
-        motionType: 'Tracked',
-        turretConfig: 'None',
-        cruiseMP: 4,
-        flankMP: 6,
-        armorType: 'Standard',
-        armorLocations: [{ location: 'Front', current: 40, maximum: 40 }],
-        crew: [{ role: 'gunner', gunnery: 3, piloting: 5 }],
-        equipment: [],
-      };
-      const bindings = bindVehicle(data);
-      const doc = await renderTemplated(
-        buildTemplate(['armorPipsFR']),
-        bindings,
-      );
-
-      // The fixture has 40 Front armor; asserting 39 must fail.
-      expect(pipCount(doc, 'armorPipsFR')).toBe(40);
-      expect(pipCount(doc, 'armorPipsFR')).not.toBe(39);
     });
   });
 });

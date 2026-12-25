@@ -391,11 +391,6 @@ describe('ForceRepository', () => {
   // ===========================================================================
 
   describe('getAllForces', () => {
-    it('should return empty array when no forces exist', () => {
-      const forces = repository.getAllForces();
-      expect(forces).toEqual([]);
-    });
-
     it('should return all forces', () => {
       repository.createForce({ name: 'Force A', forceType: ForceType.Lance });
       repository.createForce({ name: 'Force B', forceType: ForceType.Star });
@@ -410,19 +405,6 @@ describe('ForceRepository', () => {
       expect(forces.some((f) => f.name === 'Force A')).toBe(true);
       expect(forces.some((f) => f.name === 'Force B')).toBe(true);
       expect(forces.some((f) => f.name === 'Force C')).toBe(true);
-    });
-
-    it('should return all created forces', () => {
-      repository.createForce({ name: 'First', forceType: ForceType.Lance });
-      repository.createForce({ name: 'Second', forceType: ForceType.Lance });
-      repository.createForce({ name: 'Third', forceType: ForceType.Lance });
-
-      const forces = repository.getAllForces();
-
-      // All three forces should be returned (order may depend on insertion speed)
-      expect(forces.length).toBe(3);
-      const names = forces.map((f) => f.name).sort();
-      expect(names).toEqual(['First', 'Second', 'Third']);
     });
   });
 
@@ -712,7 +694,7 @@ describe('ForceRepository', () => {
       });
 
       const forceBefore = repository.getForceById(result.id!);
-      const createdAt = forceBefore?.createdAt;
+      const updatedBefore = forceBefore?.updatedAt;
 
       // Wait briefly to ensure timestamp difference
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -722,10 +704,7 @@ describe('ForceRepository', () => {
       });
 
       const forceAfter = repository.getForceById(result.id!);
-      // updatedAt should be >= createdAt after update
-      expect(forceAfter?.updatedAt && forceAfter.updatedAt >= createdAt!).toBe(
-        true,
-      );
+      expect(forceAfter!.updatedAt > updatedBefore!).toBe(true);
       // The force should have the new name
       expect(forceAfter?.name).toBe('New Name');
     });

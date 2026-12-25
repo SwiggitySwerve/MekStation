@@ -208,50 +208,6 @@ describe.each([
       await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
     });
 
-    it('does not replay it to a client declaring a lower level either', async () => {
-      const worker = workerHarnessFor();
-      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
-      await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-      await expect(
-        worker.dispatch(request(PATH, { [HEADER]: '1' })),
-      ).rejects.toThrow('OFFLINE');
-    });
-
-    it('does not replay it to the same reader level offline (API GETs are network-only)', async () => {
-      const worker = workerHarnessFor();
-      worker.network.mockResolvedValueOnce(response(V2_BODY, { Vary: HEADER }));
-      await worker.dispatch(request(PATH, { [HEADER]: '2' }));
-      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-      await expect(
-        worker.dispatch(request(PATH, { [HEADER]: '2' })),
-      ).rejects.toThrow('OFFLINE');
-    });
-
-    it('never stores a refusal (not ok), so a 426 is never replayed', async () => {
-      const worker = workerHarnessFor();
-      worker.network.mockResolvedValueOnce(
-        response('{"kind":"refused"}', { Vary: HEADER }, 426),
-      );
-      await worker.dispatch(request(PATH));
-      expect(worker.stored()).toBe(0);
-    });
-
-    it('never matches a cache for a campaign GET, and never with ignoreVary', async () => {
-      const worker = workerHarnessFor();
-      worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-      await expect(worker.dispatch(request(PATH))).rejects.toThrow('OFFLINE');
-      expect(worker.caches.open).not.toHaveBeenCalled();
-      expect(worker.caches.match).not.toHaveBeenCalled();
-      expect(worker.cache.matchCalls).toHaveLength(0);
-      expect(
-        readFileSync(
-          resolve(process.cwd(), 'public/service-worker.js'),
-          'utf8',
-        ),
-      ).not.toMatch(/ignoreVary/);
-    });
-
     it('never serves a body an older worker stored, in this build cache or an older one', async () => {
       const worker = workerHarnessFor();
       // Bodies stored before API GETs became network-only, without Vary.

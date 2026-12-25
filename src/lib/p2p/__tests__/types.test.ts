@@ -2,30 +2,7 @@
  * P2P Types Tests
  */
 
-import { ConnectionState, SyncState, P2P_CONFIG } from '../types';
-
-// =============================================================================
-// Enum Tests
-// =============================================================================
-
-describe('ConnectionState enum', () => {
-  it('should have correct values', () => {
-    expect(ConnectionState.Disconnected).toBe('disconnected');
-    expect(ConnectionState.Connecting).toBe('connecting');
-    expect(ConnectionState.Connected).toBe('connected');
-    expect(ConnectionState.Error).toBe('error');
-  });
-});
-
-describe('SyncState enum', () => {
-  it('should have correct values', () => {
-    expect(SyncState.Synced).toBe('synced');
-    expect(SyncState.Pending).toBe('pending');
-    expect(SyncState.Syncing).toBe('syncing');
-    expect(SyncState.Conflict).toBe('conflict');
-    expect(SyncState.Disabled).toBe('disabled');
-  });
-});
+import { P2P_CONFIG } from '../types';
 
 // =============================================================================
 // Configuration Tests

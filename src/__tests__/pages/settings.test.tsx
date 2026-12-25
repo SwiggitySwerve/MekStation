@@ -156,13 +156,9 @@ beforeEach(() => {
 
 describe('Settings Page', () => {
   describe('Basic Rendering', () => {
-    it('renders the page without crashing', () => {
+    it('renders the page title and subtitle', () => {
       renderSettings();
       expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    it('renders the page subtitle', () => {
-      renderSettings();
       expect(
         screen.getByText('Customize your MekStation experience'),
       ).toBeInTheDocument();
@@ -231,13 +227,6 @@ describe('Settings Page', () => {
           ),
         );
       expect(colorButtons.length).toBe(6);
-    });
-
-    it('renders font size selector with 3 options', () => {
-      renderSettings();
-
-      const fontSizeSelect = screen.getByDisplayValue('Medium (16px)');
-      expect(fontSizeSelect).toBeInTheDocument();
     });
 
     it('renders animation level selector', () => {
@@ -467,9 +456,6 @@ describe('Settings Page', () => {
         JSON.parse(localStorage.getItem('mekstation-appearance')!).state
           .uiTheme,
       ).toBe('neon');
-      expect(
-        screen.queryByRole('button', { name: 'Save Theme' }),
-      ).not.toBeInTheDocument();
     });
   });
 });

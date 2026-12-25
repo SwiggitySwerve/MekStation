@@ -12,7 +12,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { UnitPicker } from '../UnitPicker';
-import { CATALOG_RESULT_LIMIT, filterCatalog } from '../UnitPicker.parts';
+import { filterCatalog } from '../UnitPicker.parts';
 
 const mockGetIndex = jest.fn();
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -61,7 +61,6 @@ it('returns the first limit matches in order with the exact total', () => {
     searchQuery: '',
     tonnageFilter: 'all',
   });
-  expect(CATALOG_RESULT_LIMIT).toBe(50);
   expect(result.total).toBe(60);
   expect(result.entries.map((e) => e.id)).toEqual(
     catalog.slice(0, 50).map((e) => e.id),

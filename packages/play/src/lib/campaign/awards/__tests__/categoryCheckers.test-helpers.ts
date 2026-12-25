@@ -250,20 +250,6 @@ describe('categoryCheckers', () => {
       expect(result).toHaveLength(1);
     });
 
-    it('handles hire date as Date object', () => {
-      const entry = makeEntry({ hireDate: new Date('3020-01-01') });
-      const pilot = makePilot();
-      const context: ICheckerContext = {
-        currentDate: '3025-06-15',
-        battles: [],
-      };
-      const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
-
-      const result = checkTimeAwards(entry, pilot, awards, context);
-
-      expect(result).toHaveLength(1);
-    });
-
     it('returns empty when pilot is null (NPC SKIP)', () => {
       const entry = makeEntry({ hireDate: new Date('3000-01-01') });
       const context: ICheckerContext = {
@@ -866,18 +852,6 @@ describe('categoryCheckers', () => {
           repeatable: false,
           sortOrder: 0,
         } as IAward,
-      ];
-
-      const result = checkKillAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(0);
-    });
-
-    it('ignores awards with wrong category', () => {
-      const entry = makeEntry({ campaignKills: 10 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.SCENARIO, 5, 'missions'),
       ];
 
       const result = checkKillAwards(entry, pilot, awards);

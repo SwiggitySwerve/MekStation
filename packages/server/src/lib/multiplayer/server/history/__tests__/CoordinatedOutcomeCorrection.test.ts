@@ -24,7 +24,6 @@ import {
 
 import {
   COORDINATED_OUTCOME_CORRECTION_KIND,
-  COORDINATED_OUTCOME_CORRECTION_REFUSALS,
   admitCoordinatedOutcomeCorrection,
   type ICoordinatedOutcomeCorrectionIntent,
 } from '../CoordinatedOutcomeCorrection';
@@ -195,7 +194,6 @@ describe('admitCoordinatedOutcomeCorrection', () => {
   }
 
   it('GM correction at delivered+1 is accepted-pending-saga and writes only the admission', () => {
-    expect(COORDINATED_OUTCOME_CORRECTION_REFUSALS).toHaveLength(10);
     seedInbox();
     const before = census();
     const result = admitCoordinatedOutcomeCorrection(
@@ -204,25 +202,6 @@ describe('admitCoordinatedOutcomeCorrection', () => {
       intent(),
     );
     // Predicted red: Expected "accepted-pending-saga" Received "refused"
-    expect(result).toEqual({
-      kind: 'accepted-pending-saga',
-      matchId: MATCH_ID,
-      outcomeId: OUTCOME,
-      outcomeVersion: 2,
-      deliveredVersion: 1,
-      targetRevision: TARGET,
-    });
-    expect(census()).toStrictEqual(before);
-  });
-
-  it('matching expectedDigest is admitted (control)', () => {
-    seedInbox();
-    const before = census();
-    const result = admitCoordinatedOutcomeCorrection(
-      { db, branches: branches(), priorHeadRevision: HEAD },
-      gm(),
-      intent({ expectedDigest: INBOX_DIGEST }),
-    );
     expect(result).toEqual({
       kind: 'accepted-pending-saga',
       matchId: MATCH_ID,

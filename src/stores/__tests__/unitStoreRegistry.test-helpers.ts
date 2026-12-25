@@ -144,12 +144,6 @@ describe('unitStoreRegistry', () => {
   });
 
   describe('hasUnitStore()', () => {
-    it('should return true for registered unit', () => {
-      const store = createAndRegisterUnit(createTestUnitOptions());
-
-      expect(hasUnitStore(store.getState().id)).toBe(true);
-    });
-
     it('should return false for non-existent unit', () => {
       expect(hasUnitStore('non-existent-id')).toBe(false);
     });
@@ -455,6 +449,7 @@ describe('unitStoreRegistry', () => {
       );
       expect(dupState.techBaseMode).toBe(TechBaseMode.MIXED);
       expect(dupState.componentTechBases.armor).toBe(TechBase.INNER_SPHERE);
+      expect(dupState.componentTechBases.engine).toBe(TechBase.CLAN);
     });
 
     it('should use custom name if provided', () => {
@@ -545,18 +540,6 @@ describe('unitStoreRegistry', () => {
         const state = store.getState();
         expect(state.id).not.toBe('not-a-valid-uuid');
         expect(isValidUUID(state.id)).toBe(true);
-      });
-
-      it('should preserve valid UUID when called with valid ID', () => {
-        const validId = '550e8400-e29b-41d4-a716-446655440000';
-
-        const store = hydrateOrCreateUnit(validId, {
-          name: 'Test Unit',
-          tonnage: 50,
-          techBase: TechBase.INNER_SPHERE,
-        });
-
-        expect(store.getState().id).toBe(validId);
       });
 
       it('should repair invalid ID in localStorage state', () => {

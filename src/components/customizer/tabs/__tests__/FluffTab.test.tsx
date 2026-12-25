@@ -371,20 +371,6 @@ describe('FluffTab', () => {
     expect(remove).not.toHaveClass('opacity-0');
     expect(remove).toHaveClass('hover:text-white', 'focus-visible:ring-2');
   });
-  it('hints at what goes in the usually-empty Variants and Notable Units', () => {
-    render(
-      <FluffTab
-        fluff={{}}
-        onRoleChange={jest.fn()}
-        onFluffChange={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByLabelText('Variants')).toHaveAttribute('placeholder');
-    expect(screen.getByLabelText('Notable Units')).toHaveAttribute(
-      'placeholder',
-    );
-  });
 
   it('lists manufacturer and systems as consistent name + value rows with no orphan', () => {
     render(

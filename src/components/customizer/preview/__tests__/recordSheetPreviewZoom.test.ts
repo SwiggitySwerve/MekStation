@@ -41,10 +41,6 @@ describe('computeZoomForMode', () => {
   it('leaves manual zoom to the caller', () => {
     expect(computeZoomForMode('manual', 800, 900, 612, 792)).toBeNull();
   });
-
-  it('caps fit width so the drawn sheet is at most 920px wide', () => {
-    expect(RECORD_SHEET_PREVIEW_MAX_FIT_WIDTH).toBe(920);
-  });
 });
 
 describe('computeFitPageZoom', () => {

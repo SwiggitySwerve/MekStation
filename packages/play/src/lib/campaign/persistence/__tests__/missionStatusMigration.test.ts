@@ -80,16 +80,6 @@ describe('pre-machine campaign save', () => {
     },
   );
 
-  it('loads the same statuses through the missions-store path', () => {
-    const missions = rehydrateMissionMap(fixture.missions);
-
-    expect(missions.get('contract-cancelled')?.status).toBe(
-      MissionStatus.FAILED,
-    );
-    expect(missions.get('contract-aborted')?.status).toBe(MissionStatus.FAILED);
-    expect(missions.get('contract-active')?.status).toBe(MissionStatus.ACTIVE);
-  });
-
   it('keeps market offers pending', () => {
     const market = rehydrateContractMarket(
       fixture.contractMarket as Parameters<typeof rehydrateContractMarket>[0],

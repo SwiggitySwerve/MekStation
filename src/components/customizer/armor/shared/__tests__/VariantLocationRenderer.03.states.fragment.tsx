@@ -69,8 +69,9 @@ describe('VariantLocationRenderer', () => {
         showRear: false,
       });
       const { container } = renderInSvg(props);
-      const rects = container.querySelectorAll('rect');
-      expect(rects.length).toBeGreaterThan(0);
+      expect(container.querySelector('[data-armor-fill]')?.tagName).toBe(
+        'rect',
+      );
     });
 
     it('megamek uses path with shadow when pos.path is provided', () => {
@@ -101,17 +102,6 @@ describe('VariantLocationRenderer', () => {
       expect(rects.length).toBeGreaterThan(0);
     });
 
-    it('tactical-hud shows corner brackets when hovered', () => {
-      const props = makeProps({
-        variant: 'tactical-hud',
-        isHovered: true,
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const paths = container.querySelectorAll('path');
-      expect(paths.length).toBeGreaterThanOrEqual(4);
-    });
-
     it('tactical-hud does not show corner brackets when not hovered', () => {
       const hoveredProps = makeProps({
         variant: 'tactical-hud',
@@ -128,6 +118,7 @@ describe('VariantLocationRenderer', () => {
 
       const hoveredPaths = hoveredContainer.querySelectorAll('path');
       const notHoveredPaths = notHoveredContainer.querySelectorAll('path');
+      expect(hoveredPaths.length).toBeGreaterThanOrEqual(4);
       expect(hoveredPaths.length).toBeGreaterThan(notHoveredPaths.length);
     });
 
@@ -150,7 +141,8 @@ describe('VariantLocationRenderer', () => {
       });
       const { container } = renderInSvg(props);
       const circles = container.querySelectorAll('circle');
-      expect(circles.length).toBeGreaterThan(0);
+      // Five dots, besides the three circles of the number badge.
+      expect(circles).toHaveLength(8);
     });
 
     it('premium-material renders number badge', () => {

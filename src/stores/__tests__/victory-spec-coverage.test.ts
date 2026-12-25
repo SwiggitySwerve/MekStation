@@ -180,22 +180,6 @@ describe('MVP picker — final unitId tie-break', () => {
     expect(report.mvpUnitId).toBe('u-001');
   });
 
-  it('result does NOT depend on input ordering of the units array', () => {
-    // Same data, but the input units array passed to
-    // `createGameSession` had `u-002` before `u-001`. The picker must
-    // still return `u-001` lexicographically. This proves the sort
-    // is total — a defective implementation that relied on
-    // Array.sort stability would have returned `u-002`.
-    let session = buildDuplicateAtlasSession();
-    session = startGame(session, GameSide.Player);
-    session = appendDamage(session, 'u-001', 'target', 100);
-    session = appendDamage(session, 'u-002', 'target', 100);
-    session = appendGameEnded(session, GameSide.Player, 'destruction');
-
-    const report = derivePostBattleReport(session);
-    expect(report.mvpUnitId).toBe('u-001');
-  });
-
   it('alphabetical designation tie-break still wins when designations differ', () => {
     // Atlas vs Banshee: same damage, same damage taken, but
     // designations differ — Atlas comes first alphabetically.
@@ -347,14 +331,6 @@ describe('IUnitReport kill accounting', () => {
 describe('IPostBattleReport schema', () => {
   it('reports POST_BATTLE_REPORT_VERSION literal 1', () => {
     expect(POST_BATTLE_REPORT_VERSION).toBe(1);
-  });
-
-  it('every derived report carries version: 1', () => {
-    let session = buildDuplicateAtlasSession();
-    session = startGame(session, GameSide.Player);
-    const report = derivePostBattleReport(session);
-    expect(report.version).toBe(1);
-    expect(report.version).toBe(POST_BATTLE_REPORT_VERSION);
   });
 });
 

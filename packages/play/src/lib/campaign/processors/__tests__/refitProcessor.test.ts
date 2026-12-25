@@ -21,7 +21,6 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
-import { DayPhase } from '../../dayPipeline';
 import { cancelRefitOrder } from '../../refit/refitPipeline';
 import { createRefitProcessor } from '../refitProcessor';
 
@@ -148,11 +147,6 @@ describe('refitProcessor', () => {
       events: [],
     });
   });
-  it('registers in the DayPhase.UNITS block', () => {
-    expect(refitProcessor.id).toBe('refit');
-    expect(refitProcessor.phase).toBe(DayPhase.UNITS);
-  });
-
   it.each([
     [undefined, true, PartQuality.C],
     [PartQuality.A, true, PartQuality.A],

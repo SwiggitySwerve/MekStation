@@ -155,8 +155,7 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(405);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Method not allowed');
+      expect(res._getJSONData()).toEqual({ error: 'Method not allowed' });
     });
 
     it('should set Allow header for 405 responses', async () => {
@@ -240,8 +239,7 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Password is required');
+      expect(res._getJSONData()).toEqual({ error: 'Password is required' });
     });
 
     it('should reject invalid content type', async () => {
@@ -258,8 +256,7 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Invalid content type');
+      expect(res._getJSONData()).toEqual({ error: 'Invalid content type' });
     });
 
     it('should accept all valid content types', async () => {
@@ -299,8 +296,7 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Items array is required');
+      expect(res._getJSONData()).toEqual({ error: 'Items array is required' });
     });
 
     it('should reject missing items', async () => {
@@ -336,8 +332,7 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(404);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('No identity found');
+      expect(res._getJSONData()).toEqual({ error: 'No identity found' });
     });
 
     it('should return 401 for wrong password', async () => {
@@ -357,8 +352,7 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(401);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Invalid password');
+      expect(res._getJSONData()).toEqual({ error: 'Invalid password' });
     });
 
     it('should generate filename from single item name', async () => {

@@ -97,43 +97,6 @@ describe('useEquipmentStore', () => {
     });
   });
 
-  describe('Initial State', () => {
-    it('should have empty equipment initially', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-      expect(result.current.equipment).toEqual([]);
-    });
-
-    it('should not be loading initially', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    it('should have no error initially', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-      expect(result.current.error).toBeNull();
-    });
-
-    it('should have default filters', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-      expect(result.current.filters.search).toBe('');
-      expect(result.current.filters.techBase).toBeNull();
-      expect(result.current.filters.category).toBeNull();
-      expect(result.current.filters.showAllCategories).toBe(true);
-    });
-
-    it('should have default pagination', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-      expect(result.current.pagination.currentPage).toBe(1);
-      expect(result.current.pagination.pageSize).toBe(25);
-    });
-
-    it('should have default sort', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-      expect(result.current.sort.column).toBe('name');
-      expect(result.current.sort.direction).toBe('asc');
-    });
-  });
-
   describe('Equipment Data', () => {
     it('should set equipment', () => {
       const { result } = renderHook(() => useEquipmentStore());

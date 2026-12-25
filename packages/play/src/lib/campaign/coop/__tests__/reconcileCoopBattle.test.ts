@@ -110,34 +110,6 @@ describe('reconcileCoopBattle — emits CO1 campaign events', () => {
     expect(host.getState().salvagePool).toBe(350_000);
     expect(host.getState().balance).toBe(500_000);
   });
-
-  it('keeps the campaign event log separate — only campaign events are appended', async () => {
-    const { host, received } = await makeHost(
-      stateWith({ balance: 1_000_000 }),
-    );
-    await reconcileCoopBattle(host, {
-      campaignId: CAMPAIGN_ID,
-      matchId: 'match-coop-3',
-      fundsDelta: 0,
-      fundsReason: 'No funds change',
-      salvageValue: 10_000,
-      rosterChanges: [],
-    });
-    // Every appended event is a campaign event type — no combat event
-    // leaked into the campaign log.
-    const campaignTypes = new Set([
-      'CampaignDayAdvanced',
-      'FundsChanged',
-      'PilotHired',
-      'ContractAccepted',
-      'RosterUnitChanged',
-      'SalvageAllocated',
-      'CampaignSnapshotPublished',
-    ]);
-    for (const event of received) {
-      expect(campaignTypes.has(event.type)).toBe(true);
-    }
-  });
 });
 
 describe('deriveCoopBattleConsequences — from a combat outcome', () => {

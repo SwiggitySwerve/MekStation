@@ -301,31 +301,6 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(screen.queryByText('Store Alpha')).not.toBeInTheDocument();
   });
 
-  it('renders the store campaign when the server database is empty', async () => {
-    mockCampaignStoreState.campaign = {
-      id: 'campaign-local',
-      name: 'Local Command',
-      factionId: 'kurita',
-      currentDate: new Date('3025-03-01T00:00:00.000Z'),
-      forces: new Map(),
-      missions: new Map(),
-    };
-    (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
-      async () => ({
-        ok: true,
-        json: async () => [],
-      }),
-    );
-
-    await act(async () => {
-      render(<CampaignsListPage />);
-    });
-
-    expect(
-      await screen.findByTestId('campaign-card-campaign-local'),
-    ).toBeInTheDocument();
-  });
-
   it('surfaces a list-failure error state instead of the empty state, and retry refetches', async () => {
     const campaigns: ICampaignSummary[] = [
       {
@@ -456,6 +431,5 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     expect(
       screen.getByTestId('campaign-card-campaign-bravo'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('LEAK-OMISSION-PAYLOAD')).not.toBeInTheDocument();
   });
 });

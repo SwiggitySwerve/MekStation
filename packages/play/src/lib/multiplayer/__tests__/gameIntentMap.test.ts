@@ -60,23 +60,6 @@ describe('toServerIntent — declareMovement', () => {
     expect(wire).toMatchObject({ kind: 'Move', facing: 1 });
   });
 
-  it('maps same-hex facing changes through the Move wire payload', () => {
-    const intent = declareMovementIntent(PEER, {
-      unitId: 'player-1',
-      to: { q: 0, r: 0 },
-      facing: 5,
-      movementType: 'walk',
-    });
-
-    expect(toServerIntent(intent)).toEqual({
-      kind: 'Move',
-      unitId: 'player-1',
-      to: { q: 0, r: 0 },
-      facing: 5,
-      movementType: 'walk',
-    });
-  });
-
   it('maps TacOps Evade through the Move wire payload', () => {
     const intent = declareMovementIntent(PEER, {
       unitId: 'player-1',

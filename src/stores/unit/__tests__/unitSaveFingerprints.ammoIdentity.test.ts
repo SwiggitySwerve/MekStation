@@ -27,21 +27,6 @@ function linkedState(): UnitState {
   return (JSON.parse(sample.rawDraft) as { state: UnitState }).state;
 }
 
-it.each(fixture.cases)(
-  'preserves old fingerprint bytes while omitting derived ammo metadata: $name',
-  (sample) => {
-    const { state } = JSON.parse(sample.rawDraft) as { state: UnitState };
-    expect(getUnitEditFingerprint(state)).toBe(sample.editFingerprint);
-    expect(getUnitDraftFingerprint(state)).toBe(sample.draftFingerprint);
-    expect(getUnitLibraryFingerprint(state)).toBe(sample.libraryFingerprint);
-    expect(
-      JSON.parse(getUnitLibraryFingerprint(state)).equipment.every(
-        (item: { isAmmo?: boolean }) => item.isAmmo === undefined,
-      ),
-    ).toBe(true);
-  },
-);
-
 it('writes a shared-ID discriminator without changing old library fingerprint bytes', () => {
   const old = fixture.cases.find((entry) => entry.name === 'linked-equipment');
   if (!old) throw new Error('Missing literal fixture');

@@ -111,11 +111,3 @@ describe('Myomer Booster', () => {
     expect(store.getState().hasMyomerBooster).toBe(true);
   });
 });
-
-describe('chassis labels', () => {
-  it('names the glider without a weight qualifier', () => {
-    renderTab(open('Centaur.json'));
-    expect(screen.getByRole('radio', { name: 'Glider' })).toBeInTheDocument();
-    expect(screen.queryByText(/Light Only/)).toBeNull();
-  });
-});

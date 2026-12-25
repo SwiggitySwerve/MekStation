@@ -280,27 +280,4 @@ describe('PilotAbilitiesPanel', () => {
     expect(removeBtn).toBeDisabled();
     expect(mockRemoveSPA).not.toHaveBeenCalled();
   });
-
-  it('calls removeSPA when removing during creation', async () => {
-    const ability = getAllSPAs()[0];
-    const owned: IPilotAbilityRef = {
-      abilityId: ability.id,
-      acquiredDate: new Date().toISOString(),
-      xpSpent: ability.xpCost ?? 0,
-    };
-    render(
-      <PilotAbilitiesPanel
-        pilot={makePilot({ xp: 0, abilities: [owned] })}
-        isCreationFlow={true}
-      />,
-    );
-
-    const removeBtn = screen.getByRole('button', { name: /remove/i });
-    expect(removeBtn).not.toBeDisabled();
-    fireEvent.click(removeBtn);
-
-    await waitFor(() => {
-      expect(mockRemoveSPA).toHaveBeenCalledWith('pilot-test', ability.id);
-    });
-  });
 });

@@ -470,13 +470,6 @@ describe('recordCoordinatedCorrectionSource', () => {
     expect(outboxRowCount(store)).toBe(1);
   });
 
-  it('a saga read after only the source step answers source-recorded', () => {
-    record(store);
-    expect(
-      readCoordinatedCorrectionSaga(matchDatabase(store), sagaKeyOf(ACCEPTED)),
-    ).toMatchObject({ state: 'source-recorded', blockedReason: null });
-  });
-
   it('block transition answers blocked with the reason', () => {
     record(store);
     const blocked = blockCoordinatedCorrection(

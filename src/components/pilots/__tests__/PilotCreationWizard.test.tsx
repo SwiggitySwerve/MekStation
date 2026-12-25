@@ -152,11 +152,6 @@ describe('PilotCreationWizard', () => {
     expect(continueButton).not.toBeDisabled();
   });
 
-  it('should render Cancel button on first step', () => {
-    render(<PilotCreationWizard {...defaultProps} />);
-    expect(screen.getByText('Cancel')).toBeInTheDocument();
-  });
-
   it('should call onClose when Cancel is clicked', () => {
     const onClose = jest.fn();
     render(<PilotCreationWizard {...defaultProps} onClose={onClose} />);
@@ -192,11 +187,6 @@ describe('PilotCreationWizard - Identity Step', () => {
     expect(screen.getByText('Name *')).toBeInTheDocument();
     expect(screen.getByText('Callsign')).toBeInTheDocument();
     expect(screen.getByText('Affiliation')).toBeInTheDocument();
-  });
-
-  it('should show Back button on identity step', () => {
-    navigateToIdentityStep();
-    expect(screen.getByText('Back')).toBeInTheDocument();
   });
 
   it('should go back to mode step on Back click', () => {
@@ -298,13 +288,6 @@ describe('PilotCreationWizard - Review Step', () => {
   it('should show Persistent badge for template mode', () => {
     navigateToReviewStep();
     expect(screen.getByText('Persistent')).toBeInTheDocument();
-  });
-
-  it('should display Create Pilot button on review step', () => {
-    navigateToReviewStep();
-    const createButtons = screen.getAllByText('Create Pilot');
-    const button = createButtons.find((el) => el.closest('button'));
-    expect(button).toBeDefined();
   });
 
   it('should display Combat Skills section', () => {

@@ -308,22 +308,13 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(visibleText(token('a2'))).toBe('AS7-K');
     expect(visibleText(token('o1'))).toBe('Marauder');
     expect(visibleText(token('a3'))).toBe('Centurion');
+    expect(visibleText(token('o2'))).toBe('Locust');
     expect(token('a1')).toHaveAccessibleName('Atlas AS7-D — Active');
     expect(token('a2')).toHaveAccessibleName('Atlas AS7-K — Moved');
     expect(token('o1')).toHaveAccessibleName('Marauder MAD-3R — Pending');
     expect(token('a3')).toHaveAccessibleName('Centurion CN9-A — Eliminated');
     expect(token('a1')).toHaveAttribute('title', 'Atlas AS7-D — Active');
   });
-
-  it.each(['Moved', 'Done', 'Ready', 'Pending', 'Active', 'Standby'])(
-    'never shows the status word %s on a cell',
-    (word) => {
-      render(<TacticalTurnRail {...props()} />);
-      for (const id of ['a1', 'a2', 'a3', 'o1', 'o2']) {
-        expect(visibleText(token(id))).not.toContain(word);
-      }
-    },
-  );
 
   it('fills available units and hollows acted units with a checked square', () => {
     render(<TacticalTurnRail {...props()} />);

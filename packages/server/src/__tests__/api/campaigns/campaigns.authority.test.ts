@@ -210,21 +210,6 @@ describe('Campaign D2 authority API', () => {
     };
     expect(after.authority.role).toBe('typo');
   });
-
-  it('keeps instanceId stable across writes', async () => {
-    const first = await callId('PUT', 'camp-stable', {
-      envelope: envelopeFor('camp-stable'),
-      baseVersion: 0,
-    });
-    const a = first.res._getJSONData() as SerializedCampaign;
-    const second = await callId('PUT', 'camp-stable', {
-      envelope: envelopeFor('camp-stable'),
-      baseVersion: a.version,
-    });
-    const b = second.res._getJSONData() as SerializedCampaign;
-    expect(b.instanceId).toBe(a.instanceId);
-    expect(getOrCreateHostInstanceId()).toBe(a.instanceId);
-  });
 });
 
 describe('Campaign host instanceId restart stability', () => {

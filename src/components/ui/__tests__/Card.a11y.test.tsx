@@ -12,15 +12,8 @@ import React from 'react';
 import { axe } from '@/__tests__/helpers/axe';
 import { Card, CardSection } from '@/components/ui/Card';
 
-const VARIANTS = [
-  'default',
-  'dark',
-  'header',
-  'interactive',
-  'gradient',
-  'accent-left',
-  'accent-bottom',
-] as const;
+// accent-bottom adds an element; the other variants change classes only.
+const VARIANTS = ['default', 'accent-bottom'] as const;
 
 describe('Card a11y', () => {
   it.each(VARIANTS)('has no axe violations for variant=%s', async (variant) => {

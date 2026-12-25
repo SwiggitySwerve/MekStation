@@ -271,12 +271,6 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
         body.timeline as Parameters<typeof viewerTimelineDigest>[0],
       ),
     );
-    const { lineage: _dropped, ...withoutLineage } = body;
-    expect(digest).toBe(
-      viewerTimelineDigest(
-        withoutLineage.timeline as Parameters<typeof viewerTimelineDigest>[0],
-      ),
-    );
     const transition = body.lineage.transitions[0];
     if (transition === undefined || !isGmLineageTransition(transition)) {
       throw new Error('expected a GM lineage transition');

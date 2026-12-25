@@ -271,7 +271,6 @@ describe('soloPilotOrders: care', () => {
       cost: 2 * SOLO_PILOT_DAY_PRICE,
       stock: [],
     });
-    expect(SOLO_PILOT_DAY_PRICE).toBe(1000);
     expect(care.blocked).toBeUndefined();
     expect(care.skills).toBeUndefined();
     expect(care.title).toContain('Mara Voss');

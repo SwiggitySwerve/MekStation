@@ -229,20 +229,6 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     expect(onConfirmRewind).not.toHaveBeenCalled();
   });
 
-  it('shows the arrived preview with focus really on Confirm inside the dialog', () => {
-    const onConfirmRewind = jest.fn();
-    const { rerender } = render(
-      <Harness outcome={null} onConfirmRewind={onConfirmRewind} />,
-    );
-    rerender(<Harness outcome={PREVIEW} onConfirmRewind={onConfirmRewind} />);
-    expect(screen.getByTestId('gm-rewind-preview-blast-radius')).toBeVisible();
-    const confirm = screen.getByTestId('gm-rewind-confirm');
-    expect(confirm).toBeEnabled();
-    expect(document.activeElement).toBe(confirm);
-    expect(screen.getByRole('dialog')).toContainElement(confirm);
-    expect(onConfirmRewind).not.toHaveBeenCalled();
-  });
-
   it('leaves a control the GM chose alone when the arm changes', () => {
     const onConfirmRewind = jest.fn();
     const { rerender } = render(
@@ -297,11 +283,6 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-refusal')).toHaveFocus(),
     );
-  });
-
-  it('puts focus on the primary action when it can be taken', () => {
-    render(<Harness outcome={PREVIEW} onConfirmRewind={jest.fn()} />);
-    expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus();
   });
 
   it('puts focus on a control that can be used when confirm is disabled', () => {

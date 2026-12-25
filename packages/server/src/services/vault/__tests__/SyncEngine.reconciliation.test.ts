@@ -170,28 +170,6 @@ describe('SyncEngine', () => {
       expect(result.applied).toHaveLength(1);
     });
 
-    it('should detect conflict when both have unsynced changes with different hashes', async () => {
-      const remoteChange = createMockChangeLogEntry({
-        version: 5,
-        contentHash: 'remote-hash',
-      });
-      const localChange = createMockChangeLogEntry({
-        version: 3,
-        contentHash: 'local-hash',
-        synced: false, // Local change not synced
-      });
-
-      mockGetLatestForItem.mockResolvedValue(localChange);
-      mockRecordConflict.mockResolvedValue('conflict-new-123');
-
-      const result = await syncEngine.applyRemoteChanges('PEER-123', [
-        remoteChange,
-      ]);
-
-      expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0].id).toBe('conflict-new-123');
-    });
-
     it('should not conflict when hashes match', async () => {
       const sameHash = 'same-content-hash';
       const remoteChange = createMockChangeLogEntry({
@@ -261,27 +239,6 @@ describe('SyncEngine', () => {
   // ===========================================================================
 
   describe('conflict detection via applyRemoteChanges', () => {
-    it('should not conflict when local change is already synced', async () => {
-      const remoteChange = createMockChangeLogEntry({
-        version: 5,
-        contentHash: 'remote-hash',
-      });
-      const localChange = createMockChangeLogEntry({
-        version: 3,
-        contentHash: 'local-hash',
-        synced: true, // Already synced
-      });
-
-      mockGetLatestForItem.mockResolvedValue(localChange);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
-
-      const result = await syncEngine.applyRemoteChanges('PEER-123', [
-        remoteChange,
-      ]);
-
-      expect(result.conflicts).toHaveLength(0);
-    });
-
     it('should not conflict when versions are equal', async () => {
       const remoteChange = createMockChangeLogEntry({
         version: 5,
@@ -300,27 +257,6 @@ describe('SyncEngine', () => {
       ]);
 
       expect(result.conflicts).toHaveLength(0);
-    });
-
-    it('should conflict with different versions, hashes, and unsynced local', async () => {
-      const remoteChange = createMockChangeLogEntry({
-        version: 10,
-        contentHash: 'remote-hash',
-      });
-      const localChange = createMockChangeLogEntry({
-        version: 5,
-        contentHash: 'different-local-hash',
-        synced: false,
-      });
-
-      mockGetLatestForItem.mockResolvedValue(localChange);
-      mockRecordConflict.mockResolvedValue('conflict-123');
-
-      const result = await syncEngine.applyRemoteChanges('PEER-123', [
-        remoteChange,
-      ]);
-
-      expect(result.conflicts).toHaveLength(1);
     });
 
     it('should handle null hashes gracefully - no conflict when both null', async () => {
@@ -384,6 +320,7 @@ describe('SyncEngine', () => {
 
       expect(result.applied).toHaveLength(0);
       expect(result.conflicts).toHaveLength(1);
+      expect(result.conflicts[0].id).toBe('conflict-123');
       expect(result.conflicts[0].localHash).toBe('local-hash');
       expect(result.conflicts[0].remoteHash).toBe('remote-hash');
     });

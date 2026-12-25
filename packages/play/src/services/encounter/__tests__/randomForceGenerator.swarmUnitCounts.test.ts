@@ -98,7 +98,6 @@ describe('deriveSwarmUnitCounts (audit E-8)', () => {
       player: configuredCountA + 1,
       opponent: configuredCountB,
     });
-    expect(counts.player).not.toBe(configuredCountA);
   });
 
   it('no-retry path: derived counts equal the configured counts', () => {

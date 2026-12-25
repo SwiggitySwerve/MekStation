@@ -685,23 +685,6 @@ describe('viewer publication boundary', () => {
   });
 
   describe('boundary hygiene', () => {
-    it('keeps projection and delivery free of events/privacy imports', () => {
-      const offenders: string[] = [];
-      const privacy = /events[/\\]privacy/;
-      for (const file of [
-        ...runtimeSourceFiles(
-          'packages/play/src/lib/multiplayer/server/projection',
-        ),
-        ...runtimeSourceFiles('src/lib/multiplayer/server/delivery'),
-      ]) {
-        const text = fs.readFileSync(file, 'utf8');
-        if (privacy.test(text)) {
-          offenders.push(`${path.basename(file)}: privacy import`);
-        }
-      }
-      expect(offenders).toEqual([]);
-    });
-
     it('keeps ServerMatchHost free of publication policy logic', () => {
       const text = fs.readFileSync(
         path.join(

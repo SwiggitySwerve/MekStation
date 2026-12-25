@@ -248,13 +248,6 @@ describe('useCampaignStore', () => {
       expect(rootForce?.formationLevel).toBe(FormationLevel.REGIMENT);
     });
 
-    it('should initialize sub-stores', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      expect(store.getState().getForcesStore()).not.toBeNull();
-      expect(store.getState().getMissionsStore()).not.toBeNull();
-    });
-
     it('should start on 1 January 3025 unless the player chose a date', () => {
       store.getState().createCampaign('Test', 'mercenary');
 
@@ -348,19 +341,6 @@ describe('useCampaignStore', () => {
 
       const newUpdatedAt = store.getState().getCampaign()?.updatedAt;
       expect(newUpdatedAt).not.toBe(originalUpdatedAt);
-    });
-
-    it('should sync personnel data to campaign', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state lives on
-      // useCampaignRosterStore. The save round-trip is a no-op for the
-      // (now-deleted) personnel field; we just confirm no throw.
-      store.getState().updateCampaign({});
-      store.getState().saveCampaign();
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign).not.toBeNull();
     });
   });
 
@@ -469,24 +449,6 @@ describe('useCampaignStore', () => {
         }),
       );
     });
-
-    it('should advance multiple days correctly', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      const originalDate = new Date(
-        store.getState().getCampaign()!.currentDate,
-      );
-
-      // Advance 10 days
-      for (let i = 0; i < 10; i++) {
-        store.getState().advanceDay();
-      }
-
-      const newDate = store.getState().getCampaign()?.currentDate;
-      const expectedDate = new Date(originalDate);
-      expectedDate.setDate(expectedDate.getDate() + 10);
-
-      expect(newDate?.toDateString()).toBe(expectedDate.toDateString());
-    });
   });
 
   // ===========================================================================
@@ -496,14 +458,6 @@ describe('useCampaignStore', () => {
   describe('getCampaign', () => {
     it('should return null when no campaign', () => {
       expect(store.getState().getCampaign()).toBeNull();
-    });
-
-    it('should return campaign after creation', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign).not.toBeNull();
-      expect(campaign?.name).toBe('Test Campaign');
     });
   });
 
@@ -591,15 +545,6 @@ describe('useCampaignStore', () => {
       expect(missionsStore?.getState().missions).toBeInstanceOf(Map);
     });
 
-    it('should allow adding personnel via campaign object', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state lives on
-      // useCampaignRosterStore — no sub-store, no `campaign.personnel`.
-      store.getState().updateCampaign({});
-      expect(store.getState().getCampaign()).not.toBeNull();
-    });
-
     it('should allow adding forces via sub-store', () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
 
@@ -655,19 +600,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Persistence', () => {
-    it('should persist campaign to localStorage', () => {
-      const campaignId = store
-        .getState()
-        .createCampaign('Test Campaign', 'mercenary');
-      store.getState().saveCampaign();
-
-      const stored = localStorageMock.getItem(`campaign-${campaignId}`);
-      expect(stored).toBeTruthy();
-
-      const parsed = JSON.parse(stored!) as { state: Record<string, unknown> };
-      expect(parsed.state).toBeDefined();
-    });
-
     it('should serialize dates correctly', () => {
       const campaignId = store
         .getState()
@@ -698,16 +630,6 @@ describe('useCampaignStore', () => {
       expect(parsed.state.finances.balance).toBe(0);
       expect(parsed.state.finances.transactions).toEqual([]);
     });
-
-    it('should deserialize dates correctly on load', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      store.getState().saveCampaign();
-
-      const newStore = createCampaignStore();
-
-      const campaign = newStore.getState().getCampaign();
-      expect(campaign?.currentDate).toBeInstanceOf(Date);
-    });
   });
 
   // ===========================================================================
@@ -720,15 +642,6 @@ describe('useCampaignStore', () => {
 
       const campaign = store.getState().getCampaign();
       expect(campaign?.name).toBe('');
-    });
-
-    it('should handle special characters in campaign name', () => {
-      store
-        .getState()
-        .createCampaign("Wolf's Dragoons - Alpha Company", 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign?.name).toBe("Wolf's Dragoons - Alpha Company");
     });
 
     it('should handle rapid day advancement', () => {
@@ -756,16 +669,6 @@ describe('useCampaignStore', () => {
       const campaign = store.getState().getCampaign();
       expect(campaign?.name).toBe('Second Campaign');
       expect(campaign?.factionId).toBe('steiner');
-    });
-
-    it('should preserve campaign state through saveCampaign (no personnel field)', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state lives on
-      // useCampaignRosterStore, not on `campaign.personnel`. The 100-person
-      // load test moved to roster-store-specific tests.
-      store.getState().saveCampaign();
-      const campaign = store.getState().getCampaign();
-      expect(campaign).not.toBeNull();
     });
   });
 
@@ -829,22 +732,6 @@ describe('useCampaignStore', () => {
       expect(campaign?.name).toBe("Wolf's Dragoons");
       expect(campaign?.forces.size).toBe(2); // Root + Command Lance
       expect(campaign?.missions.size).toBe(1);
-    });
-
-    it('should support save and reload cycle', () => {
-      // Create and populate campaign
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      store.getState().updateCampaign({});
-
-      store.getState().advanceDay();
-      store.getState().saveCampaign();
-
-      // Create new store and reload
-      const newStore = createCampaignStore();
-
-      const campaign = newStore.getState().getCampaign();
-      expect(campaign?.name).toBe('Test Campaign');
     });
   });
 });

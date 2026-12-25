@@ -47,16 +47,6 @@ describe('physical attack declined without a roll', () => {
     expect(formatted.unitId).toBe('ai-unit');
   });
 
-  it('live and stored forms read the same', () => {
-    const live = formatEvent(
-      physicalResolved({ ...refusal, toHitNumber: Number.POSITIVE_INFINITY }),
-    );
-    const stored = formatEvent(
-      physicalResolved({ ...refusal, toHitNumber: null }),
-    );
-    expect(stored.text).toBe(live.text);
-  });
-
   it.each([true, undefined])(
     'shows an automatic hit without inventing a roll (flag %s)',
     (automaticHit) => {

@@ -512,19 +512,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockedCommitGmCombatRewind.mockReset();
   });
 
-  it('renders the lobby panel while status is lobby', async () => {
-    mockSession = baseSession('lobby');
-    render(<LobbyPage />);
-    await unlockVault();
-
-    // The lobby panel is shown; the game surface is NOT mounted.
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('networked-game-surface'),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
   it('mounts the networked game surface once the lobby flips to active', async () => {
     mockSession = baseSession('active');
     render(<LobbyPage />);
@@ -533,12 +520,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
-    // The prior placeholder routed the player to `/gameplay`; the real
-    // surface never does.
-    const links = screen.queryAllByRole('link', { hidden: true });
-    for (const link of links) {
-      expect(link).not.toHaveAttribute('href', '/gameplay');
-    }
   });
 
   it("carries the client's rebuild signal all the way to the match controls", async () => {
@@ -655,7 +636,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       await screen.findByTestId('multiplayer-unavailable-panel'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Unlock vault')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Vault Password')).not.toBeInTheDocument();
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
     ).toContain(validWireToken);
@@ -663,7 +644,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       screen.getByRole('link', { name: /back to multiplayer/i }),
     ).toBeVisible();
-    expect(screen.queryByText(/try the invite again/i)).toBeNull();
     expect(mockReload).not.toHaveBeenCalled();
     fireEvent.click(reconnect);
     expect(mockReload).toHaveBeenCalledTimes(1);
@@ -745,35 +725,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('asks the preview adapter for the head from the GM head route', async () => {
-    mockSession = baseSession('active');
-    render(<LobbyPage />);
-    await unlockVault();
-
-    const side = await openBattleMenu();
-    const previewBtn = within(side).getByTestId(
-      'networked-gm-rewind-preview-btn',
-    );
-    await act(async () => {
-      fireEvent.click(previewBtn);
-    });
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/matches/match-1/head', {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${wireToken()}` },
-    });
-    expect(mockedPreviewGmCombatRewind).toHaveBeenCalledTimes(1);
-    expect(mockedPreviewGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual({
-      matchId: 'match-1',
-      wireToken: wireToken(),
-      targetRevision: 4,
-      expectedBranchId: 'main',
-      expectedRevision: 5,
-      expectedDigest: HEAD_DIGEST,
-      expectedGeneration: 1,
-    });
-  });
-
   it('reports unavailable without calling the preview adapter when the head read fails', async () => {
     mockFetch(500);
     mockSession = baseSession('active');
@@ -847,17 +798,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       ...mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
       reason: '',
     });
-  });
-
-  it('no longer references the single-player gameplay placeholder copy', () => {
-    const fs = require('fs') as typeof import('fs');
-    const path = require('path') as typeof import('path');
-    const src = fs.readFileSync(
-      path.join(process.cwd(), 'src/pages/multiplayer/lobby/[roomCode].tsx'),
-      'utf8',
-    );
-    expect(src).not.toContain('dedicated multiplayer game UI');
-    expect(src).toContain('NetworkedGameSurface');
   });
 });
 

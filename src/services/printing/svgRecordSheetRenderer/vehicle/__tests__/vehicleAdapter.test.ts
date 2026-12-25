@@ -73,24 +73,6 @@ function vehicle(
 }
 
 describe('selectVehicleTemplate', () => {
-  it('maps a turret-equipped tracked tank to vehicle_turret_standard', () => {
-    expect(selectVehicleTemplate(vehicle({ turretConfig: 'Single' }))).toBe(
-      'vehicle_turret_standard',
-    );
-  });
-
-  it('maps a turretless tank to vehicle_noturret_standard', () => {
-    expect(selectVehicleTemplate(vehicle({ turretConfig: 'None' }))).toBe(
-      'vehicle_noturret_standard',
-    );
-  });
-
-  it('maps a dual-turret tank to vehicle_dualturret_standard', () => {
-    expect(selectVehicleTemplate(vehicle({ turretConfig: 'Dual' }))).toBe(
-      'vehicle_dualturret_standard',
-    );
-  });
-
   it('maps a turretless VTOL to vtol_noturret_standard', () => {
     expect(
       selectVehicleTemplate(
@@ -163,7 +145,6 @@ describe('selectVehicleTemplate', () => {
         });
         const key = `${subtype}_${turret}_${weight}`;
         expect(selectVehicleTemplate(data)).toBe(key);
-        expect(() => VehicleRecordSheetDataSchema.parse(data)).not.toThrow();
         const parsed = VehicleRecordSheetDataSchema.parse(data);
         expect(parsed).toMatchObject({ motionType, isSuperheavy });
         expect(selectVehicleTemplate(parsed)).toBe(key);

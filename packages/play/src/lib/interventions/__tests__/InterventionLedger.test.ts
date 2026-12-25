@@ -196,23 +196,6 @@ describe('InterventionLedger', () => {
 
     expect(Object.isFrozen(records[0])).toBe(true);
     expect(Object.isFrozen(records[0].targetRefs)).toBe(true);
-
-    try {
-      (records[0] as { id: string }).id = 'mutated-id';
-    } catch {
-      // Strict-mode runtimes throw for frozen assignment; either way,
-      // canonical ledger state must remain unchanged.
-    }
-    try {
-      (records[0].targetRefs as string[]).push('unit-2');
-    } catch {
-      // Frozen array mutation may throw.
-    }
-
-    expect(ledger.getRecords()[0]).toMatchObject({
-      id: 'gm-int-1',
-      targetRefs: ['unit-1'],
-    });
   });
 
   it.each(['previewed', 'cancelled'] as const)(

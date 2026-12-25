@@ -190,19 +190,6 @@ describe('validationNavigation', () => {
   });
 
   describe('createEmptyValidationCounts', () => {
-    it('should return object with all tabs', () => {
-      const counts = createEmptyValidationCounts();
-
-      expect(counts.overview).toBeDefined();
-      expect(counts.structure).toBeDefined();
-      expect(counts.armor).toBeDefined();
-      expect(counts.weapons).toBeDefined();
-      expect(counts.equipment).toBeDefined();
-      expect(counts.criticals).toBeDefined();
-      expect(counts.fluff).toBeDefined();
-      expect(counts.preview).toBeDefined();
-    });
-
     it('should initialize all counts to zero', () => {
       const counts = createEmptyValidationCounts();
 

@@ -109,9 +109,6 @@ describe('event history correction lease SQLite migration', () => {
     // head, plus proof the ladder actually applied it.
     expect(MIGRATIONS).toContain(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION);
     expect(
-      EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version,
-    ).toBeLessThanOrEqual(MIGRATION_HEAD);
-    expect(
       db
         .prepare('SELECT version FROM migrations WHERE version = ?')
         .get(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version),

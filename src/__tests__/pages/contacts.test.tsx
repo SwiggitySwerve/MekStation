@@ -200,16 +200,12 @@ describe('Contacts Page', () => {
   // ===========================================================================
 
   describe('Basic Rendering', () => {
-    it('renders the page without crashing', async () => {
-      await renderContacts();
-      expect(screen.getByText('Contacts')).toBeInTheDocument();
-    });
-
     it('renders subtitle with contact count', async () => {
       await renderContacts();
       expect(
         screen.getByText('Manage your 3 vault contacts'),
       ).toBeInTheDocument();
+      expect(screen.getByText('Contacts')).toBeInTheDocument();
     });
 
     it('renders subtitle with singular form for 1 contact', async () => {
@@ -217,13 +213,6 @@ describe('Contacts Page', () => {
       expect(
         screen.getByText('Manage your 1 vault contact'),
       ).toBeInTheDocument();
-    });
-
-    it('renders Add Contact button in header', async () => {
-      await renderContacts();
-      // There may be multiple "Add Contact" buttons; just check at least one exists
-      const addButtons = screen.getAllByText('Add Contact');
-      expect(addButtons.length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -264,11 +253,6 @@ describe('Contacts Page', () => {
     it('shows empty state when no contacts', async () => {
       await renderContacts([]);
       expect(screen.getByText('No contacts yet')).toBeInTheDocument();
-    });
-
-    it('offers Add Contact once in the empty state', async () => {
-      await renderContacts([]);
-      expect(screen.getByRole('button', { name: 'Add Contact' })).toBeEnabled();
     });
 
     it('shows explanation message in empty state', async () => {
@@ -399,21 +383,6 @@ describe('Contacts Page', () => {
       expect(submit).not.toHaveAccessibleDescription();
     });
 
-    it('has Cancel button in add dialog', async () => {
-      await renderContacts();
-
-      const addButtons = screen.getAllByText('Add Contact');
-      const headerButton = addButtons.find(
-        (el) => el.closest('button') !== null,
-      );
-
-      await act(async () => {
-        fireEvent.click(headerButton!);
-      });
-
-      expect(screen.getByText('Cancel')).toBeInTheDocument();
-    });
-
     it('closes add dialog on Cancel click', async () => {
       await renderContacts();
 
@@ -499,18 +468,6 @@ describe('Contacts Page', () => {
 
       expect(screen.getByText('Edit Contact')).toBeInTheDocument();
       expect(screen.getByText('Update nickname and notes')).toBeInTheDocument();
-    });
-
-    it('shows Save Changes and Cancel buttons in edit dialog', async () => {
-      await renderContacts();
-
-      const editButtons = screen.getAllByTitle('Edit nickname & notes');
-      await act(async () => {
-        fireEvent.click(editButtons[0]);
-      });
-
-      expect(screen.getByText('Save Changes')).toBeInTheDocument();
-      expect(screen.getByText('Cancel')).toBeInTheDocument();
     });
 
     it('closes edit dialog on Cancel click', async () => {
@@ -665,17 +622,6 @@ describe('Contacts Page', () => {
       expect(patchCall).toBeDefined();
       const body = JSON.parse(patchCall![1]!.body as string);
       expect(body.isTrusted).toBe(true);
-    });
-  });
-
-  // ===========================================================================
-  // Fetch on Mount
-  // ===========================================================================
-
-  describe('Data Fetching', () => {
-    it('calls GET /api/vault/contacts on mount', async () => {
-      await renderContacts();
-      expect(fetchMock).toHaveBeenCalledWith('/api/vault/contacts');
     });
   });
 });

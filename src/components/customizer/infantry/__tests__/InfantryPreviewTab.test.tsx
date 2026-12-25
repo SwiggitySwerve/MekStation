@@ -52,17 +52,6 @@ describe('InfantryPreviewTab — non-mech crash regression gate', () => {
     jest.restoreAllMocks();
   });
 
-  it('mounts inside the infantry store context without throwing', () => {
-    const store = makeInfantryStore();
-    expect(() =>
-      render(
-        <InfantryStoreContext.Provider value={store}>
-          <InfantryPreviewTab />
-        </InfantryStoreContext.Provider>,
-      ),
-    ).not.toThrow();
-  });
-
   it('PreviewTabForType routes INFANTRY to the infantry preview without throwing', () => {
     const store = makeInfantryStore();
     expect(() =>

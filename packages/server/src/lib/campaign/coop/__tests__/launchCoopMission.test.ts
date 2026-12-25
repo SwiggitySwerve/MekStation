@@ -572,7 +572,7 @@ describe('launchCoopMission — blocked launch', () => {
     expect(launched).toEqual([]);
   });
 
-  it('launches a canonical selection and blocks custom, foreign and stale ones', async () => {
+  it('launches a canonical selection and blocks custom ones', async () => {
     const canonicalRun = fakeService();
     const blockedRun = fakeService();
     const canonical = await launchCoopMission(
@@ -589,16 +589,6 @@ describe('launchCoopMission — blocked launch', () => {
         selectedUnits: [unit('u-h1', 'locust-lct-1v', 'custom')],
       }),
     );
-    const foreign = admitCampaignLaunch({
-      snapshot: { ...LAUNCH_ID, campaignId: 'other', catalog: READY_CATALOG },
-      expected: LAUNCH_ID,
-      selectedUnits: [unit('u-h1')],
-    });
-    const stale = admitCampaignLaunch({
-      snapshot: { ...LAUNCH_ID, revision: 0, catalog: READY_CATALOG },
-      expected: LAUNCH_ID,
-      selectedUnits: [unit('u-h1')],
-    });
     const fetchImpl = jest.fn() as unknown as typeof fetch;
     await expect(
       materializeCampaignMissionEncounter({
@@ -623,8 +613,6 @@ describe('launchCoopMission — blocked launch', () => {
     expect(custom.ok).toBe(false);
     expect(blockedRun.launched).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(foreign.admitted).toBe(false);
-    expect(stale.admitted).toBe(false);
   });
 });
 

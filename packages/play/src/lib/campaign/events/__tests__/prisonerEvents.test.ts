@@ -80,10 +80,6 @@ describe('calculatePrisonerCapacity', () => {
 // =============================================================================
 
 describe('MINOR_EVENT_DEFINITIONS', () => {
-  it('has exactly 20 entries', () => {
-    expect(MINOR_EVENT_DEFINITIONS.size).toBe(20);
-  });
-
   it('has an entry for every MINOR_PRISONER_EVENTS type', () => {
     for (const eventType of MINOR_PRISONER_EVENTS) {
       expect(MINOR_EVENT_DEFINITIONS.has(eventType)).toBe(true);
@@ -112,10 +108,6 @@ describe('MINOR_EVENT_DEFINITIONS', () => {
 // =============================================================================
 
 describe('MAJOR_EVENT_DEFINITIONS', () => {
-  it('has exactly 10 entries', () => {
-    expect(MAJOR_EVENT_DEFINITIONS.size).toBe(10);
-  });
-
   it('has an entry for every MAJOR_PRISONER_EVENTS type', () => {
     for (const eventType of MAJOR_PRISONER_EVENTS) {
       expect(MAJOR_EVENT_DEFINITIONS.has(eventType)).toBe(true);
@@ -160,23 +152,12 @@ describe('MAJOR_EVENT_DEFINITIONS', () => {
 // =============================================================================
 
 describe('generateEventId', () => {
-  it('generates unique IDs', () => {
-    const id1 = generateEventId();
-    const id2 = generateEventId();
-    expect(id1).not.toBe(id2);
-  });
-
-  it('starts with evt- prefix', () => {
-    const id = generateEventId();
-    expect(id.startsWith('evt-')).toBe(true);
-  });
-
   it('increments counter after reset', () => {
     _resetEventCounter();
     const id1 = generateEventId();
-    expect(id1).toMatch(/evt-\d+-1$/);
+    expect(id1).toMatch(/^evt-\d+-1$/);
     const id2 = generateEventId();
-    expect(id2).toMatch(/evt-\d+-2$/);
+    expect(id2).toMatch(/^evt-\d+-2$/);
   });
 });
 

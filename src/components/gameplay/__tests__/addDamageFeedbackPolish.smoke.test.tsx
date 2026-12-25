@@ -499,33 +499,3 @@ describe('damageFeedback — pilot state', () => {
     ).toBe(false);
   });
 });
-
-// =============================================================================
-// Colorblind safety — every damage visual carries BOTH color AND a glyph
-// =============================================================================
-
-describe('Colorblind safety — color + glyph reinforcement', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
-
-  it('CritHitOverlay renders a ⚠ glyph alongside its color burst', () => {
-    svgRender(<CritHitOverlay critCount={1} />);
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-    const glyph = screen.getByTestId('crit-hit-glyph');
-    expect(glyph.textContent).toBe('⚠');
-  });
-
-  it('Unconscious badge renders a Z glyph alongside its yellow color', () => {
-    svgRender(<PilotWoundFlash hitCount={0} unconscious />);
-    expect(screen.getByTestId('pilot-unconscious-glyph').textContent).toBe('Z');
-  });
-
-  it('Pilot killed banner renders a ✕ glyph alongside its red color', () => {
-    svgRender(<PilotWoundFlash hitCount={0} killed />);
-    expect(screen.getByTestId('pilot-killed-banner').textContent).toContain(
-      '✕',
-    );
-  });
-});

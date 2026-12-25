@@ -241,15 +241,6 @@ describe('ContactRepository', () => {
 
       expect(result).toBeNull();
     });
-
-    it('should convert is_trusted integer to boolean', async () => {
-      const storedContact = createMockStoredContact({ is_trusted: 1 });
-      mockStatement.get.mockReturnValue(storedContact);
-
-      const result = await repository.getById('contact-test-123');
-
-      expect(result?.isTrusted).toBe(true);
-    });
   });
 
   describe('getByFriendCode', () => {

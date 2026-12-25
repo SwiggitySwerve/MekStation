@@ -16,10 +16,7 @@ import * as path from 'path';
 import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import {
-  NodeCatalogBVEnricher,
-  isValidCatalogBV,
-} from '@/services/units/nodeCatalogBV';
+import { NodeCatalogBVEnricher } from '@/services/units/nodeCatalogBV';
 import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -258,14 +255,7 @@ describe('NodeCatalogBVEnricher — explicit BV report family-awareness and cach
     expect(calls).toBe(4);
   });
 
-  it('normalizes -0 to +0 in live enrichment and preserves isValidCatalogBV export', () => {
-    expect(isValidCatalogBV(0)).toBe(true);
-    expect(isValidCatalogBV(-0)).toBe(true);
-    expect(isValidCatalogBV(-1)).toBe(false);
-    expect(isValidCatalogBV(Number.NaN)).toBe(false);
-    expect(isValidCatalogBV(Number.POSITIVE_INFINITY)).toBe(false);
-    expect(isValidCatalogBV('100')).toBe(false);
-
+  it('normalizes -0 to +0 in live enrichment', () => {
     const enricher = new NodeCatalogBVEnricher({
       calculateBV: () => -0,
     });

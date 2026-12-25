@@ -140,8 +140,6 @@ describe('ObjectiveMarkersLayer', () => {
     const el = getByTestId('objective-marker-objective-1');
     const state = el.getAttribute('data-control-state');
     expect(state).toBe('contested');
-    // Contested must be distinct from neutral / friendly / enemy.
-    expect(['neutral', 'friendly', 'enemy']).not.toContain(state);
   });
 
   it('shows hold progress for a Capture marker', () => {

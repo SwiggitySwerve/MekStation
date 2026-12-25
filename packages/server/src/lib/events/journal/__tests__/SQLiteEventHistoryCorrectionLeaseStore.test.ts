@@ -141,36 +141,6 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     expect(leaseStore().readLiveLease(STREAM)).toEqual(lease);
   });
 
-  it('refuses a lease bound to a head the stream does not hold, and stores nothing', () => {
-    const store = leaseStore();
-    // Each of the four bound facts is separately load-bearing: binding a
-    // build to a head that is not current is exactly the silent-rebase the
-    // design forbids.
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(
-          request({ expectedBranchId: 'candidate-1' }),
-        ),
-      ),
-    ).toBe('stale-expected-head');
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(request({ expectedRevision: 3 })),
-      ),
-    ).toBe('stale-expected-head');
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(request({ expectedGeneration: 2 })),
-      ),
-    ).toBe('stale-expected-head');
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(request({ expectedDigest: OTHER_DIGEST })),
-      ),
-    ).toBe('stale-expected-head');
-    expect(storedLeases()).toEqual([]);
-  });
-
   it('names which part of the head went stale rather than collapsing it to one conflict', () => {
     const store = leaseStore();
     const refusalOf = (overrides: Partial<ICorrectionLeaseRequest>): string => {
@@ -187,6 +157,7 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     expect(refusalOf({ expectedRevision: 3 })).toBe('STALE_REVISION');
     expect(refusalOf({ expectedGeneration: 2 })).toBe('STALE_GENERATION');
     expect(refusalOf({ expectedDigest: OTHER_DIGEST })).toBe('STALE_DIGEST');
+    expect(storedLeases()).toEqual([]);
   });
 
   it('refuses a second lease while the first is still live, whoever asks', () => {

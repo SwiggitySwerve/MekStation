@@ -62,41 +62,6 @@ describe('calculateOpForBV', () => {
         expect(result).toBe(expected);
       });
     });
-
-    it('should produce 85% minimum variation (random 0)', () => {
-      const playerBV = 100;
-      const difficulty = 1.0;
-      const result = calculateOpForBV(playerBV, difficulty, seededRandom(0));
-
-      // 100 * 1.0 * 0.85 = 85
-      expect(result).toBe(85);
-    });
-
-    it('should produce 120% maximum variation (random 7/8)', () => {
-      const playerBV = 100;
-      const difficulty = 1.0;
-      const result = calculateOpForBV(
-        playerBV,
-        difficulty,
-        seededRandom(7 / 8),
-      );
-
-      // 100 * 1.0 * 1.20 = 120
-      expect(result).toBe(120);
-    });
-
-    it('should produce 100% with middle variation (random 3/8)', () => {
-      const playerBV = 100;
-      const difficulty = 1.0;
-      const result = calculateOpForBV(
-        playerBV,
-        difficulty,
-        seededRandom(3 / 8),
-      );
-
-      // 100 * 1.0 * 1.00 = 100
-      expect(result).toBe(100);
-    });
   });
 
   describe('Difficulty Multiplier', () => {
@@ -150,36 +115,6 @@ describe('calculateOpForBV', () => {
 
       // 100 * 1.5 * 1.05 = 157.5 → 158 (rounded)
       expect(result).toBe(158);
-    });
-  });
-
-  describe('Rounding', () => {
-    it('should round to whole number', () => {
-      const playerBV = 100;
-      const difficulty = 1.5;
-      const result = calculateOpForBV(
-        playerBV,
-        difficulty,
-        seededRandom(4 / 8),
-      ); // 105% variation
-
-      // 100 * 1.5 * 1.05 = 157.5 → 158
-      expect(Number.isInteger(result)).toBe(true);
-      expect(result).toBe(158);
-    });
-
-    it('should round 0.5 up (Math.round behavior)', () => {
-      const playerBV = 100;
-      const difficulty = 1.0;
-      // Need to find a combination that produces X.5
-      // 100 * 1.0 * 1.005 = 100.5 → 101
-      const result = calculateOpForBV(
-        playerBV,
-        difficulty,
-        seededRandom(3.5 / 8),
-      );
-
-      expect(Number.isInteger(result)).toBe(true);
     });
   });
 

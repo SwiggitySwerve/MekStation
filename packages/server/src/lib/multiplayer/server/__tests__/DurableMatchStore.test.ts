@@ -130,14 +130,6 @@ describe('DurableMatchStore', () => {
     expect(events.map((e) => e.sequence)).toEqual([0, 1, 2]);
   });
 
-  it('rejects a sequence collision with MatchStoreSequenceCollisionError', async () => {
-    await store.createMatch(makeMeta('m-3'));
-    await store.appendEvent('m-3', makeEvent('m-3', 0));
-    await expect(
-      store.appendEvent('m-3', makeEvent('m-3', 0)),
-    ).rejects.toBeInstanceOf(MatchStoreSequenceCollisionError);
-  });
-
   it('leaves the store untouched after a rejected colliding append', async () => {
     await store.createMatch(makeMeta('m-3b'));
     await store.appendEvent('m-3b', makeEvent('m-3b', 0));

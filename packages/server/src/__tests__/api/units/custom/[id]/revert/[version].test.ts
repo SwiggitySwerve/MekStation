@@ -264,17 +264,6 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
     expect((res._getJSONData() as ErrorResponse).error).toBe('Database error');
   });
 
-  it('should parse version as integer', async () => {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      query: { id: 'unit-1', version: '5' },
-    });
-
-    await handler(req, res);
-
-    expect(mockRevert).toHaveBeenCalledWith('unit-1', 5, undefined, undefined);
-  });
-
   it('should handle array id values', async () => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'POST',

@@ -17,18 +17,6 @@ describe('VariantLocationRenderer', () => {
   // =========================================================================
 
   describe('armor location display', () => {
-    it('displays current armor value for front-only location', () => {
-      const props = makeProps({
-        data: { current: 20, maximum: 24 },
-        showRear: false,
-        variant: 'clean-tech',
-      });
-      const { container } = renderInSvg(props);
-      const texts = Array.from(container.querySelectorAll('text'));
-      const values = texts.map((t) => t.textContent);
-      expect(values).toContain('20');
-    });
-
     it('displays current front and rear values when showRear is true', () => {
       const props = makeProps({
         data: ARMOR_DATA_PARTIAL,

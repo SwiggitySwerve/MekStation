@@ -167,9 +167,6 @@ describe('stampPackIds (campaign)', () => {
     // field exists, so only the zero-residue scan can catch it.
     fixture.body.debugCampaignIdCopy = fixture.campaignId;
 
-    expect(() =>
-      stampPackIds(fixture, { packId: 'navigation', workerIndex: 0 }),
-    ).toThrow(PackIdResidueError);
     try {
       stampPackIds(fixture, { packId: 'navigation', workerIndex: 0 });
       throw new Error('expected stampPackIds to throw');

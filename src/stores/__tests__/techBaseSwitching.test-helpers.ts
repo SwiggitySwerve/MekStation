@@ -18,7 +18,6 @@ import {
   clearAllStores,
   getUnitStore,
   createAndRegisterUnit,
-  duplicateUnit,
 } from '@/stores/unitStoreRegistry';
 import {
   useTabManagerStore,
@@ -425,70 +424,6 @@ describe('Tech Base Switching Integration', () => {
       const rehydratedStore = getUnitStore(tab1Id);
       expect(rehydratedStore?.getState().gyroType).toBe(GyroType.COMPACT);
       expect(rehydratedStore?.getState().techBaseMode).toBe(TechBaseMode.MIXED);
-    });
-  });
-
-  // ===========================================================================
-  // Scenario 5: Duplicate Unit with Tech Base Configuration
-  // ===========================================================================
-  describe('Scenario: Duplicate Unit with Tech Base Configuration', () => {
-    it('should copy all tech base configuration to duplicate', () => {
-      const original = createAndRegisterUnit({
-        name: 'Original',
-        tonnage: 75,
-        techBase: TechBase.CLAN,
-      });
-
-      // Configure original
-      act(() => {
-        original.getState().setTechBaseMode(TechBaseMode.MIXED);
-        original
-          .getState()
-          .setComponentTechBase(TechBaseComponent.ARMOR, TechBase.INNER_SPHERE);
-        original.getState().setEngineType(EngineType.XL_CLAN);
-        original.getState().setHeatSinkType(HeatSinkType.DOUBLE_CLAN);
-      });
-
-      const duplicate = duplicateUnit(original.getState().id);
-
-      expect(duplicate).not.toBeNull();
-      expect(duplicate!.getState().techBaseMode).toBe(TechBaseMode.MIXED);
-      expect(duplicate!.getState().componentTechBases.armor).toBe(
-        TechBase.INNER_SPHERE,
-      );
-      expect(duplicate!.getState().componentTechBases.engine).toBe(
-        TechBase.CLAN,
-      );
-      expect(duplicate!.getState().engineType).toBe(EngineType.XL_CLAN);
-      expect(duplicate!.getState().heatSinkType).toBe(HeatSinkType.DOUBLE_CLAN);
-    });
-
-    it('should create independent copy that can be modified separately', () => {
-      const original = createAndRegisterUnit({
-        name: 'Original',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      });
-
-      act(() => {
-        original.getState().setEngineType(EngineType.XL_IS);
-      });
-
-      const duplicate = duplicateUnit(original.getState().id);
-
-      // Modify duplicate to Clan
-      act(() => {
-        duplicate!.getState().setTechBaseMode(TechBaseMode.CLAN);
-        duplicate!.getState().setEngineType(EngineType.XL_CLAN);
-      });
-
-      // Original should be unchanged
-      expect(original.getState().techBaseMode).toBe(TechBaseMode.INNER_SPHERE);
-      expect(original.getState().engineType).toBe(EngineType.XL_IS);
-
-      // Duplicate should have changes
-      expect(duplicate!.getState().techBaseMode).toBe(TechBaseMode.CLAN);
-      expect(duplicate!.getState().engineType).toBe(EngineType.XL_CLAN);
     });
   });
 

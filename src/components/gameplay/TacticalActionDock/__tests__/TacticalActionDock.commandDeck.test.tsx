@@ -314,13 +314,6 @@ describe('describeDockInstruction', () => {
       );
     });
 
-    it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
-      'never says End Phase in sequenced %s',
-      (phase) => {
-        expect(done(phase, 'Lock Movement')).not.toMatch(/end the phase/i);
-      },
-    );
-
     it('keeps the End Phase copy when unsequenced', () => {
       expect(done(GamePhase.Movement)).toBe(
         'All units have moved. End the phase to continue.',
@@ -338,19 +331,6 @@ describe('describeDockInstruction', () => {
           phaseAdvanceLabel: 'Lock Movement',
         }),
       ).toBe('Select a unit to move.');
-    });
-
-    it('waits for the turn when not in control', () => {
-      expect(
-        describeDockInstruction({
-          phase: GamePhase.WeaponAttack,
-          canAct: false,
-          activeUnitId: null,
-          targetUnitId: null,
-          pendingUnitCount: 0,
-          phaseAdvanceLabel: 'Lock Shooting',
-        }),
-      ).toBe('Waiting for your turn.');
     });
   });
 

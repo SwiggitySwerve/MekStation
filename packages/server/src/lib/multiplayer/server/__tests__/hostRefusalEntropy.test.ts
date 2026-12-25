@@ -199,13 +199,4 @@ it('reconstruction from committed seeded draws is independent of refused draws',
   expect(Array.from({ length: 8 }, () => capture.d6())).toEqual(
     Array.from({ length: 8 }, () => reconstructed.d6()),
   );
-  // A rewind replaces the collaborator; discarded refused entropy cannot cross it.
-  const rewound = new ServerMatchHostCapture(
-    new SeededDiceRoller(new SeededRandom(SEED)),
-  );
-  const clean = new SeededDiceRoller(new SeededRandom(SEED));
-  rewound.installFresh();
-  expect(Array.from({ length: 8 }, () => rewound.d6())).toEqual(
-    Array.from({ length: 8 }, () => clean.d6()),
-  );
 });

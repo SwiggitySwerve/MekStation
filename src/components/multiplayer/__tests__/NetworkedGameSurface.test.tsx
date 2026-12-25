@@ -179,7 +179,7 @@ function renderSurface(opts: IRenderOptions = {}) {
       : opts.session;
   const onSendGameIntent = opts.onSendGameIntent ?? jest.fn(() => true);
   const onClearIntentError = jest.fn();
-  render(
+  const surface = (next: IRenderOptions) => (
     <NetworkedGameSurface
       fitViewport={opts.fitViewport}
       mirrorSession={session}
@@ -187,16 +187,21 @@ function renderSurface(opts: IRenderOptions = {}) {
       seats={SEATS}
       playerId={opts.playerId ?? 'pid_host'}
       hostPlayerId={opts.hostPlayerId ?? 'pid_host'}
-      status={opts.status ?? 'ready'}
-      pausedInfo={opts.pausedInfo ?? null}
+      status={next.status ?? 'ready'}
+      pausedInfo={next.pausedInfo ?? null}
       closedInfo={opts.closedInfo ?? null}
       intentError={opts.intentError ?? null}
       onClearIntentError={onClearIntentError}
       onSendGameIntent={onSendGameIntent}
       clientLifecycle={opts.clientLifecycle}
-    />,
+    />
   );
-  return { onSendGameIntent, onClearIntentError };
+  const view = render(surface(opts));
+  return {
+    onSendGameIntent,
+    onClearIntentError,
+    update: (next: IRenderOptions) => view.rerender(surface(next)),
+  };
 }
 
 function makePublicGmCommandResultEvent(sequence: number): IGameEvent {
@@ -513,7 +518,17 @@ describe('NetworkedGameSurface — lifecycle', () => {
   });
 
   it('clears the pause overlay when status returns to ready', () => {
-    renderSurface({ status: 'ready', pausedInfo: null });
+    const { update } = renderSurface({
+      status: 'paused',
+      pausedInfo: {
+        reason: 'peer-pending',
+        pendingSlots: ['bravo-1'],
+        graceRemainingMs: 30_000,
+        pendingExpiresAtMs: null,
+      },
+    });
+    expect(screen.getByTestId('match-pause-overlay')).toBeInTheDocument();
+    update({ status: 'ready', pausedInfo: null });
     expect(screen.queryByTestId('match-pause-overlay')).not.toBeInTheDocument();
   });
 

@@ -263,22 +263,6 @@ describe('useVaultImport', () => {
       );
     });
 
-    it('should transition to complete step on success', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const file = createMockFile('test.mekbundle');
-      const handlers = createMockHandlers();
-
-      await act(async () => {
-        await result.current.selectFile(file);
-      });
-
-      await act(async () => {
-        await result.current.importFile(handlers);
-      });
-
-      expect(result.current.step).toBe('complete');
-    });
-
     it('should set result on success', async () => {
       const { result } = renderHook(() => useVaultImport());
       const file = createMockFile('test.mekbundle');

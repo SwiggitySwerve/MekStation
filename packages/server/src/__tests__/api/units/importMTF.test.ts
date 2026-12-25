@@ -239,9 +239,6 @@ it('persists a crit-only variable mount through API import, GET and custom save/
         isOmniPodMounted: true,
       },
     ]);
-    expect(
-      equipment.filter((item) => item.equipmentId === 'mace'),
-    ).toHaveLength(1);
   }
 });
 

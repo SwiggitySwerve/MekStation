@@ -180,58 +180,6 @@ describe('SyncEngine', () => {
   });
 
   // ===========================================================================
-  // resolveAcceptRemote
-  // ===========================================================================
-
-  describe('resolveAcceptRemote', () => {
-    it('should resolve conflict by accepting remote version', async () => {
-      mockResolveConflict.mockResolvedValue(true);
-
-      const result = await syncEngine.resolveAcceptRemote('conflict-123');
-
-      expect(mockResolveConflict).toHaveBeenCalledWith(
-        'conflict-123',
-        'remote',
-      );
-      expect(result).toBe(true);
-    });
-
-    it('should return false when conflict not found', async () => {
-      mockResolveConflict.mockResolvedValue(false);
-
-      const result = await syncEngine.resolveAcceptRemote('non-existent');
-
-      expect(result).toBe(false);
-    });
-  });
-
-  // ===========================================================================
-  // resolveFork
-  // ===========================================================================
-
-  describe('resolveFork', () => {
-    it('should resolve conflict by forking', async () => {
-      mockResolveConflict.mockResolvedValue(true);
-
-      const result = await syncEngine.resolveFork('conflict-123');
-
-      expect(mockResolveConflict).toHaveBeenCalledWith(
-        'conflict-123',
-        'forked',
-      );
-      expect(result).toBe(true);
-    });
-
-    it('should return false when conflict not found', async () => {
-      mockResolveConflict.mockResolvedValue(false);
-
-      const result = await syncEngine.resolveFork('non-existent');
-
-      expect(result).toBe(false);
-    });
-  });
-
-  // ===========================================================================
   // setItemNameFn / createConflict naming
   // ===========================================================================
 

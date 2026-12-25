@@ -158,20 +158,6 @@ describe('SavedDesignEligibility', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('limits the check to the saved version even with no editor mounted', async () => {
-    render(
-      <SavedDesignEligibility
-        designId="custom-1"
-        version={3}
-        load={ready(eligible)}
-      />,
-    );
-    await screen.findByRole('listitem', { name: 'Combat' });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Saved version 3 · Unsaved edits excluded',
-    );
-  });
-
   it('rechecks when a new version is saved', async () => {
     const load = ready(eligible);
     const { rerender } = render(

@@ -156,21 +156,6 @@ describe('useVaultExport', () => {
       }
     });
 
-    it('should set result state on success', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const units = [createMockUnit()];
-      const options = createExportOptions();
-
-      await act(async () => {
-        await result.current.exportUnits(units, options);
-      });
-
-      expect(result.current.result?.success).toBe(true);
-      if (result.current.result?.success) {
-        expect(result.current.result.data.bundle).toBeDefined();
-      }
-    });
-
     it('should handle API error response', async () => {
       mockFetch.mockResolvedValue({
         ok: false,

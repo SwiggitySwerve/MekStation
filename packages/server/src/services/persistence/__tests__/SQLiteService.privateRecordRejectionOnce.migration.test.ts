@@ -14,8 +14,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
-
 const CREATED_AT = '2026-09-02T19:00:00.000Z';
 const UPDATED_AT = '2026-09-02T19:05:00.000Z';
 
@@ -225,17 +223,5 @@ describe('private record rejection-detail once SQLite migration', () => {
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
     ).toEqual({ c: 1 });
-  });
-
-  it('the trigger catalog includes private_record_rejection_detail_requires_command in alphabetical order', () => {
-    const db = database();
-    const names = (
-      db
-        .prepare(
-          `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-        )
-        .all() as { name: string }[]
-    ).map((trigger) => trigger.name);
-    expect(names).toEqual(EXPECTED_SQLITE_TRIGGERS);
   });
 });

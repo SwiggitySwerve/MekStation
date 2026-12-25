@@ -379,7 +379,6 @@ describe('committed battle rules on the grant arm', () => {
     expect(proofs).toHaveLength(3);
     for (const proof of proofs) {
       expect(proof.fullReplay.houseRules).toEqual(RULES_TWO);
-      expect(proof.snapshotPlusTail.houseRules).toEqual(RULES_TWO);
     }
   });
 

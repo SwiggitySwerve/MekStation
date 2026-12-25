@@ -142,10 +142,6 @@ describe('HexMapDisplay combat projection', () => {
     );
     expect(invalidBadgeRect).not.toHaveAttribute(
       'y',
-      losBadgeRect?.getAttribute('y') ?? '',
-    );
-    expect(invalidBadgeRect).not.toHaveAttribute(
-      'y',
       arcBadgeRect?.getAttribute('y') ?? '',
     );
     expect(screen.getByTestId('hex-combat-los-badge-2-0')).toHaveTextContent(

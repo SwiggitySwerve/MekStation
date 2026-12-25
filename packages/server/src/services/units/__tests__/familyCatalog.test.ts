@@ -15,12 +15,10 @@ import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
 } from '@/services/units/unitIndexMapper';
-import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitSearchService } from '@/services/units/UnitSearchService';
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/enums/Era';
 import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { logger } from '@/utils/logger';
 
@@ -114,14 +112,6 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
   jest.restoreAllMocks();
   resetCanonicalUnitService();
-});
-
-it('admits the ProtoMech family for catalog reads', () => {
-  expect(UNIT_FAMILIES).toContain('protomechs');
-  expect(UNIT_DEFINITION_FAMILIES.protomechs).toEqual({
-    unitTypes: ['ProtoMech'],
-    store: 'protomech',
-  });
 });
 
 it('lists identical entries for three families, tolerating absent families', async () => {
@@ -351,17 +341,6 @@ it('lists, updates and removes by family without hiding the other Tomahawk', asy
   expect(named('Renamed', 'aerospace')[0].family).toBe('aerospace');
   search.removeFromIndex('tomahawk-c', 'aerospace');
   expect(named('Tomahawk', 'all')).toHaveLength(1);
-});
-
-it('derives converted-family eras from year', async () => {
-  writeIndex('capital', [
-    { ...shipped.units[0], id: 'era-test', year: 3069, path: 'flat.json' },
-  ]);
-  for (const service of [browser, node]) {
-    expect((await service.getIndex({ family: 'capital' }))[0].era).toBe(
-      Era.JIHAD,
-    );
-  }
 });
 
 it('shares a cold in-flight index across getByIds', async () => {

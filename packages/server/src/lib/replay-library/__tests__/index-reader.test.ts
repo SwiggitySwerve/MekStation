@@ -22,7 +22,7 @@ import type {
 
 import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameSide, ReplaySource } from '@/types/gameplay';
-import { disableTestMode, enableTestMode, logger } from '@/utils/logger';
+import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { readReplayIndex } from '../index-reader';
 
@@ -172,7 +172,5 @@ describe('readReplayIndex', () => {
     // Logger silences `debug` in production but emits in test mode (we set it
     // above) — so the spy should have at least one call.
     expect(consoleDebugSpy.mock.calls.length).toBeGreaterThan(0);
-    // Belt-and-braces: the logger module is the one we imported.
-    expect(typeof logger.debug).toBe('function');
   });
 });

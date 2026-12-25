@@ -31,7 +31,6 @@ import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQL
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   DurableMatchStore,
-  E2E_FAULT_KINDS,
   _armE2EFaultOnce,
   _resetE2EFaultsForTests,
 } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -457,17 +456,6 @@ describe('runCoordinatedCorrection', () => {
       replacements: replacementCount(),
     };
   }
-
-  it('pins eight one-shot fault kinds including the two correction-exit windows', () => {
-    expect(E2E_FAULT_KINDS).toHaveLength(8);
-    expect(E2E_FAULT_KINDS).toEqual(
-      expect.arrayContaining([
-        'correction-exit-after-source',
-        'correction-exit-after-target-mint',
-        'post-commit-send',
-      ]),
-    );
-  });
 
   it('RETRY: crash after source commit, second run finishes once', async () => {
     _armE2EFaultOnce('correction-exit-after-source', { matchId: MATCH_ID });

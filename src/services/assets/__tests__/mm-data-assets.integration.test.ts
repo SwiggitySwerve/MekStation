@@ -18,7 +18,6 @@ import * as path from 'path';
 import {
   getMmDataAssetService,
   MechConfiguration,
-  PaperSize,
 } from '@/services/assets/MmDataAssetService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 // Data extractors are tested in their own unit tests
@@ -132,9 +131,9 @@ describeIfAssets('mm-data SVG Templates', () => {
       const content = fs.readFileSync(templatePath, 'utf-8');
 
       // Quad mechs use FLL, FRL, RLL, RRL instead of LA, RA, LL, RL
-      // Just verify it's a valid SVG
-      expect(content).toContain('<svg');
-      expect(content.length).toBeGreaterThan(10000); // Templates are substantial
+      for (const location of ['FLL', 'FRL', 'RLL', 'RRL']) {
+        expect(content).toContain(`id="armor${location}"`);
+      }
     });
   });
 
@@ -358,63 +357,6 @@ describeIfAssets('Complete Asset Inventory', () => {
 });
 
 describeIfAssets('MmDataAssetService Path Generation', () => {
-  // These tests verify the service generates correct paths
-  // The paths should match the actual file structure
-
-  it('should generate correct armor pip paths', () => {
-    const headPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.HEAD,
-      9,
-    );
-    expect(headPath).toBe(
-      '/record-sheets/biped_pips/Armor_Head_9_Humanoid.svg',
-    );
-
-    const ctPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      35,
-    );
-    expect(ctPath).toBe('/record-sheets/biped_pips/Armor_CT_35_Humanoid.svg');
-
-    const ctRearPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      12,
-      true,
-    );
-    expect(ctRearPath).toBe(
-      '/record-sheets/biped_pips/Armor_CT_R_12_Humanoid.svg',
-    );
-  });
-
-  it('should generate correct structure pip paths', () => {
-    const path50CT = getMmDataAssetService().getStructurePipPath(
-      50,
-      MechLocation.CENTER_TORSO,
-    );
-    expect(path50CT).toBe('/record-sheets/biped_pips/BipedIS50_CT.svg');
-
-    const path100HD = getMmDataAssetService().getStructurePipPath(
-      100,
-      MechLocation.HEAD,
-    );
-    expect(path100HD).toBe('/record-sheets/biped_pips/BipedIS100_HD.svg');
-  });
-
-  it('should generate correct template paths', () => {
-    const bipedLetter = getMmDataAssetService().getRecordSheetTemplatePath(
-      MechConfiguration.BIPED,
-    );
-    expect(bipedLetter).toBe(
-      '/record-sheets/templates_us/mek_biped_default.svg',
-    );
-
-    const quadA4 = getMmDataAssetService().getRecordSheetTemplatePath(
-      MechConfiguration.QUAD,
-      PaperSize.A4,
-    );
-    expect(quadA4).toBe('/record-sheets/templates_iso/mek_quad_default.svg');
-  });
-
   it('generated paths should correspond to existing files', () => {
     // Get a template path and verify the file exists
     const templatePath = getMmDataAssetService().getRecordSheetTemplatePath(

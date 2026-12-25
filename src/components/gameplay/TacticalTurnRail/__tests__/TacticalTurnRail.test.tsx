@@ -153,7 +153,7 @@ describe('TacticalTurnRail force framing', () => {
       expect(ejected).toHaveAttribute('data-status', 'skipped');
       expect(ejected).toHaveAccessibleName('Atlas — Skipped');
       expect(ejected).not.toHaveAttribute('aria-current');
-      expect(ejected).not.toHaveClass('animate-pulse');
+      expect(screen.queryByTestId('rail-unit-allied-live-live')).toBeNull();
     },
   );
 

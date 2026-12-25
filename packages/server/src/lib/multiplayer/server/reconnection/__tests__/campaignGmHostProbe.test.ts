@@ -13,8 +13,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
-import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import { bindCampaignGmHostProbe } from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
@@ -83,11 +84,9 @@ describe('bindCampaignGmHostProbe', () => {
   });
 
   it('answers false for a store lacking the participant capability', async () => {
-    // An in-memory store has no participant port. Migration must keep
-    // its pre-change behaviour there rather than fail closed or throw.
-    const probe = bindCampaignGmHostProbe(
-      new InMemoryMatchStore({ quiet: true }),
-    );
+    // A store without the participant port: migration must keep its
+    // pre-change behaviour there rather than fail closed or throw.
+    const probe = bindCampaignGmHostProbe({} as unknown as IMatchStore);
     // `await` rather than `.resolves`: the port's contract admits either
     // a boolean or a promise, and this binder answers synchronously.
     expect(

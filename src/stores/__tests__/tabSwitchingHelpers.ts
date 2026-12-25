@@ -1,7 +1,7 @@
 /**
  * Tab Switching Test Helpers
  *
- * Utilities for testing tab switching, URL synchronization, and sub-tab persistence.
+ * Utilities for testing tab switching and sub-tab persistence.
  * These helpers simplify creating multi-unit test scenarios and verifying state.
  */
 
@@ -43,53 +43,6 @@ export interface UnitDataOptions {
   techBase?: TechBase;
   walkMP?: number;
   lastSubTab?: CustomizerTabId;
-}
-
-/**
- * Mock router state for testing URL synchronization
- */
-export interface MockRouterState {
-  pathname: string;
-  query: { slug?: string[] };
-  push: jest.Mock;
-  replace: jest.Mock;
-}
-
-// =============================================================================
-// Mock Router
-// =============================================================================
-
-/**
- * Create a mock Next.js router for testing
- */
-export function createMockRouter(
-  initialPath: string = '/customizer',
-): MockRouterState {
-  const parsePathToQuery = (path: string): { slug?: string[] } => {
-    const match = path.match(/^\/customizer(?:\/(.+))?$/);
-    if (!match || !match[1]) {
-      return {};
-    }
-    const slug = match[1].split('/');
-    return { slug };
-  };
-
-  const mockRouter: MockRouterState = {
-    pathname: initialPath,
-    query: parsePathToQuery(initialPath),
-    push: jest.fn((url: string) => {
-      mockRouter.pathname = url;
-      mockRouter.query = parsePathToQuery(url);
-      return Promise.resolve(true);
-    }),
-    replace: jest.fn((url: string) => {
-      mockRouter.pathname = url;
-      mockRouter.query = parsePathToQuery(url);
-      return Promise.resolve(true);
-    }),
-  };
-
-  return mockRouter;
 }
 
 // =============================================================================

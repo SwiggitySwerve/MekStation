@@ -114,16 +114,6 @@ describe('presetService', () => {
     });
   });
 
-  describe('exportPreset', () => {
-    it('should export options as formatted JSON', () => {
-      const options = createDefaultCampaignOptions();
-      const json = exportPreset(options);
-      expect(typeof json).toBe('string');
-      const parsed = JSON.parse(json) as Record<string, unknown>;
-      expect(parsed.healingRateMultiplier).toBe(1.0);
-    });
-  });
-
   describe('importPreset', () => {
     it('should import valid JSON as partial options', () => {
       const json = JSON.stringify({

@@ -31,26 +31,6 @@ beforeEach(() => {
 // =============================================================================
 
 describe('useTacticalSettingsStore — defaults', () => {
-  it('minimapSize defaults to medium', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    expect(result.current.minimapSize).toBe('medium');
-  });
-
-  it('tooltipDelay defaults to 400', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    expect(result.current.tooltipDelay).toBe(400);
-  });
-
-  it('panelDensity defaults to standard', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    expect(result.current.panelDensity).toBe('standard');
-  });
-
-  it('centerOnActiveUnit defaults to false', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    expect(result.current.centerOnActiveUnit).toBe(false);
-  });
-
   it('quickMovement defaults to false when reducedMotion media query is not set', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
     // jsdom window.matchMedia returns false by default — quickMovement matches.

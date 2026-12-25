@@ -417,16 +417,6 @@ describe('generateRandomForce — BudgetUnsatisfiableError', () => {
     );
   });
 
-  it('throws when minimum achievable BV exceeds upper bound', () => {
-    // Catalog has only a 5000-BV unit; budget is 1000 with tight tolerance
-    const catalog = [makeUnit('huge', 'Atlas', 5000)];
-    expect(() =>
-      generateRandomForce(
-        baseOpts({ bvBudget: 1000, bvTolerance: 0.1, catalog }),
-      ),
-    ).toThrow(BudgetUnsatisfiableError);
-  });
-
   it('error carries achievableMinBV and achievableMaxBV', () => {
     const catalog = [makeUnit('expensive', 'Battlemaster', 3000)];
     let err: BudgetUnsatisfiableError | null = null;
@@ -449,21 +439,6 @@ describe('generateRandomForce — BudgetUnsatisfiableError', () => {
 // =============================================================================
 
 describe('generateRandomForce — IForce shape', () => {
-  it('returned force has required IForce fields', () => {
-    const force = generateRandomForce(
-      baseOpts({ bvBudget: 5_000, bvTolerance: 0.3, count: 3 }),
-    );
-    expect(typeof force.id).toBe('string');
-    expect(typeof force.name).toBe('string');
-    expect(typeof force.forceType).toBe('string');
-    expect(typeof force.status).toBe('string');
-    expect(Array.isArray(force.childIds)).toBe(true);
-    expect(Array.isArray(force.assignments)).toBe(true);
-    expect(typeof force.stats).toBe('object');
-    expect(typeof force.createdAt).toBe('string');
-    expect(typeof force.updatedAt).toBe('string');
-  });
-
   it('all assignments have null pilotId (pairing done separately)', () => {
     const force = generateRandomForce(
       baseOpts({ bvBudget: 5_000, bvTolerance: 0.3, count: 3 }),

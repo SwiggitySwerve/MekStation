@@ -184,13 +184,6 @@ describe('awardKillXP', () => {
     expect(awardKillXP(entry, pilot, 1, options)).toBeNull();
   });
 
-  it('should return null if killCount exactly below threshold', () => {
-    const entry = makeEntry();
-    const pilot = makePilot();
-    const options = makeOptions({ killsForXP: 3, killXPAward: 1 });
-    expect(awardKillXP(entry, pilot, 2, options)).toBeNull();
-  });
-
   it('should award floor(kills/threshold)*award at threshold', () => {
     const entry = makeEntry();
     const pilot = makePilot();

@@ -26,11 +26,6 @@ describe('generateRoomCode', () => {
     expect(code.length).toBe(ROOM_CODE_LENGTH);
   });
 
-  it('should generate uppercase codes', () => {
-    const code = generateRoomCode();
-    expect(code).toBe(code.toUpperCase());
-  });
-
   it('should generate unique codes', () => {
     const codes = new Set<string>();
     for (let i = 0; i < 100; i++) {

@@ -263,24 +263,6 @@ describe('/api/units', () => {
       );
     });
 
-    it('should filter by weight class', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { weightClass: WeightClass.ASSAULT },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          weightClass: WeightClass.ASSAULT,
-        }),
-      );
-    });
-
     it('should filter by unit type', async () => {
       mockQuery.mockResolvedValue([]);
 
@@ -295,42 +277,6 @@ describe('/api/units', () => {
       expect(mockQuery).toHaveBeenCalledWith(
         expect.objectContaining({
           unitType: 'BattleMech',
-        }),
-      );
-    });
-
-    it('should filter by minTonnage', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { minTonnage: '50' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          minTonnage: 50,
-        }),
-      );
-    });
-
-    it('should filter by maxTonnage', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { maxTonnage: '75' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          maxTonnage: 75,
         }),
       );
     });

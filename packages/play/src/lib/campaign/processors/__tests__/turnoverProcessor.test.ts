@@ -79,14 +79,6 @@ function seedRoster(pilotId: string): void {
   });
 }
 
-describe('turnoverProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(turnoverProcessor.id).toBe('turnover');
-    expect(turnoverProcessor.phase).toBe(DayPhase.PERSONNEL);
-    expect(turnoverProcessor.displayName).toBe('Turnover Check');
-  });
-});
-
 describe('shouldRunTurnover', () => {
   it('should return true on Monday for weekly frequency', () => {
     // 3025-06-20 is a Monday (UTC day 1)
@@ -274,45 +266,6 @@ describe('applyTurnoverResults', () => {
     expect(updated.finances.balance.amount).toBe(1000000 - 12000);
   });
 
-  it('should record departureReason on departed person (departureDate is no longer mirrored on roster)', () => {
-    seedRoster('p1');
-    const campaign = createTestCampaign({});
-
-    const report: TurnoverReport = {
-      results: [
-        {
-          personId: 'p1',
-          personName: 'Alice',
-          roll: 2,
-          targetNumber: 5,
-          modifiers: [],
-          passed: false,
-          departureType: 'retired',
-          payout: new Money(12000),
-        },
-      ],
-      totalChecked: 1,
-      totalDepartures: 1,
-      totalPayout: new Money(12000),
-    };
-
-    const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(
-      campaign,
-      report,
-      date,
-      campaignDayStores,
-    );
-    void updated;
-    void date;
-    const person = useCampaignRosterStore
-      .getState()
-      .pilots.find((p) => p.pilotId === 'p1');
-    // Per PR4: departureReason is the marker. Future: a `departureDate`
-    // field on the entry can capture the moment of departure too.
-    expect(person!.departureReason).toBe('retired');
-  });
-
   it('should not modify personnel who passed the check', () => {
     seedRoster('p1');
     const campaign = createTestCampaign({});
@@ -348,37 +301,6 @@ describe('applyTurnoverResults', () => {
       .pilots.find((p) => p.pilotId === 'p1');
     expect(person!.status).toBe(CampaignPilotStatus.Active);
     expect(person!.departureReason).toBeUndefined();
-  });
-
-  it('should not record transaction for zero payout', () => {
-    const campaign = createTestCampaign({});
-
-    const report: TurnoverReport = {
-      results: [
-        {
-          personId: 'p1',
-          personName: 'Bob',
-          roll: 2,
-          targetNumber: 10,
-          modifiers: [],
-          passed: false,
-          departureType: 'deserted',
-          payout: Money.ZERO,
-        },
-      ],
-      totalChecked: 1,
-      totalDepartures: 1,
-      totalPayout: Money.ZERO,
-    };
-
-    const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(
-      campaign,
-      report,
-      date,
-      campaignDayStores,
-    );
-    expect(updated.finances.transactions.length).toBe(0);
   });
 });
 

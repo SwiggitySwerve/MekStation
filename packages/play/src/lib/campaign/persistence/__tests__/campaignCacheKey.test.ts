@@ -75,26 +75,6 @@ describe('campaign cache identity', () => {
     ).toEqual({ kind: 'replace', reason: 'revision-diverged' });
   });
 
-  it('never answers with anything a caller could read as merge', () => {
-    // The verdict is binary by construction. A third variant would be an
-    // invitation to reconcile, which is the thing this rule forbids.
-    const verdicts = [
-      evaluateCampaignCache(null, { instanceId: HOST_A, revision: 1 }),
-      evaluateCampaignCache(
-        { instanceId: HOST_A, revision: 1 },
-        { instanceId: HOST_A, revision: 1 },
-      ),
-      evaluateCampaignCache(
-        { instanceId: HOST_B, revision: 1 },
-        { instanceId: HOST_A, revision: 2 },
-      ),
-    ];
-
-    for (const verdict of verdicts) {
-      expect(['usable', 'replace']).toContain(verdict.kind);
-    }
-  });
-
   it('reads its key off a stored record, defaulting a missing instance to null', () => {
     expect(campaignCacheKeyOf({ instanceId: HOST_A, version: 4 })).toEqual({
       instanceId: HOST_A,

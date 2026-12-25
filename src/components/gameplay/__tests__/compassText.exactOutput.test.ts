@@ -6,7 +6,6 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
 import { tabletopLabelAccessibleName } from '@/components/gameplay/tabletop/TabletopLabels';
-import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import {
   getFacingAbbreviation,
@@ -40,10 +39,6 @@ const NAME = {
 };
 
 describe('hex6 compass text exact output', () => {
-  it('HEX6_LABELS keeps its exact array', () => {
-    expect(HEX6_LABELS).toEqual(['N', 'NE', 'SE', 'S', 'SW', 'NW']);
-  });
-
   it('FACING_LABELS keeps its exact record', () => {
     expect(FACING_LABELS).toEqual({
       0: 'N',

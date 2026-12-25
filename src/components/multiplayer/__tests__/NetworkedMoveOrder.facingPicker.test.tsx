@@ -181,10 +181,13 @@ describe('hosted move order: graphical facing control', () => {
   });
 
   it('offers no enabled heading to the seat waiting for the other mover', () => {
-    const { send } = renderSurface(
+    const { mirror, send } = renderSurface(
       hostedMovementSession(true, 'facing-picker-fixture'),
       'pid_guest',
     );
+    // The dial only shows once a destination hex is planned.
+    const to = freeNeighbour(mirror);
+    fireEvent.click(screen.getByTestId(`hex-${to.q}-${to.r}`));
     const group = screen.queryByRole('group', { name: 'Facing direction' });
     if (group)
       for (const button of within(group).getAllByRole('button'))

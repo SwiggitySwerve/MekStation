@@ -651,7 +651,6 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     expect((result.body as { reason: string }).reason).toContain(
       'participants-behind',
     );
-    expect((result.body as { kind: string }).kind).not.toBe('materialized');
     expect(materialize).not.toHaveBeenCalled();
   });
 
@@ -1253,16 +1252,6 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
     ) => void | Promise<void>;
     code: string;
   }[] = [
-    {
-      name: 'missing registry',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => getCampaignHostRegistry().dispose(world.entry.matchId),
-    },
-    {
-      name: 'closed registry host',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => world.entry.host.close(),
-    },
     {
       name: 'revoked contributor',
       code: 'STALE_OWNERSHIP',

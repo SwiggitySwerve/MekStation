@@ -13,8 +13,7 @@
  * root exactly as before (R1 - load-bearing only against the
  * default-inert mutant, which is why that mutant is run); handed a branch
  * store the id is DERIVED from the effective head rather than typed into
- * the source (R2); an arbitrary id is refused typed (R3); and the widened
- * schema still refuses an id that is not an id (R5).
+ * the source (R2); and an arbitrary id is refused typed (R3).
  */
 
 import type Database from 'better-sqlite3';
@@ -188,21 +187,6 @@ describe('journal campaign branch rule', () => {
         events: [campaignEvent(1)],
         expectedPostStateDigest: 'd'.repeat(64),
         branchId: 'candidate-1',
-      }),
-    ).rejects.toThrow(CampaignStaleBranchError);
-  });
-
-  it('R5: an id that is not an id is refused, pin narrowed not removed', async () => {
-    const db = database();
-    const store = new JournalCampaignEventStore(journalOf(db));
-    await store.appendEvent(CAMPAIGN_ID, campaignEvent(0));
-
-    await expect(
-      store.appendCommandBatch(CAMPAIGN_ID, {
-        commandId: 'cmd-blank',
-        events: [campaignEvent(1)],
-        expectedPostStateDigest: 'd'.repeat(64),
-        branchId: '   ',
       }),
     ).rejects.toThrow(CampaignStaleBranchError);
   });

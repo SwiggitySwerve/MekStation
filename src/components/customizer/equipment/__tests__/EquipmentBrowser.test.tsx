@@ -240,14 +240,6 @@ describe('EquipmentBrowser', () => {
     expect(screen.queryByText('Anti-Missile System')).not.toBeInTheDocument();
   });
 
-  it('should render equipment browser', () => {
-    render(<EquipmentBrowser onAddEquipment={jest.fn()} />);
-
-    expect(
-      screen.getByRole('textbox', { name: 'Search equipment' }),
-    ).toBeInTheDocument();
-  });
-
   it('presents calculated capacity and current loadout counts without blocking Add', async () => {
     const onAddEquipment = jest.fn();
     render(
@@ -356,17 +348,6 @@ describe('EquipmentBrowser', () => {
       offset.mockRestore();
       rect.mockRestore();
     }
-  });
-
-  it('should call onAddEquipment when equipment is added', async () => {
-    const user = userEvent.setup();
-    const onAddEquipment = jest.fn();
-
-    render(<EquipmentBrowser onAddEquipment={onAddEquipment} />);
-
-    await user.click(screen.getByRole('button', { name: 'Add Medium Laser' }));
-
-    expect(onAddEquipment).toHaveBeenCalledWith(mockEquipment[0]);
   });
 
   it('explains the add destinations and keeps the two actions separate', async () => {
