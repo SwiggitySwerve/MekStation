@@ -1056,6 +1056,8 @@ export interface IGameState {
   readonly directResolution?: true;
   /** From the opening; see `IGameCreatedPayload.wholeTorsoLoss`. */
   readonly wholeTorsoLoss?: true;
+  /** From the opening; see `IGameCreatedPayload.meleeDamageOnce`. */
+  readonly meleeDamageOnce?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */

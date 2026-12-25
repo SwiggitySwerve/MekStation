@@ -219,7 +219,16 @@ function runOriginalShortRangeGame(seed: number, mapRadius: number) {
       throw new Error('Expected a structured engine opening');
     expect(input.config).not.toHaveProperty('houseRules');
     expect(input.config.seed).toBe(seed);
-    return historicalBattleOpening(input.gameId, input.config, input.units);
+    const opening = historicalBattleOpening(
+      input.gameId,
+      input.config,
+      input.units,
+    );
+    // Both battles count melee damage alike, so both owe the same rolls.
+    return {
+      ...opening,
+      payload: { ...opening.payload, meleeDamageOnce: true },
+    } as typeof opening;
   });
   return runShortRangeGame(seed, mapRadius, 'center_torso');
 }
@@ -583,6 +592,10 @@ describe('GameEngine', () => {
             payload,
           }),
         );
+        // The recordings are older than this field.
+        const { meleeDamageOnce: _, ...recordedOpening } = events[0]
+          .payload as IGameCreatedPayload;
+        events[0].payload = recordedOpening;
         expectNoMekStacking(session.events);
         const declarations = events.filter(
           ({ type }) =>

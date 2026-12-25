@@ -73,6 +73,7 @@ export function applyGameCreated(
     ...state,
     ...(payload.directResolution ? { directResolution: true as const } : {}),
     ...seedTorsoLoss(payload),
+    ...(payload.meleeDamageOnce ? { meleeDamageOnce: true as const } : {}),
     ...(battleRuleEnabled(payload, 'sequencedTurns')
       ? { sequencedTurns: true as const }
       : {}),

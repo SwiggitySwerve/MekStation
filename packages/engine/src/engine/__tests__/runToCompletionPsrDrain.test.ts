@@ -17,6 +17,7 @@ import {
   LockState,
   MovementType,
   PSRTrigger,
+  type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
@@ -269,6 +270,33 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
       expect(owed).toBeGreaterThan(0);
     },
   );
+
+  it('counts a melee hit once in the damage of its phase', () => {
+    let hits = 0;
+    const force = { tonnage: 50, location: 'center_torso' };
+    for (const seed of [1, 2, 3]) {
+      const { id, events } = play(seed, 1, force);
+      let start = 0;
+      events.forEach((event, index) => {
+        if (event.type !== GameEventType.PhaseChanged) return;
+        const phase = events.slice(start, index);
+        start = index;
+        const { fromPhase } = event.payload as IPhaseChangedPayload;
+        if (fromPhase !== GamePhase.PhysicalAttack) return;
+        const { units } = deriveState(id, events.slice(0, index));
+        for (const unit of Object.values(units)) {
+          const taken = phase
+            .filter(({ type }) => type === GameEventType.DamageApplied)
+            .map(({ payload }) => payload as IDamageAppliedPayload)
+            .filter(({ unitId }) => unitId === unit.id)
+            .reduce((sum, hit) => sum + (hit.phaseDamage ?? hit.damage), 0);
+          if (taken > 0) hits++;
+          expect(unit.damageThisPhase ?? 0).toBe(taken);
+        }
+      });
+    }
+    expect(hits).toBeGreaterThan(0);
+  });
 
   it.each([7, 1])(
     'T-D2 the drain draws from the seeded stream, so a seed repeats exactly (radius %i)',
