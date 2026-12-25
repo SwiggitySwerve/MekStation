@@ -131,4 +131,24 @@ describe('mergeRunMovementRangeHexes', () => {
       }),
     ]);
   });
+
+  it('keeps the automatic landing consequence on every merged option', () => {
+    const landing = {
+      automaticLandingRequired: true,
+      automaticLandingReason: 'WiGE moved fewer than 5 hexes.',
+      automaticLandingMode: 'wige' as const,
+      automaticLandingDistance: 2,
+      automaticLandingMinimumDistance: 5,
+    };
+
+    const merged = mergeRunMovementRangeHexes(
+      [{ ...runRangeHex, ...landing }],
+      [{ ...walkRangeHex, ...landing }],
+    );
+
+    expect(merged[0].movementModeOptions).toEqual([
+      expect.objectContaining({ movementType: MovementType.Run, ...landing }),
+      expect.objectContaining({ movementType: MovementType.Walk, ...landing }),
+    ]);
+  });
 });
