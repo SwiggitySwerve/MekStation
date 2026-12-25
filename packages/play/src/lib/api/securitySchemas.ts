@@ -351,6 +351,8 @@ export const CreateCoopMissionMatchBodySchema =
               .max(Number.MAX_SAFE_INTEGER),
           })
           .strict(),
+        /** The host lets the other forces of this battle arrive later. */
+        forcesArriveLater: z.literal(true).optional(),
         contributions: z
           .array(
             z

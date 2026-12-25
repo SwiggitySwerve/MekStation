@@ -116,6 +116,7 @@ export async function prepareCoopMission(
     selectedUnits: roster.units,
     roster,
     launch: launchCoopMission,
+    forcesArriveLater: input.forcesArriveLater,
     ...(input.hidden && { hidden: hiddenInformationOf(input.hidden) }),
     beforeLaunch: () => {
       if (store.getState().dayAdvanceInFlight)

@@ -17,7 +17,9 @@ import React from 'react';
 
 import type { ICampaignSyncWebSocket } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { ReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
+import type { IContract } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {
@@ -237,6 +239,74 @@ function makeSoloLaunchCampaign(name: string) {
     missions: new Map([[mission.id, mission]]),
   };
 }
+
+/** A battle of the host's force, to which the guest's force has to travel. */
+function makeTravelCampaign(
+  battle: Partial<IContractBattle> = {},
+  reinforcementsArriveLater = true,
+) {
+  const campaign = createCampaign('Travel', 'mercenary');
+  const own = makeForce('force-host', ['u-host-1']);
+  const theirs = makeForce('force-guest', ['u-guest-1']);
+  const contract: IContract = {
+    ...createContract({
+      id: 'mission-alpha',
+      name: 'Selected mission',
+      employerId: 'davion',
+      targetId: 'kurita',
+    }),
+    battles: [
+      {
+        id: 'scn-1',
+        forceId: own.id,
+        role: CombatRole.FRONTLINE,
+        enemy: 'Kurita',
+        scenarioType: 'standup',
+        conditions: {},
+        strengthPercent: 100,
+        offeredOn: '3025-06-12',
+        dueOn: '3025-06-19',
+        ...battle,
+      },
+    ],
+  };
+  return {
+    ...campaign,
+    id: 'campaign-coop-1',
+    options: { ...campaign.options, reinforcementsArriveLater },
+    missions: new Map([[contract.id, contract]]),
+    forces: new Map([
+      [own.id, own],
+      [theirs.id, theirs],
+    ]),
+    coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+  };
+}
+
+/** Only a campaign with a shared log can start a shared battle. */
+async function inSharedCampaign(work: () => Promise<void>): Promise<void> {
+  const head = { branchId: 'main', revision: 3, effectiveGeneration: 1 };
+  const reply = (body: object) =>
+    ({ ok: true, status: 200, json: async () => body }) as Response;
+  const answer = global.fetch;
+  global.fetch = async (url, init) => {
+    if (String(url).endsWith('/head')) return reply({ kind: 'head', ...head });
+    if (String(url).endsWith('/launch-authority'))
+      return reply({ kind: 'current', head });
+    return answer(url, init);
+  };
+  try {
+    await act(work);
+  } finally {
+    global.fetch = answer;
+  }
+}
+
+const TURNED_BACK = {
+  reinforcements: {
+    'force-guest': { result: 'turnedBack' as const, unitIds: ['u-guest-1'] },
+  },
+};
 
 describe('CoopMissionLaunchPage - staged participation sync', () => {
   beforeEach(() => {
@@ -860,25 +930,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
 
     const launchButton = await screen.findByTestId('coop-launch-mission');
     await waitFor(() => expect(launchButton).not.toBeDisabled());
-    // Only a campaign with a shared log can start a shared battle.
-    const head = { branchId: 'main', revision: 3, effectiveGeneration: 1 };
-    const reply = (body: object) =>
-      ({ ok: true, status: 200, json: async () => body }) as Response;
-    const answer = global.fetch;
-    global.fetch = async (url, init) => {
-      if (String(url).endsWith('/head'))
-        return reply({ kind: 'head', ...head });
-      if (String(url).endsWith('/launch-authority'))
-        return reply({ kind: 'current', head });
-      return answer(url, init);
-    };
-    try {
-      await act(async () => {
-        launchButton.click();
-      });
-    } finally {
-      global.fetch = answer;
-    }
+    await inSharedCampaign(async () => launchButton.click());
     expect(mockLaunchCoopMission.mock.calls[0][3].mission.hidden).toEqual(
       hidden,
     );
@@ -886,6 +938,93 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     page.unmount();
     await open();
     expect(setting()).toHaveValue('');
+  });
+
+  it('lets the host have other forces arrive later, and shows what they roll', async () => {
+    mockGetCampaign.mockReturnValue(makeTravelCampaign());
+    publishCoopParticipation({
+      matchId: 'match-launch-1',
+      missionId: 'mission-alpha',
+      playerId: 'guest',
+      role: 'guest',
+      choice: 'deploy',
+      forceId: 'force-guest',
+    });
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    fireEvent.click(screen.getByTestId('participation-deploy'));
+    fireEvent.change(screen.getByLabelText('Your Force'), {
+      target: { value: 'force-host' },
+    });
+    // As before until the host chooses otherwise.
+    const arrival = () => screen.getByTestId('coop-mission-arrival');
+    expect(arrival()).toHaveTextContent(
+      'Arrival · All Forces Start on the Map',
+    );
+    expect(screen.queryByTestId('coop-reinforcements')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Arrival'), {
+      target: { value: 'later' },
+    });
+    expect(arrival()).toHaveTextContent('Arrival · Other Forces Arrive Later');
+    expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
+      /Force force-guest \(The Other Player\).*The Other Player may have to sit this battle out: \d+% that their only force is turned back or caught\./,
+    );
+
+    const launchButton = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launchButton).not.toBeDisabled());
+    mockLaunchCoopMission.mockResolvedValueOnce({
+      ok: false,
+      retryable: false,
+      rolled: ['force-guest'],
+      error: 'The reinforcements have rolled. Launch the mission again.',
+    });
+    mockLoadPersistedCampaign.mockImplementation(async () => {
+      mockGetCampaign.mockReturnValue(makeTravelCampaign(TURNED_BACK));
+      mockCampaignStoreApi = { ...mockCampaignStoreApi };
+      return true;
+    });
+    await inSharedCampaign(async () => launchButton.click());
+    expect(
+      mockLaunchCoopMission.mock.calls[0][3].mission.forcesArriveLater,
+    ).toBe(true);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('coop-launch-error')).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/Force force-guest/);
+    expect(dialog).toHaveTextContent(/turned back/i);
+
+    await inSharedCampaign(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Go to Battle' }));
+    });
+    // The other player's force stays out, so that player watches from HQ.
+    expect(mockLaunchCoopMission.mock.calls[1][1]).toEqual([
+      expect.objectContaining({ role: 'host', participation: 'deploy' }),
+      expect.objectContaining({ role: 'guest', participation: 'command-hq' }),
+    ]);
+    expect(mockRouterPush).toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'the campaign does not use the option',
+      {},
+      false,
+      'All Forces Start on the Map',
+    ],
+    [
+      'forces have rolled already',
+      TURNED_BACK,
+      true,
+      'Other Forces Arrive Later',
+    ],
+  ])('holds the arrival when %s', async (_name, battle, option, words) => {
+    mockGetCampaign.mockReturnValue(makeTravelCampaign(battle, option));
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    expect(screen.getByLabelText('Arrival')).toBeDisabled();
+    expect(screen.getByTestId('coop-mission-arrival')).toHaveTextContent(words);
   });
 
   it('launches a co-op mission and has the server settle it', async () => {
@@ -1954,6 +2093,63 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(facts()).not.toHaveTextContent('Unless');
     await act(async () => sockets[0].inject(hostPick));
     expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
+  });
+
+  it('tells a guest that forces arrive later, and reads the results once', async () => {
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Guest',
+    });
+    const guestCampaign = {
+      ...makeTravelCampaign(),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    };
+    mockGetCampaign.mockReturnValue(guestCampaign);
+    const view = await act(async () => render(<CoopMissionLaunchPage />));
+    const arrival = () => screen.getByTestId('coop-guest-arrival');
+    expect(arrival()).toHaveTextContent('All Forces Start on the Map');
+    sockets[0].open();
+    await settle();
+    fireEvent.click(screen.getByTestId('participation-deploy'));
+    fireEvent.change(screen.getByLabelText('Your Force'), {
+      target: { value: 'force-guest' },
+    });
+    const hostPick = (rolled: number) => ({
+      kind: 'CampaignParticipation',
+      matchId: MATCH,
+      ts: TS,
+      playerId: 'pid-gm-1',
+      role: 'host',
+      participation: {
+        missionId: 'mission-alpha',
+        choice: 'deploy',
+        forceId: 'force-host',
+      },
+      later: { battleId: 'scn-1', rolled },
+    });
+    mockLoadPersistedCampaign.mockClear();
+    await act(async () => sockets[0].inject(hostPick(0)));
+    expect(arrival()).toHaveTextContent('Other Forces Arrive Later');
+    expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
+      /You may have to sit this battle out: \d+% that your only force/,
+    );
+    expect(mockLoadPersistedCampaign).not.toHaveBeenCalled();
+
+    mockLoadPersistedCampaign.mockImplementation(async () => {
+      mockGetCampaign.mockReturnValue({
+        ...guestCampaign,
+        missions: makeTravelCampaign(TURNED_BACK).missions,
+      });
+      return true;
+    });
+    await act(async () => sockets[0].inject(hostPick(1)));
+    expect(mockLoadPersistedCampaign).toHaveBeenCalledTimes(1);
+    view.rerender(<CoopMissionLaunchPage />);
+    expect(screen.getByTestId('coop-reinforcements')).toHaveTextContent(
+      /turned back/i,
+    );
   });
 
   it('forgets a removed player, so nobody waits for them', async () => {

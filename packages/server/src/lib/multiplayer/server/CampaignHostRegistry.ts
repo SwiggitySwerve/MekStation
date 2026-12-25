@@ -4,6 +4,7 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
+import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
 import {
@@ -92,12 +93,15 @@ export interface ICampaignHostRegistryEntry {
     missionId: string,
   ) => readonly ICampaignParticipationRecord[];
   /**
-   * The words for the ground the host chose for a mission, while this session
-   * runs. The host's page holds the choice and says it again when it connects.
+   * What the host chose for a mission's battle, while this session runs. The
+   * host's page holds the choices and says them again when it connects.
    */
-  readonly getMissionGround: (missionId: string) => string | undefined;
-  /** Returns whether the words changed; undefined takes them back. */
-  readonly setMissionGround: (missionId: string, words?: string) => boolean;
+  readonly getHostChoices: (missionId: string) => MissionHostChoices;
+  /** Returns whether they changed. */
+  readonly setHostChoices: (
+    missionId: string,
+    choices: MissionHostChoices,
+  ) => boolean;
   readonly advanceRevision: (next: number) => void;
   readonly setActiveBranch: (next: string | null) => void;
   readonly hasReconciledBattle: (matchId: string) => boolean;
@@ -127,7 +131,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   private missionForces: MissionForces;
   private currentRevision: number;
   private currentActiveBranch: string | null;
-  private readonly missionGrounds = new Map<string, string>();
+  private readonly hostChoices = new Map<string, MissionHostChoices>();
   private readonly reconciledBattleIds = new Set<string>();
   private readonly endedListeners = new Set<() => void>();
   private connections = 0;
@@ -191,14 +195,20 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     );
   };
 
-  getMissionGround = (missionId: string): string | undefined =>
-    this.missionGrounds.get(missionId);
+  getHostChoices = (missionId: string): MissionHostChoices =>
+    this.hostChoices.get(missionId) ?? {};
 
-  setMissionGround = (missionId: string, words?: string): boolean => {
-    if (this.missionGrounds.get(missionId) === words) return false;
-    if (words === undefined) this.missionGrounds.delete(missionId);
-    else this.missionGrounds.set(missionId, words);
-    return true;
+  setHostChoices = (
+    missionId: string,
+    { ground, later }: MissionHostChoices,
+  ): boolean => {
+    const before = this.getHostChoices(missionId);
+    this.hostChoices.set(missionId, { ground, later });
+    return (
+      before.ground !== ground ||
+      before.later?.battleId !== later?.battleId ||
+      before.later?.rolled !== later?.rolled
+    );
   };
 
   advanceRevision = (next: number): void => {

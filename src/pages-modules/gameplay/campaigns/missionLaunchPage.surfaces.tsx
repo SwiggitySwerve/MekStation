@@ -67,6 +67,8 @@ interface ICoopMissionLaunchSurfaceProps {
   /** What the battle hides; empty for nothing. */
   readonly hidden: string;
   readonly onHiddenChange: (hidden: string) => void;
+  /** The control of who starts on the map, or for a guest the host's choice. */
+  readonly arrival?: React.ReactNode;
   /** For a guest: the words of the ground the host chose, if any. */
   readonly hostGround?: string;
   readonly breadcrumbs: BreadcrumbItem[];
@@ -261,6 +263,7 @@ export function CoopMissionLaunchSurface({
   playerUnits,
   hidden,
   onHiddenChange,
+  arrival,
   hostGround,
   breadcrumbs,
   isLaunching,
@@ -352,6 +355,7 @@ export function CoopMissionLaunchSurface({
             />
           </>
         )}
+        {arrival}
         {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
         {children}
 

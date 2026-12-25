@@ -423,9 +423,7 @@ export class CrewBattle {
     const errors = refusals(
       await this.order(chooser, {
         kind: 'AdvancePhase',
-        ...(winner !== null && this.owners === TEAM_OWNERS
-          ? { firstMover: winner }
-          : {}),
+        ...(winner !== null ? { firstMover: winner } : {}),
       }),
     );
     if (errors.length > 0) throw new Error(errors.join());

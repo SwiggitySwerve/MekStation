@@ -10,6 +10,7 @@
  * result is kept on the battle, and the dice belong to the battle and the
  * force, so another launch never rolls anew.
  */
+import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
@@ -166,26 +167,39 @@ export function reinforcementTarget({
 }
 
 /**
+ * Whether forces from elsewhere arrive later in this battle of a co-op campaign:
+ * the host chose it, or some have rolled already. Otherwise everybody starts on
+ * the map, since a player whose only force is late would have to wait. The
+ * battle of an intercepted force always has its terms: nobody else fights it.
+ */
+export const coopForcesArriveLater = (
+  { interceptedFrom, reinforcements = {} }: IContractBattle,
+  chosen: boolean,
+): boolean =>
+  chosen || !!interceptedFrom || Object.keys(reinforcements).length > 0;
+
+/**
  * The terms the units of a contract battle arrive under, or undefined when
- * everybody starts on the map: the campaign does not use the rule, the battle
- * belongs to no force, or several players share it, since one of them could
- * have to wait.
+ * everybody starts on the map: the campaign does not use the rule, or the battle
+ * belongs to no force, or it is a co-op battle whose host did not choose it.
  */
 export function reinforcementTerms(
   campaign: ICampaign,
   missionId: string | null,
   battle: IContractBattle | undefined,
   roster: ICommandRoster,
+  /** Co-op: the host lets other forces arrive later in this battle. */
+  chosen = false,
 ): IReinforcementTerms | undefined {
   const contract = missionId ? campaign.missions.get(missionId) : undefined;
   const force = battle && forceAtBattle(campaign, battle);
   if (
     !campaign.options.reinforcementsArriveLater ||
-    campaign.coopSession ||
     !contract ||
     !isContract(contract) ||
     !battle ||
-    !force
+    !force ||
+    (campaign.coopSession && !coopForcesArriveLater(battle, chosen))
   )
     return undefined;
   const { interceptedFrom } = battle;
@@ -286,6 +300,15 @@ function interceptionTerms(unitIds: readonly string[]): IReinforcementTerms {
     roll: () => ({ result: 'onTime' }),
   };
 }
+
+/** Whether an earlier roll keeps every one of these units out of the battle. */
+export const forceStaysOut = (
+  terms: IReinforcementTerms | undefined,
+  unitIds: readonly string[],
+): boolean =>
+  !!terms &&
+  unitIds.length > 0 &&
+  unitIds.every((unitId) => terms.refusalOf(unitId));
 
 export interface IEarlierLaunches {
   /** Units that cannot reach the battle, and why. */
@@ -402,14 +425,22 @@ export const reinforcementsAmong = <T extends { readonly unitId: string }>(
 ): readonly T[] =>
   terms ? units.filter(({ unitId }) => !terms.present.has(unitId)) : [];
 
+/** Reads a custom design in this version, or as it is now. */
+type CustomDesignReader = (
+  version: number | undefined,
+) => ReadCustomCombatDefinition;
+
 /** How fast a design comes to a battle. */
-async function designArrivalSpeed({
-  unitRef,
-  sourceVersion,
-}: {
-  readonly unitRef: string;
-  readonly sourceVersion?: number;
-}): Promise<number | undefined> {
+async function designArrivalSpeed(
+  {
+    unitRef,
+    sourceVersion,
+  }: {
+    readonly unitRef: string;
+    readonly sourceVersion?: number;
+  },
+  readCustom?: CustomDesignReader,
+): Promise<number | undefined> {
   // The rule comes with the battle engine, which a page loads on demand.
   const [{ adaptUnit }, { customCombatVersionReader }] = await Promise.all([
     import('@/engine/adapters/CompendiumAdapter'),
@@ -418,23 +449,28 @@ async function designArrivalSpeed({
   const unit = await adaptUnit(
     unitRef,
     {},
-    sourceVersion === undefined
-      ? undefined
-      : customCombatVersionReader(sourceVersion),
+    readCustom
+      ? readCustom(sourceVersion)
+      : sourceVersion === undefined
+        ? undefined
+        : customCombatVersionReader(sourceVersion),
   );
   return unit ? arrivalSpeed(unit) : undefined;
 }
 
+/** `readCustom`: where a server keeps custom designs; a page asks the server. */
 export async function readArrivalSpeeds(
   units: readonly Pick<
     IRosterUnitProjection,
     'unitId' | 'unitRef' | 'sourceVersion'
   >[],
+  readCustom?: CustomDesignReader,
 ): Promise<ReadonlyMap<string, number>> {
   const rows = await Promise.all(
     units.map(async ({ unitId, unitRef, sourceVersion }) => {
       const speed =
-        unitRef && (await designArrivalSpeed({ unitRef, sourceVersion }));
+        unitRef &&
+        (await designArrivalSpeed({ unitRef, sourceVersion }, readCustom));
       return speed === undefined || speed === ''
         ? []
         : [[unitId, speed] as const];

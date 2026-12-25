@@ -744,8 +744,21 @@ export type ICampaignParticipationPayload = z.infer<
   typeof CampaignParticipationPayloadSchema
 >;
 
-/** The words for the ground the host chose; a board name has up to 100. */
-const missionGroundWordsSchema = z.string().min(1).max(120).optional();
+/** What the host chose for the battle, for the others to read. */
+const missionHostChoicesShape = {
+  /** The words for the ground; a board name has up to 100. */
+  ground: z.string().min(1).max(120).optional(),
+  /** The battle other forces arrive later in, and how many have rolled. */
+  later: z
+    .object({
+      battleId: z.string().min(1),
+      rolled: z.number().int().nonnegative(),
+    })
+    .optional(),
+};
+export type MissionHostChoices = z.infer<
+  z.ZodObject<typeof missionHostChoicesShape>
+>;
 
 export const CampaignParticipationSchema = z.object({
   kind: z.literal('CampaignParticipation'),
@@ -756,8 +769,8 @@ export const CampaignParticipationSchema = z.object({
   forPlayerId: z.string().min(1).optional(),
   /** Sent on opening the page: keeps the pick that already stands. */
   asDefault: z.boolean().optional(),
-  /** Counts only from the host, with their own pick. */
-  ground: missionGroundWordsSchema,
+  // These count only from the host, with their own pick.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
@@ -1259,8 +1272,8 @@ const CampaignParticipationMessageSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   role: CampaignSyncRoleSchema,
-  /** On the host's pick only. */
-  ground: missionGroundWordsSchema,
+  // On the host's pick only.
+  ...missionHostChoicesShape,
   participation: CampaignParticipationPayloadSchema,
 });
 
