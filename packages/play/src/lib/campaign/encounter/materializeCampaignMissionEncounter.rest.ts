@@ -19,7 +19,11 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
-import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
+import {
+  loadAircraftForces,
+  loadRatedForces,
+  loadVehicleForces,
+} from '@/constants/scenario/rats/factionForces';
 import { soloFormationFor } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
   type BattleAir,
@@ -33,12 +37,14 @@ import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-import { selectBattleOpponents } from './battleOpponents';
+import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
 import {
   battleSetup,
   formatScenarioType,
   missionMapRadius,
 } from './buildEncounterFromScenario';
+import { bringsAirSupport } from './enemyAirSupport';
+import { enemyLancesOf } from './enemyLances';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -214,6 +220,23 @@ export async function createConfiguredEncounter({
   return encounterId;
 }
 
+/** How well the enemy is equipped, and whether vehicles and aircraft help it. */
+export const enemyBrings = (
+  { options }: CampaignMissionSource,
+  mission: IMission | undefined,
+  battle: IContractBattle | undefined,
+): Pick<
+  Parameters<typeof selectBattleOpponents>[0],
+  'equipment' | 'lances' | 'airSupport'
+> => ({
+  equipment: enemyEquipmentOf(mission),
+  airSupport: bringsAirSupport(battle, options),
+  lances: enemyLancesOf(
+    options,
+    battle && battleSetup(battle).mapConfig.conditions,
+  ),
+});
+
 /** What the enemy is measured against: a Battle Value and so many units. */
 interface IMeasuredForce {
   readonly playerBV: number;
@@ -306,7 +329,11 @@ export async function opponentsFor({
     throw new Error('The deployed force has no Battle Value.');
   // The tables of what a faction fields come with the map.
   await loadStarMap();
-  if (request.equipment !== undefined) await loadRatedForces();
+  await Promise.all([
+    request.equipment !== undefined && loadRatedForces(),
+    request.lances && loadVehicleForces(),
+    request.airSupport && loadAircraftForces(),
+  ]);
   // A design's file is read once it is drawn. One that would die in this air is
   // struck from the table and the enemy drawn again.
   const doomed = new Set<string>();

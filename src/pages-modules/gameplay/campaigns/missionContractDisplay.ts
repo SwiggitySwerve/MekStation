@@ -16,6 +16,7 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
 import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
@@ -115,9 +116,9 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  campaign: {
+  campaign: Pick<ICampaign, 'coopSession'> & {
+    readonly options?: ICampaign['options'];
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
-    readonly coopSession?: unknown;
   },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
@@ -149,6 +150,9 @@ export function battleFacts(
           : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
       }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
+    ...(bringsAirSupport(battle, campaign.options)
+      ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]
+      : []),
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },
     { label: 'Conditions', value: describeBattleConditions(conditions) },

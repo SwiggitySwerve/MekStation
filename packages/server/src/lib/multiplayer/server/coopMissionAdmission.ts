@@ -44,6 +44,8 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { bringsAirSupport } from '@/lib/campaign/encounter/enemyAirSupport';
+import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import {
   forceStaysOut,
   missionArrivals,
@@ -562,6 +564,11 @@ export function admitCoopMission(
         campaign.record.body.currentDate,
       ),
     equipment: enemyEquipmentOf(stored),
+    lances: enemyLancesOf(
+      campaign.record.body.options,
+      body.config?.environmentalConditions,
+    ),
+    airSupport: bringsAirSupport(battle, campaign.record.body.options),
     ...(ownLance.playerBV > starting.playerBV ? ownLance : starting),
     canFight: opponentCanFight(body.config?.environmentalConditions),
     // Whoever has the campaign can repeat an open mission's draw. A hidden one

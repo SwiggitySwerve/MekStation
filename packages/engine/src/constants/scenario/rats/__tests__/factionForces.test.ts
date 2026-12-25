@@ -5,15 +5,21 @@ import path from 'node:path';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { airDoom } from '@/engine/adapters/CompendiumAdapter.air';
+import { UnitTypeCategory } from '@/types/scenario';
 
 import {
   createFactionForces,
   factionForceEntries,
+  factionAircraftEntries,
+  factionVehicleEntries,
   isFactionForcesLoaded,
   loadFactionForces,
   loadRatedForces,
+  loadAircraftForces,
+  loadVehicleForces,
 } from '../factionForces';
 import { encodeShare, type IFactionForcesFile } from '../factionForcesFile';
+import troopSpace from '../seed/troop-space.json';
 
 const BATTLEMECHS = path.resolve(
   process.cwd(),
@@ -174,6 +180,81 @@ describe('the committed file', () => {
     },
   );
 
+  it('gives vehicles that move, fight and were built, to nearly everyone', async () => {
+    expect(() => factionVehicleEntries('DC', 3025)).toThrow('not loaded');
+    await loadVehicleForces();
+    const chassis = factionVehicleEntries('DC', 3025).map((e) => e.chassis);
+    expect(chassis).toContain('Bulldog Medium Tank');
+    expect(chassis).toContain('Warrior Attack Helicopter');
+    for (const [code, year] of [
+      ['DC', 3025],
+      ['PIR', 3025],
+      ['CHH', 3052],
+      ['MERC', 3140],
+    ] as const) {
+      const entries = factionVehicleEntries(code, year, 2);
+      expect(entries.length).toBeGreaterThan(20);
+      expect(
+        entries.filter(
+          ({ unitType, bv, introductionYear }) =>
+            unitType !== UnitTypeCategory.Vehicle ||
+            bv <= 0 ||
+            (introductionYear ?? 0) > year,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('gives aerospace fighters, and nothing else that flies', async () => {
+    expect(() => factionAircraftEntries('DC', 3025)).toThrow('not loaded');
+    await loadAircraftForces();
+    const chassis = factionAircraftEntries('DC', 3025).map((e) => e.chassis);
+    expect(chassis).toContain('Sabre');
+    for (const [code, year] of [
+      ['DC', 3025],
+      ['PIR', 3025],
+      ['CJF', 3052],
+      ['MERC', 3140],
+    ] as const) {
+      const entries = factionAircraftEntries(code, year, 2);
+      expect(entries.length).toBeGreaterThan(10);
+      expect(
+        entries.filter(
+          ({ sourceUnitId, unitType, bv, introductionYear }) =>
+            !sourceUnitId.startsWith('aerospace:') ||
+            unitType !== UnitTypeCategory.Aerospace ||
+            bv <= 0 ||
+            (introductionYear ?? 0) > year,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('gives the troops a vehicle carries, with their weight and value', async () => {
+    await loadVehicleForces();
+    const troops = (
+      kind: 'infantry' | 'battleArmor',
+      code: string,
+      year: number,
+    ) => factionVehicleEntries(code, year, 2, kind);
+    const kurita = troops('infantry', 'DC', 3028);
+    expect(kurita.map(({ designation }) => designation)).toContain(
+      'Foot Platoon (DCMS) (Rifle 2620+)',
+    );
+    // Nobody in the Inner Sphere has battle armor yet; the Clans do.
+    expect(troops('battleArmor', 'DC', 3028)).toEqual([]);
+    const wolf = troops('battleArmor', 'CW', 3052);
+    expect(wolf.map(({ chassis }) => chassis)).toContain(
+      'Elemental Battle Armor',
+    );
+    const most = Math.max(...Object.values(troopSpace.vehicles).flat());
+    expect(
+      [...kurita, ...wolf].filter(
+        ({ bv, tonnage }) => bv <= 0 || tonnage <= 0 || tonnage > most,
+      ),
+    ).toEqual([]);
+  });
+
   it('names only units of the catalog', () => {
     for (const { designs } of COMMITTED)
       expect(designs.filter(([id]) => !catalog.has(id))).toEqual([]);
@@ -197,5 +278,31 @@ describe('the committed file', () => {
         designs.flatMap(([id]) => (dies(id) ? [id] : [])),
       );
     }
+    const read = (file: string): unknown =>
+      JSON.parse(fs.readFileSync(file, 'utf8'));
+    const tanks = new Map(
+      (
+        read(path.resolve('public/data/units/vehicles/index.json')) as {
+          units: { id: string; path: string }[];
+        }
+      ).units.map((unit) => [`vehicles:${unit.id}`, unit.path]),
+    );
+    const { designs } = read(
+      path.join(__dirname, '../seed/faction-forces-vehicles.json'),
+    ) as { designs: [string][] };
+    expect(designs.length).toBeGreaterThan(800);
+    // No trailer, no train and nothing that floats.
+    const odd = designs.filter(([id]) => {
+      const file = tanks.get(id);
+      if (!file) return true;
+      const { motionType, movement } = read(
+        path.resolve('public/data/units/vehicles', file),
+      ) as { motionType: string; movement: { cruiseMP: number } };
+      return (
+        !/^(Tracked|Wheeled|Hover|WiGE|VTOL)$/.test(motionType) ||
+        movement.cruiseMP === 0
+      );
+    });
+    expect(odd).toEqual([]);
   });
 });

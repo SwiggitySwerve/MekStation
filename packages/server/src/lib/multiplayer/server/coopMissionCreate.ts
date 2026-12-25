@@ -9,7 +9,11 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
+import {
+  loadRatedForces,
+  loadVehicleForces,
+  loadAircraftForces,
+} from '@/constants/scenario/rats/factionForces';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -81,8 +85,13 @@ export async function openCoopMissionSession(
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
   // Admission draws the enemy from the tables that come with the map, or from
-  // those of its rating.
-  await Promise.all([loadStarMap(), loadRatedForces()]);
+  // those of its rating, its vehicles and its aircraft.
+  await Promise.all([
+    loadStarMap(),
+    loadRatedForces(),
+    loadVehicleForces(),
+    loadAircraftForces(),
+  ]);
   return entry;
 }
 

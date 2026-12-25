@@ -22,6 +22,7 @@ import {
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
+import { enemyLancesOf } from '@/lib/campaign/encounter/enemyLances';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -43,7 +44,10 @@ import { canonicalTokenPayload } from '../auth';
 
 export const FIXTURE_AT = '2026-09-27T00:00:00.000Z';
 
-/** The enemy of the default fixture's mission against the units that deploy. */
+/**
+ * The enemy of the default fixture's mission against the units that deploy.
+ * Needs `loadVehicleForces`.
+ */
 export function expectedOpponents(
   campaignId: string,
   missionId: string,
@@ -53,10 +57,11 @@ export function expectedOpponents(
   readonly unitRef: string;
   readonly side: 'opponent';
 }[] {
-  const { missions, currentDate } = buildPopulatedCampaign();
+  const { missions, currentDate, options } = buildPopulatedCampaign();
   return selectBattleOpponents({
     battle: missionBattleTerms(missionId, missions.get(missionId), currentDate),
     equipment: undefined,
+    lances: enemyLancesOf(options, undefined),
     playerBV: fieldedBattleValue(
       campaignId,
       playerRefs.map((unitRef) => ({ unitRef })),

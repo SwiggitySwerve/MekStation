@@ -207,6 +207,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     ecmLineEndsOnly: false,
     probesSeeThroughWoods: false,
     ghostTargets: false,
+    // Fewer vehicles than MekHQ's 1, 2 and 3 (CampaignOption.java:1105-1110).
+    enemyMechLances: 3,
+    enemyMixedLances: 2,
+    enemyVehicleLances: 1,
+    enemyAirSupport: 0,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,
