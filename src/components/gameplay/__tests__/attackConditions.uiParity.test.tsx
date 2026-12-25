@@ -726,13 +726,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
           selectedUnitId: 'a1',
           activeTargetId: 't1',
           tokens,
-          unitBindings: session.units,
-          mapRadius: session.config.mapRadius,
-          grid: c3Grid,
-          unitWeapons,
           hitChance: null,
-          optionalRules: session.config.optionalRules,
-          environmentalConditions: session.config.environmentalConditions,
         });
         expect(preview.combatInfo?.toHitNumber).toBe(committed.toHitNumber);
 
@@ -837,13 +831,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         selectedUnitId: 'a1',
         activeTargetId: 't1',
         tokens,
-        unitBindings: session.units,
-        mapRadius: session.config.mapRadius,
-        grid,
-        unitWeapons,
         hitChance: null,
-        optionalRules: [],
-        environmentalConditions: MIXED_ENV,
       });
       const previewByWeapon = new Map(
         (preview.combatInfo?.weaponRangeOptions ?? []).map((o) => [
