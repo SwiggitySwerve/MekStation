@@ -315,10 +315,27 @@ export default function ForceDetailPage(): React.ReactElement {
   }
 
   if (!force) {
-    return (
+    return forceError ? (
+      <PageError
+        title="Could Not Load Force"
+        message={forceError}
+        backLink="/gameplay/forces"
+        backLabel="Back to Roster"
+        onRetry={() =>
+          void refreshForceDetail({
+            forceId,
+            loadForces,
+            getForce,
+            validateForce,
+            setForce,
+            setValidation,
+          })
+        }
+      />
+    ) : (
       <PageError
         title="Force Not Found"
-        message={forceError || 'The requested force could not be found.'}
+        message="The requested force could not be found."
         backLink="/gameplay/forces"
         backLabel="Back to Roster"
       />

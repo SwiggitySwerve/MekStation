@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 
 import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
 
-import { withoutEnemyFireMissions } from '../../GameplayLayout.fogEvents';
+import { withoutEnemySecrets } from '../../GameplayLayout.fogEvents';
 import { IncomingArtilleryLayer } from '../IncomingArtilleryLayer';
 
 const event = (
@@ -31,13 +31,13 @@ const fires = (attackerId: string, q: number) => [
 const units = [
   { id: 'mine', side: GameSide.Player },
   { id: 'theirs', side: GameSide.Opponent },
-] as unknown as Parameters<typeof withoutEnemyFireMissions>[1];
+] as unknown as Parameters<typeof withoutEnemySecrets>[1];
 
 const draw = (events: readonly IGameEvent[]) =>
   render(
     <svg>
       <IncomingArtilleryLayer
-        events={withoutEnemyFireMissions(events, units, GameSide.Player)}
+        events={withoutEnemySecrets(events, units, GameSide.Player)}
       />
     </svg>,
   );
@@ -71,7 +71,37 @@ it('takes the mark away when the shell has landed', () => {
 
 it('leaves every other event of an enemy in the log', () => {
   const events = fires('theirs', 2);
-  expect(withoutEnemyFireMissions(events, units, GameSide.Player)).toEqual([
+  expect(withoutEnemySecrets(events, units, GameSide.Player)).toEqual([
     events[1],
   ]);
+});
+
+it('keeps nothing of an enemy back once the battle is over', () => {
+  const events = [
+    ...fires('theirs', 2),
+    event(GameEventType.GameEnded, 'mine', {}),
+  ];
+  expect(withoutEnemySecrets(events, units, GameSide.Player)).toEqual(events);
+});
+
+it("leaves an enemy's demolition orders out of the log, and no others", () => {
+  const order = (unitId: string, name: string) =>
+    event(GameEventType.UnitOrderGiven, unitId, { unitId, order: name });
+  const kept = [
+    order('mine', 'lay-charges'),
+    order('mine', 'detonate-charges'),
+    order('theirs', 'shut-down'),
+  ];
+  expect(
+    withoutEnemySecrets(
+      [
+        ...kept,
+        order('theirs', 'lay-charges'),
+        order('theirs', 'set-charges'),
+        order('theirs', 'detonate-charges'),
+      ],
+      units,
+      GameSide.Player,
+    ),
+  ).toEqual(kept);
 });

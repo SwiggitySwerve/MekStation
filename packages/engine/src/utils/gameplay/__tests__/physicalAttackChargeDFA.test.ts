@@ -13,7 +13,6 @@ import { describe, it, expect } from '@jest/globals';
 
 import {
   GameEventType,
-  GamePhase,
   GameSide,
   type IGameConfig,
   type IGameEvent,

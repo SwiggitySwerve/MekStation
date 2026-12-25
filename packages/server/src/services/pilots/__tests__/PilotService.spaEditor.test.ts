@@ -64,8 +64,6 @@ const mockRepo = {
           defeats: 0,
           draws: 0,
           totalKills: 0,
-          killRecords: [],
-          missionHistory: [],
           xp: options.startingXp ?? 0,
           totalXpEarned: options.startingXp ?? 0,
           rank: 'MechWarrior',

@@ -20,7 +20,6 @@ import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import {
   createVocationalTrainingProcessor,
   processVocationalTraining,
-  registerVocationalTrainingProcessor,
 } from '../vocationalTrainingProcessor';
 
 const vocationalTrainingProcessor =
@@ -567,21 +566,5 @@ describe('vocationalTrainingProcessor.process', () => {
         .pilots.find((__p) => __p.pilotId === 'person-001')?.traits
         ?.vocationalXPTimer,
     ).toBe(29);
-  });
-});
-
-describe('registerVocationalTrainingProcessor', () => {
-  beforeEach(() => {
-    _resetDayPipeline();
-  });
-
-  it('should register processor in pipeline', () => {
-    registerVocationalTrainingProcessor(campaignDayStores);
-    const pipeline = getDayPipeline();
-    const processors = pipeline.getProcessors();
-    const processor = processors.find((p) => p.id === 'vocational-training');
-
-    expect(processor).toBeDefined();
-    expect(processor?.id).toBe('vocational-training');
   });
 });

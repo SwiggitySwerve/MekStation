@@ -50,15 +50,14 @@ ENV HOSTNAME="0.0.0.0"
 # on 0.0.0.0, so containers sharing its Docker network can also reach it.
 ENV MEKSTATION_CONTAINER_LISTEN=all-interfaces
 
-# Copy necessary files from builder. public/ already includes data/ (units,
-# equipment) and record-sheets/, so they are not copied a second time.
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# The server writes to data/ (SQLite) and creates simulation-reports/ (saved
+# replays) itself, so nextjs owns /app. Owners are set here and by COPY: a
+# recursive chown after the copy would store every file a second time.
+RUN mkdir -p data && chown nextjs:nodejs . data
 
-# Create data directory for SQLite and set permissions
-RUN mkdir -p /app/data && \
-    chown -R nextjs:nodejs /app
+# The hydrated standalone folder is the whole app: it already includes public/
+# and .next/static.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 
 # Switch to non-root user
 USER nextjs

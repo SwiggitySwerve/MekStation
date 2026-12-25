@@ -18,6 +18,7 @@ import { PageLayout, SearchField, Select } from '@/components/ui';
 import { LogHeading } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import {
+  activityCategoriesFor,
   campaignActivityFeedNotice,
   displayRowsFromCampaignActivityFeed,
 } from '@/lib/campaign/activity/campaignActivityDisplay';
@@ -28,15 +29,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { ACTIVITY_LOG_CATEGORIES } from '@/types/campaign/ActivityLog';
-
-const CATEGORY_OPTIONS = [
-  { value: 'all', label: 'All Categories' },
-  ...ACTIVITY_LOG_CATEGORIES.map((value) => ({
-    value,
-    label: CATEGORY_LABELS[value],
-  })),
-];
+import { plural } from '@/utils/formatting/plural';
 
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
@@ -71,7 +64,7 @@ export default function CampaignActivityLogPage(): React.ReactElement {
   return (
     <PageLayout
       title="Activity Log"
-      subtitle={`${campaign.name} — ${rows.length} entries`}
+      subtitle={`${campaign.name} — ${plural(rows.length, 'entry', 'entries')}`}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
     >
@@ -109,7 +102,13 @@ export default function CampaignActivityLogPage(): React.ReactElement {
                 onChange={(e) =>
                   setCategory(e.target.value as ActivityLogCategory | 'all')
                 }
-                options={CATEGORY_OPTIONS}
+                options={[
+                  { value: 'all', label: 'All Categories' },
+                  ...activityCategoriesFor(rows).map((value) => ({
+                    value,
+                    label: CATEGORY_LABELS[value],
+                  })),
+                ]}
               />
             </div>
             <div className="min-w-48 flex-1 sm:max-w-xs">

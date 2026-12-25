@@ -394,9 +394,8 @@ export function connectCampaignSyncTransport(
         rejoining = false;
         retries = 0;
       }
-      updateLastSeq(message, (sequence) => {
-        lastSeq = Math.max(lastSeq, sequence);
-      });
+      const event = campaignEventFromMessage(message);
+      if (event) lastSeq = Math.max(lastSeq, event.sequence);
       resumeAfter = Math.max(resumeAfter, lastSeq, baselineRevision(message));
       listeners.forEach((handler) => handler(message));
       if (
@@ -647,18 +646,6 @@ function baselineRevision(message: IServerMessage): number {
   return event?.type === 'CampaignSnapshotPublished'
     ? ((event.payload as { revision?: number } | undefined)?.revision ?? -1)
     : -1;
-}
-
-function updateLastSeq(
-  message: IServerMessage,
-  setSequence: (sequence: number) => void,
-): void {
-  if (
-    (message.kind === 'CampaignSnapshot' || message.kind === 'CampaignEvent') &&
-    isCampaignWireEvent(message.event)
-  ) {
-    setSequence(message.event.sequence);
-  }
 }
 
 export function campaignEventFromMessage(

@@ -130,8 +130,6 @@ export function buildTacticalActionContext({
     ...(isInFlight(selectedUnit ?? undefined)
       ? { activeUnitInFlight: true }
       : {}),
-    activeUnitInfantryMounted: selectedUnit?.infantryMounted,
-    activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,
     optionalRules,
     movementCapability: selectedMovementCapability,

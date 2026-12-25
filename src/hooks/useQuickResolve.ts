@@ -1,5 +1,5 @@
 /**
- * useQuickResolve — React hook wrapping `QuickResolveService.runBatch`.
+ * useQuickResolve — React hook wrapping `runBatch`.
  *
  * Mirrors the React Query mutation pattern (without bringing in the
  * dependency): exposes `mutate(args)`, `isRunning`, `runsCompleted /

@@ -28,6 +28,7 @@ import {
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { closedSystemReason } from '@/lib/starmap/systemAccess';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 
 import {
   isStoredContractOffer,
@@ -97,7 +98,8 @@ export function sourceRowMarketIntentContext(
       if (
         offer === undefined ||
         stored === undefined ||
-        !isStoredContractOffer(stored)
+        !isStoredContractOffer(stored) ||
+        isContractInert(stored)
       ) {
         return null;
       }

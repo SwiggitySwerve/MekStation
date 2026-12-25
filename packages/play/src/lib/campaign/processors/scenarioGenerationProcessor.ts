@@ -324,7 +324,7 @@ function runScenarioGeneration(
     // Check each team for battle
     for (const team of teams) {
       // Check if battle occurs for this team
-      if (!checkForBattle(team, contract, random)) {
+      if (!checkForBattle(team, random)) {
         continue;
       }
 

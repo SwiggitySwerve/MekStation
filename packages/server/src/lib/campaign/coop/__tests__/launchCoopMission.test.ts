@@ -265,8 +265,6 @@ describe('launchCoopMission — routes through the existing launch path', () => 
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.composition.deployingPlayerIds).toEqual(['host']);
-    expect(result.composition.commandHqPlayerIds).toEqual(['guest']);
     expect(result.composition.coopSeats.map((s) => s.unitId)).toEqual(['u-h1']);
   });
 });

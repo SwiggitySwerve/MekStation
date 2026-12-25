@@ -516,12 +516,9 @@ export function boardNarcPodModifiers(
   const guided = {
     attackerTeamId: attacker.side,
     targetEcmProtected: getECMProtectedFlag(
-      attacker.position,
-      attacker.side,
-      attackerId,
       target.position,
       target.side,
-      targetId,
+      attacker.side,
       electronicWarfareFromUnits(units),
     ),
     weapon,

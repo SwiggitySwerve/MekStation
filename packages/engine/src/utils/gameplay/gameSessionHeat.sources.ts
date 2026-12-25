@@ -360,8 +360,7 @@ function calculateHeatDissipation(
     sinkCapacity +
     partialWingHeatCapacity(
       context.unitState,
-      context.options?.criticalManifestsByUnit?.get(context.unitId) ??
-        context.unitState.criticalSlotManifest,
+      context.unitState.criticalSlotManifest,
       context.options?.environmentalConditions ?? battleConditions,
     ) +
     radicalHeatSinkCooling(
@@ -381,10 +380,7 @@ function calculateHeatDissipation(
     waterDepth,
     sinkCapacity,
     context.unitState.prone,
-    legHeatSinkCapacity(
-      context.unitState,
-      context.options?.criticalManifestsByUnit?.get(context.unitId),
-    ),
+    legHeatSinkCapacity(context.unitState),
   );
   const environmentalModifier = calculateEnvironmentalHeatModifier(
     context.options?.environmentalConditions ?? battleConditions,

@@ -202,7 +202,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
     ]);
   });
 
-  it('conceals unit ids and start hexes only in a fogged match', async () => {
+  it('chooses no units for a fogged match: its players do, in the lobby', async () => {
     const create = async (fogOfWar: boolean) => {
       const { req, res, result } = mockReqRes({
         config: { mapRadius: 8, turnLimit: 20, fogOfWar },
@@ -218,10 +218,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
       }));
     };
 
-    expect(await create(true)).toEqual([
-      { unitId: 'player-1', r: undefined },
-      { unitId: 'opponent-1', r: undefined },
-    ]);
+    expect(await create(true)).toBeUndefined();
     expect(await create(false)).toEqual([
       { unitId: 'player-1-atlas-as7-d', r: 0 },
       { unitId: 'opponent-1-marauder-mad-3r', r: 0 },

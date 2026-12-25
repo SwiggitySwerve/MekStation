@@ -13,8 +13,6 @@ import type {
   CampaignEventType,
 } from '@/types/campaign/CampaignSync';
 
-import { CAMPAIGN_EVENT_TYPES } from '@/types/campaign/CampaignSync';
-
 /**
  * Default scope for each of the eight ledger event types.
  *
@@ -90,25 +88,4 @@ export function resolveCampaignEventScope(
  */
 export function freezeCampaignEvent<T extends object>(event: T): T {
   return Object.freeze(event);
-}
-
-/**
- * Runtime completeness check mirroring the replay-registry style: the
- * table must name every `CAMPAIGN_EVENT_TYPES` member exactly once.
- * The compile-time `satisfies` pin is the primary guard; this names
- * missing keys if a test constructs a partial table.
- */
-export function assertCampaignEventScopeTableCompleteness(
-  table: Record<string, CampaignEventScope> = CAMPAIGN_EVENT_DEFAULT_SCOPE,
-): void {
-  const expected = new Set<string>(CAMPAIGN_EVENT_TYPES);
-  const actual = new Set(Object.keys(table));
-  const missing = CAMPAIGN_EVENT_TYPES.filter((type) => !actual.has(type));
-  const extra = Array.from(actual).filter((type) => !expected.has(type));
-  if (missing.length > 0 || extra.length > 0) {
-    throw new Error(
-      'Campaign event scope table is not exhaustive: ' +
-        `missing=[${missing.join(', ')}] extra=[${extra.join(', ')}]`,
-    );
-  }
 }

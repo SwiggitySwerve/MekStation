@@ -14,8 +14,11 @@ import {
   type IGameEvent,
   type IGameSession,
   type IHexAttackDeclaredPayload,
+  type IUnitOrderGivenPayload,
 } from '@/types/gameplay';
 import { isIndirectOrder } from '@/utils/gameplay/artillery/indirectFire';
+import { isDemolitionOrder } from '@/utils/gameplay/demolitionState';
+import { isDetonationOrder } from '@/utils/gameplay/infantry/identity';
 
 /** Whether this audience may see the unit whose movement lock is given. */
 export type SealedLockAudience = (lock: IGameEvent) => boolean;
@@ -40,7 +43,8 @@ type SealedDeclarationType =
   | GameEventType.MovementInterrupted
   | GameEventType.AttackDeclared
   | GameEventType.HexAttackDeclared
-  | GameEventType.PhysicalAttackDeclared;
+  | GameEventType.PhysicalAttackDeclared
+  | GameEventType.UnitOrderGiven;
 
 interface IWireEvent {
   readonly type: string;
@@ -51,21 +55,26 @@ interface IWireEvent {
   readonly payload: unknown;
 }
 
-export function isMatchWireSealedDeclaration(
-  event: Pick<IGameEvent, 'type'> | { readonly type?: unknown },
-): event is Pick<IGameEvent, 'type'> & {
+/** Setting off implants is an attack too, given as an order to the unit. */
+export function isMatchWireSealedDeclaration(event: {
+  readonly type?: unknown;
+  readonly payload?: unknown;
+}): event is Pick<IGameEvent, 'type'> & {
   readonly type: SealedDeclarationType;
 } {
   return (
-    typeof event.type === 'string' &&
-    MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)
+    (typeof event.type === 'string' &&
+      MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)) ||
+    (event.type === GameEventType.UnitOrderGiven &&
+      isDetonationOrder((event.payload as IUnitOrderGivenPayload).order))
   );
 }
 
 /**
- * An order for artillery that lands on a later turn. Only its side ever sees
- * the order; the others learn the hex when the shell comes down, as MegaMek's
- * incoming marks are for the own team (ArtilleryWeaponDistantFireHandler.java:149-180).
+ * An order for artillery that lands on a later turn. Only its side sees the
+ * order while the battle runs; the others learn the hex when the shell comes
+ * down, as MegaMek's incoming marks are for the own team
+ * (ArtilleryWeaponDistantFireHandler.java:149-180).
  */
 export function isSecretFireMission({
   type,
@@ -77,6 +86,22 @@ export function isSecretFireMission({
   return (
     type === GameEventType.HexAttackDeclared &&
     isIndirectOrder(payload as IHexAttackDeclaredPayload)
+  );
+}
+
+/**
+ * An order only its side is told of while the battle runs: such artillery, or
+ * work on demolition charges. The others learn of it from what comes of it, the
+ * shell coming down or the charges going off, and of all of them at the end.
+ */
+export function isSecretOrder(event: {
+  readonly type: string;
+  readonly payload: unknown;
+}): boolean {
+  return (
+    isSecretFireMission(event) ||
+    (event.type === GameEventType.UnitOrderGiven &&
+      isDemolitionOrder((event.payload as IUnitOrderGivenPayload).order))
   );
 }
 
@@ -104,7 +129,8 @@ export function filterSealedChoices(
     events.at(-1)?.sequence ?? -1,
   );
   return events.filter((event) => {
-    if (!isMatchWireSealedDeclaration(event)) return true;
+    if (!isMatchWireSealedDeclaration(event) && !isSecretOrder(event))
+      return true;
     const actor = declarationActorId(event);
     return (
       (actor !== null && ownedIds.has(actor)) || revealed(event, everyUnit)
@@ -116,6 +142,11 @@ export function createSealedChoiceReveal(
   events: readonly IGameEvent[],
   visibleThroughSequence: number,
 ) {
+  // Once the battle is over no order is sealed, for anyone.
+  const over = events.some(
+    ({ type, sequence }) =>
+      type === GameEventType.GameEnded && sequence <= visibleThroughSequence,
+  );
   const closesAt = finalizationEvents(events, visibleThroughSequence);
   const lockFor = movementLockLookup(events, visibleThroughSequence);
   const lockOfStopped = stoppedMoveLockLookup(events);
@@ -130,13 +161,12 @@ export function createSealedChoiceReveal(
     canSeeFinalized?: SealedFinalizedAudience,
   ): boolean => {
     const declaration = readWireEvent(event);
-    if (
-      declaration === null ||
-      !isMatchWireSealedDeclaration(declaration) ||
-      isSecretFireMission(declaration)
-    ) {
-      return false;
-    }
+    if (declaration === null) return false;
+    if (over && isMatchWireSealedDeclaration(declaration)) return true;
+    if (isSecretOrder(declaration)) return over;
+    // Any other order was never sealed.
+    if (!isMatchWireSealedDeclaration(declaration))
+      return declaration.type === GameEventType.UnitOrderGiven;
     const declarationPhase = phaseForDeclaration(declaration);
     if (declarationPhase === null) return false;
     // Replay consults exactly the closes that offered this order live.
@@ -174,6 +204,13 @@ export function sealedDeclarationsRevealedBy(
   events: readonly IGameEvent[],
   revealEvent: IGameEvent,
 ): readonly IGameEvent[] {
+  if (revealEvent.type === GameEventType.GameEnded) {
+    const before = events.filter(
+      ({ sequence }) => sequence < revealEvent.sequence,
+    );
+    const shown = new Set(filterSealedChoices({ events: before }, new Set()));
+    return before.filter((event) => !shown.has(event));
+  }
   const lockedUnit = movementLockUnit(revealEvent);
   if (lockedUnit !== null) {
     return hasUnitLockReveal(events)
@@ -204,7 +241,8 @@ export function sealedDeclarationsRevealedBy(
 /**
  * The event kinds at which a sealed order can reach a viewer: a unit's
  * movement lock or a phase close. Fog-aware audiences judge a reveal by
- * the state right after one of these.
+ * the state right after one of these. The end of the battle is not one of them:
+ * it opens every order to everyone, whatever they saw.
  */
 export function isSealedChoiceRevealPoint(event: IGameEvent): boolean {
   return movementLockUnit(event) !== null || finalizedPhaseFor(event) !== null;
@@ -403,7 +441,8 @@ function phaseForDeclaration({ type, phase }: IWireEvent): GamePhase | null {
     return GamePhase.Movement;
   if (
     type === GameEventType.AttackDeclared ||
-    type === GameEventType.HexAttackDeclared
+    type === GameEventType.HexAttackDeclared ||
+    type === GameEventType.UnitOrderGiven
   )
     return GamePhase.WeaponAttack;
   if (type === GameEventType.PhysicalAttackDeclared) {

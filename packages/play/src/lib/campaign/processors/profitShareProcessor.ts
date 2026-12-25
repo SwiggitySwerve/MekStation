@@ -17,6 +17,11 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
+  CLOSURE_PAYMENT,
+  INSTALLMENT_PAYMENT,
+  SETTLEMENT_PAYMENT,
+} from '../contracts/contractPaymentIds';
+import {
   DayPhase,
   PERSONNEL_NEWS,
   type IDayEvent,
@@ -26,9 +31,9 @@ import { buildPilotLookup } from '../utils/pilotLookup';
 import { isFinalPayment } from './serviceProcessor';
 
 const CONTRACT_INCOME = [
-  'tx-contract-installment-',
-  'tx-contract-settlement-',
-  'tx-contract-close-',
+  INSTALLMENT_PAYMENT,
+  SETTLEMENT_PAYMENT,
+  CLOSURE_PAYMENT,
 ];
 
 const calendarDay = (date: Date) => date.toISOString().slice(0, 10);

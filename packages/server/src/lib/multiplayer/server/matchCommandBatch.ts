@@ -29,7 +29,10 @@ import type {
   IMatchRequestIdentity,
   IMatchCommandBatch,
   IMatchCommandReceipt,
+  MatchBatchAppendResult,
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
+import { itemAt } from '@/utils/indexed';
 
 /** Only the second database can raise this, after the match transaction
  * has committed. A failed transaction must never trigger automatic replay. */
@@ -189,4 +192,48 @@ export function firstNonContiguousSequence(
     }
   }
   return null;
+}
+
+/**
+ * The refusal for a batch that is empty or not one unbroken run of
+ * revisions, or null. Both stores ask this before writing anything.
+ */
+export function rejectMalformedBatch(
+  batch: IMatchCommandBatch,
+): MatchBatchAppendResult | null {
+  if (batch.events.length === 0) {
+    // An empty batch would commit a receipt for a command that did
+    // nothing, and a later retry would then "succeed" having still
+    // done nothing.
+    return { kind: 'empty-batch' };
+  }
+  const offending = firstNonContiguousSequence(batch);
+  if (offending !== null) {
+    return {
+      kind: 'non-contiguous',
+      expectedRevision: batch.expectedRevision,
+      offendingSequence: offending,
+    };
+  }
+  return null;
+}
+
+/** The receipt a committed, non-empty batch leaves. */
+export function buildCommandReceipt(
+  matchId: string,
+  batch: IMatchCommandBatch,
+  committedAt: string,
+): IMatchCommandReceipt {
+  return {
+    commandId: batch.commandId,
+    actorId: batch.actorId,
+    matchId,
+    firstRevision: itemAt(batch.events, 0).sequence,
+    lastRevision: itemAt(batch.events, batch.events.length - 1).sequence,
+    eventCount: batch.events.length,
+    fingerprint: matchCommandFingerprint(batch),
+    expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
+    committedAt,
+    ...commandRequestFields(batch),
+  };
 }

@@ -136,9 +136,29 @@ export interface IGameplayLayoutViewProps {
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
-export function GameplayLayoutView(
+/**
+ * On a small screen the game master's tools take the place of the unit's own
+ * orders: a tap picks the unit to correct and plots nothing.
+ */
+function withoutUnitOrders(
   view: IGameplayLayoutViewProps,
+): IGameplayLayoutViewProps {
+  return {
+    ...view,
+    planningPanel: undefined,
+    intentComposer: undefined,
+    composerDockContext: undefined,
+    attackComposerContext: undefined,
+    mpLegend: undefined,
+    onMovementModeSelect: undefined,
+  };
+}
+
+export function GameplayLayoutView(
+  props: IGameplayLayoutViewProps,
 ): React.ReactElement {
+  const gmTools = props.compact && props.shellMode === 'gm';
+  const view = gmTools ? withoutUnitOrders(props) : props;
   const {
     className,
     planningPanel,
@@ -203,7 +223,9 @@ export function GameplayLayoutView(
   const { compact } = view;
   const liveControls = compact || !!controls.battleLayout;
   const fullscreen = useBattleFullscreen(liveControls ? session.id : null);
-  const choosing = !!liveControls && !!pendingInitiativeWinner(session);
+  // Set Initiative is one of the tools, so the choice does not cover them.
+  const choosing =
+    !!liveControls && !gmTools && !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
   const showsFlightOrders =
@@ -211,6 +233,7 @@ export function GameplayLayoutView(
   // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
     liveControls &&
+    !gmTools &&
     !showsFlightOrders &&
     viewerSideOf(view) &&
     activeId &&

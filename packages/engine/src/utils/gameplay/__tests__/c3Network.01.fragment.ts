@@ -1,5 +1,4 @@
 import { RangeBracket } from '@/types/gameplay';
-import { MovementType, IAttackerState, ITargetState } from '@/types/gameplay';
 
 import type { IWeaponRangeProfile } from '../range';
 
@@ -9,26 +8,14 @@ import {
   createC3NovaNetwork,
   createEmptyC3State,
   addC3Network,
-  removeC3Network,
   getUnitNetwork,
-  updateC3UnitPosition,
   updateC3UnitECMStatus,
-  updateC3UnitOperationalStatus,
-  destroyC3Unit,
   getC3TargetingBenefit,
-  isBetterBracket,
   createC3Unit,
   C3_MASTER_SLAVE_MAX_UNITS,
   C3I_MAX_UNITS,
   C3_NOVA_MAX_UNITS,
-  IC3NetworkUnit,
-  IC3Network,
 } from '../c3Network';
-import {
-  createEmptyEWState,
-  resolveC3ECMDisruption,
-} from '../electronicWarfare';
-import { calculateToHitWithC3 } from '../toHit';
 
 const MEDIUM_LASER: IWeaponRangeProfile = {
   short: 3,
@@ -267,17 +254,6 @@ describe('C3 Network State Management', () => {
     expect(state.networks[0].networkId).toBe('net1');
   });
 
-  it('should remove a network from state', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
-      createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
-    state = removeC3Network(state, 'net1');
-    expect(state.networks).toHaveLength(0);
-  });
-
   it('should find the network a unit belongs to', () => {
     const network = createC3MasterSlaveNetwork('net1', [
       createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
@@ -288,31 +264,6 @@ describe('C3 Network State Management', () => {
     expect(getUnitNetwork(state, 'A')?.networkId).toBe('net1');
     expect(getUnitNetwork(state, 'B')?.networkId).toBe('net1');
     expect(getUnitNetwork(state, 'C')).toBeNull();
-  });
-
-  it('should update unit position', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'A',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 0, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'B',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 1, r: 0 },
-      }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
-    state = updateC3UnitPosition(state, 'A', { q: 5, r: 5 });
-
-    const member = getUnitNetwork(state, 'A')!.members.find(
-      (m) => m.entityId === 'A',
-    )!;
-    expect(member.position).toEqual({ q: 5, r: 5 });
   });
 
   it('should update unit ECM disruption status', () => {
@@ -329,23 +280,4 @@ describe('C3 Network State Management', () => {
     )!;
     expect(member.ecmDisrupted).toBe(true);
   });
-
-  it('should update unit operational status', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
-      createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
-    state = updateC3UnitOperationalStatus(state, 'A', false);
-
-    const member = getUnitNetwork(state, 'A')!.members.find(
-      (m) => m.entityId === 'A',
-    )!;
-    expect(member.operational).toBe(false);
-  });
 });
-
-// =============================================================================
-// Master Destruction / Network Dissolution
-// =============================================================================

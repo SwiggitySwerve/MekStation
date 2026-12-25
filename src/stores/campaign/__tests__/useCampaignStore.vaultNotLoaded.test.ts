@@ -122,12 +122,12 @@ describe('F1: an outcome applied before the vault loaded loads it first', () => 
     const { store, held, pilotId } = await buildUnloadedWorld();
     const options = store.getState().campaign!.options;
     const entry = battleRosterEntry(pilotId);
-    // Neither award reads the vault pilot (xpAwards.ts): a null pilot earns
-    // the same XP as the loaded one.
+    // Neither award takes the vault pilot (xpAwards.ts), so the XP is the same
+    // whether or not it was loaded.
     const xp =
-      awardScenarioXP(entry, null, options)!.amount +
-      awardKillXP(entry, null, 2, options)!.amount;
-    expect(awardKillXP(entry, null, 2, options)!.amount).toBeGreaterThan(0);
+      awardScenarioXP(entry, options).amount +
+      awardKillXP(entry, 2, options)!.amount;
+    expect(awardKillXP(entry, 2, options)!.amount).toBeGreaterThan(0);
 
     const pending = store.getState().advanceDay();
     await drain(held);

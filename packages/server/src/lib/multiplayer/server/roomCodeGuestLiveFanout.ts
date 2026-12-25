@@ -33,10 +33,7 @@ import {
   ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET,
 } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import { startCampaignGrantChannelSession } from '@/lib/campaign/delivery/campaignGrantChannelSession';
-import {
-  CAMPAIGN_EVENT_TYPES,
-  isCampaignEventScope,
-} from '@/types/campaign/CampaignSync';
+import { isProjectedDeliveryEvent } from '@/lib/campaign/replica/campaignReplicaEnvelope';
 
 export interface IRoomCodeGuestLiveFanoutDeps {
   readonly matchId: string;
@@ -144,35 +141,6 @@ async function fanOutGrantFrame(
   }
 }
 
-const CAMPAIGN_EVENT_TYPE_SET: ReadonlySet<string> = new Set(
-  CAMPAIGN_EVENT_TYPES,
-);
-
-/** True when value is a non-null object record (not an array). */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * True when the projected event has the grant-wire shape (no source
- * sequence). Rejects a `sequence` key so a journal position cannot
- * leak onto the replica or the guest CampaignEvent frame.
- */
-function isProjectedGrantEvent(
-  value: unknown,
-): value is ICampaignGrantDeliveryItem['event'] {
-  if (!isRecord(value)) return false;
-  if ('sequence' in value) return false;
-  if (typeof value['campaignId'] !== 'string') return false;
-  if (typeof value['ts'] !== 'string') return false;
-  if (typeof value['authorPlayerId'] !== 'string') return false;
-  if (typeof value['type'] !== 'string') return false;
-  if (!CAMPAIGN_EVENT_TYPE_SET.has(value['type'])) return false;
-  if (!isCampaignEventScope(value['scope'])) return false;
-  if (!isRecord(value['payload'])) return false;
-  return true;
-}
-
 /**
  * Rebuilds typed delivery items from a CampaignGrantDelivery frame.
  * Null means the frame was not a grant page and must not be ingested.
@@ -187,7 +155,7 @@ function grantItemsFromWire(
   for (const item of items) {
     if (!Number.isSafeInteger(item.deliverySequence)) return null;
     if (item.deliverySequence < 1) return null;
-    if (!isProjectedGrantEvent(item.event)) return null;
+    if (!isProjectedDeliveryEvent(item.event)) return null;
     parsed.push({
       deliverySequence: item.deliverySequence,
       event: item.event,

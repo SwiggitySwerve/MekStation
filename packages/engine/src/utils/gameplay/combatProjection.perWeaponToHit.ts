@@ -10,6 +10,7 @@ import {
   type ILOSInterveningTerrainEffect,
 } from '@/utils/gameplay/lineOfSight';
 
+import { roundExpectedDamage } from './combatProjection.expectedDamage';
 import { resolveCombatLineOfSightContext } from './combatProjection.los';
 import { weaponBracketAtDistance } from './combatProjection.targeting';
 import { deriveToHitProjection } from './combatProjection.toHit';
@@ -30,9 +31,9 @@ function expectedDamageForWeapon(
   toHitNumber: number,
   aptitude: boolean,
 ): number {
-  const expectedDamage =
-    damage * (getTwoD6HitProbability(toHitNumber, aptitude) / 100);
-  return Math.round(expectedDamage * 100) / 100;
+  return roundExpectedDamage(
+    damage * (getTwoD6HitProbability(toHitNumber, aptitude) / 100),
+  );
 }
 
 /**

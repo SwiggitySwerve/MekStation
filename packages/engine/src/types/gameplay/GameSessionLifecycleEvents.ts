@@ -76,6 +76,12 @@ export interface IGameCreatedPayload {
    * recorded before this does not carry it.
    */
   readonly wholeTorsoLoss?: true;
+  /**
+   * A melee hit counts once in the damage of its phase, on the locations it
+   * lands on. An alternating battle and the automatic runner always count so. A
+   * battle recorded before this counts the attack's total as well.
+   */
+  readonly meleeDamageOnce?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
@@ -184,6 +190,11 @@ export interface IPhaseChangedPayload {
   readonly toPhase: GamePhase;
   /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
   readonly sweptINarcPods?: readonly string[];
+  /**
+   * Units that take no turn in the new phase for a reason only their side is
+   * told. Whose turn it is stays known to all, so this is told without the why.
+   */
+  readonly sittingOut?: readonly string[];
 }
 
 /** One side's initiative in a free-for-all battle. */

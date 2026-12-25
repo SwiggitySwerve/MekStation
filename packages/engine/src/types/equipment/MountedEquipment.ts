@@ -112,7 +112,7 @@ export function createMountedEquipment(
     category: item.category,
     weight: item.weight,
     criticalSlots: item.criticalSlots,
-    heat: 'heat' in item ? (item as { heat: number }).heat : 0,
+    heat: item.heat ?? 0,
     techBase: item.techBase,
     location: undefined,
     slots: undefined,

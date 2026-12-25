@@ -50,6 +50,18 @@ export const campaignConditionSchema = z
       .nonempty()
       .readonly()
       .optional(),
+    /**
+     * Bombs the campaign's stores held when the battle began, for an aircraft
+     * that can carry some. Its side shares them (`aerospace/bombs.ts`). Absent
+     * with none in stores and in battles recorded before they were counted.
+     */
+    bombs: z
+      .strictObject({
+        he: z.int().nonnegative(),
+        cluster: z.int().nonnegative(),
+      })
+      .readonly()
+      .optional(),
   })
   .readonly();
 export type CampaignCondition = z.infer<typeof campaignConditionSchema>;

@@ -6,6 +6,7 @@ import {
   STARTING_FIRES,
   ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
+  EASIER_ARTILLERY,
   EASIER_WATER,
   IMMOBILE_CHARGES,
   LIGHTER_LEG_DAMAGE,
@@ -14,6 +15,7 @@ import {
   SPRINTING,
   PRONE_ONE_ARM,
   PROBES_THROUGH_WOODS,
+  GHOST_TARGETS_OPTION,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -129,6 +131,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.coreWater ?? false,
   },
+  coreArtillery: {
+    key: 'coreArtillery',
+    group: OptionGroupId.Combat,
+    label: EASIER_ARTILLERY.label,
+    description: EASIER_ARTILLERY.description,
+    type: 'boolean',
+    defaultValue: defaults.coreArtillery ?? false,
+  },
   walkBackwardsLevels: {
     key: 'walkBackwardsLevels',
     group: OptionGroupId.Combat,
@@ -168,6 +178,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: PROBES_THROUGH_WOODS.description,
     type: 'boolean',
     defaultValue: defaults.probesSeeThroughWoods ?? false,
+  },
+  ghostTargets: {
+    key: 'ghostTargets',
+    group: OptionGroupId.Combat,
+    label: GHOST_TARGETS_OPTION.label,
+    description: GHOST_TARGETS_OPTION.description,
+    type: 'boolean',
+    defaultValue: defaults.ghostTargets ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

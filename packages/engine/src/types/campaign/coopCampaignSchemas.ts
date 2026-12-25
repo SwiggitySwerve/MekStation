@@ -1,7 +1,7 @@
 /**
- * Co-op Campaign Play — runtime proposal/decision validation (CO2).
+ * Co-op Campaign Play — runtime proposal validation (CO2).
  *
- * Zod schemas that reject a malformed `IGuestProposal` or `GmDecision`
+ * A Zod schema that rejects a malformed `IGuestProposal`
  * at the server boundary BEFORE it reaches the `CampaignMatchHost`
  * arbitration step (tasks 1.3). The campaign-tier analogue of CO1's
  * `campaignSyncSchemas.parseCampaignIntent` — the host trusts a parsed
@@ -15,7 +15,7 @@
 
 import { z } from 'zod';
 
-import type { GmDecision, IGuestProposal } from './CoopCampaign';
+import type { IGuestProposal } from './CoopCampaign';
 
 import { CampaignIntentSchema } from './campaignSyncSchemas';
 
@@ -37,13 +37,6 @@ const GuestProposalSchema = z.object({
   intent: CampaignIntentSchema,
 });
 
-/**
- * The schema for a `GmDecision`. A decision is just one of two literal
- * strings; the schema keeps the boundary check uniform with the
- * proposal parse.
- */
-const GmDecisionSchema = z.union([z.literal('approve'), z.literal('veto')]);
-
 // =============================================================================
 // Boundary helpers
 // =============================================================================
@@ -57,14 +50,4 @@ const GmDecisionSchema = z.union([z.literal('approve'), z.literal('veto')]);
 export function parseGuestProposal(candidate: unknown): IGuestProposal | null {
   const result = GuestProposalSchema.safeParse(candidate);
   return result.success ? (result.data as IGuestProposal) : null;
-}
-
-/**
- * Parse an untrusted candidate into a typed `GmDecision`, or `null` when
- * it is malformed. The host calls this when a `host-review` decision
- * arrives off the wire.
- */
-export function parseGmDecision(candidate: unknown): GmDecision | null {
-  const result = GmDecisionSchema.safeParse(candidate);
-  return result.success ? (result.data as GmDecision) : null;
 }

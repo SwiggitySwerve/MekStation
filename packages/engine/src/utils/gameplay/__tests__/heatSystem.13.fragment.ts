@@ -1,36 +1,13 @@
-import {
-  HEAT_THRESHOLDS,
-  HEAT_TO_HIT_TABLE,
-  ENGINE_HIT_HEAT,
-  getShutdownTN,
-  getStartupTN,
-  getAmmoExplosionTN,
-  getHeatMovementPenalty,
-  getHeatToHitModifier,
-  getMaxTechHeatCriticalDamageAvoidTN,
-  getPilotHeatDamage,
-  getMaxTechPilotHeatDamageAvoidTN,
-} from '@/constants/heat';
 import { EngineType } from '@/types/construction/EngineType';
 import {
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
-  Facing,
-  MovementType,
-  LockState,
   type IGameEvent,
   type IGameUnit,
   type IAmmoExplosionPayload,
   type IDamageAppliedPayload,
-  type IComponentDamageState,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
   type IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IHeatPayload,
-  PSRTrigger,
 } from '@/types/gameplay';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
@@ -53,20 +30,6 @@ function createDiceRoller(total: number): DiceRoller {
     isSnakeEyes: total === 2,
     isBoxcars: total === 12,
   });
-}
-
-function createSequentialDiceRoller(totals: number[]): DiceRoller {
-  let idx = 0;
-  return () => {
-    const total = totals[idx % totals.length];
-    idx++;
-    return {
-      dice: [Math.ceil(total / 2), Math.floor(total / 2)] as readonly number[],
-      total,
-      isSnakeEyes: total === 2,
-      isBoxcars: total === 12,
-    };
-  };
 }
 
 function createTestUnits(): IGameUnit[] {
@@ -169,66 +132,6 @@ function setUnitHeat(
   return { ...session, events, currentState };
 }
 
-/**
- * Injects component damage into a unit by appending CriticalHitResolved events.
- * This survives deriveState replay.
- */
-function setComponentDamage(
-  session: ReturnType<typeof setupGameAtHeatPhase>,
-  unitId: string,
-  damage: Partial<IComponentDamageState>,
-) {
-  let currentSession = session;
-
-  const damageEntries: Array<{ componentType: string; count: number }> = [];
-  if (damage.engineHits)
-    damageEntries.push({ componentType: 'engine', count: damage.engineHits });
-  if (damage.heatSinksDestroyed)
-    damageEntries.push({
-      componentType: 'heat_sink',
-      count: damage.heatSinksDestroyed,
-    });
-  if (damage.lifeSupport)
-    damageEntries.push({
-      componentType: 'life_support',
-      count: damage.lifeSupport,
-    });
-  if (damage.gyroHits)
-    damageEntries.push({ componentType: 'gyro', count: damage.gyroHits });
-  if (damage.sensorHits)
-    damageEntries.push({ componentType: 'sensor', count: damage.sensorHits });
-
-  for (const entry of damageEntries) {
-    for (let i = 0; i < entry.count; i++) {
-      const event: IGameEvent = {
-        id: `crit-inject-${unitId}-${entry.componentType}-${i}`,
-        gameId: currentSession.id,
-        sequence: currentSession.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.CriticalHitResolved,
-        turn: currentSession.currentState.turn,
-        phase: GamePhase.Heat,
-        actorId: unitId,
-        payload: {
-          unitId,
-          location: 'center_torso',
-          slotIndex: i,
-          componentType: entry.componentType,
-          componentName: entry.componentType,
-          effect: `${entry.componentType}_hit`,
-          destroyed: false,
-        },
-      };
-      const events = [...currentSession.events, event];
-      const { deriveState } = require('../gameState');
-      const currentState = deriveState(currentSession.id, events);
-      currentSession = { ...currentSession, events, currentState };
-    }
-  }
-
-  return currentSession;
-}
-
 function seedUnitArmorStructure(
   session: ReturnType<typeof setupGameAtHeatPhase>,
   unitId: string,
@@ -318,6 +221,53 @@ function createAmmoCookoffUnits(
 
 describe('resolveHeatPhase', () => {
   describe('heat-induced ammo explosions with CASE', () => {
+    // MegaMek 48fcb2f64 TWRulesHeat.java:110-150: one rack's damage decides,
+    // a tie goes to the bin with the most damage left.
+    it.each([
+      {
+        name: 'the rack that hits hardest',
+        other: { damagePerRound: 2, maxRounds: 200 },
+        exploded: 'rt-ac20-bin',
+      },
+      {
+        name: 'the fuller of two equal racks',
+        other: { damagePerRound: 20, maxRounds: 4 },
+        exploded: 'rt-ac20-bin',
+      },
+    ])('explodes $name, not the first bin', ({ other, exploded }) => {
+      const units = createAmmoCookoffUnits({ right_torso: 'case' }).map(
+        (unit) => ({
+          ...unit,
+          ammoConstruction: unit.ammoConstruction?.flatMap((bin) => [
+            {
+              ...bin,
+              binId: 'a-first-bin',
+              damagePerRound: other.damagePerRound,
+              maxRounds: other.maxRounds,
+            },
+            bin,
+          ]),
+        }),
+      );
+      let session = setupGameAtHeatPhaseWithUnits(units);
+      session = setUnitHeat(session, 'unit-2', 30);
+      let ammoCheckRolled = false;
+      session = resolveHeatPhase(session, () => {
+        const total = ammoCheckRolled ? 12 : 7;
+        ammoCheckRolled = true;
+        return createDiceRoller(total)();
+      });
+
+      const explosions = session.events.filter(
+        (event) => event.type === GameEventType.AmmoExplosion,
+      );
+      expect(
+        explosions.map(
+          (event) => (event.payload as IAmmoExplosionPayload).binId,
+        ),
+      ).toEqual([exploded]);
+    });
+
     it('routes protected cookoff damage through CASE cap without transfer or unit destruction', () => {
       let session = setupGameAtHeatPhaseWithUnits(
         createAmmoCookoffUnits({ right_torso: 'case' }),

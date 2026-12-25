@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { create } from 'zustand';
 
 import type { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
 
@@ -7,11 +7,50 @@ export type EncounterEdit = Pick<
   'mapConfig' | 'victoryConditions' | 'optionalRules'
 >;
 
+/** Edits not stored yet, by encounter; every page of an encounter shares them. */
+const useUnsavedEdits = create<Readonly<Record<string, EncounterEdit>>>(
+  () => ({}),
+);
+
+/** What the next save of an encounter sends, while one is already running. */
+const nextSaves = new Map<string, EncounterEdit | null>();
+
+/** The running saves of each encounter. */
+const running = new Map<string, Promise<void>>();
+
+/** Settles when nothing edited on the encounter waits to be stored. */
+export async function encounterEditsStored(encounterId: string): Promise<void> {
+  await running.get(encounterId);
+}
+
+/** Sends the edit, then whatever was edited meanwhile, until nothing is left. */
+async function saveInTurn(
+  encounterId: string,
+  first: EncounterEdit,
+  save: (edit: EncounterEdit) => Promise<unknown>,
+): Promise<void> {
+  try {
+    let edit: EncounterEdit | null | undefined = first;
+    while (edit) {
+      nextSaves.set(encounterId, null);
+      await save(edit);
+      edit = nextSaves.get(encounterId);
+    }
+  } finally {
+    // Only now does the stored encounter show again.
+    nextSaves.delete(encounterId);
+    running.delete(encounterId);
+    useUnsavedEdits.setState({ [encounterId]: undefined });
+  }
+}
+
 /**
- * Settings edited in place on an encounter page. A choice shows at once and
- * the saves go out one after another, so quick typing loses nothing.
+ * Settings edited in place on an encounter page. A choice shows at once. One
+ * save runs at a time for each encounter, also after a change of page, so an
+ * older choice never lands on a newer one.
  */
 export function useEncounterEdits(
+  encounterId: string | undefined,
   save: (edit: EncounterEdit) => Promise<unknown>,
 ): {
   /** The encounter with the choices that are not stored yet. */
@@ -19,17 +58,20 @@ export function useEncounterEdits(
   readonly change: (edit: EncounterEdit) => void;
   readonly isSaving: boolean;
 } {
-  const [unsaved, setUnsaved] = useState<EncounterEdit | null>(null);
-  const saves = useRef<Promise<unknown>>(Promise.resolve());
+  const unsaved = useUnsavedEdits((edits) =>
+    encounterId ? edits[encounterId] : undefined,
+  );
 
   const change = (edit: EncounterEdit): void => {
-    setUnsaved((current) => ({ ...current, ...edit }));
-    const latest = saves.current.then(() => save(edit));
-    saves.current = latest;
-    // Only the last save hands the display back to the stored encounter.
-    void latest.then(() => {
-      if (saves.current === latest) setUnsaved(null);
-    });
+    if (!encounterId) return;
+    useUnsavedEdits.setState((edits) => ({
+      [encounterId]: { ...edits[encounterId], ...edit },
+    }));
+    if (nextSaves.has(encounterId)) {
+      nextSaves.set(encounterId, { ...nextSaves.get(encounterId), ...edit });
+    } else {
+      running.set(encounterId, saveInTurn(encounterId, edit, save));
+    }
   };
 
   return {
@@ -39,6 +81,6 @@ export function useEncounterEdits(
       mapConfig: { ...encounter.mapConfig, ...unsaved?.mapConfig },
     }),
     change,
-    isSaving: unsaved !== null,
+    isSaving: unsaved !== undefined,
   };
 }

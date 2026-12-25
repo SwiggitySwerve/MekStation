@@ -270,16 +270,3 @@ export async function runBatch(
   // ---- 5. Aggregate -------------------------------------------------------
   return aggregateBatchOutcomes(outcomes, baseSeed);
 }
-
-/**
- * Service-style namespace export — the brief and tasks reference
- * `QuickResolveService.runBatch(...)`. We keep the function-style
- * `runBatch` as the canonical API and expose the namespace as a thin
- * wrapper so existing call sites in the docs work verbatim.
- */
-export const QuickResolveService = {
-  runBatch,
-  DEFAULT_RUN_COUNT,
-  MIN_RUN_COUNT,
-  MAX_RUN_COUNT,
-} as const;

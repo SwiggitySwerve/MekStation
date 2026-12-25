@@ -15,17 +15,13 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { hasOptionalRule } from '@/utils/gameplay/optionalRuleKeys';
 import {
   terrainFeaturesFromString,
   terrainStringFromFeatures,
 } from '@/utils/gameplay/terrainEncoding';
 
 export const TAC_OPS_BATTLE_WRECK_OPTIONAL_RULE_KEY = 'tacops_battle_wreck';
-
-const BATTLEFIELD_WRECK_OPTION_KEYS = new Set([
-  'tacopsbattlewreck',
-  'advancedtacopsbattlewreck',
-]);
 
 type BattleWreckExcludedKind = NonNullable<
   IUnitGameState['combatState']
@@ -64,15 +60,13 @@ interface IBattlefieldWreckTerrainResult {
   readonly optionalRule?: string;
 }
 
-function normalizeOptionalRule(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
-}
-
 function hasBattlefieldWreckOptionalRule(
-  optionalRules: readonly string[] = [],
+  optionalRules: readonly string[] | undefined,
 ): boolean {
-  return optionalRules.some((rule) =>
-    BATTLEFIELD_WRECK_OPTION_KEYS.has(normalizeOptionalRule(rule)),
+  return hasOptionalRule(
+    optionalRules,
+    'tacopsbattlewreck',
+    'advancedtacopsbattlewreck',
   );
 }
 

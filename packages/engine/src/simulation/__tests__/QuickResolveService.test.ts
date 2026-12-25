@@ -39,7 +39,6 @@ import {
   ERR_INVALID_RUN_COUNT,
   ERR_SYSTEMIC_FAILURE,
   playRun,
-  QuickResolveService,
   QuickResolveSystemicFailure,
   runBatch,
 } from '../QuickResolveService';
@@ -167,7 +166,6 @@ describe('QuickResolveService', () => {
   describe('default run count', () => {
     it('exposes DEFAULT_RUN_COUNT = 100', () => {
       expect(DEFAULT_RUN_COUNT).toBe(100);
-      expect(QuickResolveService.DEFAULT_RUN_COUNT).toBe(100);
     });
   });
 

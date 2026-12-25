@@ -254,6 +254,7 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
       { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
       { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
       { kind: 'turn', index: 2, at: NORTH_2 },
+      { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
     ];
 
     const waterGrid = makeGrid({ [coordToKey(NORTH_1)]: WATER_1 });
@@ -367,6 +368,7 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
       { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
       { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
       { kind: 'turn', index: 2, at: NORTH_2 },
+      { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
     ];
 
     for (const unitType of nonMekTokens) {
@@ -419,6 +421,7 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
       { kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 },
       { kind: 'forward', index: 1, from: NORTH_1, to: NORTH_2 },
       { kind: 'turn', index: 2, at: NORTH_2 },
+      { kind: 'forward', index: 3, from: NORTH_2, to: { q: 1, r: -3 } },
     ];
 
     // LAM in Mek mode and grounded AirMek mode can fall (LandAirMek.java:1105-1107).

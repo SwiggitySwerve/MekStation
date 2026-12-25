@@ -1,55 +1,22 @@
 import {
   GameEventType,
   GamePhase,
-  GameStatus,
   GameSide,
-  LockState,
-  Facing,
-  MovementType,
   type IGameEvent,
   type IGameUnit,
-  IUnitGameState,
   type IGameConfig,
-  IGameState,
   type IGameCreatedPayload,
-  IGameStartedPayload,
-  IGameEndedPayload,
-  IPhaseChangedPayload,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
-  IAttacksRevealedPayload,
-  IMovementDeclaredPayload,
   type IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
   type IHeatPayload,
-  IMinefieldChangedPayload,
   type IPilotHitPayload,
-  IPhysicalAttackResolvedPayload,
-  ISwarmDismountedPayload,
-  IUnitDestroyedPayload,
 } from '@/types/gameplay';
 /**
  * Game State Tests
  *
  * Tests for event-sourced game state derivation.
  */
-import { UnitType } from '@/types/unit';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import {
-  createInitialUnitState,
-  createInitialGameState,
-  applyEvent,
-  deriveState,
-  deriveStateAtSequence,
-  deriveStateAtTurn,
-  getActiveUnits,
-  getUnitsAwaitingAction,
-  allUnitsLocked,
-  isGameOver,
-  checkVictoryConditions,
-} from '../gameState';
-import { createStateWithUnits } from './gameState.test-helpers';
+import { createInitialGameState, applyEvent } from '../gameState';
 
 // =============================================================================
 // Test Fixtures
@@ -328,7 +295,3 @@ describe('applyEvent - PilotHit', () => {
     expect(newState.units['unit-1'].pilotConscious).toBe(false);
   });
 });
-
-// =============================================================================
-// applyEvent Tests - UnitDestroyed
-// =============================================================================

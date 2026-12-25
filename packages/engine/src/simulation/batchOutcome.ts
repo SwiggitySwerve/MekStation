@@ -2,7 +2,7 @@
  * Batch Outcome & Result Types — Quick Resolve Monte Carlo
  *
  * Shapes consumed by:
- *   - `QuickResolveService.runBatch` (producer)
+ *   - `runBatch` in `QuickResolveService.ts` (producer)
  *   - `aggregateBatchOutcomes` (reducer)
  *   - `useQuickResolve` hook + downstream UI (Sub-Branch B's
  *     `QuickSimResultPanel` etc.)

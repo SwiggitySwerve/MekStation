@@ -131,17 +131,6 @@ export enum LifeEventType {
 }
 
 // =============================================================================
-// Historical Event Types
-// =============================================================================
-
-export enum HistoricalEventType {
-  GRAY_MONDAY_START = 'gray_monday_start',
-  GRAY_MONDAY_BANKRUPTCY = 'gray_monday_bankruptcy',
-  GRAY_MONDAY_EMPLOYER_BEGGING = 'gray_monday_employer_begging',
-  GRAY_MONDAY_END = 'gray_monday_end',
-}
-
-// =============================================================================
 // Prisoner Event Classification
 // =============================================================================
 
@@ -188,38 +177,3 @@ export const ALL_PRISONER_EVENT_TYPES: readonly PrisonerEventType[] = [
   ...MINOR_PRISONER_EVENTS,
   ...MAJOR_PRISONER_EVENTS,
 ] as const;
-
-// =============================================================================
-// Type Guards
-// =============================================================================
-
-const randomEventCategoryValues = new Set<string>(
-  Object.values(RandomEventCategory),
-);
-const randomEventSeverityValues = new Set<string>(
-  Object.values(RandomEventSeverity),
-);
-const prisonerEventTypeValues = new Set<string>(
-  Object.values(PrisonerEventType),
-);
-
-/** Type guard for RandomEventCategory */
-export function isRandomEventCategory(
-  value: unknown,
-): value is RandomEventCategory {
-  return typeof value === 'string' && randomEventCategoryValues.has(value);
-}
-
-/** Type guard for RandomEventSeverity */
-export function isRandomEventSeverity(
-  value: unknown,
-): value is RandomEventSeverity {
-  return typeof value === 'string' && randomEventSeverityValues.has(value);
-}
-
-/** Type guard for PrisonerEventType */
-export function isPrisonerEventType(
-  value: unknown,
-): value is PrisonerEventType {
-  return typeof value === 'string' && prisonerEventTypeValues.has(value);
-}

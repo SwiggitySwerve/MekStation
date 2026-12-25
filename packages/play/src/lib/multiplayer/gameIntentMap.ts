@@ -87,10 +87,6 @@ export interface IStandPayload {
   readonly unitId: string;
 }
 
-export interface IGoPronePayload {
-  readonly unitId: string;
-}
-
 export interface IChangeAltitudePayload {
   readonly unitId: string;
   readonly direction: 'up' | 'down';
@@ -99,11 +95,6 @@ export interface IChangeAltitudePayload {
 export interface IActivateMovementEnhancementPayload {
   readonly unitId: string;
   readonly enhancement: MovementEnhancementActivationKind;
-}
-
-export interface ITorsoTwistPayload {
-  readonly unitId: string;
-  readonly secondaryFacing: number;
 }
 
 export interface IClearTurretJamPayload {
@@ -196,11 +187,6 @@ export interface IEjectPayload {
 
 export type WithdrawalEdge = 'north' | 'south' | 'east' | 'west';
 
-export interface IWithdrawPayload {
-  readonly unitId: string;
-  readonly edge: WithdrawalEdge;
-}
-
 // =============================================================================
 // Intent constructors
 // =============================================================================
@@ -225,13 +211,6 @@ export function standIntent(
   return { type: 'stand', payload, authorPeerId };
 }
 
-export function goProneIntent(
-  authorPeerId: string,
-  payload: IGoPronePayload,
-): IGameIntent {
-  return { type: 'goProne', payload, authorPeerId };
-}
-
 export function changeAltitudeIntent(
   authorPeerId: string,
   payload: IChangeAltitudePayload,
@@ -244,13 +223,6 @@ export function activateMovementEnhancementIntent(
   payload: IActivateMovementEnhancementPayload,
 ): IGameIntent {
   return { type: 'activateMovementEnhancement', payload, authorPeerId };
-}
-
-export function torsoTwistIntent(
-  authorPeerId: string,
-  payload: ITorsoTwistPayload,
-): IGameIntent {
-  return { type: 'torsoTwist', payload, authorPeerId };
 }
 
 export function clearTurretJamIntent(
@@ -373,13 +345,6 @@ export function ejectIntent(
   return { type: 'eject', payload, authorPeerId };
 }
 
-export function withdrawIntent(
-  authorPeerId: string,
-  payload: IWithdrawPayload,
-): IGameIntent {
-  return { type: 'withdraw', payload, authorPeerId };
-}
-
 export function declareResultIntent(
   authorPeerId: string,
   payload: Omit<IDeclareResultPayload, 'kind'>,
@@ -431,25 +396,21 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareMovement: toMoveIntent,
   stand: (payload) => toUnitIntent(payload, 'Stand'),
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
-  changeAltitude: (payload) =>
-    parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema)(payload),
+  changeAltitude: parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
-  clearWeaponJam: toClearWeaponJamIntent,
+  clearWeaponJam: parsedAs('ClearWeaponJam', ClearWeaponJamIntentSchema),
   switchStealthArmor: toSwitchStealthArmorIntent,
-  switchEquipment: (payload) =>
-    parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
-  giveUnitOrder: (payload) =>
-    parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
-  fly: (payload) => parsedAs('Fly', FlyIntentSchema)(payload),
-  chooseC3Network: (payload) =>
-    parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
-  declareAttack: toAttackIntent,
+  switchEquipment: parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema),
+  giveUnitOrder: parsedAs('UnitOrder', UnitOrderIntentSchema),
+  fly: parsedAs('Fly', FlyIntentSchema),
+  chooseC3Network: parsedAs('ChooseC3Network', C3NetworkIntentSchema),
+  declareAttack: parsedAs('Attack', AttackIntentSchema),
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,
-  strafe: (payload) => parsedAs('Strafe', StrafeIntentSchema)(payload),
-  bomb: (payload) => parsedAs('Bomb', BombIntentSchema)(payload),
+  strafe: parsedAs('Strafe', StrafeIntentSchema),
+  bomb: parsedAs('Bomb', BombIntentSchema),
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {
@@ -470,8 +431,7 @@ const SERVER_INTENT_MAPPERS: Partial<
       kind: 'GmCorrection',
       correction: payload,
     }).data ?? null,
-  declareResult: (payload) =>
-    parsedAs('DeclareResult', DeclareResultIntentSchema)(payload),
+  declareResult: parsedAs('DeclareResult', DeclareResultIntentSchema),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -550,13 +510,6 @@ function toTorsoTwistIntent(payload: unknown): IIntentPayload | null {
   };
 }
 
-function toClearWeaponJamIntent(payload: unknown): IIntentPayload | null {
-  const result = ClearWeaponJamIntentSchema.safeParse(
-    isRecord(payload) ? { ...payload, kind: 'ClearWeaponJam' } : payload,
-  );
-  return result.success ? result.data : null;
-}
-
 /** A payload that needs only its kind added to satisfy its intent schema. */
 function parsedAs(
   kind: IIntentPayload['kind'],
@@ -575,12 +528,6 @@ function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {
   if (typeof unitId !== 'string' || unitId.length === 0) return null;
   if (typeof on !== 'boolean') return null;
   return { kind: 'SwitchStealthArmor', unitId, on };
-}
-
-function toAttackIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const result = AttackIntentSchema.safeParse({ ...payload, kind: 'Attack' });
-  return result.success ? result.data : null;
 }
 
 function toPhysicalIntent(payload: unknown): IIntentPayload | null {

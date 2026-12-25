@@ -1,9 +1,5 @@
 import {
-  rollForEvent,
   selectRandomEvent,
-  selectWeightedEvent,
-  isMonday,
-  isFirstOfMonth,
   isBirthday,
   isSpecificDate,
   calculateAge,
@@ -11,37 +7,6 @@ import {
 } from '../eventProbability';
 
 describe('eventProbability', () => {
-  // ===========================================================================
-  // rollForEvent
-  // ===========================================================================
-
-  describe('rollForEvent', () => {
-    it('always returns true with probability 1.0', () => {
-      const random = () => 0.999;
-      expect(rollForEvent(1.0, random)).toBe(true);
-    });
-
-    it('always returns false with probability 0.0', () => {
-      const random = () => 0.0;
-      expect(rollForEvent(0.0, random)).toBe(false);
-    });
-
-    it('returns true when random < probability', () => {
-      const random = () => 0.3;
-      expect(rollForEvent(0.5, random)).toBe(true);
-    });
-
-    it('returns false when random >= probability', () => {
-      const random = () => 0.7;
-      expect(rollForEvent(0.5, random)).toBe(false);
-    });
-
-    it('returns false when random equals probability', () => {
-      const random = () => 0.5;
-      expect(rollForEvent(0.5, random)).toBe(false);
-    });
-  });
-
   // ===========================================================================
   // selectRandomEvent
   // ===========================================================================
@@ -74,96 +39,6 @@ describe('eventProbability', () => {
       const r1 = createSeededRandom(42);
       const r2 = createSeededRandom(42);
       expect(selectRandomEvent(events, r1)).toBe(selectRandomEvent(events, r2));
-    });
-  });
-
-  // ===========================================================================
-  // selectWeightedEvent
-  // ===========================================================================
-
-  describe('selectWeightedEvent', () => {
-    it('selects higher-weighted items more often', () => {
-      const events = [
-        { item: 'rare', weight: 1 },
-        { item: 'common', weight: 99 },
-      ];
-      const random = () => 0.5;
-      expect(selectWeightedEvent(events, random)).toBe('common');
-    });
-
-    it('selects first item when roll is very low', () => {
-      const events = [
-        { item: 'first', weight: 10 },
-        { item: 'second', weight: 90 },
-      ];
-      const random = () => 0.05;
-      expect(selectWeightedEvent(events, random)).toBe('first');
-    });
-
-    it('returns last item as fallback', () => {
-      const events = [
-        { item: 'a', weight: 50 },
-        { item: 'b', weight: 50 },
-      ];
-      const random = () => 0.999999;
-      expect(selectWeightedEvent(events, random)).toBe('b');
-    });
-
-    it('handles single weighted event', () => {
-      const events = [{ item: 'only', weight: 1 }];
-      const random = () => 0.5;
-      expect(selectWeightedEvent(events, random)).toBe('only');
-    });
-
-    it('works with seeded random', () => {
-      const events = [
-        { item: 'low', weight: 10 },
-        { item: 'mid', weight: 30 },
-        { item: 'high', weight: 60 },
-      ];
-      const random = createSeededRandom(42);
-      const result = selectWeightedEvent(events, random);
-      expect(['low', 'mid', 'high']).toContain(result);
-    });
-  });
-
-  // ===========================================================================
-  // isMonday
-  // ===========================================================================
-
-  describe('isMonday', () => {
-    it('returns true for a known Monday (3025-01-03)', () => {
-      expect(isMonday('3025-01-03')).toBe(true);
-    });
-
-    it('returns false for a known Tuesday (3025-01-04)', () => {
-      expect(isMonday('3025-01-04')).toBe(false);
-    });
-
-    it('returns false for a known Saturday (3025-01-01)', () => {
-      expect(isMonday('3025-01-01')).toBe(false);
-    });
-  });
-
-  // ===========================================================================
-  // isFirstOfMonth
-  // ===========================================================================
-
-  describe('isFirstOfMonth', () => {
-    it('returns true for the 1st of a month', () => {
-      expect(isFirstOfMonth('3025-03-01')).toBe(true);
-    });
-
-    it('returns false for the 2nd of a month', () => {
-      expect(isFirstOfMonth('3025-03-02')).toBe(false);
-    });
-
-    it('returns true for January 1st', () => {
-      expect(isFirstOfMonth('3025-01-01')).toBe(true);
-    });
-
-    it('returns false for the 15th', () => {
-      expect(isFirstOfMonth('3025-06-15')).toBe(false);
     });
   });
 

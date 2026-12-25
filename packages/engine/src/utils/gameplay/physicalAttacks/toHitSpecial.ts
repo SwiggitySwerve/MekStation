@@ -16,6 +16,7 @@ import { getGrappleAttackToHitModifiers } from './grappleEligibility';
 import {
   armActuatorDown,
   selectedArmActuatorDown,
+  selectedGrappleSide,
 } from './restrictionLimbValidationHelpers';
 import {
   canBrushOffPhysical,
@@ -23,6 +24,7 @@ import {
   canGrapplePhysical,
   canMeleeWeapon,
 } from './restrictions';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   AUTOMATIC_SUCCESS_TO_HIT,
   appendCommonModifiers,
@@ -39,7 +41,6 @@ import {
   grappleUnitKind,
   gunEmplacementAutomaticSuccess,
   selectedBrushOffArmHasClaw,
-  selectedGrappleSide,
 } from './toHitValidationCommon';
 import {
   physicalAttackTypeLabel,
@@ -53,14 +54,7 @@ export function calculateBrushOffToHit(
 ): IPhysicalToHitResult {
   const restriction = canBrushOffPhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   const brushOffModifiers = getBrushOffAttackToHitModifiers({
@@ -102,14 +96,7 @@ export function calculateBrushOffToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateGrappleToHit(
@@ -117,14 +104,7 @@ export function calculateGrappleToHit(
 ): IPhysicalToHitResult {
   const restriction = canGrapplePhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   return grappleToHitNumber(input);
@@ -174,14 +154,7 @@ export function grappleToHitNumber(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateBreakGrappleToHit(
@@ -189,14 +162,7 @@ export function calculateBreakGrappleToHit(
 ): IPhysicalToHitResult {
   const restriction = canBreakGrapplePhysical(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   const breakGrappleModifiers = getBreakGrappleAttackToHitModifiers({
@@ -263,14 +229,7 @@ export function calculateBreakGrappleToHit(
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }
 
 export function calculateMeleeWeaponToHit(
@@ -278,14 +237,7 @@ export function calculateMeleeWeaponToHit(
 ): IPhysicalToHitResult {
   const restriction = canMeleeWeapon(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: input.pilotingSkill,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, input.pilotingSkill);
   }
 
   let weaponMod = 0;
@@ -342,12 +294,5 @@ export function calculateMeleeWeaponToHit(
   appendFrogmanPhysicalModifier(modifiers, input);
   appendMeleeArmActuatorModifiers(modifiers, input);
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
-  const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-
-  return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: input.pilotingSkill + totalMod,
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(input.pilotingSkill, modifiers);
 }

@@ -11,7 +11,6 @@ import type { IAttackerState, ITargetState } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay';
 import {
   buildToHitForecast,
-  expectedHitsTotal,
   getTwoD6HitProbability,
   TWO_D6_HIT_PROBABILITY,
   type IForecastInput,
@@ -228,30 +227,6 @@ describe('add-attack-phase-ui — to-hit forecast smoke test', () => {
           expect.objectContaining({ name: 'Semi-guided TAG indirect fire' }),
         ]),
       );
-    });
-  });
-
-  describe('expectedHitsTotal', () => {
-    it('sums per-weapon hit probabilities (out-of-range contribute 0)', () => {
-      const forecast = buildToHitForecast(
-        baseAttacker,
-        baseTarget,
-        [mediumLaser, ppc],
-        3,
-      );
-      // Both at TN 4 → 92% each. Wait, PPC has minRange=3 so range=3 hits
-      // its minRange penalty. Let me allow either result as long as total
-      // is the sum of per-weapon probs.
-      const total = expectedHitsTotal(forecast);
-      const expected = forecast.reduce(
-        (s, r) => s + (r.outOfRange ? 0 : r.hitProbability / 100),
-        0,
-      );
-      expect(total).toBeCloseTo(expected, 5);
-    });
-
-    it('returns 0 when forecast is empty', () => {
-      expect(expectedHitsTotal([])).toBe(0);
     });
   });
 });

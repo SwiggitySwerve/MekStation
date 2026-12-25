@@ -142,8 +142,6 @@ export function useCommandRegistry(
       ctx.activeUnitLamAirMekAltitude,
       ctx.activeUnitTerrain,
       ctx.activeUnitElevation,
-      ctx.activeUnitInfantryMounted,
-      ctx.activeUnitInfantryMountHeight,
       ctx.activeUnitCanClearTurretJam,
       ctx.activeUnitWeaponJams,
       ctx.activeUnitStealthArmorOrder,
@@ -153,9 +151,6 @@ export function useCommandRegistry(
       ctx.activeUnitInFlight,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
-      ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'
-        ? ctx.movementCapability.unitHeightProfile.mountedHeight
-        : undefined,
       shellMode,
     ],
   );

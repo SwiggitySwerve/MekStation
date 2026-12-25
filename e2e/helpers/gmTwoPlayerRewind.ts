@@ -52,7 +52,10 @@ export interface IRewindCas {
 }
 
 export interface ILineage {
-  readonly effectiveHead: Pick<IRewindHead, 'branchId' | 'revision'> | null;
+  /** Only the host's answer carries the revision. */
+  readonly effectiveHead:
+    | (Pick<IRewindHead, 'branchId'> & Partial<Pick<IRewindHead, 'revision'>>)
+    | null;
   readonly transitions: readonly {
     readonly fromBranchId: string;
     readonly toBranchId: string;
