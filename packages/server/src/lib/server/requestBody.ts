@@ -146,20 +146,29 @@ export function sendPlainError(
   res.end(message);
 }
 
+/** Whether a request carries a body: it then says how long, or that it is chunked. */
+function declaresBody({ headers }: IncomingMessage): boolean {
+  return (
+    headers['content-length'] !== undefined ||
+    headers['transfer-encoding'] !== undefined
+  );
+}
+
 /**
  * A handler that also takes its body gzipped (`Content-Encoding: gzip`). The
  * limit holds for the body as sent and as unpacked. The handler sees `req.body`
  * as if it had been sent plain, and does not run for a body that is refused.
  *
  * The route must export `config.api.bodyParser` as false, or Next reads the
- * body first. A `req.body` that is already there is kept, as Next keeps it.
+ * body first. A `req.body` that is already there is kept, as Next keeps it, and
+ * a request without a body is not read.
  */
 export function acceptPackedBody<T>(
   limit: NonNullable<SizeLimit>,
   handler: NextApiHandler<T>,
 ): (req: NextApiRequest, res: NextApiResponse<T>) => Promise<void> {
   return async (req, res) => {
-    if (req.body === undefined) {
+    if (req.body === undefined && declaresBody(req)) {
       const packed =
         req.headers['content-encoding']?.trim().toLowerCase() === 'gzip';
       try {

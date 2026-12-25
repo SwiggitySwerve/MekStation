@@ -245,6 +245,32 @@ describe.each([
     nothingStored(id);
   });
 
+  it('takes a body sent in chunks, without its length', async () => {
+    const { id, body } = save();
+    const status = await new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          path: `/api/campaigns/${id}`,
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            'content-encoding': 'gzip',
+            'transfer-encoding': 'chunked',
+          },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        },
+      );
+      req.on('error', reject);
+      req.end(gzipSync(JSON.stringify(body)));
+    });
+    expect(status).toBe(200);
+  });
+
   it('stores nothing when the connection is cut during the upload', async () => {
     const { id, body } = save();
     const zipped = gzipSync(JSON.stringify(body));
