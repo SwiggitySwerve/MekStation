@@ -21,7 +21,7 @@ Unit damage follows [the rules for damage between battles](../battle/battleCondi
 
 [applyOutcome](postBattleProcessor.ts) reads the browser stores and commits the plan after all calculations succeed. A pilot vault that has never loaded can block an application. The day advance, review page and retry load the vault first. A loaded empty vault is ready. A co-op guest mirror writes no vault records or awards.
 
-The wrapper applies roster patches and [career records](postBattleProcessor.battleRecords.ts), publishes contract fulfillment and records any unattributed deltas through the existing quarantine path. The day pipeline saves the pilot changes once the day stands and rolls them back with a failed day. Manual application requests persistence immediately.
+The wrapper applies roster patches and [career records](postBattleProcessor.battleRecords.ts) and records any unattributed deltas through the existing quarantine path. The day pipeline saves the pilot changes once the day stands and rolls them back with a failed day. Manual application requests persistence immediately.
 
 ## Solo settlement
 
