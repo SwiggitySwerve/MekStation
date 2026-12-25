@@ -120,7 +120,7 @@ export function UnitOfferFilters({
     <>
       <div
         className="mb-3 flex flex-wrap items-center gap-2 lg:flex-nowrap lg:gap-3"
-        data-testid="unit-offer-filters"
+        data-testid="offer-filters"
       >
         <div className="min-w-0 flex-1 basis-40">
           <SearchField

@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createTestCampaign, saveCampaignInContext } from './fixtures/campaign';
+import { shownDate } from './helpers/shownDate';
 import {
   after,
   command,
@@ -233,7 +234,7 @@ test('a unit bought on the Solo desk is paid once, arrives and takes a pilot', a
     const { unitId, arrivesOn } = coming[0];
     const delivery = market.getByTestId(`unit-delivery-${unitId}`);
     await expect(delivery).toContainText(offer.unitName);
-    await expect(delivery).toContainText(arrivesOn);
+    await expect(delivery).toContainText(shownDate(arrivesOn));
     for (let orders = 0; orders < 60 && !joined(current).length; orders++) {
       expect(current.currentDate.slice(0, 10) < arrivesOn).toBe(true);
       current = await passDays(page, current, arrivesOn);
