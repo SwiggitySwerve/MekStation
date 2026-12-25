@@ -91,16 +91,22 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
-  it('refuses hidden information, which a mission cannot keep', async () => {
+  it('refuses hidden information in a campaign without a seed of its own', async () => {
     const before = fixture.census();
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        "UPDATE campaigns SET payload=json_remove(payload,'$.body.rngSeed') WHERE id=?",
+      )
+      .run(fixture.entry.campaignId);
     const { config } = fixture.request;
     const response = await post(
       { ...fixture.request, config: { ...config, fogOfWar: true } },
       fixture.host,
     );
     expect(response).toMatchObject({
-      status: 400,
-      body: { code: 'COOP_MISSION_FOG_UNSUPPORTED' },
+      status: 409,
+      body: { code: 'COOP_MISSION_FOG_WITHOUT_SEED' },
     });
     expect(fixture.census()).toEqual(before);
   });

@@ -52,6 +52,7 @@ import {
   selectUnitReadiness,
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -484,6 +485,16 @@ export function admitCoopMission(
       );
     }
   }, 0);
+  const drawnFrom = battle
+    ? mission.campaignId
+    : [
+        mission.campaignId,
+        mission.missionId,
+        ...(battlesFought > 0 ? [battlesFought] : []),
+      ].join(':');
+  const { rngSeed } = campaign.record.body;
+  if (body.config?.fogOfWar && rngSeed === undefined)
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
   const opponents = selectBattleOpponents({
     battle:
       battle ??
@@ -495,13 +506,11 @@ export function admitCoopMission(
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),
-    seed: battle
-      ? mission.campaignId
-      : [
-          mission.campaignId,
-          mission.missionId,
-          ...(battlesFought > 0 ? [battlesFought] : []),
-        ].join(':'),
+    // Whoever has the campaign can repeat an open mission's draw. A hidden one
+    // also takes the seed of the campaign's dice, which no guest is sent.
+    seed: body.config?.fogOfWar
+      ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
+      : drawnFrom,
   }).map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')

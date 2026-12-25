@@ -55,9 +55,9 @@ export const hidesInformation = ({
 }): boolean => hiddenInformationOf(hiddenInformation).fogOfWar === true;
 
 /** The setting as a match and its battle store it. */
-export function hiddenInformationOf(
-  value: string,
-): Pick<IGameConfig, 'fogOfWar' | 'fogDetail'> {
+export type HiddenInformation = Pick<IGameConfig, 'fogOfWar' | 'fogDetail'>;
+
+export function hiddenInformationOf(value: string): HiddenInformation {
   const detail = FOG_DETAILS.find((each) => each === value);
   return detail ? { fogOfWar: true, fogDetail: detail } : { fogOfWar: false };
 }
