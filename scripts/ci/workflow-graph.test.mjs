@@ -44,6 +44,7 @@ test('typical event census retains omitted, synchronize, ready and mixed types; 
         );
         const census = inducedWorkflowCensus(fixture, ['src/a.ts']);
         const label = `${event}: ${JSON.stringify(types)}`;
+        assert.equal(census.jobs.length, labelOnly ? 0 : 1, label);
         assert.deepEqual(census.files, labelOnly ? [] : ['events.yml'], label);
         assert.deepEqual(
           census.otherEvents,

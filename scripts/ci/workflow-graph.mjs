@@ -89,15 +89,28 @@ function hasTypicalPrEvent(trigger) {
   return trigger.types.some((type) => TYPICAL_PR_TYPES.includes(type));
 }
 
-/** Includes ALL workflows induced through workflow_run. */
+/** Includes ALL induced workflow_run jobs. Unknown job conditions count active. */
 export function inducedWorkflowCensus(root, paths) {
   const workflows = readAllWorkflows(root),
-    included = new Set();
+    included = new Set(),
+    active = [];
   function include(workflow, chain) {
     if (chain.includes(workflow.name))
       throw new Error('Cyclic workflow_run graph');
     if (included.has(workflow.file)) return;
     included.add(workflow.file);
+    if (workflow.file !== 'pr-checks.yml') {
+      for (const [id, job] of Object.entries(workflow.jobs))
+        active.push(
+          ...expandJob(id, job).map((entry) => ({
+            workflow: workflow.name,
+            file: workflow.file,
+            ...entry,
+            condition: job.if ?? null,
+            active: true,
+          })),
+        );
+    }
     for (const candidate of workflows) {
       const trigger = candidate.on.workflow_run;
       if (!trigger) continue;
@@ -118,6 +131,7 @@ export function inducedWorkflowCensus(root, paths) {
     }
   }
   return {
+    jobs: active,
     files: [...included].sort(),
     otherEvents: workflows
       .filter((w) => !included.has(w.file))

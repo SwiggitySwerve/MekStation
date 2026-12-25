@@ -77,7 +77,7 @@ test('completion manifest records hashes and expected/observed counts for every 
     assert.equal(entry.rows, entry.expectedRows, file);
     assert.equal(
       entry.expectedRows,
-      entry.rowCountKind === 'metadata' ? 1 : 2,
+      ['metadata', 'families'].includes(entry.rowCountKind) ? 1 : 2,
       file,
     );
   }
