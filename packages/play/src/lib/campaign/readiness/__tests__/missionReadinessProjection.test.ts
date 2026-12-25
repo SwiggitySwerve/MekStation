@@ -191,7 +191,7 @@ describe('buildMissionReadinessProjection', () => {
     expect(projection.canLaunch).toBe(true);
   });
 
-  it('selects a default deployable roster and explains launch consequences', () => {
+  it('selects a default deployable roster', () => {
     const projection = buildMissionReadinessProjection({
       campaignId: 'campaign-1',
       mission,
@@ -224,8 +224,6 @@ describe('buildMissionReadinessProjection', () => {
     expect(projection.warnings.map((reason) => reason.code)).toEqual([
       'unit_damaged',
     ]);
-    expect(projection.launchConsequences).toContain('Deploy 2 selected units');
-    expect(projection.launchConsequences).toContain('Ready to launch');
   });
 
   it('blocks launch when the selected unit is destroyed or under blocking repair', () => {

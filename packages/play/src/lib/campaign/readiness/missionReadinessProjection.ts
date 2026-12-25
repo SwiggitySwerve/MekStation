@@ -59,7 +59,6 @@ export interface IMissionReadinessProjection {
   readonly canLaunch: boolean;
   readonly loading?: boolean;
   readonly catalogStatus?: CanonicalCombatCatalogSnapshot['status'];
-  readonly launchConsequences: readonly string[];
 }
 
 export interface BuildMissionReadinessProjectionInput {
@@ -286,13 +285,6 @@ export function buildMissionReadinessProjection({
       authority?.kind === 'loading' ||
       hasPendingAssignedDesigns(assignedDesigns),
     catalogStatus: catalog?.status,
-    launchConsequences: [
-      `Deploy ${selectedUnits.length} selected unit${
-        selectedUnits.length === 1 ? '' : 's'
-      }`,
-      `${warnings.length} readiness warning${warnings.length === 1 ? '' : 's'}`,
-      canLaunch ? 'Ready to launch' : 'Launch blocked until blockers clear',
-    ],
   };
 }
 
