@@ -77,26 +77,38 @@ async function changeForceBeforeGuest(
   await expect(guest.getByText('Second Lance Alpha').first()).toBeVisible();
 }
 
-/** The guest stays on the GM Ledger while the host moves the date. */
-async function correctDateBeforeGuest(
+/**
+ * The guest stays on the GM Ledger while the host moves the date by a month,
+ * which pays the wages, and then takes part of one payment back.
+ */
+async function correctRecordsBeforeGuest(
   host: Page,
   guest: Page,
   campaignId: string,
 ): Promise<void> {
-  await host.getByTestId('gm-ledger-correction-type').selectOption('time');
-  await host.getByTestId('gm-ledger-reason').fill('Secret ruling');
-  await host.getByTestId('gm-ledger-preview-btn').click();
-  await host.getByTestId('gm-ledger-approve-btn').click();
-  await expect(guest.getByTestId('gm-ledger-player-log')).toContainText(
-    '1 day',
-  );
-  // The reason is the game master's own: not on the page, not in the record.
-  await expect(guest.getByText('Secret ruling')).toHaveCount(0);
-  const record = await guest.request.get(`/api/campaigns/${campaignId}`, {
+  const log = guest.getByTestId('gm-ledger-player-log');
+  const type = host.getByTestId('gm-ledger-correction-type');
+  const approve = async (reason: string): Promise<void> => {
+    await host.getByTestId('gm-ledger-reason').fill(reason);
+    await host.getByTestId('gm-ledger-preview-btn').click();
+    await host.getByTestId('gm-ledger-approve-btn').click();
+  };
+  await type.selectOption('time');
+  await host.getByTestId('gm-ledger-days').fill('31');
+  await approve('Secret date ruling');
+  await expect(log).toContainText('31 days');
+  await type.selectOption('funds');
+  await host.getByTestId('gm-ledger-amount').fill('1234');
+  await approve('Secret funds ruling');
+  await expect(log).toContainText('1,234');
+  // The reasons are the game master's own: not on the page, not in the record.
+  await expect(guest.getByText(/Secret (date|funds) ruling/)).toHaveCount(0);
+  const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
     headers: { 'X-MekStation-Lifecycle-Rules': '2' },
   });
-  expect(await record.text()).toContain('1 day');
-  expect(await record.text()).not.toContain('Secret ruling');
+  const record = await response.text();
+  expect(record).toContain('1,234');
+  expect(record).not.toMatch(/Secret (date|funds) ruling/);
 }
 
 test('two players launch a co-op mission, fight it and see it counted', async ({
@@ -166,7 +178,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
         'The enemy gave up first.',
       );
     await expect(panel.getByRole('alert')).toHaveCount(0);
-    await correctDateBeforeGuest(host, guest, campaignId);
+    await correctRecordsBeforeGuest(host, guest, campaignId);
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
