@@ -82,6 +82,33 @@ describe('UnitContract compact vs spaced unitType spellings across all 7 familie
     expect(registrySpellings).toEqual(covered);
   });
 
+  // BLK files write "LRT 20" for the launcher of either side
+  // (ISLRT20.java:56,71 and CLLRT20.java:55,69 at 48fcb2f64).
+  it.each([
+    ['INNER_SPHERE', 'lrt-20-registry'],
+    ['CLAN', 'lrtorpedo20'],
+  ])('reads LRT 20 on a vehicle of %s as its own launcher', (techBase, id) => {
+    const submarine = loadContract('vehicles', 'neptune-submarine-lrt');
+    const adapted = contractVehicleToBVUnit({
+      ...toContractBVSource(submarine, UnitType.VEHICLE),
+      techBase,
+      equipment: [{ id: 'LRT 20', location: 'FRONT' }],
+    });
+    expect(adapted.equipment[0]?.equipmentId).toBe(id);
+  });
+
+  it('gives the names of the published file the Battle Value of the catalog', () => {
+    const submarine = loadContract('vehicles', 'neptune-submarine-lrt');
+    const named: unknown = JSON.parse(
+      JSON.stringify(submarine)
+        .replaceAll('"id":"lrt-20"', '"id":"LRT 20"')
+        .replaceAll('"id":"srt-6"', '"id":"SRT 6"'),
+    );
+    expect(named).not.toEqual(submarine);
+    expect(calculateUnitBV(submarine)).toBe(1104);
+    expect(calculateUnitBV(UnitContract.parse(named))).toBe(1104);
+  });
+
   describe('vehicles: compact SupportVehicle vs spaced Support Vehicle', () => {
     it('matches Support Vehicle BV and rules for a BAR-6 support vehicle contract', () => {
       const spaced = loadContract('vehicles', 'ac-2-carrier-primitive');

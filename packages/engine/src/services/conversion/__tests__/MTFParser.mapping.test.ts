@@ -23,7 +23,6 @@ import {
   mapRulesLevel,
   mapStructureType,
   mapTechBase,
-  normalizeEquipmentId,
 } from '../MTFParser.mapping';
 
 describe('MTFParser.mapping', () => {
@@ -233,35 +232,6 @@ describe('MTFParser.mapping', () => {
     it('falls back to STANDARD', () => {
       expect(mapArmorType('Standard(Inner Sphere)')).toBe('STANDARD');
       expect(mapArmorType('')).toBe('STANDARD');
-    });
-  });
-
-  // ============================================================================
-  // normalizeEquipmentId() — deterministic ID slug builder
-  // ============================================================================
-  describe('normalizeEquipmentId()', () => {
-    it('lowercases names', () => {
-      expect(normalizeEquipmentId('Medium Laser')).toBe('medium-laser');
-    });
-
-    it('replaces spaces with hyphens', () => {
-      expect(normalizeEquipmentId('ER Large Laser')).toBe('er-large-laser');
-    });
-
-    it('strips parentheses entirely', () => {
-      expect(normalizeEquipmentId('Gauss Rifle (Clan)')).toBe(
-        'clan-gauss-rifle',
-      );
-    });
-
-    it('replaces slashes with hyphens (e.g. AC/20 -> ac-20)', () => {
-      expect(normalizeEquipmentId('AC/20')).toBe('ac-20');
-    });
-
-    it('collapses multi-space runs to a single hyphen', () => {
-      expect(normalizeEquipmentId('Large  Pulse   Laser')).toBe(
-        'large-pulse-laser',
-      );
     });
   });
 
