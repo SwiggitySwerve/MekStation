@@ -139,8 +139,9 @@ export function UnitOfferList({
       >
         {risky && (
           <p>
-            {risky.unitName} costs {formatCBills(priceOf(risky))}. One seller in
-            three cheats: no unit arrives, and all or half of the price is lost.
+            {priceOf(risky) > 0
+              ? `${risky.unitName} costs ${formatCBills(priceOf(risky))}. One seller in three cheats: no unit arrives, and all or half of the price is lost.`
+              : `${risky.unitName} costs nothing in this campaign. One seller in three cheats: no unit arrives.`}
           </p>
         )}
       </ConfirmDialog>

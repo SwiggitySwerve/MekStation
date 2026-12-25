@@ -79,7 +79,7 @@ it('filters by seller, unit type and funds together, and clears them', () => {
   choose('Filter by unit type', 'infantry');
   choose('Filter by seller', UnitMarketType.OPEN);
   expect(names()).toEqual([]);
-  expect(screen.getByText('0 of 4 for sale')).toBeVisible();
+  expect(screen.getByText('No units match (4 for sale)')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
   expect(names()).toHaveLength(4);
 });

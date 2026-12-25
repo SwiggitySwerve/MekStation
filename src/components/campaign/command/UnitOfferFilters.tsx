@@ -180,7 +180,9 @@ export function UnitOfferFilters({
         <p aria-live="polite">
           {shown.length === offers.length
             ? `${offers.length} for sale`
-            : `${shown.length} of ${offers.length} for sale`}
+            : shown.length === 0
+              ? `No units match (${offers.length} for sale)`
+              : `${shown.length} of ${offers.length} for sale`}
         </p>
         {(folded > 0 || filters.search) && clear}
       </div>

@@ -276,6 +276,21 @@ it('buys nothing on the black market until the risk is accepted', async () => {
   expect(live().unitMarket).toHaveLength(1);
 });
 
+it('speaks of no lost price where units cost nothing', async () => {
+  const { id } = blackMarket(false);
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...live().options, payForUnits: false } });
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByRole('switch', { name: 'Affordable' }));
+  await userEvent.click(screen.getByTestId(`buy-unit-${id}`));
+  const question = screen.getByRole('dialog');
+  expect(question).toHaveTextContent(
+    'Locust LCT-1V costs nothing in this campaign. One seller in three cheats: no unit arrives.',
+  );
+  expect(question).not.toHaveTextContent('lost');
+});
+
 it('delivers a black market unit whose seller does not cheat', async () => {
   const { id } = blackMarket(false);
   render(<UnitMarketPage />);
