@@ -85,6 +85,7 @@ describe('playersBattle', () => {
         if (shown.getState().fogView?.contacts[id]) looked++;
         expect(text).not.toContain(`Design of ${id}`);
         expect(text).not.toContain(`Pilot of ${id}`);
+        expect(text).not.toContain(`ref-${id}`);
         expect(text).not.toContain(`${id}-laser`);
         expect(shown.getUnitWeapons(id)).toEqual([]);
         expect(shown.getUnitTonnage(id)).toBeUndefined();

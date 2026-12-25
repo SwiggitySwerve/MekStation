@@ -3,10 +3,7 @@ import type { IGeneratedMap, IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import type { IQuickGameScenarioConfig } from '@/types/quickgame';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import {
-  OPPONENT_DEPLOY_ROW,
-  PLAYER_DEPLOY_ROW,
-} from '@/utils/gameplay/deployRows';
+import { PLAYER_DEPLOY_ROW } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { quickGameConvoySide } from './quickGameScenarios';
@@ -21,6 +18,7 @@ export function withConvoyRoad(
   map: IGeneratedMap,
   radius: number,
   config: IQuickGameScenarioConfig | undefined,
+  deployRow = PLAYER_DEPLOY_ROW,
 ): IGeneratedMap {
   const side = quickGameConvoySide(config);
   if (!side) return map;
@@ -44,7 +42,7 @@ export function withConvoyRoad(
     return elevation;
   };
 
-  const start = side === 'player' ? PLAYER_DEPLOY_ROW : OPPONENT_DEPLOY_ROW;
+  const start = side === 'player' ? deployRow : -deployRow;
   const middle = pave(0, start);
   for (const step of [-1, 1]) {
     let level = middle;

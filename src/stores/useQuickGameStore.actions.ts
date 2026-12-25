@@ -285,6 +285,7 @@ export function createBattleActions(
         const { engine, gameUnits } = battle.createEngineForQuickGame(
           setup,
           seedOverride,
+          true,
         );
         const interactiveSession = engine.createInteractiveSession(
           playerAdapted,
