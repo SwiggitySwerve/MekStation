@@ -1317,6 +1317,128 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Thunder (FASCAM) Bombs"
       ]
+    },
+    {
+      "id": "bomb-fuel-air-small",
+      "name": "Small Fuel-Air Bomb",
+      "category": "Other",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [],
+      "shotsPerTon": 1,
+      "weight": 0.5,
+      "criticalSlots": 1,
+      "costPerTon": 18000,
+      "battleValue": 37,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "allowedUnitTypes": [],
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Fuel-Air Bomb (Small)"
+      ]
+    },
+    {
+      "id": "bomb-fuel-air-large",
+      "name": "Large Fuel-Air Bomb",
+      "category": "Other",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [],
+      "shotsPerTon": 1,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 35000,
+      "battleValue": 63,
+      "isExplosive": true,
+      "introductionYear": 1950,
+      "allowedUnitTypes": [],
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Fuel-Air Bomb (Large)"
+      ]
+    },
+    {
+      "id": "rocket-pod",
+      "name": "Rocket Launcher 10 Pod",
+      "category": "Other",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [],
+      "shotsPerTon": 1,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 15000,
+      "battleValue": 18,
+      "isExplosive": true,
+      "introductionYear": 3055,
+      "allowedUnitTypes": [],
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Rocket Launcher Pod"
+      ]
+    },
+    {
+      "id": "tag-pod",
+      "name": "TAG Pod",
+      "category": "Other",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [],
+      "shotsPerTon": 1,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 50000,
+      "battleValue": 0,
+      "isExplosive": true,
+      "introductionYear": 2600,
+      "extinctionYear": 2835,
+      "reintroductionYear": 3035,
+      "allowedUnitTypes": [],
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: TAG Pod"
+      ]
+    },
+    {
+      "id": "air-to-air-arrow",
+      "name": "Air-to-Air Arrow Missile",
+      "category": "Other",
+      "variant": "Other",
+      "techBase": "BOTH",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [],
+      "shotsPerTon": 1,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 9000,
+      "battleValue": 57,
+      "isExplosive": true,
+      "introductionYear": 3064,
+      "allowedUnitTypes": [],
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Air-to-Air (AAA) Arrow Ammo"
+      ]
+    },
+    {
+      "id": "light-air-to-air",
+      "name": "Light Air-to-Air Missile",
+      "category": "Other",
+      "variant": "Other",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": [],
+      "shotsPerTon": 1,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 6000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 3064,
+      "allowedUnitTypes": [],
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/enums/BombType.java: Light Air-to-Air (LAA) Missiles Ammo"
+      ]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

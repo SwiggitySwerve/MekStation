@@ -11,6 +11,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { z } from 'zod';
 
+import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesCommand';
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
@@ -247,7 +248,12 @@ export default async function handler(
     }
     // The desk and its commands draw contract offers, which need the map, and
     // count the seats of vehicles.
-    await Promise.all([loadStarMap(), loadCrewEquipment()]);
+    // Preparing an operation draws its enemy.
+    await Promise.all([
+      loadStarMap(),
+      loadCrewEquipment(),
+      command?.kind === 'Prepare' && loadRatedForces(),
+    ]);
     if (command) {
       answer(await executeSoloRequest(access, command));
       return;

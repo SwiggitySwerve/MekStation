@@ -74,6 +74,10 @@ const send = (message: IServerMessage) =>
 const today = () =>
   campaignStore().getState().campaign?.currentDate.toISOString().slice(0, 10);
 
+/** Ends the reads a test left without an answer; the next one waits for them. */
+const held: (() => void)[] = [];
+afterEach(() => act(async () => held.splice(0).forEach((giveUp) => giveUp())));
+
 /** Every read from here on waits for its answer: the first day's record. */
 function holdReads(saved: ReturnType<typeof guestCopy>): (() => void)[] {
   const answers: (() => void)[] = [];
@@ -81,14 +85,15 @@ function holdReads(saved: ReturnType<typeof guestCopy>): (() => void)[] {
     .mocked(useCampaignPersistenceStore.getState().loadCampaign)
     .mockImplementation(
       () =>
-        new Promise((resolve) =>
+        new Promise((resolve) => {
+          held.push(() => resolve(false));
           answers.push(() => {
             campaignStore()
               .getState()
               .switchCampaign({ ...saved, factionId: 'Draconis Combine' });
             resolve(true);
-          }),
-        ),
+          });
+        }),
     );
   return answers;
 }
@@ -153,7 +158,7 @@ it.each([
     matchId: MATCH,
     ts: '3025-07-01T00:00:00.000Z',
   });
-  expect(loadCampaign).toHaveBeenCalledWith(ID);
+  expect(loadCampaign).toHaveBeenCalledWith(ID, expect.any(AbortSignal));
 });
 
 it.each([

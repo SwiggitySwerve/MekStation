@@ -13,6 +13,7 @@ import { resetEventStore } from '@/lib/events/EventStoreService';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
@@ -93,6 +94,7 @@ beforeEach(() => {
   _resetDayPipeline();
   _resetBuiltinRegistration();
   seedPilots();
+  usePilotStore.setState({ vaultLoaded: true });
 });
 
 afterEach(() => {

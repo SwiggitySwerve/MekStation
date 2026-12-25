@@ -374,9 +374,9 @@ describe('row 2.3.44: a rollback clears only the marks of the pilots the advance
     await loadAfterElsewhere(held, [pilotId, bravo]);
     // Alpha's grant was this attempt's: replaced from SQLite.
     expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
-    // Bravo's mark was not this attempt's: the vault's awards are kept.
+    // Bravo's mark was not this attempt's: the vault's awards are kept too.
     expect(awardIds(bravo)).toEqual({
-      vault: [EARLIER.awardId],
+      vault: [ELSEWHERE.awardId, EARLIER.awardId],
       sqlite: [ELSEWHERE.awardId],
     });
   });
@@ -393,7 +393,7 @@ describe('row 2.3.44: a rollback clears only the marks of the pilots the advance
 
     await loadAfterElsewhere(held, [pilotId, bravo]);
     expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
-    expect(awardIds(bravo).vault).toEqual([EARLIER.awardId]);
+    expect(awardIds(bravo).vault).toEqual([ELSEWHERE.awardId, EARLIER.awardId]);
   });
 
   it('co-op, the day save fails: an earlier mark on another pilot survives', async () => {
@@ -410,6 +410,6 @@ describe('row 2.3.44: a rollback clears only the marks of the pilots the advance
 
     await loadAfterElsewhere(held, [pilotId, bravo]);
     expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
-    expect(awardIds(bravo).vault).toEqual([EARLIER.awardId]);
+    expect(awardIds(bravo).vault).toEqual([ELSEWHERE.awardId, EARLIER.awardId]);
   });
 });

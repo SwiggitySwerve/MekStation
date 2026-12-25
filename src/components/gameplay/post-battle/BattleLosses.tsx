@@ -61,11 +61,18 @@ function LossText({
   readonly kill: IKillCredit;
   readonly names: ReadonlyMap<string, string>;
 }): React.ReactElement {
-  if (kill.killerId !== undefined)
+  const killer = kill.killerId && (names.get(kill.killerId) ?? kill.killerId);
+  if (kill.cause === 'ejection')
     return (
       <>
-        <KindSign kind="destroyed" word="Destroyed by" />{' '}
-        {names.get(kill.killerId) ?? kill.killerId}
+        <KindSign kind="ejected" word="Ejected." />{' '}
+        {killer ? `Kill: ${killer}` : 'No Kill'}
+      </>
+    );
+  if (killer !== undefined)
+    return (
+      <>
+        <KindSign kind="destroyed" word="Destroyed by" /> {killer}
       </>
     );
   return (
