@@ -18,10 +18,19 @@ import { NetworkedGameSurface } from '../NetworkedGameSurface';
 const RECORD = fogBattle();
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
 
+/** The frames of the whole battle: each one depends only on what came before. */
+const FRAMES = new Map<FogAudience, ReturnType<typeof framesFor>>();
+function battleFrames(audience: FogAudience): ReturnType<typeof framesFor> {
+  const frames = FRAMES.get(audience) ?? framesFor(audience, RECORD);
+  FRAMES.set(audience, frames);
+  return frames;
+}
+
 /** The battle on the device of `audience` after `steps` recorded events. */
 function mirror(audience: FogAudience, steps: number): IGameSession {
-  const events = framesFor(audience, RECORD.slice(0, steps)).flatMap(
-    (frame, sequence) =>
+  const events = battleFrames(audience)
+    .slice(0, steps)
+    .flatMap((frame, sequence) =>
       frame
         ? [
             {
@@ -32,7 +41,7 @@ function mirror(audience: FogAudience, steps: number): IGameSession {
             } as unknown as IGameEvent,
           ]
         : [],
-  );
+    );
   const result = buildMirrorSessionGated(events);
   if (result.kind !== 'view') throw new Error(result.kind);
   return result.session;
