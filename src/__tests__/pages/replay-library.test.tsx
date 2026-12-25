@@ -215,7 +215,7 @@ describe('ReplayLibraryPage', () => {
   // `/api/replay-library/encounter/<gameId>` route.
   // ===========================================================================
 
-  it('renders 5 source-filter buttons (All / Swarm / Quick / Campaign / Encounter)', async () => {
+  it('renders 6 source-filter buttons (All / Swarm / Quick / Campaign / Encounter / Multiplayer)', async () => {
     setupFetchMock({ entries: [], total: 0 });
 
     await renderLibrary();
@@ -227,14 +227,16 @@ describe('ReplayLibraryPage', () => {
     expect(screen.getByTestId('source-filter-all')).toBeInTheDocument();
     expect(screen.getByTestId('source-filter-swarm')).toBeInTheDocument();
     expect(screen.getByTestId('source-filter-quick')).toBeInTheDocument();
-    expect(screen.queryByTestId('source-filter-pvp')).not.toBeInTheDocument();
+    expect(screen.getByTestId('source-filter-pvp')).toHaveTextContent(
+      'Multiplayer',
+    );
     expect(screen.getByTestId('source-filter-campaign')).toBeInTheDocument();
     expect(screen.getByTestId('source-filter-encounter')).toBeInTheDocument();
 
     // Strict count assertion — adding a 6th filter without updating
     // SOURCE_FILTERS would fail this.
     const filterStrip = screen.getByTestId('source-filter');
-    expect(filterStrip.querySelectorAll('button').length).toBe(5);
+    expect(filterStrip.querySelectorAll('button').length).toBe(6);
   });
 
   it('lists a campaign battle under Campaign and All, not under Encounter', async () => {

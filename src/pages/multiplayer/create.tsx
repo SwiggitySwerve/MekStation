@@ -35,6 +35,7 @@ import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
+  canHideInformation,
   hiddenInformationOf,
   hiddenInformationSummary,
 } from '@/utils/gameplay/hiddenInformation';
@@ -80,12 +81,14 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
-  const hidden = hiddenInformationOf(draft.hiddenInformation ?? '');
+  const hidden = hiddenInformationOf(
+    canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
     readonly title: string;
-    readonly side: 'player' | 'opponent';
+    readonly side: IMatchRosterSeatRow['side'];
   } | null>(null);
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
@@ -244,7 +247,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
       {picking && (
         <MechPickerDialog
           title={picking.title}
-          side={picking.side}
+          side={picking.side === 'player' ? 'player' : 'opponent'}
           family={family}
           setFamily={setFamily}
           mechs={units}

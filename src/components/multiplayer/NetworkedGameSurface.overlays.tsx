@@ -21,6 +21,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
+import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import {
   fieldCommands,
   mayTakeOverSeat,
@@ -203,11 +204,10 @@ export function MatchPauseOverlay({
     ? 'an opponent'
     : teammates === 0
       ? info.pendingSlots
-          .map(
-            (slot) =>
-              seats.find(({ slotId }) => slotId === slot)?.occupant
-                ?.displayName ?? slot,
-          )
+          .map((slot) => {
+            const seat = seats.find(({ slotId }) => slotId === slot);
+            return seat?.occupant ? playerLabel(seat.occupant) : slot;
+          })
           .join(', ')
       : teammates === 1
         ? 'a teammate'
@@ -323,8 +323,8 @@ export function AwaitedSeatActions({
         .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
         .map((seat) => ({
           slotId: seat.slotId,
-          name: seat.occupant?.displayName,
-          label: `Take Over For ${seat.occupant?.displayName}`,
+          name: playerLabel(seat.occupant),
+          label: `Take Over For ${playerLabel(seat.occupant)}`,
           takeOver:
             onTakeOver &&
             mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId)

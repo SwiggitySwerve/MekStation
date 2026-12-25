@@ -28,8 +28,8 @@ export { hasCommittedGameEnded };
 
 /**
  * Never call with speculative engine events: the whole command must be durable.
- * Reached by journal commit, journal duplicate resume, legacy dispatch, forfeit
- * and boot repair. Host `closeMatch` calls `store.closeMatch` directly and must
+ * Reached by journal commit, journal duplicate resume, legacy dispatch,
+ * forfeit, an expired reconnect time and boot repair. Host `closeMatch` calls `store.closeMatch` directly and must
  * never reach this.
  */
 export async function markMatchCompleted(
@@ -43,25 +43,27 @@ export async function markMatchCompleted(
   // After the close: a link committed concurrently either is seen here or
   // sees the closed match and completes itself (hosted-link route).
   completeLinkedEncounterForMatch(matchId);
-  await recordCompletedCoopMission(store, matchId);
+  await recordFinishedBattle(store, matchId);
   return true;
 }
 
 /**
- * Put a finished co-op mission on its campaign and in the Replay Library.
- * Loaded on demand: both read the battle through this module, and other
- * matches never need them.
+ * Put a finished co-op mission on its campaign, and any finished hosted battle
+ * in the Replay Library. Loaded on demand: both read the battle through this
+ * module.
  */
-async function recordCompletedCoopMission(
+async function recordFinishedBattle(
   store: IMatchStore,
   matchId: string,
 ): Promise<void> {
   const meta = await readMatchMeta(store, matchId);
-  if (!meta?.coopMission) return;
-  const { settleCoopMission } = await import('./coopBattleSettlement');
-  await settleCoopMission(store, meta);
-  const { publishCoopReplay } = await import('./publishCoopReplay');
-  await publishCoopReplay(store, meta);
+  if (!meta) return;
+  if (meta.coopMission) {
+    const { settleCoopMission } = await import('./coopBattleSettlement');
+    await settleCoopMission(store, meta);
+  }
+  const { publishMatchReplay } = await import('./publishMatchReplay');
+  await publishMatchReplay(store, meta);
 }
 
 /**

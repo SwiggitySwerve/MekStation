@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 
 import { createPendingOutcomePublication } from '@/engine/combatOutcomeJournal';
+import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {
@@ -15,7 +16,9 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
+  GameStatus,
   type IGameEvent,
+  type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -488,6 +491,49 @@ describe('MatchLogStorage', () => {
     expect(flushes).toEqual([2, 1]);
     expect(await storage.getLastSequence('early')).toBe(3);
     storage.close();
+  });
+
+  it('is open after a launch or a reload read, so the next action is in a transaction at once', async () => {
+    const dbName = nextDbName();
+    const flushes: number[] = [];
+    const openLog = () =>
+      new MatchLogStorage({
+        dbName,
+        onFlushTransaction: ({ recordCount }) => {
+          flushes.push(recordCount);
+        },
+      });
+    /** Appends one event, then waits only the microtask a closing page leaves. */
+    const act = async (storage: MatchLogStorage, sequence: number) => {
+      flushes.length = 0;
+      const write = storage.appendEvent('ready', makeEvent('ready', sequence));
+      await Promise.resolve();
+      const atOnce = [...flushes];
+      await write;
+      return atOnce;
+    };
+
+    // The control: a log nothing has opened holds the event in memory.
+    const unopened = openLog();
+    expect(await act(unopened, 0)).toEqual([]);
+    unopened.close();
+
+    const launched = openLog();
+    await persistInteractiveLaunchRecoveryLog(
+      {
+        id: 'ready',
+        events: [makeEvent('ready', 1)],
+        currentState: { status: GameStatus.Active },
+      } as unknown as IGameSession,
+      launched,
+    );
+    expect(await act(launched, 2)).toEqual([1]);
+    launched.close();
+
+    const reloaded = openLog();
+    await reloaded.getEventsForMatch('ready');
+    expect(await act(reloaded, 3)).toEqual([1]);
+    reloaded.close();
   });
 
   it('upserts metadata while preserving peer ids across activity updates', async () => {

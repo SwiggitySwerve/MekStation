@@ -179,8 +179,7 @@ export function MissionReadinessPanel({
                       )}
                       <CampaignFact icon="pilot" word="Pilot">
                         {unitProjection.pilotName ??
-                          unit.pilotId ??
-                          'Unassigned'}
+                          (unit.pilotId ? 'Unknown Pilot' : 'Unassigned')}
                       </CampaignFact>
                       <CampaignFact icon="equipment" word="Repairs">
                         {unitProjection.repairTicketCount}
