@@ -341,7 +341,8 @@ export async function materializeCampaignMissionEncounter({
     });
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
-        name: enemyForceName(terms.enemy),
+        // The mission tells it from other forces of that faction in a list.
+        name: `${enemyForceName(terms.enemy)} (${mission?.name ?? 'Campaign Mission'})`,
         units: [
           ...withLateEnemies(enemies, playerUnits),
           ...convoyTrucksIn(battle),

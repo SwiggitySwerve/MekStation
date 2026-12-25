@@ -441,7 +441,7 @@ it.each([
         fetchImpl.mock.calls
           .filter(([url]) => url === '/api/forces')
           .map(([, init]) => JSON.parse(String(init?.body)).name),
-      ).toEqual(['Gray Dawn Border Raid Lance', 'House Kurita']);
+      ).toEqual(['Gray Dawn Border Raid Lance', 'House Kurita (Border Raid)']);
   },
 );
 
