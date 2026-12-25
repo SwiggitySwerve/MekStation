@@ -4250,6 +4250,7 @@
   "src/components/gameplay/turnSequence/__tests__/turnPresentation.test.ts",
   "src/components/multiplayer/__tests__/NetworkedGameSurface.standingMove.test.ts",
   "src/components/multiplayer/__tests__/NetworkedGameSurface.superheavyOverflight.test.ts",
+  "src/components/multiplayer/__tests__/gmRewindLearnedPhrasing.test.ts",
   "src/components/multiplayer/__tests__/gmRewindPointLabels.test.ts",
   "src/components/multiplayer/__tests__/gmRewindPreviewPhrasing.test.ts",
   "src/components/multiplayer/__tests__/useMechCatalog.test.tsx",

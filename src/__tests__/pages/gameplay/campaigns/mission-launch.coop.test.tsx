@@ -850,7 +850,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     // The fold's title already says it, so the list has a name for screen readers only.
     expect(screen.getAllByText(/Hidden Information/)).toHaveLength(1);
     expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
-      /it cannot be rewound/,
+      /correct values and rewind the battle; otherwise nobody can/,
     );
     fireEvent.change(setting(), { target: { value: pick } });
     // A reload keeps the choice.

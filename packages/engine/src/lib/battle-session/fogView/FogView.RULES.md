@@ -67,6 +67,14 @@ tell that the other side has entries.
   much of the unit. A unit put out of sight is not said to have gone anywhere;
   a rescue is seen by whoever saw the unit. Initiative and objectives are told
   to everyone, as ever.
+- A game master without a side may take the battle back, one who plays may not:
+  the points to go back to and the preview name what the sides hide from each
+  other. Each side then has the view it had at that point, folded from the
+  record that is left, so marks, sheets and reveals from later are gone. The
+  players still remember them. Before confirming, the game master alone is
+  told what each side has learned since (`rewindKnowledge.ts`), also of orders
+  that still stand. Everybody is told that the battle went back, and to which
+  turn and phase, and nothing else.
 - After the battle everything is shown to everyone.
 
 ## What stays visible
