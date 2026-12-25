@@ -121,7 +121,8 @@ version, journal revision, or replay fence.
   predicate. Edits keep conflict and dirty, advancing only the local counter.
   The store arms no autosave timer, queued/manual saves return the held conflict
   without dispatching or sending, and discard-time flushes send nothing. Only
-  explicit take-server adopts the server token and clears these held edits;
+  explicit take-server adopts the server token and clears these held edits,
+  except battle results only this browser has ([battlesOnlyHere](../../../packages/play/src/lib/campaign/battle/battlesOnlyHere.ts));
   subsequent edits use ordinary saving. Co-op writing behavior is unchanged.
 - **Unproven flush reconciliation:** a failed read, wrong version, or different
   envelope digest adopts no row evidence. The surviving document still rearms
@@ -163,10 +164,12 @@ One toast announces the failure until a save works.
 ## Authoritative load
 
 `runLoad` decides the pending-write marker before installing a record. A
-stale-key replacement and explicit take-server pass `pendingSource: 'server'`
+stale-key replacement passes `pendingSource: 'server'`
 through `switchCampaign` to `hydrateCampaignBattleState`. That owner excludes
 only the prior local pending entries, using the existing merge function for
-processed/reviewed unions and the applied-id filter. Default same-campaign
+processed/reviewed unions and the applied-id filter. Explicit take-server passes
+`'server-only'`, which merges nothing: a battle that counted only in the local
+copy has no effect left, so it must not stay marked as counted. Default same-campaign
 activation, browser hydration, and co-op rollback keep their merge behavior.
 
 Authoritative server installation goes through `installServerCampaign` in the

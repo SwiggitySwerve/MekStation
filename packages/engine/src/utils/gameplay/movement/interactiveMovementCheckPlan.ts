@@ -1,5 +1,6 @@
 import type {
   Facing,
+  ICombatLog,
   IGameSession,
   IHexGrid,
   IMovementCapability,
@@ -68,13 +69,13 @@ export interface IInteractiveMovementTerrainInput {
  * the move is made (`extremeGravityEvents`), not with the queued checks.
  */
 export function planDeclaredExtremeGravity(
-  session: IGameSession,
+  session: ICombatLog,
   input: IInteractiveMovementTerrainInput,
 ): IExtremeGravityCheck | null {
   const { capability, declared, grid, mover } = input;
   const unit = resolveTerrainMover(
     mover,
-    session.units.find((entry) => entry.id === declared.unitId),
+    session.units?.find((entry) => entry.id === declared.unitId),
   );
   return planExtremeGravityCheck({
     unitId: declared.unitId,
@@ -102,7 +103,7 @@ export function planDeclaredExtremeGravity(
  * use the producer-4 skid rules (`planSkiddingPSRs`).
  */
 export function planInteractiveMovementChecks(
-  session: IGameSession,
+  session: ICombatLog,
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
 ): readonly IPlannedMovementCheck[] {
@@ -120,12 +121,14 @@ export interface IInteractiveMovementPlan {
 }
 
 export function planInteractiveMovement(
-  session: IGameSession,
+  session: ICombatLog,
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
 ): IInteractiveMovementPlan {
   const { capability, declared, fromFacing, grid, mover } = input;
-  const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
+  const sessionUnit = session.units?.find(
+    (unit) => unit.id === declared.unitId,
+  );
   const effectiveMover = resolveTerrainMover(mover, sessionUnit);
   const declaredConversion: IDeclaredConversionEvidence = {
     conversionStepCount: declared.conversionStepCount,
@@ -296,7 +299,7 @@ function resolveTerrainMover(
 }
 
 function hadPendingStandaloneStandUpBeforeDeclared(
-  session: IGameSession,
+  session: ICombatLog,
   declared: IMovementDeclaredPayload,
   startSequence: number,
 ): boolean {
@@ -315,7 +318,7 @@ function hadPendingStandaloneStandUpBeforeDeclared(
 }
 
 function resolveDeclaredStandingAccounting(
-  session: IGameSession,
+  session: ICombatLog,
   declared: IMovementDeclaredPayload,
   effectiveCapability: IMovementCapability | undefined,
   startSequence: number,
@@ -356,7 +359,7 @@ function resolveDeclaredStandingAccounting(
 }
 
 function buildDecompositionMovementContext(
-  session: IGameSession,
+  session: ICombatLog,
   declared: IMovementDeclaredPayload,
   mover: IUnitGameState,
   effectiveCapability: IMovementCapability | undefined,

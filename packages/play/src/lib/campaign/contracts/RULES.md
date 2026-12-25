@@ -57,7 +57,8 @@ Solo operations close after one battle and keep the old rules.
   battle result of the contract waits to be applied.
 - **Gravity and air** of a battle are the planet's (`contractPlanetConditions`),
   set when the battle is offered; one already offered keeps what it has. A unit
-  that would die in that air cannot be sent (`airRefusal`).
+  that would die in that air cannot be sent (`airRefusal`). The offer and the
+  solo campaign's deployment form show them too (`contractPlanet`).
 - **Monthly events** (`contractEventsProcessor.ts`) come on the 1st, on contracts
   with weekly battles whose enemy is not routed. Each kind in
   `contractEvents.ts` has a 5% chance. The list is our own: MekHQ at the pin has

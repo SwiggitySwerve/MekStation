@@ -405,32 +405,21 @@ describe('CustomUnitApiService', () => {
     });
   });
 
-  describe('exportUnit', () => {
-    it('should export unit', async () => {
-      const mockEnvelope = {
-        unit: { id: 'custom-1', chassis: 'Atlas', variant: 'AS7-X' },
-        metadata: { version: 1 },
-      };
-
+  describe('exportUnits', () => {
+    it('sends the ids as one request and gives back its designs', async () => {
+      const designs = [{ unit: { chassis: 'Atlas' } }, null];
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => mockEnvelope,
+        json: async () => ({ designs }),
       } as Response);
 
-      const result = await service.exportUnit('custom-1');
-
-      expect(result).toEqual(mockEnvelope);
-    });
-
-    it('should return null for 404', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: false,
-        status: 404,
-      } as Response);
-
-      const result = await service.exportUnit('non-existent');
-
-      expect(result).toBeNull();
+      expect(await service.exportUnits(['custom-1', 'gone'])).toEqual(designs);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch).toHaveBeenCalledWith('/api/units/custom/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: ['custom-1', 'gone'] }),
+      });
     });
 
     it('should throw on export failure', async () => {
@@ -440,8 +429,8 @@ describe('CustomUnitApiService', () => {
         statusText: 'Down',
       } as Response);
 
-      await expect(service.exportUnit('custom-1')).rejects.toThrow(
-        'The design could not be exported. Check that MekStation is running, then try again.',
+      await expect(service.exportUnits(['custom-1'])).rejects.toThrow(
+        'The designs could not be exported. Check that MekStation is running, then try again.',
       );
     });
   });

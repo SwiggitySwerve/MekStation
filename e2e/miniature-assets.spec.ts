@@ -134,6 +134,14 @@ async function unitSelection(page: Page) {
 
 async function enterBattle(page: Page) {
   await page.getByTestId('next-step-btn').click();
+  // The battle modifiers may bring darkness or fog. Every hex then costs up to
+  // 3 MP more and a short route leaves nothing in reach to put a price on.
+  await page
+    .getByRole('combobox', { name: 'Light', exact: true })
+    .selectOption('daylight');
+  await page
+    .getByRole('combobox', { name: 'Weather', exact: true })
+    .selectOption('clear');
   await page.getByTestId('generate-scenario-btn').click();
   await page.getByTestId('interactive-skirmish-btn').click({ timeout: 25_000 });
   await page.waitForURL(/\/gameplay\/games\/[^/?]+$/, { timeout: 90_000 });

@@ -140,6 +140,12 @@ it.each(['snapshot', 'journal'] as const)(
     const desk = () => soloOperationDesk(access);
     const first = desk();
     expect(first.offers.length).toBeGreaterThan(1);
+    // The form fills in what the planet of each offer sets.
+    for (const { planet } of first.offers)
+      expect(planet).toMatchObject({
+        gravity: expect.any(Number),
+        atmosphere: expect.any(String),
+      });
     expect(first.units.map((u) => u.readiness)).toEqual(['Ready', 'Ready']);
     expect(first.pilots).toHaveLength(3);
     expect(first.forces[0].unitIds).toEqual(['alpha', 'bravo']);
@@ -324,7 +330,10 @@ it('offers a follow-up to the last won mission for one round', async () => {
 
   // Withdrawing from it brings it back; losing it ends the chain.
   const staged = review('two', 3);
-  expect(desk().operation).toMatchObject({ offer: won.offers[3] });
+  // A prepared battle keeps its settings, whatever the planet.
+  const { planet: _planet, ...followUp } = won.offers[3]!;
+  expect(desk().operation).toMatchObject({ offer: followUp });
+  expect(desk().operation).not.toHaveProperty('offer.planet');
   cancelSoloOperation(access, staged.launchId);
   expect(desk().offers).toEqual(won.offers);
   await fight(review('three', 3), GameSide.Player);
