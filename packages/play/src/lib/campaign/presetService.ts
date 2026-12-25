@@ -23,8 +23,6 @@ export function getPresetDefinition(preset: CampaignPreset): IPresetDefinition {
       return PRESET_FULL;
     case CampaignPreset.CUSTOM:
       return PRESET_CUSTOM;
-    default:
-      return PRESET_CUSTOM;
   }
 }
 

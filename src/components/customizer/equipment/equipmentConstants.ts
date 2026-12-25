@@ -65,15 +65,3 @@ export const OTHER_CATEGORIES: EquipmentCategory[] = [
   EquipmentCategory.ARTILLERY,
   EquipmentCategory.STRUCTURAL,
 ];
-
-export function groupByCategory<T extends { category: EquipmentCategory }>(
-  equipment: T[],
-): Map<EquipmentCategory, T[]> {
-  const groups = new Map<EquipmentCategory, T[]>();
-  for (const item of equipment) {
-    const existing = groups.get(item.category) || [];
-    existing.push(item);
-    groups.set(item.category, existing);
-  }
-  return groups;
-}

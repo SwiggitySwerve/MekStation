@@ -10,7 +10,7 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { isBattleMechLikeUnitType } from '@/utils/gameplay/minefields/mineEntry';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { getMaxMP } from './movementCapability';
 import {

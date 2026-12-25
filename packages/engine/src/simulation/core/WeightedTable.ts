@@ -16,13 +16,12 @@ export class WeightedTable<T> {
       return null;
     }
 
-    const rawRoll = Math.floor(random() * total);
-    const modifiedRoll = Math.min(
-      rawRoll + Math.floor(total * rollMod + 0.5),
-      total - 1,
+    // The roll is not floored, so weights that total less than 1 still work.
+    // Whole-number weights pick the same entry either way.
+    let roll = Math.max(
+      0,
+      random() * total + Math.floor(total * rollMod + 0.5),
     );
-
-    let roll = Math.max(0, modifiedRoll);
 
     for (const { weight, value } of this.entries) {
       if (roll < weight) {
@@ -31,6 +30,9 @@ export class WeightedTable<T> {
       roll -= weight;
     }
 
-    return null;
+    // A modifier that pushes the roll past the end picks the last entry.
+    return (
+      this.entries.filter(({ weight }) => weight > 0).at(-1)?.value ?? null
+    );
   }
 }

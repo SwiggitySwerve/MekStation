@@ -469,15 +469,3 @@ export function calculateSingleForwardLateralShiftCost(
   if (!Number.isFinite(entryCost)) return Infinity;
   return entryCost + surcharge;
 }
-
-export function calculateManeuveringAceBipedLateralShiftCost(
-  params: ILateralShiftCostParams,
-): number {
-  return calculateSingleForwardLateralShiftCost(params, 1);
-}
-
-export function calculateManeuveringAceQuadLateralStepCost(
-  params: ILateralShiftCostParams,
-): number {
-  return calculateSingleForwardLateralShiftCost(params, 0);
-}

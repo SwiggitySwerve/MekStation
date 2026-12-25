@@ -29,7 +29,7 @@ export const BIPED_ARMOR_LOCATIONS: readonly MechLocation[] = [
   MechLocation.RIGHT_LEG,
 ];
 
-const QUAD_ARMOR_LOCATIONS: readonly MechLocation[] = [
+export const QUAD_ARMOR_LOCATIONS: readonly MechLocation[] = [
   MechLocation.HEAD,
   MechLocation.CENTER_TORSO,
   MechLocation.LEFT_TORSO,
@@ -83,7 +83,6 @@ export interface BaseArmorLocationProps {
   isHovered: boolean;
   onClick: () => void;
   onHover: (hovered: boolean) => void;
-  configType?: MechConfigType;
 }
 
 export interface ArmorLocationRenderState {

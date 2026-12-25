@@ -4,9 +4,6 @@
  * The MTF writer must place both, or a saved design exports an empty grid.
  */
 
-jest.unmock('@/services/conversion/MTFExportService');
-jest.unmock('@/services/conversion/MTFParserService');
-
 import { MTFExportService } from '@/services/conversion/MTFExportService';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

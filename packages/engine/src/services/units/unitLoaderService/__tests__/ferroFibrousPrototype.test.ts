@@ -7,7 +7,6 @@ import {
 } from '@/services/conversion/BlkArmorCodes';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { parseArmorType } from '@/services/units/EnumParserRegistry';
 import {
   ArmorTypeEnum,
   getArmorDefinition,
@@ -54,10 +53,10 @@ it.each([mapArmorType])('preserves the native prototype identity', (map) => {
   expect(getArmorCriticalSlots(type)).toBe(16);
 });
 
-it('recognizes the prototype in the unit factory parser without changing ordinary Ferro', () => {
-  expect(parseArmorType('FERRO_FIBROUS_PROTO')).toBe('Ferro-Fibrous Prototype');
-  expect(parseArmorType('FERRO_FIBROUS')).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
-  expect(parseArmorType('COMMERCIAL')).toBe(ArmorTypeEnum.STANDARD);
+it('keeps ordinary Ferro and Standard armor separate from the prototype', () => {
+  expect(mapArmorType('FERRO_FIBROUS', TechBase.INNER_SPHERE)).toBe(
+    ArmorTypeEnum.FERRO_FIBROUS_IS,
+  );
   expect(mapArmorType('STANDARD', TechBase.INNER_SPHERE)).toBe(
     ArmorTypeEnum.STANDARD,
   );

@@ -2,23 +2,8 @@ import type { IUnitGameState } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  initializeAmmoState,
-  consumeAmmo,
-  hasAmmoForWeapon,
-  getFireableWeapons,
   resolveAmmoExplosion,
-  getCASEProtection,
-  getHeatAmmoExplosionTN,
-  checkHeatAmmoExplosion,
-  selectRandomAmmoBin,
-  getTotalAmmo,
-  getAmmoBinsAtLocation,
-  findAvailableAmmoBin,
-  isEnergyWeapon,
-  normalizeAmmoWeaponType,
-  type IAmmoConstructionData,
   caseProtectionForLocation,
-  resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
 // =============================================================================
@@ -37,20 +22,6 @@ function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
   };
 }
 
-function makeConstructionData(
-  overrides: Partial<IAmmoConstructionData> = {},
-): IAmmoConstructionData {
-  return {
-    binId: 'bin-1',
-    weaponType: 'AC/10',
-    location: 'right_torso',
-    maxRounds: 10,
-    damagePerRound: 10,
-    isExplosive: true,
-    ...overrides,
-  };
-}
-
 function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
   return {
     armor: {},
@@ -60,8 +31,6 @@ function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
     ...overrides,
   } as IUnitGameState;
 }
-
-const fixedDiceRoller = (value: number) => () => value;
 
 // =============================================================================
 // Task 6.3: Initialize Ammo State
@@ -120,47 +89,3 @@ describe('CASE-adjusted ammo explosion damage', () => {
     expect(caseProtectionForLocation(unit, 'right_torso')).toBe('none');
   });
 });
-
-// =============================================================================
-// Task 6.10: Clan OmniMech Default CASE
-// =============================================================================
-
-describe('getCASEProtection', () => {
-  it('returns none by default', () => {
-    expect(getCASEProtection('right_torso')).toBe('none');
-  });
-
-  it('returns explicit CASE when configured', () => {
-    expect(getCASEProtection('right_torso', { right_torso: 'case' })).toBe(
-      'case',
-    );
-  });
-
-  it('returns explicit CASE II when configured', () => {
-    expect(getCASEProtection('right_torso', { right_torso: 'case_ii' })).toBe(
-      'case_ii',
-    );
-  });
-
-  it('Clan OmniMech gets default CASE in side torsos', () => {
-    expect(getCASEProtection('left_torso', {}, true)).toBe('case');
-    expect(getCASEProtection('right_torso', {}, true)).toBe('case');
-  });
-
-  it('Clan OmniMech does NOT get CASE in other locations', () => {
-    expect(getCASEProtection('center_torso', {}, true)).toBe('none');
-    expect(getCASEProtection('left_arm', {}, true)).toBe('none');
-    expect(getCASEProtection('right_leg', {}, true)).toBe('none');
-    expect(getCASEProtection('head', {}, true)).toBe('none');
-  });
-
-  it('explicit CASE II overrides Clan OmniMech default CASE', () => {
-    expect(
-      getCASEProtection('right_torso', { right_torso: 'case_ii' }, true),
-    ).toBe('case_ii');
-  });
-});
-
-// =============================================================================
-// Heat-Induced Ammo Explosion
-// =============================================================================

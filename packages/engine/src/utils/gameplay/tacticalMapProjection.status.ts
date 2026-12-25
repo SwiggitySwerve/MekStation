@@ -16,6 +16,7 @@ import type {
 } from './tacticalMapProjection.types';
 
 import {
+  formatManeuverCost,
   formatMovementOptionElevation,
   formatSignedCost,
   hasPositiveCost,
@@ -175,9 +176,7 @@ function formatConversionMovementCostReason(
   option: IMovementRangeModeOption,
 ): string | undefined {
   if (!hasMovementConversionCost(option)) return undefined;
-  return `conversion ${option.conversionStepCount ?? 0} steps ${
-    option.conversionMpCost ?? 0
-  } MP`;
+  return formatManeuverCost(option, 'conversion');
 }
 
 function hasMovementConversionCost(option: IMovementRangeModeOption): boolean {
@@ -191,9 +190,7 @@ function formatAltitudeControlMovementCostReason(
   option: IMovementRangeModeOption,
 ): string | undefined {
   if (!hasAltitudeControlCost(option)) return undefined;
-  return `altitude control ${option.altitudeControlStepCount ?? 0} steps ${
-    option.altitudeControlMpCost ?? 0
-  } MP`;
+  return formatManeuverCost(option, 'altitude control');
 }
 
 function hasAltitudeControlCost(option: IMovementRangeModeOption): boolean {

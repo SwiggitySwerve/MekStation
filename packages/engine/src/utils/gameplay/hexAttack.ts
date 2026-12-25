@@ -405,6 +405,7 @@ function supportOption({
       hex,
       supportCallers(units, attackerId),
     ),
+    optionalRules: session.config.optionalRules,
   });
   return [
     {
@@ -583,6 +584,7 @@ export function previewHexAttack(
         weaponId: weapon.weaponId,
         range: distance,
         adjusted: adjustedFire(session.events, attackerId, hex),
+        optionalRules: session.config.optionalRules,
       });
     else if (artillery)
       toHit = artilleryDirectToHit({ ...aim, kind: artillery.kind });

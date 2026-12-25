@@ -1,7 +1,6 @@
 import type {
   GmInterventionKind,
   IInterventionLedgerMetadata,
-  IInterventionLedgerRecord,
   InterventionDomain,
 } from './InterventionLedgerTypes';
 
@@ -102,9 +101,3 @@ export type NormalActionLedgerRecord<TPublic = unknown> = IActionLedgerRecord<
   readonly actorRole: 'player' | 'system';
   readonly status: 'committed';
 };
-
-export type ActionLedgerInterventionRecordInput<
-  TPrivate = unknown,
-  TPublic = unknown,
-  TDomainPayload = unknown,
-> = IInterventionLedgerRecord<TPrivate, TPublic, TDomainPayload>;

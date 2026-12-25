@@ -943,10 +943,13 @@ test.describe('GM two-player failure pack', () => {
       expect(replayNumbers[0]).toBe(0);
 
       const missed = priorHighWater + 1;
-      expect(
-        flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event')),
-      ).toContain(missed);
       expect(replayNumbers).toContain(missed);
+      // The old socket hands over the event too when it outlived the outage.
+      // When the outage closed it, the replay is the only copy.
+      const live = flattenDeliveryNumbers(rawFramesOfKind(catchup, 'Event'));
+      expect(
+        live.filter((value) => value === missed).length,
+      ).toBeLessThanOrEqual(1);
     } finally {
       await deleteIdentities(request, identityIds);
       await hostPage.context().close();

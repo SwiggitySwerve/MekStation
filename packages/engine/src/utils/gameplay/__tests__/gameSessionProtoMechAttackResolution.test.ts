@@ -654,6 +654,28 @@ describe('emitProtoMechAttackHit — live state and other locations', () => {
     expect(result.state.destroyed).toBe(false);
   });
 
+  it('a pilot knocked out by one wound of a hit makes no roll for the next', () => {
+    // Arm: check fails on 2, then its critical roll of 3 is nothing. Torso: a
+    // critical (10), its mount roll, and dice that would pass a second check.
+    const result = run({
+      target: protoUnitState(),
+      location: [2, 2],
+      damage: 11,
+      d6: [1, 1, 1, 2, 5, 5, 1, 6, 6, 6, 6, 6],
+    });
+    const pilot = ofType<IPilotHitPayload>(
+      result.events,
+      GameEventType.PilotHit,
+    );
+    // The arm's wound, then one for each torso critical.
+    expect(pilot.map((hit) => hit.consciousnessCheckRequired)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(result.state.pilotConscious).toBe(false);
+  });
+
   it('torso destruction destroys the ProtoMech and wounds the pilot three times', () => {
     const result = run({
       target: protoUnitState(),

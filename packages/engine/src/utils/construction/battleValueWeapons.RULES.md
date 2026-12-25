@@ -9,13 +9,12 @@ Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` for every citation her
 before calling it. Represented identities use pinned native F_DIRECT_FIRE facts
 (generated owner `equipmentBV/nativeWeaponFlags.ts`); unrepresented legacy IDs
 keep their compatibility policy. Rocket-launcher IDs such as `rl10` are
-ineligible (`BVCalculator.java:880`, `RLWeapon.java`). The older public
-`calculateOffensiveBV` keeps its three-family TC exclusion policy.
+ineligible (`BVCalculator.java:880`, `RLWeapon.java`).
 
 `applyTargetingComputerBV` owns the 1.25 bonus for already eligible mounts
-(`BVCalculator.java:880-882`). The public legacy sum, the heat-tracked Mech sum,
-the vehicle owner and the script-side orientation calculator call it with their
-own eligibility, ordering and fire-control guards. AES also uses 1.25 but is a
+(`BVCalculator.java:880-882`). The heat-tracked Mech sum, the vehicle owner and
+the script-side orientation calculator call it with their own eligibility,
+ordering and fire-control guards. AES also uses 1.25 but is a
 separate rule. `hasBVTargetingComputer` owns the catalog-backed chassis
 capability; vehicle explicit mount flags remain authoritative alongside that
 lookup.

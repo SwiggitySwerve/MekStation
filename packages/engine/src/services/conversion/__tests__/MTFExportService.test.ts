@@ -4,25 +4,9 @@
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
  */
 
-import {
-  type MTFExportService,
-  getMTFExportService,
-} from '@/services/conversion/MTFExportService';
-import { getMTFParserService } from '@/services/conversion/MTFParserService';
-import {
-  ISerializedUnit,
-  ISerializedFluff,
-} from '@/types/unit/UnitSerialization';
-
-import { createMinimalUnit } from './MTFExportService.test-helpers';
+import { getMTFExportService } from '@/services/conversion/MTFExportService';
 
 describe('MTFExportService', () => {
-  let service: MTFExportService;
-
-  beforeEach(() => {
-    service = getMTFExportService();
-  });
-
   // ============================================================================
   // Singleton Pattern
   // ============================================================================

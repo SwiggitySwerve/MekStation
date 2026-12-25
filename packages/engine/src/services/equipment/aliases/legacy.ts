@@ -79,7 +79,6 @@ function namePatterns(prefix: string): readonly [RegExp, string][] {
     [/^heavymediumlaser$/, `medium-heavy-laser`],
     [/^heavysmalllaser$/, `small-heavy-laser`],
     [/^microlaser$/, `${prefix}micro-laser`],
-    [/^microlaser$/, `${prefix}micro-laser`],
     [/^rellaser$/, `${prefix}re-engineered-large-laser`],
     [/^chemicallargelaser$/, `${prefix}chemical-large-laser`],
     [/^chemicalmediumlaser$/, `${prefix}chemical-medium-laser`],
@@ -186,7 +185,6 @@ function namePatterns(prefix: string): readonly [RegExp, string][] {
     // Artillery
     [/^arrowiv$/, `${prefix}arrow-iv`],
     [/^arrowivmissile$/, `${prefix}arrow-iv`],
-    [/^arropivsystem$/, `${prefix}arrow-iv`],
     [/^longtom$/, `${prefix}long-tom`],
     [/^sniper$/, `${prefix}sniper-cannon`],
     [/^thumper$/, `${prefix}thumper-cannon`],
@@ -200,7 +198,6 @@ function namePatterns(prefix: string): readonly [RegExp, string][] {
     [/^ams$/, `${prefix}ams`],
     [/^antimissilesystem$/, `${prefix}ams`],
     [/^laserantimissilesystem$/, `${prefix}laser-ams`],
-    [/^laserAMS$/, `${prefix}laser-ams`],
     [/^clams$/, 'clan-ams'],
   ];
 }
@@ -224,13 +221,10 @@ function convertMegaMekNameToSlug(name: string, techBase: 'is' | 'cl'): string {
     }
   }
 
-  // Fallback: convert camelCase to slug
-  // Insert hyphens before capital letters and numbers
+  // Fallback: put a hyphen between letters and numbers
   const slug = name
     .replace(/([a-z])(\d)/g, '$1-$2') // letter followed by number
-    .replace(/(\d)([a-z])/g, '$1-$2') // number followed by letter
-    .replace(/([a-z])([A-Z])/g, '$1-$2') // camelCase
-    .toLowerCase();
+    .replace(/(\d)([a-z])/g, '$1-$2'); // number followed by letter
 
   return prefix + slug;
 }

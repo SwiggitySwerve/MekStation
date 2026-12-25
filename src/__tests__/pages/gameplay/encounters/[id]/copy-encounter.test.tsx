@@ -34,6 +34,7 @@ jest.mock(
 
 async function renderPlayedEncounter(
   cloneEncounter: (id: string, newName: string) => Promise<string | null>,
+  loaded: { encounters?: []; error?: string | null } = {},
 ): Promise<void> {
   useEncounterStore.setState({
     encounters: [
@@ -61,6 +62,7 @@ async function renderPlayedEncounter(
     loadEncounters: jest.fn(async () => undefined) as never,
     validateEncounter: jest.fn(async () => undefined) as never,
     cloneEncounter,
+    ...loaded,
   });
   useForceStore.setState({
     forces: [],
@@ -105,4 +107,17 @@ it('says so and stays put when the copy fails', async () => {
 
   expect(screen.getByText('Failed to copy encounter')).toBeInTheDocument();
   expect(mockPush).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['Failed to load encounters', 'Could Not Load Encounter'],
+  [null, 'Encounter Not Found'],
+])('with load error %s the page says %s', async (error, title) => {
+  await renderPlayedEncounter(jest.fn(), { encounters: [], error });
+  expect(
+    screen.getByRole('heading', { level: 1, name: title }),
+  ).toBeInTheDocument();
+  expect(screen.queryAllByRole('button', { name: 'Try Again' })).toHaveLength(
+    error ? 1 : 0,
+  );
 });

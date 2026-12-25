@@ -304,7 +304,7 @@ describe('equipment registry init cancelled by pagehide', () => {
     await registry.initialize();
 
     expect(registry.isReady()).toBe(true);
-    expect(registry.getWeapon('abort-probe-weapon')).not.toBeNull();
+    expect(registry.lookup('abort-probe-weapon').equipment).not.toBeNull();
     expect(errorSpy).not.toHaveBeenCalled();
   });
 });

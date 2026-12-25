@@ -33,9 +33,6 @@ const repoRoot = path.resolve(
   '..',
   '..',
 );
-const modulePath = fileURLToPath(import.meta.url);
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === modulePath;
 
 // Kept in sync with `e2e/scenario-pack-minting.spec.ts`'s `MINT_MODES` keys
 // by hand (the same duplication `run-flow-audit.mjs` accepts for its own
@@ -64,12 +61,10 @@ const JEST_PACK_IDS = ['economy-midcampaign', 'maintenance-repairbay'];
 
 const KNOWN_PACK_IDS = [...PLAYWRIGHT_PACK_IDS, ...JEST_PACK_IDS];
 
-if (isDirectRun) {
-  run().catch((error) => {
-    console.error('[mint-scenario-pack] fatal:', error);
-    process.exit(1);
-  });
-}
+run().catch((error) => {
+  console.error('[mint-scenario-pack] fatal:', error);
+  process.exit(1);
+});
 
 async function run() {
   const args = process.argv.slice(2);

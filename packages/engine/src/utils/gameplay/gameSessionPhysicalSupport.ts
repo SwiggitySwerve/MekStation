@@ -7,11 +7,9 @@ import {
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
-import { swarmHostId } from './battlearmor/swarm';
 import { createPhysicalAttackResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
-  resolveRuntimePhysicalWeaponUsage,
   resolveWeaponsFiredForPhysicalAttack,
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
@@ -23,23 +21,15 @@ import {
 } from './physicalAttacks';
 
 export function weaponsFiredFromArmForAttack(
-  attackerState: IGameSession['currentState']['units'][string],
   attackType: PhysicalAttackType,
   context: IPhysicalAttackContext,
   options: {
     readonly limb?: PhysicalAttackLimb;
     readonly twoHandedZweihander?: boolean;
-    readonly usage?: IRuntimePhysicalWeaponUsage;
-  } = {},
+    readonly usage: IRuntimePhysicalWeaponUsage;
+  },
 ): readonly string[] | undefined {
-  const usage =
-    options.usage ??
-    resolveRuntimePhysicalWeaponUsage({
-      unit: attackerState,
-      weaponLocationById: context.weaponLocationById,
-    });
-
-  return resolveWeaponsFiredForPhysicalAttack(usage, {
+  return resolveWeaponsFiredForPhysicalAttack(options.usage, {
     attackType,
     arm: context.arm,
     limb: options.limb ?? context.limb,
@@ -60,25 +50,18 @@ export function jumpJetAttackSelectedLegForLimb(
 }
 
 export function legWeaponFiredThisTurn(
-  attackerState: IGameSession['currentState']['units'][string],
   context: IPhysicalAttackContext,
   leg: 'left' | 'right',
-  usage?: IRuntimePhysicalWeaponUsage,
+  usage: IRuntimePhysicalWeaponUsage,
 ): boolean | undefined {
   const explicit =
     leg === 'left'
       ? context.leftLegWeaponFiredThisTurn
       : context.rightLegWeaponFiredThisTurn;
   if (explicit !== undefined) return explicit;
-  const resolvedUsage =
-    usage ??
-    resolveRuntimePhysicalWeaponUsage({
-      unit: attackerState,
-      weaponLocationById: context.weaponLocationById,
-    });
   return leg === 'left'
-    ? resolvedUsage.leftLegWeaponFiredThisTurn
-    : resolvedUsage.rightLegWeaponFiredThisTurn;
+    ? usage.leftLegWeaponFiredThisTurn
+    : usage.rightLegWeaponFiredThisTurn;
 }
 
 export function isTargetDirectlyBehindFeet(
@@ -99,28 +82,6 @@ export function terrainAtPosition(
 ): string | undefined {
   if (!grid) return undefined;
   return grid.hexes.get(`${position.q},${position.r}`)?.terrain;
-}
-
-function canonicalBrushOffTargetUnitType(unitType: string | undefined): string {
-  return unitType?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
-}
-
-export function targetIsSwarmingInfantryOnAttacker(
-  attackerId: string,
-  target: IGameSession['currentState']['units'][string] | undefined,
-): boolean | undefined {
-  if (!target?.isSwarming) return undefined;
-  const targetType = canonicalBrushOffTargetUnitType(target.unitType);
-  if (
-    targetType !== 'infantry' &&
-    targetType !== 'battlearmor' &&
-    target.combatState?.kind !== 'squad'
-  ) {
-    return false;
-  }
-
-  const hostId = swarmHostId(target);
-  return hostId === undefined || hostId === attackerId;
 }
 
 /** Why a declared attack finds its target gone, if it does. */

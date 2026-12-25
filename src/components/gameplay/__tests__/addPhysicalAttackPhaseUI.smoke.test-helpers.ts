@@ -13,7 +13,6 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 import '@testing-library/jest-dom';
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type {
@@ -192,9 +191,6 @@ function buildFakeInteractiveSession(
         },
       );
     },
-    __setSession: (nextSession: IGameSession) => {
-      session = nextSession;
-    },
   } as unknown as InteractiveSession;
 }
 
@@ -202,11 +198,9 @@ export {
   ActuatorType,
   EMPTY_DAMAGE,
   GameEventType,
-  GamePhase,
   GameSide,
   MovementType,
   PhysicalAttackPreview,
-  React,
   buildAttackInput,
   buildFakeInteractiveSession,
   buildSession,
@@ -219,11 +213,7 @@ export {
 };
 
 export type {
-  IComponentDamageState,
-  IGameSession,
-  IINarcPodState,
   IPhysicalAttackDeclaredPayload,
   IPhysicalAttackInput,
-  InteractiveSession,
   PhysicalAttackType,
 };

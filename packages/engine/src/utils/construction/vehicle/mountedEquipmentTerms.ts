@@ -21,23 +21,20 @@ import {
   isNativeMegaMekMiscAmmoId,
   isNativeMegaMekWeaponMount,
 } from '../catalogWeight';
-import { computeTurretEquipmentWeight } from './equipmentMounts';
 
 /**
- * Sum resolved mount masses using the existing vehicle mount summation owner,
- * returning `null` if any mount mass is unknown or the sum overflows.
+ * Sum resolved mount masses, returning `null` if any mount mass is unknown or the sum overflows.
  */
 export function sumMountedWeights(
   group: readonly { readonly weight: number | null }[],
   label: string,
   issues: string[],
 ): number | null {
-  const resolved: Array<{ isTurretMounted: boolean; weight: number }> = [];
+  let result = 0;
   for (const mount of group) {
     if (mount.weight === null) return null;
-    resolved.push({ isTurretMounted: true, weight: mount.weight });
+    result += mount.weight;
   }
-  const result = computeTurretEquipmentWeight(resolved);
   if (Number.isFinite(result)) return result;
   issues.push(`${label}: summed mass is nonfinite`);
   return null;

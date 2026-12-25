@@ -19,11 +19,11 @@ import { entryAt, itemAt } from '@/utils/indexed';
 
 import { type D6Roller, roll2d6 } from './diceTypes';
 import { appendEvent } from './gameSessionCore';
+import { withEdgeSpent } from './gameSessionPhysicalDamageEvents';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
-  withEdgeSpent,
-} from './gameSessionPhysicalDamageEvents';
+} from './gameSessionPhysicalLocationDamage';
 import { coordToKey } from './hexMath';
 import { isSmallUnit } from './infantry/identity';
 import { shoveDrop } from './movement/fallDrop';

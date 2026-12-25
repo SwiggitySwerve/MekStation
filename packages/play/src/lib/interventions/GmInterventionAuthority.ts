@@ -1,8 +1,6 @@
 import type {
   GmAuthorityDecision,
   IGmAuthorityContext,
-  IGmInterventionRedactionEnvelope,
-  IGmPrivateMetadata,
   IGmPublicEffect,
   IInterventionLedgerCommand,
   IInterventionLedgerPreview,
@@ -110,19 +108,6 @@ export function previewGmInterventionWithAuthority<TState, TCommandPayload>(
   }
 
   return ledger.preview(command, state);
-}
-
-export function buildGmInterventionRedactionEnvelope<
-  TPrivate extends IGmPrivateMetadata,
-  TPublic extends IGmPublicEffect,
->(
-  privateMetadata: TPrivate,
-  publicEffect: TPublic,
-): IGmInterventionRedactionEnvelope<TPrivate, TPublic> {
-  return {
-    privateMetadata,
-    publicEffect,
-  };
 }
 
 export function projectInterventionRecordForPlayer<

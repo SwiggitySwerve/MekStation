@@ -1,8 +1,9 @@
 import { Badge, Card, CardSection } from '@/components/ui';
+import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { enumWords } from '@/pages-modules/units/unitWords';
 import { formatEquipmentName } from '@/services/conversion/MTFExportHelpers';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { type IUnitDetails } from '@/types/pages';
-import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
 
 /** Weapon families written in capitals, where only the id gives a name. */
 const ACRONYMS =
@@ -14,7 +15,7 @@ function equipmentName(mount: {
   readonly name?: string;
 }): string {
   return (
-    getEquipmentById(mount.id)?.name ??
+    getEquipmentLookupService().getById(mount.id)?.name ??
     mount.name ??
     formatEquipmentName(mount.id).replace(ACRONYMS, (word) =>
       word.toUpperCase(),
@@ -27,6 +28,8 @@ export function UnitEquipmentCard({
 }: {
   readonly unit: IUnitDetails;
 }): React.ReactElement | null {
+  // Loads the equipment catalog and renders again once it is ready.
+  useEquipmentRegistry();
   if (!unit.equipment || unit.equipment.length === 0) return null;
 
   return (

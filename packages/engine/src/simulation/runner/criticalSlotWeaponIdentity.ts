@@ -14,6 +14,7 @@
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { FiringArc } from '@/types/gameplay';
+import { normalizedWithoutTechPrefix } from '@/utils/equipment/equipmentNameKeys';
 import { isCriticalSlotRearMarked } from '@/utils/gameplay/criticalSlotMarkers';
 
 import type { IWeapon } from '../ai/types';
@@ -27,7 +28,6 @@ import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocati
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentLocation,
-  normalizedWithoutTechPrefix,
   runtimeWeaponCatalogId,
 } from './UnitHydrationText';
 
@@ -443,22 +443,4 @@ export function resolveSingularCriticalSlotWeaponBinding(
   const weapon =
     installIndex < candidates.length ? candidates[installIndex] : undefined;
   return { weapon, ambiguous: weapon === undefined, candidateIds };
-}
-
-/**
- * Pure, deterministic singular weapon lookup for
- * `UnitHydrationCriticalSlotSupport.weaponForCriticalSlot`.
- */
-export function resolveWeaponForCriticalSlot(
-  slotText: string,
-  sourceLocation: string,
-  aiWeapons: readonly IWeapon[],
-  options?: IWeaponCriticalSlotBindingOptions,
-): IWeapon | undefined {
-  return resolveSingularCriticalSlotWeaponBinding(
-    slotText,
-    sourceLocation,
-    aiWeapons,
-    options,
-  )?.weapon;
 }

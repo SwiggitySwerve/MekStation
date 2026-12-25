@@ -45,6 +45,11 @@ import type {
 } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
+import { replayCampaignReplacement } from '@/lib/campaign/rebuild/CampaignReplacementReplay';
+import { blockBuildingBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+
 import type { IAcceptedCoordinatedOutcomeCorrection } from './CoordinatedOutcomeCorrectionSaga';
 import type { ICampaignCombatOutcomeReplacementReceipt } from './CoordinatedOutcomeCorrectionTarget.steps';
 
@@ -59,7 +64,6 @@ import {
   advanceSagaToTargetPending,
   appendReplacementConsequenceBatch,
   blockStrandedTargetCandidates,
-  blockTargetCandidate,
   insertReplacementReceipt,
   isNonRetryableTargetRefusal,
   isRetryableLeaseRefusal,
@@ -68,7 +72,6 @@ import {
   readReplacementReceipt,
   reasonFromUnknown,
   releaseTargetCorrectionLease,
-  replayRetainedOntoCandidate,
   sealCampaignImpactIfNeeded,
 } from './CoordinatedOutcomeCorrectionTarget.steps';
 
@@ -216,7 +219,7 @@ export async function recordCoordinatedCorrectionTarget(
       throw new Error('test-crash-after-candidate-persist');
     }
 
-    await replayRetainedOntoCandidate(stores.journal, stores.campaignDb, {
+    await replayCampaignReplacement(stores.journal, stores.campaignDb, {
       campaignId: input.campaignId,
       candidateBranchId,
       events: input.retainedEvents,
@@ -271,9 +274,9 @@ export async function recordCoordinatedCorrectionTarget(
       // The saga is dead, so is its candidate. A retryable or crash
       // path keeps it: the retry reuses the id persisted on the saga.
       if (candidateBranchId) {
-        blockTargetCandidate(
-          stores.campaignDb,
-          input.campaignId,
+        blockBuildingBranch(
+          new SQLiteEventHistoryBranchStore(stores.campaignDb),
+          campaignStreamRef(input.campaignId),
           candidateBranchId,
         );
       }

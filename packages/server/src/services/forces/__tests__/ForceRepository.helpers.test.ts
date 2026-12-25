@@ -11,7 +11,11 @@ jest.mock('@/services/persistence/SQLiteService', () => ({
   getSQLiteService: () => ({
     getDatabase: () => ({
       prepare: () => ({
-        get: (...args: unknown[]) => mockCustomUnitGet(...args),
+        all: (ids: string) =>
+          (JSON.parse(ids) as string[]).flatMap((id) => {
+            const row = mockCustomUnitGet(id);
+            return row ? [{ id, ...row }] : [];
+          }),
       }),
     }),
   }),

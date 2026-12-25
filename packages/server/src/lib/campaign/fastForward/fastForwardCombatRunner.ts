@@ -502,7 +502,19 @@ export async function runFastForwardBattle(
   // Task 3.3(d): real catalog-adapted construction — the same path the
   // live SP auto-resolve launch uses. Roster-linked slots resolve against
   // the admitted launch roster, so each fights as its assigned revision.
-  const pilots: readonly IPilot[] = stores.vault.getState().pilots;
+  // The vault has not read the pilots stored for this battle: the opponents
+  // and those `ensureRealPilotIds` created.
+  const vaultPilots: readonly IPilot[] = stores.vault.getState().pilots;
+  const inVault = new Set(vaultPilots.map(({ id }) => id));
+  const pilots = [
+    ...vaultPilots,
+    ...[...playerForce.assignments, ...opponentForce.assignments].flatMap(
+      ({ pilotId }) =>
+        pilotId && !inVault.has(pilotId)
+          ? (getPilotRepository().getById(pilotId) ?? [])
+          : [],
+    ),
+  ];
   const roster = stores.getRoster();
   const prepared = await buildPreparedBattleData({
     playerForce,

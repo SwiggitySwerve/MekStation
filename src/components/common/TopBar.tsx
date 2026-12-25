@@ -15,7 +15,9 @@ import { MekStationBrand } from './MekStationBrand';
 import { DropdownMenu, NavLink, type NavItemConfig } from './TopBarMenu';
 import { MobileMenu } from './TopBarMobileMenu';
 
-type DropdownId = 'browse' | 'tools' | 'gameplay' | 'history' | null;
+type MenuName = 'browse' | 'tools' | 'gameplay' | 'history';
+/** A menu of the labelled navigation, or of the icon-only one. */
+type DropdownId = MenuName | `compact-${MenuName}`;
 
 const TopBar: React.FC = () => {
   const router = useRouter();
@@ -24,7 +26,14 @@ const TopBar: React.FC = () => {
   const closeMobile = useMobileSidebarSelector((state) => state.close);
 
   // Single state to track which dropdown is open (only one at a time)
-  const [openDropdown, setOpenDropdown] = useState<DropdownId>(null);
+  const [openDropdown, setOpenDropdown] = useState<DropdownId | null>(null);
+
+  // A menu closes only itself: the others see the same press as outside them.
+  const menuState = (id: DropdownId) => ({
+    isOpen: openDropdown === id,
+    onOpen: () => setOpenDropdown(id),
+    onClose: () => setOpenDropdown((open) => (open === id ? null : open)),
+  });
 
   // Close dropdown on route change
   useEffect(() => {
@@ -137,9 +146,7 @@ const TopBar: React.FC = () => {
               items={browseItems}
               isAnyActive={isAnyBrowseActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'browse'}
-              onOpen={() => setOpenDropdown('browse')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('browse')}
             />
             <DropdownMenu
               label="Tools"
@@ -147,9 +154,7 @@ const TopBar: React.FC = () => {
               items={toolsItems}
               isAnyActive={isAnyToolsActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'tools'}
-              onOpen={() => setOpenDropdown('tools')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('tools')}
             />
             <DropdownMenu
               label="Gameplay"
@@ -157,9 +162,7 @@ const TopBar: React.FC = () => {
               items={gameplayItems}
               isAnyActive={isAnyGameplayActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'gameplay'}
-              onOpen={() => setOpenDropdown('gameplay')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('gameplay')}
             />
             <DropdownMenu
               label="History"
@@ -167,9 +170,7 @@ const TopBar: React.FC = () => {
               items={historyItems}
               isAnyActive={isAnyHistoryActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'history'}
-              onOpen={() => setOpenDropdown('history')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('history')}
             />
           </nav>
 
@@ -188,9 +189,7 @@ const TopBar: React.FC = () => {
               items={browseItems}
               isAnyActive={isAnyBrowseActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'browse'}
-              onOpen={() => setOpenDropdown('browse')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('compact-browse')}
               iconOnly
             />
             <DropdownMenu
@@ -199,9 +198,7 @@ const TopBar: React.FC = () => {
               items={toolsItems}
               isAnyActive={isAnyToolsActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'tools'}
-              onOpen={() => setOpenDropdown('tools')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('compact-tools')}
               iconOnly
             />
             <DropdownMenu
@@ -210,9 +207,7 @@ const TopBar: React.FC = () => {
               items={gameplayItems}
               isAnyActive={isAnyGameplayActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'gameplay'}
-              onOpen={() => setOpenDropdown('gameplay')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('compact-gameplay')}
               iconOnly
             />
             <DropdownMenu
@@ -221,9 +216,7 @@ const TopBar: React.FC = () => {
               items={historyItems}
               isAnyActive={isAnyHistoryActive}
               isPathActive={isPathActive}
-              isOpen={openDropdown === 'history'}
-              onOpen={() => setOpenDropdown('history')}
-              onClose={() => setOpenDropdown(null)}
+              {...menuState('compact-history')}
               iconOnly
             />
           </nav>

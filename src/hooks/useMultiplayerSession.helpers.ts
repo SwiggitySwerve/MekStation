@@ -11,6 +11,7 @@ import type {
   IIntentPayload,
   ILobbyUpdated,
   IMatchPaused,
+  IOwnPicks,
   ISeatTimedOut,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
@@ -46,6 +47,7 @@ interface MultiplayerSetters {
   readonly setLastSeq: Dispatch<SetStateAction<number>>;
   readonly setLobbyState: Dispatch<SetStateAction<ILobbyUpdated | null>>;
   readonly setMirrorLog: Dispatch<SetStateAction<readonly unknown[]>>;
+  readonly setOwnPicks: Dispatch<SetStateAction<IOwnPicks | null>>;
   readonly setPausedInfo: Dispatch<SetStateAction<IMatchPausedInfo | null>>;
   readonly setProjectionSignal: Dispatch<
     SetStateAction<TacticalLifecycleProjectionSignal | null>
@@ -246,6 +248,10 @@ function handleMultiplayerEvent(
 
   if (kind === 'LobbyUpdated') {
     handleLobbyUpdated(raw as ILobbyUpdated, context);
+    return;
+  }
+  if (kind === 'OwnPicks') {
+    context.setOwnPicks(raw as IOwnPicks);
     return;
   }
   if (kind === 'MatchPaused') {

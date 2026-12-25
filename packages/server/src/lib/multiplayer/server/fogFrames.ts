@@ -21,6 +21,14 @@ import {
 /** `all`: the full record, as in a match without hidden information. */
 export type FogAccess = FogAudience | 'all';
 
+/** Whether this viewer is the game master of the match. */
+export function leadsMatch(
+  meta: Pick<IMatchMeta, 'hostPlayerId'>,
+  viewer: Pick<IAuthorizedViewer, 'principalId' | 'role'>,
+): boolean {
+  return viewer.role === 'gm' || viewer.principalId === meta.hostPlayerId;
+}
+
 /**
  * What a member of a match may be sent. Playing outranks every other role: a
  * game master or host who holds a side knows what that side knows. A host
@@ -37,9 +45,7 @@ export function fogAccess(
 ): FogAccess {
   if (meta.config.fogOfWar !== true) return 'all';
   if (meta.status === 'lobby') return 'watcher';
-  const isMaster =
-    viewer.role === 'gm' || viewer.principalId === meta.hostPlayerId;
-  const outside = isMaster ? 'all' : 'watcher';
+  const outside = leadsMatch(meta, viewer) ? 'all' : 'watcher';
   if (isSpectatorPlayer(meta.seats ?? [], viewer.principalId)) return outside;
   const [side, ...others] = new Set(
     meta.sideAssignments

@@ -44,6 +44,7 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { dayBetween } from './campaignSourceGenesis';
+import { bodyWithSignedContract } from './signedContractBody';
 
 /**
  * The campaign's journal state on `db`: every event of its stream on the
@@ -248,18 +249,6 @@ const STATUS_READINESS = {
   destroyed: 'Destroyed',
 } as const;
 
-/**
- * `stored` at `version` with `state`'s balance and, when the stored date
- * does not already map to `state.day`, the campaign start date plus
- * `state.day` calendar days (the inverse of the projection's day). A record
- * with no start date keeps its date: its projected day is always 0. The days
- * the date moves over are recorded as owing their work (owedDayWork). Each
- * roster projection unit the journal also holds takes the readiness of its
- * journal status; a projection unit the journal lacks, the projection's
- * other fields and force membership are kept, and a record without a roster
- * projection gains none. Every other field, faction standing included (no
- * command or outcome event changes it), is kept as stored.
- */
 /** Journal checkpoints and command materialization use the same authority. */
 export function withJournalHouseRules(
   record: SerializedCampaign,
@@ -274,12 +263,43 @@ export function withJournalHouseRules(
   };
 }
 
+/**
+ * `body` with each offer the journal holds as accepted signed into the
+ * missions. The journal keeps only a contract's id, name and employer, so the
+ * offer in the saved market is the last place that holds its terms.
+ */
+function withSignedContracts(
+  body: SerializedCampaign['body'],
+  state: ICampaignAuthoritativeState,
+): SerializedCampaign['body'] {
+  const saved = new Set(body.missions?.map(([id]) => id));
+  return (body.contractMarket?.offers ?? [])
+    .filter(({ id }) => state.contracts[id] !== undefined && !saved.has(id))
+    .reduce(bodyWithSignedContract, body);
+}
+
+/**
+ * `stored` at `version` with `state`'s balance and, when the stored date
+ * does not already map to `state.day`, the campaign start date plus
+ * `state.day` calendar days (the inverse of the projection's day). A record
+ * with no start date keeps its date: its projected day is always 0. The days
+ * the date moves over are recorded as owing their work (owedDayWork). Each
+ * roster projection unit the journal also holds takes the readiness of its
+ * journal status; a projection unit the journal lacks, the projection's
+ * other fields and force membership are kept, and a record without a roster
+ * projection gains none. A contract the journal holds as accepted is signed
+ * from the saved offer, which also moves the standings; every other field is
+ * kept as stored.
+ */
 function recordAtJournalState(
   stored: SerializedCampaign,
   version: number,
   state: ICampaignAuthoritativeState,
 ): SerializedCampaign {
-  const body = withJournalHouseRules(stored, state).body;
+  const body = withSignedContracts(
+    withJournalHouseRules(stored, state).body,
+    state,
+  );
   const start = body.campaignStartDate;
   const currentDate =
     start !== undefined && dayBetween(start, body.currentDate) !== state.day

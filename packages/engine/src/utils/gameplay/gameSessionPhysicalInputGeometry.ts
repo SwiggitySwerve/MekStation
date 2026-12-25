@@ -1,10 +1,10 @@
 import type { IBuildPhysicalAttackInputOptions } from './gameSessionPhysicalInput';
 import type { IPhysicalAttackInput } from './physicalAttacks';
 
+import { targetIsSwarmingInfantryOnAttacker } from './battlearmor/swarm';
 import {
   isTargetDirectlyBehindFeet,
   targetHasINarcPods,
-  targetIsSwarmingInfantryOnAttacker,
 } from './gameSessionPhysicalSupport';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './physicalAttacks';
 import { buildPhysicalTerrainContext } from './physicalAttacks/terrain';

@@ -36,8 +36,6 @@ const PROTO_LOCATIONS = [
   'Main Gun',
 ] as const;
 
-type ProtoLoc = (typeof PROTO_LOCATIONS)[number];
-
 /** Armor bar for a single proto location. */
 function locBar(
   x: number,
@@ -121,7 +119,7 @@ export function renderProtoMechSVG(data: IProtoMechRecordSheetData): string {
   <text x="${colX + colW / 2}" y="${armorStartY + 13}" font-family="${FONT}" font-size="7" font-weight="bold" fill="#000" text-anchor="middle">#${esc(proto.index)}</text>`;
 
     PROTO_LOCATIONS.forEach((loc, li) => {
-      const locData = proto.armorByLocation[loc as ProtoLoc];
+      const locData = proto.armorByLocation[loc];
       if (!locData) return;
       const ly = armorStartY + 16 + li * LOC_ROW_H;
       body += locBar(

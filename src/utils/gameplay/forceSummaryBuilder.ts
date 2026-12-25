@@ -40,8 +40,6 @@ import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
-  DEFAULT_GUNNERY,
-  DEFAULT_PILOTING,
   type IForcePilotSpa,
   type IForceSummary,
   type IForceSummaryInput,
@@ -185,11 +183,9 @@ function toUnitInput(
       tonnage,
       heatSinks: heat.count,
       heatSinkType: heat.kind,
-      gunnery:
-        pilot?.skills.gunnery ?? (assignment.pilotId ? DEFAULT_GUNNERY : null),
-      piloting:
-        pilot?.skills.piloting ??
-        (assignment.pilotId ? DEFAULT_PILOTING : null),
+      gunnery: pilot?.skills.gunnery ?? null,
+      piloting: pilot?.skills.piloting ?? null,
+      ...(assignment.pilotId && !pilot && { pilotNotLoaded: true }),
       weapons: weaponsWithArrays(adapted?.weapons ?? []).map((w) => ({
         damage: w.damage,
       })),

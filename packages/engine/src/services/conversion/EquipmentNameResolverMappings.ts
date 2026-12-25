@@ -433,7 +433,6 @@ export const NAME_NORMALIZATION_PATTERNS: Array<{
   { pattern: /[\s\-_\/]/g, replacement: '' },
   // Standardize abbreviations
   { pattern: /Autocannon/i, replacement: 'AC' },
-  { pattern: /MachinGun/i, replacement: 'MG' },
 ];
 
 /**

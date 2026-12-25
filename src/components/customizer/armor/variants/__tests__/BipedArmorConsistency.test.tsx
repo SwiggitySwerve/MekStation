@@ -5,7 +5,6 @@ import { ARMOR_STATUS } from '@/constants/armorStatus';
 import { MechLocation } from '@/types/construction';
 
 import {
-  MegaMekDiagram,
   NeonOperatorDiagram,
   PremiumMaterialDiagram,
   TacticalHUDDiagram,
@@ -16,7 +15,6 @@ import { BIPED_ARMOR_VIEWBOX } from '../CleanTechBipedDiagram.geometry';
 // The styles that share the status-colour biped diagram. Standard draws the
 // Blueprint diagram instead (BlueprintArmorDiagram.test.tsx).
 const components = [
-  MegaMekDiagram,
   NeonOperatorDiagram,
   PremiumMaterialDiagram,
   TacticalHUDDiagram,
@@ -98,7 +96,7 @@ it('biped designs preserve geometry and status semantics while keeping distinct 
     }
     view.unmount();
   }
-  expect(materials.size).toBe(4);
+  expect(materials.size).toBe(3);
 });
 
 it.each([

@@ -108,13 +108,6 @@ export async function shareFolderContentsWithContact(
   return { folderShared: true, itemsShared };
 }
 
-export async function revokeAllForContact(
-  permissionService: PermissionService,
-  contactFriendCode: string,
-): Promise<number> {
-  return permissionService.revokeAllForGrantee(contactFriendCode);
-}
-
 export async function updateContactPermissionLevel(
   permissionService: PermissionService,
   contactFriendCode: string,

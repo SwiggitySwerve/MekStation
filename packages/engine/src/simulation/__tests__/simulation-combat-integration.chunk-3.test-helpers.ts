@@ -1,15 +1,8 @@
-import type {
-  IGameEvent,
-  IPhysicalAttackResolvedPayload,
-} from '@/types/gameplay';
-
 import { GameEventType } from '@/types/gameplay';
-import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import type { ISimulationConfig } from '../core/types';
 
-import { SeededRandom } from '../core/SeededRandom';
-import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
+import { STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { BatchRunner } from '../runner/BatchRunner';

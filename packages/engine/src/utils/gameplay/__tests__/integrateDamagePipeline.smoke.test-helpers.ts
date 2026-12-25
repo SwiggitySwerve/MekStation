@@ -23,7 +23,6 @@ import {
   type ILocationDestroyedPayload,
   type IPSRTriggeredPayload,
   type ITransferDamagePayload,
-  IUnitGameState,
   MovementType,
   RangeBracket,
   WeaponCategory,

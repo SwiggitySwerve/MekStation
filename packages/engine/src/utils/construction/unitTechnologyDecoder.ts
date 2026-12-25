@@ -21,7 +21,6 @@ import {
   RulesLevel,
 } from '@/types/enums/RulesLevel';
 import { TechBase, isValidTechBase } from '@/types/enums/TechBase';
-import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 
 const INT32_MIN = -2147483648;
 const INT32_MAX = 2147483647;
@@ -386,18 +385,4 @@ export function toSimpleRulesOrdinal(
   level: CompoundTechLevel,
 ): SimpleRulesOrdinal {
   return SOURCE_RULES_LEVEL_ORDER[toSimpleRulesLevel(level)];
-}
-
-/**
- * Derives Entity.getTechBase() / Entity.isClan() side from a compound level
- * (Entity.java:1978-1983,2001-2003; TechConstants.java:394-399), reusing the
- * shared ArmorTechSide.isClanTechLevel owner.
- */
-export function toChassisTechBase(level: CompoundTechLevel): TechBase {
-  if (!isCompoundTechLevel(level)) {
-    throw new UnitTechnologyDecodeError(
-      `Unsupported compound tech level: ${String(level)}`,
-    );
-  }
-  return isClanTechLevel(level) ? TechBase.CLAN : TechBase.INNER_SPHERE;
 }

@@ -27,6 +27,12 @@ import { ARM_FLIP_ORDER_ID, withArmsFlipped } from '../armFlip';
 import { stalkedBy } from '../bloodStalker';
 import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
 import {
+  ghostTargetOrder,
+  ghostTargetSwitch,
+  withGhostTargetOrder,
+  withGhostTargetSwitch,
+} from '../ghostTargetState';
+import {
   vibrobladeIn,
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
@@ -332,6 +338,10 @@ export function applyEquipmentSwitched(
       };
     }
     if (weaponId === ARM_FLIP_ORDER_ID) return withArmsFlipped(unit, on);
+    const ghost = ghostTargetOrder(weaponId);
+    if (ghost) return withGhostTargetOrder(unit, ghost);
+    const gear = ghostTargetSwitch(weaponId);
+    if (gear !== undefined) return withGhostTargetSwitch(unit, gear, on);
     const quarry = stalkedBy(weaponId);
     if (quarry !== undefined) return { ...unit, designatedTargetId: quarry };
     if (isAmmoFeedOrder(weaponId)) return withAmmoFeed(unit, weaponId);

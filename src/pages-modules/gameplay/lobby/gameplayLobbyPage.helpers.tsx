@@ -19,7 +19,7 @@ import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence'
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { buildSeededGameSessionFromLobbyState } from '@/engine/combatSeedDerivation';
-import { isModeLaunchDisabled } from '@/lib/multiplayer/modeAvailability';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import {
   createLobbyChannel,
   getGameSessionAwarenessStates,
@@ -118,7 +118,7 @@ export function useEnsureActiveRoom({
   readonly routeRoomCode: string | null;
 }): void {
   useEffect(() => {
-    if (isModeLaunchDisabled('p2p') || !routeRoomCode) return;
+    if (isModeDisabled('p2p') || !routeRoomCode) return;
     if (activeRoom?.roomCode === routeRoomCode) return;
 
     void (async () => {
@@ -309,7 +309,7 @@ export function useLaunchedMatchNavigation({
   readonly setSession: (session: IGameSession) => void;
 }): void {
   useEffect(() => {
-    if (!lobbyState?.matchId || isModeLaunchDisabled('p2p')) return;
+    if (!lobbyState?.matchId || isModeDisabled('p2p')) return;
     const matchId = lobbyState.matchId;
     void matchLogStorage
       .upsertMatchMetadata({
@@ -360,7 +360,7 @@ export async function launchLobbyMatch({
   readonly routeRoomCode: string;
   readonly setSession: (session: IGameSession) => void;
 }): Promise<void> {
-  if (isModeLaunchDisabled('p2p')) return;
+  if (isModeDisabled('p2p')) return;
   const matchId = lobbyState.matchId ?? `p2p-${routeRoomCode.toLowerCase()}`;
   const result = launch(matchId);
   if (result?.ok && result.state) {

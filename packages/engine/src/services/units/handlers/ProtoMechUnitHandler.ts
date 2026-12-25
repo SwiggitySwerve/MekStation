@@ -3,7 +3,6 @@ import type {
   IProtoMechMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { readBlkArmorTechLevel } from '@/services/conversion/blkConstructionFields';
 import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
@@ -51,10 +50,7 @@ import { isProtoMagneticClampEquipment } from '@/utils/construction/protomech/sy
 import { getProtoSourceConstructionErrors } from '@/utils/construction/protomech/validation';
 import { itemAt } from '@/utils/indexed';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   type UnitFieldParseMessages,
   type UnitValidationMessages,
@@ -345,15 +341,6 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
       configuration: unit.chassisType === ProtoChassis.QUAD ? 'Quad' : 'Biped',
       rulesLevel: String(unit.rulesLevel),
     };
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IProtoMech> {
-    return createFailureResult([
-      'ProtoMech deserialization not yet implemented',
-    ]);
   }
 
   /**

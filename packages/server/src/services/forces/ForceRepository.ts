@@ -21,16 +21,18 @@ import {
   type IForceOperationResult,
 } from '@/services/forces/ForceRepository.types';
 
+import type {
+  CanonicalUnitStatsResolver,
+  ForceRow,
+} from './ForceRepository.helpers';
+
 import { getEncounterRepository } from '../encounter/EncounterRepository';
 import { getSQLiteService } from '../persistence/SQLiteService';
-import {
-  hydrateForce,
-  type CanonicalUnitStatsResolver,
-  type ForceRow,
-} from './ForceRepository.helpers';
+import { hydrateForces } from './ForceRepository.hydration';
 import {
   createForceOperation,
   updateForceOperation,
+  assignmentWriteResult,
   updateAssignmentOperation,
   swapAssignmentsOperation,
 } from './ForceRepository.operations';
@@ -61,6 +63,7 @@ export interface IForceRepository {
   updateForce(id: string, request: IUpdateForceRequest): IForceOperationResult;
   deleteForce(id: string): IForceOperationResult;
   getForceById(id: string): ForceEntity | null;
+  getForcesByIds(ids: readonly string[]): ReadonlyMap<string, ForceEntity>;
   getForceByAssignmentId(assignmentId: string): ForceEntity | null;
   getAllForces(): readonly ForceEntity[];
   getRootForces(): readonly ForceEntity[];
@@ -182,7 +185,26 @@ export class ForceRepository implements IForceRepository {
       return null;
     }
 
-    return this.hydrate(row);
+    return this.hydrate([row])[0] ?? null;
+  };
+
+  /** The named forces that exist, each read once, in the order first named. */
+  getForcesByIds = (
+    ids: readonly string[],
+  ): ReadonlyMap<string, ForceEntity> => {
+    if (ids.length === 0) return new Map();
+    this.initialize();
+
+    const rows = getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT forces.* FROM json_each(?) AS named
+         INNER JOIN forces ON forces.id = named.value
+         ORDER BY named.key`,
+      )
+      .all(JSON.stringify([...new Set(ids)])) as ForceRow[];
+
+    return new Map(this.hydrate(rows).map((force) => [force.id, force]));
   };
 
   /**
@@ -212,7 +234,7 @@ export class ForceRepository implements IForceRepository {
       .prepare('SELECT * FROM forces ORDER BY created_at DESC')
       .all() as ForceRow[];
 
-    return rows.map((row) => this.hydrate(row));
+    return this.hydrate(rows);
   };
 
   getRootForces = (): readonly ForceEntity[] => {
@@ -223,7 +245,7 @@ export class ForceRepository implements IForceRepository {
       .prepare('SELECT * FROM forces WHERE parent_id IS NULL ORDER BY name')
       .all() as ForceRow[];
 
-    return rows.map((row) => this.hydrate(row));
+    return this.hydrate(rows);
   };
 
   getChildForces = (parentId: string): readonly ForceEntity[] => {
@@ -234,7 +256,7 @@ export class ForceRepository implements IForceRepository {
       .prepare('SELECT * FROM forces WHERE parent_id = ? ORDER BY name')
       .all(parentId) as ForceRow[];
 
-    return rows.map((row) => this.hydrate(row));
+    return this.hydrate(rows);
   };
 
   updateForce = (
@@ -362,11 +384,13 @@ export class ForceRepository implements IForceRepository {
     const db = getSQLiteService().getDatabase();
 
     try {
-      db.prepare(
-        'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
-      ).run(assignmentId);
+      const { changes } = db
+        .prepare(
+          'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
+        )
+        .run(assignmentId);
 
-      return { success: true, id: assignmentId };
+      return assignmentWriteResult(assignmentId, changes);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return {
@@ -387,8 +411,8 @@ export class ForceRepository implements IForceRepository {
     this.canonicalUnitStatsResolver = resolver;
   };
 
-  private hydrate(row: ForceRow): ForceEntity {
-    return hydrateForce(row, {
+  private hydrate(rows: readonly ForceRow[]): ForceEntity[] {
+    return hydrateForces(rows, {
       canonicalUnitStatsResolver: this.canonicalUnitStatsResolver,
     });
   }

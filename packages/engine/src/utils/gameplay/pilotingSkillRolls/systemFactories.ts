@@ -124,19 +124,6 @@ export function createRunningDamagedGyroPSR(
 }
 
 /**
- * Create a pending PSR/control roll for a represented out-of-control state.
- */
-export function createOutOfControlPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Out of control',
-    reasonCode: PSRTrigger.OutOfControl,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.OutOfControl,
-  };
-}
-
-/**
  * Create a pending PSR for a controlled sideslip movement check.
  */
 export function createControlledSideslipPSR(

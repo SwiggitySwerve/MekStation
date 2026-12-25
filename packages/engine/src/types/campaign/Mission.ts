@@ -179,6 +179,9 @@ export interface IContract extends IMission {
   /** AtB contract type (optional) */
   readonly atbContractType?: AtBContractType;
 
+  /** The contract whose success led to this one; absent on any other. */
+  readonly followUpOf?: string;
+
   /** Negotiable terms; absent on a contract from before there were any. */
   readonly terms?: IContractTerms;
 

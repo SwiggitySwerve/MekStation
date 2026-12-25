@@ -36,7 +36,6 @@ import type {
   IGameUnit,
   IHex,
   IHexGrid,
-  IUnitGameState,
 } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -46,7 +45,6 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
   GameEventType,
-  GamePhase,
   GameSide,
   MovementType,
   TerrainType,

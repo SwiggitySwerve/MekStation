@@ -1,56 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IActuatorDamage,
-  ICombatContext,
-  IIndirectFire,
-  ISecondaryTarget,
-  ITerrainFeature,
-  IToHitModifierDetail,
-} from './toHit.test-helpers';
+import type { IToHitModifierDetail } from './toHit.test-helpers';
 
 import {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  FiringArc,
-  HEAT_THRESHOLDS,
   MovementType,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
   RangeBracket,
-  TerrainType,
   aggregateModifiers,
-  calculateActuatorDamageModifier,
-  calculateAttackerMovementModifier,
-  calculateAttackerProneModifier,
-  calculateCalledShotModifier,
   calculateHeatModifier,
-  calculateHullDownModifier,
-  calculateImmobileModifier,
-  calculateIndirectFireModifier,
-  calculateMinimumRangeModifier,
-  calculatePartialCoverModifier,
-  calculatePilotWoundModifier,
-  calculateProneModifier,
-  calculateRangeModifier,
-  calculateSecondaryTargetModifier,
-  calculateSensorDamageModifier,
-  calculateSpottingAttackerModifier,
   calculateTMM,
-  calculateTargetEvasionModifier,
-  calculateTargetSprintedModifier,
-  calculateTargetingComputerModifier,
   calculateToHit,
-  calculateToHitFromContext,
-  createBaseModifier,
   createTestAttackerState,
-  createTestCombatContext,
   createTestTargetState,
-  formatToHitBreakdown,
-  getProbability,
   getRangeBracket,
-  getRangeModifierForBracket,
-  getTerrainToHitModifier,
-  simpleToHit,
 } from './toHit.test-helpers';
 
 // =============================================================================
@@ -59,7 +20,12 @@ import {
 
 describe('Edge cases', () => {
   it('should handle gunnery 0 (elite pilot)', () => {
-    const result = simpleToHit(0, RangeBracket.Short);
+    const result = calculateToHit(
+      createTestAttackerState({ gunnery: 0 }),
+      createTestTargetState(),
+      RangeBracket.Short,
+      1,
+    );
     expect(result.finalToHit).toBe(0);
     expect(result.probability).toBe(1.0);
   });

@@ -160,11 +160,6 @@ Sources: `CombatVehicleBVCalculator.java:56-80`,
 `Tank.java:1570-1575`; TMM consumes supplied assembled run rather than deriving
 it again.
 
-The public `calculateVehicleTMM` compatibility helper retains its existing
-effective-MP/submarine override, unconditional VTOL running bonus and shared
-positive-only jump guard (including NaN rejection). `battleValueMovement.test.ts`
-pins those contracts independently of defensive BV.
-
 ## Catalog combat adaptation
 
 `CompendiumAdapter.vehicle.ts` transports vehicle contracts through the shared
@@ -701,7 +696,7 @@ Rear Left/Rear on the six-side layouts, so their weapons keep full BV.
 This preserves the pinned inherited index check, not a physical turret claim.
 The existing construction owner supplies the hull classification.
 
-Vehicles call weaponLinks.linkAerospaceMachineGunArrayBVWeapons, the shared
+Vehicles call weaponLinks.linkMachineGunArrayBVWeapons, the shared
 AERO-RES2 owner, for source-order/location/caliber selection and derived array
 BV. The vehicle consumer projects that value before its direction/fire-control
 modifiers; arrays receive no TC bonus. BVCalculator.java:807-816 and

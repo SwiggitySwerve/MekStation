@@ -11,7 +11,6 @@ import type {
 import { logger } from '@/utils/logger';
 
 import {
-  buildGmInterventionRedactionEnvelope,
   previewGmInterventionWithAuthority,
   projectInterventionRecordForPlayer,
 } from '../GmInterventionAuthority';
@@ -183,29 +182,6 @@ describe('GM intervention authority and redaction', () => {
     );
     expect(JSON.stringify(warnSpy.mock.calls)).not.toContain(
       'Hidden ambush remains unknown',
-    );
-  });
-
-  it('splits private metadata from player-public net effect', () => {
-    const envelope = buildGmInterventionRedactionEnvelope(
-      {
-        reason: 'GM-only correction.',
-        defaultOutcome: 'Target would otherwise be destroyed.',
-        hiddenNotes: 'Scenario objective stays hidden.',
-        manualTakeoverNotes: 'GM selected a manual outcome.',
-      },
-      {
-        summary: 'Target damage corrected.',
-        changedStateRefs: ['unit:atlas-1'],
-      },
-    );
-
-    expect(envelope.publicEffect).toEqual({
-      summary: 'Target damage corrected.',
-      changedStateRefs: ['unit:atlas-1'],
-    });
-    expect(envelope.privateMetadata.hiddenNotes).toBe(
-      'Scenario objective stays hidden.',
     );
   });
 
