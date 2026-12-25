@@ -297,6 +297,19 @@ export function calculateSpotterMovementPenalty(
   }
 }
 
+/**
+ * 1 for a spotter that attacked this turn, and nothing against a tagged target
+ * (ComputeToHit.java:1694-1699, 48fcb2f64).
+ */
+function spotterAttackPenalty(
+  candidate: ISpotterCandidate,
+  targetTagDesignated: boolean | undefined,
+): number {
+  return candidate.attackedThisTurn === true && targetTagDesignated !== true
+    ? 1
+    : 0;
+}
+
 function hasCommImplantSpotterRelief(candidate: ISpotterCandidate): boolean {
   const pilotSpas = candidate.pilotSpas ?? [];
   return (
@@ -335,8 +348,9 @@ export function spotterHasLOS(
 /**
  * Find the best available spotter for an indirect fire attack.
  *
- * Prefers spotters with the lowest represented MegaMek movement penalty.
- * Among equal movement penalty, prefers lower intervening LOS modifiers,
+ * Prefers the lowest movement penalty plus the +1 for having attacked
+ * (MegaMek 48fcb2f64 Compute.java:1143-1169 counts both before comparing).
+ * Among equals, prefers lower intervening LOS modifiers,
  * then the shorter spotter-target range, then stable unit id ordering.
  */
 export function findBestSpotter(
@@ -346,6 +360,7 @@ export function findBestSpotter(
   targetPosition: IHexCoordinate,
   grid: IHexGrid,
   losOptions?: ILOSCalculationOptions,
+  targetTagDesignated?: boolean,
 ): { spotter: ISpotterCandidate; losResult: ILOSResult } | null {
   // Filter to eligible spotters
   const eligible = candidates.filter((c) =>
@@ -357,7 +372,7 @@ export function findBestSpotter(
   let best: {
     spotter: ISpotterCandidate;
     losResult: ILOSResult;
-    movementPenalty: number;
+    unitPenalty: number;
     losModifier: number;
     distance: number;
   } | null = null;
@@ -374,7 +389,9 @@ export function findBestSpotter(
     const contender = {
       spotter: candidate,
       losResult,
-      movementPenalty: calculateSpotterMovementPenalty(candidate),
+      unitPenalty:
+        calculateSpotterMovementPenalty(candidate) +
+        spotterAttackPenalty(candidate, targetTagDesignated),
       losModifier: losResult.interveningTerrainEffects.reduce(
         (sum, effect) => sum + effect.modifier,
         0,
@@ -384,13 +401,13 @@ export function findBestSpotter(
 
     if (
       best === null ||
-      contender.movementPenalty < best.movementPenalty ||
-      (contender.movementPenalty === best.movementPenalty &&
+      contender.unitPenalty < best.unitPenalty ||
+      (contender.unitPenalty === best.unitPenalty &&
         contender.losModifier < best.losModifier) ||
-      (contender.movementPenalty === best.movementPenalty &&
+      (contender.unitPenalty === best.unitPenalty &&
         contender.losModifier === best.losModifier &&
         contender.distance < best.distance) ||
-      (contender.movementPenalty === best.movementPenalty &&
+      (contender.unitPenalty === best.unitPenalty &&
         contender.losModifier === best.losModifier &&
         contender.distance === best.distance &&
         contender.spotter.entityId.localeCompare(best.spotter.entityId) < 0)
@@ -612,6 +629,7 @@ export function resolveIndirectFire(
     request.targetPosition,
     request.grid,
     request.losOptions,
+    request.targetTagDesignated,
   );
 
   if (spotterResult) {
@@ -637,9 +655,11 @@ export function resolveIndirectFire(
     // modifier (Compute.getSpotterMovementModifier, Compute.java L2702-2726),
     // and +1 when the spotter is attacking this turn (L1540-1544).
     // None of it against a tagged target (ComputeToHit.java:1694-1699).
-    const spotterAttackedThisTurn =
-      spotter.attackedThisTurn === true && request.targetTagDesignated !== true;
-    const spotterAttackPenalty = spotterAttackedThisTurn ? 1 : 0;
+    const attackPenalty = spotterAttackPenalty(
+      spotter,
+      request.targetTagDesignated,
+    );
+    const spotterAttackedThisTurn = attackPenalty > 0;
     const commImplantApplied = hasCommImplantSpotterRelief(spotter);
     const commImplantPenaltyRelief = commImplantApplied ? 1 : 0;
 
@@ -649,7 +669,7 @@ export function resolveIndirectFire(
       0,
       1 +
         movementPenalty +
-        spotterAttackPenalty -
+        attackPenalty -
         commImplantPenaltyRelief +
         obliqueAttackerModifier,
     );
