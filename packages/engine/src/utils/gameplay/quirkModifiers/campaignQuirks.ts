@@ -7,6 +7,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { itemAt } from '@/utils/indexed';
 
+import { FUEL_CONSUMPTION } from '../aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '../calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
@@ -36,6 +37,7 @@ const RULE_OF_OPTION = {
   playWithoutQuirks: QUIRKS_OFF,
   calledShots: CALLED_SHOTS,
   startingFires: START_FIRES,
+  fuelConsumption: FUEL_CONSUMPTION,
   cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
   narcImprovesToHit: NARC_TO_HIT,
   atmGroupsOfSix: ATM_GROUPS_OF_SIX,

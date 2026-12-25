@@ -253,6 +253,8 @@ export interface ICampaignOptions
   readonly calledShots?: boolean;
   /** Shots can set woods and buildings on fire. */
   readonly startingFires?: boolean;
+  /** Aircraft burn fuel in battle; each battle starts with full tanks. */
+  readonly fuelConsumption?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** The other Core house rules (see `coreRules.ts`), each off unless set. */

@@ -31,10 +31,10 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay/GameSessionCoreTypes';
-import { alternatingOrder } from '@/utils/gameplay/alternatingOrder';
 import { getPhaseActivationOrder } from '@/utils/gameplay/gameSession';
 import {
   isActivationComplete,
+  phaseAlternation,
   sideActingOrder,
 } from '@/utils/gameplay/gameSessionActivation';
 
@@ -146,7 +146,10 @@ export function usePhaseQueueProjection(
     // for display purposes but no unit "acts" individually.
     let activationOrder: UnitId[];
     if (hasPhaseQueue(phase)) {
-      activationOrder = alternatingOrder(...sideLists).map((unit) => unit.id);
+      activationOrder = phaseAlternation(
+        currentState,
+        ...sideLists.map((units) => units.map(({ id }) => id)),
+      );
     } else {
       // Non-alternating: show all units, first-mover side first.
       activationOrder = sideLists.flat().map((u) => u.id);

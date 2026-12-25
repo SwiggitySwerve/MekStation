@@ -37,7 +37,7 @@ describe('SPABadge', () => {
   });
 
   it.each([
-    ['golden_goose', 'Golden Goose', 'No Effect Yet'],
+    ['hvy_lifter', 'Heavy Lifter', 'No Effect Yet'],
     ['marksman', 'Marksman', 'No Effect'],
   ])('marks %s as doing nothing in battle', (spaId, name, mark) => {
     render(<SPABadge spaId={spaId} />);

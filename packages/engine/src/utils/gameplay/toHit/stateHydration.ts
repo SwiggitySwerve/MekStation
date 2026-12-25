@@ -120,6 +120,12 @@ export function buildWeaponAttackAttackerToHitState(
       unit.combatState?.kind === 'aero'
         ? unit.combatState.state.outOfControl
         : undefined,
+    ...(unit.combatState?.kind === 'aero' && {
+      aircraftHits: {
+        sensor: unit.combatState.state.sensorHits ?? 0,
+        fcs: unit.combatState.state.fcsHits ?? 0,
+      },
+    }),
     heat: unit.heat,
     damageModifiers: [
       ...rangedCrewHitModifiers(unit),

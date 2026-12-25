@@ -27,6 +27,7 @@ import {
   type IUnitGameState,
   type WeaponFireMode,
 } from '@/types/gameplay';
+import { flightAttackBlockedReason } from '@/utils/gameplay/aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from '@/utils/gameplay/aerospace/groundToAir';
 import { amsAsWeaponBlockedReason } from '@/utils/gameplay/amsEligibility';
 import {
@@ -140,7 +141,9 @@ export function evaluateRunnerMountPreShotLegality(options: {
     weaponRoster,
   } = options;
 
-  const unavailable = nativeDamageTargetBlockedReason(targetNow);
+  const unavailable =
+    nativeDamageTargetBlockedReason(targetNow) ??
+    flightAttackBlockedReason(attackerNow, targetNow);
   if (unavailable)
     return { legal: false, reason: 'InvalidTarget', details: unavailable };
   if (seenDeclaredWeaponIds?.has(weaponId)) {
