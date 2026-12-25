@@ -12,11 +12,7 @@ import {
 } from '@/types/validation/UnitValidationInterfaces';
 import { isExplicitValidationYear } from '@/utils/construction/validationYear';
 
-import {
-  createRuleResult,
-  createEmptyRuleResult,
-  addRuleDiagnostic,
-} from '../ruleResults';
+import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
 export const EraAvailability: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-011',
@@ -37,7 +33,7 @@ export const EraAvailability: IUnitValidationRuleDefinition = {
     const errors: IUnitValidationError[] = [];
 
     if (!isExplicitValidationYear(campaignYear)) {
-      return createEmptyRuleResult(this);
+      return createRuleResult(this);
     }
 
     // Check if unit is introduced yet

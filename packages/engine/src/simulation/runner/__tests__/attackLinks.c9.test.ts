@@ -55,7 +55,6 @@ describe('C9 runner commits', () => {
               sourceUnitId: 'b',
               phase: GamePhase.Heat,
               totalExplosionDamage: 10,
-              caseProtection: 'none',
               d6Roller: () => 6,
             }).currentState
           : source === 'DFA'

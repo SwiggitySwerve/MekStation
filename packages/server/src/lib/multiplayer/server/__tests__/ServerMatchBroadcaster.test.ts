@@ -16,12 +16,13 @@ import {
   ServerMatchBroadcaster,
 } from '../ServerMatchBroadcaster';
 
-function eventFrame(sequence: number): IServerMessage {
+function eventFrame(deliverySequence: number): IServerMessage {
   return {
     kind: 'Event',
     matchId: 'match-bp',
     ts: new Date().toISOString(),
-    event: { sequence },
+    event: {},
+    deliverySequence,
   } as IServerMessage;
 }
 
@@ -78,6 +79,81 @@ describe('ServerMatchBroadcaster backpressure', () => {
 
     expect(slow.sent).toHaveLength(0);
     expect(broadcaster.isBehind(slow)).toBe(true);
+  });
+
+  it('preserves the cursor at the last event the connection received', () => {
+    // What a resynchronization resumes from. It must be what ARRIVED,
+    // never what was attempted — a cursor one event ahead of reality
+    // silently skips that event forever.
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+
+    broadcaster.broadcast(eventFrame(4));
+    broadcaster.broadcast(eventFrame(5));
+    socket.buffered = MAX_BUFFERED_BYTES + 1;
+    broadcaster.broadcast(eventFrame(6));
+
+    expect(broadcaster.deliveredCursor(socket)).toBe(5);
+  });
+
+  it('counts replayed events, and starts over when a replay replaces the stream', () => {
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+    const send = (frame: object) =>
+      broadcaster.safeSend(socket, {
+        matchId: 'match-bp',
+        ts: new Date().toISOString(),
+        ...frame,
+      } as IServerMessage);
+
+    // A late reveal has a high number but comes early in the replay.
+    send({ kind: 'ReplayStart', fromSeq: 0, totalEvents: 3 });
+    send({
+      kind: 'ReplayChunk',
+      events: [{}, {}, {}],
+      deliverySequences: [0, 9, 1],
+    });
+    expect(broadcaster.deliveredCursor(socket)).toBe(9);
+
+    send({
+      kind: 'ReplayStart',
+      fromSeq: 0,
+      totalEvents: 1,
+      replacesStream: true,
+    });
+    send({ kind: 'ReplayChunk', events: [{}], deliverySequences: [0] });
+    expect(broadcaster.deliveredCursor(socket)).toBe(0);
+  });
+
+  it('keeps nothing of a connection that is gone', () => {
+    // `ws` does not throw for a closed socket, so a late replay still
+    // looks sent. Its row would stay until the match ends.
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+    broadcaster.safeSend(socket, eventFrame(3));
+    broadcaster.unregister(socket);
+    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
+    broadcaster.safeSend(socket, eventFrame(4));
+    broadcaster.noteHeld(socket, 4);
+    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
+  });
+
+  it('does not advance the cursor on unsequenced frames', () => {
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+
+    broadcaster.broadcast(eventFrame(4));
+    broadcaster.broadcast({
+      kind: 'Heartbeat',
+      matchId: 'match-bp',
+      ts: new Date().toISOString(),
+    } as IServerMessage);
+
+    expect(broadcaster.deliveredCursor(socket)).toBe(4);
   });
 
   it('treats a socket with no backpressure signal as healthy', () => {

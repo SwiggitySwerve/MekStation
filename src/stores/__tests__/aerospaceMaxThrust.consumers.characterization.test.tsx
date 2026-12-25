@@ -25,7 +25,7 @@ import { createMockBlkDocument as warShipDocument } from '@/services/units/handl
 import { createAerospaceHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { parseAerospaceBasics } from '@/services/units/handlers/aerospaceUnitHandlerShared';
 import { parseCapitalVesselBasics } from '@/services/units/handlers/capitalShipHandlerShared';
-import { createConventionalFighterHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 import { createDropShipHandler } from '@/services/units/handlers/DropShipUnitHandler';
 import { createSmallCraftHandler } from '@/services/units/handlers/SmallCraftUnitHandler';
 import { createWarShipHandler } from '@/services/units/handlers/WarShipUnitHandler';
@@ -137,7 +137,7 @@ describe('aerospace max thrust consumers', () => {
       const expected = { safeThrust: safe, maxThrust: max };
       const parsed = [
         createAerospaceHandler().parse(aerospaceDocument(safe)),
-        createConventionalFighterHandler().parse(
+        new ConventionalFighterUnitHandler().parse(
           conventionalDocument({ safeThrust: safe }),
         ),
         createSmallCraftHandler().parse(

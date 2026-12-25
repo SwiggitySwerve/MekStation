@@ -26,9 +26,9 @@ interface IApplyRunnerHeatPilotDamageOptions {
   readonly heat: number;
   readonly lifeSupportHits: number;
   readonly turn: number;
-  readonly events?: IGameEvent[];
-  readonly gameId?: string;
-  readonly d6Roller?: D6Roller;
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+  readonly d6Roller: D6Roller;
   readonly hotDogTargetNumberModifier?: number;
   readonly maxTechHeatScale?: boolean;
 }
@@ -56,7 +56,6 @@ export function applyRunnerHeatPilotDamage(
   if (
     pilotHeatDamage <= 0 &&
     maxTechHeatScale &&
-    d6Roller !== undefined &&
     !hasSPA(unit.abilities ?? [], 'artificial_pain_shunt')
   ) {
     const avoidTN = getMaxTechPilotHeatDamageAvoidTN(
@@ -94,41 +93,39 @@ export function applyRunnerHeatPilotDamage(
   const pilotKilled =
     pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD && !unit.destroyed;
 
-  if (events && gameId) {
-    events.push(
-      createGameEvent(
-        gameId,
-        events.length,
-        GameEventType.PilotHit,
-        turn,
-        GamePhase.Heat,
-        {
-          unitId,
-          wounds: pilotHeatDamage,
-          totalWounds: pilotWounds,
-          source: 'heat' as const,
-          consciousnessCheckRequired: unit.pilotConscious,
-          consciousnessCheckPassed: pilotConscious,
-          knockedOutRoles: consciousnessCheck.knockedOutRoles,
-          edgeReroll: consciousnessCheck.edgeReroll,
-          edgeSuperseded: consciousnessCheck.edgeSuperseded,
-          edgeTrigger: consciousnessCheck.edgeTrigger,
-          edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
-        },
+  events.push(
+    createGameEvent(
+      gameId,
+      events.length,
+      GameEventType.PilotHit,
+      turn,
+      GamePhase.Heat,
+      {
         unitId,
-      ),
-    );
+        wounds: pilotHeatDamage,
+        totalWounds: pilotWounds,
+        source: 'heat' as const,
+        consciousnessCheckRequired: unit.pilotConscious,
+        consciousnessCheckPassed: pilotConscious,
+        knockedOutRoles: consciousnessCheck.knockedOutRoles,
+        edgeReroll: consciousnessCheck.edgeReroll,
+        edgeSuperseded: consciousnessCheck.edgeSuperseded,
+        edgeTrigger: consciousnessCheck.edgeTrigger,
+        edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
+      },
+      unitId,
+    ),
+  );
 
-    if (pilotKilled) {
-      appendUnitDestroyedEvent({
-        events,
-        gameId,
-        turn,
-        phase: GamePhase.Heat,
-        unitId,
-        cause: 'pilot_death',
-      });
-    }
+  if (pilotKilled) {
+    appendUnitDestroyedEvent({
+      events,
+      gameId,
+      turn,
+      phase: GamePhase.Heat,
+      unitId,
+      cause: 'pilot_death',
+    });
   }
 
   return {

@@ -31,16 +31,16 @@ const unitDestroyed = createUnitDestroyedEvent({
   unitId: 'atlas',
   cause: 'ammo_explosion',
 });
-const componentDestroyed = createComponentDestroyedEvent({
-  gameId: 'g',
-  sequence: 2,
-  turn: 3,
-  unitId: 'locust',
-  location: 'right_arm',
-  componentType: 'weapon',
-  slotIndex: 1,
-  componentName: 'Medium Laser',
-});
+const componentDestroyed = createComponentDestroyedEvent(
+  'g',
+  2,
+  3,
+  'locust',
+  'right_arm',
+  'weapon',
+  1,
+  'Medium Laser',
+);
 const criticalDestroyed = createCriticalHitResolvedEvent({
   gameId: 'g',
   sequence: 3,

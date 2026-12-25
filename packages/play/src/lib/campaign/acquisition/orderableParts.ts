@@ -29,6 +29,7 @@ import {
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
 import { RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
+import { isNativeMegaMekWeaponMount } from '@/utils/construction/catalogWeight';
 import {
   getEquipmentDependencyRevision,
   loadAmmunitionCatalog,
@@ -227,12 +228,18 @@ const NOT_A_SPARE_PART = /chassis mod|\[BA\]|^BA |battlearmor|^cargo/i;
 const VEHICLES = ['BattleMech', 'Vehicle', 'Aerospace'];
 
 /**
- * The catalog states no unit types for most entries; those count as usable. A
- * bomb, which no unit mounts, has an empty list.
+ * An entry without unit types counts as usable, and so does a bomb, which no
+ * unit mounts and whose list is empty. A weapon must fit one of `VEHICLES`;
+ * other gear and ammunition also serve battle armor, ProtoMechs and ships, and
+ * only what foot soldiers alone use is left out.
  */
-const isForVehicles = ({ allowedUnitTypes }: EquipmentCatalogEntry): boolean =>
-  !allowedUnitTypes?.length ||
-  allowedUnitTypes.some((one) => VEHICLES.includes(one));
+const isForVehicles = (entry: EquipmentCatalogEntry): boolean =>
+  !entry.allowedUnitTypes?.length ||
+  entry.allowedUnitTypes.some((one) =>
+    isNativeMegaMekWeaponMount(entry)
+      ? VEHICLES.includes(one)
+      : one !== 'Infantry',
+  );
 
 /**
  * One entry of several with the same name and technology: the one a repair of

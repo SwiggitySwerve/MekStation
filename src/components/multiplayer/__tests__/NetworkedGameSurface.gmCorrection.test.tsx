@@ -3,11 +3,11 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { IGameEvent } from '@/types/gameplay';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
@@ -30,7 +30,7 @@ const unit = (id: string, name: string, side: GameSide) => ({
   piloting: 5,
 });
 
-function battle() {
+function battle(held: object = {}) {
   const started = startGame(
     createGameSession(
       {
@@ -40,8 +40,8 @@ function battle() {
         optionalRules: [],
       },
       [
-        unit('player-1', 'Atlas', GameSide.Player),
-        unit('opponent-1', 'Marauder', GameSide.Opponent),
+        { ...unit('player-1', 'Atlas', GameSide.Player), ...held },
+        { ...unit('opponent-1', 'Marauder', GameSide.Opponent), ...held },
       ],
       { id: 'match-correction', createdAt: '2026-09-02T00:00:00.000Z' },
     ),
@@ -126,6 +126,96 @@ it('sends the value the host entered for a unit of the other side', async () => 
     'Corrected. Every player sees the new value.',
   );
   expect(apply).toBeDisabled();
+});
+
+it('corrects an attack of this turn, and says beforehand what changes', async () => {
+  const user = userEvent.setup();
+  const POINTS = { left_arm: 10, right_arm: 10 };
+  const ready = advancePhase(
+    battle({ armorByLocation: POINTS, structureByLocation: POINTS }),
+  );
+  const { turn } = ready.currentState;
+  const shot = {
+    gameId: ready.id,
+    turn,
+    phase: GamePhase.WeaponAttack,
+    timestamp: '2026-09-02T00:00:00.000Z',
+  };
+  const sequence = ready.events.length;
+  const resolved = appendEvent(ready, {
+    ...shot,
+    id: 'shot',
+    sequence,
+    type: GameEventType.AttackResolved,
+    payload: {
+      attackerId: 'player-1',
+      targetId: 'opponent-1',
+      weaponId: 'laser',
+      roll: 8,
+      toHitNumber: 7,
+      hit: true,
+      location: 'left_arm',
+      damage: 5,
+    },
+  } as IGameEvent);
+  const session = appendEvent(resolved, {
+    ...shot,
+    id: 'hurt',
+    sequence: sequence + 1,
+    type: GameEventType.DamageApplied,
+    payload: {
+      unitId: 'opponent-1',
+      location: 'left_arm',
+      damage: 5,
+      armorRemaining: 5,
+      structureRemaining: 10,
+      locationDestroyed: false,
+    },
+  } as IGameEvent);
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Attack');
+  expect(screen.queryByLabelText('Unit')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
+    'Atlas, Shot at Marauder: hit Left Arm for 5',
+  );
+  await user.selectOptions(screen.getByLabelText('Location'), 'Right Arm');
+  const changes = screen.getByTestId('gm-attack-changes');
+  expect(changes).toHaveTextContent('Left Arm: armor 5 → 10');
+  expect(changes).toHaveTextContent('Right Arm: armor 10 → 5');
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  await user.clear(screen.getByLabelText('Damage'));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Damage must be a whole number, 1 or more.',
+  );
+  expect(apply).toBeDisabled();
+
+  await user.selectOptions(screen.getByLabelText('Result'), 'Miss');
+  await user.click(apply);
+  const correction = {
+    family: 'attack',
+    unitId: 'opponent-1',
+    attackerId: 'player-1',
+    attackSequence: sequence,
+    weaponId: 'laser',
+    hit: false,
+    changes: [{ location: 'left_arm', armor: 10, structure: 10 }],
+  } as const;
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat()[0])).toEqual({
+    kind: 'GmCorrection',
+    correction,
+  });
+  const corrected = appendEvent(
+    session,
+    createGmCorrectionAppliedEvent(session, correction),
+  );
+  rerender(surface(corrected.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+  expect(screen.getByLabelText('Attack')).toHaveDisplayValue(
+    'Atlas, Shot at Marauder: miss',
+  );
 });
 
 it('says why the battle does not take a value', async () => {

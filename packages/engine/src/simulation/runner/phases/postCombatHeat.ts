@@ -38,9 +38,9 @@ import { resetPhaseDamage } from './utils';
 
 export function runHeatPhase(options: {
   state: IGameState;
-  events?: IGameEvent[];
-  gameId?: string;
-  random?: SeededRandom;
+  events: IGameEvent[];
+  gameId: string;
+  random: SeededRandom;
   /**
    * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon
    * list, keyed by runner unit id. When supplied, weapon heat is
@@ -64,7 +64,7 @@ export function runHeatPhase(options: {
   } = options;
   let currentState = { ...resetPhaseDamage(state) };
   const emission = createHeatEmissionContext(options);
-  const turnEvents = (options.events ?? state.turnEvents).filter(
+  const turnEvents = options.events.filter(
     (event) => event.turn === state.turn && event.gameId === state.gameId,
   );
 
@@ -107,9 +107,9 @@ export function runHeatPhase(options: {
       unitId,
       heat: accounting.newHeat,
       turn: currentState.turn,
-      events: emission?.events,
-      gameId: emission?.gameId,
-      d6Roller: emission?.d6Roller,
+      events: emission.events,
+      gameId: emission.gameId,
+      d6Roller: emission.d6Roller,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
     });
 
@@ -148,9 +148,9 @@ export function runHeatPhase(options: {
       heat: accounting.newHeat,
       lifeSupportHits: componentDamage.lifeSupport ?? 0,
       turn: currentState.turn,
-      events: emission?.events,
-      gameId: emission?.gameId,
-      d6Roller: emission?.d6Roller,
+      events: emission.events,
+      gameId: emission.gameId,
+      d6Roller: emission.d6Roller,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
     });
