@@ -71,6 +71,9 @@ export function applyAmmoExplosionPilotDamage(
         ...target,
         pilotWounds: pilotDamage.state.pilotWounds,
         pilotConscious: pilotDamage.state.pilotConscious,
+        ...(pilotDamage.state.crewSeats && {
+          crewSeats: pilotDamage.state.crewSeats,
+        }),
         edgePointsRemaining:
           pilotDamage.state.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: pilotDamage.state.destroyed,
@@ -94,6 +97,7 @@ export function applyAmmoExplosionPilotDamage(
         consciousnessCheckRequired:
           pilotDamage.result.consciousnessCheckRequired,
         consciousnessCheckPassed: pilotDamage.result.conscious,
+        knockedOutRoles: pilotDamage.result.knockedOutRoles,
         edgeReroll: pilotDamage.result.edgeReroll,
         edgeSuperseded: pilotDamage.result.edgeSuperseded,
         edgeTrigger: pilotDamage.result.edgeTrigger,

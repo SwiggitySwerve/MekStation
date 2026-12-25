@@ -36,6 +36,11 @@ import {
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
 import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
+import {
+  attackerArcContextFromUnitState,
+  attackerSupportsTorsoTwist,
+  torsoTwistRange,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import { ArtilleryOrderButton } from '../ArtilleryOrderButton';
 import { BombOrder } from '../BombOrder';
@@ -60,6 +65,11 @@ import { HeatEffectLedger } from './HeatEffectLedger';
 import { TwistControl } from './TwistControl';
 import { VolleyResolver } from './VolleyResolver';
 import { WeaponPalette } from './WeaponPalette';
+
+/** A four-legged ProtoMech turns its main gun where others twist. */
+const MAIN_GUN_DIAL = { label: 'Main Gun', testId: 'twist' } as const;
+/** A QuadVee turns its torso all the way round, like a turret. */
+const QUADVEE_DIAL = { label: 'Turret', testId: 'twist' } as const;
 
 export interface AttackIntentComposerProps {
   readonly context: IAttackComposerContext;
@@ -130,6 +140,13 @@ export function AttackIntentComposer({
     context.session !== null &&
     context.attackerId !== null &&
     primaryTargetThisTurn(context.session, context.attackerId) !== undefined;
+  const twistRange = unit ? torsoTwistRange(unit) : 1;
+  const canTwist =
+    !!unit &&
+    attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit));
+  const fullDial =
+    unit?.combatState?.kind === 'proto' ? MAIN_GUN_DIAL : QUADVEE_DIAL;
+  const dial = twistRange === 3 ? fullDial : undefined;
   const twistOptions = useMemo(
     () =>
       hasFired
@@ -137,8 +154,9 @@ export function AttackIntentComposer({
         : buildTwistOptions(
             unit?.facing ?? Facing.North,
             attackIntent.composedTwist,
+            twistRange,
           ),
-    [hasFired, unit?.facing, attackIntent.composedTwist],
+    [hasFired, unit?.facing, attackIntent.composedTwist, twistRange],
   );
   // A vehicle turns turrets where a 'Mech twists its torso.
   const turrets =
@@ -216,6 +234,7 @@ export function AttackIntentComposer({
           ledger={ledgerModel}
           groups={resolverGroups}
           options={twistOptions}
+          turret={dial}
           onSetTwist={setComposedTwist}
           turrets={turrets}
           onSetTurret={setComposedTwist}
@@ -269,23 +288,24 @@ export function AttackIntentComposer({
             />
             {airOrders}
             <div className="ml-auto max-w-full min-w-0">
-              {turrets
-                ? turrets.map((turret) => (
-                    <TwistControl
-                      key={turret.turret}
-                      turret={turret}
-                      options={turret.options}
-                      onSetTwist={(facing) =>
-                        setComposedTwist(facing, turret.turret)
-                      }
-                    />
-                  ))
-                : !hasFired && (
-                    <TwistControl
-                      options={twistOptions}
-                      onSetTwist={setComposedTwist}
-                    />
-                  )}
+              {turrets ? (
+                turrets.map((turret) => (
+                  <TwistControl
+                    key={turret.turret}
+                    turret={turret}
+                    options={turret.options}
+                    onSetTwist={(facing) =>
+                      setComposedTwist(facing, turret.turret)
+                    }
+                  />
+                ))
+              ) : canTwist && !hasFired ? (
+                <TwistControl
+                  turret={dial}
+                  options={twistOptions}
+                  onSetTwist={setComposedTwist}
+                />
+              ) : null}
             </div>
           </div>
           <WeaponPalette

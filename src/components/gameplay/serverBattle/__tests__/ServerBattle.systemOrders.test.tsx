@@ -22,6 +22,7 @@ import {
   flyingSquadBattle,
   jammedGunBattle,
   jammedTankBattle,
+  quadVeeBattle,
   shootingAmmunitionBattle,
   stealthBattle,
   tankBattle,
@@ -150,6 +151,24 @@ describe('a campaign battle', () => {
     );
     view.rerender(<Campaign battle={battle} busy />);
     expect(corner().getByRole('button', STEALTH)).toBeDisabled();
+  });
+
+  it('proposes the other mode of a QuadVee, and then offers the way back', async () => {
+    const battle = quadVeeBattle();
+    const order = {
+      kind: 'UnitOrder',
+      unitId: playerId,
+      order: 'vehicle-mode',
+    };
+    const view = render(<Campaign battle={battle} />);
+    expect(corner().queryByRole('button', { name: 'Mek Mode' })).toBeNull();
+    await userEvent.click(
+      corner().getByRole('button', { name: 'Vehicle Mode' }),
+    );
+    expect(onAction.mock.calls).toEqual([[order]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, order)} />);
+    expect(corner().getByRole('button', { name: 'Mek Mode' })).toBeVisible();
+    expect(corner().queryByRole('button', { name: 'Vehicle Mode' })).toBeNull();
   });
 
   it('proposes a supercharger, and then takes the button away', async () => {

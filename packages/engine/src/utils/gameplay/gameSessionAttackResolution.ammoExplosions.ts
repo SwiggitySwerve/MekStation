@@ -19,6 +19,7 @@ import {
   resolveExplosionDamage,
   type CASEProtectionLevel,
 } from './ammoTracking';
+import { crewRoster } from './crewSeats';
 import {
   explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
@@ -262,6 +263,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       turn: session.currentState.turn,
       unitId,
       pilotConscious: unit.pilotConscious,
+      crew: crewRoster(unit),
     },
   );
   const consciousnessPassed =
@@ -282,6 +284,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       consciousnessCheck.consciousnessCheckRequired,
       consciousnessPassed,
       {
+        knockedOutRoles: consciousnessCheck.knockedOutRoles,
         edgeReroll: consciousnessCheck.edgeReroll,
         edgeSuperseded: consciousnessCheck.edgeSuperseded,
         edgeTrigger: consciousnessCheck.edgeTrigger,

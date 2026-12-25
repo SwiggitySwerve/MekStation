@@ -45,7 +45,7 @@ export interface IAltitudeSubject extends ILandingDamage {
   readonly lamAirMekAltitude?: number;
   /** Set for a squad or platoon that may land: 0 landed, 1 flying. */
   readonly infantryAltitude?: number;
-  /** MP its altitude orders have cost this turn. */
+  /** MP its altitude orders and a change of mode have cost this turn. */
   readonly altitudeMpSpent?: number;
   /** Too many units stand on the ground of the hex it is above. */
   readonly landingHexFull?: boolean;
@@ -251,7 +251,9 @@ function altitudeSubject(
     conversionMode: unit.conversionMode,
     lamAirMekAltitude: unit.lamAirMekAltitude,
     infantryAltitude: infantryAltitudeControl(unit, capability),
-    altitudeMpSpent: pendingAltitudeControlMovementCost(unit).mpCost,
+    altitudeMpSpent:
+      pendingAltitudeControlMovementCost(unit).mpCost +
+      (unit.pendingConversionMpCost ?? 0),
     landingHexFull: landingHexFull(unit, units, grid),
     capability,
     terrain: hex?.terrain,

@@ -330,6 +330,22 @@ export const UNIT_ORDERS = [
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 
+/** Orders recorded as a changed movement state, not as an order given. */
+export const MOVEMENT_STATE_ORDERS = [
+  'mek-mode',
+  'airmek-mode',
+  'fighter-mode',
+  'vehicle-mode',
+] as const;
+
+export type MovementStateOrder = (typeof MOVEMENT_STATE_ORDERS)[number];
+
+export function isMovementStateOrder(
+  order: string,
+): order is MovementStateOrder {
+  return MOVEMENT_STATE_ORDERS.some((each) => each === order);
+}
+
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
   readonly order: UnitOrder;

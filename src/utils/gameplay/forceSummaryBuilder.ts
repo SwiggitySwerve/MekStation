@@ -172,11 +172,8 @@ function toUnitInput(
     const adapted = isSkirmishFamily(family)
       ? adaptUnitFromData(unit, { family })
       : undefined;
-    // Platoons and squads have no heat sinks to assume.
-    const heat = hydrateHeatSinksFromFullUnit(
-      unit,
-      adapted && !infantryKind({ unitType: family }) ? undefined : 0,
-    );
+    // A unit with no heat scale has no heat sinks to assume.
+    const heat = hydrateHeatSinksFromFullUnit(unit, adapted?.heatSinks ?? 0);
     const pilot = assignment.pilotId
       ? pilots.find((p) => p.id === assignment.pilotId)
       : undefined;

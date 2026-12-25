@@ -218,7 +218,7 @@ export function declareWeaponAttacksForUnit(options: {
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
   const weaponLookup = buildWeaponLookup(unit, hydratedWeapons);
-  const primaryTargetId = selectPrimaryWeaponAttackTargetId(
+  const primary = selectPrimaryWeaponAttackTargetId(
     plannedState,
     options.unitId,
     legalDeclaredTargetIdsForPrimarySelection({
@@ -234,6 +234,17 @@ export function declareWeaponAttacksForUnit(options: {
     }),
   );
 
+  const firedTargetIds = [
+    ...new Set([
+      ...(primary ? [primary] : []),
+      ...declaredWeaponIds.map(
+        (id) =>
+          attackEvent.payload.weaponTargets?.[id] ??
+          attackEvent.payload.targetId,
+      ),
+    ]),
+  ];
+
   const shots: IDeclaredWeaponShot[] = [];
   const seenDeclaredWeaponIds = new Set<string>();
   for (const weaponId of declaredWeaponIds) {
@@ -244,7 +255,7 @@ export function declareWeaponAttacksForUnit(options: {
       unitId: options.unitId,
       weaponId,
       attackEvent,
-      primaryTargetId,
+      firedTargetIds,
       hydratedWeapons,
       weaponLookup,
       seenDeclaredWeaponIds,

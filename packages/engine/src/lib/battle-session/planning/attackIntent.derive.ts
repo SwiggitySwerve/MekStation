@@ -34,7 +34,7 @@ import type {
 import type { FiringArc } from '@/types/gameplay';
 import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
-import { selectPrimaryTargetId } from '@/lib/battle-session/planning/attackIntent';
+import { selectTargetIds } from '@/lib/battle-session/planning/attackIntent';
 import {
   flightAttackBlockedReason,
   unitsPassing,
@@ -258,14 +258,16 @@ export function intentWeaponGeometry(
  * volley's non-primary targets take the secondary-target penalty — +1 in
  * the attacker's (twist-adjusted) front arc, +2 elsewhere — per
  * `secondary-target-tracking`, consumed as-is (D8). `undefined` for the
- * primary target (no modifier row at all).
+ * primary target and for those a crew's gunner fires at freely (no modifier
+ * row at all).
  */
 export function deriveSecondaryTargetContext(
   state: IAttackIntentState,
   targetId: string,
   attacker: IIntentAttackerGeometry,
   targetPosition: IHexCoordinate,
-  primaryTargetId: string | null = selectPrimaryTargetId(state),
+  primaryTargets?: number,
+  firedTargetIds: readonly string[] = selectTargetIds(state),
 ): ISecondaryTarget | undefined {
   return secondaryTargetForPosition(
     intentAttackerArcContext(
@@ -275,7 +277,8 @@ export function deriveSecondaryTargetContext(
     ),
     targetPosition,
     targetId,
-    primaryTargetId,
+    firedTargetIds,
+    primaryTargets,
   );
 }
 

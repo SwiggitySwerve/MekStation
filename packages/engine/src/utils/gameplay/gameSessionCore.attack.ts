@@ -39,7 +39,6 @@ import {
   normalizeIndirectFireResolution,
 } from './gameSessionCore.attackToHit';
 import { appendEvent } from './gameSessionEvents';
-import { proneFireBlockedReason } from './proneFire';
 import { isProtoMechSensorUnit } from './protomech/sensorRestrictions';
 import {
   bestRangeBracket,
@@ -49,6 +48,7 @@ import {
 import { recordedSessionGrid } from './sessionTerrain';
 import { isDropShipUnit } from './unitFootprint';
 import { sessionCombatState } from './unitRosterTypes';
+import { volleyFireBlockedReason } from './volleyFire';
 import { weaponAttackDistance } from './weaponAttackDistance';
 import { weaponsAtAttackRange } from './weaponAttackRange';
 
@@ -154,7 +154,7 @@ function getAttackParticipants(
         amsReason,
         weapon.weaponId,
       );
-    const prone = proneFireBlockedReason(attackerUnit, weapon, proneFire);
+    const prone = volleyFireBlockedReason(attackerUnit, weapon, proneFire);
     if (prone)
       return appendAttackInvalid(
         session,

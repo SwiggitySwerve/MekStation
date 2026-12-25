@@ -338,9 +338,11 @@ function vehicleLocationRecord(
   return values as Partial<Record<VehicleLocation, number>>;
 }
 
-function makeVehicleInit(): NonNullable<IGameUnit['vehicleInit']> {
+function makeVehicleInit(
+  motionType = GroundMotionType.TRACKED,
+): NonNullable<IGameUnit['vehicleInit']> {
   return {
-    motionType: GroundMotionType.TRACKED,
+    motionType,
     originalCruiseMP: 4,
     armor: vehicleLocationRecord({
       [VehicleLocation.FRONT]: 20,
@@ -367,7 +369,13 @@ function asVehicleUnit(unit: IGameUnit): IGameUnit {
 
 function buildUnitsWithVehicleTarget(): readonly IGameUnit[] {
   return buildUnits().map((unit) =>
-    unit.id === 't1' ? asVehicleUnit(unit) : unit,
+    // A hovercraft stays in sight above water (LosEffects.java:740-748).
+    unit.id === 't1'
+      ? {
+          ...asVehicleUnit(unit),
+          vehicleInit: makeVehicleInit(GroundMotionType.HOVER),
+        }
+      : unit,
   );
 }
 
@@ -389,7 +397,7 @@ function buildUnitsWithStackedVehicleTarget(): readonly IGameUnit[] {
       unitType: UnitType.VEHICLE,
       gunnery: 4,
       piloting: 5,
-      vehicleInit: makeVehicleInit(),
+      vehicleInit: makeVehicleInit(GroundMotionType.HOVER),
     } as IGameUnit,
   ];
 }
@@ -1992,6 +2000,10 @@ it('keeps target-adjacent elevation partial cover aligned between preview and co
 it('keeps vehicle target horizontal-cover ineligibility aligned between preview and committed attacks', () => {
   const session = setupVehicleTargetSessionAtWeaponAttack();
   const grid = makeLowBuildingGrid();
+  // The building reaches exactly the top of the vehicle behind it.
+  const raised = new Map(grid.hexes);
+  raised.set('2,0', makeHex(2, 0, TerrainType.Clear, 1));
+  const lowTargetGrid = { ...grid, hexes: raised };
   const attackerToken = makeToken({
     unitId: 'a1',
     isSelected: true,
@@ -2008,8 +2020,8 @@ it('keeps vehicle target horizontal-cover ineligibility aligned between preview 
 
   const projection = deriveCombatRangeHexes({
     attacker: attackerToken,
-    hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
-    grid,
+    hexes: Array.from(lowTargetGrid.hexes.values(), (hex) => hex.coord),
+    grid: lowTargetGrid,
     tokens: [attackerToken, targetToken],
     weapons: [makeWeaponStatus()],
     combatState: session.currentState,
@@ -2038,7 +2050,7 @@ it('keeps vehicle target horizontal-cover ineligibility aligned between preview 
     attackerId: 'a1',
     targetId: 't1',
     weaponIds: ['medium-laser'],
-    grid,
+    grid: lowTargetGrid,
   });
 
   expect(

@@ -11,6 +11,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { plural } from '@/utils/formatting/plural';
 
 import { gunneryFatigueModifier } from '../crewFatigue';
+import { gunnerModifier } from '../crewSeats';
 import {
   sensorDamage,
   SENSORS_DESTROYED,
@@ -25,9 +26,16 @@ import { getSharpshooterBonus } from '../spaModifiers';
  */
 export function rangedCrewHitModifiers(
   unit: Parameters<typeof gunneryFatigueModifier>[0] &
-    Pick<IUnitGameState, 'pilotWounds'>,
+    Pick<
+      IUnitGameState,
+      'pilotWounds' | 'convertedThisTurn' | 'crewType' | 'crewSeats'
+    >,
 ): readonly IToHitModifierDetail[] {
-  const hits = crewHitModifiers(unit);
+  const hits = [
+    ...crewHitModifiers(unit),
+    ...gunnerSeatModifiers(unit),
+    ...conversionModifiers(unit),
+  ];
   if (!gunneryFatigueModifier(unit)) return hits;
   return [
     ...hits,
@@ -36,6 +44,43 @@ export function rangedCrewHitModifiers(
       value: 1,
       source: 'other',
       description: 'The crew is fatigued: +1',
+    },
+  ];
+}
+
+function gunnerSeatModifiers(
+  unit: Parameters<typeof gunnerModifier>[0],
+): readonly IToHitModifierDetail[] {
+  const value = gunnerModifier(unit);
+  if (value === 0) return [];
+  return [
+    value < 0
+      ? {
+          name: 'Dual Cockpit',
+          value,
+          source: 'other',
+          description: `Dedicated gunner: ${value}`,
+        }
+      : {
+          name: 'Gunner Out',
+          value,
+          source: 'other',
+          description: `Someone else fires the guns: +${value}`,
+        },
+  ];
+}
+
+/** A QuadVee or LAM that changed mode (ComputeAttackerToHitMods.java:191-199). */
+function conversionModifiers(
+  unit: Pick<IUnitGameState, 'convertedThisTurn'>,
+): readonly IToHitModifierDetail[] {
+  if (!unit.convertedThisTurn) return [];
+  return [
+    {
+      name: 'Converting',
+      value: 3,
+      source: 'other',
+      description: 'The attacker changed its mode this turn: +3',
     },
   ];
 }
@@ -191,6 +236,19 @@ export function calculateActuatorDamageModifier(
     description: `Arm actuator damage (${parts
       .map((part) => `${part.name} +${part.value}`)
       .join(', ')}): +${value}`,
+  };
+}
+
+/** `criticals` comes from `protoArmCriticalsByWeapon`. */
+export function calculateProtoArmModifier(
+  criticals: number | undefined,
+): IToHitModifierDetail | null {
+  if (!criticals) return null;
+  return {
+    name: 'Arm Damage',
+    value: criticals,
+    source: 'damage',
+    description: `${criticals} arm critical${criticals > 1 ? 's' : ''}: +${criticals}`,
   };
 }
 

@@ -222,6 +222,10 @@ function buildProtoMechCombatState(
         init.chassisType === ProtoChassis.GLIDER
           ? (init.altitude ?? 0)
           : init.altitude,
+      torsoMounts: init.torsoMounts,
+      hasMyomerBooster: init.hasMyomerBooster,
+      hasPartialWing: init.hasPartialWing,
+      meleeSystem: init.meleeSystem,
     }),
   };
 }

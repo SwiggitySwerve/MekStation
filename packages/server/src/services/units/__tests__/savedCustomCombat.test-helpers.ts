@@ -91,7 +91,7 @@ export function aerospaceEditorState(ref: string) {
 /** Save to the production library as revision 1 and return its combat ref. */
 export function saveToLibrary(
   data: { readonly chassis?: string; readonly variant?: string },
-  family: Exclude<UnitFamily, 'protomechs' | 'capital' | 'gunemplacements'>,
+  family: Exclude<UnitFamily, 'capital' | 'gunemplacements'>,
 ): string {
   const created = getUnitRepository().create({
     chassis: data.chassis ?? '',

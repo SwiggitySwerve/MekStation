@@ -10,7 +10,7 @@ import type {
 } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import {
   infantryAltitudeControl,
@@ -69,7 +69,10 @@ export function buildTacticalActionContext({
   optionalRules,
   selectedMovementCapability,
 }: BuildTacticalActionContextParams): ICommandRegistryContext {
-  const smallKind = smallUnitKind(selectedUnit ?? undefined);
+  const smallKind =
+    selectedUnit?.combatState?.kind === 'proto'
+      ? 'proto'
+      : smallUnitKind(selectedUnit ?? undefined);
   const spotTargetId = activeTargetId ?? focusedTargetId;
   const cannotSpot = selectedUnitId
     ? spotRefusal(session, selectedUnitId, spotTargetId, grid)
@@ -97,9 +100,8 @@ export function buildTacticalActionContext({
     hoveredHex: null,
     phase,
     canAct,
-    activeUnitProne: selectedUnit?.prone ?? false,
+    ...movementStateFacts(selectedUnit, selectedUnitMapHex),
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
-    activeUnitLockState: selectedUnit?.lockState,
     activeUnitHeat: selectedUnit?.heat ?? 0,
     activeUnitMpSpentBeforeFall: selectedUnit?.movingOnAfterFall?.mpSpent,
     activeUnitHasPlannedMovement: hasPlannedMovement(
@@ -111,22 +113,13 @@ export function buildTacticalActionContext({
       ? hasWorkingSupercharger(selectedUnit)
       : false,
     activeUnitVibroClawCount: getVibroClawCount(selectedUnit),
-    activeUnitConversionMode: selectedUnit?.conversionMode,
-    activeUnitVehicleMotionType: getVehicleMotionType(selectedUnit),
-    activeUnitVehicleAltitude: getVehicleAltitude(selectedUnit),
     activeUnitInfantryAltitude: selectedUnit
       ? infantryAltitudeControl(selectedUnit, selectedMovementCapability)
       : undefined,
-    activeUnitAltitudeMpSpent: selectedUnit?.pendingAltitudeControlMpCost,
     activeUnitLandingHexFull:
       !!selectedUnit &&
       !!grid &&
       landingHexFull(selectedUnit, session.currentState.units, grid),
-    activeUnitProtoGlider: getProtoGliderState(selectedUnit),
-    activeUnitProtoAltitude: getProtoAltitude(selectedUnit),
-    activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,
-    activeUnitTerrain: selectedUnitMapHex?.terrain,
-    activeUnitElevation: selectedUnitMapHex?.elevation,
     ...(cannotSpot ? { activeUnitSpotRefusal: cannotSpot } : {}),
     ...(selectedUnitId &&
     cannotSpot &&
@@ -140,9 +133,6 @@ export function buildTacticalActionContext({
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,
-    activeUnitComponentDamage: selectedUnit?.componentDamage,
-    activeUnitGyroType: selectedUnit?.gyroType,
-    activeUnitDestroyedLocations: selectedUnit?.destroyedLocations,
     optionalRules,
     movementCapability: selectedMovementCapability,
   };
@@ -186,32 +176,4 @@ function getVibroClawCount(selectedUnit: IUnitGameState | null): number {
   if (selectedUnit?.combatState?.kind !== 'squad') return 0;
   const squad = selectedUnit.combatState.state;
   return squad.hasVibroClaws ? squad.vibroClawCount : 0;
-}
-
-function getVehicleMotionType(
-  selectedUnit: IUnitGameState | null,
-): ITacticalCommandContext['activeUnitVehicleMotionType'] {
-  if (selectedUnit?.combatState?.kind !== 'vehicle') return undefined;
-  return selectedUnit.combatState.state.motionType;
-}
-
-function getVehicleAltitude(
-  selectedUnit: IUnitGameState | null,
-): number | undefined {
-  if (selectedUnit?.combatState?.kind !== 'vehicle') return undefined;
-  return selectedUnit.combatState.state.altitude ?? 0;
-}
-
-function getProtoGliderState(
-  selectedUnit: IUnitGameState | null,
-): boolean | undefined {
-  if (selectedUnit?.combatState?.kind !== 'proto') return undefined;
-  return selectedUnit.combatState.state.chassisType === ProtoChassis.GLIDER;
-}
-
-function getProtoAltitude(
-  selectedUnit: IUnitGameState | null,
-): number | undefined {
-  if (selectedUnit?.combatState?.kind !== 'proto') return undefined;
-  return selectedUnit.combatState.state.altitude ?? 0;
 }

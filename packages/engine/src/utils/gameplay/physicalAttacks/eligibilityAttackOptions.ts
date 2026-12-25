@@ -14,6 +14,7 @@ import {
   canDFA,
   canGrapplePhysical,
   canKick,
+  canFrenzy,
   canLegAttack,
   canStopSwarm,
   canSwarmAttack,
@@ -268,6 +269,11 @@ export function buildEligibilityAttackOptions(options: {
       const input: IPhysicalAttackInput = { ...baseInput, attackType };
       return buildOption(attackType, input, canGasAttack(input));
     });
+
+  if (baseInput.frenzy) {
+    const input: IPhysicalAttackInput = { ...baseInput, attackType: 'frenzy' };
+    return [buildOption('frenzy', input, canFrenzy(input))];
+  }
 
   if (baseInput.legAttack) {
     const legAttackInput: IPhysicalAttackInput = {

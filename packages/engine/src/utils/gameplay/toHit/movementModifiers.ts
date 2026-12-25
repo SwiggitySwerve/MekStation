@@ -14,7 +14,11 @@ export function calculateAttackerMovementModifier(
   movementType: MovementType,
   attacker?: Pick<
     IAttackerState,
-    'unitType' | 'combatStateKind' | 'isAirborne' | 'skiddedThisTurn'
+    | 'unitType'
+    | 'combatStateKind'
+    | 'dualCockpitGunner'
+    | 'isAirborne'
+    | 'skiddedThisTurn'
   >,
 ): IToHitModifierDetail {
   // MegaMek 48fcb2f64, Compute.java:2791-2794, before the Jumping Jack branch.
@@ -25,11 +29,13 @@ export function calculateAttackerMovementModifier(
   const exempt = infantry || flying;
   // A skid replaces the walk or run number with +3 (Compute.java:2811-2812).
   const skidded = !exempt && attacker?.skiddedThisTurn === true;
-  const value = exempt
+  const full = exempt
     ? 0
     : skidded
       ? 3
       : ATTACKER_MOVEMENT_MODIFIERS[movementType];
+  // Compute.java:2797-2820.
+  const value = attacker?.dualCockpitGunner ? Math.trunc(full / 2) : full;
   return {
     name: 'Attacker Movement',
     value,
@@ -46,7 +52,11 @@ export function calculateAttackerMovementModifier(
 
 type TargetMovementFacts = Pick<
   ITargetState,
-  'unitType' | 'combatStateKind' | 'isAirborne' | 'motionType'
+  | 'unitType'
+  | 'combatStateKind'
+  | 'isAirborne'
+  | 'motionType'
+  | 'dualCockpitPilot'
 >;
 
 /** MegaMek 48fcb2f64, Compute.java:3011-3013 and Aero.java:2900-2902. */
@@ -105,11 +115,15 @@ export function calculateTMM(
     tmm += 1;
   }
 
+  // DefensiveMovementModifier.java:70-80, Compute.java:3062-3071.
+  const pilot = target?.dualCockpitPilot && !jumped && hexesMoved > 0;
+  if (pilot) tmm += 1;
+
   return {
     name: 'Target Movement (TMM)',
     value: tmm,
     source: 'target_movement',
-    description: `Target moved ${hexesMoved} hexes${flight ? ' (flight)' : jumped ? ' (jumped)' : ''}: +${tmm}`,
+    description: `Target moved ${hexesMoved} hexes${flight ? ' (flight)' : jumped ? ' (jumped)' : pilot ? ' (dual cockpit)' : ''}: +${tmm}`,
   };
 }
 

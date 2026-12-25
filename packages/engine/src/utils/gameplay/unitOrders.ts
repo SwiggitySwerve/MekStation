@@ -17,6 +17,7 @@ import { isInFlight } from './aerospace/flightState';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
+import { crewLosses } from './crewSeats';
 import { mayOrderDemolition } from './demolitionCharges';
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
@@ -302,12 +303,12 @@ const SEARCHLIGHT_NAMES = {
 } as const;
 
 /**
- * What the unit's ECM suite, range targeting, crew fatigue, searchlight, dodge
- * and shields read as, for a unit's details.
+ * What the unit's crew, ECM suite, range targeting, crew fatigue, searchlight,
+ * dodge and shields read as, for a unit's details.
  */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
-  const lines: string[] = [];
+  const lines: string[] = [...crewLosses(unit)];
   if (suite) {
     const pending = unit.pendingECMMode;
     lines.push(

@@ -51,11 +51,11 @@ afterEach(() => {
 });
 
 it.each(starters)(
-  '$reference loads armed, with its family, and weighs no tons',
-  async ({ reference }) => {
+  '$reference loads armed, with its family and the tons it lists',
+  async ({ line, reference }) => {
     const unit = await loadQuickGameStockDesign(reference);
     expect(unit.sourceUnitId).toBe(reference);
-    expect(unit.tonnage).toBe(0);
+    expect(unit.tonnage).toBe(Number.parseInt(line ?? '0', 10));
     expect(unit.bv).toBe(
       calculateUnitBV(await getCanonicalUnitService().getById(reference)),
     );

@@ -16,6 +16,7 @@ import { withPowerReverse } from './backwardMove';
 import { withBattleMovement } from './conditionsMovement';
 import { withJamClearingLimits } from './jamClearingMove';
 import { withPoorPerformance } from './poorPerformance';
+import { hasQuadVeeWheels, spendsVehicleMP, withQuadVeeDrive } from './quadVee';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -36,6 +37,7 @@ import {
 import { withInfantryAbilities } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
 import { withImpPulse, withMotiveDamage } from './runtimeMotiveDamage';
+import { withProtoMechDamage } from './runtimeProtoMech';
 import { withSquadLanding } from './squadFlight';
 
 function normalizedHeight(value: number | undefined): number | undefined {
@@ -66,7 +68,9 @@ function quadVeeVehicleMovementMode(
 ): MovementMotiveMode {
   if (unit.conversionMode === 'wheeled') return 'wheeled';
   if (unit.conversionMode === 'tracked') return 'tracked';
-  return capability.movementMode === 'wheeled' ? 'wheeled' : 'tracked';
+  return capability.movementMode === 'wheeled' || hasQuadVeeWheels(unit)
+    ? 'wheeled'
+    : 'tracked';
 }
 
 function isAirborneAeroState(unit: IUnitGameState): boolean {
@@ -404,10 +408,23 @@ export function resolveRuntimeMovementCapability(
   }
 
   const profile = grounded.unitHeightProfile;
-  const converted = movesInOtherMode(unit, profile);
-  const driven = withMotiveDamage(unit, withInfantryAbilities(unit, grounded));
+  const otherMode = movesInOtherMode(unit, profile);
+  const drives =
+    profile?.kind === 'quadvee' && spendsVehicleMP(unit, otherMode);
+  const converted = profile?.kind === 'quadvee' ? drives : otherMode;
+  const driven = withProtoMechDamage(
+    unit,
+    withMotiveDamage(unit, withInfantryAbilities(unit, grounded)),
+  );
   const jetted = withWorkingJumpJets(unit, driven);
-  const damaged = withImpPulse(unit, withLegDamage(unit, jetted, converted));
+  const damaged = withImpPulse(
+    unit,
+    drives
+      ? withQuadVeeDrive(unit, jetted)
+      : converted
+        ? jetted
+        : withLegDamage(unit, jetted),
+  );
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
     damaged,

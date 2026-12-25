@@ -125,6 +125,8 @@ export interface IMovementWaterCapability {
   readonly limitedAmphibious?: boolean;
   /** Flotation hull equipment; lifts tracked/wheeled vehicle water terrain prohibition. */
   readonly flotationHull?: boolean;
+  /** A QuadVee on its tracks or wheels: it may drive under water. */
+  readonly sealedDrive?: boolean;
   /** Terrain Master: Frogman reduces represented deep-water movement cost. */
   readonly frogmanSpecialist?: boolean;
 }
@@ -426,6 +428,8 @@ export interface IMovementCapability {
   readonly runBarred?: string;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
+  /** Walk MP a ProtoMech's criticals took off, set once they are counted. */
+  readonly protoMechWalkMPLost?: number;
   /** MP already taken off by iATM Improved Magnetic Pulse warheads. */
   readonly impPulseMP?: number;
 }

@@ -36,7 +36,6 @@ import {
 } from '@/utils/gameplay/designatorMarkers';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { isArmLocation } from '@/utils/gameplay/overheadArms';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
@@ -56,6 +55,7 @@ import {
   canAttemptIndirectWithSight,
   canWeaponsEngageWithGridLOS,
 } from './AIAttackSight';
+import { plannedLineOfSight } from './AILineOfSight';
 import { weaponAsFiredAt } from './AILoadedWeapon';
 import {
   terrainUnit,
@@ -376,7 +376,7 @@ export function estimateAIAttackToHit(
     (isArmLocation(options?.weapon?.location) ? sight?.fromArms : undefined) ??
     sight?.direct ??
     (grid !== undefined
-      ? calculateLOS(attacker.position, target.position, grid)
+      ? plannedLineOfSight(attacker, target, grid)
       : undefined);
   const hasDirectLOS = los?.hasLOS ?? true;
   if (target.nativeDamageUnavailable) return impossibleEstimate(hasDirectLOS);

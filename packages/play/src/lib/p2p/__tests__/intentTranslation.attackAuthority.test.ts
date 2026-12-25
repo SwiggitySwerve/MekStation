@@ -509,7 +509,11 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
       ],
     });
     const vehicleCover = translateIntentToEvents(intent, vehicleCoverSession, {
-      grid: coverGrid,
+      // The hill reaches the vehicle's top.
+      grid: makeGrid(10, [
+        { coord: { q: 0, r: 2 }, elevation: 1 },
+        { coord: { q: 0, r: 3 }, elevation: 1 },
+      ]),
       weaponsByUnit,
     });
     expect(vehicleCover.ok).toBe(true);

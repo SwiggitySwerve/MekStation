@@ -11,6 +11,7 @@ import type {
   IGameUnit,
   IHexGrid,
   IPendingPSR,
+  IPilotHitPayload,
   IUnitFellPayload,
   IUnitGameState,
   PSRTrigger,
@@ -25,6 +26,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { D6Roller } from './diceTypes';
 
 import { dislodgeByFall } from './battlearmor/swarmDislodge';
+import { crewRoster } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
@@ -261,9 +263,10 @@ export function unitFallEvents(
         coreSeatbeltFor(session.config.optionalRules, landed, session.units),
       ).pilotDamage;
   if (pilotDamage > 0) {
-    current = appendFallPilotDamage(
+    current = appendPilotDamage(
       { session: current, unitId, d6Roller },
       pilotDamage,
+      'fall',
     );
   }
   // TWGameManager.java:25160-25162.
@@ -451,7 +454,12 @@ function appendFallCritical(
   });
 }
 
-function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
+/** Wounds a pilot, who rolls to stay awake; the sixth wound ends the unit. */
+export function appendPilotDamage(
+  step: IFallStep,
+  wounds: number,
+  source: IPilotHitPayload['source'],
+): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { phase, turn } = session.currentState;
   const unit = entryAt(session.currentState.units, unitId);
@@ -467,6 +475,7 @@ function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
       turn,
       unitId,
       pilotConscious: unit.pilotConscious,
+      crew: crewRoster(unit),
     },
   );
   const killed = totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
@@ -480,10 +489,11 @@ function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
       unitId,
       wounds,
       totalWounds,
-      'fall',
+      source,
       check.consciousnessCheckRequired,
       !killed && unit.pilotConscious && (check.conscious ?? true),
       {
+        knockedOutRoles: check.knockedOutRoles,
         edgeReroll: check.edgeReroll,
         edgeSuperseded: check.edgeSuperseded,
         edgeTrigger: check.edgeTrigger,

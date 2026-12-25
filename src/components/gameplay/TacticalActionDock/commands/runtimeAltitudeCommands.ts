@@ -1,3 +1,4 @@
+import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/runtimeMovementStateAvailability';
 import {
   GamePhase,
   type ITacticalCommand,
@@ -9,8 +10,6 @@ import {
   type AltitudeDirection,
   type IAltitudeSubject,
 } from '@/utils/gameplay/movement/altitudeOrder';
-
-import { runtimeStateUnavailableReason } from './runtimeMovementStateAvailability';
 
 export function buildRuntimeAltitudeCommands(
   ctx: ITacticalCommandContext | undefined,

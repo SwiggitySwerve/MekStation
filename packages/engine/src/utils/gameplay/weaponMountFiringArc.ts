@@ -20,8 +20,9 @@
  * - Vehicle turrets: a main turret weapon uses the secondary facing
  *   (`Tank.java:1306-1308`) and a front turret weapon its own
  *   (`TurretFacing.java:66-68`).
- * - Other non-Mech families (`ProtoMek.java:650-653`,
- *   `ConvInfantry.java:2719-2721`, `BattleArmor.java:1967-1969`,
+ * - A ProtoMech turns its torso one hexside with all its weapons, or on four
+ *   legs its main gun alone to any side (`ProtoMek.java:524-540,650-654`).
+ * - Other non-Mech families (`ConvInfantry.java:2719-2721`, `BattleArmor.java:1967-1969`,
  *   `Aero.java:1273-1277`) keep primary `facing` with their existing
  *   `mountingArc`/`mountingArcs`.
  */
@@ -35,6 +36,7 @@ import type {
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { FiringArc, TokenUnitType } from '@/types/gameplay';
+import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
 import type { TorsoTwistDirection } from './firingArc';
 import type { IWeaponMountArcProfile } from './weaponMountArcs';
@@ -52,6 +54,8 @@ import {
   normalizeWeaponMountLocation,
 } from './hullDownRestrictions';
 import { canFireInSameHex } from './infantry/ranged';
+import { isQuadVee, quadVeeTurretRange } from './movement/quadVee';
+import { protoCriticals } from './protomech/criticalHits';
 import { frontTurretFacingOf } from './vehicleFiringArc';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
 
@@ -80,6 +84,8 @@ export interface IAttackerArcContext {
   readonly prone?: boolean;
   /** This 'Mech's torso does not turn at all (`torsoTwistRange` is 0). */
   readonly torsoFixed?: boolean;
+  /** A four-legged ProtoMech: only its main gun turns. */
+  readonly onlyMainGunTurns?: boolean;
   readonly unitType?: string | null;
   readonly tokenUnitType?: TokenUnitType | null;
   readonly combatStateKind?: string | null;
@@ -123,16 +129,49 @@ const MECH_TORSO_TWIST_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
  * How many hexsides a 'Mech can turn its torso from its facing. No Torso Twist
  * turns none. A four-legged 'Mech turns none without Extended Torso Twist and
  * one with it (`QuadMek.java:251-265`). Any other 'Mech turns one, or two with
- * the quirk.
+ * the quirk. A QuadVee's torso is a turret (`quadVeeTurretRange`). A ProtoMech without legs turns nothing; on four legs its main gun
+ * turns to any side (`ProtoMek.java:524-540`).
  */
 export function torsoTwistRange(
-  unit: Pick<IUnitGameState, 'isQuad' | 'unitQuirks'>,
-): 0 | 1 | 2 {
+  unit: Pick<IUnitGameState, 'isQuad' | 'unitQuirks'> &
+    Partial<
+      Pick<
+        IUnitGameState,
+        | 'combatState'
+        | 'destroyedLocations'
+        | 'conversionMode'
+        | 'unitType'
+        | 'componentDamage'
+        | 'gyroType'
+      >
+    >,
+): 0 | 1 | 2 | 3 {
+  if (unit.combatState?.kind === 'proto') {
+    const { combatState, destroyedLocations = [] } = unit;
+    if (
+      protoCriticals({ combatState, destroyedLocations }, ProtoLocation.LEGS) >
+      2
+    )
+      return 0;
+    if (!onlyMainGunTurns(unit)) return 1;
+    return combatState.state.hasMainGun ? 3 : 0;
+  }
+  if (isQuadVee(unit)) return quadVeeTurretRange(unit);
   const quirks = unit.unitQuirks ?? [];
   if (quirks.includes('no_twist')) return 0;
   const extended = quirks.includes('ext_twist');
   if (unit.isQuad) return extended ? 1 : 0;
   return extended ? 2 : 1;
+}
+
+/** Whether the unit is a four-legged ProtoMech, whose main gun alone turns. */
+export function onlyMainGunTurns(
+  unit: Partial<Pick<IUnitGameState, 'combatState'>>,
+): boolean {
+  return (
+    unit.combatState?.kind === 'proto' &&
+    unit.combatState.state.chassisType === ProtoChassis.QUAD
+  );
 }
 
 function normalizeArcFacing(facing: Facing): Facing {
@@ -195,6 +234,7 @@ export function attackerArcContextFromUnitState(
     composedTwist: options?.composedTwist,
     prone: unit.prone === true,
     ...(torsoTwistRange(unit) === 0 ? { torsoFixed: true } : {}),
+    ...(onlyMainGunTurns(unit) ? { onlyMainGunTurns: true } : {}),
     unitType: unit.unitType ?? options?.unitType,
     combatStateKind: unit.combatState?.kind,
     ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
@@ -222,14 +262,17 @@ export function attackerArcContextFromToken(
     composedTwist: options?.composedTwist,
     prone: token.isProne === true,
     tokenUnitType: token.unitType,
+    ...(token.unitType === TokenUnitType.ProtoMech && token.onlyMainGunTurns
+      ? { onlyMainGunTurns: true }
+      : {}),
     ...(token.chainWhipGripped && { chainWhipGripped: true }),
   };
 }
 
 /**
  * Whether this attacker can apply BattleMech torso twist (`secondaryFacing`).
- * Prone Meks, fixed torsos and non-Mech represented families stay anchored to
- * primary facing.
+ * A ProtoMech's torso turns the same way. Prone Meks, fixed torsos and other
+ * represented families stay anchored to primary facing.
  */
 export function attackerSupportsTorsoTwist(
   attacker: Pick<
@@ -238,9 +281,12 @@ export function attackerSupportsTorsoTwist(
   >,
 ): boolean {
   if (attacker.prone === true || attacker.torsoFixed === true) return false;
-  if (attacker.combatStateKind) return false;
+  if (attacker.combatStateKind) return attacker.combatStateKind === 'proto';
   if (attacker.tokenUnitType !== undefined && attacker.tokenUnitType !== null) {
-    return attacker.tokenUnitType === TokenUnitType.Mech;
+    return (
+      attacker.tokenUnitType === TokenUnitType.Mech ||
+      attacker.tokenUnitType === TokenUnitType.ProtoMech
+    );
   }
   const unitTypeKey = normalizeUnitTypeKey(attacker.unitType);
   if (unitTypeKey !== undefined) {
@@ -348,7 +394,11 @@ export function resolveAttackerTorsoFacing(
 export function weaponUsesSecondaryFacing(
   attacker: Pick<
     IAttackerArcContext,
-    'prone' | 'unitType' | 'tokenUnitType' | 'combatStateKind'
+    | 'prone'
+    | 'unitType'
+    | 'tokenUnitType'
+    | 'combatStateKind'
+    | 'onlyMainGunTurns'
   >,
   weapon: Pick<
     IWeaponMountFacingProfile,
@@ -363,6 +413,8 @@ export function weaponUsesSecondaryFacing(
   ) {
     return false;
   }
+  if (attacker.onlyMainGunTurns)
+    return normalizeWeaponMountLocation(weapon.location) === 'main_gun';
   return !isUntwistedLegWeaponLocation(weapon.location);
 }
 
@@ -383,6 +435,7 @@ export function resolveWeaponMountFacing(
     | 'unitType'
     | 'tokenUnitType'
     | 'combatStateKind'
+    | 'onlyMainGunTurns'
   >,
   weapon: Pick<
     IWeaponMountFacingProfile,
@@ -542,6 +595,7 @@ export function resolveAttackerSummaryFacing(
     | 'unitType'
     | 'tokenUnitType'
     | 'combatStateKind'
+    | 'onlyMainGunTurns'
   >,
   weapons: readonly Pick<
     IWeaponMountFacingProfile,

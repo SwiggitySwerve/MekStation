@@ -208,13 +208,9 @@ export function hasECMSuiteForStealth(unit: IUnitGameState): boolean {
  */
 export function stealthSecondaryTargetBlockedReason(
   target: IUnitGameState | undefined,
-  targetId: string,
-  primaryTargetId: string | null | undefined,
+  isSecondary: boolean,
 ): string | undefined {
-  return primaryTargetId &&
-    primaryTargetId !== targetId &&
-    target &&
-    isStealthArmorActive(target)
+  return isSecondary && target && isStealthArmorActive(target)
     ? 'A unit with active stealth armor cannot be a secondary target'
     : undefined;
 }

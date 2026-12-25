@@ -23,6 +23,8 @@ export interface IGameplaySessionPort {
   isGameOver(): boolean;
   getResult(): IGameOutcome | null;
   getMovementCapability(unitId: string): IMovementCapability | null;
+  /** The weight melee is resolved with; undefined for an unknown unit. */
+  getUnitTonnage?(unitId: string): number | undefined;
 }
 
 /**

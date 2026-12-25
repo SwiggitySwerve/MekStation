@@ -110,6 +110,8 @@ const ALL_REASON_CODES = [
   'DestinationBlocked',
   'ShieldRaised',
   'AttackerNotSquad',
+  'AttackerNotProto',
+  'AttackerConverted',
   'SquadFiredThisTurn',
   'SquadFlying',
   'SquadBurdened',

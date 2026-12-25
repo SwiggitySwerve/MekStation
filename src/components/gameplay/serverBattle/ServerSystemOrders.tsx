@@ -1,8 +1,9 @@
 /**
- * The jam orders, Stealth Armor, MASC, Supercharger, Climb, Descend and spotting
- * beside the unit in a server battle, whose dock leaves out the other commands.
- * Dumping ammunition stands among the unit actions, or behind one button at the
- * unit while it chooses its shots. Each shows only while the unit may do it;
+ * The jam orders, Stealth Armor, MASC, Supercharger, a change of mode,
+ * Climb, Descend and spotting beside the unit in a server battle, whose dock leaves
+ * out the other commands. Dumping ammunition stands among the unit actions, or
+ * behind one button at the unit while it chooses its shots. Each shows only
+ * while the unit may do it;
  * spotting also shows, with the reason, when only the chosen enemy rules it out.
  */
 import React from 'react';
@@ -15,6 +16,7 @@ import type {
   TacticalActionHandler,
 } from '@/types/gameplay';
 
+import { GamePhase } from '@/types/gameplay';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -27,6 +29,7 @@ import {
   isAmmoDumpCommand,
 } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
+import { buildMovementStateOrderCommands } from '../TacticalActionDock/commands/movementStateOrderCommands';
 import { buildRuntimeAltitudeCommands } from '../TacticalActionDock/commands/runtimeAltitudeCommands';
 import {
   isSpotTargetRefused,
@@ -75,6 +78,11 @@ export function ServerSystemOrders({
       activeUnitOrders: availableUnitOrders(session, unitId),
     }),
     ...buildBoosterCommands(boosterOrdersFor(session, unitId)),
+    ...(ctx.phase === GamePhase.Movement
+      ? buildMovementStateOrderCommands(ctx, true).filter(
+          (command) => command.availability(ctx).available,
+        )
+      : []),
     ...buildRuntimeAltitudeCommands(ctx).filter(
       (command) => command.availability(ctx).available,
     ),

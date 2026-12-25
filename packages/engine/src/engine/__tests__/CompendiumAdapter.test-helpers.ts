@@ -642,7 +642,8 @@ describe('CompendiumAdapter', () => {
       });
     });
 
-    it.each(['Quad', 'Quad Omnimech'] as const)(
+    // A QuadVee is a four-legged 'Mech on its legs (QuadVee.java extends QuadMek).
+    it.each(['Quad', 'Quad Omnimech', 'QuadVee'] as const)(
       'should derive represented quad stand-up leg profile from %s configuration',
       (configuration) => {
         const result = adaptUnitFromData({
@@ -658,16 +659,6 @@ describe('CompendiumAdapter', () => {
         });
       },
     );
-
-    it('should not derive normal quad stand-up profile from QuadVee configuration alone', () => {
-      const result = adaptUnitFromData({
-        ...createAtlasData(),
-        configuration: 'QuadVee',
-      } as unknown as IFullUnit);
-
-      expect(result.standUpCapability).toBeUndefined();
-      expect(toMovementCapability(result).standUpCapability).toBeUndefined();
-    });
 
     it('should derive represented Mek entity height for movement capability', () => {
       const result = adaptUnitFromData(createAtlasData());

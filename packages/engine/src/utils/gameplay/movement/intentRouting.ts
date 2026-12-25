@@ -406,6 +406,7 @@ function movementCostContextKey(context: IMovementCostContext): string {
           Boolean(water.fullyAmphibious),
           Boolean(water.limitedAmphibious),
           Boolean(water.flotationHull),
+          Boolean(water.sealedDrive),
           Boolean(water.frogmanSpecialist),
         ]
       : null,

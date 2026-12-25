@@ -164,10 +164,13 @@ export interface IAIUnitState {
   readonly narcPodTeams?: readonly string[];
   /** Its battle plays the Core rule for Narc pods. */
   readonly narcHelpsToHit?: boolean;
+  /**
+   * The weapons of one group only may fire: the arms of a prone 'Mech, or a
+   * ProtoMech's arms and its main gun. The group of each such weapon.
+   */
+  readonly oneGroupFires?: ReadonlyMap<string, string>;
   /** Its battle plays Called Shots. */
   readonly calledShots?: boolean;
-  /** Prone, it fires the weapons of one arm: the arm of each arm weapon. */
-  readonly oneArmFires?: ReadonlyMap<string, string>;
   /** The +1 of a haywire pod it carries. */
   readonly iNarcHaywire?: import('@/types/gameplay').IToHitModifierDetail;
   /** A TAG marks it this turn. */
@@ -266,6 +269,8 @@ export interface IAIUnitState {
    * back to `unitType`.
    */
   readonly combatStateKind?: string;
+  /** A four-legged ProtoMech (`onlyMainGunTurns`). */
+  readonly onlyMainGunTurns?: boolean;
   /** An aircraft's: its altitude and flight are part of every range. */
   readonly combatState?: IUnitGameState['combatState'];
 

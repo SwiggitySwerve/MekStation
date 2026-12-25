@@ -24,6 +24,7 @@ import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
+import type { CrewSeatStatus, MechCrewType } from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
@@ -274,6 +275,8 @@ export interface IUnitGameState {
    * Undefined for non-tripods to preserve legacy fixture/replay shapes.
    */
   readonly isTripod?: boolean;
+  /** A 'Mech's crew of several people; absent means one pilot. */
+  readonly crewType?: MechCrewType;
   /**
    * Whether the BattleMech has flipped its arms to the rear this turn.
    * Explicit true blocks source-backed push legality; undefined preserves
@@ -374,6 +377,8 @@ export interface IUnitGameState {
   readonly sprintedThisTurn?: boolean;
   /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
   readonly skiddedThisTurn?: boolean;
+  /** A QuadVee or LAM changed its mode this turn: its shots take +3. */
+  readonly convertedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;
@@ -678,8 +683,10 @@ export interface IUnitGameState {
    * enabled or hydrated.
    */
   readonly pilotToughness?: number;
-  /** Is pilot conscious? */
+  /** Is pilot conscious? Of a crew: is anyone? */
   readonly pilotConscious: boolean;
+  /** Each seat of `crewType`, once one is not active (`crewSeats.ts`). */
+  readonly crewSeats?: readonly CrewSeatStatus[];
   /** Is unit destroyed? */
   readonly destroyed: boolean;
   /** Canonical destruction cause once destroyed. */

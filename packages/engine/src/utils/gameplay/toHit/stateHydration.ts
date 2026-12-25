@@ -19,12 +19,14 @@ import { firesArmorPiercing } from '../armorPiercing';
 import { chainWhipPartnerId } from '../chainWhipHold';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { hasDualCockpitGunner, hasDualCockpitPilot } from '../crewSeats';
 import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { empToHitModifiers } from '../empInterference';
 import { squadAltitude } from '../movement/squadFlight';
 import { proneFireModifier } from '../proneFire';
+import { protoArmCriticalsByWeapon } from '../protomech/weaponMounts';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
@@ -138,10 +140,14 @@ export function buildWeaponAttackAttackerToHitState(
       !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
         ? unit.pilotWounds
         : undefined,
+    ...(hasDualCockpitGunner(unit) && { dualCockpitGunner: true }),
     sensorHits: unitSensorHits(unit),
     cockpitType: unit.cockpitType,
     hasIndustrialStructure: unit.hasIndustrialStructure,
     armDamageByWeapon: armDamageByWeapon(unit, weapon),
+    ...(unit.combatState?.kind === 'proto' && {
+      protoArmCriticalsByWeapon: protoArmCriticalsByWeapon(unit, weapon),
+    }),
     shieldToHitByWeapon: shieldToHitByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
@@ -216,6 +222,7 @@ export function buildWeaponAttackTargetToHitState(
     motionType: targetMotionType(unit),
     movementType: unit.movementThisTurn,
     isAirborne: deriveTargetIsAirborne(unit, airborneContext.terrainFeatures),
+    ...(hasDualCockpitPilot(unit) && { dualCockpitPilot: true }),
     hexesMoved: unit.hexesMovedThisTurn,
     prone: unit.prone ?? false,
     // Audit B-1 (W1.1): MegaMek's Targetable immobile contract covers

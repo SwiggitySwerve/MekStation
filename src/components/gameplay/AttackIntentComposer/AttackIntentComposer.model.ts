@@ -28,6 +28,7 @@ import type {
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
   composedWeaponIds,
+  firedTargetsOf,
   primaryTargetOf,
   projectComposerAssignments,
   projectFocusedTargetPreview,
@@ -51,6 +52,7 @@ import {
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import { primaryTargetLimit } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
@@ -59,7 +61,6 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
@@ -68,11 +69,15 @@ import {
   type VehicleTurret,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import {
   resolveWeaponFireMode,
   weaponFireModes,
 } from '@/utils/gameplay/weaponAttackBuilder';
-import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
+import {
+  isVehicleTurretMount,
+  type torsoTwistRange,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
   IAimControl,
@@ -187,19 +192,16 @@ function buildWeaponPaletteRow(
 ): IWeaponPaletteRow {
   const { intent, context, geometry, viewState, primaryTargetId } = rowContext;
   const assignment = rowContext.assignmentByWeaponId.get(weapon.id);
-  const isSecondary =
-    assignment !== undefined &&
-    primaryTargetId !== null &&
-    assignment.targetId !== primaryTargetId;
   const secondaryContext =
-    assignment && isSecondary
+    assignment && assignment.targetId !== primaryTargetId
       ? deriveSecondaryTargetContext(
           intent,
           assignment.targetId,
           geometry.attacker,
           viewState.units[assignment.targetId]?.position ??
             geometry.attacker.position,
-          primaryTargetId,
+          primaryTargetLimit(context.unit!),
+          firedTargetsOf(intent, context),
         )
       : undefined;
   const legality = rowContext.legalityByWeaponId.get(weapon.id);
@@ -243,7 +245,7 @@ function buildWeaponPaletteRow(
     location: weapon.location,
     assignedTargetId: assignment?.targetId ?? null,
     assignedTargetName: unitName(context, assignment?.targetId ?? null),
-    isSecondaryAssignment: isSecondary,
+    isSecondaryAssignment: secondaryContext !== undefined,
     secondaryPenalty: secondaryPenalty(secondaryContext),
     finalToHit: forecast?.finalToHit ?? null,
     hitProbability: forecast?.hitProbability ?? null,
@@ -365,7 +367,7 @@ export function buildWeaponPaletteRows(
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
     ].map((option) => {
-      const prone = proneFireBlockedReason(
+      const prone = volleyFireBlockedReason(
         unit,
         context.weapons.find(({ id }) => id === option.weaponId) ?? {},
         proneFire,
@@ -601,12 +603,16 @@ export interface ITwistOption {
 /**
  * The three twist states (D7). Facing values come from the canonical
  * `getTwistedFacing` so the composed intent matches what `torsoTwist`
- * will declare at Fire exactly; left is the unit's own left.
+ * will declare at Fire exactly; left is the unit's own left. A main gun that
+ * turns to any side (`range` 3) gets the turret's dial.
  */
 export function buildTwistOptions(
   baseFacing: Facing,
   composedTwist: Facing | null,
+  range: ReturnType<typeof torsoTwistRange> = 1,
 ): readonly ITwistOption[] {
+  if (range === 3)
+    return dialOptions(baseFacing, baseFacing, composedTwist ?? baseFacing);
   const left = getTwistedFacing(baseFacing, 'left');
   const right = getTwistedFacing(baseFacing, 'right');
   return [
@@ -649,6 +655,24 @@ const TURRET_DIAL = [
   ['right-rear', 'Right Rear', 2],
 ] as const;
 
+/** The six facings round `front`; the one it has now drafts no turn. */
+function dialOptions(
+  front: Facing,
+  current: Facing,
+  chosen: Facing,
+): readonly ITwistOption[] {
+  return TURRET_DIAL.map(([key, label, hexsides]) => {
+    const facing = ((front + hexsides) % 6) as Facing;
+    return {
+      key,
+      label,
+      facing: facing === current ? null : facing,
+      points: facing,
+      active: facing === chosen,
+    };
+  });
+}
+
 /**
  * The turret controls of a vehicle: none for a turret that cannot turn now.
  * Choosing the facing it already has drafts no turn.
@@ -674,16 +698,7 @@ export function buildTurretControls(
         label:
           turret === 'front' ? 'Front Turret' : dual ? 'Rear Turret' : 'Turret',
         testId: turret === 'front' ? 'front-turret' : 'turret',
-        options: TURRET_DIAL.map(([key, label, hexsides]) => {
-          const facing = ((unit.facing + hexsides) % 6) as Facing;
-          return {
-            key,
-            label,
-            facing: facing === current ? null : facing,
-            points: facing,
-            active: facing === chosen,
-          };
-        }),
+        options: dialOptions(unit.facing, current, chosen),
       };
     });
 }

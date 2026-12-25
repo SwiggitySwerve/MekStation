@@ -25,17 +25,18 @@ import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpot
 import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { overheadArmsSight } from '@/utils/gameplay/overheadArms';
-import { proneWeaponChoice } from '@/utils/gameplay/proneFire';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import { probeWoodsRelief } from '@/utils/gameplay/toHit/probeRelief';
+import { volleyWeaponChoice } from '@/utils/gameplay/volleyFire';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
 import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
 
 import type { IAIUnitState, IWeapon } from './types';
 
+import { plannedLineOfSight } from './AILineOfSight';
 import { weaponAsFiredAt } from './AILoadedWeapon';
 import { targetsToMark } from './AITagMarks';
 
@@ -57,19 +58,23 @@ export interface IAIAttackSight {
 }
 
 /** A prone unit plans with the weapons it may fire. */
-function withProneFire(
+function withVolleyFire(
   attacker: IAIUnitState,
   unit: IUnitGameState | undefined,
   optionalRules: readonly string[] | undefined,
 ): IAIUnitState {
-  if (!unit?.prone) return attacker;
-  const { weapons, armByWeapon } = proneWeaponChoice(unit, attacker.weapons, {
-    optionalRules,
-  });
+  if (!unit?.prone && unit?.combatState?.kind !== 'proto') return attacker;
+  const { weapons, groupByWeapon } = volleyWeaponChoice(
+    unit,
+    attacker.weapons,
+    {
+      optionalRules,
+    },
+  );
   return {
     ...attacker,
     weapons,
-    ...(armByWeapon?.size && { oneArmFires: armByWeapon }),
+    ...(groupByWeapon?.size && { oneGroupFires: groupByWeapon }),
   };
 }
 
@@ -100,7 +105,7 @@ export function withAttackSight(
         state,
       )
     : 0;
-  const attacker = withProneFire(
+  const attacker = withVolleyFire(
     standUpHeatThisTurn ? { ...unit, standUpHeatThisTurn } : unit,
     state,
     optionalRules,
@@ -293,7 +298,7 @@ export function canWeaponsEngageWithGridLOS(
 ): boolean {
   const direct =
     attacker.sightByTarget?.get(target.unitId)?.direct ??
-    calculateLOS(attacker.position, target.position, grid);
+    plannedLineOfSight(attacker, target, grid);
   return (
     direct.hasLOS ||
     weapons.some((weapon) =>

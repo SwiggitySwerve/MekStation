@@ -168,6 +168,10 @@ function adaptedCombatSeedPatch(
     patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
     patch.aerospaceInit = unit.aerospaceInit ?? adapted.aerospaceInit;
   }
+  if (adapted.protoMechInit) {
+    patch.unitType = unit.unitType ?? UnitType.PROTOMECH;
+    patch.protoMechInit = unit.protoMechInit ?? adapted.protoMechInit;
+  }
   if (adapted.infantryInit || adapted.battleArmorInit) {
     patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
     if (adapted.infantryInit)

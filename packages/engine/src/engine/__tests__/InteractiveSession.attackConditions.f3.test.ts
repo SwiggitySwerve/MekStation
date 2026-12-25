@@ -1033,7 +1033,11 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     it.each([LEGACY_VEHICLE, UnitType.VEHICLE])(
       'preserves F3 non-Mek cover denial and Gunnery Specialist weaponCategory alongside environmentalConditions for %s',
       (unitType) => {
-        const grid = makeBaseGrid([makeHex(1, 0, TerrainType.Clear, 1)]);
+        // The hill reaches the vehicle's top; a 'Mech there would have cover.
+        const grid = makeBaseGrid([
+          makeHex(1, 0, TerrainType.Clear, 1),
+          makeHex(2, 0, TerrainType.Clear, 1),
+        ]);
         const session = buildWeaponAttackSession({
           optionalRules: [],
           environmentalConditions: createEnvironmentalConditions({

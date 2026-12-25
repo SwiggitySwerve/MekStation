@@ -1,4 +1,5 @@
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 
 import type {
   AttackVisualCategory,
@@ -431,12 +432,15 @@ export interface IPilotHitPayload {
     | 'fall'
     | 'heat'
     | 'neural_feedback'
+    | 'myomer_booster'
     | 'suffocation'
     | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;
   /** Consciousness check result (if required) */
   readonly consciousnessCheckPassed?: boolean;
+  /** Of a crew of several: those this hit knocked out. */
+  readonly knockedOutRoles?: readonly MechCrewRole[];
   /**
    * Optional trigger-specific Edge metadata. `edgeSuperseded` marks an
    * original failed roll that was replaced by a legal Edge reroll, while
@@ -757,6 +761,7 @@ export type PhysicalAttackEventType =
   | 'pheromone-gas'
   | 'swarm'
   | 'stop-swarm'
+  | 'frenzy'
   | 'find-club'
   | 'club'
   | 'hatchet'

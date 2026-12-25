@@ -414,6 +414,8 @@ export interface IProtoMechToken extends IUnitTokenBase {
   readonly isGlider: boolean;
   /** Has main gun equipped. Projected from combatState. */
   readonly hasMainGun: boolean;
+  /** Four-legged: only its main gun turns. Projected from combatState. */
+  readonly onlyMainGunTurns?: boolean;
 }
 
 /**

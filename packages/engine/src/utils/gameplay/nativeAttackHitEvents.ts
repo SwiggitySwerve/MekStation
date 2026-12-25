@@ -199,7 +199,7 @@ export function resolveNativeAttackHitEvents(
   }
   if (combat?.kind === 'proto') {
     return buildNativeDamageBatch(input, (output) =>
-      emitProtoMechAttackHit(input, combat.state, output, input.history),
+      emitProtoMechAttackHit(input, combat.state, output),
     );
   }
   if (combat?.kind === 'aero') {

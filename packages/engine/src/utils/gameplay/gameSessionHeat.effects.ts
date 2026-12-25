@@ -18,6 +18,7 @@ import type {
   HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
+import { crewRoster, techOfficerHeatModifier } from './crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
@@ -61,7 +62,8 @@ function appendStartupAttemptIfEligible(
 
   const startupTN = getShutdownTN(
     finalHeat,
-    context.hotDogTargetNumberModifier,
+    context.hotDogTargetNumberModifier +
+      techOfficerHeatModifier(stateAfterDissipation),
   );
   const autoRestart = startupTN === 0;
   const startupRoll = canRollHeatStartup(stateAfterDissipation, startupTN)
@@ -116,10 +118,8 @@ function appendShutdownCheckEvents(
   context: HeatPhaseUnitContext,
   finalHeat: number,
 ): IGameSession {
-  const check = getHeatShutdownCheck(
-    entryAt(session.currentState.units, context.unitId),
-    finalHeat,
-  );
+  const unit = entryAt(session.currentState.units, context.unitId);
+  const check = getHeatShutdownCheck(unit, finalHeat);
   if (check !== 'roll') {
     const shutdownSession = appendEvent(
       session,
@@ -142,7 +142,7 @@ function appendShutdownCheckEvents(
 
   const shutdownTN = getShutdownTN(
     finalHeat,
-    context.hotDogTargetNumberModifier,
+    context.hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
   );
   if (shutdownTN <= 0) {
     return session;
@@ -184,19 +184,17 @@ function appendHeatAmmoExplosionIfTriggered(
   finalHeat: number,
   maxTechHeatScale: boolean,
 ): IGameSession {
+  const unit = entryAt(session.currentState.units, context.unitId);
   const ammoExplosionTN = getAmmoExplosionTN(
     finalHeat,
-    context.hotDogTargetNumberModifier,
+    context.hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
     maxTechHeatScale,
   );
   if (ammoExplosionTN <= 0) {
     return session;
   }
 
-  const unitAmmoState = entryAt(
-    session.currentState.units,
-    context.unitId,
-  ).ammoState;
+  const unitAmmoState = unit.ammoState;
   if (!unitAmmoState) {
     return session;
   }
@@ -281,6 +279,7 @@ function appendPilotHeatDamageIfNeeded(
       turn: context.turn,
       unitId: context.unitId,
       pilotConscious: currentUnitState.pilotConscious,
+      crew: crewRoster(currentUnitState),
     },
   );
   const consciousnessPassed =
@@ -291,6 +290,7 @@ function appendPilotHeatDamageIfNeeded(
     edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
     edgeTrigger: consciousnessCheck.edgeTrigger,
     edgeSuperseded: consciousnessCheck.edgeSuperseded,
+    knockedOutRoles: consciousnessCheck.knockedOutRoles,
     edgeReroll: consciousnessCheck.edgeReroll,
   };
 

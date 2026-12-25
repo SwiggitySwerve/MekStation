@@ -35,7 +35,10 @@ import {
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
-import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
+import {
+  MOVEMENT_STATE_ORDERS,
+  UNIT_ORDERS,
+} from '@/types/gameplay/GameSessionMovementEvents';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
@@ -236,7 +239,7 @@ export const SwitchStealthArmorIntentSchema = z.object({
 export const UnitOrderIntentSchema = z.object({
   kind: z.literal('UnitOrder'),
   unitId: z.string().min(1),
-  order: z.enum(UNIT_ORDERS),
+  order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
 });
 
 /** The flight orders of an aircraft in the air (`IAircraftOrders`). */

@@ -126,6 +126,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetNotInArc: 'Target is outside the arc of the attack',
   RequiredSpaMissing: 'Required pilot ability is missing',
   DestinationBlocked: 'Push destination is blocked',
+  AttackerConverted: "Attacker is not in its 'Mech mode",
+  AttackerNotProto: 'Only a ProtoMech can go into a frenzy',
   AttackerNotSquad: 'Only infantry can make this attack',
   SquadFiredThisTurn: 'The unit fired weapons this turn',
   SquadFlying: 'The unit is above the target',

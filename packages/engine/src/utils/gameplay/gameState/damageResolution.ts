@@ -16,6 +16,7 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
+import { withCrewSeats, wokenPilot } from '../crewSeats';
 import {
   markCriticalSlotManifestEntryDestroyed,
   normalizeLocation,
@@ -26,6 +27,7 @@ import { withShieldHits } from '../shields';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
+import { applyProtoMechCritical } from './protoMechCombatStateUpdates';
 import { applySmallUnitDamageToCombatState } from './smallUnitCombatStateUpdates';
 import { afterSwitchedGearCritical } from './switchedEquipmentState';
 import {
@@ -196,9 +198,12 @@ export function applyPilotHit(
     return state;
   }
 
-  const conscious = payload.consciousnessCheckRequired
-    ? (payload.consciousnessCheckPassed ?? false)
-    : unit.pilotConscious;
+  const crew = withCrewSeats(unit, payload.knockedOutRoles, 'unconscious');
+  // A crew goes by its seats: a critical may have killed one since the roll.
+  const conscious =
+    payload.consciousnessCheckRequired && !unit.crewType
+      ? (payload.consciousnessCheckPassed ?? false)
+      : crew.pilotConscious;
   const pilotDead = payload.totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
 
   return clearAttackLinks(
@@ -207,7 +212,7 @@ export function applyPilotHit(
       units: {
         ...state.units,
         [payload.unitId]: {
-          ...unit,
+          ...crew,
           pilotWounds: payload.totalWounds,
           pilotConscious: pilotDead ? false : conscious,
           edgePointsRemaining:
@@ -228,13 +233,13 @@ export function applyPilotHit(
 
 export function applyPilotWakeUpRolled(
   state: IGameState,
-  { unitId, awake }: IPilotWakeUpRolledPayload,
+  { unitId, awake, crewRole }: IPilotWakeUpRolledPayload,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit || !awake) return state;
   return {
     ...state,
-    units: { ...state.units, [unitId]: { ...unit, pilotConscious: true } },
+    units: { ...state.units, [unitId]: wokenPilot(unit, crewRole) },
   };
 }
 
@@ -315,7 +320,10 @@ export function applyCriticalHitToUnit(
       ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
       edgePointsRemaining:
         payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
-      combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
+      combatState:
+        updatedUnit.combatState?.kind === 'proto'
+          ? applyProtoMechCritical(updatedUnit.combatState, payload)
+          : applyVehicleCriticalToCombatState(updatedUnit, payload),
     },
     payload,
     payload.weaponId,

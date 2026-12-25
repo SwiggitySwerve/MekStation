@@ -220,8 +220,9 @@ export function CatalogControls({
         onChange={setSearchQuery}
         data-testid={`${side}-search-input`}
       />
-      {/* Platoons and squads have no weight band to filter by. */}
-      {!infantryKind({ unitType: family }) && (
+      {/* Platoons and squads have no weight band to filter by, and every
+          ProtoMech is light. */}
+      {!infantryKind({ unitType: family }) && family !== 'protomechs' && (
         <Select
           variant="compact"
           value={tonnageFilter}

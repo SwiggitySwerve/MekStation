@@ -24,6 +24,7 @@ type Move = Pick<
   | 'facing'
   | 'movementType'
   | 'mpUsed'
+  | 'conversionStepCount'
   | 'hexesMoved'
   | 'steps'
   | 'backward'
@@ -43,6 +44,7 @@ type DeclaredMovementState = Pick<
   | 'isEvading'
   | 'evasionBonus'
   | 'sprintedThisTurn'
+  | 'convertedThisTurn'
   | 'movementMpThisTurn'
 > &
   Partial<Pick<IUnitGameState, 'combatState'>>;
@@ -69,6 +71,7 @@ export function declaredMovementState(
     isEvading,
     evasionBonus: isEvading ? 1 : undefined,
     sprintedThisTurn: payload.movementType === MovementType.Sprint,
+    ...(payload.conversionStepCount ? { convertedThisTurn: true } : {}),
     ...flownCombatState(payload, unit),
     ...(hasPoorPerformance(unit) ? { movementMpThisTurn: payload.mpUsed } : {}),
   };

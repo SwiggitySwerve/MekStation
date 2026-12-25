@@ -42,6 +42,22 @@ export function readCatalogUnit(file: string): CatalogUnitFile {
   ) as CatalogUnitFile;
 }
 
+/** The launcher's rounds are infernos. */
+export function withInfernos(file: string): CatalogUnitFile {
+  const unit = readCatalogUnit(file);
+  return {
+    ...unit,
+    criticalSlots: Object.fromEntries(
+      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
+        location,
+        slots.map((slot) =>
+          slot === 'IS Ammo SRM-6' ? 'SRM Inferno Ammo' : slot,
+        ),
+      ]),
+    ),
+  };
+}
+
 /** Every unit file of a family, without its index files. */
 export function catalogUnitFiles(family: string): readonly string[] {
   return readdirSync(join(UNITS, family), {

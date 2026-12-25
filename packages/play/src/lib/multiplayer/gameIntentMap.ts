@@ -31,6 +31,7 @@ import {
   type IGameIntent,
   type IGmCorrectionAppliedPayload,
   type MovementEnhancementActivationKind,
+  type MovementStateOrder,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -122,7 +123,7 @@ export interface ISwitchEquipmentPayload {
 
 export interface IUnitOrderPayload {
   readonly unitId: string;
-  readonly order: UnitOrder;
+  readonly order: UnitOrder | MovementStateOrder;
 }
 
 export interface IFlyPayload {

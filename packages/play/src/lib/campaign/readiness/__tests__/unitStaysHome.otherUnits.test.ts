@@ -24,6 +24,10 @@ import {
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  campaignFieldsFamily,
+  familyCampaignRefusal,
+} from '@/types/unit/CombatUnitFamily';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { isWeaponLocationDestroyed } from '@/utils/gameplay/attackLegality';
 import {
@@ -38,7 +42,6 @@ import drake from '../../../../../../../public/data/units/aerospace/Drake Medium
 import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
 import lifeBoat from '../../../../../../../public/data/units/aerospace/Life Boat.json';
 import stingray from '../../../../../../../public/data/units/aerospace/Stingray F-90.json';
-import minotaur from '../../../../../../../public/data/units/protomechs/Minotaur.json';
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
 import { selectUnitReadiness } from '../selectUnitReadiness';
@@ -538,9 +541,10 @@ describe('a small craft', () => {
 });
 
 describe('a ProtoMech', () => {
-  it('cannot be fielded, so a campaign keeps no damage to judge', () => {
-    expect(() => adaptUnitFromData(minotaur as never)).toThrow(
-      'Unsupported combat unit family: protomechs',
+  it('fights in skirmishes only, so a campaign keeps no damage to judge', () => {
+    expect(campaignFieldsFamily('protomechs')).toBe(false);
+    expect(familyCampaignRefusal('Minotaur', 'protomechs')).toBe(
+      'Minotaur: ProtoMechs cannot fight in a campaign.',
     );
   });
 });

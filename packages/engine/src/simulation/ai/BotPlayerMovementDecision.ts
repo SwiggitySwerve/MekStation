@@ -113,19 +113,16 @@ export function resolveAIMoveTurnOptions(
   const { turnRules, standingCost, startsAfterStanding } =
     resolveAIMovementPostureOptions(unit, capability, movementType);
 
-  if (
-    !turnRules.turnsAreFree &&
-    !turnRules.onlyFirstOfConsecutiveTurnsCosts &&
-    standingCost === 0 &&
-    !startsAfterStanding
-  ) {
+  const ownTurnRules =
+    turnRules.turnsAreFree ||
+    turnRules.onlyFirstOfConsecutiveTurnsCosts ||
+    turnRules.firstTurnIsFree === true;
+  if (!ownTurnRules && standingCost === 0 && !startsAfterStanding) {
     return undefined;
   }
 
   return {
-    ...(turnRules.turnsAreFree || turnRules.onlyFirstOfConsecutiveTurnsCosts
-      ? { turnRules }
-      : {}),
+    ...(ownTurnRules ? { turnRules } : {}),
     ...(standingCost > 0 ? { standingCost } : {}),
     ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
   };

@@ -33,12 +33,14 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
+import { isSecondaryTarget } from './attackTargets';
 import { swarmHostId } from './battlearmor/swarm';
 import {
   chainWhipArm,
   chainWhipPartnerId,
   chainWhipTargetBlockedReason,
 } from './chainWhipHold';
+import { primaryTargetLimit } from './crewSeats';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
@@ -647,11 +649,6 @@ export function evaluateAttackDeclaration(input: {
   }
   // Every shot of a strafing run uses the same weapons and none is secondary.
   const strafes = isStrafing(input.attackerUnit);
-  const first = strafes
-    ? undefined
-    : [...declaredAttacksForTurn(input.session, input.attackerId)].find(
-        (fire) => !landsLater(fire),
-      );
   const unavailable =
     chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
@@ -659,8 +656,15 @@ export function evaluateAttackDeclaration(input: {
       flightAttackBlockedReason(input.attackerUnit, input.targetUnit)) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
-      input.targetId,
-      first?.targetId,
+      isSecondaryTarget(
+        input.targetId,
+        strafes
+          ? []
+          : [...declaredAttacksForTurn(input.session, input.attackerId)]
+              .filter((fire) => !landsLater(fire))
+              .map(({ targetId }) => targetId),
+        primaryTargetLimit(input.attackerUnit),
+      ),
     );
   if (unavailable) return invalidTargetFailure(unavailable, input.weaponIds[0]);
   const [duplicateId] = findDuplicateWeaponIds(input.weaponIds);

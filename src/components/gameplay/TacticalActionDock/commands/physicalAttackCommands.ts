@@ -22,7 +22,7 @@ import {
 
 export function buildPhysicalAttackCommands(
   ctx?: ITacticalCommandContext & {
-    readonly activeUnitSmallKind?: 'platoon' | 'squad';
+    readonly activeUnitSmallKind?: 'platoon' | 'squad' | 'proto';
   },
 ): readonly ITacticalCommand[] {
   // Equipment-reality gate (battle-armor-combat "Vibroclaw Attack", per
@@ -51,6 +51,7 @@ export function buildPhysicalAttackCommands(
     PhysicalFlailCommand,
     PhysicalWreckingBallCommand,
     ...carriedToolCommands(ctx),
+    ...(ctx?.activeUnitSmallKind === 'proto' ? [PhysicalFrenzyCommand] : []),
     ...(ctx?.activeUnitSmallKind === 'platoon' ? gasCommands(ctx) : []),
     ...(showVibroClaw ? [PhysicalVibroClawCommand] : []),
   ];
@@ -85,6 +86,23 @@ function gasCommands(
       }),
     }));
 }
+
+/** A ProtoMech's attack on a unit in its own hex. */
+const PhysicalFrenzyCommand: ITacticalCommand = {
+  id: 'physical.frenzy',
+  category: 'physical',
+  label: 'Frenzy',
+  phaseConstraints: [GamePhase.PhysicalAttack],
+  requiresConfirmation: true,
+  undoable: false,
+  targetsEnemy: true,
+  availability(ctx) {
+    return requireProjectedPhysicalAttack(ctx, ['frenzy']);
+  },
+  commit() {
+    return { actionId: 'physical-attack', payload: { attackType: 'frenzy' } };
+  },
+};
 
 const PhysicalVibroClawCommand: ITacticalCommand = {
   id: 'physical.vibro-claw',

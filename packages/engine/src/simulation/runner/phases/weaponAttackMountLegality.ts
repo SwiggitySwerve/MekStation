@@ -49,7 +49,6 @@ import {
 } from '@/utils/gameplay/lineOfSight.occupied';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import {
   getWeaponRangeBracket,
   weaponRangeProfile,
@@ -59,6 +58,7 @@ import {
   representedWaterAttackInvalidStateForWeapon,
   type IRepresentedWaterAttackInvalidState,
 } from '@/utils/gameplay/underwaterAttacks';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 import {
   weaponAttackGeometry,
@@ -190,7 +190,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
     };
   }
 
-  const proneBlock = proneFireBlockedReason(attackerNow, baseWeapon, {
+  const proneBlock = volleyFireBlockedReason(attackerNow, baseWeapon, {
     optionalRules,
     declaredWeaponIds: [
       ...declaredWeaponIdsForTurn({ events, currentState }, unitId),

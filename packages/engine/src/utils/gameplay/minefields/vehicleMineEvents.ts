@@ -1,5 +1,5 @@
 /**
- * A mine's harm to a vehicle or a platoon, as the events of the unit's own
+ * A mine's harm to a vehicle, a ProtoMech or a platoon, as the events of the unit's own
  * owners, for the battle session and the simulator alike.
  */
 import type {
@@ -63,10 +63,10 @@ export function mineBlow(
 }
 
 /**
- * All inferno missiles of a mine on a platoon or squad: the hit of an SRM rack
+ * All inferno missiles of a mine on a platoon, squad or ProtoMech: the hit of an SRM rack
  * with that many (TWGameManager.java:8146).
  */
-export function infantryMineInferno(
+export function mineInfernoSalvo(
   input: IVehicleMineInput,
   missiles: number,
 ): readonly IGameEvent[] {

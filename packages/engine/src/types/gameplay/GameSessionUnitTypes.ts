@@ -9,6 +9,7 @@ import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import type { EngineType } from '../construction/EngineType';
+import type { MechCrewType } from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
@@ -428,6 +429,8 @@ export interface IGameUnit {
    * tripod hit-location tables and leg rules (MegaMek 48fcb2f64 `TripodMek.java:111-113`).
    */
   readonly isTripod?: boolean;
+  /** A 'Mech's crew of several people; absent means one pilot. */
+  readonly crewType?: MechCrewType;
   /**
    * Optional arm-posture state copied into combat state. Explicit true blocks
    * source-backed push declarations with rear-flipped arms.
@@ -558,6 +561,11 @@ export interface IGameUnit {
     readonly armorByLocation: import('@/utils/gameplay/protomech/state').ProtoLocationSlotMap;
     readonly structureByLocation: import('@/utils/gameplay/protomech/state').ProtoLocationSlotMap;
     readonly altitude?: number;
+    /** What a torso critical can hit; see `IProtoMechCombatState`. */
+    readonly torsoMounts?: readonly string[];
+    readonly hasMyomerBooster?: true;
+    readonly hasPartialWing?: true;
+    readonly meleeSystem?: 'standard' | 'quad';
   };
   readonly battleArmorInit?: {
     readonly squadSize: number;

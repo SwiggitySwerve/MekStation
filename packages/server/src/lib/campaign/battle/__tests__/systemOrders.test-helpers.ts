@@ -29,6 +29,7 @@ const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 const HANSE = 'vehicles/Hanse MBT';
 const MANTICORE = 'vehicles/Manticore Heavy Tank';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const HARPAGOS = 'battlemechs/6-dark-age/experimental/Harpagos Unknown';
 const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
 export function battleOf(
@@ -132,6 +133,10 @@ export const blindTankBattle = (): ICampaignBattle => {
 /** A tank with a supercharger, about to move. */
 export const boosterBattle = (): ICampaignBattle =>
   holdUntil(battleOf(HANSE, ATLAS), GamePhase.Movement, playerId);
+
+/** A QuadVee on its legs, about to move. */
+export const quadVeeBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(HARPAGOS, ATLAS), GamePhase.Movement, playerId);
 
 /** A 'Mech with five ammunition bins, about to move. */
 export const ammunitionBattle = (): ICampaignBattle =>

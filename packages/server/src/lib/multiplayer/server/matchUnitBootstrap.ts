@@ -48,7 +48,10 @@ import {
   readLogReplayFidelityVersion,
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
+import {
+  assertFamilyCanBattle,
+  assertFamilyInCampaign,
+} from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { isFreeForAll } from '@/utils/gameplay/battleSides';
 import { facingMiddle } from '@/utils/gameplay/freeForAllPlacement';
@@ -161,7 +164,8 @@ async function adaptBootstrapUnit(
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
   }
-  assertFamilyCanBattle(
+  // A unit with a record belongs to a campaign.
+  (record ? assertFamilyInCampaign : assertFamilyCanBattle)(
     entry.name ?? entry.unitRef,
     parseUnitReference(entry.unitRef).family,
   );

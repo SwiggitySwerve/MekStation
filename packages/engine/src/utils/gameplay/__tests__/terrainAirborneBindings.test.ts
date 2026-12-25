@@ -1104,7 +1104,7 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
       const projectedSecondary = deriveToHitProjection({
         attacker: attackerToken,
         targetUnitId: 'target',
-        primaryTargetId: 'other',
+        firedTargetIds: ['other'],
         combatState: secondaryState,
         rangeBracket: RangeBracket.Short,
         distance: 3,

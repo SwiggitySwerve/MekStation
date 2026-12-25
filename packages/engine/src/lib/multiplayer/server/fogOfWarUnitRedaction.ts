@@ -32,6 +32,7 @@ const UNIT_FIELDS = {
   conversionMode: 'public',
   isQuad: 'public',
   isTripod: 'public',
+  crewType: 'public',
   // A lit light shows on the field, and it changes the number to hit.
   hasSearchlight: 'public',
   // It decides which hexes the vehicle may enter.

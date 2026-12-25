@@ -52,7 +52,7 @@ import {
   getLiveWeaponLegality,
 } from './attackLegality';
 import {
-  primaryFireTargetThisTurn,
+  fireTargetsThisTurn,
   secondaryTargetForPosition,
 } from './attackTargets';
 import { lbxAmmunition } from './autocannonModes';
@@ -66,6 +66,7 @@ import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
+import { primaryTargetLimit } from './crewSeats';
 import { demolitionBlockedReason } from './demolitionState';
 import {
   boardNarcPodModifiers,
@@ -98,7 +99,6 @@ import {
 } from './hullDownRestrictions';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
-import { proneFireBlockedReason } from './proneFire';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
@@ -106,6 +106,7 @@ import {
   combineAttackModifiers,
 } from './toHit';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
+import { volleyFireBlockedReason } from './volleyFire';
 import { buildWeaponAttacks } from './weaponAttackBuilder';
 import {
   attackerArcContextFromUnitState,
@@ -496,7 +497,8 @@ export function previewHexAttack(
     attackerArcContextFromUnitState(attackerId, unit),
     hex,
     coordToKey(hex),
-    primaryFireTargetThisTurn(session, attackerId),
+    fireTargetsThisTurn(session, attackerId),
+    primaryTargetLimit(unit),
   );
   const tile = grid.hexes.get(coordToKey(hex));
   const features = terrainFeaturesFromString(tile?.terrain ?? '');
@@ -527,7 +529,7 @@ export function previewHexAttack(
     };
     const reason =
       reasons.get(weapon.weaponId) ??
-      proneFireBlockedReason(unit, weapon, proneFire);
+      volleyFireBlockedReason(unit, weapon, proneFire);
     if (reason) return { ...named, blocked: reason };
     const base = buildWeaponAttackAttackerToHitState(
       unit,

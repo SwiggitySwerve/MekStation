@@ -149,7 +149,7 @@ function buildCombatRangeHex(
     projectedTargetUnit: targetState.projectedTargetUnit,
     directLos: targetHasDirectLos,
     attackerIsRepresentedVehicle,
-    primaryTargetId: input.primaryTargetId,
+    firedTargetIds: input.firedTargetIds,
   });
   const shelter =
     combatState && targetState.projectedTargetUnit
@@ -284,7 +284,7 @@ function buildCombatRangeHex(
       projectedTargetUnit: targetState.projectedTargetUnit,
       directLos: targetHasDirectLos,
       attackerIsRepresentedVehicle,
-      primaryTargetId: input.primaryTargetId,
+      firedTargetIds: input.firedTargetIds,
     }),
     indirectFirePermitted: indirectFire?.available === true,
     attackerId: attacker.unitId,
@@ -313,7 +313,7 @@ function buildCombatRangeHex(
   const toHitProjection = attackable
     ? deriveToHitProjection({
         attacker,
-        primaryTargetId: input.primaryTargetId,
+        firedTargetIds: input.firedTargetIds,
         firingFacts: input.firingFactsByUnit?.[attacker.unitId],
         targetUnitId: targetState.projectedTargetUnitId,
         combatState,
@@ -345,7 +345,7 @@ function buildCombatRangeHex(
   const weaponRangeOptions = withPerWeaponToHitProjections({
     enabled: attackable && toHitProjection !== undefined,
     options: baseWeaponRangeOptions,
-    primaryTargetId: input.primaryTargetId,
+    firedTargetIds: input.firedTargetIds,
     firingFacts: input.firingFactsByUnit?.[attacker.unitId],
     attacker,
     targetUnitId: targetState.projectedTargetUnitId,
