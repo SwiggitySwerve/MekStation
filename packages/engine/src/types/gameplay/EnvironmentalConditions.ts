@@ -46,3 +46,9 @@ export interface IEnvironmentalConditions {
   readonly taint?: AirTaint;
   readonly temperature: TemperatureCondition;
 }
+
+/** Above 50 or below -30 °C (MegaMek 48fcb2f64 PlanetaryConditions.java:964). */
+export function extremeTemperature(celsius = 20): TemperatureCondition {
+  if (celsius > 50) return 'extreme_heat';
+  return celsius < -30 ? 'extreme_cold' : 'normal';
+}

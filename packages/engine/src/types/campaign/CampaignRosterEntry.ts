@@ -251,4 +251,7 @@ export interface ICampaignRosterEntry {
 
   /** Leadership skill level bought here, 1 to 10; absent means none. */
   readonly leadership?: number;
+
+  /** Strategy skill level bought here, 1 to 10; absent means none. */
+  readonly strategy?: number;
 }

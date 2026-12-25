@@ -23,6 +23,7 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { settingLabel } from './settingLabel';
+import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -128,7 +129,7 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps {
+interface ForceCardProps extends SlotArrivals {
   title: string;
   forceRef: IForceReference;
   force: IForce | undefined;
@@ -140,6 +141,8 @@ export function ForceCard({
   forceRef,
   force,
   side,
+  arrivals,
+  onArrivals,
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
   const accentColor = isOpponent ? 'red' : 'cyan';
@@ -183,14 +186,19 @@ export function ForceCard({
           <div className="space-y-2" data-testid={`${side}-unit-list`}>
             {force.assignments
               .filter((assignment) => assignment.unitId)
+              .map((assignment) => ({
+                ...assignment,
+                name:
+                  resolveAssignedUnitName(unitNameById, assignment.unitId) ??
+                  `Slot ${assignment.slot}`,
+              }))
               .map((assignment) => (
                 <div
                   key={assignment.id}
-                  className="bg-surface-raised border-border-theme-subtle flex items-center justify-between rounded-lg border p-2"
+                  className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
                 >
-                  <div className="text-text-theme-primary text-sm">
-                    {resolveAssignedUnitName(unitNameById, assignment.unitId) ??
-                      `Slot ${assignment.slot}`}
+                  <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
+                    {assignment.name}
                     {assignment.pilotId && (
                       <span
                         className="text-text-theme-muted ml-2 text-xs"
@@ -203,8 +211,15 @@ export function ForceCard({
                   <div className="text-text-theme-muted text-xs">
                     {titleWords(assignment.position)}
                   </div>
+                  <SlotArrival
+                    slotId={assignment.id}
+                    unitName={assignment.name}
+                    arrivals={arrivals}
+                    onArrivals={onArrivals}
+                  />
                 </div>
               ))}
+            {onArrivals && <ArrivalNote />}
           </div>
         ) : (
           <p className="text-text-theme-muted text-sm">

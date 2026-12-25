@@ -357,7 +357,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       await openPage([]);
       expect(
         await screen.findByTestId('launch-nobody-can-fight'),
-      ).toHaveTextContent(/None of your units can fight in this battle's air/);
+      ).toHaveTextContent(
+        /None of your units can fight in the air of this battle/,
+      );
       expect(screen.getByText('Missions Page')).toHaveAttribute(
         'href',
         '/gameplay/campaigns/campaign-coop-1/missions',

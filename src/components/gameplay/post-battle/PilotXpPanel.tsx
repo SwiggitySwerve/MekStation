@@ -88,6 +88,7 @@ function xpGain(
     {
       killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
       kills: kills ?? 0,
+      neverArrived: delta.neverArrived,
     },
   );
 }

@@ -6,6 +6,7 @@ import type {
   IMissionReadinessProjection,
   IMissionReadinessUnitProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
@@ -14,6 +15,7 @@ import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { MISSION_UNIT_LIMIT } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { isBattleMechReference } from '@/types/unit/UnitIndex';
 
 export function readinessStatusVariant(
@@ -52,6 +54,13 @@ function launchReadinessLabel(projection: IMissionReadinessProjection): string {
   if (!projection.canLaunch) return 'Launch blocked';
   if (projection.warnings.length === 0) return 'Launch ready';
   return `Ready with warnings (${projection.warnings.length})`;
+}
+
+/** When a unit is at the battle, in words. */
+export function arrivalWords(arrival: ReturnType<ArrivalOf>): string {
+  if (arrival === 'start') return 'on the Map';
+  if (arrival === 'later') return 'Later';
+  return `on Turn ${arrival.turn}${arrival.delayed ? ' (Delayed)' : ''}`;
 }
 
 /** Shared reason and remediation display for campaign readiness surfaces. */
@@ -96,11 +105,14 @@ export function UnitReadinessReasons({
 }
 
 export function MissionReadinessPanel({
+  arrivalOf,
   battleRules,
   buildCustomizeHref,
   projection,
   onToggleUnit,
 }: {
+  /** Absent when everybody starts on the map. */
+  readonly arrivalOf?: ArrivalOf;
   /** Resolved from the campaign's committed selection, never a draft. Public
    * campaigns have none today, so their launch records no rules. */
   readonly battleRules?: RecordedHouseRules;
@@ -115,7 +127,7 @@ export function MissionReadinessPanel({
     <CampaignPanel
       title="Mission Readiness"
       data-testid="mission-readiness-panel"
-      note={`${projection.missionName}: ${projection.selectedUnits.length} selected / ${projection.units.length} available`}
+      note={`${projection.missionName}: ${projection.selectedUnits.length} selected, ${MISSION_UNIT_LIMIT} at most / ${projection.units.length} available`}
       actions={
         <Badge
           variant={launchReadinessVariant(projection)}
@@ -174,6 +186,18 @@ export function MissionReadinessPanel({
                       <CampaignFact icon="equipment" word="Repairs">
                         {unitProjection.repairTicketCount}
                       </CampaignFact>
+                      {arrivalOf && (
+                        <CampaignFact
+                          icon="clock"
+                          word="Arrival"
+                          data-testid={`mission-arrival-${unit.unitId}`}
+                        >
+                          {arrivalOf(unit.unitId) === 'start'
+                            ? 'Starts'
+                            : 'Arrives'}{' '}
+                          {arrivalWords(arrivalOf(unit.unitId))}
+                        </CampaignFact>
+                      )}
                     </span>
                   </span>
                 }

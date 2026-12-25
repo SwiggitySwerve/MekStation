@@ -537,6 +537,7 @@ const infantryInitSchema = z
     beastMount: z.string().optional(),
     damageDivisor: finiteNumber.positive().optional(),
     sealedSuits: z.boolean().optional(),
+    // Only in older recordings; nothing reads it.
     temperatureProtection: z.enum(['heat', 'cold', 'both']).optional(),
     demolitionCharges: z.literal(true).optional(),
     hasPheromoneEffuser: z.boolean().optional(),

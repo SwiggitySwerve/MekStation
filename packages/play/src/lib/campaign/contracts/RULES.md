@@ -37,7 +37,10 @@ it is and no build that does not know it acts on it.
 - **The enemy** is sized at launch: the saved percentage of the units the player
   sends (`selectBattleOpponents`), from the enemy faction's table where there is
   one. The percentage is the difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule).
+  for each level of enemy morale (our own rule). The enemy may have half as many
+  units again as the player, and at least two more (`largestEnemy`, our own
+  rule; MekHQ adds lances until the strength is met). A co-op mission with more
+  than nine player units gets a larger map (`missionMapRadius`).
 - **The employer's units** (`employerAllies.ts`) are drawn when a battle is
   offered and saved with it: one 'Mech under House command, two under
   Integrated, medium ones, or light ones for a force on patrol or in training.
@@ -60,9 +63,9 @@ Solo operations close after one battle and keep the old rules.
 - **Ending early** (`endContract`) is a breach. Payments already received stay,
   nothing more is paid, and standing falls. It is final, and refused while a
   battle result of the contract waits to be applied.
-- **Gravity and air** of a battle are the planet's (`contractPlanetConditions`),
+- **Gravity, air and temperature** of a battle are the planet's (`contractPlanetConditions`),
   set when the battle is offered; one already offered keeps what it has. A unit
-  that would die in that air cannot be sent (`airRefusal`). The offer and the
+  that would die in that air, heat or cold cannot be sent (`airRefusal`). The offer and the
   solo campaign's deployment form show them too (`contractPlanet`).
 - **Monthly events** (`contractEventsProcessor.ts`) come on the 1st, on contracts
   with weekly battles whose enemy is not routed. Each kind in
