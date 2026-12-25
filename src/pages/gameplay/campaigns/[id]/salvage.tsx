@@ -44,6 +44,7 @@ export default function SalvagePage(): React.ReactElement {
       ? `${campaign.name} — ${salvageBay.length} salvage ${salvageBay.length === 1 ? 'candidate' : 'candidates'}`
       : campaign.name,
     currentPage: 'salvage',
+    coopRouteId: 'salvage',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
     campaign.id,
