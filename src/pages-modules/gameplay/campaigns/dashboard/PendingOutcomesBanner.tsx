@@ -1,16 +1,15 @@
 /**
  * Pending Outcomes Banner
  *
- * Per `wire-encounter-to-campaign-round-trip` spec task group 5: surfaced
- * on the campaign dashboard whenever the campaign store carries one or
- * more entries in `pendingBattleOutcomes`. Each row links to the
- * corresponding `/gameplay/games/[matchId]/review` page so the player
- * can re-inspect the outcome before advancing the day.
+ * Surfaced on the campaign dashboard whenever the campaign store carries one or
+ * more entries in `pendingBattleOutcomes`. Each row links to the corresponding
+ * `/gameplay/games/[matchId]/review` page so the player can re-inspect the
+ * outcome before advancing the day.
  *
- * Wave 5 §11.2 extension: when any outcome has a recorded apply error,
- * the banner switches to a critical-tone variant showing
- * "N outcome(s) failed to apply — see details" with per-match links
- * that include the recorded error message in the link's title attr.
+ * When any outcome has a recorded apply error, the banner switches to a
+ * critical-tone variant showing "N outcome(s) failed to apply — see details"
+ * with per-match links that include the recorded error message in the link's
+ * title attr.
  *
  * Pure presentational — the dashboard wires the live store to it. This
  * keeps the banner trivially testable with synthetic outcomes.
@@ -36,10 +35,8 @@ export interface PendingOutcomesBannerProps {
 
 /**
  * Render the pending-outcomes banner. Returns null when the queue is
- * empty — Wave 5 spec scenario "Banner dismisses itself once queue is
- * drained by the post-battle processor" is satisfied implicitly: the
- * dashboard re-evaluates props on every store mutation and unmounts the
- * banner when the queue empties.
+ * empty: the dashboard re-evaluates props on every store mutation, so the
+ * banner goes away once the post-battle processor drains the queue.
  */
 export function PendingOutcomesBanner({
   outcomes,

@@ -19,7 +19,7 @@ import {
 import { Money } from '@/types/campaign/Money';
 
 import {
-  unitMarketProcessor,
+  createUnitMarketProcessor,
   personnelMarketProcessor,
   createContractMarketProcessor,
 } from '../marketProcessors';
@@ -51,13 +51,16 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
   };
 }
 
-describe('unitMarketProcessor', () => {
+describe('createUnitMarketProcessor', () => {
   it('should skip when unitMarketMethod is none', () => {
     const campaign = createTestCampaign({
       currentDate: new Date('3025-01-01T00:00:00Z'),
       options: { ...createDefaultCampaignOptions(), unitMarketMethod: 'none' },
     });
-    const result = unitMarketProcessor.process(campaign, campaign.currentDate);
+    const result = createUnitMarketProcessor().process(
+      campaign,
+      campaign.currentDate,
+    );
 
     expect(result.events).toHaveLength(0);
     expect(result.campaign).toBe(campaign);
@@ -71,7 +74,10 @@ describe('unitMarketProcessor', () => {
         unitMarketMethod: undefined,
       },
     });
-    const result = unitMarketProcessor.process(campaign, campaign.currentDate);
+    const result = createUnitMarketProcessor().process(
+      campaign,
+      campaign.currentDate,
+    );
 
     expect(result.events).toHaveLength(0);
     expect(result.campaign).toBe(campaign);
@@ -85,7 +91,10 @@ describe('unitMarketProcessor', () => {
         unitMarketMethod: 'atb_monthly',
       },
     });
-    const result = unitMarketProcessor.process(campaign, campaign.currentDate);
+    const result = createUnitMarketProcessor().process(
+      campaign,
+      campaign.currentDate,
+    );
 
     expect(result.events).toHaveLength(0);
     expect(result.campaign).toBe(campaign);
@@ -99,7 +108,10 @@ describe('unitMarketProcessor', () => {
         unitMarketMethod: 'atb_monthly',
       },
     });
-    const result = unitMarketProcessor.process(campaign, campaign.currentDate);
+    const result = createUnitMarketProcessor().process(
+      campaign,
+      campaign.currentDate,
+    );
 
     expect(result.events).toHaveLength(2);
     expect(result.events[0].type).toBe('market_refresh');
@@ -320,7 +332,7 @@ describe('market offers stored on campaign state (D-7)', () => {
     };
     let current = campaign;
     for (const processor of [
-      unitMarketProcessor,
+      createUnitMarketProcessor(),
       personnelMarketProcessor,
       contractMarketProcessor,
     ]) {
@@ -343,7 +355,10 @@ describe('market offers stored on campaign state (D-7)', () => {
       },
     });
 
-    const result = unitMarketProcessor.process(campaign, campaign.currentDate);
+    const result = createUnitMarketProcessor().process(
+      campaign,
+      campaign.currentDate,
+    );
 
     const next = result.campaign as IMarketCampaign;
     const reportedCount = result.events[0].data?.offerCount as number;

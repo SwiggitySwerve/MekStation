@@ -7,7 +7,7 @@
  *
  * Infantry has no facing in Total Warfare, so no facing arrow is rendered.
  * Multiple platoons per hex: stack indicator badge "×N" appears when
- * platoonCount > 1 (set by the parent based on stacking rules).
+ * platoonCount > 1.
  *
  * Counter decrements as troopers are lost (infantryCount drives the label).
  */
@@ -81,9 +81,8 @@ export const InfantryToken = React.memo(function InfantryToken({
   eventState,
 }: InfantryTokenProps): React.ReactElement {
   const isDestroyed = token.isDestroyed || eventState.destroyed;
-  // infantryCount + platoonCount are wired from
-  // IInfantryCombatState.survivingTroopers via the unitStateToToken adapter
-  // (per `wire-combat-behavior-dispatch`, Council #1 PR7).
+  // `unitStateToToken` sets infantryCount from the platoon's surviving
+  // troopers when it has its combat state.
   const trooperCount = token.infantryCount;
   const platoonCount = token.platoonCount;
 

@@ -1,6 +1,6 @@
 /**
  * /api/campaigns/[id]/replica-sync — start, inspect, or stop this
- * device's sync with the campaign's source (design D6).
+ * device's sync with the campaign's source.
  *
  * A redeemed replica record says WHICH source it is a copy of, but
  * something has to actually go and connect. This is that trigger: the
@@ -11,13 +11,12 @@
  * else would be asking it to take orders about its own campaign, so a
  * source is refused rather than quietly ignored.
  *
- * CALLER AUTHORITY (finding #30). This route dials a socket and writes
+ * CALLER AUTHORITY. This route dials a socket and writes
  * what comes back into this device's campaign store, so an
  * unauthenticated one is an outbound-connection primitive: the caller
  * chose the destination, the credential presented, and the store written
  * into. The `not-a-replica` refusal above does not touch that - it asks
- * about the CAMPAIGN, which is true for every caller alike, the same
- * conflation the share surface had.
+ * about the CAMPAIGN, which is true for every caller alike.
  *
  * Every verb therefore requires a verified caller, and a start is bound
  * to the record: `grantId` comes from the stored authority, and the

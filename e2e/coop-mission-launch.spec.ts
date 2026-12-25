@@ -6,7 +6,8 @@
  * after a second battle, fought on a board the host loaded and lost, and the next launch is a new battle.
  * At the end the host corrects a damaged unit, the date and the money while the
  * guest looks on. A second campaign's battle is settled without anyone playing it,
- * and a third one's is fought with hidden information.
+ * and a third one's is fought with hidden information, beside a unit of the
+ * employer.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -20,6 +21,7 @@ import {
   startCoopMissionCampaign,
   takeFirstTurn,
 } from './helpers/coopMission';
+import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 
 /**
  * Renames a force as the host; no screen does it yet. Maintenance goes off as
@@ -318,13 +320,13 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     }
   };
   try {
-    const { launchPath, missionsPath } = await startCoopMissionCampaign(
-      host,
-      guest,
-      request,
-      'Co-op Hidden',
-    );
+    const { campaignId, launchPath, missionsPath } =
+      await startCoopMissionCampaign(host, guest, request, 'Co-op Hidden');
+    await host.goto(`/gameplay/campaigns/${campaignId}/forces`);
+    await expect(host.getByLabel('New Force Name')).toBeVisible();
+    await offerBattleBesideAlly(host);
     await pickForces(host, guest, launchPath);
+    await expect(guest.getByText(ALLY)).toBeVisible();
     await expect(guest.getByTestId('coop-mission-hidden')).toHaveCount(0);
     // Nobody sees far in heavy woods, so the sides start out of sight.
     await host.getByTestId('coop-mission-ground').locator('summary').click();
@@ -348,6 +350,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
           readonly unitId: string;
           readonly unitRef: string;
           readonly side: string;
+          readonly playedBy?: string;
         }[];
       };
     };
@@ -361,6 +364,10 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
       await expect(token(host, unitId)).toBeVisible();
       await expect(token(guest, unitId)).toHaveCount(0);
     }
+    // The employer's 'Mech is on the players' side and hides nothing from them.
+    const ally = meta.unitBootstrap.find(({ playedBy }) => playedBy)!.unitId;
+    for (const page of [host, guest])
+      await expect(token(page, ally)).toBeVisible();
     const own = meta.unitBootstrap
       .filter(({ side }) => side === 'player')
       .map(({ unitRef }) => unitRef);
@@ -397,6 +404,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     // Both come back to the same picture, and the host ends the battle.
     await Promise.all([host.reload(), guest.reload()]);
     await expect(token(guest, unitId)).toBeVisible({ timeout: 30_000 });
+    await expect(token(guest, ally)).toBeVisible();
     for (const each of enemies)
       await expect(token(host, each.unitId)).toBeVisible({ timeout: 30_000 });
     await concede(host);
