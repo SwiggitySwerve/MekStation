@@ -301,3 +301,24 @@ it('keeps the plain label for an event a viewer may not read in full', () => {
   ])
     expect(seen([type, {}])).toMatch(/^<\w+> [A-Z][\w -]+$/);
 });
+
+it('tells a withdrawal in one row, with an icon', () => {
+  const edge = { ...unit, edge: 'north' };
+  expect(seen([T.RetreatTriggered, { ...edge, reason: 'crippled' }])).toBe(
+    '<sign-out> Atlas AS7-D north',
+  );
+  // An enemy's, whose edge stays hidden.
+  expect(seen([T.RetreatTriggered, { unitId: 'o1' }])).toBe(
+    '<sign-out> Locust LCT-1V',
+  );
+  const forced = [
+    event(1, T.ForcedWithdrawalTriggered, { ...unit, reason: 'crippled' }),
+    event(2, T.WithdrawalDeclared, { ...edge, declaredBy: 'forced' }),
+  ];
+  const texts = replayLog([opening, ...forced])
+    .at(-1)!
+    .rows.map(({ text }) => text);
+  expect(texts.filter((text) => /withdraw/i.test(text))).toEqual([
+    'Withdrawing: north',
+  ]);
+});

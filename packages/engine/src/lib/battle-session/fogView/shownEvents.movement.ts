@@ -256,17 +256,25 @@ export const MOVEMENT_RULES = {
     } satisfies Record<keyof ISpottingDeclaredPayload, Field>,
     { unit: 'unitId', target: 'targetId' },
   ),
-  [GameEventType.RetreatTriggered]: orderRule({
-    unitId: 'owner',
+  // MegaMek's computer says in the chat that a unit withdraws, not where to
+  // (Princess.java:3804-3811).
+  [GameEventType.RetreatTriggered]: unitRule({
+    unitId: 'contact',
     edge: 'owner',
     reason: 'owner',
   } satisfies Record<keyof IRetreatTriggeredPayload, Field>),
-  [GameEventType.WithdrawalDeclared]: orderRule({
-    unitId: 'owner',
-    edge: 'owner',
-    declaredBy: 'owner',
-    turn: 'owner',
-  } satisfies Record<keyof IWithdrawalDeclaredPayload, Field>),
+  [GameEventType.WithdrawalDeclared]: {
+    roles: UNIT,
+    // One the rules force is the same news; a player's own order stays secret.
+    when: ({ payload, reads }: ICut): boolean =>
+      reads('unit', payload.declaredBy === 'forced' ? 'contact' : 'owner'),
+    fields: {
+      unitId: 'contact',
+      edge: 'owner',
+      declaredBy: 'contact',
+      turn: 'contact',
+    } satisfies Record<keyof IWithdrawalDeclaredPayload, Field>,
+  },
   [GameEventType.ForcedWithdrawalTriggered]: orderRule({
     unitId: 'owner',
     reason: 'owner',
