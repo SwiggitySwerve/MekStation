@@ -20,6 +20,7 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { DEFAULT_PART_AVAILABILITY } from '@/lib/campaign/acquisition/shoppingList';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
@@ -28,9 +29,9 @@ import { NameSearch } from '../NameSearch';
 import {
   AcquisitionRequestRow,
   InventoryRow,
-  OrderPrice,
   RowsFold,
 } from './AcquisitionRows';
+import { OrderPrice } from './OrderPrice';
 
 interface AcquisitionFormValues {
   readonly partName: string;
@@ -101,7 +102,7 @@ export function AcquisitionsPanel({
   const [partId, setPartId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [availability, setAvailability] = useState<AvailabilityRating>(
-    AvailabilityRating.D,
+    DEFAULT_PART_AVAILABILITY,
   );
   const items = useMemo(
     () =>
