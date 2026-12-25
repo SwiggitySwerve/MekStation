@@ -14,6 +14,7 @@ const campaign = (
   year = 3025,
 ) => ({
   campaignType: CampaignType.MERCENARY,
+  factionId: 'mercenary',
   currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
   options: {
     ...createDefaultCampaignOptions(),
@@ -41,6 +42,43 @@ it('takes a part level from MegaMek, not from the catalog mark', () => {
   expect(standard).not.toContain('risclaserpulsemodule');
   expect(ids({ techLevel: 0 }, 3140)).not.toContain('case');
   expect(ids({ techLevel: 3 }, 3140)).toContain('risclaserpulsemodule');
+});
+
+describe('introduction years by faction', () => {
+  const on = { factionIntroductionYears: true };
+  const liao = (options: typeof on | object, year: number) => ({
+    ...campaign(options, year),
+    campaignType: CampaignType.HOUSE_COMMAND,
+    factionId: 'Liao',
+  });
+
+  it('gives the plasma rifle to its maker first, to others eight years on', () => {
+    // Capellan prototype of 3056; production, theirs too, only in 3068.
+    expect(partOrderRefusal(liao(on, 3056), 'plasma-rifle')).toBeUndefined();
+    expect(partOrderRefusal(liao(on, 3055), 'plasma-rifle')).toContain(
+      'not made before 3056',
+    );
+    expect(partOrderRefusal(campaign(on, 3063), 'plasma-rifle')).toContain(
+      'not made before 3064',
+    );
+    expect(
+      partOrderRefusal(campaign(on, 3064), 'plasma-rifle'),
+    ).toBeUndefined();
+  });
+
+  it('changes nothing for an older campaign, which has no such option', () => {
+    const { factionIntroductionYears: _off, ...older } = campaign().options;
+    for (const year of [2500, 3025, 3055, 3060, 3064, 3140]) {
+      const before = { ...campaign({}, year), options: older };
+      expect(orderableParts(before)).toEqual(
+        orderableParts(campaign({}, year)),
+      );
+    }
+    // It has the rifle in the catalog's year, whoever it is.
+    expect(ids({}, 3061)).toEqual(
+      orderableParts(liao({}, 3061)).map(({ partId }) => partId),
+    );
+  });
 });
 
 describe('a part level that changes with the year', () => {

@@ -51,8 +51,10 @@ function matterOf(
     ),
   ).join(', ');
   const victims = executeIds.length;
+  // A noticed execution is known from the standing history alone, so without
+  // standing it costs no reputation either.
   const regard = campaign.options.trackFactionStanding
-    ? `standing with ${factions} falls`
+    ? `standing with ${factions} falls and the company loses 1 reputation`
     : 'nothing more follows';
   const held = guardedPrisoners(campaign).length;
   const places = prisonerPlaces(campaign);

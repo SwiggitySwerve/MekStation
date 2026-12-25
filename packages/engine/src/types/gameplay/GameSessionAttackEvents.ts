@@ -148,6 +148,7 @@ export interface IWeaponAttackData {
 export type {
   BombingKind,
   HexTargetKind,
+  StructureKind,
   IArtilleryFiredPayload,
   IBombLoad,
   IHexAttackDeclaredPayload,
@@ -434,6 +435,8 @@ export interface IPilotHitPayload {
   readonly consciousnessCheckPassed?: boolean;
   /** Of a crew of several: those this hit knocked out. */
   readonly knockedOutRoles?: readonly MechCrewRole[];
+  /** Of a crew with hits of their own: what the pilot has on top of the total. */
+  readonly pilotExtraHits?: number;
   /**
    * Optional trigger-specific Edge metadata. `edgeSuperseded` marks an
    * original failed roll that was replaced by a legal Edge reroll, while

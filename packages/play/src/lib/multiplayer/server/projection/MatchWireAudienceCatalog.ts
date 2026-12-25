@@ -142,6 +142,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.TransferDamage]: PUBLIC,
   [GameEventType.ComponentDestroyed]: PUBLIC,
   [GameEventType.RetreatTriggered]: PUBLIC,
+  [GameEventType.ArrivalHexChosen]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.UnitArrived]: PUBLIC,
   [GameEventType.UnitRetreated]: PUBLIC,
   [GameEventType.UnitEjected]: PUBLIC,

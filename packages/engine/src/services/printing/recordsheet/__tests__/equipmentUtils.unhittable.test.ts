@@ -1,6 +1,18 @@
 import { isUnhittableEquipmentName } from '../equipmentUtils';
 
 describe('isUnhittableEquipmentName', () => {
+  it.each([
+    'Endo-Composite',
+    'Endo-Composite [Clan]',
+    'Heat-Dissipating',
+    'Impact-Resistant',
+    'Anti-Penetrative Ablation',
+    'Ballistic-Reinforced',
+    'Ferro-Lamellor',
+  ])('knows the type slot %s', (name) => {
+    expect(isUnhittableEquipmentName(name)).toBe(true);
+  });
+
   describe('Endo Steel variants', () => {
     it('should return true for "Endo Steel"', () => {
       expect(isUnhittableEquipmentName('Endo Steel')).toBe(true);

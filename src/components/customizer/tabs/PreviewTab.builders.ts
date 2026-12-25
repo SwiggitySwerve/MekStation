@@ -16,6 +16,8 @@ import {
   getLocationsForConfig,
   getLocationSlotCount,
 } from '@/types/construction/mechConfigHelpers';
+import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { buildMechCrew } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
@@ -24,6 +26,7 @@ import {
   type ArmActuatorConfig,
 } from '@/utils/construction/slotOperations/topology';
 import { joinPairedSlotTexts } from '@/utils/construction/superheavyAmmoPairs';
+import { frameSlotSheetName } from '@/utils/equipment/frameSlots';
 import { designQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import {
@@ -117,6 +120,22 @@ export function buildCriticalSlotsFromEquipment(
   return result;
 }
 
+/** The mounts with their armor and structure type slots named as printed. */
+function withSheetNames({
+  equipment,
+  techBase,
+  techBaseMode,
+}: PreviewUnitState): readonly IMountedEquipmentInstance[] {
+  const unit = {
+    isClan: techBase === TechBase.CLAN,
+    isMixed: techBaseMode === TechBaseMode.MIXED,
+  };
+  return equipment.map((item) => {
+    const name = frameSlotSheetName(item.equipmentId, unit);
+    return name ? { ...item, name } : item;
+  });
+}
+
 export function buildPreviewUnitConfig(
   state: PreviewUnitState,
   walkMP: number,
@@ -176,7 +195,7 @@ export function buildPreviewUnitConfig(
       slots: eq.slots ? [...eq.slots] : undefined,
     })),
     criticalSlots: buildCriticalSlotsFromEquipment(
-      state.equipment,
+      withSheetNames(state),
       state.configuration,
       state.engineType,
       state.engineRating,

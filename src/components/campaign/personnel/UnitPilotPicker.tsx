@@ -1,10 +1,10 @@
 /**
  * Where "Assign Pilot" on a blocked unit leads: pick a free pilot for it. A
- * vehicle with more seats lists its crew, the driver first, and takes further
- * people in or out.
+ * unit with more seats lists its crew, the driver first, takes further people
+ * in or out and lets them swap seats.
  */
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -15,17 +15,30 @@ import { Button, buttonClasses, Notice } from '@/components/ui';
 import {
   hasCrewTrade,
   otherTradesNote,
+  tradeWords,
 } from '@/lib/campaign/personnel/crewTrade';
+import {
+  seatsKnown,
+  subscribeSeats,
+} from '@/lib/campaign/personnel/knownSeats';
 import { canTakeSeat, crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
-import { crewSeats, seatCount } from '@/lib/campaign/personnel/vehicleCrew';
+import {
+  crewSeats,
+  emptySeatNote,
+  emptySeats,
+  seatCount,
+  seatName,
+  seatSwap,
+  seatTrade,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import {
   assignCampaignPilot,
+  reseatCampaignCrew,
   unassignCampaignPilot,
 } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 const GroupHeading = ({ children }: { readonly children: string }) => (
   <p className="text-text-theme-primary pt-1 text-sm font-semibold">
@@ -50,12 +63,12 @@ export function UnitPilotPicker({
     useCampaignStore(),
     (state) => state.campaign?.id,
   );
-  const trade = limits?.crewRole;
-  const driver =
-    trade === CampaignPersonnelRole.VEHICLE_CREW_VTOL ? 'Pilot' : 'Driver';
+  // Older 'Mechs and small craft show their seats once the load has read their designs.
+  useSyncExternalStore(subscribeSeats, seatsKnown, seatsKnown);
   const [error, setError] = useState<string | null>(null);
   const unit = units.find((entry) => entry.unitId === unitId);
   if (!unit) return null;
+  const trade = seatTrade(unit, limits, pilots);
 
   const seated = pilots.find((pilot) => pilot.pilotId === unit.pilotId);
   const isDestroyed = (id: string) => getUnitReadiness(id) === 'Destroyed';
@@ -105,33 +118,58 @@ export function UnitPilotPicker({
                 </p>
                 {crew.length > 0 && <GroupHeading>Aboard</GroupHeading>}
                 <ul className="space-y-2" data-testid="unit-crew">
-                  {crew.map((member) => (
+                  {crew.map((member, place) => {
+                    const swap = seatSwap(unit, limits, place);
+                    return (
+                      <CampaignRow
+                        key={member.pilotId}
+                        inline
+                        title={member.pilotName}
+                        facts={
+                          <>
+                            <span>{seatName(limits, place, crew)}</span>
+                            {badgeOf?.(member)}
+                          </>
+                        }
+                        actions={
+                          <>
+                            {swap && (
+                              <Button
+                                variant="secondary"
+                                aria-label={`Swap ${member.pilotName} to ${swap.seat}`}
+                                onClick={() =>
+                                  setError(
+                                    reseatCampaignCrew(unitId, swap.crew)
+                                      .reason ?? null,
+                                  )
+                                }
+                              >
+                                Swap to {swap.seat}
+                              </Button>
+                            )}
+                            <Button
+                              variant="secondary"
+                              aria-label={`Unassign ${member.pilotName}`}
+                              onClick={() =>
+                                setError(
+                                  unassignCampaignPilot(member.pilotId)
+                                    .reason ?? null,
+                                )
+                              }
+                            >
+                              Unassign
+                            </Button>
+                          </>
+                        }
+                      />
+                    );
+                  })}
+                  {emptySeats(limits, crew).map((seat) => (
                     <CampaignRow
-                      key={member.pilotId}
+                      key={seat}
                       inline
-                      title={member.pilotName}
-                      facts={
-                        <>
-                          <span>
-                            {member.pilotId === unit.pilotId ? driver : 'Crew'}
-                          </span>
-                          {badgeOf?.(member)}
-                        </>
-                      }
-                      actions={
-                        <Button
-                          variant="secondary"
-                          aria-label={`Unassign ${member.pilotName}`}
-                          onClick={() =>
-                            setError(
-                              unassignCampaignPilot(member.pilotId).reason ??
-                                null,
-                            )
-                          }
-                        >
-                          Unassign
-                        </Button>
-                      }
+                      title={seat}
+                      facts={<span>{emptySeatNote(limits)}</span>}
                     />
                   ))}
                 </ul>
@@ -143,7 +181,7 @@ export function UnitPilotPicker({
             {crew.length >= seats ? null : free.length === 0 ? (
               <p className="text-text-theme-secondary text-sm">
                 {seats > 1
-                  ? `No other ${trade} is free. Hire one, or unassign one from another unit.`
+                  ? `No other ${trade ? tradeWords(trade) : 'person'} is free. Hire one, or unassign one from another unit.`
                   : 'No fit pilot is free. Select a pilot below and unassign them from their unit first.'}
               </p>
             ) : (

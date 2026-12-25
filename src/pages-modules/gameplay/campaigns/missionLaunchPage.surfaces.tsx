@@ -28,6 +28,7 @@ import { generateUUID } from '@/utils/uuid';
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import { battleFacts } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
+import { MissionHiddenControl } from './MissionHiddenControl';
 import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
@@ -53,6 +54,9 @@ interface ICoopMissionLaunchSurfaceProps {
   /** The ground the host chose; null: the mission's own. */
   readonly ground: MissionGround | null;
   readonly onGroundChange: (ground: MissionGround | null) => void;
+  /** What the battle hides; empty for nothing. */
+  readonly hidden: string;
+  readonly onHiddenChange: (hidden: string) => void;
   /** For a guest: the words of the ground the host chose, if any. */
   readonly hostGround?: string;
   readonly breadcrumbs: BreadcrumbItem[];
@@ -90,7 +94,7 @@ function NobodyCanFight({
 }): React.ReactElement {
   return (
     <Notice tone="warning" data-testid="launch-nobody-can-fight">
-      None of your units can fight in this battle&apos;s air.{' '}
+      None of your units can fight in the air of this battle.{' '}
       {campaign.coopSession?.mode === 'guest' ? (
         'The host can decline the battle.'
       ) : (
@@ -224,6 +228,8 @@ export function CoopMissionLaunchSurface({
   battle,
   ground,
   onGroundChange,
+  hidden,
+  onHiddenChange,
   hostGround,
   breadcrumbs,
   isLaunching,
@@ -298,12 +304,19 @@ export function CoopMissionLaunchSurface({
           </p>
         )}
         {!guest && (
-          <MissionGroundControl
-            ground={ground}
-            own={ownGround}
-            disabled={isLaunching}
-            onChange={onGroundChange}
-          />
+          <>
+            <MissionGroundControl
+              ground={ground}
+              own={ownGround}
+              disabled={isLaunching}
+              onChange={onGroundChange}
+            />
+            <MissionHiddenControl
+              hidden={hidden}
+              disabled={isLaunching}
+              onChange={onHiddenChange}
+            />
+          </>
         )}
         {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
         {children}

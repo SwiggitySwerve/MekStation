@@ -3,6 +3,7 @@ import type {
   IInterventionLedgerPreview,
 } from '@/types/interventions';
 
+import { locationNames } from '@/lib/campaign/repair/repairLabels';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { isRecord, readString } from './gmInterventionHelpers';
@@ -144,11 +145,11 @@ function summarizeUnitState(
   if (!unitId) return undefined;
   const combatState = readRecord(value, 'combatState');
   const ready = readBoolean(combatState, 'combatReady');
-  return ready === undefined
-    ? 'Unit checked'
-    : ready
-      ? 'Unit ready'
-      : 'Unit not ready';
+  if (ready === undefined) return 'Unit checked';
+  const said = ready ? 'Unit ready' : 'Unit not ready';
+  // A unit can fight on without a side torso, so what is lost stands with it.
+  const lost = readStrings(combatState, 'destroyedLocations');
+  return lost.length > 0 ? `${said}, ${locationNames(lost)} destroyed` : said;
 }
 
 function summarizeSessionUnit(
@@ -177,6 +178,13 @@ function readRecord(
   if (!isRecord(value)) return undefined;
   const entry = value[key];
   return isRecord(entry) ? entry : undefined;
+}
+
+function readStrings(value: unknown, key: string): readonly string[] {
+  const entry = isRecord(value) ? value[key] : undefined;
+  return Array.isArray(entry)
+    ? entry.filter((each): each is string => typeof each === 'string')
+    : [];
 }
 
 function readNumber(value: unknown, key: string): number | undefined {

@@ -51,6 +51,7 @@ import {
 } from './heat';
 import {
   declaredMovementHeatForUnit,
+  movementHeatWaits,
   standUpTryHeat,
 } from './movement/declaredHeat';
 import {
@@ -276,11 +277,12 @@ function appendPositiveHeatGeneratedEvents(
   context: HeatPhaseUnitContext,
   totals: HeatSourceTotals,
 ): IGameSession {
+  const waits = movementHeatWaits(session.currentState);
   const sources = [
     {
       amount: totals.heatFromMovement,
       source: 'movement' as const,
-      addsToRunningHeat: false,
+      addsToRunningHeat: waits,
     },
     {
       amount: totals.heatFromWeapons,
@@ -323,8 +325,10 @@ function appendPositiveHeatGeneratedEvents(
   if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
-  // The declared move is in the unit's heat already; its tries to stand are not.
-  let runningHeat = context.unitState.heat + totals.heatFromStandingUp;
+  // An older battle has the move in the unit's heat already, not its tries to
+  // stand.
+  let runningHeat =
+    context.unitState.heat + (waits ? 0 : totals.heatFromStandingUp);
 
   for (const source of sources) {
     if (source.amount <= 0) {

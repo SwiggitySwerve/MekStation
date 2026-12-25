@@ -353,6 +353,16 @@ describe('campaignLogLine', () => {
       '<rent first month ·>2 × Kitchen',
     ],
     [
+      "First week's rent: 2 repair bays",
+      'rent',
+      '<rent first week ·>2 repair bays',
+    ],
+    [
+      'The rental of 2 repair bays has ended.',
+      'rent',
+      'The rental of 2 repair bays has ended.',
+    ],
+    [
       'Profit shares (30%): Final payment for contract Sold',
       'company',
       '<company profit shares>30%: Final payment for contract Sold',
@@ -412,6 +422,21 @@ describe('campaignLogLine', () => {
       'A unit was corrected by the GM.',
       'byHand',
       'A unit was<byHand corrected> by the GM',
+    ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm cancelled by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm<cancelled cancelled> by the GM',
+    ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm added by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm added by the GM',
+    ],
+    [
+      'Rex Rent corrected by the GM: set ready; Head Armor 9 to 0.',
+      'byHand',
+      'Rex Rent<byHand corrected by the GM:><passed ready>; Head Armor 9 to 0.',
     ],
     ['GM reversal of: Sold Rent', 'undone', '<undone>Sold Rent'],
     // What the days of a Solo order bring.

@@ -10,7 +10,7 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { orderableParts } from '../../acquisition/orderableParts';
 import { companyPartPrice } from '../../contracts/employerSupport';
 import { unitNewPrice } from '../../maxState/unitNewPrice';
-import { listPrice, unitPartOrder } from '../supplyPrice';
+import { forUnitOf, listPrice, unitPartOrder } from '../supplyPrice';
 
 const design = (tonnage: number, type: string) => ({
   unitType: 'BattleMech',
@@ -107,4 +107,16 @@ it('keeps the stand-in in a save without part prices', () => {
   const old = { ...campaign(), unitMaxStates: {} };
   expect(unitPartOrder(old, 'Engine')).toEqual({});
   expect(companyPartPrice(old, 'Engine', 1)).toBe(10_000);
+});
+
+it('records which weight an ordered actuator is for', () => {
+  const both = campaign(['light', 'Hand Actuator'], ['heavy', 'Hand Actuator']);
+  expect(forUnitOf(both, 'Hand Actuator')).toEqual({ unitTonnage: 75 });
+  const free = {
+    ...both,
+    options: { ...both.options, payForRepairs: false },
+  };
+  expect(forUnitOf(free, 'Hand Actuator')).toEqual({ unitTonnage: 75 });
+  expect(forUnitOf(campaign(['heavy', 'Engine']), 'Engine')).toEqual({});
+  expect(forUnitOf(campaign(), 'Hand Actuator')).toEqual({});
 });
