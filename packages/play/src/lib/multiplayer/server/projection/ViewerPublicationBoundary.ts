@@ -32,7 +32,11 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { withoutDiceRecord } from '@/lib/battle-session/hiddenMinefields';
+import {
+  minefieldEventFor,
+  NO_SIDE,
+  withoutDiceRecord,
+} from '@/lib/battle-session/hiddenMinefields';
 import { withoutGhostTarget } from '@/utils/gameplay/ghostTargetState';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
@@ -349,10 +353,19 @@ export class ViewerPublicationBoundary {
     if (projected.kind === 'failure') {
       return { kind: 'failure', error: projected.error };
     }
+    // A side's find of hidden mines reaches nobody else, not even as an event.
+    const known =
+      viewer.role === 'gm'
+        ? (projected.event as IGameEvent)
+        : minefieldEventFor(
+            projected.event as IGameEvent,
+            context?.mineReader?.(viewer) ?? NO_SIDE,
+          );
+    if (known === undefined) return { kind: 'omit' };
     // The other side learns that a ghost target is chosen, not whom it is for.
     const told = isOwnOrRevealed(viewer, event, context)
-      ? projected.event
-      : withoutGhostTarget(projected.event as IGameEvent);
+      ? known
+      : withoutGhostTarget(known);
     if (context?.hidesMinefields !== true || viewer.role === 'gm') {
       return { kind: 'send', value: told };
     }

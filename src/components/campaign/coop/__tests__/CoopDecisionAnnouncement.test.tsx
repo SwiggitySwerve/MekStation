@@ -64,11 +64,6 @@ function guestApi(proposals: readonly Record<string, unknown>[]) {
 // Guest
 // =============================================================================
 
-/** A page on which the guest may propose. */
-const ACTIONS = [
-  { kind: 'HirePilot', label: 'Hire', disabledReason: 'Not here' },
-] as const;
-
 describe('guest decision announcement', () => {
   it('announces the outcome through a live region', () => {
     render(
@@ -76,7 +71,7 @@ describe('guest decision announcement', () => {
         api={guestApi([
           tracked('HirePilot', 'committed', 'Approved by the GM'),
         ])}
-        actions={ACTIONS}
+        actions={[]}
       />,
     );
 
@@ -94,7 +89,7 @@ describe('guest decision announcement', () => {
     render(
       <GuestProposalSurface
         api={guestApi([tracked('HirePilot', 'pending', '')])}
-        actions={ACTIONS}
+        actions={[]}
       />,
     );
 
@@ -110,7 +105,7 @@ describe('guest decision announcement', () => {
           tracked('HirePilot', 'committed', 'Approved by the GM'),
           tracked('SpendFunds', 'vetoed', 'Vetoed by the GM'),
         ])}
-        actions={ACTIONS}
+        actions={[]}
       />,
     );
 

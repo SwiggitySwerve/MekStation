@@ -52,11 +52,13 @@ const TANK = 'vehicles:demolisher';
 const OWN_MECH = 'custom-mech';
 const OWN_TANK = 'vehicles:custom-tank';
 
+/** Set to a pending promise, the page goes on reading its catalog. */
+let mockCatalogRead: Promise<void> | undefined;
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   // The list in the browser has no Battle Value; the server adds it.
   getCanonicalUnitService: () => ({
     getIndex: async (options?: { family: string }) =>
-      options?.family === 'vehicles'
+      (await mockCatalogRead, options?.family === 'vehicles')
         ? [
             {
               family: 'vehicles',
@@ -217,6 +219,21 @@ afterEach(() => {
 });
 
 describe('Choose Units', () => {
+  it('sends every unit even while it still reads their names', async () => {
+    mockCatalogRead = new Promise(() => undefined);
+    try {
+      await open();
+      expect(screen.getAllByText('Loading…')).toHaveLength(2);
+      const { unitBootstrap } = await create();
+      expect(unitBootstrap?.map(({ unitRef }) => unitRef)).toEqual([
+        'atlas-as7-d',
+        'marauder-mad-3r',
+      ]);
+    } finally {
+      mockCatalogRead = undefined;
+    }
+  });
+
   it('creates the match with the offered units and opens its lobby', async () => {
     await open({ mapRadius: 6 });
     expect(screen.getByTestId('match-setup')).toHaveTextContent(

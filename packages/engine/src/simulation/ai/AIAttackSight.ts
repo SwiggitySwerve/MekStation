@@ -62,13 +62,15 @@ export interface IAIAttackSight {
   readonly shelter?: number;
 }
 
-/** A prone unit plans with the weapons it may fire. */
-function withVolleyFire(
+/** A prone unit, a ProtoMech and a squad plan with what they may fire together. */
+export function withVolleyFire(
   attacker: IAIUnitState,
   unit: IUnitGameState | undefined,
   optionalRules: readonly string[] | undefined,
 ): IAIUnitState {
-  if (!unit?.prone && unit?.combatState?.kind !== 'proto') return attacker;
+  const kind = unit?.combatState?.kind;
+  if (!unit || (!unit.prone && kind !== 'proto' && kind !== 'squad'))
+    return attacker;
   const { weapons, groupByWeapon } = volleyWeaponChoice(
     unit,
     attacker.weapons,

@@ -16,6 +16,7 @@ import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { createAttackDeclaredEvent } from '@/utils/gameplay/gameEvents/combat';
+import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import {
   advancePhase,
@@ -204,6 +205,40 @@ it('keeps the order of one side from the board of the next', () => {
 
   rerender(<Probe events={shoot(alphaShot, BRAVO, ALPHA).events} />);
   expect(shown.textContent!.split(' ')).toContain(secret.id);
+});
+
+it('keeps the mines one side found from the board of the next', () => {
+  const start = battleAt(GamePhase.Movement);
+  const found = appendEvent(
+    start,
+    createMinefieldChangedEvent(
+      start.id,
+      start.events.length,
+      start.currentState.turn,
+      GamePhase.Movement,
+      {
+        operation: 'detect',
+        hex: { q: 1, r: 0 },
+        minefield: {
+          type: 'conventional',
+          damagePerLeg: 0,
+          density: 10,
+          hidden: true,
+        },
+        detectingSide: GameSide.Player,
+        reason: 'detection',
+      },
+    ),
+  );
+  const { id } = found.events.at(-1)!;
+  const { rerender } = render(<Probe events={found.events} />);
+  const shown = screen.getByRole('status');
+  expect(shown).toHaveAttribute('data-side', GameSide.Player);
+  expect(shown.textContent!.split(' ')).toContain(id);
+
+  rerender(<Probe events={passPhaseActivation(found, ALPHA).events} />);
+  expect(shown).toHaveAttribute('data-side', GameSide.Opponent);
+  expect(shown.textContent!.split(' ')).not.toContain(id);
 });
 
 it('concedes for the side whose board it is', () => {

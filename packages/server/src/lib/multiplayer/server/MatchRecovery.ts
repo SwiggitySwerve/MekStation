@@ -364,6 +364,7 @@ export async function recoverActiveMatches(
     active = await matchesToRecover(store, matchId);
   } catch (e) {
     logger.warn('[MatchRecovery] failed to enumerate active matches', e);
+    if (matchId !== undefined) failed.push(matchId);
     return result();
   }
 

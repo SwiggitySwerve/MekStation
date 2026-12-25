@@ -166,7 +166,7 @@ describe('campaign share and redeem', () => {
   }
 
   describe('share: only a source hands out access', () => {
-    it('issues, lists with scopes, and revokes on an owned campaign', () => {
+    it('issues, lists with scopes, and revokes on an owned campaign', async () => {
       storeCampaign(CAMPAIGN_ID, { role: 'source' });
       const grant = issue();
       expect(grant.scopes).toEqual(['campaign']);
@@ -177,7 +177,7 @@ describe('campaign share and redeem', () => {
       expect(listed.value.map((g) => g.grantId)).toEqual([grant.grantId]);
       expect(listed.value[0]?.scopes).toEqual(['campaign']);
 
-      const revoked = revokeShareGrant(
+      const revoked = await revokeShareGrant(
         db(),
         CAMPAIGN_ID,
         grant.grantId,
@@ -215,14 +215,14 @@ describe('campaign share and redeem', () => {
       ).toEqual({ kind: 'refused', reason: 'invalid-request' });
     });
 
-    it('refuses a second revoke and keeps the first revocation time', () => {
+    it('refuses a second revoke and keeps the first revocation time', async () => {
       storeCampaign(CAMPAIGN_ID, { role: 'source' });
       const grant = issue();
       const revoke = (revokedAt: string) =>
         revokeShareGrant(db(), CAMPAIGN_ID, grant.grantId, revokedAt, SHARE_GM);
-      expect(revoke('2026-08-25T00:00:00.000Z').kind).toBe('ok');
+      expect((await revoke('2026-08-25T00:00:00.000Z')).kind).toBe('ok');
 
-      expect(revoke('2026-08-26T00:00:00.000Z')).toEqual({
+      expect(await revoke('2026-08-26T00:00:00.000Z')).toEqual({
         kind: 'refused',
         reason: 'invalid-request',
       });
@@ -271,12 +271,12 @@ describe('campaign share and redeem', () => {
       ).toEqual({ kind: 'refused', reason: 'campaign-not-found' });
     });
 
-    it('does not revoke a grant belonging to another campaign', () => {
+    it('does not revoke a grant belonging to another campaign', async () => {
       storeCampaign(CAMPAIGN_ID, { role: 'source' });
       storeCampaign('campaign-other', { role: 'source' });
       const grant = issue();
 
-      const refused = revokeShareGrant(
+      const refused = await revokeShareGrant(
         db(),
         'campaign-other',
         grant.grantId,

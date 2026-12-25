@@ -63,7 +63,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     maxLoanPercent: 50,
     defaultLoanRate: 10,
     taxFrequency: 'annually',
-    useFoodAndHousing: true,
+    // MekHQ e7adc2c6f CampaignOption.java:821-836.
+    payForFood: false,
+    payForHousing: false,
+    financialYear: 'annual',
+    exportFinancialYear: false,
     // MekHQ e7adc2c6f CampaignOption.java:849-866, CampaignOptions.java:211.
     innerSphereUnitPriceMultiplier: 1,
     clanUnitPriceMultiplier: 1,
@@ -123,6 +127,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     partSearchPeople: 'support',
     partSearchWaitDays: 7,
     noExtinctParts: false,
+    // CampaignOption.java:304-305.
+    factionIntroductionYears: false,
     variableTechLevel: false,
     partSearchJumps: 2,
     noClanTradeWithOthers: true,

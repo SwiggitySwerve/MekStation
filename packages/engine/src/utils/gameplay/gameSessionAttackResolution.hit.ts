@@ -13,6 +13,7 @@ import type { calculateFiringArc } from './firingArc';
 
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
+import { isPopUpMineLauncher } from './battlearmor/popUpMines';
 import { shelterSessionBlows } from './buildingShelter';
 import {
   clusterRackSize,
@@ -24,7 +25,10 @@ import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
-import { weaponHitKind } from './damage/specialArmor';
+import {
+  popUpMineCriticalModifier,
+  weaponHitKind,
+} from './damage/specialArmor';
 import { hitEffect, infernoMissileGroups } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
@@ -413,8 +417,10 @@ function applyHitGroup(
   const { isClusterRack, isIndirectFire } = prepared;
   let { weaponData: resolvedWeaponData } = prepared;
   // Cluster racks resolve damage from a projectile count (cluster, Streak, AMS).
+  const mine = isPopUpMineLauncher(input.weaponId, input.weaponName);
   const glancing = resolveLowProfileGlancingHit({
-    targetQuirks: input.targetState.unitQuirks,
+    // A mine has no shot that could glance off.
+    targetQuirks: mine ? undefined : input.targetState.unitQuirks,
     attackRoll: input.attackRollTotal,
     toHitNumber: input.weaponToHitNumber,
     damage: resolvedWeaponData.damage,
@@ -424,9 +430,10 @@ function applyHitGroup(
   if (native)
     resolvedWeaponData = { ...resolvedWeaponData, damage: glancing.damage };
   // A building takes its part of a hit on a unit inside it, before that unit's
-  // own damage. The 'Mech path does it once cover has had its say.
+  // own damage. The 'Mech path does it once cover has had its say. A mine goes
+  // off inside.
   const sheltered =
-    native && resolvedWeaponData.mode !== 'Heat'
+    native && !mine && resolvedWeaponData.mode !== 'Heat'
       ? shelterWeaponHit(currentSession, input, resolvedWeaponData.damage)
       : undefined;
   if (sheltered) {
@@ -513,7 +520,7 @@ function applyHitGroup(
   }
   const location = hitLocationResult.location;
   const shelter =
-    resolvedWeaponData.mode === 'Heat'
+    mine || resolvedWeaponData.mode === 'Heat'
       ? undefined
       : shelterWeaponHit(currentSession, input, glancing.damage);
   if (shelter) currentSession = shelter.session;
@@ -583,6 +590,7 @@ function applyHitGroup(
         ),
       optionalRules: currentSession.config.optionalRules,
       gyroType: targetForCritical.gyroType,
+      crewSeats: targetForCritical.crewSeats,
     };
   };
   const damageState = {
@@ -628,6 +636,12 @@ function applyHitGroup(
     d6Roller,
     buildTargetCriticalEdgeOptions,
     roundBin,
+    mineModifier: popUpMineCriticalModifier(
+      input.weaponId,
+      input.weaponName,
+      location,
+      targetStateForDamage.armorTypeByLocation,
+    ),
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,

@@ -9,9 +9,15 @@ import type {
   IGmCampaignProjectedEffect,
   IGmCampaignRepairTicketCorrection,
   IGmCampaignSalvageAllocationCorrection,
+  IGmCampaignUnitConditionCorrection,
 } from '@/types/interventions';
 
 import { completeRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import {
+  correctedRepairSummary,
+  correctUnitCondition,
+  unitConditionSummary,
+} from '@/lib/campaign/repair/unitConditionCorrection';
 import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { formatCBills } from '@/types/campaign/Money';
 import { Money } from '@/types/campaign/Money';
@@ -75,6 +81,8 @@ export function buildGmCampaignProjectedEffect(
         state,
         payload.publicSummary,
       );
+    case 'unit-condition':
+      return buildUnitConditionEffect(domain, correction, state);
     case 'base-unit-state':
       return buildBaseUnitStateEffect(
         domain,
@@ -468,6 +476,50 @@ function buildBaseUnitStateEffect(
       changedStateRefs,
       publicSummary: summary,
     },
+  };
+}
+
+/** The unit's new condition, followed by the repairs that change with it. */
+function buildUnitConditionEffect(
+  domain: GmCampaignInterventionDomain,
+  correction: IGmCampaignUnitConditionCorrection,
+  state: IGmCampaignInterventionState,
+): IGmCampaignProjectedEffectResult | IGmCampaignProjectedEffectFailure {
+  const { unitId } = correction;
+  const corrected = correctUnitCondition(state, correction);
+  if ('refusal' in corrected)
+    return failure('campaign-unit-condition-refused', corrected.refusal, [
+      unitCombatStateRef(state.id, unitId),
+    ]);
+  const unit = buildBaseUnitStateEffect(
+    domain,
+    { family: 'base-unit-state', unitId, combatState: corrected.state },
+    state,
+    unitConditionSummary(
+      corrected.before,
+      corrected.state,
+      state.unitMaxStates?.[unitId],
+    ),
+  );
+  if (!unit.effect) return unit;
+  const additionalEffects: IGmCampaignProjectedEffect[] = [];
+  for (const { before, after } of corrected.repairs) {
+    const repair = buildRepairTicketEffect(
+      domain,
+      { family: 'repair-ticket', ticketId: after.ticketId, ticket: after },
+      state,
+      correctedRepairSummary(before, after),
+    );
+    if (!repair.effect) return repair;
+    additionalEffects.push(repair.effect);
+  }
+  return {
+    ...unit,
+    additionalEffects,
+    changedStateRefs: [
+      ...unit.changedStateRefs,
+      ...additionalEffects.flatMap((effect) => effect.changedStateRefs),
+    ],
   };
 }
 

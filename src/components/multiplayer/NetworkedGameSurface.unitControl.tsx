@@ -27,6 +27,7 @@ import {
   unitControlNotices,
 } from '@/lib/multiplayer/unitControlNotice';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
+import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
 
 interface ICrewCommandInput {
   readonly session: IGameSession | null;
@@ -76,7 +77,7 @@ export function useCrewCommand({
 }: ICrewCommandInput): ICrewCommand {
   return useMemo(() => {
     const owners = missionOwners ?? seatUnitOwners(seats, session?.units ?? []);
-    const units = session?.currentState.units ?? {};
+    const units = session ? unitsAndReinforcements(session.currentState) : {};
     const commands = (unitId: string): boolean =>
       mayCommandUnit(owners, units, unitId, playerId) !== false;
     const commandedBy = (unitId: string): string | undefined => {

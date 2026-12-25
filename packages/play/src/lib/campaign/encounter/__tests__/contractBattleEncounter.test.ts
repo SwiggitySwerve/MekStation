@@ -45,6 +45,9 @@ it.each([
   ['Kurita', 5200, 4],
   ['Liao', 3000, 3],
   ['Wolf', 9000, 4],
+  // Sixteen heavy 'Mechs: twelve enemies could not match them.
+  ['Kurita', 24000, 16],
+  ['Wolf', 40000, 24],
 ])('sizes a %s enemy to %i Battle Value', (enemy, playerBV, playerUnits) => {
   const request = {
     battle: { ...BATTLE, enemy },
@@ -55,6 +58,7 @@ it.each([
   const units = selectBattleOpponents(request);
   expect(bvOf(units) / (playerBV * 1.1)).toBeGreaterThan(0.85);
   expect(bvOf(units) / (playerBV * 1.1)).toBeLessThan(1.15);
+  expect(units.length).toBeLessThanOrEqual(playerUnits * 1.5 + 2);
   expect(selectBattleOpponents(request)).toEqual(units);
 });
 

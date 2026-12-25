@@ -118,6 +118,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   ChooseC3Network: (session, intent) => {
     session.chooseC3Network(intent.unitId, intent.peerId);
   },
+  ChooseArrivalHex: (session, intent) => {
+    session.chooseArrivalHex(intent.unitId, intent.hex);
+  },
   UnitOrder: (session, intent) => {
     session.giveUnitOrder(intent.unitId, intent.order, intent.troopers);
   },
@@ -220,7 +223,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.declareWithdrawal(intent.unitId, intent.edge);
   },
   RevealUnit: (session, intent) => {
-    session.revealUnit(intent.unitId, intent.detail);
+    session.revealUnit(intent.unitId, intent.detail, intent.toSide);
   },
   Concede: (session, intent) => {
     session.concede(intent.side as GameSide);

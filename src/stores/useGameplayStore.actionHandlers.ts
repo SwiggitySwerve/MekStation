@@ -13,12 +13,13 @@ import {
   GameSide,
   IGameSession,
   IGameplayUIState,
+  type IHexCoordinate,
   MovementType,
   type IAttackIntentState,
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { ejectionEvents } from '@/utils/gameplay/ejection';
@@ -74,6 +75,7 @@ export interface IGameplayActionPayload {
   readonly order?: UnitOrder;
   readonly troopers?: number;
   readonly peerId?: string | null;
+  readonly hex?: IHexCoordinate | null;
 }
 
 interface GameplayActionContext {
@@ -121,6 +123,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'switch-equipment': handleSwitchEquipmentAction,
   'unit-order': handleUnitOrderAction,
   'choose-c3-network': handleChooseC3Network,
+  'choose-arrival-hex': handleChooseArrivalHex,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -343,6 +346,13 @@ function handleChooseC3Network(context: GameplayActionContext): void {
     return;
   }
   host.chooseC3Network(unitId, peerId);
+  setSessionFromInteractive(context);
+}
+
+function handleChooseArrivalHex(context: GameplayActionContext): void {
+  const { interactiveSession: host, payload } = context;
+  if (!host || !payload?.unitId || payload.hex === undefined) return;
+  host.chooseArrivalHex(payload.unitId, payload.hex);
   setSessionFromInteractive(context);
 }
 

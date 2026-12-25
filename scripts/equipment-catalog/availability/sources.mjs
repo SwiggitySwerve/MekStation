@@ -181,7 +181,7 @@ export function parseSources(sources) {
       /^equipment\/(?:MiscType|AmmoType|ArmorType|enums\/BombType)\.java$/.test(
         path,
       );
-    if (!factory && !path.startsWith('weapons/')) continue;
+    if (!factory && !/^(?:weapons|miscGear)\//.test(path)) continue;
     const java = stripComments(raw);
     const className = path.split('/').at(-1).replace('.java', '');
     const expression = factory
@@ -226,7 +226,7 @@ export function parseSources(sources) {
           ? 'ammunition'
           : path.includes('BombType')
             ? 'bomb'
-            : factory
+            : factory || path.startsWith('miscGear/')
               ? 'misc'
               : 'weapon',
       });
