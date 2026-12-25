@@ -165,11 +165,13 @@ export function copySessionGrid(grid: IHexGrid): IHexGrid {
 }
 
 /** Keep a live board aligned with the same folded overrides as cold recovery.
+ * Give it the battle's own board: a computer unit plans on a copy with the
+ * other units marked, which is dropped after its move.
  */
 export function applyChangedSessionTerrain(
   grid: IHexGrid | undefined,
-  before: IGameSession,
-  after: IGameSession,
+  before: Pick<IGameSession, 'currentState'>,
+  after: Pick<IGameSession, 'currentState'>,
 ): void {
   const overrides = after.currentState.terrainOverrides;
   if (grid && overrides !== before.currentState.terrainOverrides) {

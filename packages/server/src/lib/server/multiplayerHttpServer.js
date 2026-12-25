@@ -168,6 +168,10 @@ const HOME_DOOR_PORT = 3816;
 // Shorter than the ten seconds a container has before it is killed.
 const STOP_LIMIT_MS = 5000;
 const CLOSE_SERVICE_RESTART = 1012;
+// How long nobody must have asked for anything before the server loads the unit
+// list by itself, and when it does so even if the requests never pause.
+const QUIET_MS = 500;
+const UNIT_LIST_LATEST_MS = 10_000;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -327,6 +331,7 @@ async function startMultiplayerHttpServer({
   // From the first signal on: nothing new is taken in.
   let stopping = false;
   const unanswered = new Set();
+  let lastAnswered = 0;
   /** Answer a request, unless the server is stopping. */
   async function answer(req, res, parsedUrl) {
     if (stopping) {
@@ -335,7 +340,10 @@ async function startMultiplayerHttpServer({
       return;
     }
     unanswered.add(res);
-    res.once('close', () => unanswered.delete(res));
+    res.once('close', () => {
+      unanswered.delete(res);
+      lastAnswered = performance.now();
+    });
     await handleRequest(req, res, parsedUrl);
   }
 
@@ -788,6 +796,27 @@ async function startMultiplayerHttpServer({
       }
     }
   });
+
+  /**
+   * Ask for the unit list, so that the first player who opens a list does not
+   * wait for its code and data. Loading holds up every other answer, so the
+   * first page goes first, with all its parts: between two of them the server
+   * is idle too, only not for long. A failure costs only the head start.
+   */
+  function loadUnitListWhenQuiet(latest) {
+    const now = performance.now();
+    const pause = unanswered.size > 0 ? 0 : now - lastAnswered;
+    if (pause < QUIET_MS && now < latest) {
+      const wait = Math.min(QUIET_MS - pause, latest - now);
+      setTimeout(loadUnitListWhenQuiet, wait, latest).unref();
+      return;
+    }
+    httpGet(
+      { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
+      (res) => res.resume(),
+    ).on('error', () => {});
+  }
+
   server.listen({ port, host: hostname }, () => {
     listening = true;
     if (packaged) {
@@ -813,14 +842,9 @@ async function startMultiplayerHttpServer({
         console.error('[mp-boot] deferred checkpoint writes failed', err);
       });
     }
-    // The first BattleMech list computes about 4,300 live Battle Values.
-    // Ask for it now, so a player who opens a list does not wait for that;
-    // the work yields to other requests. A failure costs only the head start.
     if (packaged) {
-      httpGet(
-        { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
-        (res) => res.resume(),
-      ).on('error', () => {});
+      lastAnswered = performance.now();
+      loadUnitListWhenQuiet(lastAnswered + UNIT_LIST_LATEST_MS);
     }
   });
   return server;

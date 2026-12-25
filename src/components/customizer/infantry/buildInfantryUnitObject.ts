@@ -16,6 +16,7 @@ import {
 } from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveEffectiveInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
+import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
 import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
@@ -36,6 +37,7 @@ export function buildInfantryUnitObject(
 ): IInfantryRecordSheetUnitInput {
   const bv = infantryBV(source);
   const motion = resolveEffectiveInfantryMotion(source);
+  const points = platoonMovement(source);
   return {
     ...buildRecordSheetUnitIdentity({
       ...source,
@@ -51,9 +53,9 @@ export function buildInfantryUnitObject(
     movement: motion.ok
       ? {
           declaration: motion.motiveType,
-          groundMP: source.groundMP,
-          jumpMP: source.jumpMP,
-          umuMP: source.umuMP,
+          groundMP: points.groundMP,
+          jumpMP: points.jumpMP,
+          umuMP: points.umuMP,
         }
       : undefined,
     armorKit: String(source.armorKit),

@@ -10,3 +10,6 @@ export interface IBattleLossOffer {
   /** Whole C-bills. */
   readonly amount: number;
 }
+
+/** Take the employer's money, or keep the wreck. */
+export type BattleLossChoice = 'money' | 'wreck';

@@ -460,7 +460,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).toBe(mockCapabilities);
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
     expect(last.session).toBe(mockSession.mirrorSession);
-    expect(last.viewer).toBe(GameSide.Player);
+    expect(last.viewer).toEqual([GameSide.Player]);
     expect(last.assigned).toEqual({ kind: 'none' });
   });
 
@@ -480,7 +480,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     await screen.findByTestId('networked-game-surface');
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
-    expect(last.viewer).toBeNull();
+    expect(last.viewer).toEqual([]);
   });
 
   it('shows a terminal Reload action instead of Joining for an unsupported reader', async () => {
@@ -527,6 +527,47 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     for (const link of links) {
       expect(link).not.toHaveAttribute('href', '/gameplay');
     }
+  });
+
+  it('keeps the finished battle when the server sends the seats again', async () => {
+    mockSession = baseSession('active');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+
+    // A watcher who leaves after the end makes the server send this.
+    mockSession = {
+      ...mockSession,
+      lobbyState: { ...lobbyState('active'), status: 'completed' },
+    };
+    rerender(<LobbyPage />);
+
+    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
+  });
+
+  it('shows the finished battle to a player who reloads after the end', async () => {
+    window.sessionStorage.setItem(
+      'mekstation.multiplayer.token.ROOM01',
+      JSON.stringify({ matchId: 'match-1' }),
+    );
+    const answer = global.fetch;
+    // The invite is gone since the launch.
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      answer(
+        String(input).includes('/api/multiplayer/invites/') ? '/gone' : input,
+        init,
+      ),
+    ) as unknown as typeof fetch;
+    mockSession = {
+      ...baseSession('active'),
+      lobbyState: { ...lobbyState('active'), status: 'completed' },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    expect(
+      await screen.findByTestId('networked-game-surface'),
+    ).toBeInTheDocument();
   });
 
   it("carries the client's rebuild signal all the way to the match controls", async () => {

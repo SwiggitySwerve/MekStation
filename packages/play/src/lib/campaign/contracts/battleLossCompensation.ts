@@ -27,8 +27,19 @@ import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
 import { scaledShare, termsUnderOptions } from './contractPayOptions';
 import { battleLossShare } from './contractTerms';
 
+const PAYMENT_PREFIX = 'tx-battle-loss-';
+
 const paymentId = (matchId: string, unitId: string): string =>
-  `tx-battle-loss-${matchId}-${unitId}`;
+  `${PAYMENT_PREFIX}${matchId}-${unitId}`;
+
+/** Whether the ledger has a payment for this unit's wreck, from any battle. */
+export const isBattleLossPaid = (
+  transactions: readonly { readonly id: string }[],
+  unitId: string,
+): boolean =>
+  transactions.some(
+    ({ id }) => id.startsWith(PAYMENT_PREFIX) && id.endsWith(`-${unitId}`),
+  );
 
 /** Whether the campaign still has this unit as something to give up for good. */
 function isLost(campaign: ICampaign, unitId: string): boolean {

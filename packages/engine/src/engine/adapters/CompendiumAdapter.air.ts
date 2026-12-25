@@ -29,7 +29,7 @@ export function airDoom(fullUnit: IFullUnit): IAirDoom {
   return {
     ...(vacuum && { vacuumDoom: vacuum }),
     ...(isVehicleDefinition(fullUnit) &&
-      !keepsAirOut(fullUnit) && {
+      !isAirtight(fullUnit) && {
         taintDoom: { from: 'toxic', why: NOT_SEALED } as const,
       }),
   };
@@ -56,8 +56,8 @@ function platoonDoom(fullUnit: IFullUnit): IAirDoom {
   };
 }
 
-/** A submarine is sealed without the equipment. */
-function keepsAirOut(fullUnit: IFullUnit): boolean {
+/** A submarine is built sealed; other designs mount the gear for it. */
+function isAirtight(fullUnit: IFullUnit): boolean {
   const unit = fullUnit as Record<string, unknown>;
   return (
     /submarine/i.test(stringField(unit, 'motionType', 'movementType') ?? '') ||
@@ -78,6 +78,6 @@ function vacuumDoom(fullUnit: IFullUnit): string | undefined {
   const industrial = /industrial/i.test(
     stringField(recordField(unit.structure), 'type') ?? '',
   );
-  if ((vehicle || industrial) && !keepsAirOut(fullUnit)) return NOT_SEALED;
+  if ((vehicle || industrial) && !isAirtight(fullUnit)) return NOT_SEALED;
   return engineNeedsAir(unit) ? 'its engine needs air' : undefined;
 }

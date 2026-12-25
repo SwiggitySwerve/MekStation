@@ -717,6 +717,9 @@ export const gameUnitSchema = z
     pilotRef: z.string(),
     gunnery: finiteNumber,
     piloting: finiteNumber,
+    crewSkills: z
+      .array(z.object({ gunnery: finiteNumber, piloting: finiteNumber }))
+      .optional(),
     pilotSpas: z.array(z.string()).optional(),
     movementMode: z
       .enum([

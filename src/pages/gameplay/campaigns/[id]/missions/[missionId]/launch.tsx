@@ -47,6 +47,12 @@ import {
   type IMissionPlayer,
   MissionForcesPanel,
 } from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
+import { groundWords } from '@/pages-modules/gameplay/campaigns/MissionGroundControl';
+import {
+  missionGroundKey,
+  readMissionGround,
+  saveMissionGround,
+} from '@/pages-modules/gameplay/campaigns/missionGroundDraft';
 import {
   battleKeyFromRouter,
   customizerResultFromRouter,
@@ -80,6 +86,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   const campaign = shell.campaign;
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
+  const groundKey = missionGroundKey(campaignKey, missionKey, battleKey);
+  const [ground, setGround] = useState<MissionGround | null>(null);
   const {
     matchId,
     localPlayerId,
@@ -89,7 +97,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     unconfirmed,
     rulesPrompts,
     choose,
-  } = useMissionForces(campaign, missionKey);
+  } = useMissionForces(
+    campaign,
+    missionKey,
+    ground ? groundWords(ground) : undefined,
+  );
   useGuestForces(campaign);
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(
@@ -142,12 +154,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
-  const [ground, setGround] = useState<MissionGround | null>(null);
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
-    setGround(null);
-  }, [campaignKey, missionKey, battleKey]);
+    setGround(readMissionGround(groundKey));
+  }, [groundKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -203,35 +214,51 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [campaign, localPick, localPlayerId, others, readiness.allChosen],
   );
 
-  const handleLaunch = useCallback(async () => {
-    await launchMissionFromPage({
+  const changeGround = useCallback(
+    (next: MissionGround | null) => {
+      setGround(next);
+      saveMissionGround(groundKey, next);
+    },
+    [groundKey],
+  );
+
+  const launch = useCallback(
+    async (settle: boolean) => {
+      await launchMissionFromPage({
+        settle,
+        campaign,
+        campaignKey,
+        contributions,
+        localChoice: localPick.choice,
+        matchId,
+        missionKey,
+        battleKey,
+        ground,
+        readinessProjection,
+        router,
+        setIsLaunching,
+        setLaunchError,
+        store,
+        // A contract's next battle can have the same link, and its own ground.
+        onLaunched: () => changeGround(null),
+      });
+    },
+    [
       campaign,
       campaignKey,
       contributions,
-      localChoice: localPick.choice,
+      localPick.choice,
       matchId,
       missionKey,
       battleKey,
       ground,
+      changeGround,
       readinessProjection,
       router,
-      setIsLaunching,
-      setLaunchError,
       store,
-    });
-  }, [
-    campaign,
-    campaignKey,
-    contributions,
-    localPick.choice,
-    matchId,
-    missionKey,
-    battleKey,
-    ground,
-    readinessProjection,
-    router,
-    store,
-  ]);
+    ],
+  );
+  const handleLaunch = useCallback(() => void launch(false), [launch]);
 
   const pending = renderPendingCampaignPage(shell, {
     title: 'Mission Launch',
@@ -273,8 +300,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       ground={ground}
       onGroundChange={(next) => {
         setLaunchError(null);
-        setGround(next);
+        changeGround(next);
       }}
+      hostGround={records.find((record) => record.role === 'host')?.ground}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}
@@ -282,6 +310,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       loadedCampaign={loadedCampaign}
       missionDisplayName={missionDisplayName}
       onLaunch={handleLaunch}
+      onSettle={() => launch(true)}
       readiness={readiness}
       checkingAir={airRefusals === null}
       airBarsForce={

@@ -245,6 +245,12 @@ describe('the air of the main planet', () => {
     ],
   ])('%s', (_, planet, air) => expect(airOf(planet)).toEqual(air));
 
+  it('is left out where the main planet is not listed', () => {
+    const world = system('A');
+    const planet = [{ ...world.planet![0], sysPos: 99 }];
+    expect(build({ ...world, planet }).worlds[0][11]).toBeUndefined();
+  });
+
   it('refuses a word it does not know, and air that changes by date', () => {
     expect(() => airOf({ pressure: 'SOUP' })).toThrow('Unknown pressure SOUP');
     expect(() => airOf({ atmosphere: 'SOUP' })).toThrow('Unknown air SOUP');

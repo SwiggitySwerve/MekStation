@@ -18,6 +18,7 @@ import { useStore } from 'zustand';
 
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { ToastProvider } from '@/components/shared/Toast';
@@ -27,6 +28,7 @@ import {
   createInProcessApiFetch,
   initializeInProcessApiDatabase,
 } from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { prepareContractBattleSettlement } from '@/pages-modules/gameplay/campaigns/settleContractBattle';
@@ -54,6 +56,8 @@ import { resetWorld } from './fastForwardTestSupport';
 const mockPush = jest.fn(async (_href: string) => true);
 /** The next save of a finished battle's session fails once. */
 let failNextCompletion = false;
+/** Whether the server refuses to save the campaign now. */
+let campaignSaveDown = (): boolean => false;
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: mockPush, query: {}, asPath: '/' }),
 }));
@@ -169,6 +173,7 @@ beforeEach(async () => {
   });
   mockPush.mockClear();
   failNextCompletion = false;
+  campaignSaveDown = () => false;
   const disk = getNodeCanonicalUnitService();
   jest
     .spyOn(getCanonicalUnitService(), 'getById')
@@ -194,6 +199,8 @@ beforeEach(async () => {
     );
     if (rules) return respond(battleRulesHandler, 'GET', url, rules[1]);
     const saved = /^\/api\/campaigns\/([^/]+)$/.exec(url.pathname);
+    if (saved && init?.method === 'PUT' && campaignSaveDown())
+      throw new TypeError('network down');
     if (saved)
       return respond(
         campaignHandler,
@@ -686,4 +693,107 @@ it('leaves a guest only Review Result while a result waits', () => {
   );
   expect(screen.queryByText('Fight')).toBeNull();
   expect(screen.queryByText('Decline')).toBeNull();
+});
+
+describe('while the browser storage is full', () => {
+  /** Room for the notes of a launch, not for a battle's result. */
+  function fillStorage(): jest.SpyInstance {
+    const used = (): number =>
+      Object.keys(localStorage).reduce(
+        (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
+        0,
+      );
+    const room = used() + 20_000;
+    const write = Storage.prototype.setItem;
+    return jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        const old = this.getItem(key);
+        const freed = old === null ? 0 : key.length + old.length;
+        if (used() - freed + key.length + value.length > room)
+          throw new DOMException('exceeded the quota', 'QuotaExceededError');
+        write.call(this, key, value);
+      });
+  }
+  const savedResults = async (campaignId: string): Promise<string[]> => {
+    const response = await fetch(`/api/campaigns/${campaignId}`, {
+      headers: lifecycleRulesRequestHeaders(),
+    });
+    const { body } = (await response.json()) as SerializedCampaign;
+    return (body.pendingBattleOutcomes ?? []).map(({ matchId }) => matchId);
+  };
+  const results = (): string[] =>
+    useCampaignStore()
+      .getState()
+      .pendingBattleOutcomes.map(({ matchId }) => matchId);
+
+  it('settles once the server has the result, and says where it is', async () => {
+    const { campaignId, contract } = seedCampaign();
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+    renderCard(campaignId, contract);
+    await openSettle();
+    fillStorage();
+    fireEvent.click(confirmButton());
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+      timeout: 60_000,
+    });
+    const session = useGameplayStore.getState().session!;
+    expect(await savedResults(campaignId)).toEqual([session.id]);
+    expect(
+      screen.getByText(/result of this battle is kept on the server/),
+    ).toBeInTheDocument();
+  }, 120_000);
+
+  it('fights no battle when the server cannot take the result either', async () => {
+    const { campaignId, contract } = seedCampaign();
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+    renderCard(campaignId, contract);
+    await openSettle();
+    fillStorage();
+    campaignSaveDown = () => true;
+    fireEvent.click(confirmButton());
+
+    expect(
+      await screen.findByText(
+        /^The battle was not fought.*storage is full.*make room/,
+        undefined,
+        { timeout: 60_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(results()).toEqual([]);
+    expect(screen.queryByText(/The battle has started/)).toBeNull();
+  }, 120_000);
+
+  it('keeps a fought battle in the dialog until its result is stored', async () => {
+    const { campaignId, contract } = seedCampaign();
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+    renderCard(campaignId, contract);
+    await openSettle();
+    const full = fillStorage();
+    // The server goes away while the battle is fought.
+    campaignSaveDown = () => results().length > 0;
+    fireEvent.click(confirmButton());
+
+    expect(
+      await screen.findByText(
+        /^The battle is over, but its result is not stored yet/,
+        undefined,
+        { timeout: 60_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Battle resolved/)).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+    const fought = results();
+    expect(fought).toHaveLength(1);
+
+    full.mockRestore();
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1), {
+      timeout: 60_000,
+    });
+    expect(results()).toEqual(fought);
+    expect(localStorage.getItem('campaign-store')).toContain(fought[0]);
+  }, 120_000);
 });

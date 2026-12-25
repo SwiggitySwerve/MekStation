@@ -49,12 +49,10 @@ import { parseBlkLineList } from './BlkParserService.helpers';
 // BLKInfantryFile.java:98-99 and InfantryMount.java:213-261 (48fcb2f64).
 export interface ResolvedInfantryBlkFacts {
   readonly motionStr: string;
-  readonly armorKitTag?: string;
   readonly customArmorName?: string;
   readonly customDivisor?: number;
   readonly armorFlags: ReadonlySet<string>;
   readonly specializationMask: number;
-  readonly emitAntiMekTag: boolean;
   readonly augmentations: readonly string[];
   readonly prostheticEnhancements?: Readonly<Record<string, string>>;
   readonly prostheticEnhancementCounts?: Readonly<Record<string, number>>;
@@ -62,6 +60,25 @@ export interface ResolvedInfantryBlkFacts {
   readonly srmMunition?: string;
   readonly fieldGuns: readonly string[];
   readonly troopers: readonly string[];
+}
+
+/**
+ * The troopers' equipment with their kit and anti-'Mech gear. MegaMek 48fcb2f64
+ * reads `<armorKit>` and `<antimek>` only from old files (BLKInfantryFile.java:
+ * 181-191, 248-260).
+ */
+export function trooperLines(
+  lines: readonly string[],
+  armorKit: string | undefined,
+  antiMekGear: boolean,
+): string[] {
+  return [
+    ...lines,
+    ...(armorKit && !lines.some((l) => getInfantryKitDivisor(l) !== undefined)
+      ? [armorKit]
+      : []),
+    ...(antiMekGear && !lines.some(isAntiMekGearName) ? ['AntiMekGear'] : []),
+  ];
 }
 
 export const isNonUnitDivisor = (value: number): boolean =>
@@ -236,10 +253,6 @@ export function resolveNativeHandlerFacts(
 
   return {
     motionStr,
-    armorKitTag:
-      unit.armorKit && unit.armorKit !== InfantryArmorKit.NONE && !trooperKit
-        ? (EDITOR_ARMOR_KIT_TO_MEGAMEK[unit.armorKit] ?? unit.armorKit)
-        : undefined,
     customDivisor:
       rawCustom !== undefined && isNonUnitDivisor(rawCustom)
         ? rawCustom
@@ -252,13 +265,16 @@ export function resolveNativeHandlerFacts(
       ),
     ]),
     specializationMask,
-    emitAntiMekTag:
-      (unit.hasAntiMechTraining ||
-        impliesAntiMek ||
-        unit.bvOffense?.antiMek === true) &&
-      !troopers.some(isAntiMekGearName),
     augmentations,
     fieldGuns,
-    troopers,
+    troopers: trooperLines(
+      troopers,
+      unit.armorKit && unit.armorKit !== InfantryArmorKit.NONE
+        ? (EDITOR_ARMOR_KIT_TO_MEGAMEK[unit.armorKit] ?? unit.armorKit)
+        : undefined,
+      unit.hasAntiMechTraining ||
+        impliesAntiMek ||
+        unit.bvOffense?.antiMek === true,
+    ),
   };
 }
