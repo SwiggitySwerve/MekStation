@@ -12,11 +12,12 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 
-import { DurableMatchStore, STALE_LOBBY_AGE_MS } from '../DurableMatchStore';
+import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
+import { STALE_LOBBY_AGE_MS } from '../matchDatabaseFile';
 import {
   _resetMatchHostRegistry,
   bootstrapMultiplayerServer,

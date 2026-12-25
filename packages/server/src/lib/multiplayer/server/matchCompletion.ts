@@ -17,8 +17,8 @@ import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEve
 import {
   completeHostedEncounter,
   type HostedEncounterCompletion,
-  listUnfinishedHostedEncounterMatchIds,
 } from '@/services/encounter/hostedEncounterCompletion';
+import { listUnfinishedHostedEncounterMatchIds } from '@/services/encounter/hostedEncounterLinkTable';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 

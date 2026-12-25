@@ -224,6 +224,7 @@ describe('packaged image layout', () => {
         '',
       'public/data/units/battlemechs/index.json': '[]',
       'server-runtime/same-host-guard.cjs': '',
+      'server-runtime/solo-start.cjs': '',
       'server-runtime/multiplayer-runtime.cjs': '',
     };
     for (const [relative, content] of Object.entries(files)) {
@@ -257,7 +258,7 @@ describe('packaged image layout', () => {
     }
   });
 
-  it('accepts the layout with both bundles and goes on to start the server', () => {
+  it('accepts the layout with every bundle and goes on to start the server', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-layout-'));
     try {
       const result = validate(root, writeImage(root));
