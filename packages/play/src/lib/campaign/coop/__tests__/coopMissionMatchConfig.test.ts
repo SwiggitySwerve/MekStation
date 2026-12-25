@@ -21,7 +21,7 @@ const PAGE: IEncounter = {
   status: EncounterStatus.Ready,
   mapConfig: {
     radius: 5,
-    terrain: TerrainPreset.Clear,
+    terrain: TerrainPreset.Urban,
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
     conditions: { gravity: 0.5 } as IEncounter['mapConfig']['conditions'],
@@ -47,6 +47,23 @@ const PLAIN: ICoopMissionMatchConfig = {
 
 it.each<[string, ICoopMissionMatchConfig]>([
   ['neither objective nor conditions', PLAIN],
+  ['a terrain preset', { ...PLAIN, terrain: TerrainPreset.Rough }],
+  [
+    'a loaded board',
+    {
+      ...PLAIN,
+      board: {
+        name: 'Hill',
+        radius: 8,
+        width: 17,
+        height: 17,
+        hexesOutside: 0,
+        hexes: [{ coordinate: { q: 0, r: 0 }, elevation: 2, features: [] }],
+        leftOut: [],
+        simplified: [],
+      },
+    },
+  ],
   ['a cripple objective', { ...PLAIN, crippleThreshold: 40 }],
   ['a forced retreat', { ...PLAIN, forceRetreat: true }],
   [

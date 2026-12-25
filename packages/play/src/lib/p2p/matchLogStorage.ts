@@ -425,9 +425,6 @@ export class MatchLogStorage {
     if (this.indexedDBOverride) {
       return this.indexedDBOverride;
     }
-    if (typeof globalThis === 'undefined') {
-      return null;
-    }
     return globalThis.indexedDB ?? null;
   }
 }

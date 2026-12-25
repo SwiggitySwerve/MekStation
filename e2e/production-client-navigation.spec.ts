@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { createTestCampaign } from './fixtures/campaign';
+
 async function waitForHydration(page: Page): Promise<void> {
   await page.waitForFunction(
     () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
@@ -31,6 +33,17 @@ function collectNextAssetFailures(page: Page): string[] {
 
 async function expectNoNextAssetFailures(failures: string[]): Promise<void> {
   expect(failures, 'Next client route assets should load cleanly').toEqual([]);
+}
+
+/** Marks the loaded page; a full page load drops the mark. */
+async function markLoadedPage(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.dataset.loadedOnce = 'yes';
+  });
+}
+
+async function expectPageNotLoadedAgain(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-loaded-once', 'yes');
 }
 
 test.describe('production client route transitions', () => {
@@ -80,6 +93,49 @@ test.describe('production client route transitions', () => {
 
     await expect(page).toHaveURL('/gameplay/quick');
     await expect(page.getByTestId('start-quick-game-btn')).toBeVisible();
+    await expectNoNextAssetFailures(assetFailures);
+  });
+
+  // Development never reloaded here, so only a production build can fail these.
+  test('campaign tabs open without loading the app again', async ({ page }) => {
+    const assetFailures = collectNextAssetFailures(page);
+
+    await page.goto('/gameplay/campaigns');
+    await waitForHydration(page);
+    const campaignId = await createTestCampaign(page, { persist: true });
+    const campaignUrl = `/gameplay/campaigns/${campaignId}`;
+    await markLoadedPage(page);
+
+    for (const tab of ['/personnel', '/forces', '/missions']) {
+      const link = page.locator(`nav a[href="${campaignUrl}${tab}"]`).first();
+      await link.click();
+      await expect(page).toHaveURL(`${campaignUrl}${tab}`);
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expectPageNotLoadedAgain(page);
+    }
+    await expectNoNextAssetFailures(assetFailures);
+  });
+
+  test('a compendium unit opens without loading the app again', async ({
+    page,
+  }) => {
+    const assetFailures = collectNextAssetFailures(page);
+
+    await page.goto('/compendium/units');
+    await waitForHydration(page);
+    const unit = page
+      .locator('main tbody a[href^="/compendium/units/"]')
+      .first();
+    const href = await unit.getAttribute('href');
+    await markLoadedPage(page);
+    await unit.click();
+
+    await expect(page).toHaveURL(href ?? '');
+    await expect(
+      page.locator('main tbody a[href^="/compendium/units/"]'),
+    ).toHaveCount(0);
+    await expect(page.locator('h1').first()).toBeVisible();
+    await expectPageNotLoadedAgain(page);
     await expectNoNextAssetFailures(assetFailures);
   });
 });

@@ -75,7 +75,7 @@ describe('running-with-damage PSRs on the AI, engine and P2P paths', () => {
       }),
       session,
       {
-        movementGrid: makeGrid(),
+        grid: makeGrid(),
         movementByUnit: new Map([
           ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
         ]),

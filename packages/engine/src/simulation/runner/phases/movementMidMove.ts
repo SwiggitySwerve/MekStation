@@ -93,6 +93,7 @@ export function walkRunnerMovementChecks(
     convertingNow: options.convertingNow,
     optionalRules: options.optionalRules,
     startsAfterStanding: options.startsAfterStanding,
+    events: options.events,
     steps,
   });
   const planned = withVehicleControlChecks(

@@ -1447,7 +1447,7 @@ async function expectShotWithheld(
   expect(shotTraces(viewer.tap.frames, shot)).toEqual([]);
   expectGaplessDelivery(viewer.tap);
   await expect(
-    viewer.page.getByLabel('Shooting results', { exact: true }),
+    viewer.page.getByLabel('Shooting Results', { exact: true }),
   ).toHaveCount(0);
   await expectHistoryLacks(viewer.page, ATTACK_HISTORY_TEXT);
   await expect(pass(viewer.page)).toBeEnabled();
@@ -1495,7 +1495,7 @@ async function closeShooting(
   for (const { page, tap } of seats) {
     await expect(battleAdvance(page)).toContainText('Lock Shooting');
     await expect(
-      page.getByLabel('Shooting results', { exact: true }),
+      page.getByLabel('Shooting Results', { exact: true }),
     ).toHaveCount(0);
     expect(frameCountOfType(tap, ATTACK_RESOLVED)).toBe(0);
   }

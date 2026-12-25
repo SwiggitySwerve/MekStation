@@ -65,11 +65,11 @@ export function ReplaySidebar({
     >
       <div className="border-border-theme-subtle flex shrink-0 items-center justify-between border-b px-3">
         <h2 id={heading} className="text-text-theme-primary font-semibold">
-          Replay details
+          Replay Details
         </h2>
         <IconButton
           icon="close"
-          label="Close replay details"
+          label="Close Replay Details"
           onClick={onCloseDetails}
         />
       </div>
@@ -107,10 +107,10 @@ function ReplayDetails({
           clearLabel={source === 'upload' ? 'Clear Upload' : 'Clear Replay'}
           clearAriaLabel={
             source === 'upload'
-              ? 'Clear uploaded file'
+              ? 'Clear Uploaded File'
               : source === 'demo'
-                ? 'Clear demo replay'
-                : 'Clear match-log replay'
+                ? 'Clear Demo Replay'
+                : 'Clear Match-Log Replay'
           }
           eventCount={uploadSummary.count}
           minTurn={uploadSummary.minTurn}
@@ -125,7 +125,7 @@ function ReplayDetails({
       <ReplayTabs activeTab={activeTab} onTabChange={onTabChange} />
       <div className="shrink-0 p-2 lg:p-3">
         {activeTab === 'timeline' ? (
-          <section aria-label="Current event">
+          <section aria-label="Current Event">
             {currentLine ? (
               <ReplayCurrentEvent
                 event={events[replay.currentIndex]}

@@ -228,22 +228,6 @@ export function CampaignNavigation({
         prefetch={false}
         key={tab.id}
         href={tab.href}
-        onClick={(event) => {
-          if (
-            process.env.NODE_ENV !== 'production' ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.shiftKey
-          ) {
-            return;
-          }
-
-          event.preventDefault();
-          window.location.assign(tab.href);
-        }}
         className={variant === 'primary' ? primaryClassName : menuClassName}
         aria-current={isActive ? 'page' : undefined}
       >

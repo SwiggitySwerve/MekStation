@@ -70,6 +70,8 @@ export interface INativeAttackHit {
    * It finds a platoon in the open always, or as the ground has it.
    */
   readonly areaEffect?: 'open' | 'terrain';
+  /** The location struck makes a vehicle roll nothing for its motive system. */
+  readonly sparesMotive?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
@@ -259,6 +261,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly fromFront?: boolean;
   readonly areaEffect?: INativeAttackHit['areaEffect'];
   readonly destroysRotor?: boolean;
+  readonly sparesMotive?: boolean;
   /** The physical phase when left out. */
   readonly phase?: GamePhase;
 }): readonly IGameEvent[] | null {

@@ -262,7 +262,14 @@ function gmCorrectionText(
         ? `${humanLocation(p.location)} destroyed`
         : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
     case 'ammo':
-      return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
+      return [
+        'Ammo',
+        // The icon in front of the row says "Ammo" already.
+        ammoBinTitle(p.binId)?.replace(/ Ammo(?=,|$)/, ''),
+        plural(p.remainingRounds, 'round'),
+      ]
+        .filter(Boolean)
+        .join(': ');
     case 'initiative':
       return `Initiative: ${turnSideLabel(p.winner, sides)} won, ${turnSideLabel(p.firstMover, sides)} moves first`;
     case 'rescue':

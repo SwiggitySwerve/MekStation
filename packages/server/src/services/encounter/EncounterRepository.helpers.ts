@@ -286,17 +286,3 @@ export function insertEncounterRow(
     now,
   );
 }
-
-export function recalculateEncounterStatus(
-  id: string,
-  getEncounterById: (id: string) => IEncounter | null,
-  updateStatus: (id: string, status: EncounterStatus) => void,
-): void {
-  const encounter = getEncounterById(id);
-  if (!encounter) return;
-  const newStatus = recalculateEncounterLifecycleStatus(encounter);
-
-  if (newStatus !== encounter.status) {
-    updateStatus(id, newStatus);
-  }
-}

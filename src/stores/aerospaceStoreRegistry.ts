@@ -8,6 +8,7 @@
 import { StoreApi } from 'zustand';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   AerospaceEngineType,
@@ -117,7 +118,7 @@ const aerospaceRegistry = createStoreRegistry<
   AerospaceState,
   CreateAerospaceOptions
 >({
-  storageKeyPrefix: 'megamek-aerospace',
+  storageKeyPrefix: DRAFT_PREFIX.aerospace,
   registryName: 'AerospaceStoreRegistry',
   createStore: createAerospaceStore,
   createNewStore: createNewAerospaceStore,
