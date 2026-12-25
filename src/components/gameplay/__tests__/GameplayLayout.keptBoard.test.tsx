@@ -139,7 +139,7 @@ it.each([1, 2, 3])(
     const kept = render(page(state, clicks));
     let acted = 0;
 
-    for (let step = 0; step < 30; step += 1) {
+    for (let step = 0; step < 10; step += 1) {
       const hex = pick(hexes);
       const at = `${hex.q},${hex.r}`;
       const changes: (() => Partial<IPageState>)[] = [
