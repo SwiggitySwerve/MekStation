@@ -71,6 +71,11 @@ export interface IGameCreatedPayload {
    * A battle recorded before them does not carry it.
    */
   readonly searchlights?: true;
+  /**
+   * A torso goes with the armor of both arcs (`torsoLoss.ts`). A battle
+   * recorded before this does not carry it.
+   */
+  readonly wholeTorsoLoss?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */

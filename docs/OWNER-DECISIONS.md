@@ -61,6 +61,9 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it. Not built.
 - **Signed orders wait** until a game can move between devices (24 December 2026).
 - **"Find a friend's club or group" and "Share chosen items with a peer" wait** (24 December 2026). Both are under [Later](OPEN-WORK.md#later).
+- **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Not built.
+- **A new Solo company's first unit offers are there on its start date** (24 December 2026). Kept as built.
+- **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again. Being built.
 
 ## Gun emplacements are for look-up only
 
@@ -107,6 +110,9 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Not built.
 - **No Sensor Ghosts or Intel Advantage.** 24 December 2026: remove these two unused battle modifiers. The 'Mech quirk `sensor_ghosts` stays. Not done yet.
 - **Kept as built, though MegaMek differs.** 24 December 2026: a vehicle that fails to back over a level stays in its hex; indirect artillery is ordered in the weapon phase; Artillery Support is one Thumper with six shells, one a turn.
+- **The computer keeps playing simply.** 24 December 2026: it gives no charges, implants, clubs or strikes on buildings. Players can.
+- **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026. Being built.
+- **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026. Being built.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 

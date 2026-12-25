@@ -45,28 +45,16 @@
   --systems-space: calc(48px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(2)) {
-  --systems-space: calc(
-    96px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
-      var(--shelf-space, 0px)
-  );
+  --systems-space: calc(96px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(3)) {
-  --systems-space: calc(
-    144px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
-      var(--shelf-space, 0px)
-  );
+  --systems-space: calc(144px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(4)) {
-  --systems-space: calc(
-    192px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
-      var(--shelf-space, 0px)
-  );
+  --systems-space: calc(192px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(5)) {
-  --systems-space: calc(
-    240px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
-      var(--shelf-space, 0px)
-  );
+  --systems-space: calc(240px + var(--refusal-space, 0px));
 }
 /* An order that is refused has its reason on a line of its own. */
 .battle:has(.systems:not([hidden]) [data-refusal]) {
@@ -725,6 +713,18 @@ section.panel[data-battle-panel='orders'] {
 .controls .status :is([data-testid='turn-number'], strong) {
   display: inline;
 }
+/* One line each: a taller pill reaches the turn list and the units under it. */
+.controls
+  .status
+  :is([data-testid='battle-goal'], [data-testid='battle-standing']) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.controls .status > span {
+  min-width: 0;
+}
 /* The amber count says units still owe an action. It takes no width, so the
    phase pill and the panel under it stay centered. */
 .pendingSlot {
@@ -821,68 +821,64 @@ section.panel[data-battle-panel='orders'] {
   justify-content: center;
   gap: 6px;
 }
-/* A small screen has no height for one more row: Request Spot, unless its
-   refusal has to be read, and the closed dump orders stand as icons beside the
-   first order. */
+/* A small screen has no height for a row per order: two or more orders with an
+   icon share the first row as icons. The question an order asks names it. An
+   order without an icon, a refusal and the open dump orders keep their rows. */
 @media (max-width: 479px), (max-height: 539px) {
-  .battle:has(
-    .systems
-      > :nth-child(n + 2)
-      [data-command-id='utility.request-spot']:enabled
-  ) {
-    --beside-space: 48px;
-  }
-  .battle:has(.systems > details:nth-child(n + 2):not([open])) {
-    --shelf-space: 48px;
-  }
   .systems:has(
-    > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
-  ),
-  .systems:has(> details:nth-child(n + 2):not([open])) {
+    > [data-icon-order]:not([open]) ~ [data-icon-order]:not([open])
+  ) {
     display: grid;
-    grid-template-columns: auto auto auto;
-    justify-content: start;
+    grid-template-columns: repeat(5, 44px) auto;
     justify-items: start;
   }
-  .systems
-    > :nth-child(n + 2):has([data-command-id='utility.request-spot']:enabled) {
-    grid-area: 1 / 2;
-  }
-  .systems > details:nth-child(n + 2):not([open]) {
-    grid-area: 1 / 3;
-  }
-  .systems > details:nth-child(n + 2)[open] {
+  .systems:has(> [data-icon-order]:not([open]) ~ [data-icon-order]:not([open]))
+    > * {
     grid-column: 1 / -1;
   }
-  .systems > details:nth-child(n + 2):not([open]) > summary [data-order-words] {
-    display: none;
+  .systems:has(> [data-icon-order]:not([open]) ~ [data-icon-order]:not([open]))
+    > [data-icon-order]:not([open]) {
+    grid-column: auto;
+    order: -1;
   }
   .controls
-    .systems
-    > :nth-child(n + 2)
-    [data-command-id='utility.request-spot']:enabled {
+    .systems:has(
+      > [data-icon-order]:not([open]) ~ [data-icon-order]:not([open])
+    )
+    > [data-icon-order]:not([open])
+    > :is(button, summary) {
     width: 44px;
     padding: 0;
   }
-  .systems
-    > :nth-child(n + 2)
-    [data-command-id='utility.request-spot']:enabled
+  .systems:has(> [data-icon-order]:not([open]) ~ [data-icon-order]:not([open]))
+    > [data-icon-order]:not([open])
     [data-order-words] {
     display: none;
   }
-}
-/* The volley's chips stand to the right: a mount order gives up its words too.
-   The question it asks before it turns names the mount. */
-@media (max-width: 479px) {
-  .systems:has(
-      > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
-    )
-    > :not(details)
-    [data-order-words],
-  .systems:has(> details:nth-child(n + 2):not([open]))
-    > :not(details)
-    [data-order-words] {
-    display: none;
+  .battle:has(
+    .systems:not([hidden])
+      > [data-icon-order]:not([open])
+      ~ [data-icon-order]:not([open])
+  ) {
+    --systems-space: calc(48px + var(--refusal-space, 0px));
+  }
+  .battle:has(
+      .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(.systems > :is(:not([data-icon-order]), [open])) {
+    --systems-space: calc(96px + var(--refusal-space, 0px));
+  }
+  .battle:has(
+      .systems:not([hidden])
+        > [data-icon-order]:not([open])
+        ~ [data-icon-order]:not([open])
+    ):has(
+      .systems
+        > :is(:not([data-icon-order]), [open])
+        ~ :is(:not([data-icon-order]), [open])
+    ) {
+    --systems-space: calc(144px + var(--refusal-space, 0px));
   }
 }
 .systems [data-order-confirmation] {

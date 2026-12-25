@@ -23,6 +23,7 @@ import {
 
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
+import { TORSO_LOSS_OPENING } from '../torsoLoss';
 import { createEventBase } from './base';
 
 type GameCreatedEventArgs = [
@@ -89,6 +90,7 @@ export function createGameCreatedEvent(
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...searchlightOpening(input.config),
+    ...TORSO_LOSS_OPENING,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),
