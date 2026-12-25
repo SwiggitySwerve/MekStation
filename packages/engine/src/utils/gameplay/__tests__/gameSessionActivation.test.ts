@@ -69,7 +69,7 @@ it('five ProtoMechs act in one activation, whoever of the Point is left', () => 
     ...Object.fromEntries(protos.map((id) => [id, proto(id)])),
   } as unknown as typeof units;
   const order = (own: readonly string[]) =>
-    alternatingActivations(own, ['opponent-1', 'opponent-2'], field);
+    alternatingActivations([own, ['opponent-1', 'opponent-2']], field);
   expect(order(['player-1', ...protos])).toEqual([
     'player-1',
     'opponent-1',

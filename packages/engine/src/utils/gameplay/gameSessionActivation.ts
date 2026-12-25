@@ -5,11 +5,13 @@ import {
   GameSide,
   LockState,
   type IGameSession,
+  type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
 import { alternatingOrder } from './alternatingOrder';
+import { battleSides } from './battleSides';
 import {
   isEarlyPhysical,
   physicalWindowStart,
@@ -122,16 +124,30 @@ function activationsOf(
   return activations;
 }
 
-/** The two sides' units in the order they act, the leading side first. */
+/** The sides' units in the order they act; `sides` stand in acting order. */
 export function alternatingActivations(
-  leading: readonly string[],
-  replying: readonly string[],
+  sides: readonly (readonly string[])[],
   units: Readonly<Record<string, IUnitGameState>>,
 ): string[] {
   return alternatingOrder(
-    activationsOf(leading, units),
-    activationsOf(replying, units),
+    ...sides.map((unitIds) => activationsOf(unitIds, units)),
   ).flat();
+}
+
+/**
+ * The sides in the order they act this turn. A game master can name another
+ * first side; the others then keep their places behind it.
+ */
+export function sideActingOrder({
+  firstMover = GameSide.Player,
+  sideOrder,
+  units,
+}: Pick<
+  IGameState,
+  'firstMover' | 'sideOrder' | 'units'
+>): readonly GameSide[] {
+  const sides = sideOrder ?? battleSides(units);
+  return [firstMover, ...sides.filter((side) => side !== firstMover)];
 }
 
 /** Eligible actors in alternating order, preserving slots already consumed. */
@@ -140,11 +156,9 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
   const early = isEarlyPhysical(session.currentState);
   const { locked, volleyStarted } = phaseCommitments(session);
   const resolving = volleyStarted || physicalResolutionStarted(session);
-  const firstMover = session.currentState.firstMover ?? GameSide.Player;
-  const opposingSide =
-    firstMover === GameSide.Player ? GameSide.Opponent : GameSide.Player;
-  const firstMoverUnits: string[] = [];
-  const opposingUnits: string[] = [];
+  const bySide = new Map<GameSide | null, string[]>(
+    sideActingOrder(session.currentState).map((side) => [side, []]),
+  );
   for (const gameUnit of session.units) {
     const unit = units[gameUnit.id];
     if (
@@ -156,10 +170,9 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
     )
       continue;
     const side = unit?.side ?? gameUnit.side ?? null;
-    if (side === firstMover) firstMoverUnits.push(gameUnit.id);
-    else if (side === opposingSide) opposingUnits.push(gameUnit.id);
+    bySide.get(side)?.push(gameUnit.id);
   }
-  const order = alternatingActivations(firstMoverUnits, opposingUnits, units);
+  const order = alternatingActivations([...bySide.values()], units);
   return order.filter((unitId) =>
     isPhaseActivationEligible(units[unitId], phase),
   );

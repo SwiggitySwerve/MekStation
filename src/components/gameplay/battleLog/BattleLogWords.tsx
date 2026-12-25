@@ -3,8 +3,15 @@ import React from 'react';
 import { type AppIconName } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { LOG_KINDS } from '@/components/ui/LogKind';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
 import { RollText } from '../RollText';
+import {
+  EXTRA_SIDE_LOOKS,
+  freeForAllName,
+  isExtraSide,
+  sideColor,
+} from '../sideLook';
 
 interface ISign {
   readonly icon: AppIconName;
@@ -69,10 +76,25 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Immobilized: { icon: 'immobilized', className: DANGER },
 };
 
+/** A free-for-all names its sides, so each gets the two signs a side has. */
+const SIDE_SIGNS: Readonly<Record<string, ISign>> = Object.fromEntries(
+  ALL_GAME_SIDES.flatMap((side) => {
+    const name = freeForAllName(side);
+    const className = isExtraSide(side)
+      ? EXTRA_SIDE_LOOKS[side].textClass
+      : sideColor(side, 'text-tactical-allied', 'text-tactical-opposing');
+    return [
+      [`${name} first`, { icon: 'first', className }],
+      [`${name} wins`, { icon: 'trophy', className }],
+    ];
+  }),
+);
+
 /** Words anywhere in a row that have an icon. */
 const SIGNS: Readonly<Record<string, ISign>> = {
   'Player first': { icon: 'first', className: 'text-tactical-allied' },
   'Opponent first': { icon: 'first', className: 'text-tactical-opposing' },
+  ...SIDE_SIGNS,
   Damage: { icon: 'impact', className: 'text-red-400' },
   Miss: { icon: 'close' },
   Passed: { icon: 'check', className: 'text-tactical-success' },

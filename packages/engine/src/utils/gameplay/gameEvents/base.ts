@@ -1,6 +1,7 @@
 import type { IGameEventBase } from '@/types/gameplay';
+import type { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 
-import { type GameEventType, type GamePhase, GameSide } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
 import { generateUUID } from '@/utils/uuid';
 
@@ -20,9 +21,7 @@ export function generateEventId(): string {
  */
 function deriveSide(actorId: string | undefined): GameSide | undefined {
   if (!actorId) return undefined;
-  if (actorId.startsWith('player-')) return GameSide.Player;
-  if (actorId.startsWith('opponent-')) return GameSide.Opponent;
-  return undefined;
+  return ALL_GAME_SIDES.find((side) => actorId.startsWith(`${side}-`));
 }
 
 export function createEventBase(
