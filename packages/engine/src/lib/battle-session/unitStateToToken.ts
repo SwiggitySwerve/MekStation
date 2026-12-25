@@ -1,7 +1,7 @@
 /**
  * Unified `unitStateToToken` projection adapter.
  *
- * Per `wire-combat-behavior-dispatch` (Council #1 PR7), this is the single
+ * This is the single
  * shared call-site that converts `IUnitGameState` into `IUnitToken` for
  * tactical-map and spectator-view rendering. It narrows on
  * `IUnitGameState.combatState.kind` and projects per-type fields
@@ -238,6 +238,23 @@ export function vehicleTurretFacings(
   };
 }
 
+/**
+ * Where a unit's torso points, only while it is turned away from the legs. A
+ * vehicle has none: its turrets are `vehicleTurretFacings`.
+ */
+export function turnedTorsoFacing(
+  unitId: string,
+  state: IUnitGameState,
+  unitType: string | undefined,
+): Pick<IUnitTokenBase, 'secondaryFacing'> {
+  if (state.combatState?.kind === 'vehicle') return {};
+  const facing = ((Math.trunc(state.facing) % 6) + 6) % 6;
+  const secondaryFacing = resolveAttackerTorsoFacing(
+    attackerArcContextFromUnitState(unitId, state, { unitType }),
+  );
+  return secondaryFacing === facing ? {} : { secondaryFacing };
+}
+
 function vehicleAltitudeFromState(
   motionType: GroundMotionType,
   altitude: number | undefined,
@@ -324,18 +341,10 @@ export function unitStateToToken(
   // mutating chassis `facing` (so token renderers keep body orientation intact
   // and combat projections resolve torso/arm vs leg arcs from one owner).
   // Hidden contacts and observed-facing fog snapshots never leak live twist.
-  const normalizedBaseFacing = ((Math.trunc(state.facing) % 6) + 6) % 6;
-  // A vehicle's turrets are drawn by its own token, from the same owner.
-  const effectiveTorsoFacing =
-    !isHidden &&
-    fog.facing === undefined &&
-    state.combatState?.kind !== 'vehicle'
-      ? resolveAttackerTorsoFacing(
-          attackerArcContextFromUnitState(unitId, state, {
-            unitType: unitInfo.unitType,
-          }),
-        )
-      : normalizedBaseFacing;
+  const torso =
+    isHidden || fog.facing !== undefined
+      ? {}
+      : turnedTorsoFacing(unitId, state, unitInfo.unitType);
 
   // The shared base used by every variant. Typed as `IUnitTokenBase` so it
   // doesn't carry a `unitType` discriminator yet — each branch tags it below.
@@ -345,9 +354,7 @@ export function unitStateToToken(
     side: unitInfo.side,
     position: state.position,
     facing: state.facing,
-    ...(effectiveTorsoFacing !== normalizedBaseFacing
-      ? { secondaryFacing: effectiveTorsoFacing }
-      : {}),
+    ...torso,
     ...(state.mountFacings && !isHidden
       ? { mountFacings: state.mountFacings }
       : {}),

@@ -37,10 +37,7 @@ import {
   resolveBattleArmorArmorSelection,
   resolveBattleArmorSourceArmorTech,
 } from './armorSelection';
-import {
-  battleArmorArmManipulators,
-  manipulatorTypeToInternalName,
-} from './manipulators';
+import { unmountedManipulators } from './manipulators';
 import {
   BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME,
   projectBattleArmorSecondaryMPForMass,
@@ -285,46 +282,16 @@ export function projectBattleArmorStateToBlkSource(
   }
 
   const squadBlockKey = isClanChassis ? 'Point' : 'Squad';
-  if (state.chassisType === BattleArmorChassisType.BIPED) {
-    const existingSquadLines = blocks[squadBlockKey] ?? [];
-    const existingArms = battleArmorArmManipulators(
-      existingSquadLines.map((line) => ({ equipmentId: line })),
-    );
-    const armSelections = [
-      {
-        selected: state.leftManipulator,
-        mounted: existingArms.leftArm,
-        tag: ':LA',
-        label: 'Left arm',
-      },
-      {
-        selected: state.rightManipulator,
-        mounted: existingArms.rightArm,
-        tag: ':RA',
-        label: 'Right arm',
-      },
-    ] as const;
-
-    for (const arm of armSelections) {
-      if (arm.selected === ManipulatorType.NONE || arm.mounted !== null) {
-        continue;
-      }
-      if (arm.selected === ManipulatorType.CARGO_LIFTER) {
-        return {
-          ok: false,
-          reason: `${arm.label} Cargo Lifter manipulator requires an explicit lift capacity (:SIZE:) to compute suit mass`,
-        };
-      }
-      const internalName = manipulatorTypeToInternalName(arm.selected);
-      if (!internalName) {
-        return {
-          ok: false,
-          reason: `${arm.label} manipulator "${String(arm.selected)}" has no pinned mass mapping`,
-        };
-      }
-      if (!blocks[squadBlockKey]) blocks[squadBlockKey] = [];
-      blocks[squadBlockKey].push(`${internalName}${arm.tag}`);
-    }
+  for (const { arm, type, line } of unmountedManipulators(
+    state,
+    (blocks[squadBlockKey] ?? []).map((line) => ({ equipmentId: line })),
+  )) {
+    if (type === ManipulatorType.CARGO_LIFTER)
+      return {
+        ok: false,
+        reason: `${arm} Cargo Lifter manipulator requires an explicit lift capacity (:SIZE:) to compute suit mass`,
+      };
+    (blocks[squadBlockKey] ??= []).push(line);
   }
 
   if (shouldSynthesizeMechanicalJumpBooster(state)) {
@@ -334,10 +301,8 @@ export function projectBattleArmorStateToBlkSource(
     );
   }
 
-  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(
-    state,
-    { normalizeLegacyZeroToStandard: true },
-  );
+  const { armorTypeCode, armorEdited } =
+    resolveBattleArmorArmorSelection(state);
   const armorTech =
     resolveBattleArmorSourceArmorTech(state, armorEdited) ??
     standardArmorTechLevel(

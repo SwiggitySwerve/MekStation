@@ -42,6 +42,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
 
 /** Whether this battle's hits can breach at all. */
@@ -126,13 +127,50 @@ function afterDamage(
     'impactresistant'
       ? 1
       : 0);
-  const roll = roll2d6(d6Roller).total;
+  const first = roll2d6(d6Roller).total;
+  const reroll =
+    first >= target
+      ? rerollWithEdge(unit, 'edge_when_breach', d6Roller)
+      : undefined;
+  const roll = reroll?.roll ?? first;
+  const rolled = {
+    target,
+    ...reroll,
+    roll,
+    ...(reroll ? { edgeSupersededRoll: first } : {}),
+  };
   const dumping =
     (vehicle || torso) &&
     Object.values(unit.ammoState ?? {}).some((bin) => bin.dump === 'dumping');
-  return roll >= target || dumping
-    ? breach(session, hit.unitId, base, { roll, target })
+  if (roll >= target || dumping)
+    return breach(session, hit.unitId, base, rolled);
+  return reroll
+    ? appendCheck(session, {
+        unitId: unit.id,
+        location: base,
+        ...rolled,
+        held: true,
+      })
     : session;
+}
+
+/** Record a breach, or a point of Edge that prevented one. */
+function appendCheck(
+  session: IGameSession,
+  payload: ILocationBreachedPayload,
+): IGameSession {
+  const { turn, phase } = session.currentState;
+  return appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.LocationBreached,
+      turn,
+      phase,
+      payload.unitId,
+    ),
+    payload,
+  });
 }
 
 /** A location that is already off, or already breached. */
@@ -146,6 +184,7 @@ function isGone(
     session.events.some(
       ({ type, payload }) =>
         type === GameEventType.LocationBreached &&
+        !(payload as ILocationBreachedPayload).held &&
         (payload as ILocationBreachedPayload).unitId === unit.id &&
         (payload as ILocationBreachedPayload).location === location,
     )
@@ -157,7 +196,7 @@ function breach(
   session: IGameSession,
   unitId: string,
   location: string,
-  rolled: { readonly roll?: number; readonly target?: number } = {},
+  rolled: Omit<ILocationBreachedPayload, 'unitId' | 'location'> = {},
 ): IGameSession {
   const unit = session.currentState.units[unitId];
   if (!unit || unit.destroyed || isGone(session, unit, location))
@@ -179,17 +218,7 @@ function breach(
     }
   }
 
-  let next = appendEvent(session, {
-    ...createEventBase(
-      session.id,
-      session.events.length,
-      GameEventType.LocationBreached,
-      turn,
-      phase,
-      unitId,
-    ),
-    payload: { unitId, location, ...rolled },
-  });
+  let next = appendCheck(session, { unitId, location, ...rolled });
   const destroy = (cause: 'damage' | 'pilot_death' | 'engine_destroyed') =>
     appendUnitDestroyedEvent(next, { turn, phase, unitId, cause });
 

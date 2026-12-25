@@ -12,7 +12,7 @@ import type {
 } from '@/lib/multiplayer/matchHistoryTypes';
 import type { IGameEndedPayload, IGameEvent } from '@/types/gameplay';
 
-import { playerLabel } from '@/lib/multiplayer/playerLabel';
+import { playerLabel, seatPlayerLabel } from '@/lib/multiplayer/playerLabel';
 import {
   isMatchNotFound,
   type IMatchMeta,
@@ -22,7 +22,7 @@ import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerSt
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import {
   battleSidesOfSeats,
-  sideOfPlayer,
+  sidesOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
 import { deleteReplay } from '@/lib/replay-library/deleteReplay';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
@@ -41,7 +41,10 @@ type MatchStore = IMatchStore &
   Partial<
     Pick<
       DurableMatchStore,
-      'readGameEndedAt' | 'deleteFinishedMatch' | 'recheckMatchRecord'
+      | 'readGameEndedAt'
+      | 'deleteFinishedMatch'
+      | 'recheckMatchRecord'
+      | 'checkMatchRecordAhead'
     >
   >;
 
@@ -94,12 +97,12 @@ async function sidesOf(meta: IMatchMeta): Promise<readonly ISide[]> {
     players: seats.flatMap((seat) => {
       if (seat.side !== side) return [];
       if (seat.kind === 'ai') return [COMPUTER];
-      return seat.occupant ? [playerLabel(seat.occupant)] : [];
+      return seat.occupant ? [seatPlayerLabel(seat, seats)] : [];
     }),
   }));
 }
 
-/** The result as `playerId` saw it, or the winners for a player without a side. */
+/** The result as `playerId` saw it, or the winners for one with no side or several. */
 function resultFor(
   meta: IMatchMeta,
   playerId: string,
@@ -107,8 +110,9 @@ function resultFor(
   sides: readonly ISide[],
 ): MatchHistoryResult {
   if (winner === 'draw') return { kind: 'draw' };
-  const own = sideOfPlayer(meta.sideAssignments, playerId);
-  if (own !== undefined) return { kind: own === winner ? 'won' : 'lost' };
+  const [own, another] = sidesOfPlayer(meta.sideAssignments, playerId);
+  if (own !== undefined && another === undefined)
+    return { kind: own === winner ? 'won' : 'lost' };
   return {
     kind: 'winner',
     players: sides.flatMap((side) =>
@@ -134,8 +138,8 @@ function keptBecause(meta: IMatchMeta): string | null {
  * Cost: every closed match's details are read, then one SQL query per match of
  * this player finds its end. Only the matches returned have their whole event
  * list read. Their signed record is checked on the first visit after a start
- * (about 100 ms for 1,000 events) and again only when something stored in it
- * changed. Other requests get their turn between two battles.
+ * and again only when something stored in it changed. Other requests get their
+ * turn between two battles and while signatures are checked.
  */
 export async function readMatchHistory(
   store: MatchStore,
@@ -161,6 +165,8 @@ export async function readMatchHistory(
     // record; only the committed history says the battle ended.
     let events;
     try {
+      await store.checkMatchRecordAhead?.(meta.matchId);
+      // `recheckMatchRecord` still gives the verdict, on what is stored now.
       events = await readEffectiveCommittedEvents(
         store,
         meta.matchId,

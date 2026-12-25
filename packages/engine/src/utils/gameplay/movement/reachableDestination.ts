@@ -20,10 +20,7 @@ import type {
 } from './reachableProjectionTypes';
 
 import { withPendingAltitudeControlProjection } from './altitudeControlAccounting';
-import {
-  getPavementRoadBonusMP,
-  movementCostContextForCapability,
-} from './calculations';
+import { movementCostContextForCapability } from './calculations';
 import { withPendingConversionProjection } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
 import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
@@ -40,6 +37,7 @@ import {
   formatReservedMovementCostReason,
   formatReservedMovementNoun,
 } from './reachableProjectionHelpers';
+import { roadBonusOn } from './roadBonus';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { deriveStandUpProjection } from './standUpProjection';
@@ -194,7 +192,8 @@ function buildDestinationProjectionContext(input: {
   const maxPathCost =
     input.mpType === MovementType.Jump
       ? pathBudget
-      : pathBudget + getPavementRoadBonusMP(movementMode, costContext);
+      : pathBudget +
+        roadBonusOn(input.grid, [origin], movementMode, costContext);
   const postureLabels = destinationPostureLabels(input.unit);
 
   return {
@@ -238,6 +237,7 @@ function buildDestinationProjectionContext(input: {
     standUpProjection: deriveStandUpProjection(
       input.unit,
       input.capability,
+      input.grid,
       input.standUpMode,
       input.ruleOptions,
     ),

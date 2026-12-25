@@ -1,5 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { withoutBuildings } from '@/simulation/ai/AIWalls';
 import {
   type Facing,
   GameEventType,
@@ -14,6 +15,7 @@ import {
   type IUnitPosition,
 } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { minesMetOnTheWay } from '@/utils/gameplay/minefields/mineState';
 import { groundEntries } from '@/utils/gameplay/minefields/sessionMines';
 import {
   clearPendingAltitudeControlMovementCost,
@@ -53,6 +55,7 @@ import {
 } from '@/utils/gameplay/movement/groundTurnRules';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
+import { orderOfTheTurn } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { jumpPostureBlockedReason } from '@/utils/gameplay/movement/standaloneStandUp';
 import {
   planMovement,
@@ -64,9 +67,9 @@ import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
-import { applyRunnerExtremeGravity } from './movementExtremeGravity';
 import { walkRunnerMovementChecks } from './movementMidMove';
 import { applyMovementMinefieldEffects } from './movementMines';
+import { endRunnerMovingOn } from './movementStandUp';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
 
@@ -184,16 +187,20 @@ function resolveRunnerLegContext(options: {
   };
 }
 
-/** A leg's mover, order and capability as planned (see `backwardMove.ts`). */
+/** A leg as planned (see `backwardMove.ts` and `AIWalls.ts`). */
 function plannedLeg<
   T extends {
+    readonly grid: IHexGrid;
     readonly unit: IGameState['units'][string];
     readonly payload: IMovementEvent['payload'];
     readonly validationCapability: IMovementCapability;
     readonly optionalRules?: readonly string[];
   },
->(leg: T): T {
-  const { payload, unit, validationCapability } = leg;
+>(order: T): T {
+  const { payload, unit, validationCapability } = order;
+  const leg = payload.avoidsBuildings
+    ? { ...order, grid: withoutBuildings(order.grid, unit.position) }
+    : order;
   if (!payload.backward) return leg;
   const { backward: _, ...planned } = payload;
   return {
@@ -354,13 +361,31 @@ export function commitValidatedMovement(
   const reserveOptions = committedMovementDeclaredReserveOptions(
     legContext.committedContext,
   );
+  // The unit it was planned for lay down, and has stood up for this move.
+  const stood = unit.prone
+    ? ({
+        standUpAttempt: true,
+        standUpSucceeded: true,
+        standUpMode: 'normal',
+      } as const)
+    : {};
 
-  let nextState = applyMovementEvent(currentState, unitId, {
-    ...committedPayload,
-    hexesMoved: decomposition.hexesMoved,
-    steps: decomposition.steps,
-    ...(legContext.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
-  });
+  // A second order of the turn records what it adds to the first.
+  const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
+    { events, currentState },
+    unit,
+    { heatGenerated, hexesMoved: decomposition.hexesMoved },
+  );
+  let nextState = applyMovementEvent(
+    endRunnerMovingOn(currentState, unitId),
+    unitId,
+    {
+      ...committedPayload,
+      ...ofTheTurn,
+      steps: decomposition.steps,
+      ...(legContext.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
+    },
+  );
   const convertingNow = hasPendingConversionMovementCost(
     legContext.committedContext.pendingConversion,
   );
@@ -387,9 +412,10 @@ export function commitValidatedMovement(
         path,
         ...(payload.backward ? { backward: true } : {}),
         mpUsed: committedPayload.mpUsed,
-        heatGenerated: committedPayload.heatGenerated,
+        heatGenerated: heatAdded,
         ...reserveOptions,
-        hexesMoved: decomposition.hexesMoved,
+        ...stood,
+        ...ofTheTurn,
         straightHexes: decomposition.straightHexes,
         turningMpCost: decomposition.turningMpCost,
         netDisplacement: decomposition.netDisplacement,
@@ -414,9 +440,11 @@ export function commitValidatedMovement(
       facing: committedPayload.facing as Facing,
       movementType: committedPayload.movementType,
       mpUsed: committedPayload.mpUsed,
-      heatGenerated: committedPayload.heatGenerated,
+      heatGenerated: heatAdded,
       path,
+      ...stood,
       ...(payload.backward ? { backward: true } : {}),
+      ...(ofTheTurn.afterFall ? ofTheTurn : {}),
     },
     fromFacing: unit.facing as Facing,
     steps: decomposition.steps,
@@ -431,7 +459,7 @@ export function commitValidatedMovement(
   nextState = walked.state;
   // A unit that fell on the way rolls nothing more.
   const moved = entryAt(nextState.units, unitId);
-  const fell = walked.ended !== undefined && (moved.prone || moved.destroyed);
+  const fell = moved.destroyed || (walked.ended !== undefined && moved.prone);
 
   if (!fell) {
     nextState = queueMovementDamagePSRs({
@@ -443,8 +471,6 @@ export function commitValidatedMovement(
       sprint: {
         mpUsed: committedPayload.mpUsed,
         capability: legContext.capability,
-        grid,
-        destination: committedPayload.to,
       },
       movementMode: legContext.capability.movementMode,
       unitHeightProfile: legContext.capability.unitHeightProfile,
@@ -455,26 +481,20 @@ export function commitValidatedMovement(
       steps: decomposition.steps,
     });
   }
-  if (!walked.ended) {
-    nextState = applyRunnerExtremeGravity(nextState, options, {
-      movementType: committedPayload.movementType,
-      mpUsed: committedPayload.mpUsed,
-      path,
-      capability: legContext.capability,
+  if (!minesMetOnTheWay(currentState, committedPayload)) {
+    nextState = applyMovementMinefieldEffects({
+      currentState: nextState,
+      events,
+      gameId,
+      grid,
+      unitId,
+      steps: walked.ended
+        ? groundEntries(walked.ended.path)
+        : decomposition.steps,
+      d6Roller,
+      manifestsByUnit: options.manifestsByUnit,
     });
   }
-  nextState = applyMovementMinefieldEffects({
-    currentState: nextState,
-    events,
-    gameId,
-    grid,
-    unitId,
-    steps: walked.ended
-      ? groundEntries(walked.ended.path)
-      : decomposition.steps,
-    d6Roller,
-    manifestsByUnit: options.manifestsByUnit,
-  });
   if (!fell) {
     nextState = queueMovementTerrainPSRs({
       currentState: nextState,

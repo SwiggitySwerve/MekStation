@@ -10,6 +10,7 @@ export type {
   GmCombatInterventionCorrection,
   IGmCombatAttackResolutionCorrection,
   IGmCombatDamageCriticalCorrection,
+  IGmCombatEquipmentRestoreCorrection,
   IGmCombatHeatAmmoCorrection,
   IGmCombatInterventionCommandPayload,
   IGmCombatInterventionDomainPayload,
@@ -49,8 +50,6 @@ export type {
   IGmTimeCascadePublicEffect,
 } from './GmTimeCascadeInterventionTypes';
 
-export type { IGmUnitReloadInterventionCommandPayload } from './GmUnitReloadInterventionTypes';
-
 export type {
   GmAuthorityDecision,
   IGmAuthorityContext,
@@ -63,11 +62,9 @@ export type {
 export type {
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
-  IActionLedgerNormalActionInput,
   IActionLedgerRecord,
   IGmVisibleActionLedgerRecord,
   IPlayerVisibleActionLedgerRecord,
-  NormalActionLedgerRecord,
 } from './ActionLedgerTypes';
 
 export type {

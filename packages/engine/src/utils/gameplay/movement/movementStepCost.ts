@@ -1,4 +1,8 @@
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+  MovementTravelMode,
+} from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -6,7 +10,6 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getTerrainFeatureMovementCostModifier } from '@/utils/gameplay/terrainMovementCost';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
 import { BACKWARD_LEVEL_BLOCKED, levelsBetween } from './backwardMove';
@@ -100,7 +103,7 @@ export function summarizeMovementTerrain(
 }
 
 export function movementTerrainEntryBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: IMovementTerrainSummary;
   readonly elevation: number;
   readonly context: IMovementCostContext;
@@ -151,7 +154,7 @@ export function movementTerrainEntryBlockedReason(input: {
  * 3307-3374). Every unit moves with care here, as MegaMek's default does.
  */
 export function poorVisibilityMovementCost(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   const conditions = context.environmentalConditions;
@@ -177,7 +180,7 @@ export function poorVisibilityMovementCost(
 }
 
 export function waterTerrainBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: IMovementTerrainSummary;
   readonly context: IMovementCostContext;
 }): string | undefined {
@@ -196,7 +199,7 @@ export function waterTerrainBlockedReason(input: {
 
 export function terrainFeatureMovementCost(input: {
   readonly terrainFeatures: readonly TerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
 }): number {
   return input.terrainFeatures.reduce((total, feature) => {
@@ -216,12 +219,12 @@ export function terrainFeatureMovementCost(input: {
 
 /**
  * MP the pilot's abilities take off a hex's terrain cost. MegaMek
- * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); it has jungle too,
- * which this game's maps do not.
+ * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); woods and jungle
+ * give the same relief.
  */
 function pilotTerrainRelief(
   terrain: TerrainType,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   const abilities = context.pilotAbilities ?? [];
@@ -233,7 +236,8 @@ function pilotTerrainRelief(
         footCavalryRelief(context)
       );
     case TerrainType.LightWoods:
-    case TerrainType.HeavyWoods: {
+    case TerrainType.HeavyWoods:
+    case TerrainType.Jungle: {
       const mimics =
         context.animalMimicGait === true &&
         context.movementTerrainProfile !== 'infantry' &&
@@ -257,8 +261,8 @@ function pilotTerrainRelief(
   }
 }
 
-/** Foot Cavalry spares leg movers 1 MP in rough, rubble and woods
- * (Terrain.java:441,464,580). */
+/** Foot Cavalry spares leg movers 1 MP in rough, rubble, woods
+ * and jungle (Terrain.java:441,464,580). */
 function footCavalryRelief(context: IMovementCostContext): number {
   return context.infantryTraits?.legs === true &&
     hasSPA(context.pilotAbilities ?? [], 'foot_cav')
@@ -272,7 +276,7 @@ interface IMovementElevationStepCostInput {
   readonly toCoord: IHexCoordinate;
   readonly toElevation: number;
   readonly terrainFeatures: readonly TerrainFeature[];
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly hasPavementSurfaceFeature: boolean;
   readonly context: IMovementCostContext;
   readonly result: IMutableMovementElevationStepCost;
@@ -373,7 +377,7 @@ export function movementElevationStepCost(
 }
 
 function movementElevationCost(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
   elevationDelta: number,
   result: IMutableMovementElevationStepCost,
@@ -410,7 +414,7 @@ function movementElevationCost(
 }
 
 function elevationCostMultiplier(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number {
   if (
@@ -447,7 +451,7 @@ function hasFrogmanWaterMovement(context: IMovementCostContext): boolean {
   );
 }
 
-function isBattleMechGroundMovement(movementType: UnitMovementType): boolean {
+function isBattleMechGroundMovement(movementType: MovementTravelMode): boolean {
   return movementType === 'walk' || movementType === 'run';
 }
 

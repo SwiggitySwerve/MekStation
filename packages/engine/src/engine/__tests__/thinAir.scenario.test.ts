@@ -7,6 +7,7 @@
 import type {
   IGameEvent,
   IGameSession,
+  IGameUnit,
   ILocationBreachedPayload,
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
@@ -113,6 +114,72 @@ describe('a breach check after a hit', () => {
     const after = withHullBreaches(hit, from, die.roll);
     expect(die.drawn()).toBe(drawn);
     expect(breached(after.events)).toHaveLength(count);
+  });
+
+  // applyBreachEdge, TWGameManager.java:23608-23640.
+  it.each<[string, number[], Partial<IGameUnit>, object]>([
+    [
+      'holds after a better second roll',
+      [5, 5, 2, 3],
+      {},
+      { drawn: 4, breached: [], edge: 0, note: { roll: 5, held: true } },
+    ],
+    [
+      'gives way after a second bad roll',
+      [5, 5, 6, 6, 1, 1],
+      { edgePointsRemaining: 2 },
+      { drawn: 4, breached: ['right_arm'], edge: 1, note: { roll: 12 } },
+    ],
+    [
+      'costs nothing when the first roll holds',
+      [5, 4],
+      {},
+      { drawn: 2, breached: [], edge: 1, note: undefined },
+    ],
+    [
+      'has no second roll without a point',
+      [5, 5],
+      { edgePointsRemaining: 0 },
+      { drawn: 2, breached: ['right_arm'], edge: 0, note: { roll: 10 } },
+    ],
+    [
+      'has no second roll without the ability',
+      [5, 5],
+      { abilities: [] },
+      { drawn: 2, breached: ['right_arm'], edge: 1, note: { roll: 10 } },
+    ],
+  ])('with Edge, the hull %s', (_name, faces, pilot, expected) => {
+    const { session } = catalogBattle(ATLAS, 3, ATLAS, [], {
+      conditions: createEnvironmentalConditions({ atmosphere: 'vacuum' }),
+      targetPilot: {
+        abilities: ['edge_when_breach'],
+        edgePointsRemaining: 1,
+        ...pilot,
+      },
+    });
+    const { hit, from } = struck(session.getSession(), 'right_arm', 20);
+    const die = dice(...faces);
+    const after = withHullBreaches(hit, from, die.roll);
+    const checks = after.events.slice(from + 1);
+    const unit = after.currentState.units.target;
+    expect({
+      drawn: die.drawn(),
+      breached: unit.componentDamage?.breachedLocations ?? [],
+      edge: unit.edgePointsRemaining,
+      note: checks[0]?.payload,
+    }).toMatchObject(expected);
+    expect(
+      deriveState(after.id, JSON.parse(JSON.stringify(after.events))).units
+        .target,
+    ).toEqual(unit);
+    // A location that held can still be breached by the next hit.
+    if (faces.length === 4) {
+      const again = struck(after, 'right_arm', 0);
+      expect(
+        withHullBreaches(again.hit, again.from, dice().roll).currentState.units
+          .target.componentDamage?.breachedLocations,
+      ).toEqual(['right_arm']);
+    }
   });
 
   it('is rolled in a live battle, and the log replays to the same state', () => {
@@ -298,6 +365,47 @@ describe('units in air too thin to breathe', () => {
     if (refused)
       expect(start).toThrow(/target cannot fight in vacuum or trace air/);
     else expect(start).not.toThrow();
+  });
+});
+
+describe('units in air that harms whoever breathes it', () => {
+  // PlanetaryConditions.java:664-693 and ConvInfantry.java:1204.
+  it.each<[string, 'tainted' | 'toxic' | undefined]>([
+    [ATLAS, undefined],
+    [
+      'battlemechs/1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
+      undefined,
+    ],
+    ['vehicles/Manticore Heavy Tank', 'toxic'],
+    ['vehicles/Rommel Tank (Sealed)', undefined],
+    ['vehicles/Plainsman Medium Hovertank (Sealed)', undefined],
+    ['infantry/foot-platoon-affs-laser-marine-3067+', 'tainted'],
+    ['infantry/foot-platoon-affs-laser-xct-3067+', 'tainted'],
+    ['infantry/foot-platoon-laser-xct', undefined],
+  ])('%s dies from %s air on', (file, from) => {
+    expect(adapted(file, GameSide.Player, 'u').taintDoom?.from).toBe(from);
+  });
+
+  it.each([
+    [
+      ATLAS,
+      'vehicles/Manticore Heavy Tank',
+      /target cannot fight in toxic air/,
+    ],
+    ['vehicles/Manticore Heavy Tank', ATLAS, /cannot fight in toxic air/],
+  ])('refuses the tank on either side: %s against %s', (own, enemy, why) => {
+    const start = (taint: 'tainted' | 'toxic') => () =>
+      catalogBattle(own, 3, enemy, [], {
+        conditions: createEnvironmentalConditions({ taint }),
+      });
+    expect(start('toxic')).toThrow(why);
+    expect(start('tainted')).not.toThrow();
+  });
+
+  it('is named with the other conditions', () => {
+    expect(
+      describeBattleConditions({ atmosphere: 'thin', taint: 'toxic' }),
+    ).toBe('Daylight, Clear, Thin Air, Toxic Air');
   });
 });
 

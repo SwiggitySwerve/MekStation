@@ -4,6 +4,7 @@ import { createMocks } from 'node-mocks-http';
 
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import {
   withSoloDatabase,
@@ -442,6 +443,52 @@ it('explains the actual map limit before accepting a contract, without echoing r
       )
     ).status,
   ).toBe(200);
+});
+it('says why a tank cannot be sent into vacuum, and lets the owner cancel', async () => {
+  const credential = await begin();
+  const company = twoUnitCompany();
+  const tank = {
+    id: 'alpha',
+    unitRef: 'vehicles:scorpion-light-tank',
+    name: 'Scorpion Light Tank',
+    tonnage: 25,
+  };
+  const enrolled = {
+    ...company,
+    selectedUnits: [tank, ...company.selectedUnits.slice(1)],
+  };
+  expect(
+    (await call({ kind: 'Create', enrollment: enrolled }, credential)).status,
+  ).toBe(200);
+  const { desk } = (await call(undefined, credential)).body;
+  const staged = await call(
+    {
+      kind: 'Prepare',
+      input: {
+        ...operationSettings,
+        conditions: battleConditions({ atmosphere: 'vacuum' }),
+        expected: desk.head,
+        commandId: 'airless',
+        offerId: desk.offers[0].id,
+        forceId: desk.forces[0].id,
+      },
+    },
+    credential,
+  );
+  const { request } = staged.body.desk.operation;
+  expect(await call({ kind: 'Launch', request }, credential)).toMatchObject({
+    status: 422,
+    body: {
+      code: 'DEPLOYMENT_REFUSED',
+      error: expect.stringMatching(
+        /cannot fight in vacuum or trace air: it has no environmental sealing/,
+      ),
+    },
+  });
+  expect(
+    (await call({ kind: 'Cancel', launchId: 'airless' }, credential)).status,
+  ).toBe(200);
+  expect((await call(undefined, credential)).body.desk.operation).toBeNull();
 });
 it('keeps internal deployment failures out of a saved review and lets the owner cancel', async () => {
   const credential = await create();

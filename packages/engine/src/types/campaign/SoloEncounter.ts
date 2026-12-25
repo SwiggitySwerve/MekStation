@@ -5,7 +5,11 @@
 import { z } from 'zod';
 
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import {
+  CUSTOM_OBJECTIVE_MAX_LENGTH,
+  TerrainPreset,
+  VictoryConditionType,
+} from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleSeedSchema,
@@ -71,18 +75,20 @@ export const soloBattleSettingsSchema = z.object({
             VictoryConditionType.Retreat,
             VictoryConditionType.TurnLimit,
             VictoryConditionType.Mission,
+            VictoryConditionType.Custom,
           ],
           { error: 'Unsupported solo victory condition' },
         ),
         turnLimit: battleTurnLimitSchema(1).optional(),
         threshold: z.number().int().min(1).max(100).optional(),
         mission: encounterMissionSchema.optional(),
+        description: z.string().max(CUSTOM_OBJECTIVE_MAX_LENGTH).optional(),
       }),
     )
     .min(1)
     .refine(
       (conditions) =>
         new Set(conditions.map((item) => item.type)).size === conditions.length,
-      'Duplicate elimination, cripple, retreat, turn limit or mission condition',
+      'Duplicate victory condition',
     ),
 });

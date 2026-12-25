@@ -36,9 +36,7 @@ import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSessio
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
-// =============================================================================
 // Runtime session
-// =============================================================================
 
 export interface IOpenCoopRuntimeOptions {
   readonly matchId?: string;
@@ -236,13 +234,13 @@ function sessionClosed(proposalId: string): GuestProposalResult {
   };
 }
 
-// =============================================================================
 // Participation broadcast
-// =============================================================================
 
 export interface ICoopParticipationRecord extends IMissionForceChosenPayload {
   readonly matchId: string;
   readonly role: 'host' | 'guest';
+  /** On the host's record: the ground they chose, in words. */
+  readonly ground?: string;
 }
 
 type ParticipationListener = (

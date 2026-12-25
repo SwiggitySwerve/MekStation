@@ -17,6 +17,7 @@ import type { D6Roller } from './diceTypes';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { skillsInBattle } from './crewSeats';
 import {
   checkTACTrigger,
   processTAC,
@@ -60,7 +61,7 @@ type AttackLocationDamage =
 
 export type CriticalEdgeOptionsFactory = () => Parameters<
   typeof resolveCriticalHits
->[7];
+>[6];
 
 /**
  * A head hit's knock-out reroll is recorded with the wound, after the
@@ -269,7 +270,6 @@ export function emitDamageCriticalEvents(input: {
         targetComponentDamage,
         input.d6Roller,
         undefined,
-        undefined,
         criticalEdgeOptions(),
       );
       slotHits.push(...criticalResult.events);
@@ -314,7 +314,6 @@ export function emitDamageCriticalEvents(input: {
       manifest,
       targetComponentDamage,
       input.d6Roller,
-      undefined,
       {
         ...edgeOptions,
         criticalHitModifier: (edgeOptions?.criticalHitModifier ?? 0) + modifier,
@@ -384,10 +383,6 @@ export function emitDamagePsrEvents(input: {
   readonly targetId: string;
 }): IGameSession {
   let currentSession = input.session;
-  const targetUnit = currentSession.units.find(
-    (unit) => unit.id === input.targetId,
-  );
-
   // Platoons and squads have nothing to fall over (Entity.java:17088-17100).
   if (isSmallUnit(currentSession.currentState.units[input.targetId]))
     return currentSession;
@@ -408,7 +403,8 @@ export function emitDamagePsrEvents(input: {
           reason: 'Leg damage (internal structure exposed)',
           additionalModifier: 0,
           triggerSource: 'leg_damage',
-          basePilotingSkill: targetUnit?.piloting,
+          basePilotingSkill: skillsInBattle(currentSession, input.targetId)
+            .piloting,
           reasonCode: PSRTrigger.LegDamage,
         }),
       );
@@ -436,7 +432,8 @@ export function emitDamagePsrEvents(input: {
         reason: '20+ damage this phase',
         additionalModifier: 0,
         triggerSource: 'phase_damage_20_plus',
-        basePilotingSkill: targetUnit?.piloting,
+        basePilotingSkill: skillsInBattle(currentSession, input.targetId)
+          .piloting,
         reasonCode: PSRTrigger.PhaseDamage20Plus,
       }),
     );

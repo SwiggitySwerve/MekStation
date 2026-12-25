@@ -11,7 +11,6 @@ import type {
   IAttackParticipants,
   IDeclareAttackContext,
   IDeclaredAttackToHit,
-  IndirectFireResolutionInput,
 } from './gameSessionCore.attack.types';
 
 import { flightAttackModifier } from './aerospace/flightAttack';
@@ -47,14 +46,6 @@ import { probeWoodsRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
-export function normalizeIndirectFireResolution(
-  input: IndirectFireResolutionInput,
-): IIndirectFireResolution | undefined {
-  if (!input) return undefined;
-  if (!('kind' in input)) return input;
-  return input.kind === 'indirect' ? input.resolution : undefined;
-}
-
 function buildSemiGuidedTagContext(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
@@ -89,7 +80,7 @@ function buildBaseToHit(
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
-    participants.attacker.gunnery,
+    participants.attackerUnit.gunnery ?? participants.attacker.gunnery,
     primaryWeapon
       ? {
           id: primaryWeapon.weaponId,
@@ -271,32 +262,32 @@ function addTerrainModifiers(
   if (imagingModifier) modifiers.push(imagingModifier);
 }
 
-function addIndirectFireModifier(
-  modifiers: IToHitModifier[],
+/** What a shot over an obstacle, on a spotter's word, adds to the number. */
+export function indirectFireModifiers(
   indirectFireResolution: IIndirectFireResolution | undefined,
-): void {
+): IToHitModifier[] {
   if (
     !indirectFireResolution?.permitted ||
     !indirectFireResolution.isIndirect ||
     indirectFireResolution.toHitPenalty <= 0
   ) {
-    return;
+    return [];
   }
 
-  modifiers.push({
-    name: 'Indirect fire',
-    value: indirectFireResolution.toHitPenalty,
-    source: 'other',
-  });
+  return [
+    {
+      name: 'Indirect fire',
+      value: indirectFireResolution.toHitPenalty,
+      source: 'other',
+    },
+  ];
 }
 
 function buildAttackToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
 ): IDeclaredAttackToHit {
-  const indirectFireResolution = normalizeIndirectFireResolution(
-    context.indirectFireResolutionInput,
-  );
+  const { indirectFireResolution } = context;
   const toHitCalc = buildBaseToHit(
     context,
     participants,
@@ -309,7 +300,7 @@ function buildAttackToHit(
     description: modifier.description,
   }));
   addTerrainModifiers(modifiers, context, participants);
-  addIndirectFireModifier(modifiers, indirectFireResolution);
+  modifiers.push(...indirectFireModifiers(indirectFireResolution));
   const marked: readonly IToHitModifier[] = applySemiGuidedTag(
     buildSemiGuidedTagContext(
       context,

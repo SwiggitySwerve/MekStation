@@ -18,6 +18,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import {
   createEmpMinefieldEffectAppliedEvent,
   createMinefieldChangedEvent,
@@ -52,10 +53,15 @@ interface ISessionMineOptions {
   readonly d6Roller: D6Roller;
 }
 
+/** `IMineHost.rollNow` against the log. */
+interface IRollNow<Log> {
+  readonly rollNow?: (log: Log, unitId: string) => Log;
+}
+
 /** Run `run` against a battle's log; `phase` is stamped on what it records. */
 export function appendMineEffects<Log extends ICombatLog>(
   log: Log,
-  { grid, d6Roller }: ISessionMineOptions,
+  { grid, d6Roller, rollNow }: ISessionMineOptions & IRollNow<Log>,
   phase: GamePhase,
   run: (host: IMineHost) => void,
 ): Log {
@@ -151,12 +157,17 @@ export function appendMineEffects<Log extends ICombatLog>(
           reason: psr.reason,
           additionalModifier: psr.additionalModifier,
           triggerSource: psr.triggerSource,
-          basePilotingSkill:
-            sessionUnit(unitId)?.piloting ??
-            current.currentState.units[unitId]?.piloting,
+          basePilotingSkill: skillsInBattle(current, unitId).piloting,
           reasonCode: psr.reasonCode,
         }),
       ),
+    ...(rollNow
+      ? {
+          rollNow: (unitId: string) => {
+            current = rollNow(current as Log, unitId);
+          },
+        }
+      : {}),
     emp: (effect) =>
       append((gameId, sequence, turn) =>
         createEmpMinefieldEffectAppliedEvent(

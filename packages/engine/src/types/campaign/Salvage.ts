@@ -22,9 +22,7 @@
 import type { RosterUnitSource } from './RosterUnitSource';
 import type { IUnitCombatState } from './UnitCombatState';
 
-// =============================================================================
 // Enums
-// =============================================================================
 
 /**
  * Damage classification for a salvage candidate. Mirrors the Total
@@ -86,9 +84,7 @@ export type SalvageSplitMethod =
   | 'hostile_withdrawal'
   | 'standalone';
 
-// =============================================================================
 // Recovery Percentage Table (canonical)
-// =============================================================================
 
 /**
  * Canonical recovery percentages keyed by `DamageLevel`. Pulled out into
@@ -126,9 +122,7 @@ export const REPAIR_COST_PER_TON_BY_DAMAGE: Readonly<
  */
 export const CBILLS_PER_BATTLE_VALUE = 2_500;
 
-// =============================================================================
 // Candidates
-// =============================================================================
 
 /** Recorded whole-unit recovery facts; unknown source facts stay absent. */
 export interface ISalvageUnitRecovery {
@@ -152,7 +146,10 @@ export interface ISalvageUnitRecovery {
 export interface ISalvageCandidate {
   /** Source classification. */
   readonly source: SalvageCandidateSource;
-  /** Whole-unit recovery only. Legacy candidates may have no recorded facts. */
+  /**
+   * Whole-unit recovery only, and stored only in the awards. Older saves may
+   * have no recorded facts, or repeat them in the pool and the report.
+   */
   readonly recovery?: ISalvageUnitRecovery;
   /** Stable identifier for the unit this candidate came from. */
   readonly unitId: string;
@@ -187,9 +184,7 @@ export interface ISalvageCandidate {
   readonly status: SalvageStatus;
 }
 
-// =============================================================================
 // Pool / Award / Allocation
-// =============================================================================
 
 /**
  * The raw output of `aggregateSalvageCandidates`: every candidate produced
@@ -238,9 +233,7 @@ export interface ISalvageAllocation {
   readonly processed: boolean;
 }
 
-// =============================================================================
 // Report (UI / DTO)
-// =============================================================================
 
 /**
  * UI-facing summary of a single battle's salvage. The processor persists

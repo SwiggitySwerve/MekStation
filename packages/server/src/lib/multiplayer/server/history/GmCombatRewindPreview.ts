@@ -1,6 +1,5 @@
 /**
- * What a GM would be approving if they rewound this match
- * (add-authoritative-history-branches; umbrella 13.4 / 13.5).
+ * What a GM would be approving if they rewound this match.
  *
  * The GM asks "what breaks if I take this match back to revision N?" and
  * gets the answer WITHOUT anything being created, sealed, or activated.
@@ -24,7 +23,7 @@
  * root-branch pin to be widened by its own change; a request carrying
  * them is refused rather than silently truncated to the part we can do.
  *
- * THE CAMPAIGN BOUNDARY (13.4), and why receipt-presence is the precise
+ * THE CAMPAIGN BOUNDARY, and why receipt-presence is the precise
  * rule rather than a revision comparison: a combat outcome is derived
  * from the match's FINAL state. Once a campaign has received that
  * outcome, there is no revision of this match a combat-only truncation

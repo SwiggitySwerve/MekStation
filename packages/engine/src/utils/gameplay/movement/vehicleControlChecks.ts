@@ -3,6 +3,8 @@
  * against (MegaMek 48fcb2f64 MovePathHandler.java:3621-3790,
  * Entity.java:9459-9534 and 14083-14122). Rolls nothing.
  */
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import {
   type Facing,
   type IHexCoordinate,
@@ -24,8 +26,6 @@ import {
   createFlankingAndTurningPSR,
   createSkiddingPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
-
-import type { UnitMovementType } from './types';
 
 import { hasSPA } from '../spaModifiers';
 import { vehicleDrivingModifier } from '../vehicleDrivingModifier';
@@ -91,7 +91,7 @@ export function vehicleControlGear(
   };
 }
 
-const DRIVEN_MODES: Partial<Record<GroundMotionType, UnitMovementType>> = {
+const DRIVEN_MODES: Partial<Record<GroundMotionType, MovementTravelMode>> = {
   [GroundMotionType.TRACKED]: 'tracked',
   [GroundMotionType.WHEELED]: 'wheeled',
   [GroundMotionType.HOVER]: 'hover',
@@ -137,7 +137,7 @@ export function withVehicleControlChecks(
 export function drivenVehicle(
   unit: IUnitGameState,
 ):
-  | { readonly state: IVehicleCombatState; readonly mode: UnitMovementType }
+  | { readonly state: IVehicleCombatState; readonly mode: MovementTravelMode }
   | undefined {
   if (unit.combatState?.kind !== 'vehicle') return undefined;
   const { state } = unit.combatState;
@@ -237,6 +237,7 @@ function turnChecks(
         : vehicleTerrainModifier(
             terrainFeaturesFromTag(terrainAt(grid, at)),
             false,
+            input.unit.abilities,
           );
     checks.push({
       ...shared,

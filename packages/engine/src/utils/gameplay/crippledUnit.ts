@@ -58,9 +58,17 @@ function hasInternalDamage(unit: IUnitGameState, location: string): boolean {
   );
 }
 
-/** A raised shield and a chain whip grip both end: the weapons are not lost. */
+/**
+ * A raised shield, a chain whip grip and a charging capacitor all end: the
+ * weapons are not lost.
+ */
 function withoutPassingBlocks(unit: IUnitGameState): IUnitGameState {
-  return { ...unit, shieldModes: undefined, isChainWhipGrappled: undefined };
+  return {
+    ...unit,
+    shieldModes: undefined,
+    isChainWhipGrappled: undefined,
+    ppcCapacitors: undefined,
+  };
 }
 
 const VIABLE_DAMAGE = 5;
@@ -275,4 +283,19 @@ export function isUnitCrippled(unit: IUnitGameState): boolean {
     default:
       return isMechCrippled(unit);
   }
+}
+
+/**
+ * What a new turn notes of a unit that ended the last one crippled. The
+ * computer reads it to judge who fired while crippled (`engine/aiHonor.ts`).
+ */
+export function crippledLastTurn(
+  unit: IUnitGameState,
+  lastTurn: number,
+): Pick<IUnitGameState, 'crippledInTurn'> {
+  return unit.crippledInTurn === undefined &&
+    !unit.destroyed &&
+    isUnitCrippled(unit)
+    ? { crippledInTurn: lastTurn }
+    : {};
 }

@@ -1,25 +1,25 @@
 /**
  * The ground a tracked, wheeled, hover or WiGE vehicle may not enter, and what
  * Cross-Country, Scout Bike, a bulldozer and a bicycle or monocycle chassis
- * change about it (MegaMek 48fcb2f64, Tank.java:838-975,
- * SupportTank.java:235-266, and Mek.java:5090-5125 for
- * 'Mechs on tracks). Water is ruled elsewhere; these maps have no jungle,
+ * change about it, and the jungle no walking unit may enter (MegaMek
+ * 48fcb2f64, Tank.java:838-975, SupportTank.java:235-266, and
+ * Mek.java:5090-5125 for 'Mechs on tracks). Water is ruled elsewhere; these maps have no
  * magma or geysers. Only the hex entered is asked: MegaMek also forbids
  * leaving such a hex (MoveStep.java:4262-4285) since it never puts a unit
  * there, but deployment here may, so leaving stays allowed.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState, MovementTravelMode } from '@/types/gameplay';
 
 import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { foliageLevel, isFoliage } from '@/utils/gameplay/foliage';
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 type GroundMotive = 'tracked' | 'wheeled' | 'hover';
 type VehicleMotive = GroundMotive | 'wige';
@@ -73,13 +73,14 @@ export function vehicleTerrainFacts(unit: {
  */
 export function motiveBars(
   { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
   const wheeled = movementType === 'wheeled';
   switch (type) {
     case TerrainType.LightWoods:
       return movementType !== 'tracked';
     case TerrainType.HeavyWoods:
+    case TerrainType.Jungle:
       return true;
     case TerrainType.Rough:
       return wheeled || level >= 2;
@@ -116,7 +117,7 @@ function crossCountry({
  */
 export function vehicleBarringFeature(
   features: readonly ITerrainFeature[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: MoverContext,
 ): ITerrainFeature | undefined {
   const facts = context.vehicleTerrain;
@@ -124,10 +125,7 @@ export function vehicleBarringFeature(
   // A WiGE flies one level up, below the tops of the woods and over the rest;
   // a road lets even a support vehicle through (Tank.java:952-973).
   if (movementType === 'wige' && facts?.motive === 'wige' && !road) {
-    return features.find(
-      ({ type }) =>
-        type === TerrainType.LightWoods || type === TerrainType.HeavyWoods,
-    );
+    return features.find(isFoliage);
   }
   if (!isMotive(movementType)) return undefined;
   const combat = facts?.support !== true;
@@ -163,22 +161,40 @@ export function vehicleBarringFeature(
 const KEEPS: Partial<Record<TerrainType, string>> = {
   [TerrainType.LightWoods]: 'Light woods keep',
   [TerrainType.HeavyWoods]: 'Heavy woods keep',
+  [TerrainType.Jungle]: 'Jungle keeps',
   [TerrainType.Rough]: 'Rough ground keeps',
   [TerrainType.Rubble]: 'Rubble keeps',
   [TerrainType.Snow]: 'Deep snow keeps',
 };
 
 /**
- * Why a vehicle may not enter, or land in, a hex. A paved hex counts as moving
- * along the road (MoveStep.java:4170-4192). Mechanized infantry have their own
- * rule in `infantryTerrain.ts`.
+ * Whether this is a 'Mech or ProtoMech on its legs or jumping, which ultra heavy
+ * jungle stops (Mek.java:5108, ProtoMek.java:1146).
  */
-export function vehicleEntryBlockedReason({
+function isWalker(
+  movementType: MovementTravelMode,
+  context: IMovementCostContext,
+): boolean {
+  return (
+    (movementType === 'walk' ||
+      movementType === 'run' ||
+      movementType === 'jump') &&
+    context.vehicleTerrain === undefined &&
+    context.movementTerrainProfile !== 'infantry'
+  );
+}
+
+/**
+ * Why a vehicle or a walking unit may not enter, or land in, a hex. A paved hex
+ * counts as moving along the road (MoveStep.java:4170-4192). Mechanized infantry
+ * have their own rule in `infantryTerrain.ts`.
+ */
+export function groundEntryBlockedReason({
   movementType,
   terrain,
   context,
 }: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: {
     readonly terrainFeatures: readonly ITerrainFeature[];
     readonly hasPavementSurfaceFeature: boolean;
@@ -190,6 +206,11 @@ export function vehicleEntryBlockedReason({
     context.pavementRoadBonusProfile === 'tacops_infantry'
   ) {
     return undefined;
+  }
+  if (isWalker(movementType, context)) {
+    return terrain.terrainFeatures.some((feature) => foliageLevel(feature) > 2)
+      ? 'Ultra heavy jungle keeps walking units out'
+      : undefined;
   }
   const motive =
     movementType === 'jump' ? context.vehicleTerrain?.motive : movementType;
@@ -204,12 +225,12 @@ export function vehicleEntryBlockedReason({
 }
 
 /**
- * Cross-Country pays double for the woods, rough and rubble that would
+ * Cross-Country pays double for the woods, jungle, rough and rubble that would
  * otherwise stop the vehicle (Terrain.java:411-433, 455-460, 555-560).
  */
 export function vehicleTerrainCostFactor(
   feature: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): 1 | 2 {
   return isMotive(movementType) &&

@@ -144,7 +144,7 @@ export function findPhysicalAttackTargetState(
 
 /**
  * Stand-in weight when the engine has no entry, matching the engine's own
- * attacker default (`buildEnginePhysicalContext`) and the commit store's.
+ * attacker default (`buildEnginePhysicalContext`).
  */
 const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
 
@@ -187,7 +187,7 @@ interface BuildPhysicalAttackOptionsArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   selectedTargetIsINarcPod: boolean;
   attackerTonnage: number;
-  /** From `resolvePhysicalAttackTonnages`; omitted only by direct callers. */
+  /** Absent in a server battle when the client has no weight for the target. */
   targetTonnage?: number;
   physicalGrid: PhysicalGrid | null;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
@@ -221,7 +221,7 @@ export function buildPhysicalAttackOptions({
     targetState,
     {
       attackerTonnage,
-      attackerPilotingSkill: selected.unit.piloting,
+      attackerPilotingSkill: selected.state.piloting ?? selected.unit.piloting,
       targetTonnage,
       attackerUnitType: selected.unit.unitType,
       attackerMovementMode: selected.unit.movementMode,
@@ -273,7 +273,7 @@ export function buildPhysicalAttackForecastInput({
   return {
     attackerTonnage,
     targetTonnage,
-    pilotingSkill: selected.unit.piloting,
+    pilotingSkill: selected.state.piloting ?? selected.unit.piloting,
     pilotAbilities: selected.state.abilities,
     componentDamage: selected.state.componentDamage ?? EMPTY_DAMAGE,
     attackType: physicalAttackPlan.attackType,

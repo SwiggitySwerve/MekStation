@@ -1,12 +1,10 @@
 /**
- * Shared Campaign State — in-memory campaign event log (CO1).
+ * Shared Campaign State — in-memory campaign event log.
  *
  * The dev/test `ICampaignEventStore` implementation, backed by a
  * `Map<campaignId, ICampaignLog>`. The campaign-tier analogue of
- * `InMemoryMatchStore`. A production implementation persists the log
- * alongside the campaign save (through `add-campaign-persistence`'s
- * store); this in-memory store is what CO1 ships and what every CO1
- * test runs against.
+ * `InMemoryMatchStore`. A production implementation can persist the log
+ * alongside the campaign save.
  *
  * Why a class even though state is just a Map: lets multiple instances
  * coexist in tests so cross-test bleed is structurally impossible.
@@ -18,7 +16,6 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import { InMemoryStoreCapabilityPorts } from '@/lib/events/inMemoryStoreCapabilityPorts';
 
 import {
-  CampaignEventSequenceCollisionError,
   type CampaignCommandBatchResult,
   type ICampaignCommandBatchInput,
   type ICampaignCommandReceipt,
@@ -55,24 +52,6 @@ export class InMemoryCampaignEventStore
   ) {
     super(options.branchCreationSeam);
   }
-
-  appendEvent = async (
-    campaignId: string,
-    event: ICampaignEvent,
-  ): Promise<void> => {
-    const record = this.getOrCreate(campaignId);
-    // Sequence-collision check FIRST — a collision rejects and mutates
-    // nothing (the transactional all-or-nothing guarantee).
-    if (record.sequences.has(event.sequence)) {
-      throw new CampaignEventSequenceCollisionError(campaignId, event.sequence);
-    }
-    record.events.push(event);
-    record.sequences.add(event.sequence);
-    // Keep the log sorted so `getEvents` is a cheap slice/filter. A
-    // host always appends ascending, so this sort is near-free, but it
-    // makes an out-of-order append (a test, a recovery splice) correct.
-    record.events.sort((left, right) => left.sequence - right.sequence);
-  };
 
   appendCommandBatch = async (
     campaignId: string,
@@ -133,13 +112,16 @@ export class InMemoryCampaignEventStore
   getEvents = async (
     campaignId: string,
     fromSeq = 0,
+    limit?: number,
   ): Promise<readonly ICampaignEvent[]> => {
     const record = this.logs.get(campaignId);
     if (!record) return [];
     if (fromSeq <= 0) {
-      return record.events.slice();
+      return record.events.slice(0, limit);
     }
-    return record.events.filter((event) => event.sequence >= fromSeq);
+    return record.events
+      .filter((event) => event.sequence >= fromSeq)
+      .slice(0, limit);
   };
 
   highestSequence = async (campaignId: string): Promise<number> => {

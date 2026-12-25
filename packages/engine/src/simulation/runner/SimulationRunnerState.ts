@@ -24,6 +24,8 @@ import {
   releaseChainWhipOnMove,
 } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
+import { seatFields } from '@/utils/gameplay/crewSeats';
+import { crippledLastTurn } from '@/utils/gameplay/crippledUnit';
 import { addCowlDamage } from '@/utils/gameplay/damage/cowl';
 import { buildDamageStateWithoutCriticals } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -52,7 +54,7 @@ import { createMinimalUnitState } from './SimulationRunnerSupport';
 
 /**
  * Hydration map keyed by runner unit id (`player-1`, `opponent-2`, …).
- * Per `add-combat-fidelity-suite` Phase 1: when present, `createInitialState`
+ * When present, `createInitialState`
  * routes per-slot construction through `runnerConstruction` so units
  * carry real catalog armor + structure (and pilot skills); when absent,
  * the legacy synthetic `createMinimalUnitState` path is used.
@@ -154,12 +156,15 @@ export function resetTurnState(
     // phase (C7 D1). 'sparse' keeps the runner's serialized shape unchanged.
     // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
     // steps of their own.
-    updatedUnits[id] = advanceVehicleCrewStun(
-      resetPerTurnUnitFields(
-        { ...aircraftNewRound(unit, state.turn), damageThisPhase: 0 },
-        { presence: 'sparse' },
+    updatedUnits[id] = {
+      ...advanceVehicleCrewStun(
+        resetPerTurnUnitFields(
+          { ...aircraftNewRound(unit, state.turn), damageThisPhase: 0 },
+          { presence: 'sparse' },
+        ),
       ),
-    );
+      ...crippledLastTurn(unit, state.turn - 1),
+    };
   }
 
   return { ...state, units: updatedUnits };
@@ -243,7 +248,7 @@ export function applyDamageResultToState(
     readonly destructionCause?: IUnitGameState['destructionCause'];
   },
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: when the runner threaded a
+   * When the runner threaded a
    * `criticalContext` into `resolveDamage`, the resulting
    * `IComponentDamageState` propagates back here so the post-crit
    * engine/gyro/sensor/cockpit/actuator/weapon/heat-sink/jump-jet/ammo
@@ -308,7 +313,7 @@ export function applyDamageResultToState(
         ...addCowlDamage(target, damageResult.locationDamages),
         pilotWounds: damageState.pilotWounds,
         pilotConscious: damageState.pilotConscious,
-        ...(damageState.crewSeats && { crewSeats: damageState.crewSeats }),
+        ...(damageState.crewSeats && seatFields(target, damageState.crewSeats)),
         edgePointsRemaining:
           damageState.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: damageResult.unitDestroyed,
@@ -347,7 +352,7 @@ export function hasOperableUnit(state: IGameState, side: GameSide): boolean {
 }
 
 export function isGameOver(state: IGameState, turnLimit = 0): boolean {
-  // Per `add-scenario-objective-engine` (task 5): an objective win
+  // An objective win
   // ends the simulation even with units alive on both sides. A
   // markerless state routes through `destroy` and returns null until
   // a side is eliminated, so the legacy check below still governs
@@ -366,7 +371,7 @@ export function determineWinner(
   turnLimit = 0,
   halted = false,
 ): 'player' | 'opponent' | 'draw' | null {
-  // Per `add-scenario-objective-engine` (task 5): an objective outcome
+  // An objective outcome
   // takes precedence over the destruction comparison below.
   const objectiveOutcome = evaluateObjectiveOutcome(state, turnLimit);
   if (objectiveOutcome !== null) {

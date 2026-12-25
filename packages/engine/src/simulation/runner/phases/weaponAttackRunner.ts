@@ -34,6 +34,7 @@ import { createD6Roller, resetPhaseDamage } from './utils';
 import { assignRunnerAMS } from './weaponAttackAMS';
 import {
   declareRunnerArtillery,
+  declareRunnerBombing,
   resolveRunnerArtillery,
 } from './weaponAttackArtillery';
 import { clearRunnerJams } from './weaponAttackJams';
@@ -73,12 +74,12 @@ export function runAttackPhase(options: {
   gameId: string;
   random: SeededRandom;
   /**
-   * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon
+   * Per-unit hydrated weapon
    * list, keyed by runner unit id. Threaded into `toAIUnitState` so the
    * AI sees real catalog loadouts (Atlas -> 4x ML + AC/20 + LRM-20 +
    * SRM-6) rather than the synthetic single-medium-laser fallback.
    *
-   * Per Phase 2 (this change): the runner now drives the per-mount
+   * The runner now drives the per-mount
    * fire loop directly off `aiUnit.weapons`, so the same map flows
    * end-to-end into damage resolution. Each weapon mount produces a
    * paired `AttackDeclared` / `AttackResolved` event (and damage chain
@@ -88,7 +89,7 @@ export function runAttackPhase(options: {
   /** Tells which riders fly when a flyer falls. */
   movementCapabilitiesByUnit?: ReadonlyMap<string, IMovementCapability>;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: per-unit critical-slot
+   * Per-unit critical-slot
    * manifest, keyed by runner unit id. The runner persists post-crit
    * manifests across phase calls so subsequent shots see destroyed
    * slots and the slot-selection roll never re-rolls a
@@ -150,6 +151,12 @@ export function runAttackPhase(options: {
     Object.keys(currentState.units),
     (id) => currentState.units[id],
   )) {
+    // Bombs are the only fire of an aircraft that drops any.
+    const bombing = declareRunnerBombing(currentState, options, unitId);
+    if (bombing !== currentState) {
+      currentState = bombing;
+      continue;
+    }
     // An aircraft fires, and is fired at, where it passes.
     const { state: shown, mayTarget } = fireChoice(currentState, unitId);
     const allAIUnits = Object.values(shown.units)
@@ -165,14 +172,15 @@ export function runAttackPhase(options: {
       d6Roller,
       grid,
       weaponsByUnit,
+      movementCapabilitiesByUnit,
       manifestsByUnit,
       getOrSeedManifest,
       environmentalConditions,
       optionalRules,
     });
     currentState = withPlacesOf(currentState, declared.state);
-    // An anti-'Mech order is the unit's only one of the turn.
-    if (!declared.antiMek)
+    // An anti-'Mech order or a shot at a building is the unit's only one.
+    if (!declared.antiMek && !declared.shelled && !declared.holdsFire)
       currentState = declareRunnerArtillery(currentState, options, unitId);
     shots.push(...declared.shots);
     if (declared.antiMek) {
@@ -213,11 +221,11 @@ export function runAttackPhase(options: {
       ),
     currentState,
   );
+  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = {
     ...currentState,
     units: afterStrikes(currentState.units, shots),
   };
-  currentState = resolveRunnerArtillery(currentState, options, d6Roller);
   currentState = dropRunnerRiders(
     beforeFire,
     currentState,

@@ -14,9 +14,7 @@ import {
   RECORD_SHEET_VEHICLE_MOTION_TYPES,
 } from './RecordSheetVehicleTypes';
 
-// =============================================================================
 // Zod schemas — runtime boundary for extractor -> renderer payloads
-// =============================================================================
 
 const numberOrStringSchema = z.union([z.number(), z.string()]);
 

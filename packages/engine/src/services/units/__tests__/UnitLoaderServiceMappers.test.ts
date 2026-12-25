@@ -1,7 +1,6 @@
 import {
   mapEngineType,
   mapGyroType,
-  mapStructureType,
   mapCockpitType,
   mapHeatSinkType,
   mapArmorType,
@@ -17,7 +16,10 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import {
+  InternalStructureType,
+  mapSerializedStructureType,
+} from '@/types/construction/InternalStructureType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -95,41 +97,41 @@ describe('UnitLoaderService Component Mappers', () => {
     });
   });
 
-  describe('mapStructureType', () => {
+  describe('mapSerializedStructureType', () => {
     it('should map standard and endo steel based on tech base', () => {
-      expect(mapStructureType('Standard', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.STANDARD,
-      );
-      expect(mapStructureType('Endo Steel', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.ENDO_STEEL_IS,
-      );
-      expect(mapStructureType('Endo Steel', TechBase.CLAN)).toBe(
+      expect(
+        mapSerializedStructureType('Standard', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.STANDARD);
+      expect(
+        mapSerializedStructureType('Endo Steel', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.ENDO_STEEL_IS);
+      expect(mapSerializedStructureType('Endo Steel', TechBase.CLAN)).toBe(
         InternalStructureType.ENDO_STEEL_CLAN,
       );
     });
 
     it('should map specific endo steel types', () => {
-      expect(mapStructureType('Endo Steel IS', TechBase.CLAN)).toBe(
+      expect(mapSerializedStructureType('Endo Steel IS', TechBase.CLAN)).toBe(
         InternalStructureType.ENDO_STEEL_IS,
       );
-      expect(mapStructureType('Endo Steel Clan', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.ENDO_STEEL_CLAN,
-      );
+      expect(
+        mapSerializedStructureType('Endo Steel Clan', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.ENDO_STEEL_CLAN);
     });
 
     it('should map advanced structure types', () => {
-      expect(mapStructureType('Endo-Composite', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.ENDO_COMPOSITE,
-      );
-      expect(mapStructureType('Reinforced', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.REINFORCED,
-      );
-      expect(mapStructureType('Composite', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.COMPOSITE,
-      );
-      expect(mapStructureType('Industrial', TechBase.INNER_SPHERE)).toBe(
-        InternalStructureType.INDUSTRIAL,
-      );
+      expect(
+        mapSerializedStructureType('Endo-Composite', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.ENDO_COMPOSITE);
+      expect(
+        mapSerializedStructureType('Reinforced', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.REINFORCED);
+      expect(
+        mapSerializedStructureType('Composite', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.COMPOSITE);
+      expect(
+        mapSerializedStructureType('Industrial', TechBase.INNER_SPHERE),
+      ).toBe(InternalStructureType.INDUSTRIAL);
     });
   });
 

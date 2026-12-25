@@ -87,11 +87,26 @@ keep their old class, price and time.
   `Refit.java` 1373-1405); the part limits ask only about what is bought. The
   order takes them out of stores at once and puts them back when it is
   cancelled before work starts. A stored part must say that it fits: equipment,
-  heat sinks, standard armor, an engine with its rating and tons, an actuator
+  heat sinks, standard armor, an engine with its rating and tons, a gyro with its
+  type and tons, a cockpit with its type, a frame with its location, unit tons,
+  structure and myomer, an actuator
   salvaged from a unit of the same weight, and rounds of the same ammunition
   from any bin (never converted from another kind). Bought and older actuators
-  record no weight. A gyro, cockpit or frame records nothing that says it fits,
-  so a refit buys it.
+  record no weight.
+- The gyro, cockpit and frames a refit takes off go into stores when it is done
+  ([refitTakenOff](refitTakenOff.ts), `Refit.java` 2207-2274), named for what
+  they fit. Not kept: a center torso, a limb with a bad hip or shoulder, and
+  anything damaged, as stores record no damage. The order lists them
+  (`toStores`), so an older order puts nothing there. Other parts it takes off
+  are not kept yet.
+- What stores lack is taken next from orders on their way there
+  (`Refit.java` 1408-1446). The share of the order is set aside for the refit
+  (`takenOver`), is not paid for again and is waited for. Cancelled before work
+  starts, it is an ordinary order again, or a spare in stores if it has
+  arrived. An order still looked for is not taken.
+- Ammunition that is still missing is bought in whole tons of each kind. The
+  rounds the new bins do not hold go into stores with the finished refit, as in
+  MekHQ (`Refit.java` 1229-1237, 2358-2363).
 - The bought parts go on the campaign's shopping list, one order for each kind,
   rated as parts nothing else rates and marked with the refit
   ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like
@@ -100,6 +115,9 @@ keep their old class, price and time.
   cost nothing themselves, cannot be cancelled on their own, and are removed
   when the refit is cancelled before work starts (the refund covers them).
   Orders saved before this have no such orders and go on as before.
+- In a campaign that bars extinct parts a refit can still order one and then
+  waits until it is cancelled, as in MekHQ. The refit bar names such parts before
+  the order (`barredParts`).
 - When the hours are done the best technician on duty rolls
   ([refitCheck](refitCheck.ts)): skill, the class's difficulty, the
   [repair site](../maintenance/repairSite.ts) of the active contract and the
@@ -107,8 +125,8 @@ keep their old class, price and time.
   end needs no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: renting a better repair site, a technician of the unit's own,
-  and using a spare that is already on its way to stores.
+- Not taken over: renting a better repair site, and a technician of the unit's
+  own.
 
 ## Pinned MekHQ
 

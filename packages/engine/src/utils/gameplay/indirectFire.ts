@@ -22,6 +22,7 @@ import {
 } from '@/types/gameplay';
 
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
+import { artilleryWeapon } from './artillery/artilleryWeapons';
 import { isImprovedATM } from './clusterWeapons/streak';
 import { hexDistance } from './hexMath';
 import {
@@ -37,10 +38,6 @@ import { isMultiMissileLauncher } from './mmlRounds';
 import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
 import { weaponTypeText } from './weaponTypeText';
-
-// =============================================================================
-// Types
-// =============================================================================
 
 /** A unit on the battlefield that could act as a spotter */
 export interface ISpotterCandidate {
@@ -204,9 +201,7 @@ export interface IIndirectFireResult {
   readonly basis?: IndirectFireBasis;
 }
 
-// =============================================================================
 // Spotter Validation
-// =============================================================================
 
 function hasAirborneAeroSpottingEquipment(
   candidate: ISpotterCandidate,
@@ -413,9 +408,7 @@ export function findBestSpotter(
   return best;
 }
 
-// =============================================================================
 // Indirect Fire Validation
-// =============================================================================
 
 /**
  * Launchers with an indirect shot only when switched to it: an MML, which
@@ -442,7 +435,7 @@ export function needsIndirectAskedFor(
 function indirectWeaponKind(
   weaponId: string,
   weaponName: string | undefined,
-): 'launcher' | 'mortar' | undefined {
+): 'launcher' | 'mortar' | 'cannon' | undefined {
   const type = weaponTypeText(weaponId, weaponName).toLowerCase();
   if (type.includes('streak')) return undefined;
   // ThunderboltWeapon.java and CLIATMWeapon.java:75 set F_INDIRECT_FIRE.
@@ -457,6 +450,8 @@ function indirectWeaponKind(
   }
   // Mek Mortar — 'mortar' or 'mek-mortar'.
   if (type.includes('mortar')) return 'mortar';
+  // ArtilleryCannonWeapon.java:64. Larger artillery has rules of its own.
+  if (artilleryWeapon(weaponId, weaponName)?.kind === 'cannon') return 'cannon';
   return undefined;
 }
 
@@ -680,9 +675,7 @@ export function resolveIndirectFire(
   );
 }
 
-// =============================================================================
 // Combined Indirect Fire Resolution
-// =============================================================================
 
 /**
  * Full indirect fire resolution including semi-guided LRM handling.

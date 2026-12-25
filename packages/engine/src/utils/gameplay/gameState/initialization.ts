@@ -14,6 +14,7 @@ import {
 
 import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
+import { skillsAtWork } from '../crewSeats';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 import { constructionFacts } from './constructionFields';
 import { DEFAULT_BATTLE_MORALE } from './unitExitState';
@@ -27,8 +28,8 @@ export function createInitialUnitState(
   neuralInterfaceMode?: IGameConfig['neuralInterfaceMode'],
   condition?: IGameUnit['campaignCondition'],
 ): IUnitGameState {
-  // Seed ammo bins from the unit's construction data (per
-  // `wire-ammo-consumption`). One bin per ton; each starts full. When
+  // Seed ammo bins from the unit's construction data.
+  // One bin per ton; each starts full. When
   // `unit.ammoConstruction` is absent, the unit has zero bins and any
   // ammo-consuming weapon fire will emit `AttackInvalid { OutOfAmmo }`.
   const ammoState: Record<string, IAmmoSlotState> = {};
@@ -48,10 +49,9 @@ export function createInitialUnitState(
     }
   }
 
-  // Per `wire-combat-behavior-dispatch` task §3.1/§3.2: branch on
-  // `unit.unitType` to seed the per-type combat-behavior envelope. Throws
-  // when one of the four supported per-type discriminants is missing its
-  // construction-input block (Decision: "throw, do not warn").
+  // Branch on `unit.unitType` to seed the per-type combat-behavior envelope.
+  // Throws when one of the four supported per-type discriminants is missing its
+  // construction-input block: throw, do not warn.
   const combatState = buildCombatStateForUnit(unit, condition);
 
   return {
@@ -85,12 +85,14 @@ export function createInitialUnitState(
     heat: condition?.heat ?? 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
-    // Per `add-encounter-swarm-harness` Phase 1: copy pilot skills from
+    // Copy pilot skills from
     // the binding IGameUnit so the AI snapshot (toAIUnitState) reads the
     // real gunnery/piloting instead of DEFAULT_GUNNERY/DEFAULT_PILOTING.
-    // These fields never mutate mid-match.
+    // They change only when a seat of a crew does.
     gunnery: unit.gunnery,
     piloting: unit.piloting,
+    ...(unit.crewSkills && { crewSkills: unit.crewSkills }),
+    ...skillsAtWork(unit),
     pilotSpas: unit.pilotSpas,
     hasDroneOS: unit.hasDroneOS ?? false,
     activeMASC: unit.activeMASC ?? false,
@@ -128,7 +130,7 @@ export function createInitialUnitState(
     // both and keep the empty-map behavior.
     armor: { ...(condition?.armor ?? unit.armorByLocation) },
     structure: { ...(condition?.structure ?? unit.structureByLocation) },
-    // Per `add-bot-retreat-behavior` § 2 (Trigger A): the retreat trigger
+    // The retreat trigger
     // needs the points-of-internal-structure ratio
     // `sum(starting - current) / sum(starting)`. Seeded with the full
     // starting structure when construction inputs are present; otherwise
@@ -161,7 +163,7 @@ export function createInitialUnitState(
     iNarcPods: [],
     tagDesignated: false,
     infernoBurning: false,
-    // Retreat fields (per `add-bot-retreat-behavior` § 1.2): explicit
+    // Retreat fields: explicit
     // defaults so replayed states always observe the same shape as
     // freshly constructed ones. `isRetreating`/`hasRetreated` latches
     // flip one-way via RetreatTriggered / UnitRetreated events.
@@ -183,7 +185,7 @@ export function createInitialGameState(gameId: string): IGameState {
     activationIndex: 0,
     units: {},
     turnEvents: [],
-    // Per `add-combat-morale-and-withdrawal` (D1): in-battle morale
+    // In-battle morale
     // starts at `STEADY` for every side. `MoraleShifted` events move
     // it from here; replaying the log reconstructs it exactly.
     battleMorale: { ...DEFAULT_BATTLE_MORALE },

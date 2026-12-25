@@ -2,9 +2,7 @@ import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { AmmoBVPools } from '../battleValueOffensiveTypes';
 
-// =============================================================================
 // Public Types
-// =============================================================================
 
 /**
  * Turret kind of a vehicle.
@@ -65,8 +63,6 @@ export interface VehicleOffensiveEquipmentMount {
   location: string;
   /** BV override — omit to resolve via equipment catalog. */
   bvOverride?: number;
-  /** Flag the item as a targeting computer — activates +25% direct-fire multiplier. */
-  isTargetingComputer?: boolean;
 }
 
 /**
@@ -185,9 +181,7 @@ export interface IVehicleBVBreakdown {
   ammoPools?: Readonly<AmmoBVPools>;
 }
 
-// =============================================================================
 // Defensive BV
-// =============================================================================
 
 export interface VehicleDefensiveBVBreakdown {
   typeModifier?: number;
@@ -200,9 +194,7 @@ export interface VehicleDefensiveBVBreakdown {
   total: number;
 }
 
-// =============================================================================
 // Offensive BV
-// =============================================================================
 
 export interface VehicleOffensiveBVBreakdown {
   weightBV?: number;

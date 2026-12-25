@@ -122,9 +122,47 @@ describe('guest proposal transport waiter ownership', () => {
     expect([frames.size, errors.size, closes.size]).toEqual([0, 0, 0]);
   });
 
+  it('sends a proposal again when the GM is back, also after a lost connection', async () => {
+    const { transport, proposal, frames, errors, decision } = fixture();
+    const say = (message: IServerMessage): void =>
+      [...frames].forEach((handler) => handler(message));
+    const result = submitGuestProposalOverTransport(transport, proposal);
+    say({
+      kind: 'Error',
+      matchId: 'match',
+      ts: proposal.ts,
+      code: 'MATCH_PAUSED',
+      intentId: 'proposal',
+    });
+    [...errors].forEach((handler) => handler(new Error('reconnecting')));
+    expect(transport.sendProposal).toHaveBeenCalledTimes(1);
+    say({ kind: 'MatchResumed', matchId: 'match', ts: proposal.ts });
+    say({ kind: 'MatchResumed', matchId: 'match', ts: proposal.ts });
+    expect(transport.sendProposal).toHaveBeenCalledTimes(2);
+    say(decision({ status: 'committed', proposalId: 'proposal', events: [] }));
+    await expect(result).resolves.toMatchObject({ status: 'committed' });
+  });
+
+  it('ends a proposal the server turned away while rebuilding the campaign', async () => {
+    const { transport, proposal, frames } = fixture();
+    const result = submitGuestProposalOverTransport(transport, proposal);
+    [...frames].forEach((handler) =>
+      handler({
+        kind: 'Error',
+        matchId: 'match',
+        ts: proposal.ts,
+        code: 'PROJECTION_REBUILDING',
+        intentId: 'proposal',
+      }),
+    );
+    await expect(result).rejects.toThrow('rebuilding the campaign');
+    expect(frames.size).toBe(0);
+  });
+
   it('settles the old waiter on replacement without closing a foreign socket or replaying a proposal', async () => {
     const old = fixture();
     registerCampaignSyncTransport(old.transport);
+    const listeningBefore = old.frames.size;
     let closed: GuestProposalResult | undefined;
     void submitGuestProposalOverTransport(old.transport, old.proposal).then(
       (r) => {
@@ -135,7 +173,7 @@ describe('guest proposal transport waiter ownership', () => {
     registerCampaignSyncTransport(fresh.transport);
     await Promise.resolve();
     expect(closed).toMatchObject({ reason: 'session-closed' });
-    expect(old.frames.size).toBe(0);
+    expect(old.frames.size).toBe(listeningBefore);
     expect(fresh.transport.sendProposal).not.toHaveBeenCalled();
     const next = submitGuestProposalOverTransport(
       fresh.transport,

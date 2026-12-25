@@ -20,6 +20,7 @@ import type {
 import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
 import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
+import { withBattlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -47,6 +48,7 @@ import {
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
@@ -58,12 +60,18 @@ import type {
 } from './campaignSaveState';
 import type { IFailedLoadAnswer } from './campaignSaveState.types';
 
+import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import {
   isSameCampaignContent,
   matchesFlushedCopy,
 } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import {
+  putCampaignSave,
+  replaceWaitingSave,
+  sendWaitingSavesNow,
+} from './campaignSaveRequest';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
@@ -85,6 +93,11 @@ import {
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
+import {
+  noteCampaignOnServer,
+  noteServerRoster,
+  rosterCopyLag,
+} from './storedRosterCopy';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
@@ -143,10 +156,17 @@ export type CampaignPersistenceSaveResult =
       readonly refusal?: ICampaignSaveRefusal;
     };
 
+export interface ICampaignSaveOptions {
+  /** The caller tells the player itself why a co-op save did not go through. */
+  readonly quiet?: boolean;
+}
+
 interface CampaignPersistenceActions {
   loadCampaign: (id: string) => Promise<boolean>;
   adoptLegacyCampaign: () => Promise<boolean>;
-  saveCampaign: () => Promise<CampaignPersistenceSaveResult>;
+  saveCampaign: (
+    options?: ICampaignSaveOptions,
+  ) => Promise<CampaignPersistenceSaveResult>;
   /** Run a waiting retry of a failed save now; nothing when none waits. */
   retryFailedSaveNow: () => void;
   markDirty: () => void;
@@ -203,7 +223,8 @@ interface CampaignPersistenceActions {
    * version, which is an overwrite of whatever the other writer had just
    * committed - the strategy umbrella 8.3 removes. A stale envelope
    * cannot be rebased, because nothing on this boundary knows which
-   * fields it changed.
+   * fields it changed. Battle results only this browser has are the
+   * exception: they wait for review again on the record, and are saved.
    */
   resolveConflictTakeServer: () => Promise<boolean>;
   /**
@@ -429,6 +450,7 @@ function readCachedCampaignKey(): ReturnType<typeof campaignCacheKeyOf> | null {
  * is only ever set from a record the server actually returned.
  */
 function writeCachedCampaignKey(record: SerializedCampaign): void {
+  noteCampaignOnServer();
   const store = getCampaignStoreForRoster();
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
@@ -471,12 +493,14 @@ function syncPendingWrite(
   store.getState().setPendingWrite?.(next);
 }
 
+/** Installs `record`; a guest's page stays a guest's, whoever saved the record. */
 function writeLiveCampaign(
-  campaign: ICampaign,
+  record: ICampaign,
   pendingSource?: CampaignPendingOutcomeSource,
 ): void {
-  if (pendingSource === 'server') {
-    installServerCampaign(campaign);
+  const campaign = preserveGuestCoopSession(record, readLiveCampaign());
+  if (pendingSource === 'server' || pendingSource === 'server-only') {
+    installServerCampaign(campaign, pendingSource);
     return;
   }
   const store = getCampaignStoreForRoster();
@@ -528,7 +552,9 @@ function rosterUnitsOf(
  * ordinary edits after the load, so autosave persists them.
  */
 async function updateLoadedCampaign(): Promise<void> {
-  if (updateSeatTrades()) useCampaignPersistenceStore.getState().markDirty();
+  let traded = false;
+  if (!writeIfRoom(() => (traded = updateSeatTrades())) || traded)
+    useCampaignPersistenceStore.getState().markDirty();
   await ensureCampaignCombatStateMigration();
 }
 
@@ -541,6 +567,7 @@ function ensureRosterOwner(
     restoreRosterProjection(campaignId, projection);
 }
 
+/** The server has this roster, so it is shown although its copy does not fit. */
 function restoreRosterProjection(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState | undefined,
@@ -549,12 +576,12 @@ function restoreRosterProjection(
   if (!rosterProjection) {
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId !== campaignId) {
-      roster.initRoster(campaignId);
+      writeIfRoom(() => roster.initRoster(campaignId));
     }
     return;
   }
 
-  useCampaignRosterStore.setState({
+  const roster = {
     campaignId,
     units: units ?? rosterUnitsOf(campaignId, rosterProjection),
     pilots: rosterProjection.pilots.map((entry) =>
@@ -566,7 +593,9 @@ function restoreRosterProjection(
     })),
     activeMissionId: rosterProjection.activeMissionId,
     missionCount: rosterProjection.missionCount,
-  });
+  };
+  noteServerRoster();
+  writeIfRoom(() => useCampaignRosterStore.setState(roster));
 }
 
 /**
@@ -599,7 +628,9 @@ function migrateClientRecord(record: SerializedCampaign): SerializedCampaign {
   return migrateSerializedCampaign(record, record.instanceId ?? getDeviceId());
 }
 
-function deserializeCampaignRecord(record: SerializedCampaign): ICampaign {
+export function deserializeCampaignRecord(
+  record: SerializedCampaign,
+): ICampaign {
   return deserializeCampaignBody(migrateClientRecord(record).body);
 }
 
@@ -680,6 +711,19 @@ export function readSaveRefusal(body: unknown): ICampaignSaveRefusal | null {
   };
 }
 
+/** The code of a save the server cannot take because of what it stores. */
+export const CAMPAIGN_BLOCKED = 'CAMPAIGN_BLOCKED';
+
+/** Why the server can take no save of this campaign, or null for a conflict. */
+function readBlockedSave(body: unknown): ICampaignSaveRefusal | null {
+  const { kind, reason, error } = body as Partial<
+    Record<'kind' | 'reason' | 'error', unknown>
+  >;
+  return kind === 'blocked' && typeof error === 'string'
+    ? { code: CAMPAIGN_BLOCKED, reason: String(reason), message: error }
+    : null;
+}
+
 /**
  * The stored co-op bearer for the campaign's session as request headers, or
  * none. Read at request time, so a renewed sign-in is used by the next
@@ -721,33 +765,33 @@ async function putLiveCampaign(
       },
     });
   }
-  const response = await fetch(
+  const response = await putCampaignSave(
     `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...lifecycleRulesRequestHeaders(),
-        ...coopRecordAuthHeaders(campaign),
-      },
-      // A co-op host names the log revision its campaign holds (2.3.61),
-      // which the live host records as what the saved row now includes.
-      body: JSON.stringify({
-        envelope,
-        baseVersion,
-        foldSequence:
-          campaign.coopSession?.mode === 'host'
-            ? heldCampaignHostFoldRevision(campaign.id)
-            : undefined,
-      }),
+      'Content-Type': 'application/json',
+      ...lifecycleRulesRequestHeaders(),
+      ...coopRecordAuthHeaders(campaign),
     },
+    // A co-op host names the log revision its campaign holds (2.3.61),
+    // which the live host records as what the saved row now includes.
+    JSON.stringify({
+      envelope,
+      baseVersion,
+      foldSequence:
+        campaign.coopSession?.mode === 'host'
+          ? heldCampaignHostFoldRevision(campaign.id)
+          : undefined,
+    }),
   ).catch((error: unknown) => {
     throw new RetryableSaveError(
       error instanceof Error ? error.message : 'save failed',
     );
   });
   if (response.status === 409) {
-    const { record, conflict } = readConflictBody(await response.json());
+    const body: unknown = await response.json();
+    const blocked = readBlockedSave(body);
+    if (blocked) return { status: 'refused', refusal: blocked };
+    const { record, conflict } = readConflictBody(body);
     // Another window saved this very change first: nothing is left to choose.
     if (record?.body && isSameCampaignContent(envelope.body, record.body)) {
       return { status: 'saved', record };
@@ -906,12 +950,47 @@ function notifyFailedSave(message: string): void {
 function performSave(
   set: PersistenceSet,
   get: PersistenceGet,
+  options?: ICampaignSaveOptions,
 ): Promise<CampaignPersistenceSaveResult> {
-  const queued = saveChain.then(() => runSave(set, get));
+  const queued = saveChain.then(() => runSave(set, get, options));
   // The chain must survive a rejected write, or one failure would wedge every
   // later save. `runSave` resolves its own errors, so this is belt-and-braces.
   saveChain = queued.catch(() => undefined);
   return queued;
+}
+
+/**
+ * A page that never read the server's record knows no version to write at, and
+ * the server would refuse its write as somebody else's. When the page has only
+ * a stored copy of a campaign the server has had, read the record first. Null
+ * when there is nothing to read; else null once the save can go on, or why the
+ * record could not be read.
+ *
+ * Only for a change the read keeps or shows as a conflict: one marked dirty in
+ * a campaign that is not co-op. Any other is replaced by the newer record, and
+ * the save would then report the lost change as saved; the server refuses it.
+ */
+function openStoredCopy(
+  set: PersistenceSet,
+  get: PersistenceGet,
+): Promise<string | null> | null {
+  const live = readLiveCampaign();
+  const id = live?.id;
+  if (
+    !id ||
+    isCoopCampaign(live) ||
+    !get().dirty ||
+    get().baseVersion > 0 ||
+    readRehydratedCampaignId() !== id ||
+    readCachedCampaignKey() === null
+  )
+    return null;
+  return startLoad(set, get, id).then((opened) => {
+    const { errorMessage, saveState } = get();
+    return !opened && saveState === 'error'
+      ? (errorMessage ?? 'load failed')
+      : null;
+  });
 }
 
 /**
@@ -925,6 +1004,7 @@ function performSave(
 async function runSave(
   set: PersistenceSet,
   get: PersistenceGet,
+  options?: ICampaignSaveOptions,
   mayResend = true,
 ): Promise<CampaignPersistenceSaveResult> {
   // A load in flight is about to replace `baseVersion`; writing before it
@@ -932,6 +1012,8 @@ async function runSave(
   if (inFlightLoad !== null) {
     await inFlightLoad;
   }
+  const opening = openStoredCopy(set, get);
+  const unopened = opening && (await opening);
   // Check when the queued write actually runs, after any load has decided
   // pending-write adoption. Save now cannot bypass the held local conflict.
   const held = get();
@@ -959,6 +1041,13 @@ async function runSave(
   if (get().legacyUnadopted) {
     return { status: 'skipped' };
   }
+  // A guest follows the host's record and never writes it.
+  if (campaign.coopSession?.mode === 'guest') {
+    return {
+      status: 'error',
+      errorMessage: 'Only the host can change this campaign.',
+    };
+  }
   const baseVersion = get().baseVersion;
   const savedEditSeq = get().editSeq;
   // A load or reset during the request owns what happens next: no retry.
@@ -968,6 +1057,7 @@ async function runSave(
   dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
+    if (unopened !== null) throw new RetryableSaveError(unopened);
     const attempt = await putLiveCampaign(campaignId, baseVersion, get());
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
@@ -1008,7 +1098,7 @@ async function runSave(
       generation === loadGeneration &&
       adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
     ) {
-      return runSave(set, get, false);
+      return runSave(set, get, options, false);
     }
 
     noteEditsRefused(campaignId);
@@ -1036,9 +1126,10 @@ async function runSave(
       // rendering a change the server refused is telling its player
       // something untrue.
       rollbackCoopCampaign(set, get, attempt.conflictServerRecord);
-      notifyFailedSave(
-        'Co-op campaign save was refused: the campaign changed elsewhere. Your local change was rolled back.',
-      );
+      if (!options?.quiet)
+        notifyFailedSave(
+          'Co-op campaign save was refused: the campaign changed elsewhere. Your local change was rolled back.',
+        );
     }
     return {
       status: 'conflict',
@@ -1049,9 +1140,10 @@ async function runSave(
     const message = error instanceof Error ? error.message : 'save failed';
     if (isCoopCampaign(campaign)) {
       rollbackCoopCampaign(set, get);
-      notifyFailedSave(
-        `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
-      );
+      if (!options?.quiet)
+        notifyFailedSave(
+          `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
+        );
     }
     // A co-op change was just rolled back, so it has nothing left to send.
     const retries =
@@ -1077,22 +1169,33 @@ async function runSave(
   }
 }
 
+/**
+ * Read the record, published for the duration so a concurrent write waits for
+ * the version this load establishes instead of racing it.
+ */
+function startLoad(
+  set: PersistenceSet,
+  get: PersistenceGet,
+  id: string,
+): Promise<boolean> {
+  loadGeneration += 1;
+  const load = runLoad(set, get, id);
+  inFlightLoad = load;
+  return load.finally(() => {
+    if (inFlightLoad === load) {
+      inFlightLoad = null;
+    }
+  });
+}
+
+/** A load somebody asks for starts the retry waits over; a save's own does not. */
 function loadCampaignAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['loadCampaign'] {
   return (id: string) => {
-    // Published for the duration so a concurrent write waits for the version
-    // this load establishes instead of racing it.
-    loadGeneration += 1;
     restartSaveRetries();
-    const load = runLoad(set, get, id);
-    inFlightLoad = load;
-    return load.finally(() => {
-      if (inFlightLoad === load) {
-        inFlightLoad = null;
-      }
-    });
+    return startLoad(set, get, id);
   };
 }
 
@@ -1134,11 +1237,10 @@ async function runLoad(
           rehydratedCampaignId: readRehydratedCampaignId(),
           serverLookup: 'absent',
         });
-        if (offer.kind === 'adoptable') {
-          dispatchSaveEvent(set, { type: 'record-missing', adoptable: true });
-          return false;
-        }
-        dispatchSaveEvent(set, { type: 'record-missing', adoptable: false });
+        dispatchSaveEvent(set, {
+          type: 'record-missing',
+          adoptable: offer.kind === 'adoptable',
+        });
         return false;
       }
       if (response.status === 426) {
@@ -1172,6 +1274,9 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      // The roster stored beside the campaign can be older than the server's.
+      if (!guard && rosterCopyLag() === 'server')
+        restoreRosterProjection(id, migrated.body.rosterProjection);
       // A copy that still owes the server edits is decided BEFORE the cache
       // verdict, which answers "is this the server's record?" and knows
       // nothing about "is this newer than it?". Either of its answers loses
@@ -1211,6 +1316,8 @@ async function runLoad(
         // The browser stores the roster separately. The verified base or
         // our landed flush can be its only surviving copy. A local roster
         // for this campaign takes precedence, even if deliberately empty.
+        if (pending.viaFlush && rosterCopyLag())
+          restoreRosterProjection(id, migrated.body.rosterProjection);
         ensureRosterOwner(id, migrated.body.rosterProjection);
         if (!current()) return false;
         writeCachedCampaignKey(migrated);
@@ -1255,10 +1362,7 @@ async function runLoad(
         liveCampaign.coopSession?.mode !== 'guest';
       let loadedCampaign = cacheStands
         ? liveCampaign
-        : preserveGuestCoopSession(
-            deserializeCampaignRecord(migrated),
-            liveCampaign,
-          );
+        : deserializeCampaignRecord(migrated);
       if (cacheStands) {
         if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
           restoreRosterProjection(id, migrated.body.rosterProjection);
@@ -1409,10 +1513,10 @@ function saveCampaignAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['saveCampaign'] {
-  return async () => {
+  return async (options) => {
     clearAutoSaveTimer();
     retryCount = 0;
-    return performSave(set, get);
+    return performSave(set, get, options);
   };
 }
 
@@ -1426,14 +1530,16 @@ function measureRequestBodyBytes(body: string): number {
 }
 
 /**
- * Fire and forget. The response is deliberately never read: this write is
- * not an acknowledgement, so nothing downstream may treat it as one. The
- * rejection handler exists only to keep a failed request from surfacing as
- * an unhandled rejection while the document is going away.
+ * Fire and forget. Nothing here reads the response, so this write is not an
+ * acknowledgement and nothing downstream may treat it as one. Only an ordinary
+ * save it replaces, one that was still being packed, takes the response as its
+ * own answer. The rejection handler exists only to keep a failed request from
+ * surfacing as an unhandled rejection while the document is going away.
  */
 function fireKeepaliveFlush(campaignId: string, body: string): void {
   try {
-    const pending = fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`, {
+    const url = `/api/campaigns/${encodeURIComponent(campaignId)}`;
+    const pending = fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -1442,6 +1548,7 @@ function fireKeepaliveFlush(campaignId: string, body: string): void {
       body,
       keepalive: true,
     });
+    replaceWaitingSave(url, pending);
     void Promise.resolve(pending).then(
       () => undefined,
       () => undefined,
@@ -1481,7 +1588,7 @@ function flushPendingMutationsAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['flushPendingMutations'] {
-  return () => {
+  const flush = (): void => {
     const state = get();
     // Nothing pending, already flushed for this pending set, or a copy the
     // server has never seen and must not acquire by accident (the same
@@ -1563,6 +1670,11 @@ function flushPendingMutationsAction(
       },
     });
     fireKeepaliveFlush(campaignId, body);
+  };
+  return () => {
+    flush();
+    // What the flush did not replace, and every save when it sent nothing.
+    sendWaitingSavesNow();
   };
 }
 
@@ -1814,6 +1926,17 @@ function markDirtyAction(
   };
 }
 
+/** The open campaign with the results its store holds, waiting and applied. */
+function openCampaignWithBattles(): ICampaign | null {
+  const state = getCampaignStoreForRoster()?.getState();
+  return state?.campaign
+    ? {
+        ...state.campaign,
+        ...mergeBattleOutcomeState(state.campaign, state),
+      }
+    : null;
+}
+
 function resolveConflictTakeServerAction(
   set: PersistenceSet,
   get: PersistenceGet,
@@ -1825,7 +1948,12 @@ function resolveConflictTakeServerAction(
     }
     const migrated = migrateClientRecord(serverRecord);
     const serverCampaign = deserializeCampaignRecord(migrated);
-    writeLiveCampaign(serverCampaign, 'server');
+    const here = openCampaignWithBattles();
+    const taken =
+      here?.id === serverCampaign.id && here.coopSession?.mode !== 'guest'
+        ? withBattlesOnlyHere(serverCampaign, here)
+        : serverCampaign;
+    writeLiveCampaign(taken, 'server-only');
     restoreRosterProjection(
       migrated.campaignId,
       migrated.body.rosterProjection,
@@ -1836,6 +1964,10 @@ function resolveConflictTakeServerAction(
       record: migrated,
       campaign: serverCampaign,
     });
+    if (taken !== serverCampaign) {
+      get().markDirty();
+      void get().saveCampaign();
+    }
     return true;
   };
 }

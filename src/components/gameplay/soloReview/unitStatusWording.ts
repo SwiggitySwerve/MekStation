@@ -45,12 +45,3 @@ export const UNIT_STATUS_LABEL: Record<UnitStatusKind, string> = {
   shutdown: 'Shutdown',
   operational: 'Operational',
 };
-
-export const UNIT_STATUS_TONE: Record<UnitStatusKind, string> = {
-  destroyed: 'text-red-400',
-  ejected: 'text-amber-400',
-  retreated: 'text-amber-400',
-  crippled: 'text-orange-400',
-  shutdown: 'text-amber-400',
-  operational: 'text-emerald-400',
-};

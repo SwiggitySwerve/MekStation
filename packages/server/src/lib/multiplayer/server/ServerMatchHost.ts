@@ -75,7 +75,10 @@ import {
   type MatchRollbackBlockedReason,
   type MatchRollbackReaderDecision,
 } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
-import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import {
+  MAX_VIEWER_UNACKED,
+  ViewerDeliveryCursors,
+} from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { publishDurableCombatOutcome } from '@/lib/multiplayer/server/publishDurableCombatOutcome';
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import {
@@ -89,7 +92,10 @@ import {
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
-import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import {
+  isSaturated,
+  ServerMatchBroadcaster,
+} from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import {
   buildIntentContext,
   buildLobbyContext,
@@ -121,6 +127,7 @@ import { readServerCustomCombatDefinition } from '@/services/units/serverCustomC
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  type IErrorCode,
   type IIntent,
   type IEventMessage,
   type IMatchPaused,
@@ -162,6 +169,7 @@ import { matchViewerHead } from './matchViewerHead';
 import {
   bindBootstrapMatchId,
   buildHostSession,
+  type IHandedOverBattle,
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
@@ -768,6 +776,7 @@ export class ServerMatchHost {
       this.liveServedBranchId,
       this.journalAuthorityEnabled,
       this.deliveryCursors,
+      this.fogStreamChanges.last(playerId),
     );
   }
 
@@ -827,6 +836,7 @@ export class ServerMatchHost {
       },
       discardViewerDeliveries: () => {
         this.deliveryCursors.discardAll();
+        this.broadcaster.forgetDelivered();
         this.fogFrames.reset();
       },
       markViewersForResync: this.markViewersForResync,
@@ -891,7 +901,7 @@ export class ServerMatchHost {
     const attached = this.lifecycle.attachedSockets();
     for (const playerId of new Set(attached.map((entry) => entry.playerId)))
       if (
-        this.fogStreamChanges.knows(playerId) &&
+        this.fogStreamChanges.last(playerId) !== undefined &&
         (await this.fogStreamChanges.changed(playerId))
       )
         changed.add(playerId);
@@ -1056,12 +1066,15 @@ export class ServerMatchHost {
   });
 
   /**
-   * The reconnect time of `playerId` ran out. A teammate takes over inside
-   * the match queue; false when their side has nobody left and concedes.
+   * The reconnect time of `playerId` ran out. Teammates take over inside the
+   * match queue. Returns the sides with nobody left, which concede.
    */
-  private takeOverUnits = (playerId: string): boolean => {
-    if (!this.unitControl.noteLost(playerId, this.pendingPeers.isPending))
-      return false;
+  private takeOverUnits = (playerId: string): readonly GameSide[] | null => {
+    const lost = this.unitControl.noteLost(
+      playerId,
+      this.pendingPeers.isPending,
+    );
+    if (lost === null || lost.length > 0) return lost;
     void this.queueCommand(async () => {
       await this.settleUnitControl();
       // A rewind may have left nothing to hand over: then play on. While the
@@ -1072,7 +1085,7 @@ export class ServerMatchHost {
     }).catch((error) => {
       logger.error('[ServerMatchHost] unit takeover failed', error);
     });
-    return true;
+    return lost;
   };
 
   /** Commit a server-made end of the game like any other order. */
@@ -1097,14 +1110,14 @@ export class ServerMatchHost {
 
   /**
    * The reconnect time of a player ran out and nobody stands in: with two or
-   * more other sides left, theirs leaves and the battle goes on.
+   * more other sides left, theirs leave and the battle goes on.
    */
-  private leaveFreeForAll = (playerId: string): boolean => {
-    if (!this.unitControl.sideLeaving(playerId)) return false;
+  private leaveFreeForAll = (sides: readonly GameSide[]): boolean => {
+    if (!this.unitControl.fightsOnWithout(sides)) return false;
     void this.queueCommand(async () => {
       // Orders queued before this one may have thinned the field.
-      const side = this.unitControl.sideOf(playerId);
-      if (side) await this.unitControl.concede(side);
+      for (const side of sides) await this.unitControl.concede(side);
+      await this.settleUnitControl();
       if (!this.maybeResume() && this.isPaused && !this.closed)
         this.broadcastPauseState();
       await this.driveOpponent();
@@ -1327,6 +1340,11 @@ export class ServerMatchHost {
     this.lifecycle.noteInbound(socket);
   };
 
+  /** The connection answered a ping: what was sent before it arrived. */
+  notePong = (socket: IMatchSocket, data: unknown): void => {
+    this.broadcaster.notePong(socket, data);
+  };
+
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
    * `ServerMatchHostReplay.sendReplay` (framing + fog filtering there).
@@ -1438,7 +1456,8 @@ export class ServerMatchHost {
   /**
    * Handle a `SessionJoin`: replay history, re-bind seat metadata, and
    * broadcast `LobbyUpdated`/`MatchResumed` (delegates to replay
-   * module).
+   * module). `catchUp`: our own replay for a connection claimed in
+   * `handleDeliveryAck`, not a client's request.
    */
   handleSessionJoin = async (
     socket: IMatchSocket,
@@ -1449,46 +1468,72 @@ export class ServerMatchHost {
     replayFidelityReaderMaxVersion?: number,
     heldGeneration?: string,
     rulesFingerprint?: string,
+    catchUp = false,
   ): Promise<void> =>
     this.queueCommand(async () => {
+      if (catchUp) {
+        // The client asked by itself meanwhile and was served, or it left.
+        if (!this.broadcaster.isCatchingUp(socket)) return;
+      } else if (isSaturated(socket)) {
+        // Each answer to a client that does not read would add a whole
+        // replay to its queue. Closed, it comes back with its cursor on an
+        // empty one.
+        this.tearDownRefusedJoin(socket);
+        return;
+      }
       // A replay and the assignment of its delivery numbers must belong to
       // one branch, even if a rewind is queued while authorization awaits.
       const previousBranch = this.liveServedBranchId;
       await this.retryPendingRewindRebuild(socket);
       await this.retryPendingPublication();
+      const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
+      const otherStream =
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
+      if (otherStream) {
+        this.deliveryCursors.forget(playerId);
+        // Only this join noticed: tabs that got the old stream start again too.
+        if (streamNoted)
+          await this.replayRebuiltStreamToAttachedViewers(
+            socket,
+            new Set([playerId]),
+          );
+      }
       const view = this.viewerHead(playerId);
       const streamGeneration = view?.streamGeneration;
+      // A catch-up goes on from what this connection was handed. Read only
+      // now: a rewind that came first has already sent the new stream.
+      const heldCursor = catchUp
+        ? this.broadcaster.deliveredCursor(socket)
+        : deliveryCursor;
+      const heldStream = catchUp ? streamGeneration : heldGeneration;
       // A restart may have lost the best-effort delivery map. The client
       // must then admit a new numbering from zero, even on the same branch.
       const missingDeliveries =
         view !== undefined &&
-        heldGeneration === view.streamGeneration &&
-        deliveryCursor !== undefined &&
-        deliveryCursor > view.deliveryCursor;
+        heldStream === view.streamGeneration &&
+        heldCursor !== undefined &&
+        heldCursor > view.deliveryCursor;
       // A cursor from an older host has no generation. Its delivery
       // numbers cannot be interpreted as positions on this branch.
       const unmarkedResume =
         view !== undefined &&
-        heldGeneration === undefined &&
-        (deliveryCursor !== undefined ||
+        heldStream === undefined &&
+        (heldCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
-      const otherStream =
-        (await this.fogStreamChanges.changed(playerId)) &&
-        this.deliveryCursors.issued(playerId) > 0;
-      if (otherStream) this.deliveryCursors.forget(playerId);
       const replacesStream =
         otherStream ||
         unmarkedResume ||
         missingDeliveries ||
         previousBranch !== this.liveServedBranchId ||
-        (heldGeneration !== undefined && heldGeneration !== streamGeneration);
+        (heldStream !== undefined && heldStream !== streamGeneration);
       // A legacy lastSeq names the last event held. A delivery cursor is
       // viewer-local, so walk its missing suffix for the inclusive authority
       // start and omit any held events interleaved with a late reveal.
       // A rewind invalidates both cursors and the entire old receipt set.
       const fullReplay =
-        this.rewindResyncViewers.has(playerId) || replacesStream;
-      const cursor = fullReplay ? undefined : deliveryCursor;
+        (!catchUp && this.rewindResyncViewers.has(playerId)) || replacesStream;
+      const cursor = fullReplay ? undefined : heldCursor;
       const firstMissed =
         cursor === undefined
           ? null
@@ -1496,6 +1541,7 @@ export class ServerMatchHost {
       const resumeFrom = fullReplay
         ? 0
         : (firstMissed ?? (lastSeq != null ? lastSeq + 1 : 0));
+      let catchesUp = false;
       const joined = await handleSessionJoin(
         {
           ...buildReplayContext(this.internals()),
@@ -1519,18 +1565,36 @@ export class ServerMatchHost {
               socket,
               replayFidelityReaderMaxVersion,
             );
+          catchesUp = this.broadcaster.resume(socket);
+          // One that closed while this join waited its turn stays detached.
           if (
+            socket.readyState === 1 &&
             !this.lifecycle
               .attachedSockets()
               .some((entry) => entry.socket === socket)
           )
             this.attachSocket(socket, playerId);
+          // The cursor a client joins with is a receipt too: it does not
+          // repeat one that was lost, and an empty replay asks for none.
+          // A catch-up's cursor is only what was sent.
+          if (
+            !catchesUp &&
+            cursor !== undefined &&
+            cursor < this.deliveryCursors.issued(playerId)
+          ) {
+            this.deliveryCursors.acknowledge(playerId, cursor);
+            this.broadcaster.noteHeld(socket, cursor);
+          }
         },
         rulesFingerprint,
       );
       if (!joined) this.tearDownRefusedJoin(socket);
       if (joined) {
-        this.rewindResyncViewers.delete(playerId);
+        if (!catchUp) this.rewindResyncViewers.delete(playerId);
+        // What this player missed has its numbers now.
+        if (catchesUp || this.deliveryCursors.mayResume(playerId))
+          this.deliveryCursors.resume(playerId);
+        this.holdBackLackingTabs(playerId);
         if (socket.readyState !== 1) return;
         // A player's first socket ends their absence; a second one changes
         // nothing for the others.
@@ -1825,22 +1889,47 @@ export class ServerMatchHost {
       `[ServerMatchHost ${this.matchId}] opening events not stored; host closed`,
       error,
     );
-    this.closed = true;
-    clearTimeout(this.unsentRetry);
-    // Same teardown as closeMatch minus the store write: a socket that
-    // dropped mid-save must not leave a grace timer behind.
-    this.releaseCampaignPause?.();
-    this.pendingPeers.clearAll();
-    this.dropAllSockets();
+    this.stopServing();
   };
 
-  private dropAllSockets(): void {
+  /** The teardown of `closeMatch` without its write: the match stays open. */
+  private stopServing(refusal?: { code: IErrorCode; reason: string }): void {
+    this.closed = true;
+    clearTimeout(this.unsentRetry);
+    // A socket that dropped must not leave a grace timer behind.
+    this.releaseCampaignPause?.();
+    this.pendingPeers.clearAll();
+    this.dropAllSockets(refusal);
+  }
+
+  /**
+   * Gives the battle to the server, which fights it itself: takes no more
+   * orders, sends everybody away with the reason, and answers what the battle
+   * is fought on once the order under way has finished.
+   */
+  handOver = async (refusal: {
+    code: IErrorCode;
+    reason: string;
+  }): Promise<IHandedOverBattle> => {
+    this.stopServing(refusal);
+    await this.whenIdle();
+    return {
+      session: this.session.getSession(),
+      playerUnits: this.journalPlayerUnits,
+      opponentUnits: this.journalOpponentUnits,
+      servedBranchId: this.servedBranchId() ?? undefined,
+    };
+  };
+
+  private dropAllSockets(
+    refusal: { code?: IErrorCode; reason: string } = { reason: 'Match closed' },
+  ): void {
     for (const socket of this.lifecycle.snapshot()) {
       this.safeSend(socket, {
         kind: 'Close',
         matchId: this.matchId,
         ts: nowIso(),
-        reason: 'Match closed',
+        ...refusal,
       });
       this.detachSocket(socket);
     }
@@ -1918,10 +2007,11 @@ export class ServerMatchHost {
 
   /** Test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
-    this.pendingPeers.getAllPending().map((p) => ({
-      playerId: p.playerId,
-      slotId: p.slotId,
-    }));
+    this.pendingPeers
+      .getAllPending()
+      .flatMap(({ playerId, slotIds }) =>
+        slotIds.map((slotId) => ({ playerId, slotId })),
+      );
 
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders
@@ -2132,7 +2222,6 @@ export class ServerMatchHost {
       deliverySequence >= this.deliveryCursors.issued(playerId)
     )
       return;
-    const wasIsolated = this.deliveryCursors.isIsolated(playerId);
     this.deliveryCursors.acknowledge(playerId, deliverySequence);
     if (hasViewerDeliveryAcknowledgementStore(this.store)) {
       try {
@@ -2148,28 +2237,70 @@ export class ServerMatchHost {
         );
       }
     }
-    if (!wasIsolated || this.deliveryCursors.isIsolated(playerId)) return;
-    // Isolation cleared: resume the same way a reconnect does. The
-    // delivery cursor is the last applied frame;
-    // firstMissedAuthoritySequence is the replay start. Do not start
-    // from the live head — that would skip the gap this viewer was owed.
-    for (const attached of this.lifecycle.attachedSockets()) {
-      if (attached.playerId !== playerId) continue;
-      await this.handleSessionJoin(
-        attached.socket,
-        playerId,
-        undefined,
-        this.matchId,
-        deliverySequence,
-        this.socketReaderMaxVersions.get(attached.socket),
-        streamGeneration,
+    // Resume the same way a reconnect does, once little is unconfirmed and
+    // the connection has room. It starts after what this connection was
+    // handed, not after the receipt: the rest is still on its way, or the
+    // receipt is another tab's. A client that lost something on the way asks
+    // for it itself. A receipt for the last event a connection was handed
+    // resumes it however much is unconfirmed: no other receipt will follow.
+    const fewUnconfirmed =
+      this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
+    const isolated = this.deliveryCursors.isIsolated(playerId);
+    // Claimed together: a catch-up can publish the opponent's reply, which
+    // must not overtake what this player's other tabs still lack.
+    const lacking = this.lifecycle
+      .attachedSockets()
+      .filter(
+        (attached) =>
+          attached.playerId === playerId &&
+          (fewUnconfirmed ||
+            this.broadcaster.deliveredCursor(attached.socket) ===
+              deliverySequence) &&
+          this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
+    for (const { socket } of lacking) {
+      try {
+        await this.handleSessionJoin(
+          socket,
+          playerId,
+          undefined,
+          this.matchId,
+          undefined,
+          this.socketReaderMaxVersions.get(socket),
+          undefined,
+          undefined,
+          true,
+        );
+      } catch (error) {
+        // Thrown on, it would close the connection that sent the receipt.
+        // Closed, the one that lacks events comes back and resumes.
+        logger.warn(
+          '[ServerMatchHost] catching a connection up failed; it resumes when it reconnects',
+          error,
+        );
+        this.tearDownRefusedJoin(socket);
+      }
     }
   };
 
   /**
-   * Drain publications a previous run committed but never sent
-   * (umbrella 7.1). The registry bootstrap calls this after recovery
+   * A replay to one tab can number events that another tab of this player was
+   * not sent: held-back ones, or a saved order whose sending failed. That tab
+   * is behind: its next live event would leave a gap, and its catch-up would
+   * start after that gap.
+   */
+  private holdBackLackingTabs(playerId: string): void {
+    const newest = this.deliveryCursors.issued(playerId) - 1;
+    for (const { socket, playerId: owner } of this.lifecycle.attachedSockets())
+      if (
+        owner === playerId &&
+        (this.broadcaster.deliveredCursor(socket) ?? -1) < newest
+      )
+        this.broadcaster.fallBehind(socket);
+  }
+
+  /**
+   * Drain publications a previous run committed but never sent. The registry bootstrap calls this after recovery
    * restores the viewer delivery cursors - the cursors are what let the
    * undelivered-only broadcast skip viewers who already hold a frame.
    * Safe to call any time; a store without the outbox is a no-op.

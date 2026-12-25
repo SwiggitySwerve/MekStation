@@ -84,7 +84,7 @@ The ally arrows sit side by side under the Mech name. Movement options open upwa
 
 ## Turn Order
 
-Each turn runs through initiative, movement, shooting, melee, heat and the end of the turn. When a unit can attack early, an **Early melee** step comes between movement and shooting. A readout names the stage and what to do next.
+Each turn runs through initiative, movement, shooting, melee, heat and the end of the turn. When a unit can attack early, an **Early Melee** step comes between movement and shooting. A readout names the stage and what to do next.
 
 Both sides roll initiative every turn. History shows the dice, any modifiers, who won and which side goes first. A tied total goes to the Player side. The winner chooses **Go first** or **Let the enemy go first**. That order applies to movement and to shooting declarations, and the sides alternate one unit at a time.
 

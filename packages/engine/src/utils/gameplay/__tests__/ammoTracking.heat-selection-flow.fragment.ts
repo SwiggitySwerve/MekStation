@@ -143,7 +143,6 @@ describe('resolveBattleMechAmmoExplosionPilotDamage', () => {
     expect(
       resolveBattleMechAmmoExplosionPilotDamage({
         totalDamage: 100,
-        caseProtection: 'none',
       }),
     ).toBe(2);
   });
@@ -179,31 +178,5 @@ describe('resolveBattleMechAmmoExplosionPilotDamage', () => {
         pilotAbilities: ['artificial_pain_shunt'],
       }),
     ).toBe(0);
-  });
-
-  it('gives the pilot both hits when CASE or CASE II protects the location', () => {
-    for (const caseProtection of ['case', 'case_ii'] as const) {
-      expect(
-        resolveBattleMechAmmoExplosionPilotDamage({
-          totalDamage: 100,
-          caseProtection,
-        }),
-      ).toBe(2);
-    }
-  });
-
-  it('gives one hit with CASE only under the optional CASE pilot rule', () => {
-    const pilotHits = (caseProtection: 'none' | 'case' | 'case_ii') =>
-      resolveBattleMechAmmoExplosionPilotDamage({
-        totalDamage: 100,
-        caseProtection,
-        advancedCasePilotDamage: true,
-      });
-
-    expect([
-      pilotHits('none'),
-      pilotHits('case'),
-      pilotHits('case_ii'),
-    ]).toEqual([2, 1, 1]);
   });
 });

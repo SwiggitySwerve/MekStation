@@ -3,8 +3,6 @@ import {
   GamePhase,
   type IGameEvent,
   type IGameState,
-  type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type MovementType,
 } from '@/types/gameplay';
@@ -14,6 +12,7 @@ import {
   type IRunningDamageContextOptions,
 } from '@/utils/gameplay/movement/runningDamagePsr';
 import { planSprintBoosterPSRs } from '@/utils/gameplay/movement/sprint';
+import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
 import { queuePendingPSR } from './physicalAttackPsr';
 
@@ -33,8 +32,6 @@ interface IQueueMovementDamagePSRsOptions extends IRunningDamageContextOptions {
   sprint?: {
     readonly mpUsed: number;
     readonly capability: IMovementCapability;
-    readonly grid: IHexGrid;
-    readonly destination: IHexCoordinate;
   };
 }
 
@@ -96,6 +93,7 @@ export function queueMovementDamagePSRs(
         triggerSource: psr.triggerSource,
         basePilotingSkill: currentState.units[unitId]?.piloting,
         reasonCode: psr.reasonCode,
+        ...projectPsrTriggerTarget(psr),
       }),
     );
   }

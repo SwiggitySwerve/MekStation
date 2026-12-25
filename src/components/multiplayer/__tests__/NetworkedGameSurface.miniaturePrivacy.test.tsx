@@ -17,10 +17,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { loadBattleParts } from '@/components/gameplay/battleMiniatures/loadBattleParts';
 import { open } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-} from '@/lib/multiplayer/server/fogOfWar';
+import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import { GameEventType } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -198,7 +195,9 @@ describe('NetworkedGameSurface - hosted miniature privacy', () => {
   it('never requests a body for a hostile redacted for a fogged spectator', async () => {
     const { state, events } = authoritative();
     const filtered = events
-      .map((e) => filterEventForSpectator(e, state, { fogOfWar: true }))
+      .map((e) =>
+        filterEventForPlayer(e, 'pid_watcher', state, { fogOfWar: true }),
+      )
       .filter((e): e is IGameEvent => e !== null);
     expect(hostileCreated(filtered)?.weaponLocationById).toBeUndefined();
     await renderFor(filtered, 'pid_watcher', true);
@@ -208,7 +207,9 @@ describe('NetworkedGameSurface - hosted miniature privacy', () => {
   it('never requests a body even when fog is off and nothing is redacted', async () => {
     const { state, events } = authoritative();
     const unfiltered = events
-      .map((e) => filterEventForSpectator(e, state, { fogOfWar: false }))
+      .map((e) =>
+        filterEventForPlayer(e, 'pid_watcher', state, { fogOfWar: false }),
+      )
       .filter((e): e is IGameEvent => e !== null);
     expect(hostileCreated(unfiltered)?.weaponLocationById).toEqual({
       'hostile-weapon': 'RA',

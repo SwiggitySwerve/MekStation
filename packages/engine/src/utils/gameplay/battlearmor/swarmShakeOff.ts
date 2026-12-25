@@ -23,16 +23,13 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { getMaxMP } from '../movement/calculations';
 import { fallWaterDepth } from '../movement/fallDrop';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from '../movement/terrainFeatureQueries';
-import { effectiveSessionGrid } from '../sessionTerrain';
+import { drivingGroundModifier } from '../movement/terrainFeatureQueries';
+import { effectiveSessionGrid, terrainFeaturesAt } from '../sessionTerrain';
 import { appendImplantReactions } from '../suicideImplants';
 import { getUnitOperability } from '../unitOperability';
 import { drivingTarget } from '../vehicleAirborneCrash';
@@ -155,19 +152,14 @@ export function shakeOffSwarmTargetNumber(
   if (!unit || !vehicle || squadId === undefined) return undefined;
   const squad = session.currentState.units[squadId]?.combatState;
   const board = effectiveSessionGrid(session, grid);
-  // Terrain counts only for a vehicle on the ground (Entity.java:13623-13627).
-  const airborne = (vehicle.altitude ?? 0) > 0;
-  const piloting =
-    unit.piloting ??
-    session.units?.find(({ id }) => id === unitId)?.piloting ??
-    5;
+  const { piloting = 5 } = skillsInBattle(session, unitId);
   return (
     drivingTarget({ unit: { ...unit, piloting }, vehicle }) +
-    (board && !airborne
-      ? terrainPilotingModifier(
-          terrainFeaturesFromTag(terrainAt(board, unit.position)),
-        )
-      : 0) +
+    drivingGroundModifier(
+      vehicle,
+      terrainFeaturesAt(board, unit.position),
+      unit.abilities,
+    ) +
     (vehicle.motionType === GroundMotionType.VTOL ? 2 : 4) +
     (squad?.kind === 'squad' && squad.state.hasMagneticClaws ? 1 : 0)
   );
@@ -228,10 +220,7 @@ export function appendShakeOffSwarm<Log extends ICombatLog>(
       targetNumber,
       roll,
       modifiers:
-        targetNumber -
-        (session.units?.find(({ id }) => id === unit.id)?.piloting ??
-          unit.piloting ??
-          5),
+        targetNumber - (skillsInBattle(session, unit.id).piloting ?? 5),
       passed,
       reason,
     }),

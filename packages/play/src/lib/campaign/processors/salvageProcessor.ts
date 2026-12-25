@@ -11,9 +11,7 @@
  * processor tracks `salvageReportedBattleIds`. Either guard prevents
  * double processing on retry / replay.
  *
- * Phase 3 Wave 3 — `add-salvage-rules-engine`. Wave 4 will surface
- * inventory conversion + auction UI; this processor only owns the
- * compute-and-persist half.
+ * This processor only owns the compute-and-persist half.
  *
  * @module lib/campaign/processors/salvageProcessor
  */
@@ -25,6 +23,7 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ISalvageAllocation,
+  ISalvageCandidate,
   ISalvageReport,
 } from '@/types/campaign/Salvage';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -182,6 +181,10 @@ function processOutcome(
   // having to detect a missing record.
   const persistedAllocation: ISalvageAllocation = {
     ...allocation,
+    pool: {
+      ...allocation.pool,
+      candidates: withoutRecovery(allocation.pool.candidates),
+    },
     processed: true,
   };
 
@@ -256,13 +259,24 @@ function payExchangedSalvage(
   };
 }
 
+/**
+ * The candidates without the wrecks' combat records. A record is large, and
+ * only an award's is read (`salvageUnitEnrollment.ts`), so the campaign stores
+ * it there and nowhere else. Older saves also hold it in the pool and report.
+ */
+function withoutRecovery(
+  candidates: readonly ISalvageCandidate[],
+): readonly ISalvageCandidate[] {
+  return candidates.map(({ recovery: _record, ...candidate }) => candidate);
+}
+
 /** Turn an allocation into the persisted UI-facing report shape. */
 function toReport(allocation: ISalvageAllocation): ISalvageReport {
   const summary = summarizeAllocation(allocation);
   return {
     matchId: summary.matchId,
     contractId: summary.contractId,
-    candidates: summary.candidates,
+    candidates: withoutRecovery(summary.candidates),
     totalValueEmployer: summary.totalValueEmployer,
     totalValueMercenary: summary.totalValueMercenary,
     hostileTerritoryPenalty: summary.hostileTerritoryPenalty,
@@ -333,7 +347,7 @@ export const salvageProcessor: IDayProcessor = {
 
     // Two sources for outcomes the processor should consider:
     //   - `recentlyAppliedOutcomes` — populated by `postBattleProcessor`
-    //     as it drains the queue (Wave 5 staging field, primary source).
+    //     as it drains the queue (staging field, primary source).
     //   - any `pendingBattleOutcomes` still on the queue (defensive — if
     //     postBattle didn't run for some reason).
     const queue: readonly ICombatOutcome[] = [

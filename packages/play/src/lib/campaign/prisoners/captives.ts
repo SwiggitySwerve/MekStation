@@ -13,6 +13,7 @@ import type {
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
+import { statusForWounds } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
@@ -210,19 +211,24 @@ export function isContractOver(
   return !mission || isTerminalMissionStatus(mission.status);
 }
 
-/** The status of someone who joins or comes home with these wounds. */
-export const statusForWounds = ({
-  wounds,
-  recoveryTime,
-}: Pick<
-  ICampaignRosterEntry,
-  'wounds' | 'recoveryTime'
->): CampaignPilotStatus =>
-  wounds >= 5
-    ? CampaignPilotStatus.Critical
-    : wounds > 0 || recoveryTime > 0
-      ? CampaignPilotStatus.Wounded
-      : CampaignPilotStatus.Active;
+/**
+ * The enemy's monthly offer, unless the contract of somebody in it is over:
+ * from then on they are sold at their plain value, a tenth of the ransom.
+ */
+export function openCaptiveOffer(
+  campaign: Pick<
+    ICampaign,
+    'missions' | 'capturedPeople' | 'capturedRansomOffer'
+  >,
+): ICapturedRansomOffer | undefined {
+  const offer = campaign.capturedRansomOffer;
+  return campaign.capturedPeople?.some(
+    (one) =>
+      offer?.pilotIds.includes(one.pilotId) && isContractOver(campaign, one),
+  )
+    ? undefined
+    : offer;
+}
 
 /** The roster change for people who come home: their wounds still count. */
 export function homecoming(

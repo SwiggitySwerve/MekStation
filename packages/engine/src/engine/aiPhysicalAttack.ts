@@ -71,7 +71,7 @@ function declare(
       target: session.currentState.units[targetId],
       weapons: input.weaponsByUnit.get(unit.id) ?? [],
       attackerTonnage: input.tonnageByUnit?.get(unit.id),
-      pilotingSkill: input.pilotingByUnit.get(unit.id),
+      pilotingSkill: unit.piloting ?? input.pilotingByUnit.get(unit.id),
     }),
     attackerJumpMP: input.movementByUnit?.get(unit.id)?.jumpMP,
     ...(limb ? { limb } : {}),
@@ -112,7 +112,7 @@ export function chooseAIPhysicalAttack(
       toAIUnitState(
         unit,
         input.weaponsByUnit.get(unit.id) ?? [],
-        input.gunneryByUnit.get(unit.id) ?? 4,
+        unit.gunnery ?? input.gunneryByUnit.get(unit.id) ?? 4,
       ),
       input.enemies,
       {
@@ -132,7 +132,7 @@ export function chooseAIPhysicalAttack(
         attackerTonnage: input.tonnageByUnit?.get(unit.id),
         targetTonnages: input.tonnageByUnit,
         attackerQuirks: unit.unitQuirks,
-        pilotingSkill: input.pilotingByUnit.get(unit.id),
+        pilotingSkill: unit.piloting ?? input.pilotingByUnit.get(unit.id),
         toHitFor: (targetId, order) => toHitOf(input, targetId, order),
       },
     );
@@ -166,8 +166,8 @@ export function chooseAIAntiMekOrder(
     enemies,
     attack: volley,
     weapons: input.weaponsByUnit.get(unit.id) ?? [],
-    gunnery: input.gunneryByUnit.get(unit.id) ?? 4,
-    piloting: input.pilotingByUnit.get(unit.id),
+    gunnery: unit.gunnery ?? input.gunneryByUnit.get(unit.id) ?? 4,
+    piloting: unit.piloting ?? input.pilotingByUnit.get(unit.id),
     tonnageByUnit: input.tonnageByUnit,
     grid: input.grid,
   });
@@ -209,7 +209,7 @@ export function shouldAIDodge(
         ? physicalAttackDeclarationsForTurn(events, state.turn, enemy.id).some(
             ({ targetId }) => targetId === unit.id,
           )
-        : canUnitAct(enemy) && !enemy.isWithdrawing),
+        : canUnitAct(enemy)),
   );
   if (!threatened) return false;
   const toHit =

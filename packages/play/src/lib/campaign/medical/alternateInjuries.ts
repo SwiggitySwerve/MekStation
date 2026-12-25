@@ -188,6 +188,8 @@ export interface INewInjury {
   readonly id: string;
   readonly date: Date;
   readonly abilities: readonly string[];
+  /** Their Toughness score; absent means 0. */
+  readonly toughness?: number;
   readonly random: RandomFn;
 }
 
@@ -197,9 +199,9 @@ export function alternateInjury(
   location: string,
   baseDays: number,
   severity: number,
-  { id, date, abilities, random }: INewInjury,
+  { id, date, abilities, toughness, random }: INewInjury,
 ): IInjury {
-  const days = healingDays(baseDays * severity, abilities, random);
+  const days = healingDays(baseDays * severity, abilities, random, toughness);
   return {
     id,
     type,

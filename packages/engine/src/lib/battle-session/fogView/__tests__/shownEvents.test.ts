@@ -342,6 +342,24 @@ describe('attacks', () => {
     expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
   });
 
+  it('tells only the owner which mark a homing round waits for', () => {
+    const homing = { weaponId: 'arrow-iv', homing: true };
+    const order = {
+      attackerId: 'foe-seen',
+      hex: hex(2),
+      targetKind: 'artillery',
+      range: 4,
+      weaponAttacks: [{ ...homing, homingTargetId: 'foe-seen' }],
+    };
+    const exact = audience({ seen: { 'foe-seen': 'exact' } });
+    expect(shown(GameEventType.HexAttackDeclared, order, exact)).toEqual({
+      ...order,
+      weaponAttacks: [homing],
+    });
+    const own = { ...order, attackerId: 'own-1' };
+    expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
+  });
+
   it('shows artillery being fired, not when it lands', () => {
     const fired = {
       attackerId: 'foe-seen',
@@ -492,11 +510,12 @@ describe('a unit and its moves', () => {
     });
   });
 
-  it('tells nothing of an unseen unit destroyed, fallen or ejected', () => {
+  it('tells nothing of an unseen unit destroyed, fallen, ejected or on its way out', () => {
     for (const type of [
       GameEventType.UnitDestroyed,
       GameEventType.UnitFell,
       GameEventType.UnitEjected,
+      GameEventType.RetreatTriggered,
       GameEventType.UnitRetreated,
     ]) {
       expect(shown(type, { unitId: 'foe-unseen' })).toBeNull();
@@ -523,6 +542,68 @@ describe('a unit and its moves', () => {
       ),
     ).toBeNull();
     expect(shown(GameEventType.UnitRetreated, left)).toEqual(left);
+  });
+
+  it('says that a unit in sight withdraws, not where to', () => {
+    const leaves = { unitId: 'foe-seen', edge: 'north', reason: 'crippled' };
+    expect(shown(GameEventType.RetreatTriggered, leaves)).toEqual({
+      unitId: 'foe-seen',
+    });
+    const order = { unitId: 'foe-seen', edge: 'north', turn: 2 };
+    expect(
+      shown(GameEventType.WithdrawalDeclared, {
+        ...order,
+        declaredBy: 'forced',
+      }),
+    ).toEqual({ unitId: 'foe-seen', declaredBy: 'forced', turn: 2 });
+    expect(
+      shown(GameEventType.WithdrawalDeclared, {
+        ...order,
+        declaredBy: 'player',
+      }),
+    ).toBeNull();
+  });
+
+  describe('a searchlight', () => {
+    const light = {
+      unitId: 'foe-unseen',
+      on: true,
+      weaponId: 'light:own-1',
+      litUnitIds: ['own-1', 'foe-lost', 'own-2'],
+    };
+    const lit = (payload: object, sight?: IFogEventAudience) =>
+      shown(GameEventType.EquipmentSwitched, payload, sight);
+
+    it('tells the owner of a lit unit, not who lit it or what else', () => {
+      expect(lit(light)).toEqual({
+        on: true,
+        weaponId: 'light:own-1',
+        litUnitIds: ['own-1', 'own-2'],
+      });
+    });
+
+    it('names the lighter in sight, and still not its lit neighbours', () => {
+      const seen = { ...light, unitId: 'foe-seen' };
+      expect(lit(seen)).toMatchObject({
+        unitId: 'foe-seen',
+        litUnitIds: ['own-1', 'own-2'],
+      });
+    });
+
+    it('names no foreign target of a light that also lit an own unit', () => {
+      const text = JSON.stringify(
+        lit({ ...light, weaponId: 'light:foe-lost' }),
+      );
+      expect(text).toContain('own-1');
+      expect(text).not.toContain('foe-');
+    });
+
+    it('stays secret when it lit nothing of the audience', () => {
+      expect(lit({ ...light, litUnitIds: ['foe-seen'] })).toBeNull();
+      expect(
+        lit({ unitId: 'foe-seen', on: false, weaponId: 'searchlight' }),
+      ).toBeNull();
+    });
   });
 
   it('keeps orders to the owner', () => {
@@ -632,6 +713,17 @@ describe('facts of the whole battle', () => {
         minefield: revealed,
       }),
     ).toEqual({ operation: 'reveal', hex: hex(5), minefield: revealed });
+    // A shell that clears a field unknown to all says nothing.
+    const cleared = { ...change, operation: 'remove', reason: 'clearing' };
+    expect(
+      shown(GameEventType.MinefieldChanged, { ...cleared, minefield: field }),
+    ).toBeNull();
+    expect(
+      shown(GameEventType.MinefieldChanged, {
+        ...cleared,
+        minefield: revealed,
+      }),
+    ).toMatchObject({ operation: 'remove', minefield: revealed });
   });
 
   it('corrects an unseen unit in silence', () => {
@@ -642,6 +734,51 @@ describe('facts of the whole battle', () => {
         heat: 3,
       }),
     ).toBeNull();
+    const attack = {
+      family: 'attack',
+      unitId: 'foe-unseen',
+      attackerId: 'own-1',
+      attackSequence: 40,
+      weaponId: 'laser',
+      hit: true,
+      location: 'head',
+      damage: 5,
+      changes: [{ location: 'head', armor: 4, structure: 3 }],
+    };
+    const told = (value: object, seen: Record<string, FogDetail>): unknown =>
+      shown(GameEventType.GmCorrectionApplied, value, audience({ seen }));
+    expect(told(attack, {})).toBeNull();
+    expect(
+      told({ ...attack, unitId: 'foe-seen' }, { 'foe-seen': 'contact' }),
+    ).toEqual({
+      family: 'attack',
+      unitId: 'foe-seen',
+      attackerId: 'own-1',
+      weaponId: 'laser',
+    });
+    // A critical hit taken back names a recorded event and what was lost.
+    const restored = {
+      family: 'equipment',
+      unitId: 'foe-seen',
+      hitSequence: 41,
+      location: 'head',
+      componentName: 'Small Laser',
+      componentDamage: { weaponsDestroyed: [] },
+      gear: {},
+      slots: [{ location: 'head', slotIndex: 3 }],
+    };
+    expect(told(restored, {})).toBeNull();
+    expect(told(restored, { 'foe-seen': 'contact' })).toEqual({
+      family: 'equipment',
+      unitId: 'foe-seen',
+    });
+    // Its own unit, hit by somebody it does not see.
+    const { attackSequence: _number, ...known } = attack;
+    const own = { ...known, unitId: 'own-1' };
+    const { attackerId: _by, weaponId: _with, ...struck } = own;
+    expect(
+      told({ ...own, attackerId: 'foe-unseen', attackSequence: 40 }, {}),
+    ).toEqual(struck);
     const won = { family: 'initiative', winner: 'player', firstMover: 'x' };
     expect(shown(GameEventType.GmCorrectionApplied, won)).toEqual(won);
   });

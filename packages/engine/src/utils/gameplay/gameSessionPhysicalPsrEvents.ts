@@ -7,6 +7,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { weaponPhase } from './gameSessionPhysicalSupport';
@@ -25,6 +26,7 @@ interface IPhysicalPsrDescriptor {
   readonly additionalModifier: number;
   readonly triggerSource: string;
   readonly reasonCode?: PSRTrigger;
+  readonly noGround?: true;
 }
 
 interface IAppendPhysicalAttackPsrEventsOptions {
@@ -183,6 +185,7 @@ function appendPhysicalPsrEvent(
       triggerSource: options.descriptor.triggerSource,
       basePilotingSkill: options.basePilotingSkill,
       reasonCode: options.descriptor.reasonCode,
+      ...(options.descriptor.noGround ? { noGround: true } : {}),
     }),
   );
 }
@@ -206,14 +209,11 @@ function appendPushedAsidePsrEvents(
     const descriptor = createPushedAsidePSR(displacement);
     if (!descriptor) return current;
     const { unitId } = displacement;
-    const unit =
-      current.currentState.units[unitId] ??
-      current.units.find(({ id }) => id === unitId);
     return appendPhysicalPsrEvent(current, {
       turn,
       unitId,
       descriptor,
-      basePilotingSkill: unit?.piloting,
+      basePilotingSkill: skillsInBattle(current, unitId).piloting,
       phase,
     });
   }, session);
@@ -246,7 +246,7 @@ function appendShovedTerrainPsrEvents(
           turn,
           unitId,
           descriptor: psr,
-          basePilotingSkill: roster?.piloting,
+          basePilotingSkill: state.piloting ?? roster?.piloting,
           phase,
         }),
       current,
@@ -325,6 +325,13 @@ export function appendPhysicalAttackPsrEvents(
       ),
       basePilotingSkill: options.attackerBasePilotingSkill,
     });
+    if (result.attackerGripPSR)
+      currentSession = appendPhysicalPsrEvent(currentSession, {
+        turn: options.turn,
+        unitId: payload.attackerId,
+        descriptor: attackerMissPsrDescriptor(payload.attackType, 0),
+        basePilotingSkill: options.attackerBasePilotingSkill,
+      });
   }
 
   return appendDisplacedUnitChecks(currentSession, {

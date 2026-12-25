@@ -37,7 +37,6 @@ const HOST_GM_CONTROLS: readonly CommandAuthorityControl[] = [
   'preview',
   'approve',
   'veto',
-  'manual-takeover',
   'gm-correction',
   'view-public-result',
 ];
@@ -63,7 +62,6 @@ const NETWORK_GUEST_CONTROLS: readonly CommandAuthorityControl[] = [
 const GM_ONLY_CONTROLS: readonly CommandAuthorityControl[] = [
   'approve',
   'veto',
-  'manual-takeover',
   'gm-correction',
 ];
 

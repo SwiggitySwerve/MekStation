@@ -8,11 +8,13 @@ import type {
 
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { applyFacingChanged } from './actionLocking';
 import { applyDamageApplied, applyHeatChange } from './damageResolution';
 import { applyObjectiveProgress } from './objectiveReducer';
 import { applyInitiativeOrderSet } from './phaseManagement';
 import { applyAmmoConsumed } from './statusReplay';
+import { markSwitchedGear } from './switchedEquipmentState';
 import { applyUnitRetreated } from './unitExitState';
 import { updateUnitState } from './unitStatePatch';
 
@@ -63,6 +65,76 @@ function withLocation(
   };
 }
 
+/** No structure left: the location is lost as any damage would take it. */
+function applyLocationValues(
+  state: IGameState,
+  unitId: string,
+  {
+    location,
+    armor,
+    structure,
+  }: Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+    'location' | 'armor' | 'structure'
+  >,
+): IGameState {
+  return structure === 0
+    ? applyDamageApplied(state, {
+        unitId,
+        location,
+        damage: 0,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      })
+    : updateUnitState(state, unitId, (unit) =>
+        withLocation(unit, location, armor, structure),
+      );
+}
+
+/**
+ * The unit after one critical hit was taken back. A PPC or damper that works
+ * again would explode again. The values are absent where hidden information
+ * cut them.
+ */
+export function withEquipment<Unit extends IUnitGameState>(
+  unit: Unit,
+  {
+    componentDamage,
+    gear,
+    slots = [],
+  }: Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'equipment' }>,
+    'componentDamage' | 'gear' | 'slots'
+  >,
+): Unit {
+  const works = (location: string, slotIndex: number): boolean =>
+    slots.some(
+      (slot) => slot.location === location && slot.slotIndex === slotIndex,
+    );
+  const next = {
+    ...unit,
+    ...gear,
+    componentDamage: {
+      ...(unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE),
+      ...componentDamage,
+    },
+    ...(unit.criticalSlotManifest && {
+      criticalSlotManifest: Object.fromEntries(
+        Object.entries(unit.criticalSlotManifest).map(([location, entries]) => [
+          location,
+          entries.map((entry) =>
+            works(location, entry.slotIndex)
+              ? { ...entry, destroyed: false }
+              : entry,
+          ),
+        ]),
+      ),
+    }),
+  };
+  return { ...next, ...markSwitchedGear(next) };
+}
+
 /**
  * Sets the values a GM correction names. A unit that changes hex leaves
  * hull-down, as it does when it moves. A rescued unit leaves the battle by
@@ -90,21 +162,19 @@ export function applyGmCorrectionApplied(
   const unit = state.units[payload.unitId];
   if (!unit) return state;
 
-  if (payload.family === 'damage') {
-    // No structure left: the location is lost as any damage would take it.
-    if (payload.structure === 0)
-      return applyDamageApplied(state, {
-        unitId: payload.unitId,
-        location: payload.location,
-        damage: 0,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      });
-    return updateUnitState(state, payload.unitId, () =>
-      withLocation(unit, payload.location, payload.armor, payload.structure),
+  if (payload.family === 'damage')
+    return applyLocationValues(state, payload.unitId, payload);
+  // The list is absent where hidden information cut it.
+  if (payload.family === 'attack')
+    return (payload.changes ?? []).reduce(
+      (held, change) => applyLocationValues(held, payload.unitId, change),
+      state,
     );
-  }
+
+  if (payload.family === 'equipment')
+    return updateUnitState(state, payload.unitId, (held) =>
+      withEquipment(held, payload),
+    );
 
   if (payload.family === 'heat') {
     return applyHeatChange(state, {

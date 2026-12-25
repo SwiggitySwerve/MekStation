@@ -46,7 +46,7 @@ import {
   commandRequestFromIntent,
   readActorUnitId,
 } from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import {
   commandsAnyUnit,
   matchUnitOwners,
@@ -63,6 +63,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
@@ -129,7 +130,7 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   readonly pauseRefusal?: string;
   readonly sendRefusal: (message: IServerMessage) => void;
   readonly broadcastEvent: (message: IEventMessage) => Promise<void>;
-  /** Undelivered-only broadcast for the outbox resume pass (7.1); optional for test contexts, production always supplies it. */
+  /** Undelivered-only broadcast for the outbox resume pass; optional for test contexts, production always supplies it. */
   readonly broadcastUndeliveredEvent?: (
     message: IEventMessage,
   ) => Promise<void>;
@@ -144,19 +145,19 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
    */
   readonly viewerResolver: AuthorizedViewerResolver;
   /**
-   * harden-multiplayer-transport (M2) — per-connection token-bucket
-   * rate limiter (design D6). Heartbeats and replay traffic never
+   * Per-connection token-bucket
+   * rate limiter. Heartbeats and replay traffic never
    * reach `handleIntent`, so routing every intent through this limiter
    * exempts them automatically.
    */
   readonly rateLimiter: IntentRateLimiter;
   /**
-   * harden-multiplayer-transport (M2) — per-match accepted-intent-id
-   * set for replay-attack detection (design D7).
+   * Per-match accepted-intent-id
+   * set for replay-attack detection.
    */
   readonly acceptedIntents: AcceptedIntentTracker;
   /**
-   * Append-once rejection-audit sink (umbrella 18.2). Optional because a
+   * Append-once rejection-audit sink. Optional because a
    * host without a durable database - a browser session, a unit-test
    * harness - must still be able to refuse a command; absent means the
    * refusal simply goes unrecorded, never that it is withheld.
@@ -201,7 +202,7 @@ function phaseAlreadyEnded(
  * Apply an intent.
  *
  * `connectionKey` identifies the inbound socket so the per-connection
- * rate limiter (design D6) can debit the right bucket. The WebSocket
+ * rate limiter can debit the right bucket. The WebSocket
  * upgrade handler passes the per-socket identity; tests pass any
  * stable string. When omitted (legacy callers) a shared `'default'`
  * bucket is used — still bounded, just not per-connection.
@@ -250,7 +251,7 @@ export async function handleIntent(
   );
   if (principalMismatch) return principalMismatch;
 
-  // M3 (add-matchmaking-and-spectator) design D5 — a spectator can
+  // A spectator can
   // never produce an `Intent`. The spectator surface renders no intent
   // controls, but the server independently rejects ANY intent from a
   // `kind: 'spectator'` seat — engine-mutating intents AND lobby
@@ -652,10 +653,12 @@ async function refuseForeignUnitCommand(
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
-  if (intent.kind === 'GmCorrection')
-    return verifiedPrincipalId === meta.hostPlayerId
-      ? null
-      : refuse('not-host', 'Only the host can correct the battle.');
+  if (intent.kind === 'GmCorrection') {
+    if (verifiedPrincipalId !== meta.hostPlayerId)
+      return refuse('not-host', 'Only the host can correct the battle.');
+    const closed = closedToGmCorrections(session);
+    return closed ? refuse('hidden-information', closed) : null;
+  }
   if (intent.kind === 'RevealUnit')
     return leadsFoggedMatch(meta, verifiedPrincipalId)
       ? null
@@ -676,7 +679,10 @@ async function refuseForeignUnitCommand(
   const { coopCampaign, coopMission, sideAssignments } = meta;
   // Co-op pools every player's units on the `player` side, whatever seat
   // they hold.
-  const callerSide = sideOfPlayer(sideAssignments, verifiedPrincipalId);
+  const callerSides: readonly string[] = sidesOfPlayer(
+    sideAssignments,
+    verifiedPrincipalId,
+  );
   const owners = matchUnitOwners(meta, session.units);
   // Someone who only watches is a member of the match, not a player in it.
   const commandsNothing =
@@ -685,9 +691,9 @@ async function refuseForeignUnitCommand(
 
   // Conceding for the other side would win the battle. A mission host who
   // only leads holds no side there and speaks for the crew.
-  const played = coopCampaign
-    ? 'player'
-    : (callerSide ?? (coopMission ? 'player' : undefined));
+  const crewSpeaksForPlayer =
+    coopCampaign || (coopMission && callerSides.length === 0);
+  const played = crewSpeaksForPlayer ? ['player'] : callerSides;
   const refuseGivingUp = (side: string) => {
     // Only the host gives up a mission for everyone.
     if (coopMission)
@@ -699,7 +705,7 @@ async function refuseForeignUnitCommand(
       : null;
   };
   if (intent.kind === 'Concede') {
-    if (played !== intent.side) return refuse('side-not-played');
+    if (!played.includes(intent.side)) return refuse('side-not-played');
     return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
@@ -708,7 +714,7 @@ async function refuseForeignUnitCommand(
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-game-master', 'Only the game master can rule.');
-    if (played !== intent.side) return refuse('side-not-played');
+    if (!played.includes(intent.side)) return refuse('side-not-played');
     const { winner } = intent;
     if (winner === null) return null;
     // Naming the enemy is giving up.
@@ -725,14 +731,18 @@ async function refuseForeignUnitCommand(
     if (commandsNothing) return refuse('no-unit-commanded');
     if (intent.firstMover === undefined) return null;
     const winner = pendingInitiativeWinner(session);
-    const caller = coopCampaign || coopMission ? 'player' : callerSide;
-    return winner && caller === winner ? null : refuse('initiative-not-owned');
+    const callers = coopCampaign || coopMission ? ['player'] : callerSides;
+    return winner && callers.includes(winner)
+      ? null
+      : refuse('initiative-not-owned');
   }
 
   if (coopCampaign || actorUnitId === null) return null;
   const allowed =
     mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
-    (!coopMission && (callerSide === undefined || callerSide === unitSide));
+    (!coopMission &&
+      (callerSides.length === 0 ||
+        (unitSide !== undefined && callerSides.includes(unitSide))));
   return allowed ? null : refuse('unit-not-owned');
 }
 
@@ -751,7 +761,7 @@ function otherSideCanAnswer(
 }
 
 /**
- * M3 design D5 — reject an intent that originates from a
+ * Reject an intent that originates from a
  * `kind: 'spectator'` seat, except that a game master may reveal a unit.
  * Returns the broadcast `Error` list when the
  * envelope's `playerId` occupies a spectator seat, or `null` when the

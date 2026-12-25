@@ -10,6 +10,7 @@ import {
 import { afterStrike } from '@/utils/gameplay/aerospace/flightAttack';
 import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import { withoutLostQuarry } from '@/utils/gameplay/bloodStalker';
+import { crippledLastTurn } from '@/utils/gameplay/crippledUnit';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
   clearPendingMovementCosts,
@@ -127,7 +128,7 @@ export function applyTurnStarted(
   const { sweptINarcPods } = event.payload as { sweptINarcPods?: string[] };
   const units = { ...sweepINarcPods(state, sweptINarcPods).units };
   for (const [unitId, held] of Object.entries(units)) {
-    // Per `wire-piloting-skill-rolls` task 1.3: clear any PSRs that
+    // Clear any PSRs that
     // survived the prior turn's End phase (a defensive reset — the
     // End phase's `resolvePendingPSRs` should have drained them, but
     // if a caller advanced past End without resolving, a stale queue
@@ -143,11 +144,13 @@ export function applyTurnStarted(
       ),
     );
     // A new round counts toward a tired crew's fatigue (Entity.java:8224).
-    if (held.crewFatigue)
-      units[unitId] = {
-        ...units[unitId],
+    units[unitId] = {
+      ...units[unitId],
+      ...(held.crewFatigue && {
         crewFatigue: { ...held.crewFatigue, round: event.turn },
-      };
+      }),
+      ...crippledLastTurn(held, state.turn),
+    };
   }
 
   return {

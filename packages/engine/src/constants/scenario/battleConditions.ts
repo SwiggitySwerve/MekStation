@@ -86,7 +86,7 @@ export const WEATHER_OPTIONS: readonly (IConditionOption<BattleWeather> & {
   {
     value: 'heavy_rain',
     label: 'Heavy Rain',
-    effect: "+1 to hit and on 'Mech piloting rolls.",
+    effect: '+1 to hit and on piloting and driving rolls.',
     sets: { ...CLEAR, precipitation: 'heavy_rain' },
   },
   {
@@ -121,13 +121,14 @@ export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
   {
     value: 'moderate',
     label: 'Moderate Gale',
-    effect: '+1 to hit with missiles. Infantry platoons lose 1 MP.',
+    effect:
+      '+1 to hit with missiles and on driving rolls of VTOLs and WiGEs. Infantry platoons lose 1 MP.',
   },
   {
     value: 'strong',
     label: 'Strong Gale',
     effect:
-      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls. Infantry platoons lose 2 MP and cannot jump, battle armor loses 1 MP.",
+      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls, +2 on driving rolls of hovercraft, VTOLs and WiGEs. Infantry platoons lose 2 MP and cannot jump, battle armor loses 1 MP.",
   },
 ];
 
@@ -220,31 +221,44 @@ export function battleConditions(
     : conditions;
 }
 
+const labelOf = <T extends string>(
+  options: readonly IConditionOption<T>[],
+  chosen: T,
+) => options.find(({ value }) => value === chosen)?.label;
+
+/** What a planet's gravity and air have out of the ordinary; empty for none. */
+export function describePlanetConditions({
+  gravity = 1,
+  atmosphere = 'standard',
+  taint,
+}: Partial<
+  Pick<IEnvironmentalConditions, 'gravity' | 'atmosphere' | 'taint'>
+>): string {
+  return [
+    gravity !== 1 && `${gravity} G`,
+    atmosphere === 'thin'
+      ? 'Thin Air'
+      : atmosphere !== 'standard' && labelOf(ATMOSPHERE_OPTIONS, atmosphere),
+    taint && (taint === 'toxic' ? 'Toxic Air' : 'Tainted Air'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** Everything out of the ordinary, or that nothing is. */
 export function describeBattleConditions(
   conditions: Partial<IEnvironmentalConditions> | undefined,
 ): string {
-  const { light, wind, gravity, atmosphere, temperature, ...weather } =
+  const { light, wind, gravity, atmosphere, taint, temperature, ...weather } =
     battleConditions(conditions ?? {});
-  const label = <T extends string>(
-    options: readonly IConditionOption<T>[],
-    chosen: T,
-  ) => options.find(({ value }) => value === chosen)?.label;
   const parts = [
-    label(LIGHT_OPTIONS, chosenLight(light)),
-    label(WEATHER_OPTIONS, chosenWeather(weather)),
-    ...(wind === 'none' ? [] : [label(WIND_OPTIONS, wind)]),
-    ...(gravity === 1 ? [] : [`${gravity} G`]),
-    ...(atmosphere === 'standard'
-      ? []
-      : [
-          atmosphere === 'thin'
-            ? 'Thin Air'
-            : label(ATMOSPHERE_OPTIONS, atmosphere),
-        ]),
+    labelOf(LIGHT_OPTIONS, chosenLight(light)),
+    labelOf(WEATHER_OPTIONS, chosenWeather(weather)),
+    ...(wind === 'none' ? [] : [labelOf(WIND_OPTIONS, wind)]),
+    describePlanetConditions({ gravity, atmosphere, taint }),
     ...(temperature === 'normal'
       ? []
-      : [label(TEMPERATURE_OPTIONS, temperature)]),
+      : [labelOf(TEMPERATURE_OPTIONS, temperature)]),
   ];
   return parts.filter(Boolean).join(', ');
 }

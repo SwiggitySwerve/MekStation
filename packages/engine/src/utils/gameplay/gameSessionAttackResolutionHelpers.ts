@@ -19,6 +19,7 @@ import type { IUnitDamageState } from './damage';
 import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { skillsInBattle } from './crewSeats';
 import { cowlArmorAgainst } from './damage/cowl';
 import {
   createComponentDestroyedEvent,
@@ -97,8 +98,7 @@ export function emitCriticalEvents<Log extends ICombatLog>(
           payload,
         ),
       );
-      // Per `integrate-damage-pipeline` task 8 + 0.5.4: when a
-      // `CriticalHitResolved` flags the component as destroyed, also
+      // When a `CriticalHitResolved` flags the component as destroyed, also
       // emit a `ComponentDestroyed` event so UI + replay consumers
       // can render the slot-specific destruction without re-parsing
       // the `effect` string.
@@ -129,9 +129,6 @@ export function emitCriticalEvents<Log extends ICombatLog>(
       // (piloting-skill-rolls delta — PSRTriggered Carries Base Skill):
       // pass the unit's base piloting skill so consumers can render the
       // full PSR target-number arithmetic.
-      const psrUnit = currentSession.units?.find(
-        (u) => u.id === payload.unitId,
-      );
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent({
@@ -143,7 +140,8 @@ export function emitCriticalEvents<Log extends ICombatLog>(
           reason: payload.reason,
           additionalModifier: payload.additionalModifier,
           triggerSource: payload.triggerSource,
-          basePilotingSkill: psrUnit?.piloting,
+          basePilotingSkill: skillsInBattle(currentSession, payload.unitId)
+            .piloting,
           reasonCode: payload.reasonCode,
         }),
       );

@@ -58,7 +58,7 @@ import {
 } from '@/lib/campaign/scenario/battleChance';
 import { calculateOpForBV } from '@/lib/campaign/scenario/opForGeneration';
 import {
-  contractGravity,
+  contractPlanetConditions,
   generateRandomConditions,
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
@@ -71,10 +71,6 @@ import {
   type ICombatTeam,
   type IScenarioConditions,
 } from '@/types/campaign/scenario/scenarioTypes';
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
 
 /**
  * Derive combat teams from the campaign's force structure (audit D-9).
@@ -197,7 +193,7 @@ function isTurningPoint(contract: IContract, random: RandomFn): boolean {
 }
 
 /**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5 §8.1: every
+ * Every
  * generated scenario carries a stable id that downstream consumers
  * (encounter persistence, session launch, post-battle attribution) use
  * to thread linkage all the way back to the contract. The id format is
@@ -222,7 +218,7 @@ function buildScenarioId(
  * @param conditions - Scenario conditions
  * @param contract - The contract this scenario is for
  * @param team - The combat team
- * @param scenarioId - Generated scenario id (Wave 5 §8.1 linkage)
+ * @param scenarioId - Generated scenario id
  * @returns Event data object with scenario details
  */
 function createScenarioEventData({
@@ -250,15 +246,13 @@ function createScenarioEventData({
     teamId: team.forceId,
     contractId: contract.id,
     contractName: contract.name,
-    // Wave 5 §8.1: scenario + contract ids travel with every generated
+    // Scenario + contract ids travel with every generated
     // event so the encounter created downstream can persist both.
     scenarioId,
   };
 }
 
-// =============================================================================
 // Shared Core
-// =============================================================================
 
 /**
  * Run one day of scenario generation against an injected random stream.
@@ -336,10 +330,10 @@ function runScenarioGeneration(
       // Generate conditions
       const conditions = generateRandomConditions(
         random,
-        contractGravity(contract, date),
+        contractPlanetConditions(contract, date),
       );
 
-      // Wave 5 §8.1: stamp the scenario with a stable id so the
+      // Stamp the scenario with a stable id so the
       // resulting encounter / session can record it for round-trip
       // attribution back to the contract.
       const scenarioId = buildScenarioId(contract, team, date);
@@ -389,9 +383,7 @@ function runScenarioGeneration(
     : { events, campaign: { ...campaign, missions } };
 }
 
-// =============================================================================
 // Processor Implementation
-// =============================================================================
 
 /**
  * Scenario Generation Day Processor

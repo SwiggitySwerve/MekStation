@@ -18,6 +18,7 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
+import type { IAirDoom } from '@/types/unit/CombatUnitFamily';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -30,9 +31,7 @@ export type CustomUnitDefinitionReader = (
   id: string,
 ) => unknown | Promise<unknown>;
 
-// =============================================================================
 // Engine Configuration
-// =============================================================================
 
 /**
  * Configuration for the GameEngine.
@@ -67,9 +66,7 @@ export interface IGameEngineConfig {
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
 
-// =============================================================================
 // Adapted Unit
-// =============================================================================
 
 /**
  * Extended unit game state with engine-specific data.
@@ -84,15 +81,13 @@ export type IVehiclePod = Pick<
   'id' | 'name' | 'heat' | 'destroyed' | 'vehicleMountLocation'
 > & { readonly name: 'B-Pod' | 'M-Pod' };
 
-export interface IAdaptedUnit extends IUnitGameState {
+export interface IAdaptedUnit extends IUnitGameState, IAirDoom {
   /** Seats of a multi-crew cockpit (`mekCrewType`); absent means one. */
   readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
   readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
   readonly protoMechInit?: IGameUnit['protoMechInit'];
-  /** Why this unit would die in vacuum or trace air; absent when it lives. */
-  readonly vacuumDoom?: string;
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */
@@ -123,16 +118,12 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly infantryTraits?: IMovementCapability['infantryTraits'];
 }
 
-// =============================================================================
 // Interactive Session
-// =============================================================================
 
 /**
  * Available actions for a unit in the current phase.
  */
 export interface IAvailableActions {
-  /** Valid movement destinations */
-  readonly validMoves: readonly IHexCoordinate[];
   /** Valid attack targets with selectable weapons */
   readonly validTargets: readonly {
     readonly unitId: string;
@@ -140,9 +131,7 @@ export interface IAvailableActions {
   }[];
 }
 
-// =============================================================================
 // Weapon Data (for adapter)
-// =============================================================================
 
 /**
  * The IWeapon fields a weapon has when first built from catalog data.
@@ -162,9 +151,7 @@ export type IWeaponData = Pick<
   | 'destroyed'
 >;
 
-// =============================================================================
 // Adapter Options
-// =============================================================================
 
 /**
  * Options for adapting a unit from compendium data.

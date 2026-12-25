@@ -151,6 +151,7 @@ export function calculateTerrainMasterDefensiveToHitModifier(
     hasAnyTerrain(targetTerrainFeatures, [
       TerrainType.LightWoods,
       TerrainType.HeavyWoods,
+      TerrainType.Jungle,
     ])
   ) {
     return {
@@ -484,17 +485,6 @@ export function drivesWithVdni(
     hasSPA(abilities, 'vdni') &&
     !hasSPA(abilities, 'bvdni')
   );
-}
-
-/**
- * MegaMek uses Pain Resistance for consciousness/wake-up rolls and
- * ammunition-explosion pilot damage, not ranged to-hit wound relief.
- */
-export function getEffectiveWounds(
-  _abilities: readonly string[],
-  pilotWounds: number,
-): number {
-  return pilotWounds;
 }
 
 /**

@@ -8,13 +8,13 @@ import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
 import {
   createSwampUnstuckPSR,
   resolvePSR,
   type IPSRResult,
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 /**
  * MegaMek 48fcb2f64 TWPhasePreparationManager (L241) runs doTryUnstuck
@@ -59,17 +59,25 @@ export function rollStuckRecoveryPSR(options: {
   readonly piloting: number;
   readonly componentDamage: IComponentDamageState;
   readonly d6Roller: D6Roller;
+  readonly grid: IHexGrid | undefined;
   readonly optionalRules: readonly string[] | undefined;
 }): IPSRResult {
-  const { componentDamage, d6Roller, optionalRules, piloting, psr, unit } =
-    options;
+  const {
+    componentDamage,
+    d6Roller,
+    grid,
+    optionalRules,
+    piloting,
+    psr,
+    unit,
+  } = options;
   return resolvePSR({
     pilotingSkill: piloting,
     psr,
     componentDamage,
     pilotWounds: unit.pilotWounds,
     diceRoller: d6Roller,
-    ...buildPsrUnitModifierInputs(unit),
+    ...buildPsrUnitModifierInputs(unit, { grid }),
     optionalRules,
   });
 }
@@ -80,7 +88,7 @@ function swampLevelAt(
 ): number | undefined {
   const terrain = grid?.hexes.get(coordToKey(position))?.terrain;
   if (!terrain) return undefined;
-  const swamp = parseTerrainFeatures(terrain).find(
+  const swamp = terrainFeaturesFromString(terrain).find(
     (feature) => feature.type === TerrainType.Swamp && feature.level > 0,
   );
   return swamp?.level;

@@ -26,8 +26,7 @@ import { isLargeSupportVehicle } from '@/utils/construction/vehicle/engine';
 import { getVehicleMountFlags } from '@/utils/construction/vehicle/equipmentMounts';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
-import { blkEngineName } from './blkEngineIdentity';
-import { formatEngineTypeCode } from './BlkExportServiceCore.formatters';
+import { blkEngineName, encodeBlkEngine } from './blkEngineIdentity';
 import { tag } from './BlkExportServiceCore.writers';
 
 export type ExportableVehicleUnit =
@@ -189,7 +188,7 @@ export function writeEngineTags(
   }
 
   const engineType = unit.engineType;
-  lines.push(tag('engine_type', formatEngineTypeCode(engineType)));
+  lines.push(tag('engine_type', encodeBlkEngine(engineType)));
   if (engineType === EngineType.XL_IS || engineType === EngineType.XL_CLAN) {
     lines.push(tag('clan_engine', String(engineType === EngineType.XL_CLAN)));
   }

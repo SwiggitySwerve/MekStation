@@ -10,9 +10,7 @@
  * log, so its tab shows only where there is such an entry.
  */
 
-// =============================================================================
 // Category enum
-// =============================================================================
 
 /**
  * Activity log category. Discriminant for the IActivityLogEntry union.
@@ -45,9 +43,7 @@ export const ACTIVITY_LOG_CATEGORIES: readonly ActivityLogCategory[] = [
   'game-master',
 ];
 
-// =============================================================================
 // Category payloads
-// =============================================================================
 
 /**
  * Battle outcome event payload. Emitted when a mission completes — win,
@@ -138,9 +134,7 @@ export interface ITravelActivityPayload {
   readonly toSystemName: string;
 }
 
-// =============================================================================
 // Discriminated union
-// =============================================================================
 
 /**
  * A day event with no payload of its own: the log keeps the event's own
@@ -222,9 +216,7 @@ export type IActivityLogEntry =
       readonly payload: IDayEventActivityPayload;
     });
 
-// =============================================================================
 // Retention cap
-// =============================================================================
 
 /**
  * Maximum entries retained in the activity log slice. When
@@ -234,10 +226,6 @@ export type IActivityLogEntry =
  * without bound across long campaigns.
  */
 export const ACTIVITY_LOG_MAX_ENTRIES = 200;
-
-// =============================================================================
-// Type guards
-// =============================================================================
 
 /** True iff `value` looks like an IActivityLogEntry. Defensive; used at the persistence boundary. */
 export function isActivityLogEntry(value: unknown): value is IActivityLogEntry {

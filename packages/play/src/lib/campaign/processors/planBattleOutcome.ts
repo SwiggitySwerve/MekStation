@@ -25,6 +25,7 @@ import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IDayEvent } from '../dayPipeline';
@@ -65,7 +66,6 @@ export interface IPostBattleApplied {
   readonly unitsUpdated: readonly string[];
   readonly contractUpdated: string | null;
   readonly skippedDuplicate: boolean;
-  readonly errors: readonly string[];
   /**
    * Delta locations not written because their value was not a finite
    * number (an engine-side gap; see `applyUnitDelta`). Empty when clean.
@@ -151,7 +151,6 @@ export function planBattleOutcome({
         unitsUpdated: [],
         contractUpdated: null,
         skippedDuplicate: true,
-        errors: [],
         skippedNonFiniteLocations: [],
       },
       events: [],
@@ -197,13 +196,20 @@ export function planBattleOutcome({
   if (errors.length > 0) {
     throw new Error(errors.join('; '));
   }
-  const captured = captureOwnPeople(
+  const found = captureOwnPeople(
     campaign,
     outcome,
     // As the battle left them: a strained old injury can have killed someone.
     roster.map((entry) => ({ ...entry, ...battlePatches.get(entry.pilotId) })),
     crewDeltas,
   );
+  // Whoever was gone before this battle was applied is not there to be taken.
+  const wasThere = ({ pilotId }: { readonly pilotId: string }) =>
+    battlePatches.has(pilotId);
+  const captured = {
+    held: found.held.filter(wasThere),
+    lost: found.lost.filter(wasThere),
+  };
   const pilotPatches = new Map(battlePatches);
   for (const { pilotId } of captured.held) {
     pilotPatches.set(pilotId, {
@@ -245,7 +251,7 @@ export function planBattleOutcome({
   const terminalContract = contractDelta?.flippedToTerminal
     ? contractDelta.contract
     : null;
-  // Per `add-campaign-refit-and-prestige` design D7: the prestige-update
+  // The prestige-update
   // step runs when a battle outcome is applied, so per-unit prestige
   // tracks combat results deterministically. The matchId de-dup (above)
   // guarantees this never double-applies.
@@ -320,7 +326,7 @@ export function planBattleOutcome({
       description: [
         'Battle recorded',
         mission && ` for "${mission.name}"`,
-        `: ${plural(pilotsUpdated.length, 'pilot')}, ${plural(unitsUpdated.length, 'unit')}`,
+        `: ${battleResultForSide(outcome.report.winner)}, ${plural(pilotsUpdated.length, 'pilot')}, ${plural(unitsUpdated.length, 'unit')}`,
       ]
         .filter(Boolean)
         .join(''),
@@ -443,7 +449,6 @@ export function planBattleOutcome({
       unitsUpdated,
       contractUpdated: updatedContract?.id ?? null,
       skippedDuplicate: false,
-      errors,
       skippedNonFiniteLocations,
     },
     events,

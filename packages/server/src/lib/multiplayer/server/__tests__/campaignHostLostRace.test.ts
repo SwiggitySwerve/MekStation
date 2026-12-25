@@ -37,6 +37,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -77,13 +78,12 @@ describe('a host that loses a race answers, it does not throw', () => {
     let raced = false;
     return {
       ...inner,
-      appendEvent: (campaignId, event) => inner.appendEvent(campaignId, event),
       getEvents: (campaignId, fromSeq) => inner.getEvents(campaignId, fromSeq),
       highestSequence: (campaignId) => inner.highestSequence(campaignId),
       appendCommandBatch: async (campaignId, input) => {
         if (!raced && input.events[0].sequence > 0) {
           raced = true;
-          await inner.appendEvent(campaignId, {
+          await appendCampaignEvent(inner, campaignId, {
             ...input.events[0],
             type: 'CampaignDayAdvanced',
             payload: { newDay: 99 },
@@ -189,7 +189,7 @@ describe('row 4 - the frame the socket actually sends', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: HOST_ID,
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',

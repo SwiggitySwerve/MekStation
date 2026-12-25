@@ -84,8 +84,10 @@ import type {
   IVictoryProposalChangedPayload,
 } from './GameSessionObjectiveEvents';
 import type {
+  IComponentDamageState,
   INarcPodType,
   IRepresentedMinefieldState,
+  IUnitGameState,
 } from './GameSessionStateTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { IHexCoordinate } from './HexGridInterfaces';
@@ -292,12 +294,21 @@ export interface ILocationDestroyedPayload {
   readonly blownOff?: true;
 }
 
-/** A hull breach. The roll is absent when bare armor or a lost arm settled it. */
+/**
+ * A hull breach, or with `held` one that Edge rolled away. The roll is absent
+ * when bare armor or a lost arm settled it.
+ */
 export interface ILocationBreachedPayload {
   readonly unitId: string;
   readonly location: string;
   readonly roll?: number;
   readonly target?: number;
+  /** Present when Edge replaced a first roll that breached the hull. */
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
+  readonly edgeSupersededRoll?: number;
+  /** The second roll kept the location whole: only the point is gone. */
+  readonly held?: true;
 }
 
 /**
@@ -374,7 +385,8 @@ export type MapEdge = 'north' | 'south' | 'east' | 'west';
 export interface IRetreatTriggeredPayload {
   readonly unitId: string;
   readonly edge: MapEdge;
-  readonly reason: 'structural_threshold' | 'vital_crit';
+  /** Battles before December 2026 name the two reasons used until then. */
+  readonly reason: 'crippled' | 'structural_threshold' | 'vital_crit';
 }
 
 /**
@@ -600,6 +612,77 @@ export type IGmCorrectionAppliedPayload =
       readonly objectiveId: string;
       readonly controlSide: ObjectiveSide;
       readonly holdProgress: number;
+    }
+  | {
+      /**
+       * One attack of the turn ruled to have done something else. The event of
+       * the attack stays as it was rolled; `changes` holds the values the
+       * target has from here on.
+       */
+      readonly family: 'attack';
+      /** The target. */
+      readonly unitId: string;
+      readonly attackerId: string;
+      /** The sequence of the event that recorded the attack. */
+      readonly attackSequence: number;
+      readonly weaponId?: string;
+      /** The kind of a physical attack, which has no weapon. */
+      readonly attackType?: string;
+      readonly hit: boolean;
+      readonly location?: string;
+      readonly damage?: number;
+      readonly changes: readonly {
+        readonly location: string;
+        readonly armor: number;
+        readonly structure: number;
+      }[];
+    }
+  | {
+      /**
+       * One critical hit taken back, so that what it destroyed works again.
+       * The event of the hit stays as it was rolled; the rest holds the values
+       * the unit has from here on, where they change.
+       */
+      readonly family: 'equipment';
+      readonly unitId: string;
+      /** The sequence of the event that recorded the hit. */
+      readonly hitSequence: number;
+      readonly location: string;
+      readonly componentName: string;
+      readonly componentDamage: Partial<
+        Pick<
+          IComponentDamageState,
+          | 'weaponsDestroyed'
+          | 'heatSinksDestroyed'
+          | 'jumpJetsDestroyed'
+          | 'superCooledMyomerHits'
+          | 'emergencyCoolantSystemDamaged'
+          | 'playtestAutocannonFirstCrits'
+          | 'breachedLocations'
+          | 'vehicleCriticalsByLocation'
+        >
+      >;
+      readonly gear: Partial<
+        Pick<
+          IUnitGameState,
+          | 'destroyedEquipment'
+          | 'destroyedArtemisFcs'
+          | 'leftArmHasClaw'
+          | 'rightArmHasClaw'
+          | 'leftArmHasTalons'
+          | 'rightArmHasTalons'
+          | 'leftLegHasTalons'
+          | 'rightLegHasTalons'
+          | 'targetingComputerEquipment'
+          | 'partialWingJumpBonus'
+          | 'ppcCapacitors'
+        >
+      >;
+      /** The critical slots that work again. */
+      readonly slots: readonly {
+        readonly location: string;
+        readonly slotIndex: number;
+      }[];
     };
 
 /** `controllerPlayerId` of a unit whose seat was given to the computer. */
@@ -653,8 +736,10 @@ export interface ITerrainChangedPayload {
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
     | 'weapons_fire'
+    | 'ice_broken'
     | 'fire'
-    | 'smoke';
+    | 'smoke'
+    | 'melted';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;

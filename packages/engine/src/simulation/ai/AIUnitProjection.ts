@@ -39,6 +39,7 @@ import {
 } from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { standUpHeatCost } from '@/utils/gameplay/movement/declaredHeat';
+import { mpSpentBeforeFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamagePsr';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
@@ -92,14 +93,17 @@ function applyUnitWeaponLocationsToWeapons(
  * Heat the working sinks remove each turn, less what engine damage and stealth
  * armor add. Below zero the unit heats up even when it holds its fire.
  */
-export function heatDissipationForAI(unit: IUnitGameState): number {
+export function heatDissipationForAI(
+  unit: IUnitGameState,
+  heatGained = standingHeat(unit),
+): number {
   return (
     workingHeatSinkCapacity(
       unit.heatSinks ?? BASE_HEAT_SINKS,
       unit.heatSinkType,
       unit.componentDamage?.heatSinksDestroyed,
     ) -
-    standingHeat(unit) +
+    heatGained +
     combatComputerCooling(unit, Infinity)
   );
 }
@@ -272,6 +276,7 @@ export function projectAIUnit(
     movementType: unit.movementThisTurn,
     hexesMoved: unit.hexesMovedThisTurn,
     prone: unit.prone ?? false,
+    ...(mpSpentBeforeFall(unit) > 0 && { mpSpent: mpSpentBeforeFall(unit) }),
     ...(unit.hullDown === true ? { hullDown: true } : {}),
     ...(unit.isTripod === true ? { isTripod: true } : {}),
     ...(unit.destroyedLocations?.length > 0

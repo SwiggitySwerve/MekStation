@@ -12,7 +12,7 @@
  *   - Task 4.1 / 4.5: MoveAI override path skips LoS scoring
  *   - Task 5.1–5.4: selectMovementType cases
  *   - Task 6.2: arc filter — forward facing, no torso twist
- *   - Task 6.3: physical attacks skipped when retreating
+ *   - Task 6.3: a retreating unit may strike back
  *   - Task 6.4: heat budget tightened by 2
  *   - Task 7.1–7.5: UnitRetreated emission + reducer + victory exclusion
  *   - Task 8.2: immobilized retreating unit doesn't emit UnitRetreated
@@ -274,17 +274,20 @@ describe('add-bot-retreat-behavior — compliance', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Task 6.3: skip physical attacks when retreating
+  // Task 6.3: a retreating unit may strike back. Whether it holds back is
+  // decided before, in `aiHoldFire.ts`; MegaMek bans no physical attack.
   // -------------------------------------------------------------------------
-  describe('Retreating units skip physical attacks (task 6.3)', () => {
-    it('playPhysicalAttackPhase returns null for a retreating attacker even with adjacent target', () => {
+  describe('Retreating units may strike back (task 6.3)', () => {
+    it('playPhysicalAttackPhase picks an adjacent target for a retreating attacker', () => {
       const attacker = makeAIUnit('atk', { q: 0, r: 0 }, [], {
         isRetreating: true,
         retreatTargetEdge: 'north',
       });
       const target = makeAIUnit('tgt', { q: 1, r: 0 }, []);
       const bot = new BotPlayer(new SeededRandom(1), DEFAULT_BEHAVIOR);
-      expect(bot.playPhysicalAttackPhase(attacker, [target])).toBeNull();
+      expect(
+        bot.playPhysicalAttackPhase(attacker, [target])?.payload.targetId,
+      ).toBe('tgt');
     });
   });
 

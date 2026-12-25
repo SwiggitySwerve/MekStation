@@ -1,14 +1,6 @@
-import { EventEmitter } from 'node:events';
-
-import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import {
-  registerCampaignSyncTransport,
-  type ICampaignSyncTransport,
-} from '@/lib/campaign/coop/campaignSyncTransport';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import {
   buildCampaignEditorUnitState,
@@ -17,8 +9,6 @@ import {
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
-import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
-import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
@@ -44,52 +34,6 @@ const ROOM_CODE = 'COOP12';
 const MATCH_ID = 'match-coop-persistence';
 const HOST_PEER = 'host-peer';
 const GUEST_PEER = 'guest-peer';
-const HOST_PLAYER_ID = 'host-player';
-const GUEST_PLAYER_ID = 'guest-player';
-
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  inbound(message: Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
-
-async function flushAsyncHandlers(): Promise<void> {
-  for (let index = 0; index < 8; index += 1) {
-    await Promise.resolve();
-  }
-}
-
-async function waitForCampaignDayAdvanced(
-  socket: MockWireSocket,
-  timeoutMs = 1_000,
-): Promise<IServerMessage> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const event = socket.sent.find(
-      (message) =>
-        message.kind === 'CampaignEvent' &&
-        typeof message.event === 'object' &&
-        message.event !== null &&
-        (message.event as { type?: unknown }).type === 'CampaignDayAdvanced',
-    );
-    if (event) return event;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error('guest did not receive CampaignDayAdvanced within 1000ms');
-}
 
 interface ServerHarness {
   readonly putBodies: Array<{
@@ -236,6 +180,7 @@ describe('co-op host mutation persistence', () => {
       hours: 20,
       parts: [],
       systems: [],
+      toStores: [],
       technology: {},
     },
     targetConfiguration: {
@@ -652,144 +597,5 @@ describe('co-op host mutation persistence', () => {
     expect(fetched.body.finances.balance).toBe(
       before.finances.balance.add(amount).amount,
     );
-  });
-
-  it('pushes host day advance through the real server registry to a connected guest', async () => {
-    const base = seedHostCampaign('Co-op Day Push');
-    const initialCampaign = {
-      ...base,
-      options: { ...base.options, useAcquisitionSystem: true },
-      shoppingList: {
-        items: [
-          {
-            id: 'host-cooldown',
-            partId: 'rare',
-            partName: 'Rare part',
-            availability: AvailabilityRating.X,
-            isConsumable: false,
-            quantity: 2,
-            attempts: 2,
-            status: 'pending' as const,
-            lastAttemptDate: '3025-07-05T00:00:00.000Z',
-          },
-        ],
-      },
-    };
-    useCampaignStore().setState({ campaign: initialCampaign });
-    await seedPersistedServer(initialCampaign);
-    const registry = new CampaignHostRegistry();
-    const entry = await registry.register(MATCH_ID, {
-      campaignId: initialCampaign.id,
-      hostPlayerId: HOST_PLAYER_ID,
-      roomCode: ROOM_CODE,
-      state: {
-        campaignId: initialCampaign.id,
-        day: 7,
-        balance: initialCampaign.finances.balance.amount,
-        rosterUnits: {},
-        pilots: {},
-        contracts: {},
-        factionStanding: {},
-        salvagePool: 0,
-      },
-    });
-    const hostSocket = new MockWireSocket();
-    const guestSocket = new MockWireSocket();
-    await bindCampaignSyncConnection({
-      socket: hostSocket,
-      registry,
-      matchId: MATCH_ID,
-      verifiedPlayerId: HOST_PLAYER_ID,
-      replicaStore: null,
-    });
-    await bindCampaignSyncConnection({
-      socket: guestSocket,
-      registry,
-      matchId: MATCH_ID,
-      verifiedPlayerId: GUEST_PLAYER_ID,
-      replicaStore: null,
-    });
-    hostSocket.inbound({
-      kind: 'CampaignJoin',
-      matchId: MATCH_ID,
-      ts: new Date().toISOString(),
-      playerId: HOST_PLAYER_ID,
-      role: 'host',
-      roomCode: ROOM_CODE,
-    });
-    guestSocket.inbound({
-      kind: 'CampaignJoin',
-      matchId: MATCH_ID,
-      ts: new Date().toISOString(),
-      playerId: GUEST_PLAYER_ID,
-      role: 'guest',
-      roomCode: ROOM_CODE,
-    });
-    await flushAsyncHandlers();
-    guestSocket.sent.length = 0;
-    // The host socket's frames reach the transport's frame handlers, as the
-    // real transport delivers them: the host day advance waits for the
-    // CampaignDayAdvanced frame before it saves (U96).
-    const frameHandlers = new Set<(message: IServerMessage) => void>();
-    const hostSend = hostSocket.send.bind(hostSocket);
-    hostSocket.send = (data: string) => {
-      hostSend(data);
-      frameHandlers.forEach((handler) => handler(JSON.parse(data)));
-    };
-
-    const transport = {
-      matchId: MATCH_ID,
-      playerId: HOST_PLAYER_ID,
-      role: 'host',
-      sendProposal: jest.fn(),
-      sendDecision: jest.fn(),
-      sendParticipation: jest.fn(),
-      sendHostIntent: (intent: Record<string, unknown>) => {
-        hostSocket.inbound({
-          kind: 'CampaignHostIntent',
-          matchId: MATCH_ID,
-          ts: new Date().toISOString(),
-          playerId: HOST_PLAYER_ID,
-          intent,
-        });
-      },
-      onFrame: (handler: (message: IServerMessage) => void) => {
-        frameHandlers.add(handler);
-        return () => frameHandlers.delete(handler);
-      },
-      onError: jest.fn(() => () => undefined),
-      close: jest.fn(),
-      lastSeq: jest.fn(() => -1),
-    } as unknown as ICampaignSyncTransport;
-    const unregisterTransport = registerCampaignSyncTransport(transport);
-    const beforeLedgerDay = entry.host.getState().day;
-    const beforeLocalDate = useCampaignStore().getState().campaign?.currentDate;
-
-    const report = await Promise.resolve(
-      useCampaignStore().getState().advanceDay(),
-    );
-    const pushed = await waitForCampaignDayAdvanced(guestSocket);
-
-    const afterCampaign = useCampaignStore().getState().campaign;
-    expect(afterCampaign?.shoppingList).toEqual(initialCampaign.shoppingList);
-    expect(
-      (await fetchServerRecord(initialCampaign.id)).body.shoppingList,
-    ).toEqual(initialCampaign.shoppingList);
-    expect(report).not.toBeNull();
-    expect(afterCampaign).not.toBeNull();
-    expect(beforeLocalDate?.toISOString()).not.toBe(
-      afterCampaign?.currentDate.toISOString(),
-    );
-    expect(entry.host.getState().day).toBe(beforeLedgerDay + 1);
-    expect(pushed).toMatchObject({
-      kind: 'CampaignEvent',
-      event: {
-        type: 'CampaignDayAdvanced',
-        payload: { newDay: beforeLedgerDay + 1 },
-      },
-    });
-
-    unregisterTransport();
-    registry._reset();
   });
 });

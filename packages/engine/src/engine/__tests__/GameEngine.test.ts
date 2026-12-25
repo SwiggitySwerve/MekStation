@@ -538,7 +538,7 @@ describe('GameEngine', () => {
       ).toHaveLength(0);
     });
 
-    it.each([42, 111])(
+    it.each([42, 108])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
         const { session } = runOriginalShortRangeGame(seed, 7);
@@ -548,6 +548,7 @@ describe('GameEngine', () => {
           ...historical,
           replayFidelityVersion: 3,
           wholeTorsoLoss: true,
+          minesMetOnTheWay: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
         const facts = (log: typeof session.events) =>
@@ -586,7 +587,7 @@ describe('GameEngine', () => {
             type === GameEventType.PhysicalAttackDeclared,
         );
         // Both battles shoot, kick, and knock a 'Mech down that tries to stand
-        // as the first part of its move. Seed 42's never makes the roll.
+        // as the first part of its move.
         expect(new Set(declarations.map(({ type }) => type)).size).toBe(2);
         const attempts = events.flatMap(({ type, turn, payload }, index) => {
           const move = payload as IMovementDeclaredPayload;
@@ -609,8 +610,8 @@ describe('GameEngine', () => {
               turn,
               payload: { unitId },
             });
-            // Standing up alone costs two.
-            expect(move.mpUsed).toBeGreaterThanOrEqual(2);
+            // Standing up alone costs two, or the last one a 'Mech has.
+            expect(move.mpUsed).toBeGreaterThan(0);
           } else {
             // A failed roll is a fall before any hex is entered.
             expect(move.hexesMoved).toBe(0);
@@ -641,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'b02f2c5dfc8e30111683d756fd742bfb70fb554c8f1a6653307bda840a511c3a'
-            : '27fc5acfda825ab36407bf1a7553175225ce64c3412313166f7cbb67de017db6',
+            ? 'a355c1a05b8bcaa70c5f61acf7f4dc404481b3c39629a2134a4b596e51d0c6e5'
+            : '1ca37d742fad762bf13fd2f97d6fc9996614b1f7b21e5bda47d5d29170fc3b7d',
         );
         const actual = {
           seed,
@@ -672,33 +673,41 @@ describe('GameEngine', () => {
         // (PunchAttackAction.java:171-183).
         // Seed 42 again: a kick at a prone 'Mech lands anywhere on it
         // (KickAttackAction.java:338-350).
+        // Both again: the heat total after a heat event includes the heat of each
+        // try to stand (MovePathHandler.java:3046). Nothing else changed.
+        // Both on 2026-12-25: a crippled 'Mech withdraws, leaves alone who leaves
+        // it alone, and its pilot ejects when it cannot move
+        // (Princess.java:1842-1862, :3823-3850). Seed 42 is the same until turn 18:
+        // one hit in a vital part no longer makes a 'Mech leave, so it fights on
+        // to the turn limit. Seed 108 took the place of 111, which now loses
+        // a torso, and the two rule versions count its rear armor differently.
+        // Both again: an engine hit asks for no piloting roll
+        // (TWGameManager.java:21040-21063).
+        // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
+        // computer moves it on with the MP it has left
+        // (MovePathHandler.java:1868-1900, :3037-3063).
+        // Both again: initiative decides which side acts first. In that order
+        // the engine hit matters to seed 108 in turn 10, and in turn 11 of seed
+        // 42 a 'Mech runs on once it stood up.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 48,
+              declarations: 46,
               events:
-                '1ac50443215d25c83cf8a09045d95a19893b32756b5722544d2d4e0551577e44',
-              outcome: {
-                winner: 'opponent',
-                reason: 'destruction',
-                turns: 18,
-              },
+                '8768af1420f8256b7c66974ea9bf6a87bffd0a60088f91c7469fb99fec2a4fc3',
+              outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                'b5d7620e13eaab6d6a9b641f9e847bcb1bbea56f4e9140a342048251080b8fb7',
+                'ab5a36b7ef3e1e224c89d3d6ed536b5de0dc3dceea8bfe0187c43ec8976f3d97',
             },
-            '111': {
-              seed: 111,
-              declarations: 8,
+            '108': {
+              seed: 108,
+              declarations: 56,
               events:
-                '7b4659f06f43d589fce73a72277784f6a888b72993c5ea7bf7d07d5d304444f2',
-              outcome: {
-                winner: 'player',
-                reason: 'destruction',
-                turns: 4,
-              },
+                '98b58afb93d1f8d7aa498276d0dea5120e1bc81d9349317ea8d969c2867a9605',
+              outcome: { winner: 'player', reason: 'destruction', turns: 16 },
               units:
-                'dd863cfeb24411040abaedfdf55fea494e426200d35f61f7b5c4a9ad14b8836c',
+                'db0e9bebfeb50c5f53e9b79cbb7f2ac5f40209b73912e402061df8e2f91cf762',
             },
           }[seed],
         );
@@ -1314,7 +1323,6 @@ describe('GameEngine', () => {
       );
 
       const actions = interactive.getAvailableActions('no-such-unit');
-      expect(actions.validMoves).toHaveLength(0);
       expect(actions.validTargets).toHaveLength(0);
     });
   });

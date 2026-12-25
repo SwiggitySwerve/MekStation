@@ -20,9 +20,7 @@ import type { IInfantryCombatState } from './state';
 
 import { type InfantryCoverType, sumInfantryCoverModifiers } from './cover';
 
-// ============================================================================
 // Charge-avoidance predicate
-// ============================================================================
 
 /**
  * True when a mech should avoid charging the given infantry platoon because
@@ -36,9 +34,7 @@ export function shouldAvoidChargeMech(platoon: IInfantryCombatState): boolean {
   return true;
 }
 
-// ============================================================================
 // Cover desirability score
-// ============================================================================
 
 /**
  * Score how much cover a hex offers an infantry occupant. Same numeric table
@@ -49,9 +45,7 @@ export function coverSeekScore(covers: readonly InfantryCoverType[]): number {
   return sumInfantryCoverModifiers(covers);
 }
 
-// ============================================================================
 // Target-priority multiplier
-// ============================================================================
 
 /**
  * A multiplier the bot applies to an enemy infantry platoon's target-priority

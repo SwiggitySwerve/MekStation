@@ -16,6 +16,7 @@ import { toast } from '@/components/shared/Toast';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
@@ -36,6 +37,7 @@ import {
 } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
   recordStoredCampaign,
@@ -55,6 +57,7 @@ export const errorMessage = (error: unknown): string =>
  * stores: `restoreFailure` is the message of the first restore that failed.
  */
 export function toastNotSaved(
+  get: CampaignGet,
   what: string,
   reason: string,
   restoreFailure: string | null,
@@ -62,17 +65,18 @@ export function toastNotSaved(
   toast({
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
-      : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
+      : isStorageFull(reason)
+        ? `The ${what} did not happen, because this browser's storage is full. The campaign is as it was before it. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
+        : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
 }
 
 /**
  * Reports a day that was not saved, after its rollback: `restoreFailure` is
- * the message of the first restore that failed. A local day tells the player
- * the campaign was restored; the co-op host, whose host may already hold the
- * day, says that instead.
+ * the message of the first restore that failed.
  */
 export type DayNotSavedReporter = (
   reason: string,
@@ -89,14 +93,16 @@ export interface IAppliedDay {
    * day stands (persistDayAwardGrants), never from inside the pipeline.
    */
   readonly events: readonly IDayEvent[];
+  /** Runs once the save committed. */
+  readonly saved?: () => void;
 }
 
 /**
  * Run the days of `advance` through the day pipeline, store the result
  * (campaign, battle queue, outcome errors, missions, activity entries) and
- * save it once. Returns the last day's report once the save committed, or
- * null when it did not; a promise when the save is asynchronous (a co-op
- * campaign).
+ * save it once; a run may save fewer days (IDayRun). Returns the last day's
+ * report once the save committed, or null when it did not; a promise when the
+ * save is asynchronous (a co-op campaign).
  *
  * A day that is not saved - a day processor threw, the save refused, or a
  * throw anywhere after the stores were first written - is rolled back
@@ -123,15 +129,23 @@ export function advanceDayLocally(
         advance,
       ),
     (reason, restoreFailure) =>
-      toastNotSaved(advance.name, reason, restoreFailure),
+      toastNotSaved(get, advance.name, reason, restoreFailure),
   );
+}
+
+/** Save and announce the vault awards of a day that stands. */
+export function sendDayAwards(events: readonly IDayEvent[]): void {
+  persistDayAwardGrants(events, campaignDayStores);
+  announceAwardGrants(events);
+  void syncCampaignPilotRecords();
 }
 
 /**
  * Write a day to the stores (`install`) and save it, then enrol the bought
  * units that are due. Returns the day report
  * once the save committed, or null; a day that is not saved is rolled back
- * to `snapshot` and reported with a toast.
+ * to `snapshot` and reported with a toast. `save` puts the campaign in the
+ * store as it is sent before it first waits.
  */
 export function commitDay(
   set: CampaignSet,
@@ -139,6 +153,7 @@ export function commitDay(
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
   notSaved: DayNotSavedReporter,
+  save: () => MaybePromise<CampaignCommitResult> = () => get().saveCampaign(),
 ): MaybePromise<DayReport | null> {
   const fail = (reason: string): null => {
     notSaved(reason, rollbackDayAdvance(set, get, snapshot));
@@ -149,7 +164,7 @@ export function commitDay(
   try {
     day = install();
     try {
-      saveResult = get().saveCampaign();
+      saveResult = save();
     } finally {
       recordStoredCampaign(snapshot, get().campaign);
     }
@@ -169,10 +184,9 @@ export function commitDay(
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
-    persistDayAwardGrants(day.events, campaignDayStores);
-    announceAwardGrants(day.events);
-    void syncCampaignPilotRecords();
+    sendDayAwards(day.events);
     if (!result.committed) return null;
+    day.saved?.();
     // Bought units that are due join once the day is saved.
     const saved = get().campaign;
     return saved && dueUnitDeliveries(saved).length > 0
@@ -268,8 +282,16 @@ export function installDays(
   );
   get().appendActivityLogEntry(...entries);
   advance.arrive?.(days);
+  const committedReport = { ...day.report, campaign };
   return {
-    committedReport: { ...day.report, campaign },
+    committedReport,
+    saved: () =>
+      advance.run?.saved([
+        ...days
+          .slice(0, -1)
+          .map((each) => ({ ...each.report, campaign: each.campaign })),
+        committedReport,
+      ]),
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
     events: days.flatMap((each) => each.events),
   };

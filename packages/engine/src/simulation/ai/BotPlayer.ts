@@ -1,13 +1,14 @@
 import type {
-  IGameSession,
   IHexGrid,
   IMovementCapability,
   IUnitPosition,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, MovementType } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
+import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
@@ -25,6 +26,7 @@ import type {
   IAIPlayer,
   IPhysicalAttackChoice,
   IPhysicalAttackOrder,
+  IRetreatCandidate,
 } from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 
@@ -44,7 +46,12 @@ import {
 import { priceWalls } from './AIWalls';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
-import { turnToBestVolley } from './AttackAI.twist';
+import {
+  holdsTorso,
+  turnedAsPlanned,
+  turnPlanOf,
+  turnToBestVolley,
+} from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
@@ -64,10 +71,6 @@ import {
   weighedAgainstShooting,
 } from './BotPlayerPhysical';
 import {
-  computeRetreatSignals,
-  createVoluntaryGoProneEvent,
-} from './BotPlayerRetreatSignals';
-import {
   expectedVolleyDamage,
   type IVolleyRules,
   planVolley,
@@ -75,8 +78,9 @@ import {
 } from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
 import { withBackwardWalks } from './MoveAI.movement';
-import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
+import { heatBudgetBeforeSinks, resolveEdge } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
+import { createVoluntaryGoProneEvent } from './voluntaryGoProne';
 
 export type { IAttackEvent } from './AIPlayerEvents';
 
@@ -136,52 +140,28 @@ export class BotPlayer implements IAIPlayer {
   }
 
   /**
-   * Per `wire-bot-ai-helpers-and-capstone`: detect retreat triggers for
-   * `unit` based on cumulative session state. Returns a
-   * `RetreatTriggered` event when both:
-   *
-   *   1. `shouldRetreat(behavior, ratio, hasVitalCrit)` fires, AND
-   *   2. The unit is not already latched as retreating (one-way).
-   *
-   * `destructionRatio` = destroyed locations / total locations. Vital
-   * crit is computed by scanning `session.events` for any
-   * `ComponentDestroyed` payload with `componentType` ∈
-   * {cockpit, engine, gyro} for this unit.
-   *
-   * Caller is responsible for appending the returned event to the
-   * session before calling movement/attack phases — that way the
-   * next call sees `isRetreating: true` on the AI unit state.
+   * The order to withdraw, once a unit is crippled (`crippledUnit.ts`). MegaMek's
+   * computer player has forced withdrawal on by default and heads for the
+   * nearest edge (48fcb2f64, BehaviorSettings.java:157-163,
+   * ForcedWithdrawalTracker). It holds for the rest of the battle: the caller
+   * adds the event to the log before the unit moves or fires.
    */
   evaluateRetreat(
-    unit: IAIUnitState,
-    session: IGameSession,
+    unit: IRetreatCandidate,
+    { config, currentState }: Pick<ICombatLog, 'config' | 'currentState'>,
   ): IRetreatEvent | null {
-    if (unit.destroyed) return null;
-    if (unit.isRetreating) return null;
-
-    const sessionUnit = session.currentState.units[unit.unitId];
-    if (!sessionUnit) return null;
-
-    const { ratio, hasVitalCrit } = computeRetreatSignals(
-      unit.unitId,
-      session,
-      sessionUnit.structure,
-      sessionUnit.startingInternalStructure ?? {},
-    );
-
-    if (!shouldRetreat(this.behavior, ratio, hasVitalCrit)) {
-      return null;
-    }
+    if (unit.destroyed || unit.isRetreating) return null;
+    if (this.behavior.retreatEdge === 'none') return null;
+    const sessionUnit = currentState.units[unit.unitId];
+    if (!sessionUnit || !isUnitCrippled(sessionUnit)) return null;
 
     const edge =
-      missionExitEdge(session.currentState, unit.unitId) ??
-      resolveEdge(this.behavior, unit.position, session.config.mapRadius);
+      missionExitEdge(currentState, unit.unitId) ??
+      resolveEdge(this.behavior, unit.position, config.mapRadius);
     if (!edge) return null;
-
-    const reason = hasVitalCrit ? 'vital_crit' : 'structural_threshold';
     return {
       type: GameEventType.RetreatTriggered,
-      payload: { unitId: unit.unitId, edge, reason },
+      payload: { unitId: unit.unitId, edge, reason: 'crippled' },
     };
   }
 
@@ -284,7 +264,6 @@ export class BotPlayer implements IAIPlayer {
       movementContext,
     );
     const moveInputs = [
-      grid,
       position,
       movementType,
       capability,
@@ -292,25 +271,29 @@ export class BotPlayer implements IAIPlayer {
       turnOptions,
       unit.heat,
     ] as const;
-    const moves = withBackwardWalks(
-      this.moveAI.getValidMoves(...moveInputs),
-      ...moveInputs,
-    );
+    const movesOn = (board: IHexGrid): readonly IMove[] =>
+      withBackwardWalks(
+        this.moveAI.getValidMoves(board, ...moveInputs),
+        board,
+        ...moveInputs,
+      );
 
     const nonStationaryMoves = priceWalls(
-      moves.filter(
+      movesOn(grid).filter(
         (m: IMove) =>
           m.destination.q !== unit.position.q ||
           m.destination.r !== unit.position.r,
       ),
       unit,
       grid,
+      movesOn,
     );
 
     if (nonStationaryMoves.length === 0) {
       if (
         this.behavior.voluntaryGoProneWhenStationary === true &&
-        unit.prone !== true
+        unit.prone !== true &&
+        !unit.mpSpent
       ) {
         return createVoluntaryGoProneEvent(unit);
       }
@@ -389,6 +372,7 @@ export class BotPlayer implements IAIPlayer {
         facing: selectedMove.facing,
         movementType: selectedMove.movementType,
         ...(selectedMove.backward ? { backward: true } : {}),
+        ...(selectedMove.avoidsBuildings ? { avoidsBuildings: true } : {}),
         mpUsed: selectedMove.mpCost,
         heatGenerated: selectedMove.heatGenerated,
       },
@@ -456,15 +440,14 @@ export class BotPlayer implements IAIPlayer {
     // shots are excluded automatically, while rear-mounted weapons still fire
     // to cover the escape vector. Non-retreating units pass through unchanged,
     // and so does a retreating vehicle: its turret still covers the rear.
-    const holdsTorso =
-      attacker.isRetreating === true && attacker.combatStateKind !== 'vehicle';
-    const arcAttacker: IAIUnitState = holdsTorso
+    const held = holdsTorso(attacker);
+    const arcAttacker: IAIUnitState = held
       ? { ...attacker, torsoTwist: undefined, secondaryFacing: undefined }
       : attacker;
 
     // Turn the torso to where the volley is worth the most. Looking at the
     // other facings must not use up a draw, so each look gets its own dice.
-    const aimed = holdsTorso
+    const aimed = held
       ? arcAttacker
       : turnToBestVolley(arcAttacker, (turned) => {
           const target = this.chooseTarget(
@@ -519,6 +502,7 @@ export class BotPlayer implements IAIPlayer {
       : undefined;
     const ammoFeeds = ammoFeedsAt(
       aimed,
+      target,
       volley,
       weaponAttackDistance(aimed, target),
     );
@@ -539,24 +523,8 @@ export class BotPlayer implements IAIPlayer {
           ? { aimedLocations: { [target.unitId]: aim.location } }
           : {}),
         ...(calledShots ? { calledShots } : {}),
-        ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
-          ? { secondaryFacing: aimed.secondaryFacing }
-          : {}),
-        ...(aimed.frontTurretFacing !== arcAttacker.frontTurretFacing
-          ? { frontTurretFacing: aimed.frontTurretFacing }
-          : {}),
-        ...(aimed.armsFlipped && !arcAttacker.armsFlipped
-          ? { flipArms: true }
-          : {}),
         ...(ammoFeeds.length ? { ammoFeeds } : {}),
-        ...(aimed.turnedMounts
-          ? {
-              turnMounts: aimed.turnedMounts.map(({ weaponId, on }) => ({
-                weaponId,
-                on,
-              })),
-            }
-          : {}),
+        ...turnPlanOf(arcAttacker, aimed),
       },
     };
   }
@@ -568,15 +536,10 @@ export class BotPlayer implements IAIPlayer {
     attack: IAttackEvent,
     grid?: IHexGrid,
   ): number {
-    const { frontTurretFacing, secondaryFacing, targetId, weapons } =
-      attack.payload;
+    const { targetId, weapons } = attack.payload;
     const target = targets.find(({ unitId }) => unitId === targetId);
     if (!target) return 0;
-    const aimed = {
-      ...attacker,
-      ...(secondaryFacing === undefined ? {} : { secondaryFacing }),
-      ...(frontTurretFacing === undefined ? {} : { frontTurretFacing }),
-    };
+    const aimed = turnedAsPlanned(attacker, attack.payload);
     return expectedVolleyDamage(
       aimed,
       target,
@@ -646,13 +609,6 @@ export class BotPlayer implements IAIPlayer {
     options: IPhysicalAttackChoice = {},
   ): IPhysicalAttackEvent | null {
     if (attacker.destroyed) return null;
-    // Per `add-bot-retreat-behavior` § 6.3: retreating units skip
-    // physical attacks entirely. The unit is fleeing — even if a
-    // melee target is adjacent, declaring a punch/kick would commit
-    // the unit to face the target rather than the retreat edge,
-    // contradicting the retreat vector. Skip cleanly so the phase
-    // resolver continues without emitting `PhysicalAttackDeclared`.
-    if (attacker.isRetreating) return null;
     if (targets.length === 0) return null;
 
     const meleeTargets = targets.filter((target) => {

@@ -15,9 +15,7 @@ import type { Money } from './Money';
 import type { IInjury } from './Person';
 import type { IPersonTraits } from './progression/progressionTypes';
 
-// =============================================================================
 // Roster Entry Interface
-// =============================================================================
 
 /**
  * Per-campaign roster entry. Holds employment relationship + campaign-scoped
@@ -31,9 +29,7 @@ import type { IPersonTraits } from './progression/progressionTypes';
  * not enforce it.
  */
 export interface ICampaignRosterEntry {
-  // ===========================================================================
   // Identity reference
-  // ===========================================================================
 
   /**
    * Reference to vault pilot ID (PC case) or roster-local identifier (NPC case).
@@ -54,9 +50,7 @@ export interface ICampaignRosterEntry {
    */
   readonly statblockData?: IPilotStatblock;
 
-  // ===========================================================================
   // Current campaign state
-  // ===========================================================================
 
   /** Current operational status (campaign-scoped) */
   readonly status: CampaignPilotStatus;
@@ -86,9 +80,7 @@ export interface ICampaignRosterEntry {
   /** Missions completed this campaign */
   readonly campaignMissions: number;
 
-  // ===========================================================================
   // Assignment
-  // ===========================================================================
 
   /**
    * Currently assigned unit ID, mirroring that roster unit's `pilotId`.
@@ -99,9 +91,7 @@ export interface ICampaignRosterEntry {
   /** Canonical unit-dataset key for the assigned unit, when known. */
   readonly unitRef?: string;
 
-  // ===========================================================================
   // Employment
-  // ===========================================================================
 
   /**
    * Date this character was hired into THIS campaign.
@@ -145,9 +135,7 @@ export interface ICampaignRosterEntry {
    */
   readonly medicineSkill?: number;
 
-  // ===========================================================================
   // Personnel role + rank
-  // ===========================================================================
 
   /**
    * Primary role in the unit. Required — every entry must declare its role
@@ -183,9 +171,7 @@ export interface ICampaignRosterEntry {
    */
   readonly lastPromotionDate?: Date;
 
-  // ===========================================================================
   // Unit flags
-  // ===========================================================================
 
   /**
    * Whether this person is a founder of the unit (entitles +1 share).
@@ -201,9 +187,7 @@ export interface ICampaignRosterEntry {
    */
   readonly isCommander?: boolean;
 
-  // ===========================================================================
   // The person: skills of support staff, care, age, second job
-  // ===========================================================================
 
   /**
    * How experienced someone was when hired. Support staff take their skills
@@ -255,6 +239,15 @@ export interface ICampaignRosterEntry {
 
   /** Faction a recruit came from; absent means the campaign's own. */
   readonly originFaction?: string;
+
+  /** Abilities a doctor bought here, by id (`medical/doctorAbilities.ts`). */
+  readonly doctorAbilities?: readonly string[];
+
+  /** Edge points a doctor bought here. */
+  readonly edge?: number;
+
+  /** Edge points used, which come back after `until`, a Monday. */
+  readonly edgeSpent?: { readonly points: number; readonly until: string };
 
   /** Leadership skill level bought here, 1 to 10; absent means none. */
   readonly leadership?: number;

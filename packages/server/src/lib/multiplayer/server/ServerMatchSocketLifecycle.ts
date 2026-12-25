@@ -49,8 +49,8 @@ interface ISocketState {
   playerId: string;
   lastInboundAt: number;
   /**
-   * Wall-clock ms when this socket attached. Per
-   * `harden-multiplayer-transport` design D4, host migration promotes
+   * Wall-clock ms when this socket attached. Host
+   * migration promotes
    * the *longest-connected* surviving human seat — `connectedAt` is the
    * tiebreak so the most stable connection inherits host privilege.
    */
@@ -123,12 +123,15 @@ export class ServerMatchSocketLifecycle {
     const heartbeatTimer = setInterval(() => {
       const state = this.sockets.get(socket);
       if (!state) return;
-      // A connection the broadcaster gave up on is reaped here rather
-      // than resumed. It has been receiving nothing since it went
-      // behind, so closing it is what turns a silent gap into the
-      // reconnect-and-replay the client already knows how to do - its
-      // own `lastSeq` is the cursor the replay resumes from.
-      if (this.deps.broadcaster.isBehind(socket)) {
+      // A connection that fell behind may stand still as long as a silent
+      // one. While its queue shrinks it stays: the client applies a replay
+      // only when it is complete, so closing it would start a long one on
+      // a slow link again and again.
+      const stuckSince = this.deps.broadcaster.stuckSince(socket);
+      if (
+        stuckSince !== undefined &&
+        Date.now() - stuckSince > HEARTBEAT_TIMEOUT_MS
+      ) {
         this.detach(socket);
         return;
       }
@@ -242,7 +245,7 @@ export class ServerMatchSocketLifecycle {
 
   /**
    * True iff `playerId` currently has at least one attached socket.
-   * Used by host migration (design D4) to decide which seats survive.
+   * Used by host migration to decide which seats survive.
    */
   hasPlayer = (playerId: string): boolean => {
     return Array.from(this.sockets.values()).some(
@@ -252,7 +255,7 @@ export class ServerMatchSocketLifecycle {
 
   /**
    * Snapshot every connected player id with the wall-clock ms its
-   * *earliest* still-attached socket connected. Per design D4 host
+   * *earliest* still-attached socket connected. Host
    * migration ranks surviving human seats by connection longevity —
    * the smallest `connectedAt` is the longest-connected player. A
    * player with two tabs is reported once, with the earlier tab's time.

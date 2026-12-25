@@ -140,7 +140,7 @@ export function buildC3TargetingOptions({
 
 /**
  * Fallback environmental enrichment for no-grid interactive declarations when
- * `deriveCommittedAttackProjection` returns `undefined`. Returns `undefined`
+ * `projectCommittedAttack` returns `undefined`. Returns `undefined`
  * when no weapon receives an environmental modifier (preserving default
  * payloads unchanged). When any weapon receives an environmental modifier,
  * every weapon entry stamps its own explicit `toHitNumber` and `modifiers` so

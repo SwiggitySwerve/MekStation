@@ -14,21 +14,24 @@ import {
   GameEventType,
   GamePhase,
   type GameSide,
+  type IMovementInterruptedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { leavesMpToUse } from '@/utils/gameplay/gameState/movementInterrupted';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * Aliased to the shared vocabulary (umbrella 19.1) rather than redeclared.
+ * Aliased to the shared vocabulary rather than redeclared.
  * The campaign and GM surfaces name their postures from the same union, and
  * the compiler is what keeps the three from drifting apart - a name added or
  * renamed here is added or renamed everywhere, which is the whole point of
- * having one vocabulary.
+ * having one vocabulary. `paused` is the campaign's: a paused battle has its
+ * own overlay.
  */
-export type TacticalLifecycleState = LifecycleState;
+export type TacticalLifecycleState = Exclude<LifecycleState, 'paused'>;
 
 /**
- * Owned by `add-authoritative-history-branches`; half of it is now LIVE.
+ * Of the two branch projection signals, one is LIVE.
  *
  * `PROJECTION_REBUILDING` is a real server refusal: the match stream
  * refuses an engine-mutating intent while a correction lease rebuilds
@@ -219,22 +222,22 @@ export function deriveTacticalWireFacts(
 }
 
 /**
- * Whether a fall ended this order and no lock followed: the unit still has MP
- * and waits for its next order. A failed stand-up is such a fall.
+ * Whether this order was cut short and no lock followed: the unit still has MP
+ * and waits for its next order. A failed stand-up is a fall.
  */
 function mayMoveOn(
   events: readonly ITacticalLifecycleWireEvent[],
   order: ITacticalLifecycleWireEvent,
 ): boolean {
-  const fell =
+  const cutShort =
     order.type === GameEventType.MovementInterrupted
-      ? stringField(order.payload, 'cause') === 'fall'
+      ? leavesMpToUse((order.payload as IMovementInterruptedPayload).cause)
       : order.type === GameEventType.MovementDeclared &&
         typeof order.payload === 'object' &&
         order.payload !== null &&
         Reflect.get(order.payload, 'standUpSucceeded') === false;
   return (
-    fell &&
+    cutShort &&
     !events.some(
       (event) =>
         event.type === GameEventType.MovementLocked &&

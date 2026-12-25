@@ -169,7 +169,7 @@ export function mapEquipmentWithDiagnostics(
 
   const restored = restoreCriticalSlotEquipmentWithDiagnostics(
     keptSerialized,
-    mapped.map((item) => sizeByUnitTonnage(item, tonnage)),
+    mapped,
     unitTechBase,
     unitTechBaseMode,
     unitCriticalSlots,
@@ -178,9 +178,16 @@ export function mapEquipmentWithDiagnostics(
     isOmni,
     systems,
   );
+  // Restoring gives a placed item its catalog weight, so size it afterwards.
+  const sized = {
+    ...restored,
+    equipment: restored.equipment.map((item) =>
+      sizeByUnitTonnage(item, tonnage),
+    ),
+  };
   return unresolvedEquipmentIds.length > 0
-    ? { ...restored, unresolvedEquipmentIds }
-    : restored;
+    ? { ...sized, unresolvedEquipmentIds }
+    : sized;
 }
 
 /**

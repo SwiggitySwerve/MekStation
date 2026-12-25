@@ -11,6 +11,10 @@ import {
   logMissionLaunchCommitSucceeded,
 } from '@/lib/campaign/encounter/missionLaunchCommandDiagnostics';
 import {
+  harmfulAir,
+  readAirRefusals,
+} from '@/lib/campaign/readiness/airReadiness';
+import {
   type CanonicalCombatCatalogSnapshot,
   admitRosterUnitSource,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
@@ -66,7 +70,7 @@ export interface MaterializeCampaignMissionEncounterInput {
   };
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /**
-   * Stored-copy verdicts read at launch for this campaign (task 1.2.2). A
+   * Stored-copy verdicts read at launch for this campaign. A
    * verified copy admits an instance whose catalog listing is gone; a
    * refused read stops the launch before any write.
    */
@@ -214,6 +218,13 @@ export async function materializeCampaignMissionEncounter({
     );
     logLaunchRosterPreflightDiagnostics(campaign, missionId, rosterUnits);
     assertLaunchRoster(rosterUnits);
+    const air = harmfulAir(battle);
+    const [barred] = await readAirRefusals(rosterUnits, air);
+    if (barred) {
+      const [unitId, why] = barred;
+      const name = rosterUnits.find((unit) => unit.unitId === unitId)?.unitName;
+      throw new Error(`${name}: ${why}`);
+    }
     const mission = campaign.missions.get(missionId);
     const fought = [...contractBattleIds(mission), ...lostBattleIds(campaign)];
     // Both tactical slots field onto ONE player side (co-op D1); slot
@@ -319,6 +330,7 @@ export async function materializeCampaignMissionEncounter({
               missionId,
               ...(fought.length ? [fought.length] : []),
             ].join(':'),
+        air,
         fetchImpl,
       })),
       fetchImpl,

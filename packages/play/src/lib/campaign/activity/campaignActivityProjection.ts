@@ -1,5 +1,5 @@
 /**
- * Role-scoped authoritative campaign activity (umbrella task 8.3).
+ * Role-scoped authoritative campaign activity.
  *
  * `Campaign Activity Is a Role-Scoped Projection` asks that activity
  * feeds "derive from authoritative journal and audit facts and SHALL be
@@ -208,7 +208,7 @@ function describeCampaignFact(
       };
     }
     case 'BattleResultRecorded': {
-      const { battleId, contractPay, pilots } = event.payload;
+      const { battleId, result, contractPay, pilots } = event.payload;
       const what = recorded.has(battleId)
         ? 'Battle corrected and recorded again'
         : 'Battle recorded';
@@ -216,7 +216,7 @@ function describeCampaignFact(
         contractPay > 0 ? `, contract paid ${formatCBills(contractPay)}` : '';
       return {
         category: 'battle',
-        message: `${what}: ${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
+        message: `${what}: ${result ? `${result}, ` : ''}${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
       };
     }
     default: {

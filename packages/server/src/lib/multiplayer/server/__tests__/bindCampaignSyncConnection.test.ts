@@ -110,6 +110,13 @@ function participate(
   } as Record<string, unknown>);
 }
 
+/** What a socket was told about the game master, in order. */
+function presenceOf(socket: MockWireSocket): string[] {
+  return socket.sent
+    .map((frame) => frame.kind)
+    .filter((kind) => kind === 'MatchPaused' || kind === 'MatchResumed');
+}
+
 function sawError(
   socket: MockWireSocket,
   code: string,
@@ -142,7 +149,7 @@ describe('bindCampaignSyncConnection', () => {
           matchId: 'match-campaign',
           verifiedPlayerId: 'pid_guest',
           logger: quietLogger,
-          replicaStore: null,
+          grantChannel: null,
         });
         socket.inbound({
           kind: 'CampaignJoin',
@@ -221,7 +228,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'missing-match',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
 
     expect(socket.sent).toEqual([
@@ -252,7 +259,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',
@@ -291,7 +298,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: 'pid_guest',
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
       });
       socket.inbound({
         kind: 'Heartbeat',
@@ -323,7 +330,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: 'pid_host',
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
       });
       socket.inbound({
         kind: 'CampaignJoin',
@@ -356,7 +363,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: 'pid_guest',
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
       });
 
       const ticks = Math.ceil(
@@ -388,7 +395,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: 'pid_host',
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
       });
       socket.inbound({
         kind: 'CampaignJoin',
@@ -484,7 +491,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership,
     });
     socket.inbound({
@@ -518,7 +525,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership({ active: ['pid_guest'] }),
     });
     socket.inbound({
@@ -556,7 +563,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership,
     });
     socket.inbound({
@@ -590,7 +597,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: playerId,
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
         membership,
       });
       socket.inbound({
@@ -637,7 +644,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: playerId,
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
         membership,
       });
       socket.inbound({
@@ -685,7 +692,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership,
     });
     socket.inbound({
@@ -721,7 +728,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership,
     });
     socket.inbound({
@@ -761,7 +768,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignHostIntent',
@@ -798,7 +805,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',
@@ -824,7 +831,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership({ active: ['pid_guest'] }),
     });
     player.inbound({
@@ -854,6 +861,83 @@ describe('bindCampaignSyncConnection', () => {
     );
   });
 
+  /** Joins as a durable player who presents no room code. */
+  async function joinAsMember(
+    registry: Awaited<ReturnType<typeof makeRegistry>>,
+    socket: MockWireSocket,
+  ): Promise<void> {
+    await bindCampaignSyncConnection({
+      socket,
+      registry,
+      matchId: 'match-campaign',
+      verifiedPlayerId: 'pid_guest',
+      logger: quietLogger,
+      grantChannel: null,
+      membership: fakeMembership({ active: ['pid_guest'] }),
+    });
+    socket.inbound({
+      kind: 'CampaignJoin',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      role: 'guest',
+    });
+    await flushAsyncHandlers();
+  }
+
+  it('tells a connected player when the GM leaves and returns, and names the refused proposal', async () => {
+    const registry = await makeRegistry();
+    const gm = new MockWireSocket();
+    await bindHost(registry, gm);
+    const player = new MockWireSocket();
+    await joinAsMember(registry, player);
+    expect(presenceOf(player)).toEqual(['MatchResumed']);
+
+    gm.close();
+    await flushAsyncHandlers();
+    expect(presenceOf(player)).toEqual(['MatchResumed', 'MatchPaused']);
+    player.inbound({
+      kind: 'CampaignProposal',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      proposal: { proposalId: 'proposal-1' },
+    });
+    await flushAsyncHandlers();
+    expect(player.sent).toContainEqual(
+      expect.objectContaining({
+        code: 'MATCH_PAUSED',
+        intentId: 'proposal-1',
+      }),
+    );
+
+    await bindHost(registry, new MockWireSocket());
+    expect(presenceOf(player)).toEqual([
+      'MatchResumed',
+      'MatchPaused',
+      'MatchResumed',
+    ]);
+  });
+
+  it('answers a member who joined while the GM was away once the GM is back', async () => {
+    const registry = await makeRegistry();
+    const gm = new MockWireSocket();
+    await bindHost(registry, gm);
+    gm.close();
+    await flushAsyncHandlers();
+
+    const player = new MockWireSocket();
+    await joinAsMember(registry, player);
+    expect(player.sent.map((frame) => frame.kind)).toEqual(['MatchPaused']);
+
+    await bindHost(registry, new MockWireSocket());
+    await flushAsyncHandlers();
+    expect(player.sent.map((frame) => frame.kind)).toContain(
+      'CampaignSnapshot',
+    );
+    expect(presenceOf(player).at(-1)).toBe('MatchResumed');
+  });
+
   it('does not let a player resume the campaign by reconnecting', async () => {
     // No implicit promotion. A player's connection arriving is not the
     // GM's, so the pause must survive it - otherwise losing the GM and
@@ -871,7 +955,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership({ active: ['pid_guest'] }),
     });
     player.inbound({
@@ -936,7 +1020,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership({ active: ['pid_guest'] }),
     });
     player.inbound({
@@ -978,7 +1062,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership({ active: ['pid_guest'] }),
     });
     socket.inbound({
@@ -1013,7 +1097,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_stranger',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership(),
     });
     socket.inbound({
@@ -1046,7 +1130,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership,
     });
     first.inbound({
@@ -1071,7 +1155,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership,
     });
     reconnected.inbound({
@@ -1100,7 +1184,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_stranger',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
       membership: fakeMembership(),
     });
     socket.inbound({
@@ -1135,7 +1219,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_intruder',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     rejected.inbound({
       kind: 'CampaignJoin',
@@ -1160,7 +1244,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     host.inbound({
       kind: 'CampaignJoin',
@@ -1223,7 +1307,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: 'pid_guest',
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
         membership: fakeMembership(),
       });
       const pending = () =>
@@ -1271,7 +1355,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     guest.inbound({
       kind: 'CampaignJoin',
@@ -1327,7 +1411,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     guest.inbound({
       kind: 'CampaignJoin',
@@ -1390,7 +1474,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',
@@ -1447,7 +1531,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
@@ -1455,7 +1539,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     hostSocket.inbound({
       kind: 'CampaignJoin',
@@ -1511,7 +1595,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
 
     guestSocket.inbound({
@@ -1548,7 +1632,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     guestSocket.inbound({
       kind: 'CampaignJoin',
@@ -1600,7 +1684,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
@@ -1608,7 +1692,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     hostSocket.inbound({
       kind: 'CampaignJoin',
@@ -1701,7 +1785,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignTimeTravel',
@@ -1734,7 +1818,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: playerId,
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
       });
       socket.inbound({
         kind: 'CampaignJoin',
@@ -1822,6 +1906,52 @@ describe('bindCampaignSyncConnection', () => {
     );
     expect(picks()).toMatchObject({ pid_guest: 'force-host' });
 
+    // The host's ground reaches everybody, with no pick changed; only the
+    // host's own pick can set it or take it back.
+    const heardGrounds = () =>
+      guestSocket.sent.flatMap((raw) => {
+        const frame = raw as { kind?: string; role?: string; ground?: string };
+        return frame.kind === 'CampaignParticipation'
+          ? [[frame.role, frame.ground]]
+          : [];
+      });
+    const said = async (
+      ...pick: Parameters<typeof send>
+    ): Promise<ReturnType<typeof heardGrounds>> => {
+      guestSocket.sent.length = 0;
+      await send(...pick);
+      return heardGrounds().sort();
+    };
+    const woods = [
+      ['guest', undefined],
+      ['host', 'Heavy Woods'],
+    ];
+    const byDefault = { asDefault: true };
+    expect(
+      await said(hostSocket, 'pid_host', 'force-guest', {
+        ...byDefault,
+        ground: 'Heavy Woods',
+      }),
+    ).toEqual(woods);
+    expect(
+      await said(guestSocket, 'pid_guest', undefined, {
+        ...byDefault,
+        ground: 'Clear',
+      }),
+    ).toEqual(woods);
+    await send(hostSocket, 'pid_host', 'force-host', {
+      forPlayerId: 'pid_guest',
+    });
+    expect(await said(guestSocket, 'pid_guest', undefined, byDefault)).toEqual(
+      woods,
+    );
+    expect(
+      await said(hostSocket, 'pid_host', 'force-guest', byDefault),
+    ).toEqual([
+      ['guest', undefined],
+      ['host', undefined],
+    ]);
+
     // Removing a player frees their force for the others.
     await registry.get('match-campaign')?.host.applyHostIntent({
       kind: 'RemoveParticipant',
@@ -1848,7 +1978,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
@@ -1856,7 +1986,7 @@ describe('bindCampaignSyncConnection', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     hostSocket.inbound({
       kind: 'CampaignJoin',
@@ -1966,7 +2096,7 @@ describe('bindCampaignSyncConnection', () => {
         matchId: 'match-campaign',
         verifiedPlayerId: playerId,
         logger: quietLogger,
-        replicaStore: null,
+        grantChannel: null,
         membership: extras.membership,
       });
       return socket;
@@ -2856,7 +2986,7 @@ describe('bindCampaignSyncConnection — audited participant removal', () => {
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
       membership,
-      replicaStore: null,
+      grantChannel: null,
     });
     player.inbound({
       kind: 'CampaignJoin',
@@ -2889,7 +3019,7 @@ describe('bindCampaignSyncConnection — audited participant removal', () => {
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
       membership,
-      replicaStore: null,
+      grantChannel: null,
     });
     gm.inbound({
       kind: 'CampaignJoin',
@@ -2951,7 +3081,7 @@ describe('bindCampaignSyncConnection — audited participant removal', () => {
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
       membership,
-      replicaStore: null,
+      grantChannel: null,
     });
     rejoin.inbound({
       kind: 'CampaignJoin',
@@ -3044,7 +3174,7 @@ describe('bindCampaignSyncConnection — audited participant removal', () => {
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
       membership,
-      replicaStore: null,
+      grantChannel: null,
     });
     firstGm.inbound({
       kind: 'CampaignJoin',
@@ -3090,7 +3220,7 @@ describe('bindCampaignSyncConnection — audited participant removal', () => {
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
       membership,
-      replicaStore: null,
+      grantChannel: null,
     });
     returningGm.inbound({
       kind: 'CampaignJoin',
@@ -3136,7 +3266,7 @@ describe('bindCampaignSyncConnection — ACKs naming an applied view', () => {
       matchId: 'match-campaign',
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     const joined = new Promise<void>((resolve) => {
       const send = socket.send.bind(socket);
@@ -3246,7 +3376,7 @@ describe('bindCampaignSyncConnection — SetHouseRules stays off shared paths', 
       matchId: 'match-campaign',
       verifiedPlayerId: playerId,
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',

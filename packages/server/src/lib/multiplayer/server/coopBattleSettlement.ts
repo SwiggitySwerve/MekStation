@@ -4,9 +4,9 @@
  * `coopBattleResult.ts`; this reads the battle's events and the saved record,
  * and saves the answer as recorded campaign events.
  *
- * Safe to ask any number of times. The battle's match id decides both halves:
- * the campaign log takes one set of consequences per battle, and a record that
- * lists the battle as processed is not touched again.
+ * Safe to ask any number of times: a record that lists the battle's match id
+ * as processed is not touched again, and the save that counts it brings its
+ * salvage to the campaign log (`countedBattles`).
  */
 import type {
   IMatchMeta,
@@ -20,10 +20,6 @@ import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { creditBattlePilots } from '@/lib/campaign/battle/creditBattlePilots';
 import { planCoopBattle } from '@/lib/campaign/coop/coopBattleResult';
-import {
-  deriveCoopBattleConsequences,
-  reconcileCoopBattle,
-} from '@/lib/campaign/coop/reconcileCoopBattle';
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -33,13 +29,14 @@ import { readCampaign } from '@/services/campaignPersistence/CampaignPersistence
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { logger } from '@/utils/logger';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
+import type { DurableMatchStore } from './DurableMatchStore';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { readCoopMissionOutcome } from './coopMissionOutcome';
+import { listUnrecordedMissions } from './unrecordedMissions';
 
 /**
  * The co-op record as saved, or null when this server cannot put a battle on
@@ -70,8 +67,14 @@ async function saveBattle(
   );
   const settled = planCoopBattle(record, outcome, pilots, now);
   // Before the save, like the browser: a retry finds each pilot's record of
-  // this battle already held, so a save that never lands credits nobody twice.
+  // this battle already held and their experience already counted, so a save
+  // that never lands credits nobody twice. After it, a stop in between would
+  // leave them without: a campaign that has the battle is not settled again.
   creditBattlePilots(repository, pilots, settled.plan, settled.roster);
+  applyCampaignPilotRecords(
+    db,
+    campaignPilotRecords(campaignId, settled.roster),
+  );
   const saved = await saveCampaignRecordThroughJournal(
     new SQLiteEventJournal(db, () => new Date().toISOString()),
     {
@@ -84,10 +87,6 @@ async function saveBattle(
   );
   if (saved.kind !== 'ok')
     throw new Error(`The campaign was not saved: ${saved.kind}`);
-  applyCampaignPilotRecords(
-    db,
-    campaignPilotRecords(campaignId, settled.roster),
-  );
   return true;
 }
 
@@ -104,24 +103,6 @@ async function settle(
     { artifactKind: 'salvage', artifactId: outcome.matchId },
   );
   if (invalidated !== null) return false;
-  const reconciled = await reconcileCoopBattle(
-    host,
-    deriveCoopBattleConsequences({
-      outcome,
-      campaignId,
-      playerSide: GameSide.Player,
-      missionPayout: 0,
-      designations: Object.fromEntries(
-        (record.body.rosterProjection?.units ?? []).map((unit) => [
-          unit.unitId,
-          unit.unitName,
-        ]),
-      ),
-    }),
-  );
-  // A battle that hurt nobody and left no wreck has no consequences to log.
-  if (!reconciled.ok && reconciled.error !== 'empty-outcome-consequences')
-    throw new Error(reconciled.error ?? 'The battle was not reconciled');
   return host.adoptSavedCheckpoint(
     () => saveBattle(campaignId, outcome),
     undefined,
@@ -180,6 +161,35 @@ export async function settleSessionMissions(
   } catch (error) {
     logger.error(
       `[coopBattleSettlement] the battles of ${sessionId} were not read`,
+      error,
+    );
+  }
+}
+
+/**
+ * Settles, at the server's start, every finished mission its campaign still
+ * waits for. A session opened for this is let go again: an open one makes the
+ * campaign count as being played (`liveEntryFor`). Never throws.
+ */
+export async function settleUnrecordedMissions(
+  store: IMatchStore,
+): Promise<void> {
+  // Only the durable store has matches from before this start.
+  const matches = (
+    store as Partial<Pick<DurableMatchStore, 'getDatabase'>>
+  ).getDatabase?.();
+  if (!matches || !getSQLiteService().isInitialized()) return;
+  try {
+    const registry = getCampaignHostRegistry();
+    const main = getSQLiteService().getDatabase();
+    for (const waiting of listUnrecordedMissions(matches, main)) {
+      const wasOpen = registry.get(waiting.sessionId) !== null;
+      await settleCoopMission(store, await store.getMatchMeta(waiting.matchId));
+      if (!wasOpen) registry.releaseUnattended(waiting.sessionId);
+    }
+  } catch (error) {
+    logger.error(
+      '[coopBattleSettlement] the waiting battles were not read',
       error,
     );
   }

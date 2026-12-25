@@ -9,6 +9,10 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { buildPreBattleLaunchLinkage } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
+import {
+  harmfulAir,
+  readAirRefusals,
+} from '@/lib/campaign/readiness/airReadiness';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
@@ -45,10 +49,11 @@ export async function readSettlementRoster(
   const force = campaign.forces.get(battle.forceId);
   const { units, pilots } = useCampaignRosterStore.getState();
   const assigned = units.filter((unit) => force?.unitIds.includes(unit.unitId));
-  const [catalog, assignedDesigns, authority] = await Promise.all([
+  const [catalog, assignedDesigns, authority, airRefusals] = await Promise.all([
     fetchCanonicalCatalogSnapshot(),
     readLaunchAssignedDesigns(campaign.id, assigned),
     readReadinessAuthority(campaign.id),
+    readAirRefusals(assigned, harmfulAir(battle)),
   ]);
   return (selectedRosterUnitIds) =>
     buildMissionReadinessProjection({
@@ -60,6 +65,7 @@ export async function readSettlementRoster(
       authority,
       catalog,
       assignedDesigns,
+      airRefusals,
       repairBay: selectRepairBay(campaign),
       selectedRosterUnitIds,
     });

@@ -3,8 +3,9 @@
  * Such a unit takes the nearest hex it can start in, on its own half of the
  * board. MegaMek asks the same of a hex before a unit may deploy there
  * (48fcb2f64 AllowedDeploymentHelper.java:92,131, `isLocationProhibited`), but
- * lets the player choose. The rules on deep water, buildings and rocks with no
- * way down are MekStation's own, since here nobody chose the hex.
+ * lets the player choose. The rules on deep water (only what floats starts on
+ * it), buildings and rocks with no way down are MekStation's own, since here
+ * nobody chose the hex.
  *
  * The hex is worked out once, when the battle is created, and recorded on the
  * unit. A battle recorded before this has none and keeps its start hexes.
@@ -14,6 +15,7 @@ import type {
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
+  MovementTravelMode,
 } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -21,7 +23,6 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMovementCostContext } from './movement/costContext';
-import type { UnitMovementType } from './movement/types';
 
 import { isFreeForAll, battleSides } from './battleSides';
 import { readBattleDeployment } from './deployPlacement';
@@ -42,7 +43,7 @@ import { createGridFromHexTerrain } from './sessionTerrain';
 import { groundedDropShipFootprint } from './unitFootprint';
 
 interface IStarter {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
   readonly infantry: boolean;
   /** Levels above the ground. */
@@ -56,12 +57,15 @@ function starterOf(unit: IGameUnit): IStarter {
     unit.unitType === UnitType.BATTLE_ARMOR;
   const movementType = (unit.movementMode ??
     unit.motionType?.toLowerCase() ??
-    'walk') as UnitMovementType;
+    'walk') as MovementTravelMode;
   return {
     movementType,
     infantry,
     altitude: unit.vehicleInit?.altitude ?? unit.protoMechInit?.altitude ?? 0,
     context: {
+      ...(unit.terrainGear?.includes('amphibious') && {
+        waterCapability: { fullyAmphibious: true },
+      }),
       pilotAbilities: unit.abilities,
       vehicleTerrain: vehicleTerrainFacts(unit),
       ...(infantry &&
@@ -90,7 +94,8 @@ function canStartIn(
     has(TerrainType.Water, 2) &&
     !has(TerrainType.Ice) &&
     !has(TerrainType.Bridge) &&
-    !isWaterDepthCostExemptMotive(movementType);
+    !isWaterDepthCostExemptMotive(movementType) &&
+    !context.waterCapability?.fullyAmphibious;
   if (underWater) return false;
   const blocked = (to: IHexCoordinate, from?: IHexCoordinate) =>
     getMovementStepCostBreakdown(grid, to, movementType, from, context)

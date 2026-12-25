@@ -1,15 +1,12 @@
 /**
  * SideKeyedAIPlayer — per-side AI dispatch wrapper.
  *
- * Phase 5 additive extension: wraps two `IAIPlayer` instances and routes
- * decisions to the correct player based on the unit's side. The dispatch
- * key is the `unitId` prefix ("player-" vs "opponent-") because the current
- * `IAIUnitState` interface does not carry an explicit side field.
+ * Wraps two `IAIPlayer` instances and routes decisions to the correct player
+ * based on the unit's side. The dispatch key is the `unitId` prefix ("player-"
+ * vs "opponent-") because the current `IAIUnitState` interface does not carry
+ * an explicit side field.
  *
- * This wrapper is additive — it does NOT modify `SimulationRunner`,
- * `BotPlayer`, or any Phase 1-4 file.
- *
- * Usage (Phase 5 CLI runner):
+ * Usage:
  *
  *   const factory: AIPlayerFactory = (random, _behavior) =>
  *     new SideKeyedAIPlayer(
@@ -17,20 +14,20 @@
  *       variantB(random, getBehaviorVariant(config.sideB.aiVariant)),
  *     );
  *
- * @design D12 sketch — side-keyed factory; Phase 5 additive, preserves Phase 3
- * single-factory backward compat.
+ * The single-factory form stays supported alongside this side-keyed one.
  */
 
-import type { IGameSession } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import type {
   IAIPlayer,
   IAttackEvent,
   IMovementEvent,
   IPhysicalAttackEvent,
+  IRetreatCandidate,
   IRetreatEvent,
 } from './IAIPlayer';
-import type { IAIUnitState } from './types';
+import type { IAIUnitState, IWeapon } from './types';
 
 /**
  * Dispatch incoming unit decisions to playerA (for "player-*" units) or
@@ -52,10 +49,10 @@ export class SideKeyedAIPlayer implements IAIPlayer {
    * Route retreat evaluation to the correct side-specific AI player.
    */
   evaluateRetreat(
-    unit: IAIUnitState,
-    session: IGameSession,
+    unit: IRetreatCandidate,
+    log: Pick<ICombatLog, 'config' | 'currentState'>,
   ): IRetreatEvent | null {
-    return this.pick(unit).evaluateRetreat(unit, session);
+    return this.pick(unit).evaluateRetreat(unit, log);
   }
 
   /** Route movement decision to the correct side-specific AI player. */
@@ -83,12 +80,24 @@ export class SideKeyedAIPlayer implements IAIPlayer {
     return this.pick(args[0]).playPhysicalAttackPhase(...args);
   }
 
+  volleyWorth(
+    ...args: Parameters<NonNullable<IAIPlayer['volleyWorth']>>
+  ): number {
+    return this.pick(args[0]).volleyWorth?.(...args) ?? 0;
+  }
+
+  withinHeat(
+    ...args: Parameters<NonNullable<IAIPlayer['withinHeat']>>
+  ): readonly IWeapon[] {
+    return this.pick(args[0]).withinHeat?.(...args) ?? [];
+  }
+
   /**
    * Select the AI player for this unit based on its unitId prefix.
    * "player-*" → playerA, "opponent-*" → playerB, anything else → playerA
    * as a defined fallback.
    */
-  private pick(unit: IAIUnitState): IAIPlayer {
+  private pick(unit: Pick<IAIUnitState, 'unitId'>): IAIPlayer {
     return unit.unitId.startsWith('opponent-') ? this.playerB : this.playerA;
   }
 }

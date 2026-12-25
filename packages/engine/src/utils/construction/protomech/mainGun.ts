@@ -48,9 +48,7 @@ export function getProtoMainGunTopologyError(
   return undefined;
 }
 
-// =============================================================================
 // Location limits
-// =============================================================================
 
 /** TestProtoMek.java:65, any ProtoMech above this mass is ultraheavy. */
 export function isProtoUltraheavyTonnage(tonnage: number): boolean {
@@ -119,9 +117,7 @@ export function getProtoLocationWeightLimit(
   throw new Error(`Weight limit is not defined for ${location}`);
 }
 
-// =============================================================================
 // Mount classification
-// =============================================================================
 
 /**
  * Equipment that takes no slot (TestProtoMek.java:572-585): ammunition,
@@ -135,15 +131,16 @@ export function protoMountTakesSlot(equipmentId: string): boolean {
   return !NON_SLOT.test(compactId(equipmentId));
 }
 
-/** Items for other units that this check has always refused beside weapons. */
+/** The items besides weapons that this check refuses. */
 const OTHER_UNITS_WINGS = ['partial-wing', 'clan-partial-wing'];
 
 /**
  * True only when the catalog describes the weapon and excludes ProtoMechs
  * (TestProtoMek.java:309-313, the F_PROTO_WEAPON test). An absent list is
  * unknown, not illegal. MegaMek also refuses miscellaneous items without
- * F_PROTOMEK_EQUIPMENT (TestProtoMek.java:314-320); this check does not, so a
- * saved design that carries one stays legal. The picker does not offer them.
+ * F_PROTOMEK_EQUIPMENT (TestProtoMek.java:314-320); this check does not, bombs
+ * and infantry armor kits included, so a saved design that carries one stays
+ * legal. The picker does not offer them.
  */
 function isProtoMechExcludedWeapon(equipmentId: string): boolean {
   const item = getEquipmentEntry(equipmentId);
@@ -155,9 +152,7 @@ function isProtoMechExcludedWeapon(equipmentId: string): boolean {
   );
 }
 
-// =============================================================================
 // Placement check
-// =============================================================================
 
 const kg = (tons: number) => Math.round(tons * 1000);
 

@@ -55,10 +55,6 @@ import {
   withConstructionDiagnostics,
 } from './unitHandlerShared';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /**
  * Legacy mock-document motion aliases outside MegaMek's declared motion table.
  */
@@ -79,9 +75,7 @@ const ARMOR_KIT_MAP: Record<string, InfantryArmorKit> = {
   environmental: InfantryArmorKit.ENVIRONMENTAL,
 };
 
-// ============================================================================
 // Infantry Unit Handler
-// ============================================================================
 
 /**
  * Handler for conventional Infantry units
@@ -315,7 +309,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
         unitType: UnitType.INFANTRY,
         weightClass: WeightClass.LIGHT,
         tonnage: commonFields.tonnage || 0.1,
-        totalWeight: commonFields.tonnage || 0.1,
       }),
       ...typeSpecificFields,
     } as IInfantry;

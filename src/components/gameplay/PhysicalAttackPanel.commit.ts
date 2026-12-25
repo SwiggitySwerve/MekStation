@@ -32,8 +32,7 @@ interface PhysicalAttackCommitArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   interactiveSession: ICommitPhysicalAttackArgs['interactiveSession'] | null;
   attackerTonnage: number;
-  /** Omitted: the commit store's stand-in applies. */
-  targetTonnage?: number;
+  targetTonnage: number;
   attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
@@ -164,7 +163,7 @@ function buildCommitArgs({
   return {
     interactiveSession,
     attackerId: selected.id,
-    attackerPiloting: selected.unit.piloting,
+    attackerPiloting: selected.state.piloting ?? selected.unit.piloting,
     attackerTonnage,
     targetTonnage,
     attackerUnitType: selected.unit.unitType,

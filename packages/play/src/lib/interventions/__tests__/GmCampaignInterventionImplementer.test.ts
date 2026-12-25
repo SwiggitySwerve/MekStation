@@ -104,7 +104,6 @@ function makeCommand(
 function payload(
   correction: IGmCampaignInterventionCommandPayload['correction'],
   publicSummary?: string,
-  overrides: Partial<IGmCampaignInterventionCommandPayload> = {},
 ): IGmCampaignInterventionCommandPayload {
   return {
     correction,
@@ -114,7 +113,6 @@ function payload(
       defaultOutcome: 'The campaign state would remain as originally resolved.',
       hiddenNotes: 'Secret employer clause stays private.',
     },
-    ...overrides,
   };
 }
 
@@ -468,18 +466,6 @@ describe('GM campaign intervention implementer', () => {
 
   it('applies funds corrections through the intervention and action ledgers', () => {
     const actionLedger = new ActionLedger();
-    actionLedger.appendNormalAction({
-      id: 'player-action-1',
-      actorId: 'player-1',
-      domain: 'economy',
-      action: 'buy-part',
-      targetRefs: ['campaign:campaign-1:partsInventory:inventory-1'],
-      publicEffect: {
-        summary: 'Player bought a part.',
-        changedStateRefs: ['campaign:campaign-1:finances'],
-      },
-      createdAt: '2026-06-22T00:00:00.000Z',
-    });
 
     const state = makeState();
     const result = approveCommand(
@@ -519,7 +505,6 @@ describe('GM campaign intervention implementer', () => {
     );
     expect(replayed).toEqual(result.state);
     expect(playerProjection.map((record) => record.id)).toEqual([
-      'player-action-1',
       'action:gm-int-economy-funds-transaction',
     ]);
     expect(JSON.stringify(playerProjection)).not.toContain('Hidden campaign');
@@ -566,59 +551,6 @@ describe('GM campaign intervention implementer', () => {
       lastUpdated: '3025-02-02T00:00:00.000Z',
     });
     expect(baseStateResult.state.unitConfigurations?.['unit-1'].jumpMP).toBe(3);
-  });
-
-  it('requires manual takeover for unresolved campaign cascades and blocks approval', () => {
-    const ledger = makeLedger();
-    const actionLedger = new ActionLedger();
-    const state = makeState();
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(
-        'economy',
-        payload(
-          {
-            family: 'inventory-lot',
-            inventoryId: 'inventory-1',
-            quantityDelta: -2,
-          },
-          undefined,
-          {
-            conflicts: [
-              {
-                code: 'merchant-cascade-ambiguous',
-                message:
-                  'Merchant reversal also affects a hidden contract option.',
-                affectedRefs: ['campaign:campaign-1:finances'],
-                requiresManualTakeover: true,
-              },
-            ],
-          },
-        ),
-      ),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-manual-economy',
-    });
-    const result = approveGmCascadePreview({
-      ledger,
-      actionLedger,
-      preview,
-      state,
-    });
-
-    expect(preview.status).toBe('requires-manual-takeover');
-    expect(preview.conflicts[0]).toMatchObject({
-      code: 'merchant-cascade-ambiguous',
-      requiresManualTakeover: true,
-    });
-    expect(result).toMatchObject({
-      status: 'blocked',
-      state,
-      appended: false,
-    });
-    expect(ledger.getRecords()).toEqual([]);
-    expect(actionLedger.getRecords()).toEqual([]);
   });
 
   it('blocks missing campaign targets before approval', () => {

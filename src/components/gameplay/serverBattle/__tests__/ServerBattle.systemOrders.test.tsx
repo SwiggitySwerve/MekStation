@@ -68,13 +68,19 @@ const Campaign = ({
 );
 const corner = () => within(screen.getByTestId('compact-unit-controls'));
 
-/** Press the button, read the question, and confirm it. */
-async function give(label: string, detail: string) {
+/** Press the button, read the question, and confirm it; `meanwhile` runs
+ * while the question is open. */
+async function give(
+  label: string,
+  detail: string,
+  meanwhile?: () => Promise<void>,
+) {
   await userEvent.click(corner().getByRole('button', { name: label }));
   const question = corner().getByRole('group', { name: `${label}?` });
   expect(question).toBeVisible();
   expect(question).toHaveTextContent(detail);
   expect(onAction).not.toHaveBeenCalled();
+  await meanwhile?.();
   await userEvent.click(
     within(question).getByRole('button', { name: `Confirm ${label}` }),
   );
@@ -128,22 +134,16 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', { name: 'Descend' })).toBeNull();
   });
 
-  it('keeps the question open while the pointer crosses the map', async () => {
-    render(<Campaign battle={stealthBattle()} />);
-    await userEvent.click(
-      corner().getByRole('button', { name: 'Stealth Armor Off' }),
-    );
-    await userEvent.hover(screen.getByTestId('hex-1-0'));
-    await userEvent.hover(screen.getByTestId('hex-1-1'));
-    expect(
-      corner().getByRole('group', { name: 'Stealth Armor Off?' }),
-    ).toBeVisible();
-  });
-
-  it('proposes switching stealth armor off, and then offers it on', async () => {
+  it('proposes switching stealth armor off, keeping the question open over the map, and then offers it on', async () => {
     const battle = stealthBattle();
     const view = render(<Campaign battle={battle} />);
-    await give('Stealth Armor Off', 'Takes effect next turn.');
+    await give('Stealth Armor Off', 'Takes effect next turn.', async () => {
+      await userEvent.hover(screen.getByTestId('hex-1-0'));
+      await userEvent.hover(screen.getByTestId('hex-1-1'));
+      expect(
+        corner().getByRole('group', { name: 'Stealth Armor Off?' }),
+      ).toBeVisible();
+    });
     expect(onAction.mock.calls).toEqual([[off]]);
     view.rerender(<Campaign battle={resolveCampaignAction(battle, off)} />);
     expect(corner().getByRole('button', STEALTH)).toHaveTextContent(
@@ -180,10 +180,13 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', BOOST)).toBeNull();
   });
 
-  it('proposes spotting the chosen enemy, and the unit may then still fire', async () => {
+  it('offers a tank whose turret turns freely no system order, and proposes spotting the chosen enemy', async () => {
     const battle = tankBattle();
     const spot = { name: 'Request Spot' };
     const view = render(<Campaign battle={battle} />);
+    expect(screen.getByTestId('compact-unit-controls')).toBeVisible();
+    expect(screen.queryByRole('button', JAM)).toBeNull();
+    expect(screen.queryByRole('button', STEALTH)).toBeNull();
     expect(corner().queryByRole('button', spot)).toBeNull();
     await userEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
     await userEvent.click(corner().getByRole('button', spot));
@@ -255,11 +258,8 @@ describe('a campaign battle', () => {
     ]);
   });
 
-  it.each([
-    ['a tank whose turret turns freely', tankBattle],
-    ["the opponent's stealth unit", enemyStealthBattle],
-  ])('offers neither for %s', (_, battle) => {
-    render(<Campaign battle={battle()} />);
+  it("offers neither for the opponent's stealth unit", () => {
+    render(<Campaign battle={enemyStealthBattle()} />);
     expect(screen.getByTestId('compact-unit-controls')).toBeVisible();
     expect(screen.queryByRole('button', JAM)).toBeNull();
     expect(screen.queryByRole('button', STEALTH)).toBeNull();

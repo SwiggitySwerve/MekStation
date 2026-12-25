@@ -7,6 +7,7 @@ import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
+  IGmCorrectionAppliedPayload,
   IIndirectFireSpotterSelectedPayload,
   IInitiativeOrderSetPayload,
   IInitiativeRolledPayload,
@@ -26,7 +27,10 @@ import {
   initiativeScores,
   turnSideLabel,
 } from '@/components/gameplay/turnSequence/turnPresentation';
-import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
+import {
+  mountKey,
+  revealedWeaponNames,
+} from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
   type GameSide,
@@ -42,6 +46,7 @@ import {
 import {
   IMPROVISED_CLUB_NAMES,
   physicalAttackTypeLabel,
+  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -106,6 +111,18 @@ export interface IReplayLogRow {
   readonly sentence: string;
 }
 
+/** Melee attacks made with something held, plus grapples: the row's icon. The
+ * other blows are named by their opening word. */
+const MELEE_SIGNS: Readonly<Partial<Record<string, AppIconName>>> = {
+  ...Object.fromEntries(
+    [...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES, 'club'].map((type) => [
+      type,
+      'weapon' as const,
+    ]),
+  ),
+  'break-grapple': 'grapple',
+};
+
 export const turnLabel = (turn: number): string =>
   turn === 0 ? 'Deployment' : `Turn ${turn}`;
 
@@ -168,6 +185,44 @@ function textAfterActor(line: string, actor?: string): string {
     : line;
 }
 
+/**
+ * An attack as the game master ruled it, or a critical hit taken back: the row
+ * of the shot or of the hit, marked GM.
+ */
+function gmRulingRow(
+  events: readonly IGameEvent[],
+  index: number,
+  unit: (id: unknown) => IReplayLogUnit | undefined,
+  known?: Readonly<Record<string, string>>,
+): RowParts | undefined {
+  const ruled = events[index].payload as IGmCorrectionAppliedPayload;
+  if (ruled.family === 'equipment' && ruled.componentName)
+    return {
+      icon: 'status',
+      sign: 'repair',
+      actor: unit(ruled.unitId),
+      text: `${ruled.componentName}: hit taken back (GM)`,
+      result: place(ruled.location),
+    };
+  // Hidden information can cut what the attack did.
+  if (ruled.family !== 'attack' || typeof ruled.hit !== 'boolean')
+    return undefined;
+  const { attackerId, weaponId, attackType, hit } = ruled;
+  const weapons = known ?? revealedWeaponNames(events.slice(0, index));
+  const by = attackType
+    ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
+    : attackerId && weaponId && weapons[mountKey(attackerId, weaponId)];
+  const name = by || 'Unidentified shot';
+  return {
+    icon: hit ? 'attack' : 'miss',
+    actor: unit(attackerId),
+    text: `${name.charAt(0).toUpperCase()}${name.slice(1)} (GM)`,
+    target: unit(ruled.unitId),
+    result: hit ? (damageAt(ruled.damage, ruled.location) ?? 'Hit') : 'Miss',
+    muted: !hit,
+  };
+}
+
 function rowParts(
   events: readonly IGameEvent[],
   index: number,
@@ -216,6 +271,8 @@ function rowParts(
         muted: !shot.hit,
       };
     }
+    case GameEventType.GmCorrectionApplied:
+      return gmRulingRow(events, index, unit, weapons);
     case GameEventType.SpottingDeclared: {
       const spotting = event.payload as ISpottingDeclaredPayload;
       return {
@@ -260,6 +317,7 @@ function rowParts(
         const keeps = melee.chainWhipGrapple.check === 'hold';
         return {
           icon: melee.hit ? 'attack' : 'miss',
+          sign: 'grapple',
           actor: unit(melee.attackerId),
           text: keeps ? 'Chain whip grip' : 'Chain whip grapple',
           target: unit(melee.targetId),
@@ -274,6 +332,7 @@ function rowParts(
       );
       return {
         icon: melee.hit ? 'attack' : 'miss',
+        sign: MELEE_SIGNS[melee.attackType],
         actor: unit(melee.attackerId),
         text: swarms ? 'Swarm' : kind.charAt(0).toUpperCase() + kind.slice(1),
         target: unit(melee.targetId),

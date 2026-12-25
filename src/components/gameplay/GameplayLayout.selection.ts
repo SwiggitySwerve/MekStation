@@ -100,10 +100,12 @@ export function resolveSelectedStandUpImpossibleReason({
   if (!selectedUnit?.prone) return undefined;
   return projectStandUpPsr({
     unitState: selectedUnit,
-    unitPiloting: selectedUnitFromSession?.piloting ?? selectedUnit.piloting,
+    unitPiloting: selectedUnit.piloting ?? selectedUnitFromSession?.piloting,
     movementCapability: movementCapability ?? undefined,
     optionalRules,
     unitType: selectedUnitFromSession?.unitType,
+    // The ground makes no stand impossible.
+    grid: undefined,
   }).impossibleReason;
 }
 

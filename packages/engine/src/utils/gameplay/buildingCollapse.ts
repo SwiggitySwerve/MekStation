@@ -69,7 +69,7 @@ function unitsIn(
  * Damage in groups to infantry in a building. A building is not open ground, so
  * a platoon's losses are never doubled for it, standing or fallen.
  */
-function strikeInfantry<Log extends ICombatLog>(
+export function strikeInfantry<Log extends ICombatLog>(
   log: Log,
   blow: {
     readonly targetId: string;
@@ -273,8 +273,8 @@ export function collapsedSince(
 export function collapseDamage(
   unit: IUnitGameState,
   { constructionFactor, floors }: Omit<ICollapse, 'hex'>,
+  elevation = floorOf(unit),
 ): number {
-  const elevation = floorOf(unit);
   if (unit.isAirborne || elevation > floors) return 0;
   // A unit on the roof counts as on the top floor.
   const floor = elevation === floors ? floors - 1 : elevation;
@@ -288,9 +288,10 @@ function crush<Log extends ICombatLog>(
   collapse: ICollapse,
   d6Roller: D6Roller,
   grid: IHexGrid | undefined,
+  elevation: number,
 ): Log {
   const combat = unit.combatState;
-  const base = collapseDamage(unit, collapse);
+  const base = collapseDamage(unit, collapse, elevation);
   if (base <= 0) return log;
 
   const blow = { targetId: unit.id, sourceId: unit.id };
@@ -316,7 +317,7 @@ function crush<Log extends ICombatLog>(
       groups,
       arc: FiringArc.Front,
       fromFront: true,
-      table: floorOf(unit) === collapse.floors ? 'normal' : 'punch',
+      table: elevation === collapse.floors ? 'normal' : 'punch',
     },
     { d6Roller, grid },
   ).reduce(appendEvent, log);
@@ -324,7 +325,8 @@ function crush<Log extends ICombatLog>(
 
 /**
  * A building down on everyone in its hex, the highest unit first. `passing` is
- * a unit on its way through, whose state already stands where its order ends.
+ * a unit on its way through, whose state already stands where its order ends, or
+ * with `onRoof` one that just landed on it.
  */
 export function fallOnUnitsIn<Log extends ICombatLog>(
   log: Log,
@@ -333,19 +335,22 @@ export function fallOnUnitsIn<Log extends ICombatLog>(
     readonly d6Roller: D6Roller;
     readonly grid: IHexGrid | undefined;
     readonly passing?: string;
+    readonly onRoof?: true;
   },
 ): Log {
   const { d6Roller, grid, passing } = options;
+  const elevationOf = (unit: IUnitGameState): number =>
+    options.onRoof && unit.id === passing ? collapse.floors : floorOf(unit);
   const mover = passing ? log.currentState.units[passing] : undefined;
   const inHex = [
     ...unitsIn(log, collapse.hex).filter(({ id }) => id !== passing),
     ...(mover ? [mover] : []),
-  ].sort((a, b) => floorOf(b) - floorOf(a));
+  ].sort((a, b) => elevationOf(b) - elevationOf(a));
   let next = log;
   for (const { id } of inHex) {
     const unit = next.currentState.units[id];
     if (unit && !unit.destroyed)
-      next = crush(next, unit, collapse, d6Roller, grid);
+      next = crush(next, unit, collapse, d6Roller, grid, elevationOf(unit));
   }
   return next;
 }

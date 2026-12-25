@@ -52,9 +52,10 @@ import {
   exportAerospace,
   exportProtoMech,
 } from './BlkExportServiceCore.exporters';
+import { withExportedItemNames } from './exportedItemName';
 
-// Re-export leaf types so existing consumers (BlkExportService.ts shim,
-// exporters.ts file, and downstream importers) keep working unchanged.
+// Re-export leaf types so existing consumers (exporters.ts file and downstream
+// importers) keep working unchanged.
 export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
@@ -77,7 +78,8 @@ export class BlkExportService {
   /**
    * Export unit state or native parsed unit object to BLK format string
    */
-  export(unit: ExportableBlkUnit): IBlkExportResult {
+  export(edited: ExportableBlkUnit): IBlkExportResult {
+    const unit = withExportedItemNames(edited);
     const result = this.exportFamily(unit);
     if (result.content === undefined) return result;
     const errors: string[] = [];

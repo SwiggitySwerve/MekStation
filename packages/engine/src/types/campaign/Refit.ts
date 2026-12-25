@@ -20,9 +20,7 @@ import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution/
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IUnitMaxState } from './UnitCombatState';
 
-// =============================================================================
 // Refit Class
-// =============================================================================
 
 /**
  * How big a refit is, as MekHQ grades it: `Omni` for pods only, then A to F.
@@ -56,9 +54,7 @@ export type RefitStatus =
   | 'completed'
   | 'cancelled';
 
-// =============================================================================
 // Target Design
-// =============================================================================
 
 /** The library design a refit order was saved with, at an exact version. */
 export interface ISavedRefitDesign {
@@ -89,9 +85,20 @@ export interface IRefitTargetDesign extends ISavedRefitDesign {
   readonly parts?: readonly RefitDesignPart[];
 }
 
-// =============================================================================
 // Refit Order
-// =============================================================================
+
+/** Something a refit puts into stores when it is done. */
+export interface IRefitSpare {
+  /** Its name and id say what it fits (`spareSystem.ts`). */
+  readonly partId: string;
+  readonly partName: string;
+  readonly quantity: number;
+  /** What it was on the unit: a part damaged by then is not kept. */
+  readonly system?: 'gyro' | 'cockpit' | 'frame';
+  readonly location?: string;
+  /** Points of a whole frame. */
+  readonly structure?: number;
+}
 
 /**
  * A refit order for an owned campaign unit.
@@ -136,6 +143,8 @@ export interface IRefitOrder {
    * order is cancelled before work starts. Absent when it took nothing.
    */
   readonly storedParts?: readonly IPartsInventoryItem[];
+  /** What goes into stores when the work is done. Absent in older orders. */
+  readonly toStores?: readonly IRefitSpare[];
   /** The finished work costs the unit a quality level. Absent in older orders. */
   readonly costsQuality?: true;
 

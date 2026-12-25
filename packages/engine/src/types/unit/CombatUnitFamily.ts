@@ -1,3 +1,5 @@
+import type { AirTaint } from '@/types/gameplay/EnvironmentalConditions';
+
 import {
   isLookUpOnlyFamily,
   LOOK_UP_ONLY_REFUSAL,
@@ -95,19 +97,49 @@ export function assertFamilyInCampaign(
   if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
 
+/** Air too thin for any lung or engine: MegaMek's vacuum and trace. */
+export function isAirless(atmosphere: string | undefined): boolean {
+  return atmosphere === 'trace' || atmosphere === 'vacuum';
+}
+
+/** What of the air a design would die in, each with why it would. */
+export interface IAirDoom {
+  /** In vacuum or trace air. */
+  readonly vacuumDoom?: string;
+  /** In air at least this bad. */
+  readonly taintDoom?: { readonly from: AirTaint; readonly why: string };
+}
+
 /**
- * Refuses a unit that would die where the air is too thin to breathe (MegaMek
- * 48fcb2f64 PlanetaryConditions.java:623); `reason` says why it would.
+ * Why a unit cannot fight in this air, or undefined when it can (MegaMek
+ * 48fcb2f64 PlanetaryConditions.java:622-693). MegaMek destroys such a unit at
+ * the end of the first turn; here it is not sent.
  */
-export function assertSurvivesVacuum(
+export function airRefusal(
+  { vacuumDoom, taintDoom }: IAirDoom,
+  {
+    atmosphere,
+    taint,
+  }: { readonly atmosphere?: string; readonly taint?: AirTaint } = {},
+): string | undefined {
+  if (vacuumDoom && isAirless(atmosphere))
+    return `cannot fight in vacuum or trace air: ${vacuumDoom}`;
+  if (taintDoom && (taint === 'toxic' || taint === taintDoom.from))
+    return `cannot fight in ${taint} air: ${taintDoom.why}`;
+  return undefined;
+}
+
+/** Refuses a unit where `airRefusal` gives a reason. */
+export function assertSurvivesAir(
   name: string,
-  reason: string | undefined,
-  atmosphere?: string,
+  doom: IAirDoom,
+  air?: Parameters<typeof airRefusal>[1],
 ): void {
-  if (!reason || (atmosphere !== 'trace' && atmosphere !== 'vacuum')) return;
-  throw new UnsupportedBattleUnitError(
-    `${name} cannot fight in vacuum or trace air: ${reason}. Choose another unit, or thicker air.`,
-  );
+  const why = airRefusal(doom, air);
+  if (why)
+    throw new UnsupportedBattleUnitError(
+      `${name} ${why}. Choose another unit${isAirless(air?.atmosphere) ? ', or thicker air' : ''}.`,
+    );
 }
 
 /**

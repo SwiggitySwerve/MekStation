@@ -4,7 +4,7 @@ import { toast } from '@/components/shared/Toast';
 import { logger } from '@/utils/logger';
 
 /** The server closes the match just after its last event reaches the page. */
-const RETRY_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000];
+export const ENDED_MATCH_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000];
 
 async function recordWithRetries(
   campaignId: string,
@@ -16,7 +16,7 @@ async function recordWithRetries(
   const { recordCoopMissionOutcome } =
     await import('@/stores/campaign/coopMissionOutcomes');
   let failure: unknown = null;
-  for (const delay of RETRY_DELAYS_MS) {
+  for (const delay of ENDED_MATCH_DELAYS_MS) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     if (isCancelled()) return;
     try {

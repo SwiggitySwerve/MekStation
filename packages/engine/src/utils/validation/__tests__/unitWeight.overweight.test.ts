@@ -25,7 +25,7 @@ import type { IUnitValidationContext } from '@/types/validation/UnitValidationIn
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createAerospaceHandler } from '@/services/units/handlers/AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 import { createDropShipHandler } from '@/services/units/handlers/DropShipUnitHandler';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { createJumpShipHandler } from '@/services/units/handlers/JumpShipUnitHandler';
@@ -460,7 +460,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
       },
       {
         label: 'aerospace/TestAero (ConvFighter)',
-        handler: createConventionalFighterHandler(),
+        handler: new ConventionalFighterUnitHandler(),
         doc: parseBlk(
           makeBlk(
             'ConvFighter',
@@ -565,7 +565,7 @@ describe('AbstractUnitTypeHandler overweight probe parity (4 differing cells + s
 
   it('keeps FixedWingSupport strictly at 0 t across small, medium, large, synthetic, and ConvFighter dispatch', () => {
     const fwsHandler = new FixedWingSupportUnitHandler();
-    const convHandler = createConventionalFighterHandler();
+    const convHandler = new ConventionalFighterUnitHandler();
 
     for (const tonnage of [4.999, 50, 180]) {
       const doc = parseBlk(

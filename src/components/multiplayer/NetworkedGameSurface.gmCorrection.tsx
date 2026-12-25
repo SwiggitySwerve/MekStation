@@ -1,30 +1,40 @@
 /**
  * The host GM's value corrections in a hosted battle: heat, ammunition,
- * damage, position, initiative, an objective, a rescue. The server applies
- * the order; `getGmCorrectionRefusal` says here beforehand why it would not.
+ * damage, an attack, a critical hit, position, initiative, an objective, a
+ * rescue. The server applies the order; `getGmCorrectionRefusal` says here
+ * beforehand why it would not.
  */
 import React, { useMemo, useState } from 'react';
 
-import type {
-  IGmCorrectionAppliedPayload,
-  IGameSession,
-} from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
+import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import {
   ChoiceField,
+  currentValueCorrection,
   GmValueEntry,
+  plannedCorrection,
+  useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
 import { Button, Disclosure } from '@/components/ui';
+import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
+import { type GmTacticalCommandId } from '@/lib/interventions';
 import {
-  type GmTacticalCommandId,
-  toGmCorrectionPayload,
-} from '@/lib/interventions';
-import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+  GameEventType,
+  type IGmCorrectionAppliedPayload,
+} from '@/types/gameplay';
+import {
+  closedToGmCorrections,
+  getGmCorrectionRefusal,
+} from '@/utils/gameplay/gmCorrectionRules';
+import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
   'gm.set-initiative',
   'gm.set-objective',
+  'gm.correct-attack',
+  'gm.restore-equipment',
 ];
 
 const CORRECTIONS: ReadonlyArray<{
@@ -32,6 +42,8 @@ const CORRECTIONS: ReadonlyArray<{
   readonly label: string;
 }> = [
   { value: 'gm.set-damage', label: 'Damage' },
+  { value: 'gm.correct-attack', label: 'Attack' },
+  { value: 'gm.restore-equipment', label: 'Lost Equipment' },
   { value: 'gm.set-heat-ammo', label: 'Heat or Ammo' },
   { value: 'gm.set-position-facing', label: 'Position and Facing' },
   { value: 'gm.set-lifecycle', label: 'Rescue a Unit' },
@@ -45,7 +57,34 @@ interface INetworkedGmCorrectionProps {
   readonly unitNames: ReadonlyMap<string, { readonly full: string }>;
   /** The battle waits, or this page catches up. Nothing is sent then. */
   readonly paused: boolean;
-  readonly onCorrect: (correction: IGmCorrectionAppliedPayload) => void;
+  readonly onCorrect: (
+    corrections: readonly IGmCorrectionAppliedPayload[],
+  ) => void;
+}
+
+interface ISentOrder {
+  readonly payloads: readonly IGmCorrectionAppliedPayload[];
+  /** The last event of the battle when the order left this page. */
+  readonly after: number;
+}
+
+/** The server recorded every value of the order. Leaving the page is no answer. */
+function isRecorded(
+  { events }: IGameSession,
+  { payloads, after }: ISentOrder,
+): boolean {
+  const recorded = events.flatMap(({ type, sequence, payload }) => {
+    if (type !== GameEventType.GmCorrectionApplied || sequence <= after)
+      return [];
+    // The server marks an order's first event with the order's id.
+    const { intentId: _order, ...value } = payload as { intentId?: string };
+    return [value];
+  });
+  return payloads.every((sent) => {
+    // As it goes over the wire, without fields that hold nothing.
+    const image: unknown = JSON.parse(JSON.stringify(sent));
+    return recorded.some((value) => matchesCanonicalImage(value, image));
+  });
 }
 
 export function NetworkedGmCorrection(
@@ -71,11 +110,13 @@ function CorrectionForm({
   paused,
   onCorrect,
 }: INetworkedGmCorrectionProps): React.ReactElement {
+  const closed = closedToGmCorrections(session);
   const [commandId, setCommandId] =
     useState<GmTacticalCommandId>('gm.set-damage');
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
-  const [entered, setEntered] = useState<IGmCorrectionAppliedPayload>();
-  const [sent, setSent] = useState<IGmCorrectionAppliedPayload>();
+  const [entered, setEntered] = useState<GmCombatInterventionCorrection>();
+  const [sent, setSent] = useState<ISentOrder>();
+  const form = useFormInView<HTMLDivElement>('correct-a-value');
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
     [session],
@@ -90,13 +131,12 @@ function CorrectionForm({
     units.find(({ value }) => value === chosenUnit)?.value ??
     units[0]?.value ??
     null;
-  // A rescue has nothing to enter: it names the unit.
-  const correction: IGmCorrectionAppliedPayload | undefined =
-    commandId === 'gm.set-lifecycle' && unitId
-      ? { family: 'rescue', unitId }
-      : entered;
-  const refusal =
-    correction && getGmCorrectionRefusal(session, grid, correction);
+  const ctx = { selectedUnitId: unitId, activeUnitId: null };
+  const correction = entered ?? currentValueCorrection(session, commandId, ctx);
+  const { payloads, refusal } = plannedCorrection(
+    { commandId, correction },
+    (value) => getGmCorrectionRefusal(session, grid, value),
+  );
   const choose = (change: () => void): void => {
     setEntered(undefined);
     setSent(undefined);
@@ -104,66 +144,79 @@ function CorrectionForm({
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="text-text-theme-secondary flex flex-wrap gap-2 text-xs">
-        <ChoiceField
-          name="correction"
-          label="Correction"
-          value={commandId}
-          options={CORRECTIONS}
-          onEdit={(value) =>
-            choose(() => setCommandId(value as GmTacticalCommandId))
-          }
-        />
-        {aboutUnit && unitId && (
-          <ChoiceField
-            name="unit"
-            label="Unit"
-            value={unitId}
-            options={units}
-            onEdit={(value) => choose(() => setChosenUnit(value))}
+    <div
+      ref={form}
+      role="group"
+      aria-label="Correct a Value"
+      tabIndex={-1}
+      className="flex scroll-mt-12 flex-col gap-2 outline-none"
+    >
+      {closed ? (
+        <p className="text-text-theme-secondary text-xs">{closed}</p>
+      ) : (
+        <>
+          <div className="text-text-theme-secondary flex flex-wrap gap-2 text-xs">
+            <ChoiceField
+              name="correction"
+              label="Correction"
+              value={commandId}
+              options={CORRECTIONS}
+              onEdit={(value) =>
+                choose(() => setCommandId(value as GmTacticalCommandId))
+              }
+            />
+            {aboutUnit && unitId && (
+              <ChoiceField
+                name="unit"
+                label="Unit"
+                value={unitId}
+                options={units}
+                onEdit={(value) => choose(() => setChosenUnit(value))}
+              />
+            )}
+          </div>
+          <GmValueEntry
+            key={`${commandId}:${unitId}`}
+            request={{ commandId, ctx }}
+            session={session}
+            onChange={(value) => {
+              setSent(undefined);
+              setEntered(value);
+            }}
           />
-        )}
-      </div>
-      <GmValueEntry
-        key={`${commandId}:${unitId}`}
-        request={{
-          commandId,
-          ctx: { selectedUnitId: unitId, activeUnitId: null },
-        }}
-        session={session}
-        onChange={(value) => {
-          setSent(undefined);
-          setEntered(toGmCorrectionPayload(value));
-        }}
-      />
-      <p
-        role="status"
-        className="text-text-theme-secondary min-h-4 text-xs"
-        data-testid="gm-correction-status"
-      >
-        {paused
-          ? 'The battle is paused.'
-          : !correction
-            ? 'Change a value to correct it.'
-            : refusal && sent === correction
-              ? 'Corrected. Every player sees the new value.'
-              : refusal}
-      </p>
-      <Button
-        type="button"
-        variant="primary"
-        className="self-start"
-        disabled={paused || !correction || refusal !== undefined}
-        onClick={() => {
-          if (!correction) return;
-          setSent(correction);
-          onCorrect(correction);
-        }}
-        data-testid="gm-correction-apply"
-      >
-        Correct
-      </Button>
+          <p
+            role="status"
+            className="text-text-theme-secondary min-h-4 text-xs"
+            data-testid="gm-correction-status"
+          >
+            {paused
+              ? 'The battle is paused.'
+              : refusal && sent && isRecorded(session, sent)
+                ? 'Corrected. Every player sees the new value.'
+                : refusal === UNCHANGED && !entered
+                  ? 'Change a value to correct it.'
+                  : refusal && sent && refusal !== UNCHANGED
+                    ? `Not corrected. ${refusal}`
+                    : refusal}
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            className="self-start"
+            disabled={paused || payloads.length === 0}
+            onClick={() => {
+              setSent({
+                payloads,
+                after: session.events.at(-1)?.sequence ?? -1,
+              });
+              onCorrect(payloads);
+            }}
+            data-testid="gm-correction-apply"
+          >
+            Correct
+          </Button>
+        </>
+      )}
     </div>
   );
 }

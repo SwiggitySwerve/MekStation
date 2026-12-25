@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import * as selector from '@/lib/campaign/encounter/battleOpponents';
 import {
   readCampaign,
@@ -205,6 +206,34 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
+  it('refuses a tank in toxic air and says why', async () => {
+    await fixture.close();
+    fixture = await openRouteFixture({
+      firstUnitRef: 'vehicles:manticore-heavy-tank',
+    });
+    const inAir = (air: Parameters<typeof battleConditions>[0]) =>
+      post(
+        {
+          ...fixture.request,
+          config: {
+            ...fixture.request.config,
+            environmentalConditions: battleConditions(air),
+          },
+        },
+        fixture.host,
+      );
+    const response = await inAir({ taint: 'toxic' });
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_UNIT_NOT_READY',
+      error: expect.stringMatching(
+        /cannot fight in toxic air: it has no environmental sealing\.$/,
+      ),
+    });
+    expect(getMatchHostRegistry().size()).toBe(0);
+    expect((await inAir({ atmosphere: 'thin' })).status).toBe(201);
+  });
+
   it('refuses a deploying unit with a broken cockpit and says why', async () => {
     const read = readCampaign(fixture.entry.campaignId);
     assert.equal(read.kind, 'ok');
@@ -375,7 +404,8 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
         );
         expect(new Set(roster.map((unit) => unit.unitId)).size).toBe(24);
       } else {
-        expect(response.status).toBe(400);
+        // Only the unknown unit is refused by name, as a design that is gone.
+        expect(response.status).toBe(kind === 'unknown-player-ref' ? 409 : 400);
         expect(fixture.census()).toEqual(before);
       }
     },

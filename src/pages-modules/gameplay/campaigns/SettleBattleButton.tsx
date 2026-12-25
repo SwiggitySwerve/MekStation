@@ -20,7 +20,10 @@ import {
   ConfirmDialog,
   LoadingState,
 } from '@/components/ui';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
+import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import type {
@@ -46,7 +49,9 @@ export function SettleBattleButton({
   const outcomes = useStore(store, (state) => state.pendingBattleOutcomes);
   const router = useRouter();
   const { showToast } = useToast();
+  const untilLeft = useLeaveSignal(battle.id);
   const [asking, setAsking] = useState(false);
+  useBattleWorkerEarly(asking);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const launch = useRef<SettlementLaunch | null>(null);
@@ -58,8 +63,9 @@ export function SettleBattleButton({
   const [started, setStarted] = useState(false);
 
   // A result not yet on the campaign leaves the battle open: no second fight.
+  // One this dialog still has to store keeps the dialog.
   const fought = waitingResult(battle, outcomes);
-  if (fought && !busy)
+  if (fought && !busy && !started)
     return (
       <Link
         prefetch={false}
@@ -96,6 +102,7 @@ export function SettleBattleButton({
     setChosen(selectedRosterUnitIds);
     setBusy(true);
     setError(null);
+    const left = untilLeft();
     try {
       // Loaded on demand: both bring the battle engine.
       const [{ prepareContractBattleSettlement }, { launchPreBattle }] =
@@ -104,7 +111,9 @@ export function SettleBattleButton({
           import('@/pages-modules/gameplay/encounters/usePreBattleLaunch'),
         ]);
       // A battle that already started is finished, never prepared again.
-      if (!pending.current || !launch.current)
+      if (!pending.current || !launch.current) {
+        const refusal = await whyResultHasNoPlace();
+        if (refusal) throw new Error(refusal);
         launch.current = await prepareContractBattleSettlement({
           campaign,
           missionId: contract.id,
@@ -112,6 +121,7 @@ export function SettleBattleButton({
           selectedRosterUnitIds,
           router,
         });
+      }
       let failure: string | null = null;
       await launchPreBattle(
         'auto',
@@ -123,6 +133,7 @@ export function SettleBattleButton({
           },
         },
         pending,
+        left,
       );
       setError(failure);
       if (!failure) setAsking(false);

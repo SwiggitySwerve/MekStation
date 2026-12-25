@@ -49,6 +49,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 0.5,
     crewRequired: 2,
     defaultAmmoRounds: 200,
+    ammoName: 'IS Ammo MG - Full',
   },
   {
     id: 'flamer',
@@ -63,6 +64,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 6,
     crewRequired: 2,
     defaultAmmoRounds: 45,
+    ammoName: 'IS Ammo AC/2',
   },
   {
     id: 'ac5',
@@ -70,6 +72,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 8,
     crewRequired: 3,
     defaultAmmoRounds: 20,
+    ammoName: 'IS Ammo AC/5',
   },
   {
     id: 'ac10',
@@ -77,6 +80,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 12,
     crewRequired: 4,
     defaultAmmoRounds: 10,
+    ammoName: 'IS Ammo AC/10',
   },
   {
     id: 'ac20',
@@ -84,6 +88,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 14,
     crewRequired: 5,
     defaultAmmoRounds: 5,
+    ammoName: 'IS Ammo AC/20',
   },
   {
     id: 'lrm5',
@@ -91,6 +96,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 2,
     crewRequired: 2,
     defaultAmmoRounds: 24,
+    ammoName: 'IS Ammo LRM-5',
   },
   {
     id: 'lrm10',
@@ -98,6 +104,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 5,
     crewRequired: 3,
     defaultAmmoRounds: 12,
+    ammoName: 'IS Ammo LRM-10',
   },
   {
     id: 'lrm15',
@@ -105,6 +112,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 7,
     crewRequired: 3,
     defaultAmmoRounds: 8,
+    ammoName: 'IS Ammo LRM-15',
   },
   {
     id: 'lrm20',
@@ -112,6 +120,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 10,
     crewRequired: 4,
     defaultAmmoRounds: 6,
+    ammoName: 'IS Ammo LRM-20',
   },
   {
     id: 'srm2',
@@ -119,6 +128,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 1,
     crewRequired: 2,
     defaultAmmoRounds: 50,
+    ammoName: 'IS Ammo SRM-2',
   },
   {
     id: 'srm4',
@@ -126,6 +136,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 2,
     crewRequired: 2,
     defaultAmmoRounds: 25,
+    ammoName: 'IS Ammo SRM-4',
   },
   {
     id: 'srm6',
@@ -133,6 +144,7 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     tonnage: 3,
     crewRequired: 3,
     defaultAmmoRounds: 15,
+    ammoName: 'IS Ammo SRM-6',
   },
 ] as const;
 
@@ -252,6 +264,59 @@ export function buildFieldGun(
     name: entry.name,
     crew: entry.crewRequired,
   };
+}
+
+/**
+ * The most rounds the editor gives one added gun: ten full bins. MegaMek sets
+ * no limit, but every bin is a line of the unit file.
+ */
+export function maxFieldGunRounds(weaponId: string): number {
+  return 10 * (findFieldGunById(weaponId)?.defaultAmmoRounds ?? 0);
+}
+
+/**
+ * Why a file cannot hold a design saved with more rounds than the editor gives
+ * a gun today: every bin is a line, and the reader stops at too long a list.
+ */
+export function tooManyFieldGunRounds(state: {
+  readonly fieldGuns?: readonly {
+    readonly weaponId: string;
+    readonly ammoRounds?: number;
+  }[];
+}): string | undefined {
+  const guns = (state.fieldGuns ?? []).flatMap(
+    ({ weaponId, ammoRounds = 0 }) => {
+      const most = maxFieldGunRounds(weaponId);
+      return ammoRounds > most
+        ? [
+            `${ammoRounds.toLocaleString('en-US')} rounds for the ${findFieldGunById(weaponId)?.name ?? weaponId}; set ${most} or fewer`,
+          ]
+        : [];
+    },
+  );
+  return guns.length === 0
+    ? undefined
+    : `A BLK file cannot hold ${guns.join(', or ')} and save again.`;
+}
+
+/**
+ * The bins a unit file lists for the rounds the editor shows on the guns: full
+ * ones, then one with the rest (`:Shots6#`, BLKFile.java:279-287,361-364). A
+ * gun from a loaded file shows none; its bins are mounted rows of their own.
+ */
+export function fieldGunAmmoLines(
+  guns: readonly { readonly weaponId: string; readonly ammoRounds?: number }[],
+): string[] {
+  return guns.flatMap(({ weaponId, ammoRounds = 0 }) => {
+    const { ammoName, defaultAmmoRounds: full } =
+      findFieldGunById(weaponId) ?? {};
+    if (!ammoName || !full || !(ammoRounds > 0)) return [];
+    const rest = Math.floor(ammoRounds % full);
+    return [
+      ...new Array<string>(Math.floor(ammoRounds / full)).fill(ammoName),
+      ...(rest > 0 ? [`${ammoName}:Shots${rest}#`] : []),
+    ];
+  });
 }
 
 /**

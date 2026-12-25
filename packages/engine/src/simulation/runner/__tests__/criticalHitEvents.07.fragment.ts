@@ -16,6 +16,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  FiringArc,
   GameEventType,
   type ICriticalHitResolvedPayload,
   type IGameEvent,
@@ -102,7 +103,7 @@ it('keeps ambiguous RISC Laser Pulse Module criticals generic instead of guessin
     weapon: createCritProbeWeapon('ambiguous-risc-lpm-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
     getOrSeedManifest: () => manifest,
@@ -186,7 +187,7 @@ it('spends edge_when_explosion to avoid a crit-induced ammo explosion', () => {
     weapon: createCritProbeWeapon('ammo-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit,
     // first slot pair hits ammo, Edge reroll redirects to the safe slot.

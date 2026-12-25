@@ -18,6 +18,7 @@ import type {
   IUnitSightLevel,
 } from './lineOfSight.types';
 
+import { isFoliageType } from './foliage';
 import { coordToKey, hexEquals, hexLine } from './hexMath';
 import {
   defenderFavorableDividedResult,
@@ -28,7 +29,6 @@ import {
 } from './lineOfSight.geometry';
 import {
   occupantStateForHex,
-  parseTerrainFeatures,
   sharedEndpointBuildingContext,
 } from './lineOfSight.terrain';
 import { calculateLOSForInterveningHexes } from './lineOfSight.trace';
@@ -50,7 +50,6 @@ export type {
   LOSDamageableBuildingClass,
   LOSDamageableCoverSide,
 } from './lineOfSight.types';
-export { parseTerrainFeatures };
 
 export function lineOfSightOptionsFromOptionalRules(
   optionalRules: readonly string[] | undefined,
@@ -295,9 +294,7 @@ function stackedBlockingTerrainLabel(result: ILOSResult): string | undefined {
     .filter(
       (effect) =>
         hexEquals(effect.coord, blockedBy) &&
-        (effect.terrain === TerrainType.LightWoods ||
-          effect.terrain === TerrainType.HeavyWoods ||
-          effect.terrain === TerrainType.Smoke),
+        (isFoliageType(effect.terrain) || effect.terrain === TerrainType.Smoke),
     )
     .map((effect) => effect.terrain);
 

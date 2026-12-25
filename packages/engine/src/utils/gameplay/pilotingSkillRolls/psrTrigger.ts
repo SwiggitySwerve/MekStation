@@ -7,6 +7,7 @@ const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
   PSRTrigger.EnteringRubble,
   PSRTrigger.RunningRoughTerrain,
   PSRTrigger.MovingOnIce,
+  PSRTrigger.LandingOnIce,
   PSRTrigger.EnteringWater,
   PSRTrigger.ExitingWater,
   PSRTrigger.Skidding,

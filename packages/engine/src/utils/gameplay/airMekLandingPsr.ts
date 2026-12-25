@@ -42,7 +42,7 @@ export function applyAirMekLandingControlPSR(
       reason: psr.reason,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
-      basePilotingSkill: unit?.piloting,
+      basePilotingSkill: unitState.piloting ?? unit?.piloting,
       reasonCode: psr.reasonCode,
     }),
   );
@@ -50,12 +50,12 @@ export function applyAirMekLandingControlPSR(
   const componentDamage =
     unitState.componentDamage ?? buildDefaultComponentDamageState();
   const result = resolvePSR({
-    pilotingSkill: unit?.piloting ?? 5,
+    pilotingSkill: unitState.piloting ?? unit?.piloting ?? 5,
     psr,
     componentDamage,
     pilotWounds: unitState.pilotWounds,
     diceRoller,
-    ...buildPsrUnitModifierInputs(unitState, unit),
+    ...buildPsrUnitModifierInputs(unitState, null, unit),
     optionalRules: session.config.optionalRules,
   });
 

@@ -1,5 +1,5 @@
 /**
- * The durable accept-contract command (task 6.2a; design D13).
+ * The durable accept-contract command.
  *
  * Lifted out of `campaignCommandPipeline` because an acceptance is the one
  * intent whose validation input is not known until a SOURCE read has
@@ -234,9 +234,9 @@ export function storedCampaignDate(
  * TOTAL by construction: an unparseable payload, a body that is not an
  * object, a market whose `offers` is not an array of objects, and a
  * `missions` that is not the serialized map all return `null` and become the
- * typed `source-record-absent` refusal. They used to throw out of the
- * prepared transaction as an untyped 500, which told a caller nothing and
- * looked like a server fault rather than an unusable source record.
+ * typed `source-record-absent` refusal. Throwing out of the
+ * prepared transaction would be an untyped 500, which tells a caller nothing
+ * and looks like a server fault rather than an unusable source record.
  */
 export function readCampaignSourceMarket(
   db: Database.Database,
@@ -546,7 +546,7 @@ export async function appendDurableAcceptContract(
       // unreachable - a ledger holding an acceptance the source record does
       // not - has no window to exist in.
       //
-      // Routed through the service's fenced writer (task 6.1) rather than
+      // Routed through the service's fenced writer rather than
       // written raw, so the write carries the compare-and-swap predicate and
       // leaves the durable `sourceReplayFence` a later replay is judged by.
       applyCampaignSourceRow(db, request.campaignId, context);

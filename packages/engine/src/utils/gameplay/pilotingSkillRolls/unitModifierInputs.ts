@@ -1,5 +1,7 @@
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
 import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { pilotingFatigueModifier } from '../crewFatigue';
@@ -9,8 +11,12 @@ import {
   isQuadVee,
   lostQuadVeeDrives,
 } from '../movement/quadVee';
-import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
+import {
+  isRuntimeConversionInProgress,
+  normalizedConversionMode,
+} from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
+import { groundUnder, type IRollGround } from './ground';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
 /** The unit facts `calculatePSRModifiers` reads, besides damage and skill. */
@@ -34,18 +40,45 @@ type IPsrUnitModifierInputs = Required<
     | 'weatherModifiers'
     | 'sprintedThisTurn'
     | 'fatigueModifier'
+    | 'groundModifier'
   >;
+
+/** How the wind meets the unit; an AirMech moves as a WiGE (LandAirMek.java:608). */
+function windMover(state: IUnitGameState) {
+  if (state.combatState?.kind === 'vehicle') {
+    const { motionType, altitude = 0 } = state.combatState.state;
+    return { motionType, aloft: altitude > 0 };
+  }
+  const airMech =
+    !isQuadVee(state) &&
+    normalizedConversionMode(state.conversionMode, { kind: 'lam' }) ===
+      'airmek';
+  return airMech
+    ? {
+        motionType: GroundMotionType.WIGE,
+        aloft: (state.lamAirMekAltitude ?? 0) > 0,
+        isMech: true,
+      }
+    : {};
+}
 
 /**
  * The single builder of PSR modifier inputs: every roll, forecast and fall
  * reads the unit through it, in a session and in the simulation runner. The
  * unit state wins; the session unit, when there is one, fills what the state
- * leaves unset.
+ * leaves unset. `ground` says where the roll is made, so no caller can leave
+ * the ground out by accident.
  */
 export function buildPsrUnitModifierInputs(
   state: IUnitGameState,
+  ground: IRollGround,
   unit?: Partial<IGameUnit>,
 ): IPsrUnitModifierInputs {
+  const groundModifier = groundUnder(
+    state,
+    ground,
+    state.abilities ?? unit?.abilities ?? [],
+  );
   return {
     unitQuirks: state.unitQuirks ?? unit?.unitQuirks ?? [],
     pilotAbilities: state.abilities ?? unit?.abilities ?? [],
@@ -61,6 +94,7 @@ export function buildPsrUnitModifierInputs(
     ...(isDrivingQuadVee(state)
       ? { motiveDamage: lostQuadVeeDrives(state) > 0 }
       : {}),
+    ...(groundModifier ? { groundModifier } : {}),
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
     pilotConscious: state.pilotConscious,
@@ -81,9 +115,7 @@ export function buildPsrUnitModifierInputs(
             state.pilotingWeather,
             state.abilities ?? unit?.abilities ?? [],
             state.designatedEnvironment,
-            state.combatState?.kind === 'vehicle'
-              ? state.combatState.state.motionType
-              : undefined,
+            windMover(state),
           ),
         }
       : {}),

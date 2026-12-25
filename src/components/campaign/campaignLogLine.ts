@@ -25,8 +25,11 @@ export const CATEGORY_LABELS: Readonly<Record<ActivityLogCategory, string>> = {
 
 /** A piece of a message; with a kind, words that an icon says. */
 export interface ICampaignLogPart {
+  /** The words as stored. Read out, and seen unless `kind` or `shown` is set. */
   readonly text: string;
   readonly kind?: LogKind;
+  /** Seen in place of `text`, after the icon when there is one. */
+  readonly shown?: string;
 }
 
 interface ICampaignLogLine {
@@ -37,72 +40,293 @@ interface ICampaignLogLine {
   readonly outcome?: 'done' | 'failed';
 }
 
-/** Which messages are about what. The words themselves are in `WORD_KINDS`. */
+/** Which messages are about what; the first match wins. The words
+ * themselves are in `WORD_KINDS`. */
 const MESSAGE_KINDS: readonly (readonly [
   RegExp,
   LogKind,
   ICampaignLogLine['outcome']?,
 ])[] = [
+  // Money. The narrower "Monthly ..." messages stand before the general one.
+  [/^Monthly payment \d+ for contract /, 'moneyIn'],
+  [/^Monthly overhead \(/, 'overhead'],
+  [/^Monthly food and housing costs/, 'food'],
+  [/^Taxes \(/, 'tax'],
+  [/^Loan payment missed: /, 'loan', 'failed'],
   [
-    /^(?:Spent [\d,.]+ C-|Daily (?:costs|salaries|maintenance)|Travel fees|Loan (?:re)?payment|Monthly|Taxes)/,
+    /^(?:Spent [\d,.]+ C-|Daily (?:costs|salaries|maintenance)|Travel fees|Loan (?:re)?payment|Monthly)/,
     'moneyOut',
   ],
   [
-    /^(?:Received [\d,.]+ C-|Final payment for contract|Contract ".*" final payment)/,
+    /^(?:Received [\d,.]+ C-|Final payment for contract|Contract ".*" final payment|Loan disbursement: )/,
     'moneyIn',
   ],
+  [/^(?:Paid [\d,.]+ C-|Retirement payout for |Ransom paid for )/, 'moneyOut'],
+  [/^Ransom for /, 'moneyIn'],
+  [/^Pay held back on contract /, 'moneyOut'],
+  [/^(?:Bonus on contract |Battle loss compensation for )/, 'moneyIn'],
+  [/^(?:Rent for|First month's rent:) /, 'rent'],
+  [/^Profit shares \(/, 'company'],
+  // Game master corrections.
+  [/^(?:Campaign funds|Funds) (?:corrected|adjusted) by /, 'finances'],
+  [/^Campaign time (?:corrected by|advanced) \d/, 'date'],
+  [/^Repair of .+ completed by the GM\.$/, 'repair'],
+  [/ set ready by the GM\.$/, 'passed'],
+  [
+    /^(?:A repair|A unit|An entry of the stores|The salvage of a battle) was corrected by the GM\.$/,
+    'byHand',
+  ],
+  [/^GM reversal of: /, 'undone'],
+  // Units, stores and parts.
   [/^Kept the wreck of /, 'salvage'],
-  [/ was lost in battle\. The employer offers /, 'destroyed'],
+  [/ was lost in battle\./, 'destroyed'],
   [/^Sold /, 'sold'],
   [/^(?:Bought|Purchased) /, 'bought'],
-  [/^Hired /, 'hired'],
-  [/^Removed participant /, 'left'],
-  [/^(?:Accepted contract|Contract) /, 'contract'],
+  [/^Acquisition successful: .+ \(\d+x\)/, 'bought', 'done'],
+  [/^Acquisition failed: .+ \(\d+x\)/, 'bought', 'failed'],
+  [/^Searched for .+ \(\d+x\)/, 'search'],
+  [/^(?:Delivery arrived|Delivered): /, 'delivered'],
+  [/^Swindled: /, 'warning'],
+  [/^Ordered /, 'ordered'],
+  [/^Cancelled /, 'cancelled'],
+  [/^Restocked /, 'restocked'],
+  [/^Could not restock /, 'warning'],
   [/^Repair completed for /, 'repair', 'done'],
   [/^Repair blocked for /, 'repair', 'failed'],
+  [/^Maintenance check of [^:]+: rolled \d/, 'maintenance'],
   [/^Refit to .* completed\b/, 'refit', 'done'],
   [/^Refit to /, 'refit'],
-  [/^(?:Allocated .* of salvage|Salvage allocation )/, 'salvage'],
-  [/^Everyone earned .* experience/, 'experience'],
+  [/^The refit to .+ failed its technician's roll /, 'refit'],
+  [/^(?:Allocated .* of salvage|Salvage (?:allocation|divided:) )/, 'salvage'],
+  // Contracts and battles.
+  [/^(?:Accepted contract|Contract) /, 'contract'],
+  [/^Standing with .+ (?:rose|fell) to /, 'standing'],
+  [/^(?:Battle recorded|Battle corrected and recorded again)\b/, 'battle'],
+  [
+    /^(?:Scenario generated for |Battle ready to launch: |Launched mission )/,
+    'mission',
+  ],
   [/^Jumped to /, 'travel'],
-  [/ promoted\b/, 'promoted'],
-  [/ recovered$/, 'healed'],
+  // People.
+  [/^Hired /, 'hired'],
+  [/^Removed participant /, 'left'],
+  [/^Everyone earned .* experience/, 'experience'],
+  [/^(?:Gunnery|Piloting) \d+ training for /, 'experience'],
+  [/ earned the .+\.$/, 'award'],
+  [/(?: promoted\b| is now a veteran and gained )/, 'promoted'],
+  [/ has retired(?=$|\.)/, 'left'],
+  [/ has deserted(?=$|\.)/, 'deserted'],
+  [/^\d+ enemy pilots? taken prisoner$/, 'captured'],
+  [
+    / is (?:tired and in need of a break|badly fatigued and in need of rest|exhausted and in desperate need of rest|critically fatigued and should be immediately removed from active duty)\.$/,
+    'tired',
+  ],
+  [/ has gone on leave\.$/, 'left'],
+  [/ has returned from leave\.$/, 'intact'],
+  [/(?: recovered| is no longer fatigued\.)$/, 'healed'],
   [/ was killed in battle$/, 'killed'],
   [/ was wounded in battle \(/, 'wounded'],
   [/ destroyed$/, 'destroyed'],
 ];
 
+/** How a contract ended: `words` as stored at the end of its message. */
+const verdict = (words: string): RegExp =>
+  new RegExp(
+    `(?<=^(?:Contract ".*"(?: fulfilled)?|Final payment for contract .+))(?: closed)? \\(${words}\\)(?=$|; paid [\\d,.]+ C-)`,
+  );
+
+/** How a battle ended for the company, first in what its message tells. */
+const battleResult = (word: string): RegExp =>
+  new RegExp(
+    `(?<=^Battle (?:recorded(?: for ".*")?|corrected and recorded again): )${word}, (?=\\d+ pilots?\\b)`,
+  );
+
 /**
- * Standard words of the messages and the kind whose icon says them. Each stands
- * at a fixed place of its message, so a name or a reason never loses a word.
+ * Standard words of the messages, the kind whose icon says them, and a short
+ * word to see beside it where the icon alone does not tell what happened.
+ * Without a kind it is punctuation the icons around it do not need. Each
+ * stands at a fixed place of its message, so a name or a reason never loses a
+ * word. No pattern may have a capture group: `WORDS` counts one for each row.
  */
-const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
-  [/^Spent (?=[\d,.]+ C-)/, 'moneyOut'],
-  [/^Received (?=[\d,.]+ C-)/, 'moneyIn'],
-  [/^Daily costs: /, 'date'],
-  [/(?<=^(?:Daily|Monthly) )salaries(?= for )/, 'salary'],
-  [/(?<=^Daily )maintenance(?= for )/, 'maintenance'],
-  [/^Salvage allocation (?=.* corrected by the GM\.$)/, 'salvage'],
-  [/^Travel fees: /, 'travel'],
-  [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
-  [/^Sold /, 'sold'],
-  [/^(?:Bought|Purchased) /, 'bought'],
-  [/^Hired /, 'hired'],
-  [/^Removed participant /, 'left'],
-  [/^(?:Final payment for contract|Accepted contract|Contract) /, 'contract'],
-  [/(?<=^Contract ".*") final payment:/, 'moneyIn'],
-  [/(?<=^Contract ".*") expired$/, 'timeUp'],
-  [/^Repair (?:completed|blocked) for /, 'repair'],
-  [/^Refit to /, 'refit'],
-  [/(?<=^Refit to .*) completed(?= \(|$)/, 'refit'],
-  [/^Jumped to /, 'travel'],
-  [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
-  [/(?<=^Battle recorded: .*, )contract paid /, 'moneyIn'],
-  [/ recovered$/, 'healed'],
-  [/ was killed in battle$/, 'killed'],
-  [/ was wounded in battle(?= \()/, 'wounded'],
-  [/ destroyed$/, 'destroyed'],
-];
+const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
+  [
+    // Money.
+    [/^Spent (?=[\d,.]+ C-)/, 'moneyOut'],
+    [/^Received (?=[\d,.]+ C-)/, 'moneyIn'],
+    [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
+    [/^Daily (?:costs: |(?=(?:salaries|maintenance) for \d))/, 'date', 'Day'],
+    [
+      /^Monthly (?=(?:salaries for \d|food and housing costs))/,
+      'date',
+      'Month',
+    ],
+    [/(?<=^(?:Daily|Monthly) )salaries for (?=\d)/, 'salary'],
+    [/(?<=^Daily )maintenance for (?=\d)/, 'maintenance'],
+    [
+      /(?<=^(?:(?:Daily|Monthly) salaries for |Daily costs: .*\()\d+) personnel(?=$|, )/,
+      'person',
+    ],
+    [
+      /(?<=^(?:Daily maintenance for |Daily costs: .*, )\d+) units?(?=\)?$)/,
+      'unit',
+    ],
+    [/(?<=^Daily costs: .* personnel), /, undefined, ''],
+    [/^Monthly payment (?=\d+ for contract )/, 'date', 'Month'],
+    [/(?<=^Monthly payment \d+) for contract /, 'contract'],
+    [/^Monthly (?=overhead \()/, 'date', 'Month ·'],
+    [/(?<=^Monthly )overhead (?=\()/, 'overhead'],
+    [/(?<=^Monthly )food and housing costs/, 'food'],
+    [/^Taxes (?=\()/, 'tax'],
+    [/^Travel fees: /, 'travel'],
+    [/^Loan payment missed: /, 'loan'],
+    [/(?<=^Loan payment missed: .+) for the loan of /, undefined, ' of loan '],
+    [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
+    [/^Loan disbursement: /, 'loan'],
+    [/^Paid (?=[\d,.]+ C-bills to .+ on leaving$)/, 'moneyOut'],
+    [/(?<= has deserted)\. Paid (?=[\d,.]+ C-bills on leaving\.$)/, 'moneyOut'],
+    [/(?<= has deserted\. Paid [\d,.]+ C-bills on leaving)\.$/, undefined, ''],
+    [/^Retirement payout for /, 'left', 'retirement'],
+    [/^Ransom (?:paid )?for /, 'captured'],
+    [/^Bonus on (?=contract )/, 'moneyIn', 'bonus'],
+    [/^Pay held back on (?=contract )/, 'moneyOut', 'held back'],
+    [/^Final payment for (?=contract )/, 'moneyIn', 'final payment'],
+    [
+      /(?<=^(?:Bonus on|Pay held back on|Final payment for) )contract /,
+      'contract',
+    ],
+    [/^Battle loss compensation for /, 'battle', 'loss of'],
+    [/^First month's rent: /, 'rent', 'first month ·'],
+    [/^Rent for /, 'rent'],
+    [/^Profit shares (?=\()/, 'company', 'profit shares'],
+    // Game master corrections.
+    [/^(?:Campaign funds|Funds) (?=(?:corrected|adjusted) by )/, 'finances'],
+    [/(?<=^(?:Campaign funds|Funds) )(?:corrected|adjusted) by /, 'byHand'],
+    [/^Campaign time (?=(?:corrected by|advanced) \d)/, 'date'],
+    [/(?<=^Campaign time )corrected by (?=\d)/, 'byHand'],
+    [
+      /(?<=^Campaign time corrected by \d+ days?), with a journey to /,
+      'travel',
+    ],
+    [
+      /(?<=^(?:(?:Campaign funds|Funds) (?:corrected|adjusted) by [-+\d,.]+ C-bills|Campaign time corrected by \d+ days?.*))\.$/,
+      undefined,
+      '',
+    ],
+    [/(?<=^Campaign time .*\. )Campaign location changed (?=from )/, 'travel'],
+    [/^Repair of (?=.+ completed by the GM\.$)/, 'repair'],
+    [/(?<= )set ready(?= by the GM\.$)/, 'passed', 'ready'],
+    [
+      /(?<=^(?:Salvage allocation .*|(?:A repair|A unit|An entry of the stores|The salvage of a battle) was)) corrected(?= by the GM\.$)/,
+      'byHand',
+      'corrected',
+    ],
+    [/(?<=(?:completed|set ready|corrected) by the GM)\.$/, undefined, ''],
+    [/^GM reversal of: /, 'undone'],
+    // Units, stores and parts.
+    [/^Sold /, 'sold'],
+    [/^(?:Bought|Purchased) /, 'bought'],
+    [/(?<=^Bought .*), arrives (?=\d)/, 'travel'],
+    [/^Acquisition (?:successful|failed): (?=.+ \(\d+x\))/, 'bought'],
+    [/^Searched for (?=.+ \(\d+x\))/, 'search'],
+    [/^(?:Delivery arrived|Delivered): /, 'delivered'],
+    [/^Swindled: /, 'warning'],
+    [/^Ordered /, 'ordered'],
+    [/^Cancelled /, 'cancelled', 'cancelled'],
+    [/^Restocked /, 'restocked'],
+    [/^Could not restock /, 'warning', 'not restocked:'],
+    [/^Repair (?:completed|blocked) for /, 'repair'],
+    [/^Maintenance check of (?=[^:]+: rolled \d)/, 'maintenance'],
+    [/(?<=^Maintenance check of [^:]+): rolled (?=\d)/, 'roll'],
+    [/(?<=^Maintenance check of [^:]+: rolled \d+), needed (?=\d)/, 'target'],
+    [/(?<=^Maintenance check of .*\))\. Failed; (?=quality )/, 'failed'],
+    [/(?<=^Maintenance check of .*\))\. Passed; (?=quality )/, 'passed'],
+    [
+      /(?<=^Maintenance check of .*\)\. (?:Failed|Passed); quality .*)\.$/,
+      undefined,
+      '',
+    ],
+    [/^Refit to /, 'refit'],
+    [/(?<=^Refit to .*) completed(?= \(|$)/, 'refit'],
+    [/^The refit to (?=.+ failed its technician's roll )/, 'refit'],
+    [/^Salvage allocation (?=.* corrected by the GM\.$)/, 'salvage'],
+    [/^Salvage divided: /, 'salvage'],
+    [/(?<=^Salvage divided: \d+) for the company, /, 'company', 'company'],
+    [
+      /(?<=^Salvage divided: .*, \d+) for the employer$/,
+      'employer',
+      'employer',
+    ],
+    // Contracts and battles.
+    [/^Accepted contract /, 'contract', 'accepted'],
+    [/^Contract (?!market)/, 'contract'],
+    [/(?<=^Contract ".*") final payment: /, 'moneyIn', 'final payment'],
+    [/(?<=^Contract ".*") expired$/, 'timeUp'],
+    [
+      /(?<=^Contract ".*") fulfilled(?= \((?:Success|Partial Success|Failed|Breach)\)$)/,
+      'objective',
+    ],
+    [verdict('Success'), 'passed'],
+    [verdict('Partial Success'), 'passed', 'partial'],
+    [verdict('Failed'), 'failed'],
+    [verdict('Breach'), 'failed', 'breach'],
+    [
+      /(?<=^Contract ".*" closed \([A-Za-z ]+\)); paid (?=[\d,.]+ C-)/,
+      'moneyIn',
+    ],
+    [/(?<=^Contract ".*") completed$/, 'passed'],
+    [/(?<=^Contract ".*"): enemy morale (?=.+ to )/, 'morale', 'enemy morale'],
+    [/^Standing with (?=.+ (?:rose|fell) to )/, 'standing'],
+    [/^Battle recorded(?:: | for (?="))/, 'battle'],
+    [/^Battle corrected and recorded again: /, 'battle', 'corrected'],
+    [battleResult('victory'), 'victory'],
+    [battleResult('defeat'), 'defeat'],
+    [battleResult('draw'), 'draw'],
+    [
+      /(?<=^Battle [a-z ]+: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
+      'experience',
+    ],
+    [/(?<=^Battle [a-z ]+: .*), contract paid /, 'moneyIn'],
+    [/^Scenario generated for /, 'mission', 'new scenario:'],
+    [/^Battle ready to launch: /, 'mission', 'ready to launch:'],
+    [/^Launched mission /, 'mission', 'launched'],
+    [/^Jumped to /, 'travel'],
+    // People.
+    [/^Hired /, 'hired'],
+    [/^Removed participant /, 'left', 'removed'],
+    [
+      /(?<=^Everyone earned \d+) experience(?= from the contract )/,
+      'experience',
+    ],
+    [
+      /(?<=^(?:Gunnery|Piloting) \d+) training for /,
+      'experience',
+      'training ·',
+    ],
+    [/ earned the (?=.+\.$)/, 'award', '·'],
+    [/(?<= earned the .+)\.$/, undefined, ''],
+    [/ is now a veteran and gained /, 'promoted', 'veteran ·'],
+    [/(?<= is now a veteran and gained .+)\.$/, undefined, ''],
+    [/ has retired(?=$|\.)/, 'left', 'retired'],
+    [/ has deserted(?=$|\.)/, 'deserted', 'deserted'],
+    [/(?<=^\d+) enemy pilot taken prisoner$/, 'captured', 'enemy pilot'],
+    [/(?<=^\d+) enemy pilots taken prisoner$/, 'captured', 'enemy pilots'],
+    [/ is tired and in need of a break\.$/, 'tired', 'tired'],
+    [/ is badly fatigued and in need of rest\.$/, 'tired', 'badly fatigued'],
+    [/ is exhausted and in desperate need of rest\.$/, 'tired', 'exhausted'],
+    [
+      / is critically fatigued and should be immediately removed from active duty\.$/,
+      'tired',
+      'critically fatigued',
+    ],
+    [/ has gone on leave\.$/, 'left', 'on leave'],
+    [/ has returned from leave\.$/, 'intact', 'back from leave'],
+    [/ recovered$/, 'healed', 'recovered'],
+    [/ is no longer fatigued\.$/, 'healed', 'rested'],
+    [/ was killed in battle$/, 'killed'],
+    [/ was wounded in battle(?= \()/, 'wounded', 'wounded'],
+    [/ was lost in battle(?=\.)/, 'destroyed'],
+    [/ destroyed$/, 'destroyed'],
+  ];
 const WORDS = new RegExp(
   WORD_KINDS.map(([words]) => `(${words.source})`).join('|'),
   'g',
@@ -115,11 +339,27 @@ function messageParts(message: string): ICampaignLogPart[] {
     if (match.index > cursor)
       parts.push({ text: message.slice(cursor, match.index) });
     const which = match.slice(1).findIndex((words) => words !== undefined);
-    parts.push({ text: match[0], kind: WORD_KINDS[which][1] });
+    const [, kind, shown] = WORD_KINDS[which];
+    parts.push({ text: match[0], kind, shown });
     cursor = match.index + match[0].length;
   }
   if (cursor < message.length) parts.push({ text: message.slice(cursor) });
-  return parts;
+  return withoutOpeningBrackets(parts);
+}
+
+/** Brackets need words before them; after an icon only what is in them shows. */
+function withoutOpeningBrackets(parts: ICampaignLogPart[]): ICampaignLogPart[] {
+  const at = parts.findIndex(({ kind }) => !kind);
+  const inside = at > 0 && /^\(([^()]*)\)(.*)$/.exec(parts[at].text);
+  if (!inside) return parts;
+  return [
+    ...parts.slice(0, at),
+    { text: '(', shown: '' },
+    { text: inside[1] },
+    { text: ')', shown: '' },
+    ...(inside[2] ? [{ text: inside[2] }] : []),
+    ...parts.slice(at + 1),
+  ];
 }
 
 /** One campaign message as a log line: its icon, and what is left to say. */

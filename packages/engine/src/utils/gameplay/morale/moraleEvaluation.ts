@@ -5,8 +5,7 @@
  * events it implies, then exposes the suffix the engine still needs to
  * append. Because the derivation is a pure function of the log, the
  * pass is fully idempotent — running it twice appends nothing the
- * second time, and replaying the log reconstructs morale exactly
- * (per `add-combat-morale-and-withdrawal` design D2).
+ * second time, and replaying the log reconstructs morale exactly.
  */
 
 import {
@@ -20,20 +19,16 @@ import {
 } from '@/types/gameplay';
 import { createMoraleShiftedEvent } from '@/utils/gameplay/gameEvents/morale';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import {
+  DEFAULT_BATTLE_MORALE,
+  STARTING_MORALE,
+} from '@/utils/gameplay/gameState/unitExitState';
 
 import {
   computeMoraleShifts,
   shiftMoraleLevel,
   vitalCritUnitId,
 } from './moraleShift';
-
-/** Every side starts a battle at `STEADY`. */
-const STARTING_MORALE: MoraleLevel = 'STEADY';
-
-export const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
-  [GameSide.Player]: STARTING_MORALE,
-  [GameSide.Opponent]: STARTING_MORALE,
-};
 
 /**
  * A morale shift the log implies but that has not yet been emitted as a

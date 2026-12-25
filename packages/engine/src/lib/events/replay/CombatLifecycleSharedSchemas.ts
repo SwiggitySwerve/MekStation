@@ -1,6 +1,5 @@
 /**
- * Shared nested schemas for the combat lifecycle baseline pack
- * (replay-safety PR 4).
+ * Shared nested schemas for the combat lifecycle baseline pack.
  *
  * Strict concrete v1 mirrors of the nested shapes `IGameCreatedPayload`
  * embeds: `IGameConfig`, `IGameUnit` (with its five per-type construction
@@ -12,9 +11,8 @@
  *
  * Runtime imports are confined to `zod` and pure `@/types` enum modules;
  * string-literal unions from `@/utils` sources are re-declared as exact
- * `z.enum` literals (alignment held by the pack contract test and the
- * PR-4 independent schema review), so validating a payload needs no
- * catalog, clock, or RNG access (task 4.3).
+ * `z.enum` literals (alignment held by the pack contract test), so
+ * validating a payload needs no catalog, clock, or RNG access.
  */
 
 import { z } from 'zod';
@@ -65,9 +63,7 @@ import {
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
-// =============================================================================
 // Scalars and small shared shapes
-// =============================================================================
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -76,9 +72,7 @@ export const hexCoordinateSchema = z
   .object({ q: finiteNumber, r: finiteNumber })
   .strict();
 
-// =============================================================================
 // Terrain (IHexTerrain / ITerrainFeature)
-// =============================================================================
 
 const terrainFeatureSchema = z
   .object({
@@ -102,9 +96,7 @@ export const hexTerrainSchema = z
   })
   .strict();
 
-// =============================================================================
 // Environmental conditions (IEnvironmentalConditions)
-// =============================================================================
 
 export const environmentalConditionsSchema = z
   .object({
@@ -125,13 +117,12 @@ export const environmentalConditionsSchema = z
     wind: z.enum(['none', 'moderate', 'strong']),
     gravity: finiteNumber,
     atmosphere: z.enum(['standard', 'high', 'thin', 'trace', 'vacuum']),
+    taint: z.enum(['tainted', 'toxic']).optional(),
     temperature: z.enum(['extreme_cold', 'normal', 'extreme_heat']),
   })
   .strict();
 
-// =============================================================================
 // Encounter snapshot (IEncounterMeta)
-// =============================================================================
 
 export const encounterMetaSchema = z
   .object({
@@ -143,9 +134,7 @@ export const encounterMetaSchema = z
   })
   .strict();
 
-// =============================================================================
 // C3 (IC3NetworkState / IC3EquipmentMountState)
-// =============================================================================
 
 const c3UnitRoleSchema = z.enum(['master', 'slave', 'c3i', 'nova']);
 
@@ -207,9 +196,7 @@ export const c3NetworkStateSchema = z
   .object({ networks: z.array(c3NetworkSchema) })
   .strict();
 
-// =============================================================================
 // Objectives (IObjectiveMarker)
-// =============================================================================
 
 export const objectiveMarkerSchema = z
   .object({
@@ -237,9 +224,7 @@ export const battleMissionSchema = z.strictObject({
     .optional(),
 });
 
-// =============================================================================
 // Ground objects and minefields
-// =============================================================================
 
 export const representedGroundObjectStateSchema = z
   .object({
@@ -277,9 +262,7 @@ export const representedMinefieldStateSchema = z
   })
   .strict();
 
-// =============================================================================
 // Game config (IGameConfig)
-// =============================================================================
 
 export const gameConfigSchema = z
   .object({
@@ -402,7 +385,7 @@ const aerospaceInitSchema = z
       .strict(),
     heatSinks: finiteNumber,
     fuelPoints: finiteNumber,
-    fuelRate: z.literal(0.5).optional(),
+    fuelRate: z.union([z.literal(0), z.literal(0.5)]).optional(),
     bombCapacity: finiteNumber.optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
@@ -710,9 +693,7 @@ const vehicleInitSchema = z
   })
   .strict();
 
-// =============================================================================
 // Game unit (IGameUnit)
-// =============================================================================
 
 export const movementConversionModeSchema = z.enum([
   'mek',
@@ -735,6 +716,9 @@ export const gameUnitSchema = z
     pilotRef: z.string(),
     gunnery: finiteNumber,
     piloting: finiteNumber,
+    crewSkills: z
+      .array(z.object({ gunnery: finiteNumber, piloting: finiteNumber }))
+      .optional(),
     pilotSpas: z.array(z.string()).optional(),
     movementMode: z
       .enum([
@@ -848,7 +832,9 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
-    terrainGear: z.array(z.enum(['bulldozer', 'cycle'])).optional(),
+    terrainGear: z
+      .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
+      .optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
@@ -904,9 +890,7 @@ export const gameUnitSchema = z
     },
   );
 
-// =============================================================================
 // Phase / side re-exports for the pack module
-// =============================================================================
 
 export const gamePhaseSchema = z.nativeEnum(GamePhase);
 export const gameSideSchema = z.nativeEnum(GameSide);

@@ -15,7 +15,8 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
-import { TerrainPreset } from '@/types/encounter';
+import { battleConditions } from '@/constants/scenario/battleConditions';
+import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import { SoloDeploymentPanel } from '../SoloDeploymentPanel';
@@ -272,6 +273,51 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     });
   });
 
+  it('sends the battle conditions and a custom objective, once it is described', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    await user.click(screen.getByText('Battle Conditions'));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Light' }),
+      'Moonless Night',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Weather' }),
+      'Blowing Sand',
+    );
+    expect(
+      screen.getByText(
+        'Battle Conditions · Moonless Night, Blowing Sand, Moderate Gale',
+      ),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Objective' }),
+      'Custom Objective',
+    );
+    const submit = screen.getByRole('button', { name: 'Review Deployment' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription(
+      'Describe the custom objective above.',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: /Objective Description/ }),
+      ' Hold the bridge ',
+    );
+    await user.click(submit);
+    const sent = onPrepare.mock.calls[0][0];
+    expect(sent).toMatchObject({
+      customObjective: 'Hold the bridge',
+      conditions: {
+        light: 'moonless',
+        blowingSand: true,
+        wind: 'moderate',
+        gravity: 1,
+      },
+    });
+    expect(sent).not.toHaveProperty('mission');
+  });
+
   it('switching force starts from that force’s first ready unit', async () => {
     const user = userEvent.setup();
     const { onPrepare } = renderPanel(desk());
@@ -477,6 +523,22 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(onCancel).toHaveBeenCalledWith('launch-7');
   });
 
+  it('shows the conditions and the custom objective of the reviewed battle', () => {
+    renderPanel(
+      desk({
+        ...review,
+        settings: {
+          ...review.settings,
+          conditions: battleConditions({ light: 'dusk', gravity: 1.4 }),
+          customObjective: 'Hold the bridge',
+        },
+      }),
+    );
+    const settings = screen.getByRole('region', { name: 'Battle Settings' });
+    expect(settings).toHaveTextContent('Custom Objective: Hold the bridge');
+    expect(settings).toHaveTextContent('Dusk, Clear, 1.4 G');
+  });
+
   it('names opposing units by their design name and keeps an unknown reference as sent', () => {
     renderPanel(
       desk({ ...review, opponents: ['locust-lct-1v', 'custom-ref-9'] }),
@@ -518,6 +580,55 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(
       screen.getByRole('region', { name: 'Battle Settings' }),
     ).toHaveTextContent('Matched by the server');
+  });
+
+  it('shows a battle that was edited after it was prepared, and launches it', async () => {
+    const user = userEvent.setup();
+    const { onLaunch } = renderPanel(
+      desk({
+        ...review,
+        edited: {
+          mapName: 'Ridge',
+          mapConfig: {
+            radius: 8,
+            terrain: TerrainPreset.Rough,
+            playerDeploymentZone: 'south',
+            opponentDeploymentZone: 'north',
+            minefields: { count: 8, density: 10 },
+          },
+          victoryConditions: [
+            { type: VictoryConditionType.Custom, description: 'Hold on' },
+            { type: VictoryConditionType.Cripple, threshold: 50 },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByText(/has changed since you prepared/)).toBeVisible();
+    const settings = screen.getByRole('region', { name: 'Battle Settings' });
+    for (const [label, value] of [
+      ['Map', 'Ridge'],
+      ['Map Radius', '8 hexes'],
+      ['Objective', 'Custom Objective: Hold on, Cripple Enemy Force'],
+      ['Turn Limit', 'None'],
+      ['Minefields', '8 hidden'],
+    ])
+      expect(
+        within(settings).getByText(label).nextElementSibling,
+      ).toHaveTextContent(new RegExp(`^${value}$`));
+    expect(within(settings).queryByText('Terrain')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Launch Battle' }));
+    expect(onLaunch).toHaveBeenCalledWith(request);
+  });
+
+  it('leads to the page where the map and conditions can be changed', () => {
+    renderPanel(desk(review));
+    expect(screen.queryByText(/has changed since you prepared/)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Change Map or Conditions' }),
+    ).toHaveAttribute(
+      'href',
+      `/gameplay/encounters/${request.selection.encounterId}/pre-battle`,
+    );
   });
 
   it('disables launch and cancel while busy', () => {

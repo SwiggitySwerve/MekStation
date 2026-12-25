@@ -16,10 +16,12 @@ import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesComm
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
+import { SoloHeldPeopleRefused } from '@/lib/campaign/authority/soloHeldPeople';
 import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
 import { SoloPurchaseRefused } from '@/lib/campaign/authority/soloUnitPurchase';
+import { SoloSaleRefused } from '@/lib/campaign/authority/soloUnitSale';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -37,6 +39,7 @@ import {
   newSoloCredential,
 } from '@/services/campaignPersistence/SoloCampaignStore';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { logger } from '@/utils/logger';
 
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
@@ -100,6 +103,12 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'HIRING_REFUSED', error: error.message });
+  if (error instanceof SoloHeldPeopleRefused)
+    return res
+      .status(422)
+      .json({ code: 'CHOICE_REFUSED', error: error.message });
+  if (error instanceof SoloSaleRefused)
+    return res.status(422).json({ code: 'SALE_REFUSED', error: error.message });
   if (error instanceof SoloPurchaseRefused)
     return res
       .status(422)
@@ -115,7 +124,10 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'ENROLLMENT_REFUSED', error: error.message });
-  if (error instanceof SoloDeploymentCapacityError)
+  if (
+    error instanceof SoloDeploymentCapacityError ||
+    error instanceof UnsupportedBattleUnitError
+  )
     return res
       .status(422)
       .json({ code: 'DEPLOYMENT_REFUSED', error: error.message });

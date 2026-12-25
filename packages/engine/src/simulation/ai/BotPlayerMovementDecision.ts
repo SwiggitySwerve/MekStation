@@ -7,6 +7,7 @@ import { STAND_UP_HEAT } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import {
   calculateMovementHeat,
+  getStandingCost,
   resolveStandingPostureAccounting,
   jumpPostureBlockedReason,
   groundTurnRulesForUnit,
@@ -111,8 +112,13 @@ export function resolveAIMoveTurnOptions(
     return undefined;
   }
 
-  const { turnRules, standingCost, startsAfterStanding } =
-    resolveAIMovementPostureOptions(unit, capability, movementType);
+  const {
+    turnRules,
+    standingCost: posture,
+    startsAfterStanding,
+  } = resolveAIMovementPostureOptions(unit, capability, movementType);
+  // What a move cut short had used is gone too (MoveStep.java:1053).
+  const standingCost = posture + (unit.mpSpent ?? 0);
 
   const ownTurnRules =
     turnRules.turnsAreFree ||
@@ -170,7 +176,19 @@ export function selectMovementType(
   input: IMovementTypeInput & { readonly heatBudget: number },
 ): MovementType {
   const { unit, capability, heatBudget } = input;
-  const rolled = rollMovementType(input);
+  const { mpSpent = 0 } = unit;
+  // It runs already, so its heat is paid. In a live battle `unit.heat` holds
+  // the first order's heat too, so the check below then counts up to 2 points
+  // twice and errs on the cool side.
+  if (mpSpent > capability.walkMP) return MovementType.Run;
+  const first = rollMovementType(input);
+  // With its walk used up, getting up included, only a run goes on. Princess
+  // looks at every path up to the run MP (PathEnumerator.java:318-325).
+  const used = mpSpent + (unit.prone ? getStandingCost(capability) : 0);
+  const rolled =
+    first === MovementType.Walk && used > 0 && used >= capability.walkMP
+      ? MovementType.Run
+      : first;
   // A try to get up this turn, past or to come, builds its own heat.
   const standUpHeat = (type: MovementType): number =>
     getsUpForOrder(unit, type) ||
@@ -234,7 +252,9 @@ function rollMovementType({
   }
 
   const canJump =
-    capability.jumpMP > 0 && !jumpPostureBlockedReason(unit, unit.hasJustStood);
+    capability.jumpMP > 0 &&
+    !unit.mpSpent &&
+    !jumpPostureBlockedReason(unit, unit.hasJustStood);
   if (advanced.advancedSystems && canJump) {
     const evaluation = evaluateJump(unit, grid, capability, enemies, {
       heatDissipation: unit.heatDissipation,

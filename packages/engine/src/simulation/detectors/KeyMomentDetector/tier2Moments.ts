@@ -6,6 +6,10 @@
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import {
+  getFrontCombatLocation,
+  isRearCombatLocation,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
   GameEventType,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -109,10 +113,9 @@ export function processAttackResolved(
   }
 
   // 17. Rear arc hit
-  // Audit 2026-06-09 G (W5.1b): emitters populate `attackerArc` on the
-  // canonical IAttackResolvedPayload (per wire-firing-arc-resolution); the
-  // old detector-local `attackerFacing` field never existed at runtime, so
-  // this moment could never fire.
+  // Emitters populate `attackerArc` on the canonical
+  // IAttackResolvedPayload; there is no `attackerFacing` field at runtime,
+  // so reading one would mean this moment never fires.
   if (payload.attackerArc === 'rear') {
     const attackerName = getUnitName(battleState.units, payload.attackerId);
     const targetName = getUnitName(battleState.units, payload.targetId);
@@ -141,17 +144,21 @@ export function processDamageApplied(
   const payload = getPayload(event, GameEventType.DamageApplied);
   const moments: IKeyMoment[] = [];
 
-  // Get pre-damage structure for overkill detection
+  // Get pre-damage structure for overkill detection. The front and rear of a
+  // torso share one structure, counted under the front.
+  const structureLocation = isRearCombatLocation(payload.location)
+    ? getFrontCombatLocation(payload.location)
+    : payload.location;
   const unitStructure = state.structurePerUnit.get(payload.unitId);
   const unitArmor = state.armorPerUnit.get(payload.unitId);
-  const preDamageStructure = unitStructure?.[payload.location] ?? 0;
+  const preDamageStructure = unitStructure?.[structureLocation] ?? 0;
   const preDamageArmor = unitArmor?.[payload.location] ?? 0;
 
   if (unitArmor) {
     unitArmor[payload.location] = payload.armorRemaining;
   }
   if (unitStructure) {
-    unitStructure[payload.location] = payload.structureRemaining;
+    unitStructure[structureLocation] = payload.structureRemaining;
   }
 
   // 7. Head shot - damage to head location

@@ -16,7 +16,9 @@ import type { IIntent, IOwnPicks } from '@/types/multiplayer/Protocol';
 import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 
 import { buildRosterSeatRows } from '@/lib/multiplayer/matchRoster';
+import { calculateUnitStats } from '@/services/forces/ForceRepository.helpers';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import {
@@ -24,6 +26,7 @@ import {
   parseUnitReference,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { logger } from '@/utils/logger';
 
 import { concealedRoster } from '../concealedRoster';
 import { admitMatchUnits, MatchUnitsRefusedError } from '../matchUnitAdmission';
@@ -131,12 +134,10 @@ export async function assertPickAdmitted(
   { config }: IMatchMeta,
   { unitRef }: IUnitPick,
 ): Promise<void> {
-  const { temperature, atmosphere } = config.environmentalConditions ?? {};
   try {
     await admitMatchUnits(
       [{ unitId: unitRef, unitRef, side: 'player' }],
-      temperature,
-      atmosphere,
+      config.environmentalConditions,
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
@@ -144,8 +145,8 @@ export async function assertPickAdmitted(
   }
 }
 
-/** Every unit with a Battle Value, in the families of `unitRefs`. */
-async function valuedUnits(
+/** Every stock unit with a Battle Value, in the families of `unitRefs`. */
+async function stockUnits(
   unitRefs: readonly string[],
 ): Promise<readonly IValuedUnit[]> {
   const families = new Set(
@@ -165,18 +166,33 @@ async function valuedUnits(
     );
 }
 
+/** The Battle Value of a saved design; none when it cannot be worked out. */
+function savedDesignValue(unitRef: string): readonly number[] {
+  try {
+    const stats = calculateUnitStats(unitRef);
+    return 'missingUnit' in stats ? [] : [stats.bv];
+  } catch (error) {
+    logger.warn(`[sealedPicks] '${unitRef}' has no Battle Value`, error);
+    return [];
+  }
+}
+
 /**
  * A stock 'Mech for a computer seat. Nobody chose it, so nobody knows it. It
- * is about as strong as the units it is measured by; a saved design has no
- * known Battle Value and does not count.
+ * is about as strong as the units it is measured by.
  */
 function drawnUnit(
   units: readonly IValuedUnit[],
   measure: readonly string[],
 ): string {
-  const values = units
-    .filter(({ unitRef }) => measure.includes(unitRef))
-    .map(({ bv }) => bv);
+  const values = [
+    ...units
+      .filter(({ unitRef }) => measure.includes(unitRef))
+      .map(({ bv }) => bv),
+    ...Array.from(new Set(measure))
+      .filter(isCustomCombatReference)
+      .flatMap(savedDesignValue),
+  ];
   const wanted = values.reduce((sum, value) => sum + value, 0) / values.length;
   const miss = ({ bv }: IValuedUnit) => Math.abs(bv - wanted);
   const stock = units.filter(({ family }) => family === 'battlemechs');
@@ -215,7 +231,7 @@ export async function launchedUnits(
       pick && isMeasured(row.side) ? [pick.unitRef] : [],
     );
   const units = rows.some(({ pick }) => !pick)
-    ? await valuedUnits(chosenOn(() => true))
+    ? await stockUnits(chosenOn(() => true))
     : [];
   const entries = rows.map(({ row, pick }): IMatchUnitBootstrapEntry => {
     const mates = chosenOn((side) => side === row.side);
@@ -233,10 +249,9 @@ export async function launchedUnits(
       }),
     };
   });
-  const { temperature, atmosphere } = config.environmentalConditions ?? {};
   try {
     return concealedRoster(
-      await admitMatchUnits(entries, temperature, atmosphere),
+      await admitMatchUnits(entries, config.environmentalConditions),
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;

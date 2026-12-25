@@ -20,6 +20,7 @@ import type {
   HeatPhaseUnitState,
 } from './gameSessionHeat.types';
 
+import { isStrafing } from './aerospace/strafing';
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import { tracksHeat } from './damage/plasmaCannon';
@@ -110,7 +111,7 @@ function firingHeatForUnit(
       (entry.attackerId || entry.declarationEvent.actorId) === context.unitId,
   );
 
-  // A weapon heats a strafing aircraft once, however many units it fires at
+  // A weapon heats a strafing aircraft once, whatever it fires at
   // (WeaponHandler.java:2075-2079).
   const strafed = new Set<string>();
   for (const declared of unitDeclarations) {
@@ -190,12 +191,12 @@ function firingHeatForUnit(
       IHexAttackResolvedPayload,
       'attackerId' | 'weaponId' | 'weaponName' | 'heat'
     >;
-    if (shot.attackerId === context.unitId && shot.heat > 0)
-      heatFromWeapons += weaponAttackHeat(
-        shot,
-        context.unitState,
-        context.unit,
-      );
+    if (shot.attackerId !== context.unitId || !(shot.heat > 0)) continue;
+    if (isStrafing(context.unitState)) {
+      if (strafed.has(shot.weaponId)) continue;
+      strafed.add(shot.weaponId);
+    }
+    heatFromWeapons += weaponAttackHeat(shot, context.unitState, context.unit);
   }
 
   // Anti-missile fire has no declaration; its event carries the heat.
@@ -248,10 +249,13 @@ function collectHeatSourceTotals(
     ? Math.floor(groundHeat / 2)
     : groundHeat;
 
+  const heatFromStandingUp = standUpTryHeat(turnEvents, context.unitState);
+
   return {
     heatFromMovement:
       (declaredMovementHeatForUnit(turnEvents, context.unitId) ?? 0) +
-      standUpTryHeat(turnEvents, context.unitState),
+      heatFromStandingUp,
+    heatFromStandingUp,
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
@@ -261,7 +265,7 @@ function collectHeatSourceTotals(
     heatFromOutside: externalHeatTaken(
       context.unitState,
       heatFromEnvironment,
-      fireCrossingHeat(turnEvents, context.unitId, context.options?.board),
+      fireCrossingHeat(turnEvents, context.unitState, context.options?.board),
     ),
   };
 }
@@ -318,7 +322,8 @@ function appendPositiveHeatGeneratedEvents(
   if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
-  let runningHeat = context.unitState.heat;
+  // The declared move is in the unit's heat already; its tries to stand are not.
+  let runningHeat = context.unitState.heat + totals.heatFromStandingUp;
 
   for (const source of sources) {
     if (source.amount <= 0) {

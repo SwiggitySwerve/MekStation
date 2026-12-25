@@ -9,13 +9,19 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { TerrainPreset } from '@/types/encounter';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
 
+/** Who plays a seat: a friend who joins, someone here, or the computer. */
+const SEAT_PLAYERS = ['invite', 'here', 'computer'] as const;
+export type SeatPlayer = (typeof SEAT_PLAYERS)[number];
+
 const seatSchema = z
   .object({
+    playedBy: z.enum(SEAT_PLAYERS),
     unitRef: z.string(),
     pilotName: z.string(),
     gunnery: z.number(),
@@ -31,6 +37,8 @@ const draftSchema = z.object({
   mapRadius: z.number(),
   /** Absent is open ground. */
   terrain: z.enum(TerrainPreset).optional(),
+  /** A loaded board; its size and ground replace the two above. */
+  board: importedBoardSchema.optional(),
   turnLimit: z.number(),
   optionalRules: z.array(z.string()).readonly(),
   /** A Minefields select value; empty or absent is None. */
@@ -54,6 +62,7 @@ export interface IMatchDraft {
   readonly displayName: string | null;
   readonly mapRadius: number;
   readonly terrain?: TerrainPreset;
+  readonly board?: IImportedBoard;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   readonly minefields?: string;
@@ -87,6 +96,15 @@ function read(): IMatchDraft {
     current = NEW_MATCH_DRAFT;
   }
   return current;
+}
+
+/** Who plays the seat; unless chosen, the host the first and friends the rest. */
+export function seatPlayer(
+  { layout, seats }: Pick<IMatchDraft, 'layout' | 'seats'>,
+  slotId: string,
+): SeatPlayer {
+  const first = defaultSeats(layout)[0]?.slotId === slotId;
+  return seats[slotId]?.playedBy ?? (first ? 'here' : 'invite');
 }
 
 /** A seat the layout does not have gives its saved pilot back. */

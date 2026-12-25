@@ -20,15 +20,10 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { declareBombing } from '@/utils/gameplay/bombAttack';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
-import {
-  createRetreatTriggeredEvent,
-  createUnitRetreatedEvent,
-} from '@/utils/gameplay/gameEvents';
 import { lockAttack, lockHeldFire } from '@/utils/gameplay/gameSession';
 import {
   getActivePhaseUnitId,
@@ -39,9 +34,8 @@ import {
   lockPhysicalAttack,
   passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
-import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
-import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
+import { applyWithdrawalEdgeExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -49,16 +43,20 @@ import {
   physicalAttacksSpent,
 } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
 import type { IAntiMekOrder } from './aiLegAttack';
 
+import { withAbandonedUnits } from './aiAbandon';
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
+import { holdsFireToLeave } from './aiHoldFire';
+import { sparedBy } from './aiHonor';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
@@ -66,9 +64,14 @@ import {
   declareAIAntiMekOrder,
   declareAIPhysicalAttack,
 } from './aiPhysicalAttack';
-import { chooseShelterFire } from './aiShelterFire';
+import {
+  chooseShelterFire,
+  declareShelterFire,
+  type IShelterFire,
+} from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
+import { withRetreats } from './GameEngine.retreat';
 
 export interface IInteractiveSessionAIContext {
   readonly side: GameSide;
@@ -165,16 +168,19 @@ function runInteractiveSessionMovementAI(
       continue;
     }
 
-    const weapons = context.weaponsByUnit.get(unitId) ?? [];
-    const gunnery = context.gunneryByUnit.get(unitId) ?? 4;
     const rawCap = context.movementByUnit.get(unitId) ?? {
       walkMP: 4,
       runMP: 6,
       jumpMP: 0,
     };
 
-    emitRetreatIfNeeded(context, unitId, weapons, gunnery);
+    emitRetreatIfNeeded(context, unitId);
     session = context.getSession();
+    const abandoned = withAbandonedUnits(session, context, [unitId]);
+    if (abandoned !== session) {
+      setSession(abandoned);
+      continue;
+    }
     const refreshedUnit = entryAt(session.currentState.units, unitId);
     const cap =
       resolveRuntimeMovementCapability(refreshedUnit, rawCap) ?? rawCap;
@@ -189,20 +195,20 @@ function runInteractiveSessionMovementAI(
       context.movementByUnit,
       session.currentState,
     );
-    setSession(
-      executeAuthoritativeAIMovement({
-        session,
-        grid: occupiedGrid,
-        movementByUnit: context.movementByUnit,
-        unitId,
-        unit: refreshedUnit,
-        capability: cap,
-        botPlayer: context.botPlayer,
-        weaponsByUnit: context.weaponsByUnit,
-        gunneryByUnit: context.gunneryByUnit,
-        d6Roller: context.d6Roller,
-      }),
-    );
+    const moved = executeAuthoritativeAIMovement({
+      session,
+      grid: occupiedGrid,
+      movementByUnit: context.movementByUnit,
+      unitId,
+      unit: refreshedUnit,
+      capability: cap,
+      botPlayer: context.botPlayer,
+      weaponsByUnit: context.weaponsByUnit,
+      gunneryByUnit: context.gunneryByUnit,
+      d6Roller: context.d6Roller,
+    });
+    applyChangedSessionTerrain(context.grid, session, moved);
+    setSession(moved);
     emitUnitRetreatedIfNeeded(context, unitId);
   }
 }
@@ -216,6 +222,25 @@ type AttackChoiceContext = Pick<
   | 'botPlayer'
   | 'grid'
 >;
+
+/** The shot at a building the computer takes instead of `volley`, if any. */
+export function chooseInteractiveShelterFire(
+  context: AttackChoiceContext,
+  unit: IUnitGameState,
+  volley: IAttackEvent | null,
+  options: { readonly canTwist?: boolean } = {},
+): IShelterFire | undefined {
+  if (unit.madeMovementAttackThisTurn) return undefined;
+  return chooseShelterFire({
+    ...shooterAndEnemies(context, unit, options),
+    session: context.getSession(),
+    grid: context.grid,
+    unit,
+    weapons: context.weaponsByUnit.get(unit.id) ?? [],
+    botPlayer: context.botPlayer,
+    attack: volley,
+  });
+}
 
 /**
  * An AI proposal only. The caller still owns validation and commitment. A
@@ -254,14 +279,17 @@ function shooterAndEnemies(
     ...toAIUnitState(
       { ...unit, ...placeOf(shown), shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
-      context.gunneryByUnit.get(unit.id) ?? 4,
+      unit.gunnery ?? context.gunneryByUnit.get(unit.id) ?? 4,
     ),
-    ...(canTwist ? {} : { torsoTwistRange: undefined }),
+    ...(canTwist
+      ? {}
+      : { torsoTwistRange: undefined, frontTurretMayTurn: undefined }),
   };
+  const spared = sparedBy(session, context.side);
   const enemies = buildEnemyAIUnits(
     { ...context, getSession: () => session },
     context.side,
-  ).filter(({ unitId }) => mayTarget(unitId));
+  ).filter(({ unitId }) => !spared.has(unitId) && mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
     events: session.events,
@@ -290,7 +318,7 @@ export function chooseInteractiveGearOrders(
     shooter: toAIUnitState(
       unit,
       weaponsByUnit.get(unit.id) ?? [],
-      gunneryByUnit.get(unit.id) ?? 4,
+      unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
     ),
     enemies: buildEnemyAIUnits(context, side),
     attack,
@@ -317,9 +345,12 @@ function antiMekTurn(
   const known = isSmallUnit(unit)
     ? viewerKnownSessionUnits(session, context.grid, context.side)
     : {};
+  const spared = sparedBy(session, context.side);
   return [
     { ...context, session, unit },
-    Object.values(known).filter(({ side }) => side !== context.side),
+    Object.values(known).filter(
+      ({ id, side }) => side !== context.side && !spared.has(id),
+    ),
     volley,
   ];
 }
@@ -358,15 +389,22 @@ function runInteractiveSessionWeaponAI(
     }
 
     const weapons = context.weaponsByUnit.get(unitId) ?? [];
-    const gunnery = context.gunneryByUnit.get(unitId) ?? 4;
 
-    emitRetreatIfNeeded(context, unitId, weapons, gunnery);
+    emitRetreatIfNeeded(context, unitId);
     session = context.getSession();
     const refreshedUnit = session.currentState.units[unitId];
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
       continue;
     }
-    const bombing = chooseAIBombing(session, unitId, context.grid);
+    if (holdsFireToLeave({ ...context, ...session }, unitId)) {
+      setSession(lockHeldFire(session, unitId));
+      continue;
+    }
+    const bombing = chooseAIBombing(
+      session,
+      unitId,
+      viewerKnownSessionUnits(session, context.grid, context.side),
+    );
     if (bombing) {
       setSession(declareBombing(session, bombing));
       continue;
@@ -379,19 +417,13 @@ function runInteractiveSessionWeaponAI(
       setSession(lockAttack(antiMek, unitId));
       continue;
     }
-    const shelling = refreshedUnit.madeMovementAttackThisTurn
-      ? undefined
-      : chooseShelterFire({
-          ...shooterAndEnemies(context, refreshedUnit),
-          session,
-          grid: context.grid,
-          unit: refreshedUnit,
-          weapons,
-          botPlayer: context.botPlayer,
-          attack: volley,
-        });
+    const shelling = chooseInteractiveShelterFire(
+      context,
+      refreshedUnit,
+      volley,
+    );
     if (shelling) {
-      setSession(declareHexAttack(session, shelling, weapons, context.grid));
+      setSession(declareShelterFire(session, shelling, weapons, context.grid));
       continue;
     }
     const atkEvt = volley;
@@ -447,11 +479,13 @@ function runInteractiveSessionPhysicalAI(
     ) {
       continue;
     }
-    if (unit.isWithdrawing) {
+    if (!canActInPhysicalAttack(session, unitId)) continue;
+    emitRetreatIfNeeded(context, unitId);
+    session = context.getSession();
+    if (holdsFireToLeave({ ...context, ...session }, unitId)) {
       setSession(lockPhysicalAttack(session, unitId));
       continue;
     }
-    if (!canActInPhysicalAttack(session, unitId)) continue;
 
     const enemies = buildEnemyAIUnits(context, context.side);
     let declared = physicalAttackDeclarationsForTurn(
@@ -489,30 +523,17 @@ function runInteractiveSessionPhysicalAI(
 }
 
 function emitRetreatIfNeeded(
-  context: IInteractiveSessionAIContext,
+  {
+    appendAndPersistEvent,
+    botPlayer,
+    getSession,
+  }: IInteractiveSessionAIContext,
   unitId: string,
-  weapons: readonly IWeapon[],
-  gunnery: number,
 ): void {
-  const session = context.getSession();
-  const unit = session.currentState.units[unitId];
-  if (!unit) return;
-  const aiUnit = toAIUnitState(unit, weapons, gunnery);
-  const evt = context.botPlayer.evaluateRetreat(aiUnit, session);
-  if (!evt) return;
-  const sequence = session.events.length;
-  const { turn, phase } = session.currentState;
-  context.appendAndPersistEvent(
-    createRetreatTriggeredEvent(
-      session.id,
-      sequence,
-      turn,
-      phase,
-      evt.payload.unitId,
-      evt.payload.edge,
-      evt.payload.reason,
-    ),
-  );
+  const session = getSession();
+  withRetreats(session, botPlayer, [unitId])
+    .events.slice(session.events.length)
+    .forEach(appendAndPersistEvent);
 }
 
 function emitUnitRetreatedIfNeeded(
@@ -520,37 +541,9 @@ function emitUnitRetreatedIfNeeded(
   unitId: string,
 ): void {
   const session = context.getSession();
-  const postMoveUnit = session.currentState.units[unitId];
-  if (
-    !postMoveUnit ||
-    postMoveUnit.destroyed ||
-    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
-    isInFlight(postMoveUnit) ||
-    postMoveUnit.hasEjected ||
-    !postMoveUnit.isRetreating ||
-    postMoveUnit.hasRetreated ||
-    !postMoveUnit.retreatTargetEdge ||
-    !hasReachedEdge(
-      postMoveUnit.position,
-      postMoveUnit.retreatTargetEdge,
-      session.config.mapRadius,
-    )
-  ) {
-    return;
-  }
-
-  const sequence = session.events.length;
-  const { turn, phase } = session.currentState;
-  context.appendAndPersistEvent(
-    createUnitRetreatedEvent(
-      session.id,
-      sequence,
-      turn,
-      phase,
-      unitId,
-      postMoveUnit.retreatTargetEdge,
-    ),
-  );
+  applyWithdrawalEdgeExits(session, [unitId])
+    .events.slice(session.events.length)
+    .forEach(context.appendAndPersistEvent);
 }
 
 export function buildEnemyAIUnits(

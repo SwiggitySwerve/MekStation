@@ -1,11 +1,13 @@
 /**
- * Moving on after a fall or a sideslip. With `falls_end_movement` off (the
+ * Moving on after a fall, a sideslip or a mine. With `falls_end_movement` off (the
  * default, MegaMek GameOptions.java:292), a unit that fell during its own move
  * acts again at once while its MP used is below its run MP, unless it jumped or
  * stood carefully (MovePathHandler.java:1868-1900). A failed stand-up is such
  * a fall too (MovePathHandler.java:3037-3063); a skid ends the turn (:3660).
  * A vehicle whose sideslip leaves it MP acts again too, unless it is destroyed
  * or is a VTOL or WiGE back on the ground (MovePathHandler.java:3769-3785).
+ * So does a unit that set off a mine before its last step (:4103), or whose
+ * probe found hidden mines on the way (:4042, :1888).
  * The unit keeps the MP and hexes it used (MoveStep.java:1053-1054).
  */
 import { getHeatMovementPenalty } from '@/constants/heat';
@@ -42,14 +44,16 @@ export function cutShortMoveLabel(
   unit: Pick<IUnitGameState, 'movingOnAfterFall' | 'combatState'>,
 ): string | null {
   if (mpSpentBeforeFall(unit) === 0) return null;
+  if (unit.movingOnAfterFall?.mine) return 'the move over the mine';
+  if (unit.movingOnAfterFall?.probe) return 'the move that found mines';
   return unit.combatState?.kind === 'vehicle'
     ? 'the move before the sideslip'
     : 'the move before the fall';
 }
 
 /**
- * Why an order cannot follow a fall or sideslip: it cannot jump, nor change
- * facing without moving. MegaMek refuses a jump while prone
+ * Why an order cannot follow a fall, a sideslip, a mine or found mines: it
+ * cannot jump, nor change facing without moving. MegaMek refuses a jump while prone
  * (MoveStep.java:2276) and gives no next turn after one (MovePathHandler.java:1882).
  */
 export function movingOnRefusal(
@@ -64,10 +68,10 @@ export function movingOnRefusal(
     ((order?.to && !hexEquals(order.to, unit.position)) ||
       (order?.facing !== undefined && order.facing !== unit.facing))
   ) {
-    return 'A unit moving on after a fall or sideslip must move or end its move';
+    return 'A unit moving on after its first move must move or end its move';
   }
   if (movementType === MovementType.Jump) {
-    return 'A unit moving on after a fall or sideslip cannot jump';
+    return 'A unit moving on after its first move cannot jump';
   }
   return standUpMode === 'careful'
     ? carefulStandRefusal(mpSpentBeforeFall(unit))
@@ -79,17 +83,25 @@ export function carefulStandRefusal(mpSpent: number): string | null {
   return mpSpent > 1 ? 'Too much MP used for a careful stand' : null;
 }
 
-/** The unit's run MP now, after its damaged legs or motive system and heat. */
-function runMPNow(
+/** The unit's MP now, after its damaged legs or motive system and heat. */
+export function maxMPNow(
   unit: IUnitGameState,
   capability: IMovementCapability,
-): { readonly runMP: number; readonly legs: IMovementCapability } {
+): {
+  readonly walkMP: number;
+  readonly runMP: number;
+  readonly legs: IMovementCapability;
+} {
   const runtime =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
   const legs =
     resolveMovementCapabilityWithUnitLegProfile(unit, runtime) ?? runtime;
   const penalty = getHeatMovementPenalty(unit.heat);
-  return { runMP: getMaxMP(legs, MovementType.Run, penalty), legs };
+  return {
+    walkMP: getMaxMP(legs, MovementType.Walk, penalty),
+    runMP: getMaxMP(legs, MovementType.Run, penalty),
+    legs,
+  };
 }
 
 /** Whether the MP left after what the turn used pays for standing up. */
@@ -98,7 +110,7 @@ export function mayStandAfterFall(
   capability: IMovementCapability,
   standUpMode?: StandUpMode,
 ): boolean {
-  const { runMP, legs } = runMPNow(unit, capability);
+  const { runMP, legs } = maxMPNow(unit, capability);
   return runMP - mpSpentBeforeFall(unit) >= getStandingCost(legs, standUpMode);
 }
 
@@ -132,7 +144,7 @@ export function mayMoveOnAfterFall(
     return false;
   }
   const spent = mpSpentBeforeFall(unit);
-  if (runMPNow(unit, capability).runMP <= spent) return false;
+  if (maxMPNow(unit, capability).runMP <= spent) return false;
   return !(
     unit.prone &&
     spent > 0 &&
@@ -209,8 +221,8 @@ export function movingOnAfterOrder(
 }
 
 /**
- * What standing in place records. After a fall the MP already used counts, and
- * may turn the walk into a run.
+ * What standing in place records. MP used before a fall counts, and more MP
+ * than the walk has is a run.
  */
 export function standInPlaceAfterFall(
   unit: IUnitGameState,
@@ -221,7 +233,7 @@ export function standInPlaceAfterFall(
   const mpUsed = carried + order.mpUsed;
   return {
     movementType:
-      carried > 0 && mpUsed > walkMP && order.movementType === MovementType.Walk
+      mpUsed > walkMP && order.movementType === MovementType.Walk
         ? MovementType.Run
         : order.movementType,
     mpUsed,

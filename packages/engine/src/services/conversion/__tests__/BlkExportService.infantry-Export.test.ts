@@ -8,7 +8,7 @@
 import {
   type BlkExportService,
   getBlkExportService,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 
@@ -100,15 +100,16 @@ describe('BlkExportService', () => {
       const inf = createMockInfantryState({ armorKit: InfantryArmorKit.FLAK });
       const result = service.export(inf);
 
-      expect(result.content).toContain('<armorKit>');
-      expect(result.content).toContain('Flak');
+      expect(result.content).toContain(
+        '<Troopers Equipment>\nFlak, Standard\n</Troopers Equipment>',
+      );
     });
 
     it('should not include armor kit when NONE', () => {
       const inf = createMockInfantryState({ armorKit: InfantryArmorKit.NONE });
       const result = service.export(inf);
 
-      expect(result.content).not.toContain('<armorKit>');
+      expect(result.content).not.toContain('<Troopers Equipment>');
     });
   });
 });

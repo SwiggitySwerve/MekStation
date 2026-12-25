@@ -115,7 +115,7 @@ function applyAll(
  * included), or as sent when the ledger lacks it. A refused debit rejects
  * the whole outcome.
  */
-function deriveCombatOutcomeConsequences(
+export function deriveCombatOutcomeConsequences(
   host: Pick<OutcomeInboxHost, 'campaignId' | 'hostPlayerId' | 'readState'>,
   consequences: ICoopBattleConsequences,
 ):
@@ -171,8 +171,7 @@ function deriveCombatOutcomeConsequences(
       payload: {
         // Every roster change of a battle is a status change: a destroyed
         // unit stays on the roster with status destroyed, available for
-        // salvage or repair decisions, and is never removed (owner decision
-        // OD-u35g-coop-outcome-rewrites-record).
+        // salvage or repair decisions, and is never removed.
         change: 'repaired',
         // The unit after the change: a unit the ledger holds keeps its own
         // fields (catalog ref, source, designation) and takes the new

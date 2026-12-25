@@ -4,9 +4,13 @@
  */
 import { z } from 'zod';
 
+import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
+import type { IEncounter } from '@/types/encounter';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { TerrainPreset } from '@/types/encounter';
+import { GRAVITY_RANGE } from '@/constants/scenario/battleConditions';
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
   battleTurnLimitSchema,
@@ -14,10 +18,12 @@ import {
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { ICampaignOptions } from './CampaignOptions';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
 import type { IUnitDelivery, IUnitMarketOffer } from './markets/marketTypes';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
+import type { ICapturedPeopleView, IPrisonersView } from './Prisoner';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
 import type {
@@ -38,20 +44,39 @@ import {
   type SoloHead,
 } from './SoloCampaign';
 
-export const soloOperationSchema = z.strictObject({
-  commandId: soloRequestIdSchema,
-  expected: soloHeadSchema,
-  offerId: soloRequestIdSchema,
-  forceId: soloRequestIdSchema,
-  rosterUnitIds: z.array(soloRequestIdSchema).min(1),
-  terrain: z.enum(TerrainPreset),
-  radius: battleRadiusSchema,
-  turnLimit: battleTurnLimitSchema(1),
-  opponentRef: soloRequestIdSchema.optional(),
-  minefields: minefieldSettingSchema.optional(),
-  /** What the battle is fought over; without one, the enemy force. */
-  mission: encounterMissionSchema.optional(),
-});
+export const soloOperationSchema = z
+  .strictObject({
+    commandId: soloRequestIdSchema,
+    expected: soloHeadSchema,
+    offerId: soloRequestIdSchema,
+    forceId: soloRequestIdSchema,
+    rosterUnitIds: z.array(soloRequestIdSchema).min(1),
+    terrain: z.enum(TerrainPreset),
+    radius: battleRadiusSchema,
+    turnLimit: battleTurnLimitSchema(1),
+    opponentRef: soloRequestIdSchema.optional(),
+    minefields: minefieldSettingSchema.optional(),
+    /** What the battle is fought over; without one, the enemy force. */
+    mission: encounterMissionSchema.optional(),
+    /** What the player decides themselves; a battle has this or a mission. */
+    customObjective: z
+      .string()
+      .trim()
+      .min(1)
+      .max(CUSTOM_OBJECTIVE_MAX_LENGTH)
+      .optional(),
+    conditions: environmentalConditionsSchema
+      .refine(
+        ({ gravity }) =>
+          gravity >= GRAVITY_RANGE.min && gravity <= GRAVITY_RANGE.max,
+        'Gravity is out of range',
+      )
+      .optional(),
+  })
+  .refine(
+    ({ mission, customObjective }) => !mission || !customObjective,
+    'Choose one objective',
+  );
 export type SoloOperation = z.infer<typeof soloOperationSchema>;
 export interface ISoloOffer {
   readonly id: string;
@@ -66,6 +91,13 @@ export interface ISoloOffer {
   /** The last mission's employer asks again; absent on any other offer. */
   readonly followUp?: true;
 }
+/** A battle edited after its review was prepared, with its settings now. */
+export interface ISoloEditedBattle {
+  readonly mapConfig: Omit<IEncounter['mapConfig'], 'board'>;
+  /** The name of a loaded board, which replaces the terrain. */
+  readonly mapName?: string;
+  readonly victoryConditions: IEncounter['victoryConditions'];
+}
 export type SoloOperationStatus =
   | {
       readonly kind: 'review';
@@ -73,6 +105,7 @@ export type SoloOperationStatus =
       readonly offer: ISoloOffer;
       readonly settings: SoloOperation;
       readonly opponents: readonly string[];
+      readonly edited?: ISoloEditedBattle;
     }
   | {
       readonly kind: 'unavailable';
@@ -133,6 +166,17 @@ export interface ISoloOperationDesk {
       'payForUnits' | 'instantUnitMarketDelivery' | 'qualityNamesReversed'
     >;
   };
+  /** What each unit sells for or why not; only between deployments. */
+  readonly sales?: readonly ({ readonly unitId: string } & (
+    | { readonly quote: IUnitSaleQuote }
+    | { readonly refusal: string }
+  ))[];
+  /** Wrecks the employer offers money for; only between deployments. */
+  readonly wrecks?: readonly IBattleLossOffer[];
+  /** Our people in enemy hands; only between deployments, when there are any. */
+  readonly captured?: ICapturedPeopleView;
+  /** The company's prisoners; only between deployments, when there are any. */
+  readonly prisoners?: IPrisonersView;
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

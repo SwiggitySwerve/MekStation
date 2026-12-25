@@ -55,6 +55,53 @@ function publishStorageWriteReceipt(receipt: StorageWriteReceipt): void {
   });
 }
 
+const STORAGE_FULL = "this browser's storage is full";
+
+/** Whether an error, or a message made from one, says the storage is full. */
+export function isStorageFull(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes(STORAGE_FULL);
+}
+
+/**
+ * Run a store write that may go without its copy in the browser storage. A
+ * persisted store takes a change before it writes it there, so when the
+ * storage is full the store has the change all the same. Returns whether the
+ * copy was written too; any other error is thrown on.
+ */
+export function writeIfRoom(write: () => void): boolean {
+  try {
+    write();
+    return true;
+  } catch (error) {
+    if (!isStorageFull(error)) throw error;
+    return false;
+  }
+}
+
+/** Whether `characters` more would fit in the browser storage now. */
+export function hasRoomFor(characters: number): boolean {
+  if (typeof window === 'undefined') return true;
+  const key = 'room-check';
+  try {
+    localStorage.setItem(key, ' '.repeat(characters));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    localStorage.removeItem(key);
+  }
+}
+
+/** A refused write for want of room, named so that a player can read it. */
+function namedWriteError(error: unknown): unknown {
+  return error instanceof DOMException &&
+    (error.name === 'QuotaExceededError' ||
+      error.name === 'NS_ERROR_DOM_QUOTA_REACHED')
+    ? new Error(STORAGE_FULL, { cause: error })
+    : error;
+}
+
 /**
  * Storage wrapper that safely handles SSR (no localStorage on server).
  *
@@ -74,7 +121,7 @@ export const clientSafeStorage: StateStorage = {
       publishStorageWriteReceipt({ key: name, status: 'saved' });
     } catch (error) {
       publishStorageWriteReceipt({ error, key: name, status: 'failed' });
-      throw error;
+      throw namedWriteError(error);
     }
   },
   removeItem: (name: string): void => {

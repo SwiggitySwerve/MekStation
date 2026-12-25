@@ -5,6 +5,7 @@ import React from 'react';
 
 import type { IHexTerrain } from '@/types/gameplay';
 
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import {
   adjacent,
   depot,
@@ -30,6 +31,7 @@ function battle(
   rules: readonly string[] = [],
   tiles: readonly IHexTerrain[] = [],
   weaponCount = 1,
+  secondFoe = false,
 ) {
   const grid = createGridFromHexTerrain(7, [
     ...tiles,
@@ -66,8 +68,17 @@ function battle(
     new SeededRandom(42),
     grid,
     [attacker],
-    [defender],
-    roster,
+    secondFoe ? [defender, { ...defender, id: 'second' }] : [defender],
+    secondFoe
+      ? [
+          ...roster,
+          {
+            ...roster.find(({ id }) => id === 'target')!,
+            id: 'second',
+            name: 'Second Foe',
+          },
+        ]
+      : roster,
     {},
     undefined,
     rules,
@@ -117,6 +128,34 @@ it('offers the woods of a clicked hex and sends the order', () => {
 
   expect(declared(live)).toHaveLength(1);
   expect(screen.queryByText('Shoot at Woods')).not.toBeInTheDocument();
+});
+
+it('aims artillery at an aircraft over the hex or at the ground', () => {
+  const { session: live } = catalogBattle(
+    'battlemechs/3-succession-wars/experimental/Atlas C 3',
+    8,
+    'aerospace/Stuka STU-K5',
+  );
+  useGameplayStore.setState({
+    interactiveSession: live,
+    session: live.getSession(),
+  });
+  const hex = live.getSession().currentState.units.target.position;
+  render(<Screen live={live} grid={live.getGrid()} hex={hex} />);
+  fireEvent.click(screen.getByText('click hex'));
+
+  const ground = screen.getByRole('button', { name: 'The Ground' });
+  const aircraft = screen.getByRole('button', { name: 'target' });
+  expect(aircraft).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText(/To hit 6\+.*Flak -2/)).toBeInTheDocument();
+  fireEvent.click(ground);
+  expect(screen.queryByText(/Flak/)).not.toBeInTheDocument();
+  fireEvent.click(aircraft);
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [expect.objectContaining({ flakTargetId: 'target' })],
+  });
 });
 
 it('sends nothing once every weapon is unchecked', () => {
@@ -216,6 +255,31 @@ it('fires homing rounds when the player picks them', () => {
   fireEvent.click(screen.getByTestId('hex-attack-fire'));
   expect(declared(live)[0]?.payload).toMatchObject({
     weaponAttacks: [{ homing: true, toHitNumber: 4 }],
+  });
+});
+
+it('lets the player choose which of several marks a homing round follows', () => {
+  const { live, grid } = battle(
+    0,
+    'Arrow IV',
+    'arrowivhomingammo',
+    [],
+    [],
+    1,
+    true,
+  );
+  const { target } = live.getSession().currentState.units;
+  render(<Screen live={live} grid={grid} hex={target.position} />);
+  fireEvent.click(screen.getByText('click hex'));
+  expect(screen.queryByRole('group', { name: 'Unit to Follow' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
+  expect(
+    screen.getByRole('button', { name: 'Nearest to This Hex' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Second Foe' }));
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ homing: true, homingTargetId: 'second' }],
   });
 });
 

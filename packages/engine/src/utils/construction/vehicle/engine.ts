@@ -17,6 +17,7 @@
 import {
   ENGINE_DEFINITIONS,
   EngineType,
+  isFusionEngineType,
   VehicleOnlyEngineType,
   type VehicleEngineType,
 } from '@/types/construction/EngineType';
@@ -166,8 +167,9 @@ export function computeVehicleEngineWeight(
       ? Math.max(5, modifiedWeight)
       : modifiedWeight,
   );
+  // A value with no definition row stays unshielded.
   const installedWeight = ceilToHalfTon(
-    def?.isFusion || engineType === EngineType.FISSION
+    (def && isFusionEngineType(engineType)) || engineType === EngineType.FISSION
       ? unshieldedWeight * 1.5
       : unshieldedWeight,
   );
@@ -368,9 +370,7 @@ export function computeSupportVehicleEngineWeight(
     : Math.round((roundWeightToGrams(weight) / 1e6) * 2) / 2;
 }
 
-// =============================================================================
 // Validation Result
-// =============================================================================
 
 export interface VehicleEngineValidationResult {
   isValid: boolean;

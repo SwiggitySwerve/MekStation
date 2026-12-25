@@ -230,6 +230,7 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
     mirrorBlocked: null,
     sendGameIntent: jest.fn(() => true),
     intentError: null,
+    reconnectNow: null,
     clearIntentError: jest.fn(),
     pausedInfo: null,
     closedInfo: null,
@@ -459,7 +460,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     ).toBe(mockCapabilities);
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
     expect(last.session).toBe(mockSession.mirrorSession);
-    expect(last.viewer).toBe(GameSide.Player);
+    expect(last.viewer).toEqual([GameSide.Player]);
     expect(last.assigned).toEqual({ kind: 'none' });
   });
 
@@ -479,7 +480,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
 
     await screen.findByTestId('networked-game-surface');
     const last = mockCapabilityInputs[mockCapabilityInputs.length - 1];
-    expect(last.viewer).toBeNull();
+    expect(last.viewer).toEqual([]);
   });
 
   it('shows a terminal Reload action instead of Joining for an unsupported reader', async () => {
@@ -528,6 +529,47 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     }
   });
 
+  it('keeps the finished battle when the server sends the seats again', async () => {
+    mockSession = baseSession('active');
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('networked-game-surface');
+
+    // A watcher who leaves after the end makes the server send this.
+    mockSession = {
+      ...mockSession,
+      lobbyState: { ...lobbyState('active'), status: 'completed' },
+    };
+    rerender(<LobbyPage />);
+
+    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
+  });
+
+  it('shows the finished battle to a player who reloads after the end', async () => {
+    window.sessionStorage.setItem(
+      'mekstation.multiplayer.token.ROOM01',
+      JSON.stringify({ matchId: 'match-1' }),
+    );
+    const answer = global.fetch;
+    // The invite is gone since the launch.
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      answer(
+        String(input).includes('/api/multiplayer/invites/') ? '/gone' : input,
+        init,
+      ),
+    ) as unknown as typeof fetch;
+    mockSession = {
+      ...baseSession('active'),
+      lobbyState: { ...lobbyState('active'), status: 'completed' },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+
+    expect(
+      await screen.findByTestId('networked-game-surface'),
+    ).toBeInTheDocument();
+  });
+
   it("carries the client's rebuild signal all the way to the match controls", async () => {
     // The link the seam exists for (umbrella 19.2, 3b-i): the page is
     // what joins the client binding's `projectionSignal` to the surface
@@ -551,30 +593,6 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(description?.textContent).toContain('rebuilt from authoritative');
   });
 
-  it('renders multiplayer unavailable when the socket closes with a terminal server binding error', async () => {
-    mockSession = {
-      ...baseSession('lobby'),
-      status: 'closed',
-      lobbyState: null,
-      error: {
-        code: 'INTERNAL_ERROR',
-        reason: 'runtime-unavailable',
-      },
-      closedInfo: {
-        code: 'INTERNAL_ERROR',
-        reason: 'runtime-unavailable',
-      },
-    };
-    render(<LobbyPage />);
-    await unlockVault();
-
-    expect(
-      await screen.findByTestId('multiplayer-unavailable-panel'),
-    ).toHaveTextContent('Multiplayer Unavailable');
-    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
-    expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
-  });
-
   it('returns an expired restored credential to the vault prompt while retaining the match route', async () => {
     const expiredWireToken = wireToken('2026-05-19T00:00:01.000Z');
     const expiredToken = decodeTokenFromWire(expiredWireToken);
@@ -595,8 +613,8 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       status: 'closed',
       lobbyState: null,
       closedInfo: {
-        code: 'RECONNECT_LIMIT',
-        reason: 'Unable to reconnect to multiplayer session',
+        code: 'SIGN_IN_EXPIRED',
+        reason: 'Your sign-in has expired.',
       },
     };
 
@@ -605,6 +623,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Vault Password')).toBeInTheDocument(),
     );
+    expect(screen.getByText(/Your sign-in has expired/)).toBeVisible();
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
     ).toBe(JSON.stringify({ matchId: 'match-1' }));
@@ -612,49 +631,49 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(mockReload).not.toHaveBeenCalled();
   });
 
-  it('keeps an unexpired credential on the reconnect path after a transient terminal retry failure', async () => {
-    const validWireToken = wireToken();
-    const validToken = decodeTokenFromWire(validWireToken);
-    if (!validToken) throw new Error('valid test token did not decode');
-    window.sessionStorage.setItem(
-      'mekstation.multiplayer.token.ROOM01',
-      JSON.stringify({
-        state: {
-          wireToken: validWireToken,
-          token: validToken,
-          displayName: 'Host',
+  it.each(['joining', 'lobby', 'active'] as const)(
+    'keeps the page and the sign-in while it reconnects (%s), and the button tries at once',
+    async (stage) => {
+      const reconnectNow = jest.fn();
+      const base = baseSession(stage === 'active' ? 'active' : 'lobby');
+      mockSession = {
+        ...base,
+        status: 'connecting',
+        lobbyState: stage === 'joining' ? null : base.lobbyState,
+        clientLifecycle: {
+          blockedBySequenceCollision: false,
+          pendingIntentCount: 0,
+          ready: false,
+          reconnectScheduled: true,
+          recoveringFromGap: false,
         },
-        matchId: 'match-1',
-      }),
-    );
+        reconnectNow,
+      };
+      render(<LobbyPage />);
+      await unlockVault();
+      const reconnect = await screen.findByRole('button', {
+        name: 'Reconnect',
+      });
+      expect(reconnect).toBeEnabled();
+      fireEvent.click(reconnect);
+      expect(reconnectNow).toHaveBeenCalledTimes(1);
+      expect(mockReload).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('match-closed-panel')).toBeNull();
+    },
+  );
+
+  it('says so when the lobby is no longer on the server', async () => {
     mockSession = {
       ...baseSession('lobby'),
       status: 'closed',
       lobbyState: null,
-      closedInfo: {
-        code: 'RECONNECT_LIMIT',
-        reason: 'Unable to reconnect to multiplayer session',
-      },
+      closedInfo: { code: 'UNKNOWN_MATCH', reason: 'unknown-match' },
     };
-
     render(<LobbyPage />);
-
+    await unlockVault();
     expect(
-      await screen.findByTestId('multiplayer-unavailable-panel'),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText('Vault Password')).not.toBeInTheDocument();
-    expect(
-      window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
-    ).toContain(validWireToken);
-    const reconnect = screen.getByRole('button', { name: 'Reconnect' });
-    expect(
-      screen.getByRole('link', { name: /back to multiplayer/i }),
-    ).toBeVisible();
-    expect(mockReload).not.toHaveBeenCalled();
-    fireEvent.click(reconnect);
-    expect(mockReload).toHaveBeenCalledTimes(1);
-    expect(mockSession.sendGameIntent).not.toHaveBeenCalled();
-    expect(mockSession.sendIntent).not.toHaveBeenCalled();
+      await screen.findByTestId('multiplayer-lobby-closed'),
+    ).toHaveTextContent('This lobby is no longer on the server.');
   });
 
   it.each([

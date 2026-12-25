@@ -2,8 +2,7 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-/** Woods stand two levels high; the map does not record it per hex. */
-const FOLIAGE_LEVEL = 2;
+import { foliageHeight } from './foliage';
 
 function highest(
   features: readonly ITerrainFeature[],
@@ -30,14 +29,11 @@ export function lowestAltitude(
   const depth = highest(features, TerrainType.Water);
   const bridge = highest(features, TerrainType.Bridge);
   const building = highest(features, TerrainType.Building);
-  const wooded = features.some(
-    ({ type }) =>
-      type === TerrainType.LightWoods || type === TerrainType.HeavyWoods,
-  );
+  const trees = foliageHeight(features);
   return Math.max(
     0,
     altitude >= bridge ? bridge : 0,
-    wooded ? FOLIAGE_LEVEL - depth + 1 : 0,
+    trees > 0 ? trees - depth + 1 : 0,
     depth > 0 && !landsOnWater ? 1 : 0,
     building > 0 ? building - depth : 0,
   );

@@ -1,5 +1,5 @@
 /**
- * Combat lifecycle and initiative baseline schema pack (replay-safety PR 4).
+ * Combat lifecycle and initiative baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the eight lifecycle/initiative
  * discriminants the frozen schema-pack-inventory row assigns to this pack:
@@ -7,17 +7,13 @@
  * `PhaseChanged`, `InitiativeRolled`, `InitiativeOrderSet` — registered at
  * baseline v1 with no transitions, keyed by the RUNTIME `GameEventType`
  * values (`game_created`, ...). The `satisfies` clause makes the pack
- * exhaustive against the local eight-member union at compile time; the
- * whole-union composition proof is task 11's job.
+ * exhaustive against the local eight-member union at compile time.
  *
  * Resolved setup/initiative inputs are RETAINED data: `InitiativeRolled`
  * keeps the raw 2d6 values, modifiers, totals, Tactical Genius audit
  * fields, and the consumed `rolls` array as stored payload — validation
- * needs no catalog, clock, or RNG lookup (task 4.3; the contract test
- * pins the import surface).
- *
- * Not wired to production replay: per the change law, packs stay unwired
- * until the task-11 exhaustive-composition proof.
+ * needs no catalog, clock, or RNG lookup (the contract test pins the
+ * import surface).
  */
 
 import { z } from 'zod';
@@ -86,6 +82,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       searchlights: z.literal(true).optional(),
       wholeTorsoLoss: z.literal(true).optional(),
       meleeDamageOnce: z.literal(true).optional(),
+      minesMetOnTheWay: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),

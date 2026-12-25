@@ -40,6 +40,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.EquipmentSwitched,
+    { weaponId: 'light:a', on: true, litUnitIds: ['a', 'b'] },
+    'An unseen unit lights up Atlas and Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
     { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
     'Atlas makes no ghost target',
   ],
@@ -153,6 +158,49 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.GmCorrectionApplied,
     { family: 'rescue', unitId: 'a' },
     'Rescued from the battlefield (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: true,
+      location: 'left_arm',
+      damage: 5,
+      changes: [],
+    },
+    'Attack: 5 damage to Left Arm (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: false,
+      changes: [],
+    },
+    'Attack: Miss (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'equipment',
+      unitId: 'a',
+      hitSequence: 4,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    },
+    'Medium Laser, Left Arm: hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'equipment', unitId: 'a' },
+    'Critical hit taken back (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,
@@ -311,6 +359,21 @@ it('does not say who laid or found a minefield', () => {
     expect(text).toBe('Minefield changed');
     expect(unitId).toBeUndefined();
   }
+});
+
+it.each([
+  ['remove', { damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
+  ['remove', { damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+  // The field is thinner, not gone.
+  ['set', { damagePerLeg: 4 }, 'Minefield changed'],
+])('a shell changes the minefield: %s %j', (operation, minefield, expected) => {
+  const { text } = line(GameEventType.MinefieldChanged, {
+    operation,
+    reason: 'clearing',
+    hex: { q: 1, r: 2 },
+    minefield,
+  });
+  expect(text).toBe(expected);
 });
 
 it('says where an active probe found a minefield', () => {

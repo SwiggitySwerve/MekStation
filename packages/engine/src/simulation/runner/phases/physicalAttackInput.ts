@@ -9,6 +9,7 @@ import {
 } from '@/utils/gameplay/gameSessionPhysicalSupport';
 import { resolveWeaponsFiredForPhysicalAttack } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { depthUnderSurface } from '@/utils/gameplay/movement/fallDrop';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
   isTargetDirectlyAhead,
@@ -31,7 +32,6 @@ import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlig
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
@@ -231,8 +231,8 @@ function isPhysicalAttackUnderwater(
 ): boolean {
   return (
     grid !== undefined &&
-    (waterDepthAtPosition(grid, attacker.position) > 0 ||
-      waterDepthAtPosition(grid, target.position) > 0)
+    (depthUnderSurface(grid, attacker.position) > 0 ||
+      depthUnderSurface(grid, target.position) > 0)
   );
 }
 
@@ -242,5 +242,5 @@ function physicalAttackWaterDepth(
 ): number | undefined {
   return grid === undefined
     ? undefined
-    : waterDepthAtPosition(grid, unit.position);
+    : depthUnderSurface(grid, unit.position);
 }

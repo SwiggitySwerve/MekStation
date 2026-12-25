@@ -20,6 +20,7 @@ import { getTransferCombatLocation } from '@/types/gameplay/CombatLocationHelper
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import { hardenedCriticalModifier } from '../damage';
 import {
   createPSRResolvedEvent,
@@ -34,11 +35,6 @@ import {
 } from '../gameSessionPhysicalLocationDamage';
 import { damageGroups } from '../infantry/platoonFire';
 import { fallWaterDepth } from '../movement/fallDrop';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from '../movement/terrainFeatureQueries';
 import { effectiveSessionGrid } from '../sessionTerrain';
 import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
@@ -272,10 +268,7 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
   let current = session;
   for (const { squad, host } of swarmers(session)) {
     const unit = current.currentState.units[host.id];
-    // The simulator's log has no roster; its units carry the skill.
-    const piloting =
-      current.units?.find(({ id }) => id === host.id)?.piloting ??
-      unit?.piloting;
+    const { piloting } = skillsInBattle(current, host.id);
     const combat = squad.combatState;
     if (
       !unit ||
@@ -286,17 +279,11 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
       continue;
     }
     const grid = effectiveSessionGrid(current, input.grid);
-    const ground = grid
-      ? terrainPilotingModifier(
-          terrainFeaturesFromTag(terrainAt(grid, unit.position)),
-        )
-      : 0;
     const check: IPendingPSR = {
       entityId: unit.id,
       reason: 'Shake off swarming infantry',
       additionalModifier:
-        ground +
-        (combat?.kind === 'squad' && combat.state.hasMagneticClaws ? 5 : 4),
+        combat?.kind === 'squad' && combat.state.hasMagneticClaws ? 5 : 4,
       triggerSource: squad.id,
     };
     const targetNumber = pilotingTargetFor(
@@ -304,6 +291,7 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
       piloting,
       check,
       current.config.optionalRules,
+      { grid },
     );
     const roll = input.d6Roller() + input.d6Roller();
     const passed = roll >= targetNumber;

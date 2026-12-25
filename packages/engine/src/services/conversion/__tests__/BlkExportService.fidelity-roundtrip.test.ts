@@ -17,7 +17,7 @@ import type { IUnitContract } from '@/types/contracts';
 import {
   getBlkExportService,
   type ExportableBlkUnit,
-} from '@/services/conversion/BlkExportService';
+} from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceUnitHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
@@ -608,7 +608,8 @@ describe('BLK export fidelity — Infantry & ProtoMech', () => {
     const reopened = parseBlkOrThrow(blk);
     expect(reopened.motionType).toBe('Jump');
     expect(reopened.rawTags['specialization']).toBe('512');
-    expect(reopened.rawTags['antimek']).toBe('4');
+    expect(reopened.rawTags['antimek']).toBeUndefined();
+    expect(blk).toMatch(/<Troopers Equipment>[^<]*AntiMekGear/);
 
     const mass = computeInfantrySourceConstruction(reopened);
     expect(mass.available).toBe(true);

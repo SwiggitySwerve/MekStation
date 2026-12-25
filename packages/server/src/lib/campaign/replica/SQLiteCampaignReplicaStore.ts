@@ -13,21 +13,15 @@
  * committed rules a page carried live in a second `campaign-replica`
  * stream per grant (`campaignReplicaRulesStreamId`), so item rows never
  * change to carry them.
- *
- * Connection status is process-local. Restart defaults to disconnected
- * (reads still work; mutation intents are refused typed, never queued).
  */
 
 import type Database from 'better-sqlite3';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { CampaignReplicaClock } from '@/lib/campaign/replica/campaignReplicaTypes';
-import type { CampaignReplicaConnectionStatus } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignReplicaIngestResult } from '@/lib/campaign/replica/campaignReplicaTypes';
-import type { CampaignReplicaMutationResult } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignReplicaChainVerifyResult } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { ICampaignReplicaEnvelope } from '@/lib/campaign/replica/campaignReplicaTypes';
-import type { ICampaignReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { ICampaignReplicaReadResult } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { IDeliveryCursor } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignReplicaFold } from '@/lib/campaign/replica/campaignReplicaTypes';
@@ -57,7 +51,6 @@ import {
   parseCampaignReplicaEnvelope,
   replicaEnvelopeToDeliveryItem,
 } from '@/lib/campaign/replica/campaignReplicaEnvelope';
-import { evaluateReplicaMutationIntent } from '@/lib/campaign/replica/campaignReplicaOffline';
 import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { planCampaignReplicaIngest } from '@/lib/campaign/replica/planCampaignReplicaIngest';
@@ -118,7 +111,6 @@ export class SQLiteCampaignReplicaStore {
   private readonly journal: IEventJournal<ICampaignReplicaEnvelope>;
   /** The same handle, typed for the grant's committed-rules stream. */
   private readonly rulesJournal: IEventJournal<ICampaignReplicaRulesEnvelope>;
-  private connectionStatus: CampaignReplicaConnectionStatus = 'disconnected';
   /**
    * Per replica stream id: the last stored revision this instance read
    * and the stream folded through it. Ingest reads only the rows after it
@@ -144,22 +136,6 @@ export class SQLiteCampaignReplicaStore {
       db,
       clock,
     );
-  }
-
-  /**
-   * Updates process-local connection posture. Not persisted: a restart
-   * is disconnected until the channel (task 3.3/3.5) marks connected.
-   */
-  public setConnectionStatus(status: CampaignReplicaConnectionStatus): void {
-    this.connectionStatus = status;
-  }
-
-  /**
-   * Current process-local posture. Restarting the store yields
-   * disconnected even when a cursor is already stored.
-   */
-  public getConnectionStatus(): CampaignReplicaConnectionStatus {
-    return this.connectionStatus;
   }
 
   /**
@@ -206,10 +182,9 @@ export class SQLiteCampaignReplicaStore {
    * Folds the stored replica stream through applyCampaignEvent (via the
    * shared delivery fold) and returns the resume cursor. Empty streams
    * yield empty authoritative state and a null cursor (join from zero).
-   * `fold` is the stream layout's reader; a room-code guest stream passes
-   * `foldRoomCodeGuestReplica` so its hydration snapshot keeps its rules.
-   * It also receives the latest rules fact that stands for the stored items
-   * (`recordCommittedRules`); the default plain fold ignores it.
+   * `fold` is the stream layout's reader. It also receives the latest rules
+   * fact that stands for the stored items (`recordCommittedRules`); the
+   * default plain fold ignores it.
    */
   public async readReplicaState(
     campaignId: string,
@@ -312,20 +287,9 @@ export class SQLiteCampaignReplicaStore {
   }
 
   /**
-   * Mutation-intent gate. Disconnected refuses typed and does not
-   * queue. Connected returns `forward` or `failed`; this adapter never
-   * writes a source campaign stream either way.
-   */
-  public submitMutationIntent(
-    intent: ICampaignReplicaMutationIntent,
-  ): CampaignReplicaMutationResult {
-    return evaluateReplicaMutationIntent(this.connectionStatus, intent);
-  }
-
-  /**
    * Proves the replica stream's journal digest chain. Payload tampers
    * that fail hydrateEvent surface as thrown integrity errors; a
-   * rewritten predecessor surfaces as `chain-break`.
+   * rewritten predecessor surfaces as `chain-break`. Only the tests ask.
    */
   public async verifyChain(
     campaignId: string,

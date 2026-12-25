@@ -15,16 +15,9 @@
 
 import type { GameSide } from '@/types/gameplay';
 
-// =============================================================================
-// Public Types
-// =============================================================================
+import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 
-/**
- * Default pilot skills used when a unit has no assigned pilot. Mirrors
- * BattleTech's "regular pilot" baseline.
- */
-export const DEFAULT_GUNNERY = 4;
-export const DEFAULT_PILOTING = 5;
+// Public Types
 
 /**
  * Heat sink type indicator used when computing dissipation. `single`
@@ -134,9 +127,7 @@ export interface IForceSummary {
   readonly warnings: readonly string[];
 }
 
-// =============================================================================
 // Derivation
-// =============================================================================
 
 /**
  * Derive a force summary from a normalized input. Skips entries flagged
@@ -164,24 +155,6 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
 
   if (validUnits.some((unit) => unit.pilotNotLoaded)) {
     warnings.push('Average skills leave out pilots who are not loaded');
-  }
-
-  // Empty force shortcut — keep numeric fields zeroed, spas empty.
-  // Freeze so consumers can't mutate the snapshot (Force Config
-  // Stability requirement).
-  if (validUnits.length === 0) {
-    return Object.freeze({
-      side: input.side,
-      totalBV: 0,
-      totalTonnage: 0,
-      heatDissipation: 0,
-      avgGunnery: null,
-      avgPiloting: null,
-      weaponDamagePerTurnPotential: 0,
-      spaSummary: Object.freeze([]) as readonly IForceSummarySpaEntry[],
-      unitCount: 0,
-      warnings: Object.freeze(warnings) as readonly string[],
-    });
   }
 
   let totalBV = 0;
@@ -276,6 +249,4 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
   });
 }
 
-// =============================================================================
 // Adapter — Engine Adapted Units
-// =============================================================================

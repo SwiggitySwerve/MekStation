@@ -950,7 +950,8 @@
     inset-inline: 0;
     z-index: 40;
     display: flex;
-    max-height: min(352px, 55dvh);
+    /* Nine rows of 44 px, the most a unit has, with padding and border. */
+    max-height: min(406px, 55dvh);
     flex-direction: column;
     justify-content: flex-start;
     overflow: auto;
@@ -1378,6 +1379,13 @@
   left: 0.5rem;
   right: 0.5rem;
   line-height: 1.25;
+}
+
+/* The name ends before the icon a finger gets to unassign the block. */
+@media (pointer: coarse) {
+  .criticalMergedSlot:has(> button) > .criticalMergedLabel {
+    right: 3.5rem;
+  }
 }
 
 .criticalMergedContinuation > .criticalMergedLabel,

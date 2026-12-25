@@ -2,15 +2,13 @@ import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IIndirectFireResolution,
-  WeaponFireMode,
-} from '@/types/gameplay/IndirectFireInterfaces';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
 import { callableShots } from '@/utils/gameplay/calledShots';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
@@ -41,7 +39,6 @@ import { buildSelectedAMSWeaponMounts } from './InteractiveSession.actions.attac
 import { withNemesisShots } from './InteractiveSession.actions.attackNemesis';
 import {
   attackPreResolutionForInteractiveAttack,
-  deriveCommittedAttackProjection,
   enrichAttackDeclaredEventFromProjection,
   indirectInterveningTerrainEffects,
 } from './InteractiveSession.actions.attackProjection';
@@ -77,10 +74,10 @@ export interface IDeclareAttackGroupOptions {
 
 /**
  * Declare one target group WITHOUT locking the attacker — the volley path
- * (`attack-phase-intent-composer` design D2) declares one group per target,
- * primary first, then locks once after the final group so a multi-target
- * volley commits atomically. The single-target `applyInteractiveSessionAttack`
- * wraps this with the lock, preserving its legacy byte-for-byte behavior.
+ * declares one group per target, primary first, then locks once after the final
+ * group so a multi-target volley commits atomically. The single-target
+ * `applyInteractiveSessionAttack` wraps this with the lock, preserving its
+ * legacy byte-for-byte behavior.
  */
 export function declareInteractiveSessionAttackGroup(
   request: IApplyAttackInput,
@@ -205,20 +202,16 @@ function declareAttackGroup(
     attackerIsRepresentedVehicle,
     resolvedTargetHex,
   });
-  const committedAttackProjection = deriveCommittedAttackProjection({
+  const committedAttackProjection = projectCommittedAttack({
     input,
     weaponAttacks: usableWeaponAttacks,
     targetHex: resolvedTargetHex,
   });
-  const attackPreResolution = attackPreResolutionForInteractiveAttack({
+  const indirectFireResolution = attackPreResolutionForInteractiveAttack({
     input,
     committedAttackProjection,
     usableWeaponAttacks,
   });
-  const indirectFireResolution: IIndirectFireResolution | undefined =
-    attackPreResolution?.kind === 'indirect'
-      ? attackPreResolution.resolution
-      : undefined;
   if (weaponsInRange.length === 0) {
     return appendAttackInvalid(
       input.session,
@@ -338,7 +331,7 @@ function declareAttackGroup(
     declaredWeapons,
     attackRange,
     attackRangeBracket,
-    attackPreResolution,
+    indirectFireResolution,
     resolvedTargetHex,
     targetPartialCover,
     directLos?.hasLOS
@@ -371,7 +364,7 @@ function declareAttackGroup(
   return session;
 }
 
-/** One target group of a composed volley (design D2 compile-down shape). */
+/** One target group of a composed volley (compile-down shape). */
 export interface IVolleyGroup {
   readonly targetId: string;
   readonly weaponIds: readonly string[];

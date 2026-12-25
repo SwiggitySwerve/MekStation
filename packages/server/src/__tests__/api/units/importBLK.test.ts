@@ -27,7 +27,7 @@ import fixedWingFixtures from '@/services/units/handlers/__tests__/fixtures/fixe
 import locationFixtures from '@/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import { createAerospaceHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
@@ -743,7 +743,7 @@ it.each(aerospaceSources)(
               )
             : parseExpected(
                 parsed.data.document,
-                createConventionalFighterHandler(),
+                new ConventionalFighterUnitHandler(),
               );
     const { unit } = expected;
     const isSmallCraft = kind === 'smallcraft';

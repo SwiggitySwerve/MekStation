@@ -32,7 +32,10 @@ import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
-import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
+import {
+  type INativeAttackHit,
+  resolveNativeAttackHitEvents,
+} from '@/utils/gameplay/nativeAttackHitEvents';
 import { withBattleQuirks } from '@/utils/gameplay/quirkModifiers';
 import { entryAt, itemAt } from '@/utils/indexed';
 
@@ -166,7 +169,8 @@ export function synchronizeNativeRunnerHeat(state: IGameState): IGameState {
 
 /** Native hit resolution and replay are shared with GameEngine/InteractiveSession. */
 export function tryResolveNativeRunnerHit(
-  options: Parameters<typeof resolveWeaponHit>[0],
+  options: Parameters<typeof resolveWeaponHit>[0] &
+    Pick<INativeAttackHit, 'glancingModifier'>,
 ): IGameState | null {
   const { currentState, events, weapon, d6Roller } = options;
   const targetState = entryAt(currentState.units, options.targetId);
@@ -209,6 +213,7 @@ export function tryResolveNativeRunnerHit(
     attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
+    glancingModifier: options.glancingModifier,
     laterHit: options.ammoSpent,
     attackDirection: options.firingArc,
     grid: options.grid,

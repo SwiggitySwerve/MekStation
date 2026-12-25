@@ -1,7 +1,7 @@
 /**
  * Game Intent Mapping — `IGameIntent` → server `IIntentPayload`.
  *
- * Per `complete-multiplayer-game-surface` D3: a player's tactical-map
+ * A player's tactical-map
  * action is encoded as an `IGameIntent` (the `multiplayer-sync` contract
  * — abstract `type` + `payload`) and forwarded to the server as an
  * `Intent` envelope. The server's wire protocol (`IIntentPayload` in
@@ -50,15 +50,14 @@ import {
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
-// =============================================================================
 // Action payload shapes
-// =============================================================================
 
 /**
  * Movement-declaration payload carried by a `declareMovement`
@@ -187,9 +186,7 @@ export interface IEjectPayload {
 
 export type WithdrawalEdge = 'north' | 'south' | 'east' | 'west';
 
-// =============================================================================
 // Intent constructors
-// =============================================================================
 
 /**
  * Build a typed `IGameIntent` for a tactical-map action. `authorPeerId`
@@ -359,17 +356,17 @@ export function concedeIntent(
   return { type: 'concede', payload, authorPeerId };
 }
 
-/** A value the game master sets; the server takes it from the host alone. */
+/** What the game master sets; the server takes it from the host alone. */
 export function gmCorrectionIntent(
   authorPeerId: string,
-  payload: IGmCorrectionAppliedPayload,
+  corrections: readonly IGmCorrectionAppliedPayload[],
 ): IGameIntent {
+  // One value goes alone, as every server reads it.
+  const payload = corrections.length === 1 ? corrections[0] : corrections;
   return { type: 'gmCorrection', payload, authorPeerId };
 }
 
-// =============================================================================
 // Server-wire translation
-// =============================================================================
 
 /**
  * Translate an `IGameIntent` into the server's `IIntentPayload` wire
@@ -580,7 +577,6 @@ function toWithdrawIntent(payload: unknown): IIntentPayload | null {
 
 function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { side } = payload;
-  if (side !== GameSide.Player && side !== GameSide.Opponent) return null;
-  return { kind: 'Concede', side };
+  const side = ALL_GAME_SIDES.find((each) => each === payload.side);
+  return side ? { kind: 'Concede', side } : null;
 }

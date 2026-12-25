@@ -43,6 +43,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import {
   declareAttack,
@@ -58,7 +59,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -379,13 +379,11 @@ describe.each(CONTEXTS)(
           weapons,
           'p1',
         );
-        const projected = deriveCommittedAttackProjection({
+        const projected = projectCommittedAttack({
           input: {
             session: pivoted,
             attackerId: 'p1',
             targetId: 'e1',
-            weaponIds: weapons.map((w) => w.id),
-            weaponsByUnit: new Map([['p1', weapons]]),
             grid,
           },
           weaponAttacks,
@@ -567,7 +565,7 @@ describe('mixed vehicle mounts combined with mixed weapon categories', () => {
           weapons: weaponAttacks,
           range: 2,
           rangeBracket: RangeBracket.Short,
-          indirectFireResolutionInput: undefined,
+          indirectFireResolution: undefined,
           targetHex: ctx.targetPosition,
           targetPartialCover: false,
           interveningTerrainEffects: [],
@@ -627,7 +625,7 @@ describe('homogeneous short-range compact declarations', () => {
         weapons: weaponAttacks,
         range: 2,
         rangeBracket: RangeBracket.Short,
-        indirectFireResolutionInput: undefined,
+        indirectFireResolution: undefined,
         targetHex: ctx.targetPosition,
         targetPartialCover: false,
         interveningTerrainEffects: [],
@@ -643,13 +641,11 @@ describe('homogeneous short-range compact declarations', () => {
     expect(chinPivotValues(raw.modifiers)).toEqual([1]);
     expect(raw.weaponToHits).toBeUndefined();
 
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input: {
         session: pivoted,
         attackerId: 'p1',
         targetId: 'e1',
-        weaponIds: chinWeapons.map((w) => w.id),
-        weaponsByUnit: new Map([['p1', chinWeapons]]),
         grid,
       },
       weaponAttacks,
@@ -765,13 +761,11 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
           'p1',
         );
 
-        const projected = deriveCommittedAttackProjection({
+        const projected = projectCommittedAttack({
           input: {
             session: owned,
             attackerId: 'p1',
             targetId: 'e1',
-            weaponIds: weapons.map((w) => w.id),
-            weaponsByUnit: new Map([['p1', weapons]]),
             grid,
           },
           weaponAttacks,
@@ -791,7 +785,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
             weapons: weaponAttacks,
             range: 2,
             rangeBracket: RangeBracket.Short,
-            indirectFireResolutionInput: undefined,
+            indirectFireResolution: undefined,
             targetHex: ctx.targetPosition,
             targetPartialCover: false,
             interveningTerrainEffects: [],
@@ -932,13 +926,11 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
       'p1',
     );
 
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input: {
         session: pivoted,
         attackerId: 'p1',
         targetId: 'e1',
-        weaponIds: weapons.map((w) => w.id),
-        weaponsByUnit: new Map([['p1', weapons]]),
         grid,
       },
       weaponAttacks,
@@ -958,7 +950,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
         weapons: weaponAttacks,
         range: 2,
         rangeBracket: RangeBracket.Short,
-        indirectFireResolutionInput: undefined,
+        indirectFireResolution: undefined,
         targetHex: ctx.targetPosition,
         targetPartialCover: false,
         interveningTerrainEffects: [],
@@ -1062,13 +1054,11 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
       pivoted: true,
       turretType: TurretType.NONE,
     });
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input: {
         session: forcedPivot,
         attackerId: 'p1',
         targetId: 'e1',
-        weaponIds: bodyWeapons.map((w) => w.id),
-        weaponsByUnit: new Map([['p1', bodyWeapons]]),
         grid,
       },
       weaponAttacks,
@@ -1085,7 +1075,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
         weapons: weaponAttacks,
         range: 2,
         rangeBracket: RangeBracket.Short,
-        indirectFireResolutionInput: undefined,
+        indirectFireResolution: undefined,
         targetHex: ctx.targetPosition,
         targetPartialCover: false,
         interveningTerrainEffects: [],

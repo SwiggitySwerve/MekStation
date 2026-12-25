@@ -16,22 +16,13 @@ import type {
   ISameBuildingContext,
 } from './lineOfSight.types';
 
+import { foliageHeight, foliageLevel } from './foliage';
 import { coordToKey } from './hexMath';
 import { terrainBlocksNonDiagramLOS } from './lineOfSight.geometry';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { isDropShipUnit, isGroundedUnit } from './unitFootprint';
 
 export const GROUNDED_DROPSHIP_COVER_HEIGHT = 10;
-
-/**
- * Parse terrain features from a hex's terrain string.
- * Handles both simple terrain type strings and JSON-encoded feature arrays.
- */
-export function parseTerrainFeatures(
-  terrainString: string,
-): readonly ITerrainFeature[] {
-  return terrainFeaturesFromString(terrainString);
-}
 
 /**
  * Get the effective height of a terrain feature for LOS blocking.
@@ -63,7 +54,7 @@ export function getTerrainHeight(
     return Math.max(1, Math.trunc(feature.level));
   }
 
-  return props.losBlockHeight;
+  return foliageHeight([feature]) || props.losBlockHeight;
 }
 
 export function isFuelTankFeature(
@@ -268,9 +259,9 @@ export function coveringDropShip(
 export function interveningLosDensity(feature: ITerrainFeature): number {
   switch (feature.type) {
     case TerrainType.LightWoods:
-      return 1;
     case TerrainType.HeavyWoods:
-      return 2;
+    case TerrainType.Jungle:
+      return foliageLevel(feature);
     case TerrainType.HeavyIndustrial:
     case TerrainType.PlantedField:
       return 1;
@@ -341,7 +332,7 @@ export function terrainFeatureAffectsLOS(options: {
 function buildingFeatureForTerrain(
   terrainString: string | undefined,
 ): ITerrainFeature | undefined {
-  return parseTerrainFeatures(terrainString ?? TerrainType.Clear).find(
+  return terrainFeaturesFromString(terrainString ?? TerrainType.Clear).find(
     (feature) => feature.type === TerrainType.Building,
   );
 }

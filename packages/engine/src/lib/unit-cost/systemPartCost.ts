@@ -7,10 +7,7 @@
  */
 import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 
-import {
-  mapStructureType,
-  mapTechBase,
-} from '@/services/units/unitLoaderService/componentMappers';
+import { mapTechBase } from '@/services/units/unitLoaderService/componentMappers';
 import {
   unitPriceGroup,
   type IGroupedDesign,
@@ -18,6 +15,7 @@ import {
 import {
   getStructurePoints,
   InternalStructureType,
+  mapSerializedStructureType,
 } from '@/types/construction/InternalStructureType';
 
 import { battleArmorPartCost } from './battleArmorCost';
@@ -29,8 +27,8 @@ import {
   cockpitCost,
   engineCost,
   fellBack,
+  frameCost,
   gyroCost,
-  STRUCTURE_COST,
 } from './mechSystemCost';
 import { VARIABLE_PRICES } from './mechVariablePrices';
 import { isSuit, isSuitArmor } from './smallUnitParts';
@@ -88,10 +86,9 @@ function armorPoint(unit: ISizedDesign): number | undefined {
 }
 
 /**
- * One structure point of a location. MekHQ prices a whole location at a tenth
- * of the unit's structure and muscle (parts/meks/MekLocation.java:242-247);
- * tickets count points, so a point is that over the location's points. Sensors
- * and life support in a head are their own parts.
+ * One structure point of a location: tickets count points, so a point is the
+ * price of the whole frame over the location's points. Sensors and life support
+ * in a head are their own parts.
  */
 function structurePoint(
   unit: ISizedDesign,
@@ -99,7 +96,7 @@ function structurePoint(
 ): number | undefined {
   const source = unit.structure?.type;
   if (source === undefined) return undefined;
-  const type = mapStructureType(source, mapTechBase(unit.techBase));
+  const type = mapSerializedStructureType(source, mapTechBase(unit.techBase));
   if (fellBack(type === InternalStructureType.STANDARD, source))
     return undefined;
   const name = location.replace(/[^a-z]/g, '');
@@ -108,9 +105,7 @@ function structurePoint(
   const tsm = mechCostSlots(unit).some((slot) =>
     slot.key.endsWith('triplestrengthmyomer'),
   );
-  const whole =
-    0.1 * (STRUCTURE_COST[type][0] + (tsm ? 16_000 : 2_000)) * unit.tonnage;
-  return whole / points;
+  return frameCost(type, tsm, unit.tonnage) / points;
 }
 
 /** A 'Mech cost term for the unit; undefined where it leaves it unpriced. */

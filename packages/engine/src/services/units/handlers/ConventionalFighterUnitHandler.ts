@@ -41,9 +41,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // Conventional Fighter Unit Handler
-// ============================================================================
 
 /**
  * Handler for conventional fighter units
@@ -224,15 +222,4 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
   protected calculateTypeSpecificBV(unit: IConventionalFighter): number {
     return calculateAerospaceBVFromUnit(unit).final;
   }
-}
-
-// ============================================================================
-// Registration Helper
-// ============================================================================
-
-/**
- * Create Conventional Fighter handler instance
- */
-export function createConventionalFighterHandler(): ConventionalFighterUnitHandler {
-  return new ConventionalFighterUnitHandler();
 }

@@ -131,6 +131,10 @@ export interface IWeaponAttackData {
   readonly landsTurn?: number;
   /** An artillery round that follows a TAG mark. */
   readonly homing?: true;
+  /** The enemy it follows if several are marked; otherwise the nearest. */
+  readonly homingTargetId?: string;
+  /** The enemy in the air an artillery shell bursts at. */
+  readonly flakTargetId?: string;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
   /** Friendly Nemesis-podded units these missiles go for first, in order. */
@@ -523,9 +527,7 @@ export interface IToHitModifier {
   readonly description?: string;
 }
 
-// =============================================================================
 // Extended Combat Event Payloads
-// =============================================================================
 
 export interface ICriticalHitResolvedPayload {
   readonly unitId: string;
@@ -573,7 +575,7 @@ export type IPSRTriggeredPayload = {
   readonly triggerSource: string;
   /**
    * The unit's pilot piloting skill BEFORE per-trigger and cumulative
-   * modifiers (i.e. the raw value from `IGameUnit.piloting`). Consumers
+   * modifiers (the raw skill of who drives at that moment). Consumers
    * use this to render the full PSR target-number arithmetic
    * (`basePilotingSkill + additionalModifier + cumulative-mods = TN`)
    * without separately joining to the unit record. Optional for

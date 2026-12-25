@@ -9,7 +9,10 @@ import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
-import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
+import {
+  createSealedChoiceReveal,
+  filterSealedChoices,
+} from '@/lib/battle-session/sealedChoices';
 import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMovementBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
@@ -184,6 +187,9 @@ const declarations = (session: IGameSession) =>
 const heatOf = (session: IGameSession) =>
   declaredMovementHeatForUnit(session.events, 'm1');
 
+/** A computer that finds nowhere to go. */
+const idle = { playMovementPhase: () => null } as never;
+
 describe('moving on after a fall', () => {
   it('stands up and walks on with the MP left, counted once', () => {
     const { fell, order } = scene();
@@ -342,7 +348,7 @@ describe('moving on after a fall', () => {
       unitId: 'm1',
       unit: m1(fell),
       capability: movementByUnit.get('m1')!,
-      botPlayer: undefined as never,
+      botPlayer: idle,
       weaponsByUnit: new Map(),
       gunneryByUnit: new Map(),
       d6Roller: () => 6,
@@ -359,25 +365,31 @@ describe('moving on after a fall', () => {
     expect(declarations(acted).at(-1)?.mpUsed).toBe(4);
   });
 
-  /** A computer that orders the walk of `scene`, for both battle drivers. */
+  /**
+   * A computer that orders the walk of `scene`, for both battle drivers, and
+   * none after the fall.
+   */
   const walker = ({ route, facing }: ReturnType<typeof scene>) =>
     ({
-      playMovementPhase: () => ({
-        type: GameEventType.MovementDeclared,
-        payload: {
-          unitId: 'm1',
-          from: route[0],
-          to: route[2],
-          facing,
-          movementType: MovementType.Walk,
-          path: route.slice(0, 3),
-          mpUsed: 3,
-          heatGenerated: 1,
-        },
-      }),
+      playMovementPhase: ({ mpSpent }: { readonly mpSpent?: number }) =>
+        mpSpent
+          ? null
+          : {
+              type: GameEventType.MovementDeclared,
+              payload: {
+                unitId: 'm1',
+                from: route[0],
+                to: route[2],
+                facing,
+                movementType: MovementType.Walk,
+                path: route.slice(0, 3),
+                mpUsed: 3,
+                heatGenerated: 1,
+              },
+            },
     }) as never;
 
-  it('has the computer stand when its own move falls', () => {
+  it('has the computer only stand when it finds nowhere to go', () => {
     const made = scene();
     const queue = [1, 1, 1, 1];
 
@@ -401,7 +413,7 @@ describe('moving on after a fall', () => {
     });
   });
 
-  it('has the simulator stand a unit that fell on the way', () => {
+  it('has the simulator only stand such a unit too', () => {
     const made = scene();
     const queue = [1, 1];
     const events: IGameEvent[] = [];
@@ -441,6 +453,29 @@ describe('moving on after a fall', () => {
     const stood = order(fell, 2, MovementType.Walk);
     expect(seenByOpponent(stood)).toEqual([3, 5]);
     expect(m1(stood).lockState).toBe(LockState.Locked);
+  });
+
+  it('tells the other side of a move before what came of it on the way', () => {
+    // The unit passes its check in the water, so nothing cuts the move short.
+    const { session, order } = scene({ sequencedTurns: true });
+    const { events } = order(session, 2, MovementType.Walk);
+    const told = events.slice(session.events.length).map(({ type }) => type);
+    expect(told).toEqual([
+      GameEventType.MovementDeclared,
+      GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
+      GameEventType.MovementLocked,
+    ]);
+
+    // Sent in order, the move has to be open when its own place comes.
+    const move = events[session.events.length];
+    const openAt = createSealedChoiceReveal(events, move.sequence);
+    expect(openAt(move, () => true)).toBe(true);
+    // Without its lock it stays sealed.
+    const waiting = events.slice(0, -1);
+    expect(
+      createSealedChoiceReveal(waiting, move.sequence + 2)(move, () => true),
+    ).toBe(false);
   });
 });
 
@@ -502,6 +537,31 @@ const refusal = (session: IGameSession) => {
 
 const added = (before: IGameSession, after: IGameSession) =>
   after.events.slice(before.events.length).map((event) => event.type);
+
+describe('a failed stand', () => {
+  it('counts as a walk while its MP is a walk, whatever was ordered', () => {
+    // MegaMek takes the step that failed (MovePathHandler.java:3053).
+    const made = lyingProne();
+    const { position, facing } = m1(made.lying);
+    const tried = applyInteractiveSessionMovement({
+      session: made.lying,
+      grid: made.grid,
+      movementByUnit: made.movementByUnit,
+      unitId: 'm1',
+      to: made.route[1],
+      facing,
+      movementType: MovementType.Run,
+      diceRoller: dice([1, 1]),
+    });
+    expect(declarations(tried).at(-1)).toMatchObject({
+      to: position,
+      standUpSucceeded: false,
+      movementType: MovementType.Walk,
+      mpUsed: 2,
+      heatGenerated: 1,
+    });
+  });
+});
 
 describe('turning while prone', () => {
   it('turns in the hex and stays prone, 1 MP a hexside, with no stand roll', () => {
@@ -592,7 +652,7 @@ describe('turning while prone', () => {
       unitId: 'm1',
       unit: m1(made.fell),
       capability: made.movementByUnit.get('m1')!,
-      botPlayer: undefined as never,
+      botPlayer: idle,
       weaponsByUnit: new Map(),
       gunneryByUnit: new Map(),
       d6Roller: () => 1,

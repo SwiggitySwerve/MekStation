@@ -72,6 +72,7 @@ import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { appendFallMines } from './minefields/sessionMines';
 import { fallWaterDepth } from './movement/fallDrop';
 import { calculatePSRModifiers } from './pilotingSkillRolls';
+import { type IRollGround } from './pilotingSkillRolls/ground';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { criticalSlotsNow } from './weaponExplosion';
@@ -112,19 +113,20 @@ interface IFallStep {
 
 /**
  * The piloting target of a check, for a fall that never rolled it: the skill
- * plus the unit's damage, quirks and the check's own modifier.
+ * plus the unit's damage, quirks, the ground and the check's own modifier.
  */
 export function pilotingTargetFor(
   unit: IUnitGameState,
   piloting: number,
   psr: IPendingPSR,
-  optionalRules?: readonly string[],
+  optionalRules: readonly string[] | undefined,
+  ground: IRollGround,
 ): number {
   return calculatePSRModifiers({
     psr,
     componentDamage: unit.componentDamage ?? buildDefaultComponentDamageState(),
     pilotWounds: unit.pilotWounds,
-    ...buildPsrUnitModifierInputs(unit),
+    ...buildPsrUnitModifierInputs(unit, ground),
     optionalRules,
     pilotingSkill: piloting,
   }).reduce((target, modifier) => target + modifier.value, piloting);
@@ -409,22 +411,13 @@ function appendFallCritical(
     criticalHitModifier,
   };
   const result = throughArmor
-    ? processTAC(
-        unitId,
-        location,
-        manifest,
-        components,
-        d6Roller,
-        undefined,
-        edge,
-      )
+    ? processTAC(unitId, location, manifest, components, d6Roller, edge)
     : resolveCriticalHits(
         unitId,
         location,
         manifest,
         components,
         d6Roller,
-        undefined,
         undefined,
         edge,
       );

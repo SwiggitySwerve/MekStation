@@ -73,6 +73,15 @@ it('shows a GM damage correction on the replay pips', () => {
   expect(leftArm(damage(2, 0, 17))).toMatchObject({ leftArm: 'structure' });
   expect(leftArm(damage(2, 5, 9))).toMatchObject({ leftArm: 'structure' });
   expect(leftArm(damage(2, 0, 0))).toMatchObject({ leftArm: 'destroyed' });
+  const attack = event(2, {
+    family: 'attack',
+    unitId: 'player-1',
+    attackerId: 'opponent-1',
+    attackSequence: 1,
+    hit: false,
+    changes: [{ location: 'left_arm', armor: 0, structure: 17 }],
+  });
+  expect(leftArm(attack)).toMatchObject({ leftArm: 'structure' });
 });
 
 it('leaves tokens alone for a correction of no single unit', () => {
@@ -89,4 +98,64 @@ it('leaves tokens alone for a correction of no single unit', () => {
   expect(deriveHexMapStateFromEvents(events, 3).tokens).toEqual(
     deriveHexMapStateFromEvents(events.slice(2), 3).tokens,
   );
+});
+
+it('takes the mark of a critical hit off the replay map with the hit', () => {
+  const slot = {
+    unitId: 'player-1',
+    location: 'left_arm',
+    slotIndex: 4,
+    componentType: 'weapon',
+    componentName: 'Medium Laser',
+  };
+  const typed = (
+    sequence: number,
+    type: GameEventType,
+    payload: Record<string, unknown>,
+  ) => ({ ...event(sequence, payload), type }) as IGameEvent;
+  const hit = (sequence: number) => [
+    typed(sequence, GameEventType.CriticalHitResolved, {
+      ...slot,
+      effect: 'weapon_destroyed',
+      destroyed: true,
+    }),
+    typed(sequence + 1, GameEventType.ComponentDestroyed, slot),
+  ];
+  const events = [
+    typed(0, GameEventType.GameCreated, {
+      config: { mapRadius: 5 },
+      units: [
+        {
+          id: 'player-1',
+          name: 'Atlas',
+          side: 'player',
+          unitType: 'BattleMech',
+          structureByLocation: { left_arm: 17 },
+        },
+      ],
+    }),
+    ...hit(1),
+    event(3, {
+      family: 'equipment',
+      unitId: 'player-1',
+      hitSequence: 1,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    }),
+    ...hit(4),
+  ];
+  const leftArm = (cursor: number) => {
+    const [token] = deriveHexMapStateFromEvents(events, cursor).tokens;
+    if (!('armorPipState' in token)) return undefined;
+    const pips = token.armorPipState?.locations;
+    return pips && 'leftArm' in pips ? pips.leftArm : undefined;
+  };
+  const whole = leftArm(0);
+  expect(leftArm(2)).toBe('structure');
+  expect(leftArm(3)).toBe(whole);
+  // The same slot is hit again afterwards.
+  expect(leftArm(5)).toBe('structure');
 });

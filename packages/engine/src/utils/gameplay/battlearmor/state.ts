@@ -14,9 +14,7 @@ import type {
 
 import { itemAt } from '@/utils/indexed';
 
-// =============================================================================
 // Constructors
-// =============================================================================
 
 /**
  * Parameters to initialize a fresh BA combat state at battle start.
@@ -80,9 +78,7 @@ export function createBattleArmorCombatState(
   };
 }
 
-// =============================================================================
 // Accessors
-// =============================================================================
 
 /**
  * Count surviving troopers. One without armor left still fights: each has a
@@ -99,9 +95,7 @@ export function getSurvivingTroopers(state: IBattleArmorCombatState): number {
   return count;
 }
 
-// =============================================================================
 // Mutators (returning new state)
-// =============================================================================
 
 /**
  * Mark a trooper dead. Returns a new state.

@@ -9,17 +9,19 @@ import {
   readCoopCampaignToken,
   readHostedCoopMatch,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { reconnectDelayMs } from '@/lib/multiplayer/reconnectDelay';
+import {
+  credentialExpired,
+  credentialExpiry,
+} from '@/lib/multiplayer/credentialExpiry';
+import { createReconnector } from '@/lib/multiplayer/reconnector';
 import { startSilenceDeadline } from '@/lib/multiplayer/silenceDeadline';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import {
   isCampaignWireEvent,
   type CampaignHostCommand,
   type ICampaignEvent,
-  type ICampaignReconcileBattleIntent,
 } from '@/types/campaign/CampaignSync';
 import {
-  decodeTokenFromWire,
   encodeTokenForWire,
   type IPlayerToken,
 } from '@/types/multiplayer/Player';
@@ -31,6 +33,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
+import { trackCampaignGmAway } from './campaignGmAway';
 import { markCoopSessionEnded } from './coopSessionEnded';
 
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;
@@ -42,16 +45,19 @@ export interface ICampaignSyncTransport {
   readonly campaignId?: string;
   sendProposal(proposal: IGuestProposal): void;
   sendDecision(proposalId: string, decision: GmDecision): void;
-  sendHostIntent(
-    intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
-  ): void;
+  sendHostIntent(intent: CampaignHostCommand): void;
   /**
    * `forPlayerId`: the game master picks for that player. `asDefault`: keep
-   * the pick that stands, if there is one.
+   * the pick that stands, if there is one. `ground`: the words for the ground
+   * the game master chose for the mission, sent with their own pick.
    */
   sendParticipation(
     participation: ICampaignParticipationPayload,
-    options?: { readonly forPlayerId?: string; readonly asDefault?: boolean },
+    options?: {
+      readonly forPlayerId?: string;
+      readonly asDefault?: boolean;
+      readonly ground?: string;
+    },
   ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   onError(handler: (error: unknown) => void): () => void;
@@ -146,17 +152,11 @@ export function connectCampaignSyncTransport(
   // Set between a drop and the first frame the server answers a rejoin with.
   let rejoining = false;
   let refusedForGood = false;
-  let retries = 0;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
   const reconnectListeners = new Set<(reconnecting: boolean) => void>();
   const setReconnecting = (next: boolean): void => {
     if (reconnecting === next) return;
     reconnecting = next;
     [...reconnectListeners].forEach((listener) => listener(next));
-  };
-  const stopRetry = (): void => {
-    if (retryTimer !== null) clearTimeout(retryTimer);
-    retryTimer = null;
   };
   const notifyClosed = (): void => {
     if (closed) return;
@@ -261,9 +261,7 @@ export function connectCampaignSyncTransport(
         decision,
       });
     },
-    sendHostIntent: (
-      intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
-    ) => {
+    sendHostIntent: (intent: CampaignHostCommand) => {
       sendEnvelope({
         kind: 'CampaignHostIntent',
         matchId: options.matchId,
@@ -313,7 +311,7 @@ export function connectCampaignSyncTransport(
     },
     close: () => {
       notifyClosed();
-      stopRetry();
+      reconnector.stop();
       stopHeartbeat();
       stopSilence();
       releaseActiveTransport(transport);
@@ -341,7 +339,8 @@ export function connectCampaignSyncTransport(
         // Whoever waits for an answer to something already sent will not get it.
         emitError(new Error('Campaign connection lost; reconnecting'));
       }
-      scheduleRetry();
+      // An error listener may have closed the transport.
+      if (!closed) reconnector.lost();
     };
     // Started at the socket's creation, so one that never opens is covered. A
     // silent socket's close() may not fire onclose for a long time, so it is
@@ -392,7 +391,7 @@ export function connectCampaignSyncTransport(
         retryJoin = rejoining && RETRY_JOIN_REFUSALS.has(refusal);
       } else {
         rejoining = false;
-        retries = 0;
+        reconnector.stop();
       }
       const event = campaignEventFromMessage(message);
       if (event) lastSeq = Math.max(lastSeq, event.sequence);
@@ -436,34 +435,32 @@ export function connectCampaignSyncTransport(
     expectFrame();
   };
   const finish = (): void => {
-    stopRetry();
+    reconnector.stop();
     notifyClosed();
     releaseActiveTransport(transport);
   };
-  const scheduleRetry = (): void => {
-    // An error listener may have closed the transport.
-    if (closed || retryTimer !== null) return;
-    retries += 1;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
-      if (closed) return;
-      adoptRenewedBearer();
-      // No socket while the bearer is expired: the server would refuse it.
-      if (credentialExpired(wireToken)) {
-        if (outOfCredential()) finish();
-        else scheduleRetry();
-        return;
-      }
-      try {
-        socket = createSocket();
-      } catch (error) {
-        logger.warn('Campaign reconnect could not open a socket', error);
-        scheduleRetry();
-        return;
-      }
-      attach(socket);
-    }, reconnectDelayMs(retries));
-  };
+  const reconnector = createReconnector(() => {
+    const previous = socket;
+    // Open and rejoining: that try has worked.
+    if (previous.readyState === 1) return;
+    adoptRenewedBearer();
+    // No socket while the bearer is expired: the server would refuse it.
+    if (credentialExpired(wireToken)) {
+      if (outOfCredential()) finish();
+      else reconnector.lost();
+      return;
+    }
+    try {
+      socket = createSocket();
+    } catch (error) {
+      logger.warn('Campaign reconnect could not open a socket', error);
+      reconnector.lost();
+      return;
+    }
+    attach(socket);
+    // One that was still connecting is given up.
+    if (previous.readyState === 0) previous.close();
+  });
   attach(socket);
 
   setActiveTransport(options.matchId, transport);
@@ -532,8 +529,10 @@ function setActiveTransport(
   next: ICampaignSyncTransport | null,
 ): void {
   if ((activeTransports.get(matchId) ?? null) === next) return;
-  if (next) activeTransports.set(matchId, next);
-  else activeTransports.delete(matchId);
+  if (next) {
+    activeTransports.set(matchId, next);
+    trackCampaignGmAway(next);
+  } else activeTransports.delete(matchId);
   [...(activeObservers.get(matchId) ?? [])].forEach((observer) => {
     try {
       observer();
@@ -625,16 +624,6 @@ function snapshotAckRevision(event: {
     revision >= 0
     ? revision
     : null;
-}
-
-/** The expiry the credential names, in epoch ms; NaN when it names none. */
-function credentialExpiry(wireToken: string): number {
-  return Date.parse(decodeTokenFromWire(wireToken)?.expiresAt ?? '');
-}
-
-/** Whether the credential names an expiry that has passed. */
-function credentialExpired(wireToken: string): boolean {
-  return credentialExpiry(wireToken) <= Date.now();
 }
 
 /** The log revision a baseline frame includes, or -1 for any other frame. */

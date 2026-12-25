@@ -53,14 +53,28 @@ const AMMO_EXCLUSIONS = byId([
     enhancedlrm5-semi-guided ac-2-ap-ammo ac-2-precision-ammo ac-5-ap-ammo
     lb-2-x-ammo lb-5-x-ammo lrm-fragmentation-ammo lrm-swarm-ammo
     lrm-thunder-ammo srm-fragmentation-ammo srm-inferno-ammo
-    srm-tandem-charge-ammo
+    srm-tandem-charge-ammo clan-ammo-iatm-3-iiw clan-ammo-iatm-6-iiw
+    clan-ammo-iatm-9-iiw clan-ammo-iatm-12-iiw clan-ammo-iatm-3-imp
+    clan-ammo-iatm-6-imp clan-ammo-iatm-9-imp clan-ammo-iatm-12-imp
+    narc-explosivepods inarc-ecm-pods inarc-explosive-pods
+    inarc-haywire-pods inarc-nemesis-pods
     `,
   ],
-  // AeroUtil:156-159.
+  // MekUtil:1277 and AeroUtil:156-159 allow it; TankUtil and ProtoMekUtil have
+  // no such rule.
   [
-    [UnitType.SMALL_CRAFT],
+    [...VEHICLES, UnitType.PROTOMECH, UnitType.SMALL_CRAFT],
     `
     coolant-pod-registry
+    `,
+  ],
+  // A second record of narc-ammo, and rounds that name no launcher size: they
+  // hold one number of shots for every size, and the catalog has each size.
+  [
+    [...GROUND, ...AERO, UnitType.PROTOMECH, UnitType.BATTLE_ARMOR],
+    `
+    narc-pods atm-standard-ammo atm-er-ammo atm-he-ammo lrm-ammo mrm-ammo
+    srm-ammo streak-srm-ammo
     `,
   ],
   // Its record has no weight per shot, so a suit with it cannot be weighed.
@@ -182,6 +196,14 @@ const ITEM_EXCLUSIONS = byId([
     [UnitType.BATTLE_ARMOR],
     `
     babattlemechniu mission-equipment-storage
+    `,
+  ],
+  // MegaMek has no such weapons (no name of theirs in EquipmentType), so a
+  // unit's file would lose them. A saved design keeps its own.
+  [
+    [...GROUND, ...AERO, UnitType.BATTLE_ARMOR],
+    `
+    improved-medium-laser improved-small-laser
     `,
   ],
   // Nor do these families have the weight rule of these items.

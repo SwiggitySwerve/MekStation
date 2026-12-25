@@ -1,4 +1,7 @@
-import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
+import {
+  intentRefusalMessage,
+  SETTLING_REFUSAL,
+} from '@/lib/multiplayer/server/intentRefusal';
 import {
   ClientMessageSchema,
   HEARTBEAT_TIMEOUT_MS,
@@ -22,7 +25,7 @@ import {
 } from './MatchHostRegistry';
 
 export interface IWireMatchSocket extends IMatchSocket {
-  on(event: 'message', listener: (data: unknown) => void): this;
+  on(event: 'message' | 'pong', listener: (data: unknown) => void): this;
   on(event: 'close' | 'error', listener: () => void): this;
 }
 
@@ -35,6 +38,7 @@ type HostLike = Pick<
   | 'handleDeliveryAck'
   | 'handleIntent'
   | 'noteInbound'
+  | 'notePong'
   | 'releaseConnection'
 >;
 
@@ -49,6 +53,8 @@ export interface IMatchHostRegistryLike {
    * is known and must close with MATCH_QUARANTINED.
    */
   isQuarantined?(matchId: string): boolean;
+  /** Whether the server is fighting this battle itself. */
+  isSettling?(matchId: string): boolean;
 }
 
 export interface IBindMultiplayerSocketConnectionDeps {
@@ -58,7 +64,7 @@ export interface IBindMultiplayerSocketConnectionDeps {
   diceSeed?: number;
   connectionKey?: string;
   registry?:
-    | Pick<MatchHostRegistry, 'getOrCreate' | 'isQuarantined'>
+    | Pick<MatchHostRegistry, 'getOrCreate' | 'isQuarantined' | 'isSettling'>
     | IMatchHostRegistryLike;
   logger?: Pick<Console, 'error' | 'warn' | 'log'>;
 }
@@ -127,6 +133,7 @@ export async function bindMultiplayerSocketConnection({
         );
       });
   });
+  socket.on('pong', (data) => boundContext?.host.notePong(socket, data));
   const cleanupBoundSocket = (): void => {
     boundContext?.cleanup();
   };
@@ -154,7 +161,7 @@ export async function bindMultiplayerSocketConnection({
     host.releaseConnection(connectionKey);
   };
 
-  // Authority-audit PR 2: membership-gated admission. No baseline,
+  // Membership-gated admission. No baseline,
   // replay, or event payload flows before the resolver returns an
   // active viewer; refusal already sent typed AUTH_REJECTED + Close.
   const viewer = await host.admitSocket(
@@ -371,14 +378,14 @@ async function dispatchEnvelope({
 }
 
 /**
- * WHAT: picks MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
- * WHY: null used to mean only "unknown"; a quarantined match is known
- * and must not be described as missing.
+ * WHAT: picks MATCH_SETTLING, MATCH_QUARANTINED or UNKNOWN_MATCH when getOrCreate is null.
+ * WHY: a quarantined match is known and must not be described as missing.
  */
 function refusalForMissingHost(
   registry: IBindMultiplayerSocketConnectionDeps['registry'],
   matchId: string,
 ): { readonly code: IErrorCode; readonly reason: string } {
+  if (registry?.isSettling?.(matchId) === true) return SETTLING_REFUSAL;
   const check = registry?.isQuarantined;
   if (typeof check === 'function' && check(matchId)) {
     return { code: 'MATCH_QUARANTINED', reason: 'match-quarantined' };

@@ -19,7 +19,7 @@ import { getQualityLetter } from '@/types/campaign/quality/PartQuality';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
 import {
   campaignUnitQuirks,
-  maintenanceCycleMultiplier,
+  getRuggedMaintenanceMultiplier,
   maintenanceQuirkModifiers,
 } from '@/utils/gameplay/quirkModifiers';
 
@@ -127,7 +127,7 @@ export function createMaintenanceProcessor(
           options,
           campaign.unitMaxStates?.[unitId]?.maintenanceQuirks,
         );
-        const rugged = maintenanceCycleMultiplier(quirks);
+        const rugged = getRuggedMaintenanceMultiplier(quirks);
         const length = rugged > 1 ? { cycleLength: cycle * rugged } : {};
         const cycleDays = before.cycleDays + pace;
         if (cycleDays < cycle * rugged) {

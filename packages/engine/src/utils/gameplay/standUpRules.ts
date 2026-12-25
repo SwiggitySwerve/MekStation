@@ -1,5 +1,6 @@
 import type {
   IGameUnit,
+  IHexGrid,
   IMovementCapability,
   MovementStandUpArmActuator,
   IUnitGameState,
@@ -63,21 +64,23 @@ export function movementAttemptsStandUp(
   );
 }
 
-/** The session roster, including pilot skill, is authoritative at commit. */
+/** The stand-up roll of a unit in a battle with a roster. */
 export function projectRosterStandUpPsr(
   unitState: IUnitGameState,
   unit: Pick<IGameUnit, 'piloting' | 'unitType'>,
   movementCapability: IMovementCapability | undefined,
   standUpMode: StandUpMode,
   optionalRules: readonly string[] | undefined,
+  grid: IHexGrid | undefined,
 ): IStandUpPsrProjection {
   return projectStandUpPsr({
     unitState,
-    unitPiloting: unit.piloting,
+    unitPiloting: unitState.piloting ?? unit.piloting,
     unitType: unit.unitType,
     movementCapability,
     standUpMode,
     optionalRules,
+    grid,
   });
 }
 
@@ -88,6 +91,7 @@ export function projectStandUpPsr({
   movementCapability,
   standUpMode = 'normal',
   optionalRules = [],
+  grid,
 }: {
   readonly unitState: IUnitGameState;
   readonly unitPiloting?: number;
@@ -95,13 +99,15 @@ export function projectStandUpPsr({
   readonly movementCapability?: IMovementCapability;
   readonly standUpMode?: StandUpMode;
   readonly optionalRules?: readonly string[];
+  /** The board the unit stands up on. */
+  readonly grid: IHexGrid | undefined;
 }): IStandUpPsrProjection {
   const psr = createStandingUpPSR(unitState.id);
   const modifiers = calculatePSRModifiers({
     psr,
     componentDamage: unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unitState.pilotWounds,
-    ...buildPsrUnitModifierInputs(unitState),
+    ...buildPsrUnitModifierInputs(unitState, { grid }),
     optionalRules,
     unitType: unitState.unitType ?? unitType,
     pilotingSkill: unitPiloting,

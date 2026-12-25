@@ -17,15 +17,11 @@ import {
 
 import type { D6Roller } from '../diceTypes';
 
+import { skillsInBattle } from '../crewSeats';
 import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { isBurning } from '../hexFire';
 import { depthUnderSurface } from '../movement/fallDrop';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from '../movement/terrainFeatureQueries';
 import { effectiveSessionGrid, terrainFeaturesAt } from '../sessionTerrain';
 import { appendImplantReactions } from '../suicideImplants';
 import { pilotingTargetFor, unitFallEvents } from '../unitFall';
@@ -69,18 +65,12 @@ function dropOnSwarmer<Log extends ICombatLog>(
   squadId: string,
   { d6Roller, grid }: IAfterMove,
 ): Log {
-  const piloting =
-    log.units?.find(({ id }) => id === unit.id)?.piloting ?? unit.piloting;
+  const { piloting } = skillsInBattle(log, unit.id);
   if (piloting === undefined) return log;
-  const board = effectiveSessionGrid(log, grid);
   const check: IPendingPSR = {
     entityId: unit.id,
     reason: DROP_ON_SWARM_REASON,
-    additionalModifier: board
-      ? terrainPilotingModifier(
-          terrainFeaturesFromTag(terrainAt(board, unit.position)),
-        )
-      : 0,
+    additionalModifier: 0,
     triggerSource: squadId,
   };
   const targetNumber = pilotingTargetFor(
@@ -88,6 +78,7 @@ function dropOnSwarmer<Log extends ICombatLog>(
     piloting,
     check,
     log.config.optionalRules,
+    { grid: effectiveSessionGrid(log, grid) },
   );
   const roll = d6Roller() + d6Roller();
   const passed = roll >= targetNumber;

@@ -1,6 +1,5 @@
 /**
- * Candidate path verification (add-authoritative-history-branches task 2.3;
- * design D2).
+ * Candidate path verification.
  *
  * Before a candidate may activate, its history has to be shown to be
  * REPRODUCIBLE and PROJECTABLE. This module answers both, and closes the

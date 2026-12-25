@@ -46,6 +46,16 @@ function matchAuthorityScope(matchId: string): {
   return { authorityType: 'match', authorityId: matchId };
 }
 
+/** How far the server is with a battle it settles, or why it gave up. */
+export type MatchSettlement =
+  | {
+      readonly state: 'running';
+      readonly step: 'fighting' | 'saving';
+      readonly turn: number;
+      readonly turnLimit: number;
+    }
+  | { readonly state: 'failed'; readonly message: string };
+
 export interface IRegistryDeps {
   /** Match store the registry hands to every host. Defaults to `getDefaultMatchStore()`. */
   store?: IMatchStore;
@@ -69,6 +79,11 @@ export class MatchHostRegistry {
    */
   private quarantine: ReplayQuarantineRegistry;
   private blocked: readonly IMatchRecoveryBlock[] = [];
+  /**
+   * The battles the server settles, by match id. Kept in memory only: after a
+   * restart such a battle is an ordinary running one again.
+   */
+  readonly settlements = new Map<string, MatchSettlement>();
 
   constructor(deps: IRegistryDeps = {}) {
     this.store = deps.store ?? getDefaultMatchStore();
@@ -84,8 +99,13 @@ export class MatchHostRegistry {
     return this.quarantine.isQuarantined(matchAuthorityScope(matchId));
   };
 
+  /** Whether the server fights this battle itself, so nobody may open it. */
+  isSettling = (matchId: string): boolean =>
+    this.settlements.get(matchId)?.state === 'running';
+
   /**
-   * Get or create a host for `matchId`. Returns null if the match is
+   * Get or create a host for `matchId`. Returns null if the server is
+   * settling the match, if the match is
    * quarantined (recovery refused its authority) or if the match meta
    * doesn't exist in the store — the caller MUST create the meta via
    * the REST `POST /matches` route before opening a WebSocket.
@@ -110,6 +130,7 @@ export class MatchHostRegistry {
     matchId: string,
     options: { diceSeed?: number } = {},
   ): Promise<ServerMatchHost | null> => {
+    if (this.isSettling(matchId)) return null;
     const existing = this.hosts.get(matchId);
     if (existing && !existing.isClosed()) return existing;
 
@@ -184,7 +205,7 @@ export class MatchHostRegistry {
   };
 
   /**
-   * harden-multiplayer-transport (M2), design D3 — server-startup match
+   * Server-startup match
    * recovery. Enumerates every `active` match in the durable store,
    * rebuilds a `ServerMatchHost` for each by replaying its persisted
    * event log, and registers the rebuilt hosts so the WebSocket upgrade
@@ -252,6 +273,12 @@ export class MatchHostRegistry {
     typeof repairHostedEncounterCompletions
   > => repairHostedEncounterCompletions(this.store);
 
+  /** Puts finished co-op battles on the campaigns that still miss them. */
+  settleUnrecordedMissions = async (): Promise<void> => {
+    const { settleUnrecordedMissions } = await import('./coopBattleSettlement');
+    await settleUnrecordedMissions(this.store);
+  };
+
   /** Writes the replays of finished matches the library does not have yet. */
   retryUnsavedReplays = async (): Promise<void> => {
     const { retryUnsavedReplays } = await import('./publishMatchReplay');
@@ -275,6 +302,8 @@ export class MatchHostRegistry {
    * server shutdown.
    */
   closeMatch = async (matchId: string): Promise<void> => {
+    if (this.isSettling(matchId))
+      throw new Error('The server is settling this battle.');
     // A delete/shutdown arriving during bootstrap must close its result.
     await this.inFlight.get(matchId)?.catch(() => null);
     const host = this.hosts.get(matchId);
@@ -295,6 +324,7 @@ export class MatchHostRegistry {
     });
     this.hosts.clear();
     this.blocked = [];
+    this.settlements.clear();
     this.quarantine = new ReplayQuarantineRegistry();
   };
 }
@@ -332,7 +362,7 @@ function removeStaleLobbiesAtBoot(): void {
 }
 
 /**
- * harden-multiplayer-transport (M2), design D3 — server-startup
+ * Server-startup
  * bootstrap. Run ONCE at server boot (before the WebSocket upgrade
  * handler starts accepting connections): re-instantiates a
  * `ServerMatchHost` for every `active` match found in the durable
@@ -368,7 +398,9 @@ export async function bootstrapMultiplayerServer(
   );
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
-  // After both: an ended match is closed and its encounter link settled.
+  // Before the replays: a stop in between leaves the replay unsaved.
+  await getMatchHostRegistry().settleUnrecordedMissions();
+  // After all: an ended match is closed and its encounter link settled.
   await getMatchHostRegistry().retryUnsavedReplays();
   if (result.recovered > 0 || result.failed > 0) {
     logger.info(
@@ -403,7 +435,7 @@ function checkpointWriteFailureReason(error: unknown): string {
  * then the writes, so the writes no longer delay the first reconnect by
  * more than one match's write (it yields to pending I/O before each).
  *
- * Each write is the same row recovery used to write inline. A failure is
+ * Each write is one checkpoint row. A failure is
  * logged and the next write still runs: a checkpoint is a cache, and a
  * missing row only means the next boot replays from an earlier base.
  * SQLite I/O failures (full, read-only, busy, I/O) log at warn; anything

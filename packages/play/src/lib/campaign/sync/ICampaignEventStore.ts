@@ -1,23 +1,18 @@
 /**
- * Shared Campaign State — campaign event log persistence contract (CO1).
+ * Shared Campaign State — campaign event log persistence contract.
  *
  * `ICampaignEventStore` is the campaign-tier analogue of the combat
  * `IMatchStore`: an ordered, gap-free, typed, transactionally-appended
- * event log. Per design D2 the campaign event log is a SEPARATE log
- * from the per-match combat event log; the two are linked by id, never
- * merged.
+ * event log. The campaign event log is a SEPARATE log from the per-match
+ * combat event log; the two are linked by id, never merged.
  *
  * The contract is deliberately small and async so a production
- * implementation can persist the log alongside the campaign save
- * (through `add-campaign-persistence`'s store) without leaking
- * persistence details into callers. CO1 ships an in-memory
- * implementation; wiring it to the durable campaign store is mechanical
- * and additive.
+ * implementation can persist the log alongside the campaign save without
+ * leaking persistence details into callers.
  *
  * Key invariants (mirror of `IMatchStore`):
- *   - `appendEvent` is transactional all-or-nothing — a sequence
- *     collision MUST reject with `CampaignEventSequenceCollisionError`
- *     and leave the log untouched.
+ *   - `appendCommandBatch` is transactional all-or-nothing — a sequence
+ *     collision answers `sequence-conflict` and leaves the log untouched.
  *   - `getEvents(campaignId, fromSeq?)` returns events with
  *     `sequence >= fromSeq`, ascending, with no gaps.
  */
@@ -32,7 +27,7 @@ import type {
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 /**
- * Thrown when an `appendEvent` call uses a `sequence` number that
+ * Thrown when a combat outcome's batch uses a `sequence` number that
  * already exists for the campaign. The campaign-tier analogue of
  * `MatchStoreSequenceCollisionError`. A hard error — the host treats it
  * as a server bug (two concurrent writers to the same campaign).
@@ -221,7 +216,7 @@ export interface ICampaignEventStore
     Partial<ICampaignSessionParticipantPort>,
     Partial<IParticipantDeliveryCursorPort> {
   /**
-   * The D10 batch commit (task 1.2): commit one command's whole
+   * The D10 batch commit: commit one command's whole
    * contiguous event batch plus its expected post-state digest atomically
    * at the expected head. Both the journal-backed and the in-memory
    * stores provide it, so client retry identity is adapter-compatible.
@@ -266,16 +261,9 @@ export interface ICampaignEventStore
   ) => Promise<CampaignCombatOutcomeInboxResult>;
 
   /**
-   * Append a single campaign event. Sequence collisions MUST reject
-   * with `CampaignEventSequenceCollisionError`. Implementations are
-   * responsible for transactional all-or-nothing behaviour — exactly
-   * one of two same-sequence appends succeeds.
-   */
-  appendEvent(campaignId: string, event: ICampaignEvent): Promise<void>;
-
-  /**
    * Return all events for `campaignId` with `sequence >= fromSeq`
-   * (default 0), in ascending sequence order with no gaps. An unknown
+   * (default 0), in ascending sequence order with no gaps, at most the
+   * first `limit` of them when one is given. An unknown
    * campaign returns an empty list (the log simply has not been written
    * to yet) — there is no "campaign not found" error here because the
    * log is created lazily on first append.
@@ -283,6 +271,7 @@ export interface ICampaignEventStore
   getEvents(
     campaignId: string,
     fromSeq?: number,
+    limit?: number,
   ): Promise<readonly ICampaignEvent[]>;
 
   /**

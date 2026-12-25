@@ -36,6 +36,7 @@ import { hasSixSideVehicleHull } from '@/utils/construction/vehicle/structure';
 
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
+import { encodeBlkArmorType } from './BlkArmorCodes';
 import {
   barArmorTypeCode,
   extractBlkIdentity,
@@ -47,7 +48,6 @@ import {
 } from './BlkExportCommon';
 import {
   formatArmorTechCode,
-  formatArmorTypeCode,
   formatMotionType,
 } from './BlkExportServiceCore.formatters';
 import { tag } from './BlkExportServiceCore.writers';
@@ -178,7 +178,7 @@ export function exportVehicleUnit(
         armorTypeCode =
           typeof unit.armorType === 'number'
             ? unit.armorType
-            : Number(formatArmorTypeCode(unit.armorType));
+            : encodeBlkArmorType(unit.armorType);
       }
       // BLKFile.java:501-525. Native zero denotes an unstated rating.
       if (rawBar != null && rawBar !== 0) {
@@ -189,7 +189,7 @@ export function exportVehicleUnit(
       armorTypeCode =
         typeof unit.armorType === 'number'
           ? unit.armorType
-          : Number(formatArmorTypeCode(unit.armorType));
+          : encodeBlkArmorType(unit.armorType);
     }
 
     let structuralTechRating: number | undefined;

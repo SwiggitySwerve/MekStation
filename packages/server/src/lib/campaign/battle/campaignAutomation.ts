@@ -2,20 +2,27 @@
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
  */
+import { abandonsUnit } from '@/engine/aiAbandon';
 import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
 import { chooseAIBombing } from '@/engine/aiBombing';
 import { chooseAIFlight } from '@/engine/aiFlight';
 import { giveGearOrder } from '@/engine/aiGearOrders';
-import { chooseAIMovement } from '@/engine/aiMovementPlanning';
+import { holdsFireToLeave } from '@/engine/aiHoldFire';
+import {
+  chooseAIMovement,
+  planAuthoritativeAIMovement,
+} from '@/engine/aiMovementPlanning';
 import {
   chooseAIPhysicalAttack,
   shouldAIDodge,
 } from '@/engine/aiPhysicalAttack';
 import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
+import { withRetreats } from '@/engine/GameEngine.retreat';
 import {
   buildEnemyAIUnits,
   chooseInteractiveAntiMekOrder,
   chooseInteractiveGearOrders,
+  chooseInteractiveShelterFire,
   chooseInteractiveWeaponAttack,
 } from '@/engine/InteractiveSession.ai';
 import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
@@ -24,11 +31,18 @@ import {
   type CampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { plannedShotOrders } from '@/simulation/ai/AISwitchedGear';
 import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
-import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameStatus,
+  MovementType,
+  type IGameSession,
+  type IRetreatTriggeredPayload,
+} from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -36,6 +50,12 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+import {
+  clearableWeaponJams,
+  mayOrderWeaponJamCleared,
+} from '@/utils/gameplay/vehicleWeaponJam';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
 import {
@@ -43,6 +63,19 @@ import {
   type ICampaignBattle,
   resolveCampaignAction,
 } from './campaignBattle';
+
+/** What a unit that does not fire does instead (`lockHeldFire`). */
+function clearedJam(
+  session: IGameSession,
+  unitId: string,
+): CampaignAction | undefined {
+  if (mayOrderTurretJamCleared(session, unitId))
+    return { kind: 'ClearTurretJam', unitId };
+  const weaponId = clearableWeaponJams(
+    entryAt(session.currentState.units, unitId),
+  ).find((id) => mayOrderWeaponJamCleared(session, unitId, id));
+  return weaponId ? { kind: 'ClearWeaponJam', unitId, weaponId } : undefined;
+}
 
 export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const { session, deployment } = battle;
@@ -69,8 +102,18 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     session.units,
   );
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
-  const gunnery = maps.gunneryByUnit.get(unitId);
+  const gunnery = unit.gunnery ?? maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
+  // A crippled unit is told to withdraw first; its turn goes on after that.
+  const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(
+    session.events.length,
+  );
+  if (order) {
+    const { edge } = order.payload as IRetreatTriggeredPayload;
+    return { kind: 'Withdraw', unitId, edge };
+  }
+  if (abandonsUnit(session, unitId, { ...maps, grid }))
+    return { kind: 'Eject', unitId };
   if (phase === GamePhase.Movement && isInFlight(unit)) {
     // A pass flies the aircraft straight on.
     const orders = chooseAIFlight(session, unitId, grid);
@@ -114,7 +157,12 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       };
     }
     if (!proposal) return pass;
-    const { to, facing, movementType, backward } = proposal.payload;
+    const { to, facing, movementType, backward, avoidsBuildings } =
+      proposal.payload;
+    // The shortest way would lead through a wall.
+    const { path } = avoidsBuildings
+      ? planAuthoritativeAIMovement({ ...turn, moveEvent: proposal })
+      : {};
     return {
       kind: 'Move',
       unitId,
@@ -122,10 +170,17 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       facing,
       movementType,
       ...(backward ? { backward } : {}),
+      ...(path ? { path: [...path] } : {}),
     };
   }
+  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId))
+    return clearedJam(session, unitId) ?? pass;
   if (phase === GamePhase.WeaponAttack) {
-    const bombing = chooseAIBombing(session, unitId, grid);
+    const bombing = chooseAIBombing(
+      session,
+      unitId,
+      viewerKnownSessionUnits(session, grid, unit.side),
+    );
     if (bombing)
       return {
         kind: 'Bomb',
@@ -140,13 +195,32 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     });
     const antiMek = chooseInteractiveAntiMekOrder(context, unit, proposal);
     if (antiMek) return { kind: 'Physical', attackerId: unitId, ...antiMek };
+    const shelling = chooseInteractiveShelterFire(context, unit, proposal, {
+      canTwist: composed,
+    });
     // One order to a step; the shots are chosen anew after each.
-    const order = chooseInteractiveGearOrders(context, unit, proposal).find(
-      (gear) => giveGearOrder(session, unitId, gear) !== session,
-    );
+    const order = (
+      shelling
+        ? plannedShotOrders(shelling.turns)
+        : chooseInteractiveGearOrders(context, unit, proposal)
+    ).find((gear) => giveGearOrder(session, unitId, gear) !== session);
     if (order) return { ...order, unitId };
-    if (!proposal) return pass;
-    const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
+    if (shelling) {
+      const { hex, weaponIds: guns, ...shot } = shelling.order;
+      return {
+        kind: 'HexAttack',
+        ...shot,
+        hex: { ...hex },
+        weaponIds: [...guns],
+      };
+    }
+    if (!proposal) return clearedJam(session, unitId) ?? pass;
+    const {
+      targetId,
+      weapons: weaponIds,
+      secondaryFacing,
+      frontTurretFacing,
+    } = proposal.payload;
     const modesByWeaponId = weaponFireModesOf(proposal.payload);
     const aimedLocation = proposal.payload.aimedLocations?.[targetId];
     // The computer calls a direction, never the bare cost of one.
@@ -164,9 +238,9 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(composed && aimedLocation ? { aimedLocation } : {}),
       ...(composed && calledShots ? { calledShots } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
+      ...(frontTurretFacing !== undefined ? { frontTurretFacing } : {}),
     };
   }
-  if (unit.isWithdrawing) return pass;
   const turn = {
     ...context,
     session,

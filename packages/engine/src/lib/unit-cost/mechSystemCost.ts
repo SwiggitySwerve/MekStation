@@ -6,7 +6,6 @@ import {
   mapEngineType,
   mapGyroType,
   mapHeatSinkType,
-  mapStructureType,
   mapTechBase,
   resolveArmorType,
 } from '@/services/units/unitLoaderService/componentMappers';
@@ -23,7 +22,10 @@ import {
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import {
+  InternalStructureType,
+  mapSerializedStructureType,
+} from '@/types/construction/InternalStructureType';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
 import { roundStandardConstructionMass } from '@/utils/construction/roundedMass';
 
@@ -34,7 +36,7 @@ import {
 } from './mechCostSlots';
 
 /** MCC:54-78. */
-const COCKPIT_COST: Readonly<Record<CockpitType, number>> = {
+export const COCKPIT_COST: Readonly<Record<CockpitType, number>> = {
   [CockpitType.STANDARD]: 200_000,
   [CockpitType.SMALL]: 175_000,
   [CockpitType.COMMAND_CONSOLE]: 700_000,
@@ -71,7 +73,7 @@ const ENGINE_BASE_COST: Readonly<Record<EngineType, number>> = {
 };
 
 /** MCC:95-103: the price per started 100 points of walk MP x tonnage. */
-const GYRO_COST: Readonly<Record<GyroType, number>> = {
+export const GYRO_COST: Readonly<Record<GyroType, number>> = {
   [GyroType.STANDARD]: 300_000,
   [GyroType.XL]: 750_000 * 0.5,
   [GyroType.COMPACT]: 400_000 * 1.5,
@@ -81,7 +83,7 @@ const GYRO_COST: Readonly<Record<GyroType, number>> = {
 };
 
 /** MCC:197-218: price per ton of the unit, [normal, superheavy]. */
-export const STRUCTURE_COST: Readonly<
+const STRUCTURE_COST: Readonly<
   Record<InternalStructureType, readonly [number, number]>
 > = {
   [InternalStructureType.STANDARD]: [400, 4_000],
@@ -92,6 +94,17 @@ export const STRUCTURE_COST: Readonly<
   [InternalStructureType.ENDO_COMPOSITE]: [3_200, 6_400],
   [InternalStructureType.REINFORCED]: [6_400, 0],
 };
+
+/**
+ * One location's frame: a tenth of the unit's structure and muscle, whichever
+ * location it is (MekHQ e7adc2c6f parts/meks/MekLocation.java:242-247).
+ */
+export const frameCost = (
+  type: InternalStructureType,
+  tripleStrength: boolean,
+  tonnage: number,
+): number =>
+  0.1 * (STRUCTURE_COST[type][0] + (tripleStrength ? 16_000 : 2_000)) * tonnage;
 
 /** A mapper falls back to Standard; say so unless the file asked for it. */
 export function fellBack(mapped: boolean, source: string): boolean {
@@ -147,7 +160,7 @@ export function mechStructureCost(
     unpriced.add('internal structure');
     return 0;
   }
-  const type = mapStructureType(source, mapTechBase(unit.techBase));
+  const type = mapSerializedStructureType(source, mapTechBase(unit.techBase));
   if (fellBack(type === InternalStructureType.STANDARD, source)) {
     unpriced.add(`internal structure ${source}`);
     return 0;

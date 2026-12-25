@@ -1,6 +1,5 @@
 /**
- * Versioned audience catalog for the live match wire (authority-audit
- * PR 8, design D2).
+ * Versioned audience catalog for the live match wire.
  *
  * v2 declares an EXPLICIT decision for every GameEventType the match
  * wire can carry. Tactical declarations are sealed to their actor and

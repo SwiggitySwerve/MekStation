@@ -6,7 +6,7 @@
  * Each processor receives the current campaign state and returns an updated
  * campaign with events describing what happened.
  *
- * This is the backbone for all Phase 2 campaign systems (turnover, repair,
+ * This is the backbone for all campaign systems (turnover, repair,
  * financial, faction standing, etc.) — they register processors into this pipeline.
  *
  * Based on MekHQ's CampaignNewDayManager 24-phase ordering.

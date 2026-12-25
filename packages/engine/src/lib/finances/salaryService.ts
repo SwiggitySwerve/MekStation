@@ -36,9 +36,7 @@ import { campaignRankSystem } from '../campaign/ranks/rankSystems';
 import { DEFAULT_DAILY_SALARY } from './FinanceService';
 import { getBaseSalaryForRole, type RoleSalaries } from './salaryRoles';
 
-// =============================================================================
 // Experience Level Types
-// =============================================================================
 
 /**
  * Experience level categories for salary calculation.
@@ -59,9 +57,7 @@ export type ExperienceLevel =
   | 'elite'
   | 'legendary';
 
-// =============================================================================
 // Salary Lookup Tables
-// =============================================================================
 
 /**
  * Salary multiplier by experience level.
@@ -88,9 +84,7 @@ export const SPECIAL_MULTIPLIERS = {
   secondaryRoleRatio: 0.5,
 } as const;
 
-// =============================================================================
 // Experience Level Helper
-// =============================================================================
 
 /**
  * XP thresholds for experience levels.
@@ -139,9 +133,7 @@ export function getExperienceLevel(
   return 'ultra_green';
 }
 
-// =============================================================================
 // Salary Options
-// =============================================================================
 
 /**
  * Options that affect salary calculation.
@@ -178,9 +170,7 @@ export function createSalaryOptions(
   };
 }
 
-// =============================================================================
 // Salary Calculation
-// =============================================================================
 
 /**
  * The multiplier of a skill level, Green 1 to Elite 4; MekHQ's numbers where
@@ -262,9 +252,7 @@ export function monthlySalary(
     : new Money(DEFAULT_DAILY_SALARY * 30 * options.salaryMultiplier);
 }
 
-// =============================================================================
 // Salary Breakdown
-// =============================================================================
 
 /**
  * Breakdown of monthly salary costs for a campaign.
@@ -282,18 +270,6 @@ export interface SalaryBreakdown {
   readonly personnelCount: number;
   /** Individual salary entries (pilotId → salary) */
   readonly entries: ReadonlyMap<string, Money>;
-}
-
-/**
- * Checks if a roster entry is eligible for salary payment.
- * Excludes bondsmen, KIA and departed entries, including legacy departure
- * markers.
- *
- * @param entry - The roster entry to check
- * @returns True if eligible for salary
- */
-export function isEligibleForSalary(entry: ICampaignRosterEntry): boolean {
-  return isRosterPilotPaid(entry);
 }
 
 /**
@@ -343,7 +319,7 @@ export function calculateTotalMonthlySalary(
   }
 
   for (const entry of rosterEntries) {
-    if (!isEligibleForSalary(entry)) {
+    if (!isRosterPilotPaid(entry)) {
       continue;
     }
 

@@ -1,6 +1,6 @@
 /**
- * The D10 command -> append pipeline for one campaign batch, extracted
- * from `CampaignMatchHost` (umbrella 8.4 follow-on; finding #40).
+ * The command -> append pipeline for one campaign batch, extracted
+ * from `CampaignMatchHost`.
  *
  * WHY IT MOVED. Enforcing the host's single-writer property added a lock
  * and six door acquisitions to `CampaignMatchHost`, which pushed the file

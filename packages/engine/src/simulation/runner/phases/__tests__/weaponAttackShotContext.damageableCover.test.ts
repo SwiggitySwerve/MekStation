@@ -19,6 +19,7 @@ import type {
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
+  FiringArc,
   Facing,
   GameEventType,
   GamePhase,
@@ -204,7 +205,7 @@ describe('weaponAttackShotContext — shared damageable cover (F1/F2/F3)', () =>
       weapon: MEDIUM_LASER,
       attackRoll: 8,
       toHitNumber: 5,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: shotContext!.targetPartialCover,
       damageableCoverProvider: shotContext!.damageableCoverProvider,
       grid,
@@ -309,7 +310,7 @@ describe('weaponAttackShotContext — shared damageable cover (F1/F2/F3)', () =>
       weapon: LRM_10,
       attackRoll: 12,
       toHitNumber: 10,
-      firingArc: 'front',
+      firingArc: FiringArc.Front,
       partialCover: shotContext!.targetPartialCover,
       damageableCoverProvider: shotContext!.damageableCoverProvider,
       grid,

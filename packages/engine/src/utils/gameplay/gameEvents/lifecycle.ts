@@ -42,15 +42,14 @@ interface ICreateGameCreatedEventInput {
 }
 
 /**
- * Per `link-encounters-to-replays` PR 3: optional `encounterMeta` is
- * stamped onto the GameCreated event payload when the session
- * originates from an encounter launch. Snapshot semantics — see
- * `IEncounterMeta` doc comment. Null/omitted for non-encounter
- * sessions (swarm runner, raw quick-game). Carried verbatim onto the
- * payload so the replay-library backfill scan can recover the
- * per-encounter fields without resolving any external references.
+ * Optional `encounterMeta` is stamped onto the GameCreated event payload when
+ * the session originates from an encounter launch. Snapshot semantics — see
+ * `IEncounterMeta` doc comment. Null/omitted for non-encounter sessions (swarm
+ * runner, raw quick-game). Carried verbatim onto the payload so the
+ * replay-library backfill scan can recover the per-encounter fields without
+ * resolving any external references.
  *
- * Per `add-scenario-objective-engine`: optional `objectives` carries
+ * Optional `objectives` carries
  * the placed objective markers so `deriveState` can reconstruct the
  * objective map from the event log. Omitted for destruction-only
  * scenarios.
@@ -81,6 +80,7 @@ export function createGameCreatedEvent(
     units: input.units,
     ...searchlightOpening(input.config),
     ...TORSO_LOSS_OPENING,
+    minesMetOnTheWay: true,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),

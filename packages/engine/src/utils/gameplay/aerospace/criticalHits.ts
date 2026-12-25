@@ -40,10 +40,6 @@ import {
   engineIsGone,
 } from './state';
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export type AerospaceCritCategory = 'none' | AerospaceComponent;
 
 /** The hit location roll of the hit that calls for the critical. */
@@ -92,14 +88,14 @@ export interface IResolveAerospaceCriticalHitParams {
   readonly arc: AerospaceArc;
   readonly state: IAerospaceCombatState;
   readonly location: IAerospaceLocationRoll;
+  /** What the hit adds to the roll. */
+  readonly modifier?: number;
   /** Without it there is no gun to destroy and no quirk or implant. */
   readonly unit?: IStruckAircraft;
   readonly diceRoller?: D6Roller;
 }
 
-// ============================================================================
 // What each location roll puts at risk
-// ============================================================================
 
 /** The results for the location rolls 2 to 12, in order. */
 type CritTable = Readonly<
@@ -212,9 +208,7 @@ export function aerospaceCritForLocation(
   return result;
 }
 
-// ============================================================================
 // Apply a lasting result to state
-// ============================================================================
 
 const lastingAppliers: Partial<
   Record<
@@ -250,9 +244,7 @@ export function applyAerospaceCritical(
   return lastingAppliers[category]?.(state) ?? state;
 }
 
-// ============================================================================
 // Resolve
-// ============================================================================
 
 /**
  * The working gun of `arc` that a weapon critical destroys, each as likely as
@@ -345,7 +337,7 @@ export function resolveAerospaceCriticalHit(
   const roller: D6Roller = params.diceRoller ?? defaultD6Roller;
   const roll = roll2d6(roller);
   const category: AerospaceCritCategory =
-    roll.total >= 8
+    roll.total + (params.modifier ?? 0) >= 8
       ? aerospaceCritForLocation(params.state, params.location)
       : 'none';
   const rolled = {

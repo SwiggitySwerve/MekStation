@@ -52,7 +52,7 @@ beforeEach(() => size(390, 844));
 afterEach(() => size(original.width, original.height));
 
 function reach(phase: GamePhase, actor = playerId) {
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
   for (let i = 0; i < 30; i++) {
     const active = campaignActivation(battle.session);
     if (battle.session.currentState.phase === phase && active === actor)
@@ -573,7 +573,7 @@ it.each([
 
 it('tells a watcher who won initiative without offering the choice', () => {
   size(1440, 900);
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
+  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
   while (!pendingInitiativeWinner(battle.session))
     battle = resolveCampaignAction(battle, { kind: 'AdvancePhase' });
   const peer = hosted(battle);
@@ -722,3 +722,28 @@ it('centers the map on the unit whose turn it is only when that setting is on', 
   const framed = await settled(false);
   expect(await settled(true)).not.toBe(framed);
 });
+
+it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
+  'says the hosted designs are loading, not unavailable, until they are known (%s)',
+  (phase) => {
+    size(1440, 900);
+    const props = hosted(reach(phase));
+    const missing = {
+      playerAdapted: undefined,
+      movementCapabilities: undefined,
+    };
+    const view = render(<NetworkedGameSurface {...props} {...missing} />);
+    expect(screen.getByText('Loading unit data')).toBeVisible();
+    expect(screen.queryByText(/Unit data unavailable/)).toBeNull();
+    // Slow loading must not hold the player's turn.
+    expect(
+      screen.getByRole('button', { name: 'Pass Activation' }),
+    ).toBeEnabled();
+
+    view.rerender(
+      <NetworkedGameSurface {...props} {...missing} playerAdapted={[]} />,
+    );
+    expect(screen.queryByText('Loading unit data')).toBeNull();
+    expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
+  },
+);

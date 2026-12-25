@@ -49,6 +49,10 @@ export function terrainStringFromFeatures(
   return JSON.stringify(features);
 }
 
+/**
+ * Parse terrain features from a hex's terrain string.
+ * Handles both simple terrain type strings and JSON-encoded feature arrays.
+ */
 export function terrainFeaturesFromString(
   terrainString: string,
 ): readonly ITerrainFeature[] {

@@ -321,7 +321,7 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     expect(findFieldGunById('gauss-rifle')).toBeUndefined();
     expect(findFieldGunById('isthumper-registry')).toBeUndefined();
 
-    // Fresh bare-row editor addition keeps exact bare-row output.
+    // A fresh editor addition saves bare rows, the gun and its bin.
     const freshStore = createInfantryStore(createDefaultInfantryState());
     freshStore.getState().addFieldGun(buildFieldGun(findFieldGunById('ac2')!));
     const freshSaved = saveFull(freshStore.getState());
@@ -331,6 +331,7 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
         name: 'Autocannon/2',
         location: 'FIELD_GUNS',
       }),
+      { id: 'IS Ammo AC/2', name: 'IS Ammo AC/2', location: 'FIELD_GUNS' },
     ]);
 
     // Unresolved FIELD_GUNS row is not fabricated into state.fieldGuns and fails closed on carrying weight.

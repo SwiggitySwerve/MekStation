@@ -1,5 +1,5 @@
 /**
- * Durable store for campaign authority cutover markers (task 5.2).
+ * Durable store for campaign authority cutover markers.
  *
  * One row per campaign in the `campaign_authority_migration` table
  * (migration 9), payload = the JSON `ICampaignCutoverMarker`. Follows the

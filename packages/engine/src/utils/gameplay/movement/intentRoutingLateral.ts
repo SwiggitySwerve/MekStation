@@ -1,3 +1,5 @@
+import type { MovementTravelMode } from '@/types/gameplay';
+
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   AXIAL_DIRECTION_DELTAS,
@@ -15,7 +17,6 @@ import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMovementProjectionRuleOptions } from './reachableProjectionTypes';
-import type { UnitMovementType } from './types';
 
 import { isInBounds } from '../hexGrid';
 import { coordToKey, hexDistance } from '../hexMath';
@@ -54,7 +55,7 @@ interface ISingleStepForwardLateralLegParams {
   readonly fromFacing: Facing;
   readonly to: IHexCoordinate;
   readonly mode: MovementType;
-  readonly unitMovementType: UnitMovementType;
+  readonly unitMovementType: MovementTravelMode;
   readonly capability: IMovementCapability;
   readonly turnRules: IGroundTurnRules | undefined;
   readonly startsMove: boolean;
@@ -268,6 +269,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
     const standUpProjection = deriveStandUpProjection(
       unit,
       capability,
+      grid,
       standUpMode,
       ruleOptions,
     );

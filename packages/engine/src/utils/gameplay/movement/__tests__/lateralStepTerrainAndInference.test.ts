@@ -106,7 +106,7 @@ function effectCodes(
   effects: readonly MovementTerrainEffect[],
 ): readonly string[] {
   return effects.map((effect) =>
-    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : 'stuck',
+    effect.kind === 'psr' ? (effect.psr.reasonCode ?? '') : effect.kind,
   );
 }
 
@@ -251,7 +251,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
       ).toEqual([PSRTrigger.MovingOnIce]);
     }
 
-    // Ice-covered water triggers ice only, not water.
+    // Ice over water triggers ice only, not water, and may break.
     expect(
       effectCodes(
         planMovementTerrainEffects({
@@ -267,7 +267,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
           steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
         }),
       ),
-    ).toEqual([PSRTrigger.MovingOnIce]);
+    ).toEqual([PSRTrigger.MovingOnIce, 'ice']);
 
     // Swamp depth 1 and quicksand depth 2; swamp-to-swamp and paved swamp exempt.
     expect(
@@ -426,7 +426,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
 });
 
 describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, step-1 context & historical fallback', () => {
-  it('L3: rejects ambiguous MP-only lateral inference at authoritative paths (non-MA, post-stand biped, turnsAreFree, startedProne) while keeping valid Quad post-stand lateral', () => {
+  it('L3: rejects ambiguous MP-only lateral inference at authoritative paths (non-MA, post-stand biped, turnsAreFree) while keeping valid Quad post-stand lateral', () => {
     const grid = makeGrid();
 
     // (a) Authoritative movementContext WITHOUT maneuvering_ace must never classify as lateral.
@@ -530,36 +530,6 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
       'turn',
     ]);
     expect(freeTurnsQuad.turningMpCost).toBe(0);
-
-    // (e) startedProne: true never drops standUp or emits non-0-based steps.
-    const startedProneQuad = decomposeMovementSteps({
-      from: ORIGIN,
-      to: LATERAL_RIGHT,
-      fromFacing: Facing.North,
-      toFacing: Facing.North,
-      movementType: MovementType.Walk,
-      mpUsed: 1,
-      path: [ORIGIN, LATERAL_RIGHT],
-      grid,
-      startedProne: true,
-      movementCapability: {
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        mekLegProfile: 'quad',
-      },
-      movementContext: {
-        declaredMovementType: MovementType.Walk,
-        pilotAbilities: ['maneuvering_ace'],
-      },
-    });
-    expect(startedProneQuad.steps[0]).toMatchObject({
-      kind: 'standUp',
-      index: 0,
-    });
-    expect(startedProneQuad.steps.map((s) => s.index)).toEqual(
-      startedProneQuad.steps.map((_, i) => i),
-    );
   });
 
   it('L4: normalizes step-1 context for lateral water runs while respecting explicit isFirstStep=false', () => {

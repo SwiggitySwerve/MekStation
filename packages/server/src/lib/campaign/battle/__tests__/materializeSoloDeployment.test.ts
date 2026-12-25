@@ -1,5 +1,6 @@
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
@@ -24,8 +25,10 @@ import { ForcePosition, ForceType } from '@/types/force';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { materializeSoloDeployment } from '../materializeSoloDeployment';
+import { opponentCanFight } from '../opponentCanFight';
 import { previewSoloEncounter } from '../soloEncounter';
 import { createSoloPilot, withSoloDatabase } from './soloFixture';
+import { saveProgress } from './soloOperationsFixture';
 
 withSoloDatabase();
 const db = () => getSQLiteService().getDatabase();
@@ -381,6 +384,46 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       worth(encounter.playerForce!.forceId);
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(1.3);
+  });
+
+  it('sends nobody who needs air into a vacuum', () => {
+    const { access } = setupCampaign(mode);
+    // The tables have to exist before the first rollback.
+    counts();
+    const met = (atmosphere: 'standard' | 'vacuum') => {
+      let refs: string[] = [];
+      // Rolled back, so that the same mission is deployed again.
+      expect(() =>
+        inCaller(() => {
+          const { encounterId } = materializeSoloDeployment(access, {
+            ...request,
+            rosterUnitIds: ['unit-a'],
+            conditions: battleConditions({ atmosphere }),
+          });
+          const { opponentForce } =
+            getEncounterService().getEncounter(encounterId)!;
+          refs = getForceRepository()
+            .getForceById(opponentForce!.forceId)!
+            .assignments.flatMap(({ unitId }) => unitId || []);
+          throw new Error('roll back');
+        }),
+      ).toThrow('roll back');
+      return refs;
+    };
+    const fights = opponentCanFight({ atmosphere: 'vacuum' })!;
+    // The enemy of the mission changes with the year.
+    const drawn = ['3026', '3032', '3038', '3044', '3050', '3056'].map(
+      (year) => {
+        saveProgress(access, (body) => ({
+          ...body,
+          currentDate: `${year}-01-01T00:00:00.000Z`,
+        }));
+        return { inAir: met('standard'), inVacuum: met('vacuum') };
+      },
+    );
+    expect(drawn.flatMap(({ inAir }) => inAir).every(fights)).toBe(false);
+    expect(drawn.every(({ inVacuum }) => inVacuum.length > 0)).toBe(true);
+    expect(drawn.flatMap(({ inVacuum }) => inVacuum).every(fights)).toBe(true);
   });
 
   it('fields a requested representative opponent at the same size', () => {

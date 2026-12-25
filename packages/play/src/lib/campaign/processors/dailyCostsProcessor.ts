@@ -1,6 +1,8 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { loanInstalment } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -57,6 +59,15 @@ export function createDailyCostsProcessor(
         });
       }
 
+      for (const loan of result.missedLoans) {
+        events.push({
+          type: 'loan_missed',
+          description: `Loan payment missed: ${new Money(loanInstalment(loan)).format()} for the loan of ${new Money(loan.principal).format()}`,
+          severity: 'warning',
+          data: { loanId: loan.id, amount: loanInstalment(loan) },
+        });
+      }
+
       // One event a bill, as financialProcessor tells payroll and food.
       let balance = result.finances.balance;
       for (const tx of peacetime) balance = balance.add(tx.amount);
@@ -76,7 +87,7 @@ export function createDailyCostsProcessor(
       }
 
       // Spread the updated loan ledger alongside finances so loan
-      // repayment (design D4 — `add-campaign-command-ui`) advances the
+      // repayment advances the
       // loan `remainingBalance` / `status` on the persisted campaign.
       const updatedCampaign: ICampaign = {
         ...campaign,

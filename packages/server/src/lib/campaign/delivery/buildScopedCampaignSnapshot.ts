@@ -1,5 +1,5 @@
 /**
- * Scoped CampaignSnapshotPublished builder (design D4, task 3.4).
+ * Scoped CampaignSnapshotPublished builder.
  *
  * Derives one grant's snapshot from projectCampaignStreamForGrant so
  * the scope predicate cannot drift from live delivery. The snapshot
@@ -89,7 +89,7 @@ export type BuildScopedCampaignSnapshotResult =
  * Last contiguous deliverySequence in a page, or 0 when the grant has
  * no in-scope items yet.
  */
-export function projectedHeadDeliverySequence(
+function projectedHeadDeliverySequence(
   items: readonly ICampaignGrantDeliveryItem[],
 ): number {
   const last = items[items.length - 1];

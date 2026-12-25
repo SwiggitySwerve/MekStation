@@ -10,6 +10,8 @@ export enum TerrainType {
   Road = 'road',
   LightWoods = 'light_woods',
   HeavyWoods = 'heavy_woods',
+  /** Level 1 light, 2 heavy, 3 ultra heavy. */
+  Jungle = 'jungle',
   HeavyIndustrial = 'heavy_industrial',
   PlantedField = 'planted_field',
   Rough = 'rough',
@@ -47,8 +49,8 @@ export interface ITerrainFeature {
   readonly level: number;
 
   /**
-   * For woods: what is left of the terrain factor after weapons fire. Absent on
-   * untouched woods.
+   * For woods, jungle and ice: what is left of the terrain factor after weapons
+   * fire. Absent on untouched ones.
    */
   readonly terrainFactor?: number;
 

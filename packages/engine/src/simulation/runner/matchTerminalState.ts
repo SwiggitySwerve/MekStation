@@ -1,9 +1,6 @@
 /**
  * Match Terminal State — engine-layer match outcome taxonomy.
  *
- * Authored under `add-combat-fidelity-suite` Phase 0.5 ("Closed-set
- * hygiene").
- *
  * Distinct from the `winner: 'player' | 'opponent' | 'draw' | null` field
  * already on `ISimulationResult`. This is the engine's per-match
  * terminal classification — both taxonomies coexist.
@@ -20,7 +17,7 @@ import type { ISimulationResult } from '../core/types';
  *  - `draw`                 — unresolved stop, including a critical-anomaly halt
  *  - `timeout`              — unresolved match reaches the effective configured limit, bounded by the ceiling
  *  - `forfeit`              — a side voluntarily concedes
- *  - `withdrawal`           — a side voluntarily retreats off-map
+ *  - `withdrawal`           — a side has no unit left on the map and some of them left it by its edge
  */
 export type MatchTerminalState =
   | 'player_victory'
@@ -52,7 +49,7 @@ export interface IMatchTerminalStateInputs {
   readonly winner?: ISimulationResult['winner'];
   /** A critical-anomaly halt is an unresolved draw, even at the turn limit. */
   readonly haltedByCriticalAnomaly?: boolean;
-  /** True when at least one unit on either side voluntarily withdrew off-map. */
+  /** True when a side has nothing left on the map and some of its units left it. */
   readonly hadWithdrawal?: boolean;
   /** True when one side issued a forfeit/concede command. */
   readonly hadForfeit?: boolean;
@@ -62,8 +59,8 @@ export interface IMatchTerminalStateInputs {
  * Pure deterministic classifier. Order of precedence (high → low):
  *
  *  1. forfeit — explicit concede command beats every other classification
- *  2. withdrawal — voluntary retreat takes precedence over destruction
- *     of remaining units
+ *  2. withdrawal — a side that got units away was not destroyed; the result's
+ *     `winner` still names who holds the field
  *  3. critical-anomaly halt — draw rather than timeout
  *  4. resolved winner — includes objective victories with both sides alive
  *  5. mutual_destruction — both sides at zero survivors AND both started
@@ -99,8 +96,6 @@ export function determineMatchTerminalState(
     return 'forfeit';
   }
 
-  // 2. Voluntary retreat ends the match before "destruction"
-  //    classification kicks in — the withdrawing side preserved units.
   if (hadWithdrawal) {
     return 'withdrawal';
   }

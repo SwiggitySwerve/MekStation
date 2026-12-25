@@ -14,6 +14,7 @@ import type {
 
 import { missionGoalFor } from '@/simulation/ai/AIMissionGoal';
 import { openingOf } from '@/simulation/ai/AIUnitProjection';
+import { withoutBuildings } from '@/simulation/ai/AIWalls';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
@@ -49,6 +50,7 @@ import {
 } from '@/utils/gameplay/movement/validation';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
+import { sparedBy } from './aiHonor';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
@@ -90,7 +92,7 @@ export function visibleOpponents(
       toAIUnitState(
         unit,
         weaponsByUnit.get(unit.id) ?? [],
-        gunneryByUnit.get(unit.id) ?? 4,
+        unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
         { opening },
       ),
     );
@@ -123,11 +125,12 @@ export function chooseAIMovement(
     ...toAIUnitState(
       unit,
       weaponsByUnit.get(unitId) ?? [],
-      gunneryByUnit.get(unitId) ?? 4,
+      unit.gunnery ?? gunneryByUnit.get(unitId) ?? 4,
       { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
     ),
     ...(missionGoal ? { missionGoal } : {}),
   };
+  const spared = sparedBy(session, side);
   // A hidden unit must not show itself by the hexes it blocks either. The
   // move is still checked against the real board before it is committed.
   const grid =
@@ -152,7 +155,7 @@ export function chooseAIMovement(
       weaponsByUnit,
       gunneryByUnit,
       known,
-    ),
+    ).filter((enemy) => !spared.has(enemy.unitId)),
     session.config,
   );
 }
@@ -166,9 +169,12 @@ interface IAIMovementProposal {
   readonly capability: IMovementCapability;
 }
 
-/** The proposal as it is planned (see `backwardMove.ts`). */
-function plannedProposal(input: IAIMovementProposal): IAIMovementProposal {
-  const { capability, moveEvent, unit } = input;
+/** The proposal as it is planned (see `backwardMove.ts` and `AIWalls.ts`). */
+function plannedProposal(proposal: IAIMovementProposal): IAIMovementProposal {
+  const { capability, moveEvent, unit } = proposal;
+  const input = moveEvent.payload.avoidsBuildings
+    ? { ...proposal, grid: withoutBuildings(proposal.grid, unit.position) }
+    : proposal;
   if (!moveEvent.payload.backward) return input;
   const { backward: _, ...payload } = moveEvent.payload;
   return {
