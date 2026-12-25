@@ -63,4 +63,14 @@ it('offers to load once the drive is priced, and drives backwards as drafted', (
     backward: true,
     cargo: { kind: 'load', unitIds: ['friend'] },
   });
+
+  // A teammate's platoon gets no order from this player.
+  rerender(
+    <MoveOrder
+      id="attacker"
+      context={{ ...context, commandedBy: () => 'Kim' }}
+      draft={{ ...draft, mpCost: 1 }}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: /^Load/ })).toBeNull();
 });

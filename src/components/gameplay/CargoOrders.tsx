@@ -28,6 +28,8 @@ interface ICargoOrdersProps {
   readonly capabilityOf: (
     unitId: string,
   ) => IMovementCapability | null | undefined;
+  /** The teammate who commands a unit, where this player does not. */
+  readonly commandedBy?: (unitId: string) => string | undefined;
   readonly disabled?: boolean;
   readonly onOrder: (order: ICargoOrder) => void;
 }
@@ -51,6 +53,7 @@ function Offers({
   to,
   driveMp,
   capabilityOf,
+  commandedBy,
   disabled,
   onOrder,
 }: ICargoOrdersProps): React.ReactElement | null {
@@ -67,6 +70,7 @@ function Offers({
       movementByUnit: { get: (id) => capabilityOf(id) ?? undefined },
     },
     driveMp,
+    commandedBy,
   );
   const name = (id: string) =>
     session.units.find((unit) => unit.id === id)?.name ?? id;

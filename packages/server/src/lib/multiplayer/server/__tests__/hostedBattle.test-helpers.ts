@@ -19,6 +19,7 @@ import {
   toServerIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { seatUnitOwners } from '@/lib/multiplayer/unitCommand';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -38,6 +39,8 @@ import { headOf, quotingHead } from './viewerHead.test-helpers';
 export const HOST = 'pid_host';
 /** Commands the opponent's side. */
 export const GUEST = 'pid_guest';
+/** Commands every second unit of the player's side in a battle with an ally. */
+export const ALLY = 'pid_ally';
 const MATCH = 'mp-hosted-battle';
 
 /** Keeps what the server sends one player, and passes on what they send. */
@@ -101,25 +104,42 @@ const flush = async (): Promise<void> => {
   }
 };
 
-/** Opens the battle and seats both players. The tests' clock stands still. */
-export async function openHostedBattle(setting: {
+/** Opens the battle and seats its players. The tests' clock stands still. */
+export async function openHostedBattle({
+  withAlly = false,
+  ...setting
+}: {
   readonly playerUnits: readonly IAdaptedUnit[];
   readonly opponentUnits: readonly IAdaptedUnit[];
   readonly gameUnits: readonly IGameUnit[];
+  /** Two seats a side: the ally shares the host's, the guest holds both. */
+  readonly withAlly?: boolean;
   readonly linkage?: IMatchHostBootstrap['linkage'];
   readonly houseRules?: IMatchHostBootstrap['houseRules'];
 }) {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = new Date().toISOString();
-  const players = { 'alpha-1': HOST, 'bravo-1': GUEST } as const;
+  const layout = withAlly ? '2v2' : '1v1';
+  const players = withAlly ? [HOST, GUEST, ALLY] : [HOST, GUEST];
+  const seated: Record<string, string> = {
+    'alpha-1': HOST,
+    'alpha-2': ALLY,
+    'bravo-1': GUEST,
+    'bravo-2': GUEST,
+  };
+  const seats = defaultSeats(layout).map((seat) => ({
+    ...seat,
+    occupant: { playerId: seated[seat.slotId], displayName: seat.slotId },
+    ready: true,
+  }));
   await store.createMatch({
     matchId: MATCH,
     hostPlayerId: HOST,
-    playerIds: [HOST, GUEST],
-    sideAssignments: [
-      { playerId: HOST, side: 'player' },
-      { playerId: GUEST, side: 'opponent' },
-    ],
+    playerIds: players,
+    sideAssignments: players.map((playerId) => ({
+      playerId,
+      side: playerId === GUEST ? 'opponent' : 'player',
+    })),
     status: 'active',
     createdAt: now,
     updatedAt: now,
@@ -129,15 +149,8 @@ export async function openHostedBattle(setting: {
       fogOfWar: false,
       optionalRules: [],
     },
-    layout: '1v1',
-    seats: defaultSeats('1v1').map((seat) => ({
-      ...seat,
-      occupant: {
-        playerId: players[seat.slotId as keyof typeof players],
-        displayName: seat.slotId,
-      },
-      ready: true,
-    })),
+    layout,
+    seats,
   });
   const host = ServerMatchHost.create(MATCH, store, {
     mapRadius: 8,
@@ -151,7 +164,7 @@ export async function openHostedBattle(setting: {
   });
   await flush();
   const sockets = new Map<string, WireSocket>();
-  for (const playerId of [HOST, GUEST]) {
+  for (const playerId of players) {
     const socket = new WireSocket();
     sockets.set(playerId, socket);
     await bindMultiplayerSocketConnection({
@@ -178,9 +191,7 @@ export async function openHostedBattle(setting: {
   const session = () => host.getSessionForTests();
   const phase = () => session().currentState.phase;
   const ownerOf = (unitId: string): string =>
-    session().units.find(({ id }) => id === unitId)?.side === GameSide.Player
-      ? HOST
-      : GUEST;
+    seatUnitOwners(seats, session().units).get(unitId)!;
 
   // Each order comes a second after the last, inside the server's rate limit.
   let clock = Date.now();

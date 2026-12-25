@@ -307,6 +307,7 @@ function GroundMoveOrder({
         to={selectedHex ?? unit.position}
         driveMp={draft?.mpCost ?? 0}
         capabilityOf={(unitId) => draft?.capabilities?.get(unitId)}
+        commandedBy={context.commandedBy}
         // Until the drive is priced nobody knows whether its MP are enough.
         disabled={
           !enabled ||

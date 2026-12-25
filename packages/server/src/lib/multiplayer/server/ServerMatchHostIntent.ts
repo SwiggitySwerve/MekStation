@@ -748,12 +748,24 @@ async function refuseForeignUnitCommand(
   }
 
   if (coopCampaign || actorUnitId === null) return null;
-  const allowed =
-    mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
-    (!coopMission &&
-      (callerSides.length === 0 ||
-        (unitSide !== undefined && callerSides.includes(unitSide))));
-  return allowed ? null : refuse('unit-not-owned');
+  const mayOrder = (unitId: string): boolean => {
+    const side = units[unitId]?.side;
+    return (
+      mayCommandUnit(owners, units, unitId, verifiedPrincipalId) ??
+      (!coopMission &&
+        (callerSides.length === 0 ||
+          (side !== undefined && callerSides.includes(side))))
+    );
+  };
+  // Getting on is an order to the infantry too. Getting off is the vehicle's
+  // alone: a teammate's platoon that a stand-in took aboard must get out.
+  const boarding =
+    intent.kind === 'Move' && intent.cargo?.kind === 'load'
+      ? intent.cargo.unitIds
+      : [];
+  return [actorUnitId, ...boarding].every(mayOrder)
+    ? null
+    : refuse('unit-not-owned');
 }
 
 /** Whether a person plays the other side, and so can agree to a claim. */

@@ -401,6 +401,7 @@ export function MovementIntentComposer({
       to={cargoEnd ?? unit.position}
       driveMp={ledgerTotalMp}
       capabilityOf={(id) => context.capabilityOf?.(id) ?? null}
+      commandedBy={context.commandedBy}
       disabled={blocked || overEveryBudget}
       onOrder={(cargo) =>
         commitComposedMovement(movementIntent, cargoMode, { cargo })

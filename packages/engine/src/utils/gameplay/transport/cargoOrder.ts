@@ -50,6 +50,8 @@ import { freeRoomFor } from './troopRoom';
 const CAMPAIGN_REASON =
   'Infantry cannot ride in vehicles in campaign battles yet';
 
+const NOT_ON_BOARD = 'That unit is not on the board';
+
 /** What the rules of an order read beside the state. */
 export interface ICargoField {
   readonly grid: IHexGrid;
@@ -92,7 +94,8 @@ function getOnRefusal(
   carrier: IUnitGameState,
   unit: IUnitGameState,
 ): string | undefined {
-  if (unit.side !== carrier.side) return 'Only its own side rides in it';
+  // As for an unknown unit: the answer must not tell that a hidden one exists.
+  if (unit.side !== carrier.side) return NOT_ON_BOARD;
   if (!getUnitOperability(unit).onField) return 'That unit is out of battle';
   const reach = isLargeSupportTank(carrier) ? 1 : 0;
   if (
@@ -173,9 +176,7 @@ function cargoSteps(
     if (refusal) return refusal;
     if (kind === 'load') {
       const unit = now.units[unitId];
-      const refused = unit
-        ? getOnRefusal(now, carrier, unit)
-        : 'That unit is not on the board';
+      const refused = unit ? getOnRefusal(now, carrier, unit) : NOT_ON_BOARD;
       const place = unit && freeRoomFor(now, carrier, unit);
       if (refused || !place) return refused ?? 'There is no room for that unit';
       const payload = { unitId, carrierId, ...place, turn: now.turn };
@@ -340,11 +341,13 @@ export interface ICargoOffer {
 /**
  * The orders to think of after a move that takes `driveMp`: each unit aboard
  * getting off, each of its side's infantry where the move ends getting on, and
- * everyone at once where that is possible.
+ * everyone at once where that is possible. A unit that a teammate commands is
+ * not asked to get on.
  */
 export function cargoOffers(
   move: ICargoMove,
   driveMp: number,
+  commandedBy?: (unitId: string) => string | undefined,
 ): readonly ICargoOffer[] {
   const { currentState } = move.session;
   const carrier = currentState.units[move.unitId];
@@ -354,6 +357,7 @@ export function cargoOffers(
     (unit) =>
       unit.side === carrier.side &&
       unit.transportMass !== undefined &&
+      !commandedBy?.(unit.id) &&
       getUnitOperability(unit).onField &&
       hexDistance(unit.position, move.to) === reach,
   );

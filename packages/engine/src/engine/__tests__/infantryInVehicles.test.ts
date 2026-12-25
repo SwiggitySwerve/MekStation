@@ -137,7 +137,7 @@ it('refuses a vehicle without room, an enemy platoon and a campaign battle', () 
 
   const foe = apcAndPlatoon({ friend: undefined, foe: PLATOON });
   expect(refusal(move(foe, { kind: 'load', unitIds: ['foe'] }))).toEqual([
-    'Only its own side rides in it',
+    'That unit is not on the board',
   ]);
 
   const campaign = apcAndPlatoon();

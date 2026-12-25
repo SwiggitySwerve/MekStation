@@ -31,6 +31,7 @@ function showBar(
   session: InteractiveSession,
   live: IGameSession = session.getSession(),
   board: React.ContextType<typeof BattleSurface> = null,
+  commandedBy?: (unitId: string) => string | undefined,
 ): void {
   cleanup();
   const unit = live.currentState.units.attacker;
@@ -48,6 +49,7 @@ function showBar(
           active: true,
           capability,
           capabilityOf: (id) => session.getMovementCapability(id),
+          commandedBy,
           unit,
           commandContext: {
             activeUnitId: 'attacker',
@@ -124,4 +126,17 @@ it('keeps the order in view on the board while the order sheet is closed', () =>
   fireEvent.click(load);
   expect(state(session).passengers?.friend?.carrierId).toBe('attacker');
   systems.remove();
+});
+
+it("does not offer to load a teammate's platoon, but lets it off", () => {
+  const session = besideItsPlatoon();
+  const commandedBy = (id: string) => (id === 'friend' ? 'Kim' : undefined);
+  showBar(session, undefined, null, commandedBy);
+  expect(screen.queryByRole('button', { name: /^Load/ })).toBeNull();
+
+  showBar(session);
+  fireEvent.click(screen.getByRole('button', { name: /^Load friend/ }));
+  toMovement(session);
+  showBar(session, undefined, null, commandedBy);
+  expect(screen.getByRole('button', { name: 'Unload friend' })).toBeEnabled();
 });

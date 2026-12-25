@@ -21,23 +21,25 @@ const UNLOAD: ICargoOrder = { kind: 'unload', unitIds: ['platoon'] };
 
 /** The host's APC and platoon face the guest's Atlas. */
 async function battleWithApc(
-  campaign?: Pick<
+  setting: Pick<
     Parameters<typeof openHostedBattle>[0],
-    'linkage' | 'houseRules'
-  >,
+    'linkage' | 'houseRules' | 'withAlly'
+  > = {},
 ) {
   const battle = await openHostedBattle({
     playerUnits: [
       adapted(APC, GameSide.Player, 'apc'),
       adapted(PLATOON, GameSide.Player, 'platoon'),
+      ...(setting.withAlly ? [adapted(PLATOON, GameSide.Player, 'own')] : []),
     ],
     opponentUnits: [adapted(ATLAS, GameSide.Opponent, 'atlas')],
     gameUnits: [
       pilot('apc', GameSide.Player),
       pilot('platoon', GameSide.Player),
+      ...(setting.withAlly ? [pilot('own', GameSide.Player)] : []),
       pilot('atlas', GameSide.Opponent),
     ],
-    ...campaign,
+    ...setting,
   });
   const { session, send, advanceTo, turnOf } = battle;
   /** In the next movement phase the APC drives to `to` with this order. */
@@ -56,7 +58,7 @@ async function battleWithApc(
         unitId: 'apc',
         to,
         facing,
-        movementType: stands ? 'stationary' : 'walk',
+        movementType: stands ? 'stationary' : 'run',
         cargo,
       }),
     );
@@ -105,6 +107,24 @@ it('carries a platoon aboard and out again to both players', async () => {
       session().currentState.units.platoon.structure,
     );
   }
+  await host.closeMatch();
+});
+
+it("takes the player's own platoon aboard, never a teammate's", async () => {
+  // The seats of a side take turns: APC and second platoon are the host's.
+  const { host, session, drive, count } = await battleWithApc({
+    withAlly: true,
+  });
+  const { platoon, own } = session().currentState.units;
+  await drive(platoon.position, LOAD);
+  expect(count(GameEventType.UnitBoarded)).toBe(0);
+  await drive(own.position, { kind: 'load', unitIds: ['own', 'platoon'] });
+  await drive(own.position, { kind: 'load', unitIds: ['nobody'] });
+  expect(count(GameEventType.UnitBoarded)).toBe(0);
+  expect(count(GameEventType.MovementInvalid)).toBe(0);
+
+  await drive(own.position, { kind: 'load', unitIds: ['own'] });
+  expect(session().currentState.passengers?.own.carrierId).toBe('apc');
   await host.closeMatch();
 });
 
