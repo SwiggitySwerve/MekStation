@@ -84,12 +84,15 @@ const app = next({
 });
 const handle = app.getRequestHandler();
 
+let starting = true;
+
 /**
  * A standalone image carries the TypeScript this server loads prebuilt by
  * hydration (packages/server/src/lib/server/serverRuntimeBundles.js): compiling
  * about 1,100 modules at start missed the readiness window under CPU load. The
- * image carries no TypeScript loader, so the server stops when a bundle is
- * missing.
+ * image carries no TypeScript loader, so a missing bundle stops the start. Once
+ * the server listens it only throws: the player who needed the bundle is told,
+ * everybody else plays on, and the next one tries again.
  */
 function prebuiltServerRuntimeFile(name) {
   const {
@@ -102,9 +105,9 @@ function prebuiltServerRuntimeFile(name) {
     SERVER_RUNTIME_BUNDLES[name].output,
   );
   if (!fs.existsSync(file)) {
-    console.error(
-      `[mp-boot] prebuilt server runtime missing: ${file}. This copy of the app is damaged: install it again, or run \`npm run build\` in a checkout.`,
-    );
+    const missing = `[mp-boot] prebuilt server runtime missing: ${file}. This copy of the app is damaged: install it again, or run \`npm run build\` in a checkout.`;
+    if (!starting) throw new Error(missing);
+    console.error(missing);
     process.exit(1);
   }
   return file;
@@ -238,6 +241,9 @@ app
       handleRequest,
       handleUpgrade,
     });
+  })
+  .then(() => {
+    starting = false;
   })
   .catch((err) => {
     // eslint-disable-next-line no-console

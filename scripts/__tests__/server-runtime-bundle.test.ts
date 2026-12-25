@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -132,10 +133,11 @@ function writeStandaloneLayout(imageDir: string): void {
     path.join(bundles, 'solo-start.cjs'),
     [
       "exports.startWithoutMatchServer = async () => process.env.SHARED_GAME_WAITS !== '1';",
-      'exports.attachLateHomeDoor = () => {};',
+      'exports.attachLateHomeDoor = (load) => { globalThis.loadMatchServer = load; };',
     ].join('\n'),
   );
-  // Next is not under test: a stub that prepares at once and answers 200.
+  // Next is not under test: a stub that prepares at once and answers 200, after
+  // loading the match server when it is asked to.
   fs.writeFileSync(
     path.join(imageDir, 'preload.cjs'),
     `${REFUSE_TS}
@@ -144,7 +146,11 @@ function writeStandaloneLayout(imageDir: string): void {
        if (request === 'next') return () => ({
          prepare: async () => {},
          getUpgradeHandler: () => null,
-         getRequestHandler: () => (req, res) => res.end('next'),
+         getRequestHandler: () => async (req, res) => {
+           if (req.url !== '/load') return res.end('next');
+           await globalThis.loadMatchServer().then(
+             () => res.end('loaded'), (error) => res.end(error.message));
+         },
        });
        return loadNext.call(this, request, ...rest);
      };`,
@@ -153,9 +159,11 @@ function writeStandaloneLayout(imageDir: string): void {
 
 // Starts server.js in imageDir until it prints READY or exits by itself.
 // `exitCode` is null when the server was still running and had to be stopped.
+// `whenReady` runs against the listening server before that.
 async function bootStandalone(
   imageDir: string,
   extraEnv: Record<string, string> = {},
+  whenReady: (origin: string) => Promise<void> = async () => {},
 ): Promise<{ output: string; exitCode: number | null }> {
   // A standalone server exits unless it binds exactly the configured port.
   const port = await new Promise<number>((resolve, reject) => {
@@ -199,6 +207,8 @@ async function bootStandalone(
         }
       }, 50);
     });
+    if (exitCode === null) await whenReady(`http://127.0.0.1:${port}`);
+    exitCode = child.exitCode;
   } finally {
     child.kill();
     await exited;
@@ -260,6 +270,50 @@ describe('prebuilt standalone server runtime', () => {
     },
     60_000,
   );
+
+  // The solo player's game must not end because somebody else could not join.
+  it('stays up when the runtime goes missing after the start, and tries again', async () => {
+    const imageDir = makeStandaloneLayout();
+    const runtime = path.join(
+      imageDir,
+      'server-runtime',
+      'multiplayer-runtime.cjs',
+    );
+    const answers: string[] = [];
+
+    const { output, exitCode } = await bootStandalone(
+      imageDir,
+      {},
+      async (origin) => {
+        const ask = (url: string) =>
+          new Promise<void>((resolve, reject) => {
+            http
+              .get(origin + url, (res) => {
+                let body = '';
+                res.on('data', (chunk) => (body += chunk));
+                res.on('end', () => {
+                  answers.push(body);
+                  resolve();
+                });
+              })
+              .on('error', reject);
+          });
+        fs.renameSync(runtime, `${runtime}.away`);
+        await ask('/load');
+        await ask('/');
+        fs.renameSync(`${runtime}.away`, runtime);
+        await ask('/load');
+      },
+    );
+
+    expect(answers).toEqual([
+      expect.stringContaining('prebuilt server runtime missing'),
+      'next',
+      'loaded',
+    ]);
+    expect(output).toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
+    expect(exitCode).toBeNull();
+  }, 60_000);
 
   it('loads the same-host guard and the multiplayer runtime without compiling TypeScript', () => {
     const imageDir = fs.mkdtempSync(
