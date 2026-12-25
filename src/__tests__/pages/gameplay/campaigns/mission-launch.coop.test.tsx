@@ -1610,6 +1610,23 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  it('says the chosen ground again after a drop, for a server that restarted', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    // As a default, so a pick the server still holds stays.
+    expect(participations(sockets[1])).toEqual([
+      expect.objectContaining({ asDefault: true, ground: 'Heavy Woods' }),
+    ]);
+  });
+
   it('sends nothing again after a drop when the server has answered', async () => {
     const { rootForce } = await mountHost();
     const [socket] = sockets;
