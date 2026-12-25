@@ -36,7 +36,8 @@ the id of a unit the audience has never had a contact for.
   fuel and bombs are on the record sheet. While it is off the map it sees
   nothing and is out of sight.
 - An own unit that is hit by an unseen one is told of its own damage, not of
-  the attacker.
+  the attacker. The same goes for an own unit that an unseen searchlight lights
+  up: its owner is told that it is lit, not by whom or from where.
 - Orders and plans are the owner's alone until the battle rules reveal them.
   A sealed order of the other side gives no frame until then.
 - Artillery that lands on a later turn is ordered in secret, and the turn it

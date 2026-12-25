@@ -58,13 +58,33 @@ const COMBAT_SHARE = 0.6;
 const GROUND_CREWS_A_DAY = (2 * COMBAT_SHARE) / COMBAT_ROLES.length;
 
 /**
- * VTOL pilots beside ground vehicle crews in MekHQ's market tables, by the
- * weights NewPersonnelMarket.java:1188 (MekHQ e7adc2c6f) picks from: mm-data
- * 50f7efef data/universe/markets/personnelMarket,
- * innerSphereMarketMekHQ.yaml:116 over :109 and clanMarketMekHQ.yaml:109 over
- * :102.
+ * Trades that apply now and then, each beside ground vehicle crews as in
+ * MekHQ's market tables, by the weights NewPersonnelMarket.java:1188 (MekHQ
+ * e7adc2c6f) picks from: mm-data 50f7efef data/universe/markets/personnelMarket,
+ * innerSphereMarketMekHQ.yaml:32, 60 and 116 over :109 and
+ * clanMarketMekHQ.yaml:32 and 109 over :102. The Clan table has no
+ * conventional aircraft pilot.
  */
-const VTOL_PER_GROUND_CREW = { innerSphere: 222 / 1888, clan: 114 / 943 };
+const RARE_TRADES = [
+  {
+    key: 'vtol',
+    role: CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+    innerSphere: 222 / 1888,
+    clan: 114 / 943,
+  },
+  {
+    key: 'conventional-aircraft',
+    role: CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
+    innerSphere: 741 / 1888,
+    clan: 0,
+  },
+  {
+    key: 'vessel',
+    role: CampaignPersonnelRole.VESSEL_PILOT,
+    innerSphere: 117 / 1888,
+    clan: 117 / 943,
+  },
+] as const;
 
 /** Support roles available on the personnel market. */
 const SUPPORT_ROLES: readonly CampaignPersonnelRole[] = Object.freeze([
@@ -147,7 +167,7 @@ export function calculateDailyRecruits(random: RandomFn): number {
   return Math.floor(random() * 3) + 1;
 }
 
-/** Selects a random role: 60% combat, 40% support. VTOL crews come apart. */
+/** Selects a random role: 60% combat, 40% support. `RARE_TRADES` come apart. */
 export function selectRandomRole(random: RandomFn): CampaignPersonnelRole {
   if (random() < COMBAT_SHARE) {
     const index = Math.floor(random() * COMBAT_ROLES.length);
@@ -267,26 +287,26 @@ function applicant(
 }
 
 /**
- * The day's VTOL pilot, on the few days there is one. Rolled from dice of its
- * own, so the other applicants are those of a market without VTOL crews.
+ * The day's applicants of `RARE_TRADES`, at most one each. Every trade rolls
+ * from dice of its own, so it changes no other applicant.
  */
-function vtolApplicant(
+function rareApplicants(
   campaign: ICampaign,
   marketId: string,
   multiplier: number,
 ): IPersonnelMarketOffer[] {
-  const random = createDailyRandom(
-    campaign,
-    campaign.currentDate,
-    `${PERSONNEL_MARKET_STREAM_ID}-vtol`,
-  );
-  const share =
-    campaign.campaignType === CampaignType.CLAN
-      ? VTOL_PER_GROUND_CREW.clan
-      : VTOL_PER_GROUND_CREW.innerSphere;
-  if (random() >= GROUND_CREWS_A_DAY * share * multiplier) return [];
-  const role = CampaignPersonnelRole.VEHICLE_CREW_VTOL;
-  return [applicant(campaign, `${marketId}-vtol`, role, random)];
+  const table =
+    campaign.campaignType === CampaignType.CLAN ? 'clan' : 'innerSphere';
+  return RARE_TRADES.flatMap(({ key, role, [table]: share }) => {
+    const random = createDailyRandom(
+      campaign,
+      campaign.currentDate,
+      `${PERSONNEL_MARKET_STREAM_ID}-${key}`,
+    );
+    return random() < GROUND_CREWS_A_DAY * share * multiplier
+      ? [applicant(campaign, `${marketId}-${key}`, role, random)]
+      : [];
+  });
 }
 
 /** Generates personnel offers for a single day. */
@@ -313,7 +333,7 @@ export function generatePersonnelForDay(
     offers.push(applicant(campaign, `${marketId}-${i}`, role, random));
   }
 
-  return [...offers, ...vtolApplicant(campaign, marketId, multiplier)];
+  return [...offers, ...rareApplicants(campaign, marketId, multiplier)];
 }
 
 /**

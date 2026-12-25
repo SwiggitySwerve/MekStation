@@ -109,8 +109,6 @@ export function chooseAntiMekOrder(
   choice: ILegAttackChoice,
 ): IAntiMekOrder | null {
   const { attack, enemies, gunnery, unit, weapons } = choice;
-  // A squad that leaves the battle gets no melee order (BotPlayer).
-  if (unit.isRetreating || unit.isWithdrawing) return null;
   let best = 0;
   let order: IAntiMekOrder | null = null;
   for (const attackType of ['leg-attack', 'swarm'] as const) {

@@ -51,6 +51,25 @@ describe('matchDraft', () => {
     },
   );
 
+  it('keeps the loaded board over a reload', () => {
+    const board = {
+      name: 'Lakes',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 0,
+      hexes: [],
+      leftOut: [],
+      simplified: [],
+    } as const;
+    reload().updateMatchDraft({ board });
+    reload().updateMatchDraft({ turnLimit: 9 });
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? 'null')).toMatchObject({
+      board,
+      turnLimit: 9,
+    });
+  });
+
   it('gives back the saved pilot of a seat the smaller size lacks', () => {
     const draft = reload();
     draft.updateMatchDraft({

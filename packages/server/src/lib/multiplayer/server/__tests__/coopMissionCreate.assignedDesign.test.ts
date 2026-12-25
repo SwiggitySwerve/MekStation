@@ -431,7 +431,7 @@ describe('co-op launch and recovery from stored assignments', () => {
       const response = await post(fixture.request, fixture.host);
       expect(response.status).toBe(409);
       expect(response.body).toMatchObject({
-        code: 'COOP_MISSION_UNIT_NOT_READY',
+        code: 'COOP_MISSION_DESIGN_UNAVAILABLE',
       });
       expect(fixture.census()).toEqual(before);
     },

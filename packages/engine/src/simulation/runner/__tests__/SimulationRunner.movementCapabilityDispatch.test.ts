@@ -102,6 +102,7 @@ function runSingleTurnMove(options: {
 } {
   const capturedCapabilities: IMovementCapability[] = [];
   const aiPlayer = {
+    evaluateRetreat: () => null,
     playMovementPhase: (
       unit: IAIUnitState,
       _grid: unknown,

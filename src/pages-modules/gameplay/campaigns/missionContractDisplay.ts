@@ -24,7 +24,8 @@ import {
   AtBMoraleLevel,
   CombatRole,
 } from '@/types/campaign/scenario/scenarioTypes';
-import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import { VictoryConditionType } from '@/types/encounter';
+import { titleWords } from '@/utils/formatting/titleWords';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
@@ -106,16 +107,12 @@ function battleGoalLabel(battle: IContractBattle): string {
     .join(' · ');
 }
 
-const TERRAIN_LABEL: Partial<Record<TerrainPreset, string>> = {
-  [TerrainPreset.Clear]: 'Open Ground',
-  [TerrainPreset.LightWoods]: 'Light Woods',
-  [TerrainPreset.Rough]: 'Rough Ground',
-};
-
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
   forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
+  /** The words for the ground, where it is not simply the battle's own. */
+  groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
@@ -132,7 +129,7 @@ export function battleFacts(
       value: `${battle.strengthPercent}% of the units you send`,
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
-    { label: 'Ground', value: TERRAIN_LABEL[terrain] ?? terrain },
+    { label: 'Ground', value: groundText(titleWords(terrain)) },
     { label: 'Conditions', value: describeBattleConditions(conditions) },
     {
       label: 'If Refused',

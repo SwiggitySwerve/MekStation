@@ -44,8 +44,8 @@ export class FogStreamChanges {
     return before !== access;
   }
 
-  /** Whether `playerId` was sent a stream since this host started. */
-  public knows(playerId: string): boolean {
-    return this.sent.has(playerId);
+  /** The stream `playerId` was last sent since this host started. */
+  public last(playerId: string): FogAccess | undefined {
+    return this.sent.get(playerId);
   }
 }

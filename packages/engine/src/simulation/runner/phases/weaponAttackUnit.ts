@@ -1,5 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { holdsFireToLeave } from '@/engine/aiHoldFire';
 import {
   chooseAntiMekOrder,
   type IAntiMekOrder,
@@ -13,6 +14,7 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexGrid,
+  type IMovementCapability,
 } from '@/types/gameplay';
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
@@ -150,6 +152,10 @@ export function declareWeaponAttacksForUnit(options: {
   readonly d6Roller: () => number;
   readonly grid?: IHexGrid;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
+  readonly movementCapabilitiesByUnit?: ReadonlyMap<
+    string,
+    IMovementCapability
+  >;
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
   readonly getOrSeedManifest: WeaponAttackManifestResolver;
   readonly environmentalConditions?: IEnvironmentalConditions;
@@ -161,6 +167,8 @@ export function declareWeaponAttacksForUnit(options: {
   readonly antiMek?: IAntiMekOrder;
   /** The unit shoots at a building, which ends its fire. */
   readonly shelled?: true;
+  /** It leaves the map in peace, so it orders no artillery either. */
+  readonly holdsFire?: true;
 } {
   const unit = options.currentState.units[options.unitId];
   // A charging unit has no weapon turn (`physicalAttacks/chargeAndFire.ts`).
@@ -180,6 +188,18 @@ export function declareWeaponAttacksForUnit(options: {
       antiMek: letGoOrder(unit) ?? undefined,
     };
   }
+
+  if (
+    holdsFireToLeave(
+      { ...options, movementByUnit: options.movementCapabilitiesByUnit },
+      unit.id,
+    )
+  )
+    return {
+      state: clearJamInstead(options, unit),
+      shots: [],
+      holdsFire: true,
+    };
 
   const aiUnit = toAIUnitState(
     unit,

@@ -28,7 +28,6 @@ const makeGmInterventionRecord = (): IInterventionLedgerRecord<
     reason: 'GM-only damage correction.',
     defaultOutcome: 'The target would remain destroyed.',
     hiddenNotes: 'Hidden objective state stays private.',
-    manualTakeoverNotes: 'GM chose the least disruptive repair.',
   },
   publicEffect: {
     summary: 'Atlas damage corrected.',
@@ -119,7 +118,6 @@ describe('ActionLedger', () => {
       reason: 'GM-only damage correction.',
       defaultOutcome: 'The target would remain destroyed.',
       hiddenNotes: 'Hidden objective state stays private.',
-      manualTakeoverNotes: 'GM chose the least disruptive repair.',
     });
     expect(gmProjection[0].domainPayload).toEqual({
       delta: 4,

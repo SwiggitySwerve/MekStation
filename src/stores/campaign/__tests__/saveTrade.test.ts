@@ -100,7 +100,10 @@ it.each([
         });
       const result = await trade();
       full.mockRestore();
-      expect(result).toEqual({ applied: false, reason: 'exceeded the quota' });
+      expect(result).toEqual({
+        applied: false,
+        reason: "this browser's storage is full",
+      });
       expect(campaign()).toBe(before);
       expect(useCampaignRosterStore.getState().pilots).toEqual(pilots);
       expect(localStorage.getItem('campaign-store')).toBe(stored);

@@ -10,10 +10,7 @@ import type {
   IGmPrivateMetadata,
   IGmPublicEffect,
 } from './GmInterventionAuthorityTypes';
-import type {
-  IInterventionConflict,
-  InterventionDomain,
-} from './InterventionLedgerTypes';
+import type { InterventionDomain } from './InterventionLedgerTypes';
 
 export type GmCampaignInterventionDomain =
   | 'post-combat'
@@ -92,7 +89,6 @@ export interface IGmCampaignInterventionCommandPayload {
   readonly privateMetadata: IGmPrivateMetadata;
   readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
-  readonly conflicts?: readonly IInterventionConflict[];
 }
 
 export interface IGmCampaignProjectedTransaction {

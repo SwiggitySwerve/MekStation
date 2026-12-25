@@ -1,4 +1,3 @@
-import type { IAttackPreResolution } from '@/engine/attackContext';
 import type {
   IAttackDeclaredPayload,
   IGameUnit,
@@ -17,11 +16,6 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 import type { ILiveWeaponCandidate } from './attackLegality';
 import type { ILOSInterveningTerrainEffect } from './lineOfSight';
 
-export type IndirectFireResolutionInput =
-  | IIndirectFireResolution
-  | IAttackPreResolution
-  | undefined;
-
 export interface IDeclareAttackContext {
   readonly session: IGameSession;
   readonly attackerId: string;
@@ -31,7 +25,7 @@ export interface IDeclareAttackContext {
   readonly attackerRoster?: readonly ILiveWeaponCandidate[];
   readonly range: number;
   readonly rangeBracket: RangeBracket;
-  readonly indirectFireResolutionInput: IndirectFireResolutionInput;
+  readonly indirectFireResolution: IIndirectFireResolution | undefined;
   readonly targetHex?: IHexCoordinate;
   readonly grid?: IHexGrid;
   readonly targetPartialCover: boolean;
@@ -64,7 +58,7 @@ export type DeclareAttack = (
   weapons: readonly IWeaponAttack[],
   range: number,
   rangeBracket: RangeBracket,
-  indirectFireResolutionInput?: IndirectFireResolutionInput,
+  indirectFireResolution?: IIndirectFireResolution,
   targetHex?: IHexCoordinate,
   targetPartialCover?: boolean,
   interveningTerrainEffects?: readonly ILOSInterveningTerrainEffect[],

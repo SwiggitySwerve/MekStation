@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
+import type { FogAccess } from './fogFrames';
+
 export type MatchViewerHead = NonNullable<IIntent['expectedHead']>;
 
 /**
@@ -20,11 +22,22 @@ export function matchViewerHead(
   servedBranchId: string | null,
   journalEnabled: boolean,
   cursors: ViewerDeliveryCursors,
+  /**
+   * Which stream of a match with hidden information the player gets. A tab
+   * that was away while it changed must not go on from its old position.
+   */
+  stream?: FogAccess,
 ): MatchViewerHead | undefined {
   if (!journalEnabled && servedBranchId === null) return undefined;
   const streamGeneration = createHash('sha256')
     .update(
-      JSON.stringify(['match-view-v1', matchId, playerId, servedBranchId]),
+      JSON.stringify([
+        'match-view-v1',
+        matchId,
+        playerId,
+        servedBranchId,
+        ...(stream === undefined ? [] : [stream]),
+      ]),
     )
     .digest('hex')
     .slice(0, 32);
