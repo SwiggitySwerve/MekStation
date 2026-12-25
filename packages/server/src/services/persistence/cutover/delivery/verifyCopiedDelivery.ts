@@ -1,3 +1,5 @@
+import type { IDeliveryContext } from './deliveryContext';
+
 /**
  * Read-only delivery verification over offline copies (Phase 5): whether
  * every in-flight publication, outcome, cursor and private or audit link
@@ -15,9 +17,12 @@ import {
   SqliteLinkStore,
 } from '../links';
 import { SqliteLinkReader } from '../links/sqliteLinkReader';
-import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
+import {
+  canonicalJson,
+  compareText,
+  sha256Hex,
+} from '../sqlite/sqliteCanonical';
 import { checkBrowserPublications } from './browserPublications';
-import { compareText, type IDeliveryContext } from './deliveryContext';
 import { checkDeliveryCursors } from './deliveryCursors';
 import {
   COPIED_DELIVERY_FORMAT,

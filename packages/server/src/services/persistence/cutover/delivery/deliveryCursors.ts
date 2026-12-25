@@ -18,6 +18,7 @@ import { highestAssignedSequence } from '@/lib/campaign/delivery/participantDeli
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 
+import { compareText } from '../sqlite/sqliteCanonical';
 import {
   groupBy,
   type IDeliveryContext,
@@ -49,7 +50,7 @@ export function checkDeliveryCursors(ctx: IDeliveryContext): {
 
   for (const [epochId, rows] of [
     ...groupBy(mappingRows, 'delivery_epoch_id'),
-  ].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+  ].sort(([a], [b]) => compareText(a, b))) {
     if (!epochs.has(epochId)) {
       report(
         ctx,

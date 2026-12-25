@@ -15,14 +15,10 @@ import {
   type IBrowserInventoryItem,
 } from '@/services/persistence/cutover/browser';
 
+import { compareText } from '../sqlite/sqliteCanonical';
 import { tally } from '../tally';
 import { joinCampaigns } from './reconcileCampaigns';
-import {
-  block,
-  browserRef,
-  compareText,
-  type IJoinContext,
-} from './reconcileContext';
+import { block, browserRef, type IJoinContext } from './reconcileContext';
 import { joinDesigns } from './reconcileDesigns';
 import {
   assertUsableHandle,
