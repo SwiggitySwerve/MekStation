@@ -16,7 +16,12 @@ const desk = {
 describe('SoloAssignmentPanel accessibility', () => {
   it('has no axe violations when open or locked', async () => {
     const open = render(
-      <SoloAssignmentPanel desk={desk} busy={false} onAssign={jest.fn()} />,
+      <SoloAssignmentPanel
+        desk={desk}
+        busy={false}
+        onAssign={jest.fn()}
+        onUnassign={jest.fn()}
+      />,
     );
     expect(await axe(open.container)).toHaveNoViolations();
     open.unmount();
@@ -28,6 +33,7 @@ describe('SoloAssignmentPanel accessibility', () => {
         }}
         busy={false}
         onAssign={jest.fn()}
+        onUnassign={jest.fn()}
       />,
     );
     expect(await axe(locked.container)).toHaveNoViolations();

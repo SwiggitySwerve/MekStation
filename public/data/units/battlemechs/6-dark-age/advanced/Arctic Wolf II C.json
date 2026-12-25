@@ -183,5 +183,7 @@
   },
   "mulId": 106,
   "role": "Striker",
-  "source": "TR:3085,TR:3085S"
+  "source": "TR:3085,TR:3085S",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

@@ -86,6 +86,8 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly limits?: IUnitMaxState;
   /** The trade its crew needs; absent when not known. */
   readonly crewRole?: CampaignPersonnelRole;
+  /** A vehicle's full crew; absent for other units and while not known. */
+  readonly crewSize?: number;
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;

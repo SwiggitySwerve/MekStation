@@ -89,6 +89,7 @@ export const TRANSACTION_TYPE_SIGN: Readonly<Record<TransactionType, 1 | -1>> =
     [TransactionType.UnitPurchase]: -1,
     [TransactionType.PartPurchase]: -1,
     [TransactionType.TurnoverPayout]: -1,
+    [TransactionType.Rent]: -1,
   };
 
 /** Resolve a transaction's sign, throwing on a type absent from the map (design R4: "fails on unknown types"). */

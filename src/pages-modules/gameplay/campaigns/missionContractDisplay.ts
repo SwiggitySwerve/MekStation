@@ -14,6 +14,7 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
@@ -40,16 +41,27 @@ export function contractSalvageShare(contract: IContract): string {
     : share;
 }
 
-/** The negotiated terms the pay and salvage lines do not show. */
-export function contractTermFacts({
-  terms,
-}: IContract): readonly { readonly label: string; readonly value: string }[] {
-  if (!terms) return [];
+/** What the contract rents, as one line. */
+function rentedFacts({ rentedFacilities }: IContract) {
+  const value = RENTALS.filter(({ kind }) => rentedFacilities?.[kind])
+    .map(({ kind, label }) => `${rentedFacilities?.[kind]} × ${label}`)
+    .join(', ');
+  return value ? [{ label: 'Rented', value }] : [];
+}
+
+/** The rentals and negotiated terms the pay and salvage lines do not show. */
+export function contractTermFacts(
+  contract: IContract,
+): readonly { readonly label: string; readonly value: string }[] {
+  const { terms } = contract;
+  const rented = rentedFacts(contract);
+  if (!terms) return rented;
   const { support, transport, command } = terms.agreed;
   return [
     { label: 'Repair Support', value: describeTerm('support', support, terms) },
     { label: 'Transport', value: describeTerm('transport', transport, terms) },
     { label: 'Command Rights', value: describeTerm('command', command) },
+    ...rented,
   ];
 }
 

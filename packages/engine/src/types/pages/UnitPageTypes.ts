@@ -25,6 +25,7 @@ export interface IUnitEntry {
   name: string;
   chassis: string;
   variant: string;
+  clanName?: string;
   tonnage: number;
   techBase: TechBase;
   /** Present when the design mixes both technologies. */
@@ -56,6 +57,7 @@ export interface IUnitDetails
   chassis?: string;
   model?: string;
   variant?: string;
+  clanName?: string;
   tonnage: number;
   unitType?: string;
   configuration?: string;

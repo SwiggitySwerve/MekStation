@@ -78,6 +78,12 @@
     {
       "id": "medium-pulse-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "sword",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -195,5 +201,7 @@
   },
   "mulId": 1109,
   "role": "Striker",
-  "source": "TR:3085,TR:CI"
+  "source": "TR:3085,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

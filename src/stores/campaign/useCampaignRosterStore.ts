@@ -36,8 +36,13 @@ import {
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { reviveRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
-import { seatPilot, unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import {
+  joinCrew,
+  seatPilot,
+  unseatPilot,
+} from '@/lib/campaign/personnel/pilotSeats';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
+import { settleCrews } from '@/lib/campaign/personnel/vehicleCrew';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
 import {
@@ -52,6 +57,7 @@ import type {
   ICampaignMissionRecord,
 } from './campaignRosterStore.types';
 
+import { forgetLapsedCommanders } from './campaignLapsedCommanders';
 import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { rosterWindowStorage } from './campaignWindowCopies';
@@ -134,24 +140,38 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         set((state) => ({
           pilots: state.pilots.filter((p) => p.pilotId !== pilotId),
         }));
+        forgetLapsedCommanders(get());
       },
 
       applyPilotPatches: (patches) => {
         if (patches.size === 0) return;
-        set((state) => ({
-          pilots: state.pilots.map((p) => {
-            const patch = patches.get(p.pilotId);
-            return patch ? { ...p, ...patch } : p;
-          }),
-        }));
+        // A vehicle's crew member who died or left gives up the seat.
+        set((state) => {
+          const { units, pilots } = settleCrews({
+            units: state.units,
+            pilots: state.pilots.map((p) => {
+              const patch = patches.get(p.pilotId);
+              return patch ? { ...p, ...patch } : p;
+            }),
+          });
+          return { units: units as typeof state.units, pilots: [...pilots] };
+        });
+        forgetLapsedCommanders(get());
+      },
+
+      joinCrew: (unitId, pilotId) => {
+        set((state) => joinCrew(state, unitId, pilotId));
+        forgetLapsedCommanders(get());
       },
 
       assignPilot: (unitId, pilotId) => {
         set((state) => seatPilot(state, unitId, pilotId));
+        forgetLapsedCommanders(get());
       },
 
       unassignPilot: (pilotId) => {
         set((state) => unseatPilot(state, pilotId));
+        forgetLapsedCommanders(get());
       },
 
       // ===================================================================

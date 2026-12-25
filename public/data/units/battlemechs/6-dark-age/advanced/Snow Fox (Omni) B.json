@@ -161,5 +161,7 @@
   },
   "mulId": 7880,
   "role": "Sniper",
-  "source": "OTP:HC"
+  "source": "OTP:HC",
+  "isOmni": true,
+  "baseChassisHeatSinks": 6
 }

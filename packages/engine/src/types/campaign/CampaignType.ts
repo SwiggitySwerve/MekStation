@@ -48,6 +48,10 @@ export const CAMPAIGN_TYPE_DESCRIPTIONS: Record<CampaignType, string> = {
 // Type Guard
 // =============================================================================
 
+/** Whether forces of this type serve a House or Clan the campaign can name. */
+export const servesFaction = (type: CampaignType): boolean =>
+  type === CampaignType.HOUSE_COMMAND || type === CampaignType.CLAN;
+
 /**
  * Type guard to check if a value is a valid CampaignType.
  *

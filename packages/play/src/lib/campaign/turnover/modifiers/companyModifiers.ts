@@ -152,7 +152,7 @@ export function getManagementSkillModifier(
  * applied to the campaign. MekHQ checks nobody who is deployed (`:295`).
  */
 export function isInUnfinishedBattle(
-  { assignedUnitId }: ICampaignRosterEntry,
+  { assignedUnitId }: Pick<ICampaignRosterEntry, 'assignedUnitId'>,
   { battleUnitManifests = {} }: ICampaign,
 ): boolean {
   return (
