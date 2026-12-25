@@ -237,6 +237,11 @@ it('crews a vehicle: a second seat, the driver first, and taking one out', () =>
 
   render(<UnitPilotPicker unitId="tank" />);
   expect(screen.getByTestId('unit-crew')).toHaveTextContent(/ann.*Driver.*bo/);
+  useCampaignPersistenceStore.setState({ dirty: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Swap bo to Driver' }));
+  expect(roster().units[0]).toMatchObject({ pilotId: 'bo', crewIds: ['ann'] });
+  expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Swap ann to Driver' }));
   fireEvent.click(screen.getByRole('button', { name: 'Unassign ann' }));
   expect(roster().units[0]).toEqual(expect.objectContaining({ pilotId: 'bo' }));
   expect(roster().units[0]).not.toHaveProperty('crewIds');
