@@ -34,11 +34,11 @@ export interface IPriceCell {
   readonly mayBuy?: boolean;
 }
 
-/** Keyed by `priceCellId`. */
 /** Whether a cell says anything of its own. */
 export const isSetCell = ({ multiplier, mayBuy }: IPriceCell): boolean =>
   multiplier !== undefined || mayBuy !== undefined;
 
+/** Keyed by `priceCellId`. */
 export type PriceGroupSettings = Readonly<Record<string, IPriceCell>>;
 
 export const priceCellId = (group: string, tech: PriceTech): string =>
