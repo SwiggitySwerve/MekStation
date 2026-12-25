@@ -185,3 +185,60 @@ describe('messages saved with ids and code words', () => {
     ).toBe(plain);
   });
 });
+
+describe('the end of a contract', () => {
+  const messages = (...stored: readonly (string | [string, number])[]) =>
+    displayRowsFromCampaignActivityFeed({
+      source: 'local',
+      sourceLabel: "This browser's campaign log (not shared)",
+      entries: stored.map((one, index) => {
+        const [message, campaignDay] = typeof one === 'string' ? [one, 1] : one;
+        return { ...LOCAL, id: `e${index}`, message, campaignDay };
+      }),
+    }).map(({ id, message }) => `${id} ${message}`);
+
+  it('is one row with the contract, its result and its amount', () => {
+    expect(
+      messages(
+        'Contract "Raid" fulfilled (Partial Success)',
+        'Hired Rook',
+        'Contract "Raid" final payment: 250,000 C-bills',
+      ),
+    ).toEqual([
+      'e0 Contract "Raid" closed (Partial Success); paid 250,000 C-bills',
+      'e1 Hired Rook',
+    ]);
+  });
+
+  it('is one row whichever entry was stored first', () => {
+    expect(
+      messages(
+        'Contract "Raid" final payment: 9 C-bills',
+        'Contract "Raid" fulfilled (Success)',
+      ),
+    ).toEqual(['e0 Contract "Raid" closed (Success); paid 9 C-bills']);
+  });
+
+  it('never joins two contracts, two days, or a result without a payment', () => {
+    const apart: readonly (string | [string, number])[] = [
+      'Contract "Raid" fulfilled (Failed)',
+      'Contract "Garrison" final payment: 9 C-bills',
+      ['Contract "Garrison" fulfilled (Success)', 2],
+    ];
+    expect(messages(...apart)).toHaveLength(3);
+  });
+
+  it('gives each of two contracts of one name its own payment', () => {
+    expect(
+      messages(
+        'Contract "Raid" fulfilled (Success)',
+        'Contract "Raid" final payment: 1 C-bills',
+        'Contract "Raid" fulfilled (Failed)',
+        'Contract "Raid" final payment: 2 C-bills',
+      ),
+    ).toEqual([
+      'e0 Contract "Raid" closed (Success); paid 1 C-bills',
+      'e2 Contract "Raid" closed (Failed); paid 2 C-bills',
+    ]);
+  });
+});
