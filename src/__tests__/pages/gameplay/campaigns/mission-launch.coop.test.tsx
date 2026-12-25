@@ -1524,6 +1524,27 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  it("does not take what stood before for the answer to the host's own pick", async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    const hq = screen.getByTestId('participation-command-hq');
+    fireEvent.click(hq);
+    // Another player's pick sends every record again, this one's old one too.
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+    expect(launch).toBeDisabled();
+
+    await act(async () => socket.inject(refusal('lost-race')));
+    expect(hq).toHaveAttribute('aria-pressed', 'false');
+    expect(launch).toBeEnabled();
+  });
+
   /** Launch is open: both play, and the host now sends the guest to Command HQ. */
   async function hostMovesGuestToCommandHq() {
     const { rootForce } = await mountHost();

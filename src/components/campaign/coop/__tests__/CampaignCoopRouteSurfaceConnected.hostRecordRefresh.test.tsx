@@ -56,6 +56,7 @@ import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
+import { Money } from '@/types/campaign/Money';
 
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
 
@@ -142,7 +143,12 @@ function installTransport(role: 'host' | 'guest'): EmitFrame {
  * CampaignSnapshotPublished stamped sequence -1 on the CampaignSnapshot
  * kind, as the server's wire mapping sends every snapshot.
  */
-function baselineFrame(revision = 0, savedThrough?: number): IServerMessage {
+function baselineFrame(
+  revision = 0,
+  savedThrough?: number,
+  balance = START_BALANCE,
+  day = 0,
+): IServerMessage {
   return {
     kind: 'CampaignSnapshot',
     matchId: MATCH_ID,
@@ -160,7 +166,8 @@ function baselineFrame(revision = 0, savedThrough?: number): IServerMessage {
         ...(savedThrough === undefined ? {} : { savedThrough }),
         state: {
           ...createEmptyCampaignState(CAMPAIGN_ID),
-          balance: START_BALANCE,
+          balance,
+          day,
         },
       },
     },
@@ -172,8 +179,14 @@ function baselineFrame(revision = 0, savedThrough?: number): IServerMessage {
  * (adoptSavedCheckpoint): a full-state snapshot on the CampaignSnapshot
  * kind, at the revision the save appended.
  */
-function checkpointFrame(revision: number): IServerMessage {
-  return baselineFrame(revision);
+function checkpointFrame(
+  revision: number,
+  balance?: number,
+  day?: number,
+): IServerMessage {
+  const frame = baselineFrame(revision, undefined, balance, day);
+  if (frame.kind !== 'CampaignSnapshot') throw new Error('not a snapshot');
+  return { ...frame, event: { ...frame.event, sequence: revision } };
 }
 
 /** A committed FundsChanged for `campaignId`, the frame an approved co-op spend broadcasts. */
@@ -719,6 +732,85 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
 
       expect(afterSave).toEqual({ dirty: false, label: 'Saved' });
       expect(saveSnapshot()).toEqual(afterSave);
+    });
+
+    it.each([
+      ['with a shared log', 'in time'],
+      ['with a shared log', 'after its frames'],
+      ['from before shared logs', 'in time'],
+      ['from before shared logs', 'after its frames'],
+    ])(
+      "(n8) the host's own day, in a campaign %s, stays saved when the answer comes %s",
+      async (kind, answer) => {
+        const row = installCampaignsRow(loadedRecord(hostCampaign()));
+        await loadAs(hostCampaign());
+        const emit = installTransport('host');
+        mountSurface();
+        await settle();
+        await deliver(emit, baselineFrame());
+        const held = holdPutResponses();
+        let saving: Promise<unknown> = Promise.resolve();
+        await act(async () => {
+          const { campaign, updateCampaign } = useCampaignStore().getState();
+          saving = Promise.resolve(
+            updateCampaign({
+              currentDate: new Date(NEXT_DAY),
+              finances: {
+                ...campaign!.finances,
+                balance: new Money(SPENT_BALANCE),
+              },
+            }),
+          );
+        });
+        await settle();
+        const answered = async () => {
+          held.release();
+          await act(async () => void (await saving));
+          await settle();
+        };
+        if (answer === 'in time') await answered();
+        // One save, so one checkpoint and its day, as the server sends them.
+        if (kind === 'with a shared log')
+          await deliver(emit, checkpointFrame(1, SPENT_BALANCE, 1));
+        await deliver(emit, dayAdvancedFrame(2, 1));
+        if (answer !== 'in time') await answered();
+
+        expect(row.record.body.currentDate).toBe(NEXT_DAY);
+        expect({ ...saveSnapshot(), balance: liveBalance() }).toEqual({
+          dirty: false,
+          label: 'Saved',
+          balance: SPENT_BALANCE,
+        });
+      },
+    );
+
+    it('(n9) an event that changes nothing of the campaign leaves it saved', async () => {
+      installCampaignsRow(loadedRecord(hostCampaign()));
+      await loadAs(hostCampaign());
+      const emit = installTransport('host');
+      mountSurface();
+      await settle();
+      await deliver(emit, baselineFrame());
+
+      const { event, ...frame } = dayAdvancedFrame(1, 1) as Extract<
+        IServerMessage,
+        { kind: 'CampaignEvent' }
+      >;
+      await deliver(emit, {
+        ...frame,
+        event: {
+          ...event,
+          type: 'BattleResultRecorded',
+          payload: {
+            battleId: 'b',
+            result: 'victory',
+            contractPay: 0,
+            pilots: [],
+          },
+        },
+      } as IServerMessage);
+
+      expect(saveSnapshot()).toEqual({ dirty: false, label: 'Saved' });
     });
 
     it('(n3) an edit made just before the fold stays unsaved and is saved', async () => {

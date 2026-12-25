@@ -330,17 +330,17 @@ export class MatchHostRegistry {
 
   /**
    * Lets go of the running battles nobody has been connected to for
-   * IDLE_BATTLE_MS. They stay stored as they are, and `getOrCreate` rebuilds
+   * `idleMs`. They stay stored as they are, and `getOrCreate` rebuilds
    * one when a player returns. A lobby is left alone: not all of it is stored.
    */
-  releaseIdle = async (): Promise<void> => {
+  releaseIdle = async (idleMs = IDLE_BATTLE_MS): Promise<void> => {
     for (const [matchId, host] of Array.from(this.hosts)) {
-      if (host.emptyFor() < IDLE_BATTLE_MS) continue;
+      if (host.emptyFor() < idleMs) continue;
       const meta = await this.store.getMatchMeta(matchId).catch(() => null);
       if (meta?.status !== 'active') continue;
       await host.whenIdle();
       // Nothing may run between this check and the stop.
-      if (host.emptyFor() < IDLE_BATTLE_MS) continue;
+      if (host.emptyFor() < idleMs) continue;
       host.stopServing();
       if (this.hosts.get(matchId) === host) this.hosts.delete(matchId);
     }
