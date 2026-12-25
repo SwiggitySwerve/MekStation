@@ -7,10 +7,14 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createLibrarySaveReceipt,
+  getEditableUnitSnapshot,
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
 } from '@/unit-editor/unitEditSnapshot';
-import { stringifyUnitSaveFingerprint } from '@/unit-editor/unitSaveFingerprints';
+import {
+  normalizeUnitSaveEquipmentIds,
+  stringifyUnitSaveFingerprint,
+} from '@/unit-editor/unitSaveFingerprints';
 import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
 import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { SOURCE_ONLY_FACTS } from '@/utils/serialization/CustomUnitSerializer';
@@ -247,6 +251,17 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
     SCARECROW_DRAFT_LITERAL,
   );
   expect(getUnitLibraryFingerprint(changedDiagnostics)).toBe(current);
+});
+
+it('pins the unchanged canonical editable snapshot independently of writer bytes', () => {
+  const state = loader.mapToUnitState(parseUnit(scarecrow), true);
+  const snapshot = getEditableUnitSnapshot(state);
+  expect(
+    stringifyUnitSaveFingerprint({
+      ...snapshot,
+      equipment: normalizeUnitSaveEquipmentIds(snapshot.equipment),
+    }),
+  ).toBe(SCARECROW_DRAFT_LITERAL);
 });
 
 it('recognizes an unchanged pre-A2 receipt through the real source-cell writer change', () => {
