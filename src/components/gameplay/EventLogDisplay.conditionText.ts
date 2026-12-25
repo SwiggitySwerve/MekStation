@@ -1,8 +1,8 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
 import {
+  clearedInTheOpen,
   isMinefieldFound,
-  isUnknownMinefield,
 } from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
@@ -181,6 +181,7 @@ function condition<TPayload>(
 
 const HEX_TARGET: Record<HexTargetKind, string> = {
   woods: 'woods at',
+  ice: 'ice at',
   building: 'building at',
   ignite: 'hex',
   artillery: 'hex',
@@ -290,6 +291,11 @@ export function gmCorrectionText(
         ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
         : `Attack${by} corrected`;
     }
+    case 'equipment':
+      // Hidden information can cut which piece it was.
+      return p.componentName && p.location
+        ? `${p.componentName}, ${humanLocation(p.location)}: hit taken back`
+        : 'Critical hit taken back';
   }
 }
 
@@ -594,11 +600,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : isMinefieldFound(p) && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
-          : p.reason === 'clearing' &&
-              p.minefield &&
-              (!isUnknownMinefield(p.minefield) ||
-                p.minefield.detectedBySides) &&
-              p.hex
+          : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
             : 'Minefield changed',
   ),

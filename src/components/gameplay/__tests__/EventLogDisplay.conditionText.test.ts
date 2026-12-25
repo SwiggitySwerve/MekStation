@@ -186,6 +186,25 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.GmCorrectionApplied,
     {
+      family: 'equipment',
+      unitId: 'a',
+      hitSequence: 4,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    },
+    'Medium Laser, Left Arm: hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'equipment', unitId: 'a' },
+    'Critical hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
       family: 'objective',
       objectiveId: 'o',
       controlSide: 'neutral',
@@ -343,15 +362,18 @@ it('does not say who laid or found a minefield', () => {
 });
 
 it.each([
-  [{ damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
-  [{ damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+  ['remove', { damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
+  ['remove', { damagePerLeg: 6, hidden: true }, 'Minefield changed'],
   [
+    'remove',
     { damagePerLeg: 6, hidden: true, detectedBySides: ['player'] },
     'Shell cleared the minefield at 1,2',
   ],
-])('a shell clears the minefield %j', (minefield, expected) => {
+  // The field is thinner, not gone.
+  ['set', { damagePerLeg: 4 }, 'Minefield changed'],
+])('a shell changes the minefield: %s %j', (operation, minefield, expected) => {
   const { text } = line(GameEventType.MinefieldChanged, {
-    operation: 'remove',
+    operation,
     reason: 'clearing',
     hex: { q: 1, r: 2 },
     minefield,

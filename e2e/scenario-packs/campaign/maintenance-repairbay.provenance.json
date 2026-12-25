@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-25T13:18:06.182Z",
-  "baseCommit": "6eb895e29fc2708f04694ef8a21be87a19041bff",
+  "mintedAt": "2026-12-25T14:47:21.679Z",
+  "baseCommit": "19b1ae4a19ca567ac4d5af9acdf66d6cef183984",
   "invariantSummary": {
     "battles": [
       {
@@ -216,7 +216,7 @@
               "head": 9,
               "center_torso": 20,
               "left_torso": 5,
-              "right_torso": 0
+              "right_torso": 5
             },
             "internalsRemaining": {
               "head": 3,
@@ -234,18 +234,15 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 10,
-              "left_torso": 0,
-              "right_torso": 10,
-              "center_torso_rear": 5
+              "center_torso": 20,
+              "left_torso": 10,
+              "right_torso": 10
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
-              "right_torso": 5,
-              "center_torso_rear": 10,
-              "left_torso_rear": 5
+              "right_torso": 5
             }
           },
           {
@@ -255,10 +252,9 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 10,
+              "center_torso": 15,
               "left_torso": 5,
-              "right_torso": 5,
-              "center_torso_rear": 5
+              "right_torso": 5
             },
             "internalsRemaining": {
               "head": 3,
@@ -277,19 +273,18 @@
             "finalStatus": "destroyed",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 25,
-              "left_torso": 7,
-              "right_torso": 0,
-              "center_torso_rear": 0,
-              "right_torso_rear": 0,
-              "left_torso_rear": 2
+              "center_torso": 22,
+              "left_torso": 12,
+              "right_torso": 22,
+              "center_torso_rear": 5,
+              "right_torso_rear": 0
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
-              "right_torso": 10,
-              "right_torso_rear": 10,
+              "right_torso": 8,
+              "right_torso_rear": 8,
               "left_torso_rear": 21,
               "center_torso_rear": 31
             }

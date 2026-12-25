@@ -3,6 +3,7 @@
  * vehicle is destroyed each is wounded or killed on a roll of their own.
  */
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
@@ -71,6 +72,54 @@ it('credits the whole crew with the mission and the kill', () => {
       survived: true,
     });
   }
+});
+
+/** The battle was launched with `aboard` in the tank; people moved since. */
+function launchedWith(aboard: readonly string[]): IPlanBattleOutcomeInput {
+  const base = input(false);
+  const { unitManifest: _none, ...outcome } =
+    base.outcome as IAppliedCombatOutcome;
+  return {
+    ...base,
+    outcome,
+    campaign: campaignFixture({
+      battleUnitManifests: {
+        [outcome.matchId]: {
+          units: { tank: { rosterUnitId: 'tank', crewIds: aboard } },
+          complete: true,
+          recordedOn: NOW_ISO,
+        },
+      },
+    }),
+    roster: roster.map((entry) =>
+      aboard.includes(entry.pilotId)
+        ? { ...entry, assignedUnitId: undefined }
+        : entry,
+    ),
+    units: units.map((unit) => ({
+      ...unit,
+      crewIds: crewIds.filter((id) => !aboard.includes(id)),
+    })),
+  };
+}
+
+it('credits the crew who launched, not the one that sits there now', () => {
+  const plan = planBattleOutcome(launchedWith(['gunner-0', 'gunner-1']));
+  expect([...plan.pilotPatches.keys()]).toEqual([
+    'driver',
+    'gunner-0',
+    'gunner-1',
+  ]);
+  expect(plan.pilotPatches.get('gunner-0')).toMatchObject({
+    campaignMissions: 3,
+    campaignKills: 2,
+  });
+  expect([...plan.battleRecords.keys()]).toContain('gunner-1');
+});
+
+it('credits nobody who joined a driver that launched alone', () => {
+  const plan = planBattleOutcome(launchedWith([]));
+  expect([...plan.pilotPatches.keys()]).toEqual(['driver']);
 });
 
 it('wounds or kills each of a destroyed vehicle, the same way every time', () => {

@@ -312,7 +312,7 @@ test('a run into contact declares an early charge that resolves before shooting 
   expect(opened.declared).toEqual([]);
   expect(opened.resolved).toEqual([]);
   await expect(advance(page)).toHaveCount(0);
-  await expect(page.getByTestId('phase-name')).toHaveText('Early melee');
+  await expect(page.getByTestId('phase-name')).toHaveText('Early Melee');
   await expect(pass(page)).toBeEnabled();
   await page.getByTestId('compact-orders').click();
   const panel = battlePanel(page);

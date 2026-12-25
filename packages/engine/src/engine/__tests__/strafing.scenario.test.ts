@@ -7,11 +7,17 @@
 import type {
   IAttackDeclaredPayload,
   IHeatPayload,
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
   IHexCoordinate,
+  ITerrainChangedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -96,6 +102,122 @@ it('heats the aircraft once and costs it no altitude', () => {
   const one = heatOfRun(run(0, 0));
   expect(one).toBeGreaterThan(0);
   expect(heatOfRun(run(1, -3))).toBe(one);
+});
+
+/** Heavy woods two hexes south of the foe, a building one hex south of it. */
+function overLand(altitude: number, raised = 0) {
+  const session = overflown(altitude);
+  const { hexes } = session.getGrid();
+  const land = (r: number, terrain: string, elevation = 0) => {
+    const hex = hexes.get(`0,${r}`);
+    if (!hex) throw new Error('No hex');
+    (hexes as Map<string, typeof hex>).set(`0,${r}`, {
+      ...hex,
+      terrain,
+      elevation,
+    });
+  };
+  land(3, 'clear', raised);
+  land(2, 'heavy_woods');
+  land(
+    1,
+    JSON.stringify([
+      { type: 'building', level: 1, buildingId: 'b', constructionFactor: 40 },
+    ]),
+  );
+  return session;
+}
+
+it('fires at the woods and the building in the run', () => {
+  const session = overLand(3);
+  const planned = plan(session, order(run(2, 0)));
+  if (!planned.ok) throw new Error(planned.reason);
+  expect(planned.shots.map(({ targetId }) => targetId)).toEqual(['foe']);
+  expect(planned.terrain.map(({ targetKind }) => targetKind)).toEqual([
+    'woods',
+    'building',
+  ]);
+  for (const { weaponAttacks } of planned.terrain) {
+    expect(weaponAttacks.map(({ weaponId }) => weaponId)).toEqual(lasers);
+    // Gunnery 4, +4 for the run and -4 for a hex, and no sure hit.
+    expect(weaponAttacks[0]?.toHitNumber).toBe(4);
+  }
+});
+
+it('harms them and heats the aircraft once', () => {
+  const session = overLand(3);
+  session.strafe(order(run(2, 1), lasers.slice(0, 1)));
+  for (let step = 0; step < 6 && session.getState().turn === 1; step++)
+    session.advancePhase();
+  const { events, id, currentState } = session.getSession();
+  const of = <Payload>(wanted: GameEventType) =>
+    events
+      .filter(({ type }) => type === wanted)
+      .map(({ payload }) => payload as Payload);
+  expect(
+    of<IHexAttackDeclaredPayload>(GameEventType.HexAttackDeclared),
+  ).toHaveLength(2);
+  const hits = of<IHexAttackResolvedPayload>(
+    GameEventType.HexAttackResolved,
+  ).filter(({ hit }) => hit);
+  expect(hits.length).toBeGreaterThan(0);
+  expect(of<ITerrainChangedPayload>(GameEventType.TerrainChanged)).toHaveLength(
+    hits.length,
+  );
+  const [gun] = lasers;
+  const heat = fighter.weapons.find((weapon) => weapon.id === gun)?.heat;
+  expect(
+    of<IHeatPayload>(GameEventType.HeatGenerated)
+      .filter(
+        ({ unitId, source }) => unitId === 'fighter' && source === 'firing',
+      )
+      .map(({ amount }) => amount),
+  ).toEqual([heat]);
+  // A run costs no altitude, and the log alone gives the aircraft back.
+  expect(aircraft(session).altitude).toBe(3);
+  expect(
+    hydrateGameSessionFromEvents(id, events).currentState.units.fighter
+      ?.combatState,
+  ).toEqual(currentState.units.fighter?.combatState);
+});
+
+it.each([
+  [[], [], 'the building'],
+  [[START_FIRES], [2, 3, 5, 5], 'the building, and lights its hex'],
+])('with the rules %j a hit on a building', (optionalRules, dice) => {
+  const session = overLand(3);
+  const planned = plan(session, order(run(1, 1), lasers.slice(0, 1)));
+  if (!planned.ok) throw new Error(planned.reason);
+  // The laser hits; then come the accident and the ignition, 7 + 2 + 0 here.
+  const queue = [6, 6, ...dice];
+  const d6 = jest.fn(() => {
+    const die = queue.shift();
+    if (die === undefined) throw new Error('Unexpected die');
+    return die;
+  });
+  const { events } = resolveHexAttacks(
+    {
+      ...planned.session,
+      config: { ...planned.session.config, optionalRules },
+    },
+    diceRollerFromD6(d6),
+    session.getGrid(),
+  );
+  expect(queue).toEqual([]);
+  expect(
+    events
+      .filter(({ type }) => type === GameEventType.TerrainChanged)
+      .map(({ payload }) => (payload as ITerrainChangedPayload).reason),
+  ).toEqual(dice.length ? ['weapons_fire', 'fire'] : ['weapons_fire']);
+});
+
+it('misses woods behind higher ground at altitude 1', () => {
+  const kinds = (raised: number) => {
+    const planned = plan(overLand(1, raised), order(run(2, 1)));
+    return planned.ok && planned.terrain.map(({ targetKind }) => targetKind);
+  };
+  expect(kinds(2)).toEqual(['woods', 'building']);
+  expect(kinds(3)).toEqual(['building']);
 });
 
 it('is harder next to the ground', () => {

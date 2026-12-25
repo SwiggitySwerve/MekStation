@@ -11,7 +11,6 @@ import {
 
 import {
   attackChoices,
-  NO_ATTACK,
   ruledAttack,
   uncorrectedAttack,
 } from './gmAttackChoices';
@@ -32,7 +31,7 @@ export function AttackEntry({
 }: {
   readonly session: IGameSession;
   readonly onChange: (correction: GmCombatInterventionCorrection) => void;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const choices = useMemo(() => attackChoices(session), [session]);
   const [chosen, setChosen] = useState(choices[0]?.value);
   const [edited, setEdited] = useState<{
@@ -43,7 +42,7 @@ export function AttackEntry({
   const choice = choices.find(({ value }) => value === chosen) ?? choices[0];
   const target = choice && session.currentState.units[choice.attack.targetId];
   const held = target && heldDamageValues(target);
-  if (!choice || !held) return <p>{NO_ATTACK}</p>;
+  if (!choice || !held) return null;
 
   const { attack } = choice;
   const locations = Object.keys(held.armor);

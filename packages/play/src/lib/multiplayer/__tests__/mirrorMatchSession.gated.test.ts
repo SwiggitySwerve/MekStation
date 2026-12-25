@@ -60,6 +60,22 @@ const seed = (gameId: string): IGameEvent =>
   });
 
 describe('live catch-up mirror gate', () => {
+  it('refuses a battle with a kind of correction this app does not know', () => {
+    // What an older app meets when a newer one added a kind.
+    const correction = { family: 'later', unitId: 'player-1' };
+    const built = buildMirrorSessionGated([
+      seed('newer-match'),
+      envelope('newer-match', 1, 'game_started', { firstSide: 'player' }),
+      envelope('newer-match', 2, 'gm_correction_applied', correction),
+    ]);
+    expect(built).toMatchObject({
+      kind: 'blocked',
+      blockedEvents: [
+        { eventType: 'gm_correction_applied', reason: 'invalid-payload' },
+      ],
+    });
+  });
+
   it('reports the same identity septet as cold recovery for the same history', () => {
     const history = [
       seed('mirror-match'),

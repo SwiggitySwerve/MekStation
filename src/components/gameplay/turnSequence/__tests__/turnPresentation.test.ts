@@ -205,7 +205,7 @@ describe('turnStage', () => {
       },
     } as unknown as IGameEvent;
     const early = state(GamePhase.PhysicalAttack, [], { turnEvents: [entry] });
-    expect(turnStage(early)).toBe('Early melee');
+    expect(turnStage(early)).toBe('Early Melee');
     expect(turnInstruction(early, null)).toBe(
       'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this turn.',
     );
@@ -218,7 +218,7 @@ describe('phaseEntryStage', () => {
   // and v4 (sequenced) logs read alike without rebuilding state.
   it.each([
     ['legacy melee after shooting', GamePhase.WeaponAttack, 'Melee'],
-    ['v4 early melee from movement', GamePhase.Movement, 'Early melee'],
+    ['v4 early melee from movement', GamePhase.Movement, 'Early Melee'],
   ] as const)('names %s', (_label, fromPhase, name) => {
     expect(
       phaseEntryStage({ fromPhase, toPhase: GamePhase.PhysicalAttack }),

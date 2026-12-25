@@ -193,6 +193,9 @@ async function adaptBootstrapUnit(
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
           ...record.pilotAbilities,
+          ...(record.pilotToughness && {
+            pilotToughness: record.pilotToughness,
+          }),
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
       : { ...tired, name: entry.name ?? opponentName(entry, gameUnit) },

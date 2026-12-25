@@ -2,6 +2,7 @@
 import { once } from 'node:events';
 import { Agent, createServer, request } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
 
 import type { ContextCampaignWrite } from '../../e2e/helpers/unloadDelivery';
 
@@ -61,6 +62,19 @@ test('lists each whole write on one kept connection, and no read', async () => {
       'GET /b',
       'PUT /a',
     ]);
+  });
+});
+
+test('lists a packed write as the text it holds, and passes it on packed', async () => {
+  await withRelay(async (relay, arrived) => {
+    const sent = await fetch(`${relay.origin}/a`, {
+      method: 'PUT',
+      headers: { 'Content-Encoding': 'gzip' },
+      body: new Uint8Array(gzipSync('Käfer')),
+    });
+    expect(sent.status).toBe(200);
+    expect(relay.writes.map(({ postData }) => postData)).toEqual(['Käfer']);
+    expect(arrived[0]).not.toContain('fer');
   });
 });
 

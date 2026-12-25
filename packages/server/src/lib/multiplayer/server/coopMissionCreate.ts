@@ -113,6 +113,9 @@ export async function createCoopMissionMatch(
         admitted.houseRules,
       );
       const names = await namesOfPlayers(admitted.playerIds);
+      const crews = Array.from(admitted.unitRecords).flatMap(
+        ([unitId, { crewIds }]) => (crewIds ? [[unitId, crewIds]] : []),
+      );
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
         matchId,
@@ -150,6 +153,7 @@ export async function createCoopMissionMatch(
           ...(admitted.assignedCatalogUnits === undefined
             ? {}
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),
+          ...(crews.length > 0 && { crewIds: Object.fromEntries(crews) }),
         },
       };
       let bootstrap: IMatchHostBootstrap;

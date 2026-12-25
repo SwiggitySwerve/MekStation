@@ -9,8 +9,8 @@ import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { hostedFogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { GameEventType } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
@@ -29,21 +29,7 @@ export const NOW = '2026-12-24T00:00:00.000Z';
 export function hiddenRecord(
   events: readonly IGameEvent[],
 ): readonly IGameEvent[] {
-  return events.map((event) => {
-    const {
-      aiDraws: _ai,
-      diceDraws: _dice,
-      localBatchSize: _batch,
-      ...payload
-    } = event.payload as unknown as Record<string, unknown>;
-    if (event.type === GameEventType.GameCreated)
-      payload.config = { ...(payload.config as object), fogOfWar: true };
-    return {
-      ...event,
-      gameId: MATCH,
-      payload: payload as unknown as IGameEvent['payload'],
-    };
-  });
+  return hostedFogBattle(MATCH, events);
 }
 
 export interface IRecordedSocket extends IMatchSocket {

@@ -9,7 +9,7 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { LocalRandomRecorder } from '@/engine/InteractiveSession.localRandom';
 import { finishSpectatorBattle } from '@/engine/spectatorTurn';
 import { SeededRandom } from '@/simulation/core';
-import { GameSide, LockState } from '@/types/gameplay';
+import { GameEventType, GameSide, LockState } from '@/types/gameplay';
 import {
   Facing,
   MovementType,
@@ -167,6 +167,28 @@ export function threeSidedBattle(): readonly IGameEvent[] {
     ),
   ).events;
   return recordedOfThree;
+}
+
+/** A recording as a match with hidden information would hold it. */
+export function hostedFogBattle(
+  gameId: string,
+  recording = fogBattle(),
+): readonly IGameEvent[] {
+  return recording.map((event) => {
+    const {
+      aiDraws: _ai,
+      diceDraws: _dice,
+      localBatchSize: _batch,
+      ...payload
+    } = event.payload as unknown as Record<string, unknown>;
+    if (event.type === GameEventType.GameCreated)
+      payload.config = { ...(payload.config as object), fogOfWar: true };
+    return {
+      ...event,
+      gameId,
+      payload: payload as unknown as IGameEvent['payload'],
+    };
+  });
 }
 
 export const AUDIENCES: readonly FogAudience[] = [

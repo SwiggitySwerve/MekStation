@@ -128,6 +128,7 @@ function run(options: {
   const cause = emitProtoMechAttackHit(input, protoState(options.target), {
     gameId: 'game',
     turn: 1,
+    history: [],
     get nextSequence() {
       return events.length;
     },
@@ -294,6 +295,7 @@ describe('emitProtoMechAttackHit — hit table', () => {
         {
           gameId: 'game',
           turn: 1,
+          history: [],
           nextSequence: 0,
           emit: (event) => {
             events.push(event);

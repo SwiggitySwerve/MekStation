@@ -161,6 +161,18 @@ it('counts big profit shares and life in a pirate band', () => {
   ).toEqual({ 'Pirate Band': 1 });
 });
 
+it('leaves out every reason about factions when those are switched off', () => {
+  const reasons = (options: Partial<ICampaignOptions>) =>
+    leaveDay([person({ originFaction: 'mercenary' })], options, {
+      factionId: CampaignType.PIRATE,
+    }).reasons;
+  const counted = { 'Pirate Band': 1, 'Mercenary Origin': 1 };
+  expect(reasons({})).toEqual(counted);
+  // A campaign from before the switch.
+  expect(reasons({ useFactionModifiers: undefined })).toEqual(counted);
+  expect(reasons({ useFactionModifiers: false })).toEqual({});
+});
+
 it('counts missing office staff only when that is on', () => {
   const office = (count: number) =>
     Array.from({ length: count }, (_, index) =>

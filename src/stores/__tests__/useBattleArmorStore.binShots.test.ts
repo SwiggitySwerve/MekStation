@@ -89,9 +89,5 @@ it('counts tube artillery in steps of two up to eight', () => {
         'BA Tube Artillery Ammo',
       ) as never,
     );
-  const bin = battleArmorBinShots(binOf(store));
-  expect(bin?.choices.at(-1)).toBeLessThanOrEqual(8);
-  expect(bin?.choices.map((n, i, all) => n - (all[i - 1] ?? n - 2))).toEqual(
-    bin?.choices.map(() => 2),
-  );
+  expect(battleArmorBinShots(binOf(store))?.choices).toEqual([2, 4, 6, 8]);
 });

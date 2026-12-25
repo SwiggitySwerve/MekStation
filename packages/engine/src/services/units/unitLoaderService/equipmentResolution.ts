@@ -503,8 +503,12 @@ export function resolveEquipmentId(
   const equipmentDef =
     (nativeAmmoIdCollision ? added : undefined) ??
     preferRegistryEquipment(legacy, added, id);
-  // A registry record is matched by MegaMek's name already.
-  const isExact = equipmentDef !== undefined && equipmentDef === added;
+  // A registry record is matched by MegaMek's name already, and so is one with
+  // this very name: "Claw" is what an export writes for `claws` too.
+  const isExact =
+    equipmentDef !== undefined &&
+    (equipmentDef === added ||
+      equipmentDef.name.toLowerCase() === id.trim().toLowerCase());
   // A bin found by its older spellings stays the same record.
   const native =
     slots === undefined && !isExact

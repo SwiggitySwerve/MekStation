@@ -1,11 +1,13 @@
 import type {
   IGameState,
+  IMovementDeclaredPayload,
   IHexCoordinate,
   IHexGrid,
   IMinefieldChangedPayload,
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
+import { MovementType } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,
@@ -32,6 +34,19 @@ const DEFAULT_REPRESENTED_MINE_DETONATION_TARGET = 9;
 const MINEFIELD_DENSITY_REDUCTION_STEP = 5;
 const MINIMUM_REPRESENTED_MINEFIELD_DENSITY = 5;
 const MINEFIELD_DENSITY_DEPLETED = 0;
+
+/**
+ * Whether this move meets its mines on the way. A jump meets only the one it
+ * lands on, after which its rolls wait for the end of the phase (MegaMek
+ * 48fcb2f64 MovePathHandler.java:4087). In a battle recorded before this, every
+ * mine goes off after the move.
+ */
+export function minesMetOnTheWay(
+  state: Pick<IGameState, 'minesMetOnTheWay'>,
+  { movementType }: Pick<IMovementDeclaredPayload, 'movementType'>,
+): boolean {
+  return state.minesMetOnTheWay === true && movementType !== MovementType.Jump;
+}
 
 /**
  * What a detonation does to the field in `coord`: thin it, remove it or mark it
