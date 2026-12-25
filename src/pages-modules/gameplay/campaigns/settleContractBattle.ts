@@ -54,6 +54,8 @@ export async function readSettlementRoster(
   missionId: string,
   battle: IContractBattle,
 ): Promise<SettlementRoster> {
+  // Who commands, and so when a late unit arrives, depends on their skills.
+  await usePilotStore.getState().loadPilots();
   const force = campaign.forces.get(battle.forceId);
   const { units, pilots } = useCampaignRosterStore.getState();
   const own = battle.interceptedFrom?.unitIds ?? force?.unitIds ?? [];
@@ -129,6 +131,11 @@ export async function prepareContractBattleSettlement({
     campaign.forces.get(battle.forceId)?.name,
   );
   if (refusal) throw new Error(refusal);
+  const going = new Set(readinessProjection.selectedRosterUnitIds);
+  if (selectedRosterUnitIds.some((unitId) => !going.has(unitId)))
+    throw new Error(
+      'The units that can go have changed. Check the list and settle again.',
+    );
   const encounterId = await prepareSoloMissionEncounter({
     campaign,
     missionKey: missionId,
