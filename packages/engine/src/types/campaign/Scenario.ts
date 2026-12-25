@@ -13,7 +13,9 @@ import type { IScenarioConditions } from './scenario/scenarioTypes';
 
 import { ScenarioStatus } from './enums/ScenarioStatus';
 
+// =============================================================================
 // Objective Type
+// =============================================================================
 
 /**
  * Types of scenario objectives.
@@ -35,7 +37,9 @@ export type ObjectiveType =
   | 'Withdraw'
   | 'Custom';
 
+// =============================================================================
 // Objective Interface
+// =============================================================================
 
 /**
  * A single objective within a scenario.
@@ -70,7 +74,9 @@ export interface IObjective {
   readonly required: boolean;
 }
 
+// =============================================================================
 // Scenario Interface
+// =============================================================================
 
 /**
  * A scenario (battle/engagement) within a mission.
@@ -142,7 +148,9 @@ export interface IScenario {
   readonly updatedAt: string;
 }
 
+// =============================================================================
 // Factory Functions
+// =============================================================================
 
 /**
  * Creates a new scenario with default values.

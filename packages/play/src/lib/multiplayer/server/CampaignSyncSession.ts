@@ -2,7 +2,7 @@
  * CampaignSyncSession — campaign sync session lifecycle (CO1).
  *
  * Wraps a `CampaignMatchHost` with the join / resync / disconnect
- * lifecycle the guest mirror needs. It is the campaign-tier
+ * lifecycle the guest mirror needs (design D6). It is the campaign-tier
  * analogue of the combat replay path (`ReplayStart` / `ReplayChunk` /
  * `ReplayEnd` followed by live `Event`s):
  *
@@ -61,7 +61,7 @@ import { ProgressionAckWait } from './progressionAckWait';
  * The resync gap threshold. When a reconnecting guest is more than this
  * many events behind the current log, the host sends a fresh
  * `CampaignSnapshotPublished` baseline instead of streaming the whole
- * tail (spec scenario "Large-gap resync receives a fresh
+ * tail (design D6 / spec scenario "Large-gap resync receives a fresh
  * snapshot"). Sized small so the contract is easy to exercise in tests;
  * a production deploy can tune it.
  */
@@ -338,7 +338,7 @@ export class CampaignSyncSession {
   }
 
   /**
-   * The single wire application point: every
+   * The single wire application point (umbrella 11.1 and 12.1, U94): every
    * campaign log frame for one recipient passes this gate BEFORE
    * serialization. It withholds a frame whose scope the recipient is not
    * admitted to, and a full-state `CampaignSnapshotPublished` that
@@ -371,21 +371,21 @@ export class CampaignSyncSession {
   }
 
   /**
-   * The ONE live-delivery attach point. Every join arm — the host
-   * connection, a rejoining member, and the room-code guest served through
-   * grants — registers its socket sink here, so which arm admitted a
-   * client can no longer decide whether a committed event reaches them.
-   * Before this, the
+   * The ONE live-delivery attach point (finding #12, delivery
+   * unification). Every join arm — the host connection, a rejoining
+   * member, and the room-code guest served through grants — registers
+   * its socket sink here, so which arm admitted a client can no longer
+   * decide whether a committed event reaches them. Before this, the
    * host arm subscribed an UNSCOPED sink directly on the host and the
    * grant arm subscribed projection wakeups that pushed no raw frames;
    * a committed command could then reach one arm's clients and not
-   * another's.
+   * another's, which is exactly the live failure the finding recorded.
    *
    * Admission runs per recipient through `admitToWire` (the GM viewer
    * admits every scope and every baseline, so host delivery is unchanged
    * in content). Delivery bookkeeping advances regardless of admission —
-   * a deliberate trade-off: a withheld fact must not make convergence
-   * wait forever.
+   * the recorded 11.1 trade-off: a withheld fact must not make
+   * convergence wait forever.
    *
    * Subscribes first, then reads the campaign log once and seeds the
    * gate's latch from it, so a full-state checkpoint published later (the
@@ -457,8 +457,8 @@ export class CampaignSyncSession {
    * rather than the session baseline. Seeded converged at the revision
    * their hydration reflects, exactly as `joinMember` seeds its own
    * members; without this the launch gate never waited on grant-arm
-   * clients at all, so they could be arbitrarily far behind while
-   * progression read as converged.
+   * clients at all (the bookkeeping half of finding #12), so they could
+   * be arbitrarily far behind while progression read as converged.
    *
    * Never the GM, for the same reason `joinMember` refuses to retain
    * them. Plain assignment, for `joinMember`'s rehydration reason.
@@ -882,9 +882,9 @@ export class CampaignSyncSession {
    *
    * It does not consult `paused` or `opened`, so it returns `ok` on a
    * session whose GM has gone — the GM-loss refusal is its own guard
-   * (`refusedWhilePaused` in `bindCampaignSyncConnection.ts`) and
-   * duplicating it here would give two places to keep in step. A caller
-   * must apply BOTH.
+   * (`refusedWhilePaused` in `bindCampaignSyncConnection.ts`, umbrella
+   * 9.3) and duplicating it here would give two places to keep in step.
+   * A caller must apply BOTH.
    *
    * The required revision is read LIVE from the log head rather than
    * cached, for the same reason `getParticipationRecords` filters
@@ -966,7 +966,7 @@ export class CampaignSyncSession {
    * The host disconnected. The session pauses: the room code stops
    * resolving for new joins, the host is closed (rejecting any further
    * intent with `session-closed`), and the guest mirror — already
-   * read-only — is frozen. No campaign-tier host migration.
+   * read-only — is frozen. No campaign-tier host migration (design D6).
    */
   hostDisconnected = (): void => {
     this.pause.setPaused(true);
@@ -976,10 +976,11 @@ export class CampaignSyncSession {
 
   /**
    * Build the framing `CampaignSnapshotPublished` event delivered as a
-   * guest's baseline, PROJECTED for the viewer receiving it. The framing
-   * `sequence` is `-1` so it is unambiguously a baseline frame and can never
-   * collide with a real log event (sequence 0+) — the guest's `applySnapshot`
-   * adopts the payload wholesale regardless of sequence.
+   * guest's baseline, PROJECTED for the viewer receiving it (umbrella
+   * 12.1). The framing `sequence` is `-1` so it is unambiguously a
+   * baseline frame and can never collide with a real log event
+   * (sequence 0+) — the guest's `applySnapshot` adopts the payload
+   * wholesale regardless of sequence.
    *
    * This used to serialize the FULL folded authoritative state to every
    * admitted viewer. The 11.1

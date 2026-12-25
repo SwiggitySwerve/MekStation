@@ -58,7 +58,7 @@ export function runMovementPhase(
   gunneryByUnit: Map<string, number>,
   d6Roller?: D6Roller,
 ): IGameSession {
-  // Evaluate retreat BEFORE
+  // Per `wire-bot-ai-helpers-and-capstone`: evaluate retreat BEFORE
   // any movement so the move scorer sees `isRetreating: true` when
   // picking destinations.
   let updatedSession = emitRetreatTriggers(
@@ -169,7 +169,7 @@ export function runAttackPhase(
   botPlayer: BotPlayer,
   weaponsByUnit: Map<string, readonly IWeapon[]>,
   gunneryByUnit: Map<string, number>,
-  // Optional grid for indirect-fire LOS + spotter election.
+  // Wave 8 PR-K5: optional grid for indirect-fire LOS + spotter election.
   // When omitted, the bot's attack-phase loop behaves identically to its
   // pre-K5 contract — no indirect-fire dispatch.
   grid?: IHexGrid,
@@ -180,7 +180,7 @@ export function runAttackPhase(
     readonly tonnageByUnit?: ReadonlyMap<string, number>;
   },
 ): IGameSession {
-  // Re-evaluate retreat — a
+  // Per `wire-bot-ai-helpers-and-capstone`: re-evaluate retreat — a
   // unit might have crossed the threshold from damage taken during
   // movement (e.g., charge / DFA) or stale crits.
   let updatedSession = emitRetreatTriggers(
@@ -360,7 +360,7 @@ export function runPhysicalAttackPhase(input: {
     grid,
     weaponsByUnit,
   );
-  // Thread the seeded roller into
+  // Per `add-quick-resolve-monte-carlo`: thread the seeded roller into
   // physical-attack resolution so Monte Carlo batches stay deterministic.
   updatedSession = resolveAllPhysicalAttacks(
     updatedSession,

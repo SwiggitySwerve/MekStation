@@ -10,7 +10,7 @@ import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
 /**
- * Invoke the bot's retreat
+ * Per `wire-bot-ai-helpers-and-capstone`: invoke the bot's retreat
  * evaluator for each living unit and append any RetreatTriggered events.
  */
 export function emitRetreatTriggers(
