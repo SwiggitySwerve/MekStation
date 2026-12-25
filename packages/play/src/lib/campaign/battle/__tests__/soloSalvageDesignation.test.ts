@@ -29,12 +29,18 @@ const delta = (
 ) =>
   ({ unitId, unitRef, side: GameSide.Opponent, ...extra }) as IUnitCombatDelta;
 
+const names = {
+  'locust-lct-1v': 'Locust LCT-1V',
+  'atlas-as7-d': 'Atlas AS7-D',
+};
+
 describe('soloOpponentDesignations', () => {
   it('names a canonical opponent by design, never by the pilot label', () => {
     expect(
       soloOpponentDesignations(
         [unit('o1', 'locust-lct-1v')],
         [delta('o1', 'locust-lct-1v')],
+        names,
       ),
     ).toEqual(new Map([['o1', 'Locust LCT-1V']]));
   });
@@ -80,13 +86,13 @@ describe('soloOpponentDesignations', () => {
       [delta('o1', 'locust-lct-1v'), delta('o1', 'locust-lct-1v')],
     ],
     [
-      'an unlisted design',
+      'a design the catalog does not name',
       [unit('o1', 'griffin-grf-1n')],
       [delta('o1', 'griffin-grf-1n')],
     ],
     ['no outcome row', [unit('o1', 'locust-lct-1v')], []],
   ])('leaves %s unnamed', (_label, units, deltas) => {
-    expect(soloOpponentDesignations(units, deltas).size).toBe(0);
+    expect(soloOpponentDesignations(units, deltas, names).size).toBe(0);
   });
 });
 
@@ -149,8 +155,8 @@ it('relabels only named unit candidates and keeps order and amounts', () => {
     hostileTerritoryPenalty: 1,
   };
   const frozen = JSON.stringify({ allocation, report });
-  const names = new Map([['o1', 'Atlas AS7-D']]);
-  const out = labelSoloSalvage(allocation, report, names);
+  const named = new Map([['o1', 'Atlas AS7-D']]);
+  const out = labelSoloSalvage(allocation, report, named);
   const atlas = { ...pool[0], designation: 'Atlas AS7-D' };
   expect(out.allocation).toEqual({
     ...allocation,
@@ -166,5 +172,5 @@ it('relabels only named unit candidates and keeps order and amounts', () => {
     candidates: [atlas, pool[2], pool[1]],
   });
   expect(JSON.stringify({ allocation, report })).toBe(frozen);
-  expect(labelSoloSalvage(out.allocation, out.report, names)).toEqual(out);
+  expect(labelSoloSalvage(out.allocation, out.report, named)).toEqual(out);
 });

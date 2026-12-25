@@ -7,6 +7,7 @@ import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
+import { wreckName } from '@/lib/campaign/salvage/wreckDesigns';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
@@ -65,4 +66,18 @@ export function readOpponentNewPrices(
     if (price) prices[unitRef] = price;
   }
   return prices;
+}
+
+/** The names of the opponents' catalog designs, by design reference. */
+export function readOpponentNames(
+  deltas: readonly IUnitCombatDelta[],
+): Readonly<Record<string, string>> {
+  const catalog = getNodeCanonicalUnitService();
+  return Object.fromEntries(
+    deltas.flatMap(({ side, unitRef }) => {
+      const design =
+        side === GameSide.Opponent && unitRef && catalog.getByIdSync(unitRef);
+      return design ? [[unitRef, wreckName(design)]] : [];
+    }),
+  );
 }
