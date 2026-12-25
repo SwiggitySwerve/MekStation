@@ -9,6 +9,10 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   In a heavy industrial zone the shot is 1 harder (`Compute.java:3309-3311`).
 - A building next to the attacker is hit without a roll
   (`ComputeToHit.java:1100-1110`).
+- Without sight of the hex a launcher that fires indirectly lobs its missiles if
+  a friend sees it: 1 harder, plus the spotter's movement and attacks, and
+  what lies between counts from the spotter (`ComputeToHit.java:359-477`,
+  `:1661-1720`). A multi-missile launcher takes long-range missiles.
 - Woods clearing, or an adjacent building: every missile and pellet lands, with
   no cluster roll (`WeaponHandler.java:1933-1939`).
 - Woods: damage adds up in the terrain factor, light 50 and heavy 90;
@@ -51,6 +55,7 @@ none. No magma clearing, building armour or
 damage scaling, or fuel tanks. Ice breaks only under shots: not under a unit
 that moves or lands on it, nor from a blast, and hot guns do not melt it. Ultra heavy woods do not exist here, but
 ultra heavy jungle does (`foliage.ts`). A shot at a
-hex is never indirect and has no chosen fire mode. An aircraft
+hex has no chosen fire mode: an MML that sees the hex picks its own rounds, and
+a mortar that sees it cannot lob its shells. An aircraft
 shoots at a hex only in a strafing run or with bombs. A strike ends the unit's fire. Artillery at a hex has its own rules:
 [artillery](artillery/RULES.md).

@@ -174,7 +174,7 @@ function resolveHexShot<Log extends ICombatLog>(
   const attacker = entryAt(start.currentState.units, attackerId);
   const drawn = isSupportShot(shot)
     ? undefined
-    : drawHexShotAmmo(attackerId, attacker, weaponId, weaponName, shot.homing);
+    : drawHexShotAmmo(attackerId, attacker, weaponId, weaponName, shot);
   // The bin was emptied or destroyed after the declaration: nothing fires.
   if (drawn && !drawn.length) return start;
   const spendAmmo = (log: Log): Log =>
