@@ -300,13 +300,13 @@ function featureFor(
     case 'fuel_tank': {
       const elevation = detail('fuel_tank_elev') ?? 0;
       if (elevation <= 0) return leaveOut('fuel tanks without a height');
-      leaveOut('fuel tank explosions');
       return {
         type: TerrainType.Building,
         level: elevation,
         constructionFactor: detail('fuel_tank_cf') ?? DEFAULT_CF[level] ?? 15,
         fuelTankElevation: elevation,
         fuelTankId: ids.fuel_tank.get(coordToKey(hex.coordinate)),
+        fuelTankMagnitude: detail('fuel_tank_magn'),
       };
     }
     case 'bridge':

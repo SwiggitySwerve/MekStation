@@ -196,6 +196,11 @@ export interface IGameUnit {
   readonly id: string;
   /** Unit name */
   readonly name: string;
+  /**
+   * The design alone, where `name` also tells the pilot. Set for display only
+   * and never recorded. Owner: `components/gameplay/unitDesignNames.ts`.
+   */
+  readonly designName?: string;
   /** Which side this unit belongs to */
   readonly side: GameSide;
   /** Unit reference (ID from unit database) */

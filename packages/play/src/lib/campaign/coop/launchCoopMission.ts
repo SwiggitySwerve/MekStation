@@ -16,6 +16,7 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
+import type { HiddenInformation } from '@/utils/gameplay/hiddenInformation';
 
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
@@ -94,6 +95,8 @@ export interface LaunchCoopMissionAdmission {
     readonly battlesFought?: number;
     /** Battles a correction took off the campaign. */
     readonly lostBattles?: readonly string[];
+    /** Hidden information, as the game master chose it for this battle. */
+    readonly hidden?: HiddenInformation;
     readonly fetchImpl?: typeof fetch;
   };
 }
@@ -221,7 +224,7 @@ export async function launchCoopMission(
         terrain: matchConfig.terrain,
         board: matchConfig.board,
         turnLimit: matchConfig.turnLimit,
-        fogOfWar: false,
+        ...(mission.hidden ?? { fogOfWar: false }),
         optionalRules: [...matchConfig.optionalRules],
         crippleThreshold: matchConfig.crippleThreshold,
         forceRetreat: matchConfig.forceRetreat,
@@ -575,6 +578,7 @@ interface IPrepareCoopMissionLaunchInput {
     readonly units: readonly IRosterUnitProjection[];
     readonly pilots: ISelectUnitReadinessInput['pilots'];
   };
+  readonly hidden?: HiddenInformation;
   readonly beforeLaunch: () => void;
   readonly launch: typeof launchCoopMission;
 }
@@ -588,6 +592,7 @@ export async function prepareCoopMissionLaunch({
   contributions,
   selectedUnits,
   roster,
+  hidden,
   beforeLaunch,
   launch,
 }: IPrepareCoopMissionLaunchInput): Promise<CoopMissionLaunchOperation> {
@@ -700,6 +705,7 @@ export async function prepareCoopMissionLaunch({
           ? {
               mission: {
                 ...identity,
+                hidden,
                 expectedHead: {
                   branchId: launchHead.branchId,
                   revision: launchHead.revision,

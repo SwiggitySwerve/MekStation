@@ -12,17 +12,19 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { FiringArc, GameEventType } from '@/types/gameplay';
+import { FiringArc, GameEventType, GamePhase } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
 import {
-  builtClass,
   firedThroughOneBuilding,
   floorOf,
   isInside,
+  phaseStartTerrain,
+  shareReachingInside,
   standingBuildingOf,
 } from './buildingShelter';
+import { isStandingBridge } from './damageableCover';
 import { struckInGroupsEvents } from './fallOnUnit';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey } from './hexMath';
@@ -35,16 +37,12 @@ import {
   infantryDamageClassFor,
 } from './infantry/weaponDamageClass';
 import { resolveNativeMeleeHitEvents } from './nativeAttackHitEvents';
+import { fallWithBridge, levelAtBridge } from './structureFall';
+import { terrainFeaturesFromString } from './terrainEncoding';
 import { getUnitLifecycle } from './unitOperability';
 
 /** Battle armor and 'Mechs and vehicles take such damage five points at a time. */
 const GROUP = 5;
-
-/**
- * The share of an attack on a building that reaches the infantry inside: light,
- * medium, heavy, hardened (IBuilding.java:349-371).
- */
-const SHARE_REACHING_INSIDE = [0.75, 0.5, 0.25, 0];
 
 function groupsOf(damage: number, size: number): number[] {
   const groups: number[] = [];
@@ -123,7 +121,9 @@ export interface IAttackOnBuilding {
  * hex: the building class's share, for infantry inside it only. Battle armor
  * takes it in groups of 5; a platoon by the weapon's row of TW p. 216, with
  * burst fire as direct fire. Nothing for a shooter in the same building
- * (IBuilding.java:366-371, WeaponHandler.java:1917-1920).
+ * (IBuilding.java:366-371, WeaponHandler.java:1917-1920). A building that a shot
+ * of this phase broke stands until the phase ends, but one broken by a move
+ * falls at once.
  */
 function groupsReaching(
   log: ICombatLog,
@@ -132,28 +132,25 @@ function groupsReaching(
   d6Roller: D6Roller,
 ): readonly number[] {
   const { hex, attackerId, board } = attack;
+  const { phase, turn, units } = log.currentState;
+  const scene = { events: log.events, turn, phase, board };
   const building = standingBuildingOf(
-    board.hexes.get(coordToKey(hex))?.terrain,
+    phase === GamePhase.Movement
+      ? board.hexes.get(coordToKey(hex))?.terrain
+      : phaseStartTerrain(scene, hex),
   );
-  const attacker = log.currentState.units[attackerId];
+  const attacker = units[attackerId];
   if (!building || !isInside(unit, building.level)) return [];
-  const scene = {
-    events: log.events,
-    turn: log.currentState.turn,
-    phase: log.currentState.phase,
-    board,
-  };
   if (
     attacker &&
     !attack.breaksIn &&
     firedThroughOneBuilding(scene, attacker, hex)
   )
     return [];
-  const fraction =
-    SHARE_REACHING_INSIDE[
-      builtClass(log.events, hex, building.constructionFactor) - 1
-    ] ?? 0;
-  const share = Math.round(attack.damage * fraction);
+  const share = Math.round(
+    attack.damage *
+      shareReachingInside(log.events, hex, building.constructionFactor),
+  );
   const combat = unit.combatState;
   if (combat?.kind === 'squad')
     return combat.state.swarmingUnitId ? [] : groupsOf(share, GROUP);
@@ -225,15 +222,17 @@ export function harmInfantryInBuilding<Log extends ICombatLog>(
   return next;
 }
 
-/** A hex whose building the events since `since` brought down. */
+/** A hex whose building or bridge the events since `since` brought down. */
 interface ICollapse {
   readonly hex: IHexCoordinate;
   readonly constructionFactor: number;
+  /** The floors of the building, or the level of the bridge. */
   readonly floors: number;
+  readonly bridge?: true;
 }
 
 /**
- * The buildings that stood before the event at index `since` and are gone
+ * The buildings and bridges that stood before the event at index `since` and are gone
  * after the last one, each with the factor it had then.
  */
 export function collapsedSince(
@@ -254,16 +253,19 @@ export function collapsedSince(
     });
   }
   return Array.from(hexes.values()).flatMap(({ first, last }) => {
-    const building = standingBuildingOf(first.previousTerrain);
-    return building && !standingBuildingOf(last.terrain)
-      ? [
-          {
-            hex: first.hex,
-            constructionFactor: building.constructionFactor,
-            floors: building.level,
-          },
-        ]
-      : [];
+    return [standingBuildingOf, standingBridgeOf].flatMap((standingOf) => {
+      const lost = standingOf(first.previousTerrain);
+      return lost && !standingOf(last.terrain)
+        ? [
+            {
+              hex: first.hex,
+              constructionFactor: lost.constructionFactor,
+              floors: lost.level,
+              ...(standingOf === standingBridgeOf && { bridge: true as const }),
+            },
+          ]
+        : [];
+    });
   });
 }
 
@@ -280,6 +282,10 @@ export function collapseDamage(
   // A unit on the roof counts as on the top floor.
   const floor = elevation === floors ? floors - 1 : elevation;
   return Math.ceil((constructionFactor * (floors - floor)) / 10);
+}
+
+function standingBridgeOf(terrain: string | undefined) {
+  return terrainFeaturesFromString(terrain ?? '').find(isStandingBridge);
 }
 
 /** One unit under a building that came down. */
@@ -325,7 +331,8 @@ function crush<Log extends ICombatLog>(
 }
 
 /**
- * A building down on everyone in its hex, the highest unit first. `passing` is
+ * A building or bridge down on everyone in its hex, the highest unit first.
+ * Whoever was on the bridge then falls. `passing` is
  * a unit on its way through, whose state already stands where its order ends, or
  * with `onRoof` one that just landed on it.
  */
@@ -340,8 +347,12 @@ export function fallOnUnitsIn<Log extends ICombatLog>(
   },
 ): Log {
   const { d6Roller, grid, passing } = options;
-  const elevationOf = (unit: IUnitGameState): number =>
-    options.onRoof && unit.id === passing ? collapse.floors : floorOf(unit);
+  const elevationOf = (unit: IUnitGameState): number => {
+    if (collapse.bridge) return levelAtBridge(unit, collapse.floors);
+    return options.onRoof && unit.id === passing
+      ? collapse.floors
+      : floorOf(unit);
+  };
   const mover = passing ? log.currentState.units[passing] : undefined;
   const inHex = [
     ...unitsIn(log, collapse.hex).filter(({ id }) => id !== passing),
@@ -350,14 +361,26 @@ export function fallOnUnitsIn<Log extends ICombatLog>(
   let next = log;
   for (const { id } of inHex) {
     const unit = next.currentState.units[id];
-    if (unit && !unit.destroyed)
-      next = crush(next, unit, collapse, d6Roller, grid, elevationOf(unit));
+    if (!unit || unit.destroyed) continue;
+    const elevation = elevationOf(unit);
+    next = crush(next, unit, collapse, d6Roller, grid, elevation);
+    if (collapse.bridge && elevation === collapse.floors)
+      next = fallWithBridge(
+        next,
+        id,
+        {
+          hex: collapse.hex,
+          height: collapse.floors,
+          damage: collapseDamage(unit, collapse, elevation),
+        },
+        { d6Roller, grid },
+      );
   }
   return next;
 }
 
 /**
- * Bring down every building lost since the event at index `since`: each unit in
+ * Bring down every building and bridge lost since the event at index `since`: each unit in
  * the hex, in it or on its roof, takes a tenth of the factor the building had,
  * times the floors above the unit, rounded up, doubled for battle armor and
  * mechanized infantry and tripled for other infantry, the highest unit first

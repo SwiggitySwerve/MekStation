@@ -27,9 +27,11 @@ const FEEDBACK_RING_RADIUS = HEX_SIZE * 0.7;
  * token of every unit type. All are pointer-events:none.
  */
 function TokenDamageFeedback({
+  wreck,
   eventState,
   past,
 }: {
+  readonly wreck: boolean;
   readonly eventState: IUnitEventState;
   readonly past: IUnitEventState;
 }): React.ReactElement {
@@ -38,9 +40,10 @@ function TokenDamageFeedback({
   return (
     <>
       <PilotWoundFlash
-        hitCount={eventState.pilotHitCount}
+        // Nobody alive sits in a wreck, but a killed pilot can be why it is one.
+        hitCount={wreck ? 0 : eventState.pilotHitCount}
         pastCount={past.pilotHitCount}
-        unconscious={eventState.unconscious}
+        unconscious={!wreck && eventState.unconscious}
         killed={eventState.killed}
         tokenRadius={FEEDBACK_BODY_RADIUS}
       />
@@ -69,7 +72,11 @@ export function renderUnitTokenForType(
   return (
     <>
       {renderTokenBody(renderToken, eventState)}
-      <TokenDamageFeedback eventState={eventState} past={past} />
+      <TokenDamageFeedback
+        wreck={renderToken.isDestroyed || eventState.destroyed}
+        eventState={eventState}
+        past={past}
+      />
     </>
   );
 }

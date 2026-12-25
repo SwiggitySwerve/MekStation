@@ -14,6 +14,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { gravityRoll } from './extremeGravityEvents';
 import { createUnitStuckEvent } from './gameEvents';
+import { createRuntimeMovementStateChangedEvent } from './gameEvents/movement';
 import { appendEvent } from './gameSessionEvents';
 import {
   movementCheckEvent,
@@ -36,11 +37,32 @@ import {
   projectMovementCheckForecast,
   type IMovementCheckForecast,
 } from './movement/movementCheckForecast';
+import { isDrivingQuadVee } from './movement/quadVee';
 import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTriggers';
 import { applyChangedSessionTerrain } from './sessionTerrain';
 
 export type { IInteractiveMovementTerrainInput } from './movement/interactiveMovementCheckPlan';
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
+
+/**
+ * A QuadVee that falls while it changes to its tracks or wheels stays on its
+ * legs (MovePathHandler.java:1814-1818).
+ */
+function cancelConversion(session: IGameSession, unitId: string): IGameSession {
+  const unit = entryAt(session.currentState.units, unitId);
+  if (!unit.prone || !unit.convertedThisTurn || !isDrivingQuadVee(unit))
+    return session;
+  return appendEvent(
+    session,
+    createRuntimeMovementStateChangedEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      unitId,
+      { source: 'rules_correction', conversionMode: 'mek', unitHeight: null },
+    ),
+  );
+}
 
 /**
  * The unit with the heat its order was priced at. An older battle has that of
@@ -221,7 +243,7 @@ export function appendInteractiveMovementTerrainEffects(
     plan.terrainChecks,
   );
   const { ended } = walked;
-  let moved = walked.session;
+  let moved = cancelConversion(walked.session, unitId);
   // A unit that fell rolls nothing more; one that only stopped still does.
   const unit = entryAt(moved.currentState.units, unitId);
   if (!unit.destroyed && !(ended && unit.prone)) {

@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay';
 import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import { catalogBattle } from './catalogBattle';
@@ -94,6 +95,22 @@ it('adds the heat of the move in the Heat phase, once', () => {
   ]);
 });
 
+it('tells the heat still to come until the Heat phase adds it', () => {
+  const { session, attacker, target } = ranAt(4);
+  const waiting = () => heatToCome(session.getSession(), attacker.id);
+  expect(waiting()).toBe(2);
+
+  session.advancePhase();
+  const gun = attacker.weapons[0]!;
+  expect(gun.heat).toBeGreaterThan(0);
+  session.applyAttack(attacker.id, target.id, [gun.id]);
+  expect(waiting()).toBe(2 + gun.heat);
+  expect(heatToCome(session.getSession(), target.id)).toBe(0);
+
+  while (session.getState().phase !== GamePhase.End) session.advancePhase();
+  expect(waiting()).toBe(0);
+});
+
 it('plays a battle recorded before this as it was', () => {
   const { session, mech } = ranAt(7);
   const { id, events } = session.getSession();
@@ -101,6 +118,10 @@ it('plays a battle recorded before this as it was', () => {
     .payload as IGameCreatedPayload;
   const old = [{ ...events[0]!, payload: opening }, ...events.slice(1)];
 
-  expect(deriveState(id, old).units.attacker!.heat).toBe(9);
+  const oldState = deriveState(id, old);
+  expect(oldState.units.attacker!.heat).toBe(9);
+  expect(heatToCome({ events: old, currentState: oldState }, 'attacker')).toBe(
+    0,
+  );
   expect(deriveState(id, events).units.attacker!.heat).toBe(mech().heat);
 });

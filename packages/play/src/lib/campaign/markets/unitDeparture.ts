@@ -32,6 +32,12 @@ export function campaignWithoutUnit(
     unitCombatStates: without(campaign.unitCombatStates, unitId) ?? {},
     unitMaxStates: without(campaign.unitMaxStates, unitId),
     unitMaintenance: without(campaign.unitMaintenance, unitId),
+    ...(campaign.rentedBays && {
+      rentedBays: {
+        ...campaign.rentedBays,
+        units: without(campaign.rentedBays.units, unitId) ?? {},
+      },
+    }),
     unitConfigurations: without(campaign.unitConfigurations, unitId),
     repairQueue: campaign.repairQueue?.filter(
       (ticket) => ticket.unitId !== unitId,

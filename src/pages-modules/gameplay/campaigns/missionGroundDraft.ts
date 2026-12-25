@@ -1,16 +1,18 @@
 /**
- * The ground the host chose for the co-op battle on the launch page. It lives
- * in this browser tab, so a reload and Back keep it. Only the last battle's
- * choice is kept: a loaded board is large.
+ * What the host chose for the co-op battle on the launch page: its ground and
+ * what it hides. It lives in this browser tab, so a reload and Back keep it.
+ * Only the last battle's choice is kept: a loaded board is large.
  */
 import { z } from 'zod';
 
 import { TerrainPreset } from '@/types/encounter';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
 import type { MissionGround } from './missionLaunchPage.helpers';
 
 const STORAGE_KEY = 'mekstation.campaign.missionGround';
+const HIDDEN_KEY = 'mekstation.campaign.missionHidden';
 
 const draftSchema = z.object({
   battle: z.string(),
@@ -18,6 +20,11 @@ const draftSchema = z.object({
     z.strictObject({ terrain: z.enum(TerrainPreset) }),
     z.strictObject({ board: importedBoardSchema }),
   ]),
+});
+
+const hiddenSchema = z.object({
+  battle: z.string(),
+  hidden: z.enum(FOG_DETAILS),
 });
 
 /** One text for a battle of a mission of a campaign. */
@@ -52,6 +59,30 @@ export function saveMissionGround(
     sessionStorage.removeItem(STORAGE_KEY);
     if (ground)
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ battle, ground }));
+  } catch {
+    // Without storage the choice lasts until the next reload.
+  }
+}
+
+/** What this battle was chosen to hide; empty when nothing was chosen. */
+export function readMissionHidden(battle: string): string {
+  try {
+    const stored = sessionStorage.getItem(HIDDEN_KEY);
+    const parsed = hiddenSchema.safeParse(JSON.parse(stored ?? 'null'));
+    return parsed.success && parsed.data.battle === battle
+      ? parsed.data.hidden
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Keep what this battle is to hide; an empty choice forgets the kept one. */
+export function saveMissionHidden(battle: string, hidden: string): void {
+  try {
+    if (hidden)
+      sessionStorage.setItem(HIDDEN_KEY, JSON.stringify({ battle, hidden }));
+    else sessionStorage.removeItem(HIDDEN_KEY);
   } catch {
     // Without storage the choice lasts until the next reload.
   }

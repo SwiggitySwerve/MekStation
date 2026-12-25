@@ -22,6 +22,7 @@ export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
     feature.buildingId !== undefined ||
     feature.fuelTankElevation !== undefined ||
     feature.fuelTankId !== undefined ||
+    feature.fuelTankMagnitude !== undefined ||
     feature.isOnFire !== undefined ||
     feature.isFrozen !== undefined ||
     feature.justLit !== undefined ||
