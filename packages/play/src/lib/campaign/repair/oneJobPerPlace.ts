@@ -105,7 +105,8 @@ function pointsLacking(
 /**
  * The job that does the work of all `tickets`, which are in work order. It is
  * the first one already begun, or else the first. Hours worked on any of them
- * count. Older saves can ask for more than the damage; the job never does.
+ * count. Older saves can ask for more than the damage; where there is any, the job
+ * does not.
  */
 function joined(
   tickets: readonly [IRepairTicket, ...IRepairTicket[]],
