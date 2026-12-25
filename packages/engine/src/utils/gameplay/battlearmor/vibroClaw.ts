@@ -27,23 +27,8 @@ import { defaultD6Roller, type D6Roller } from '@/utils/gameplay/diceTypes';
 import { lookupClusterHits } from '../clusterWeapons/hitTable';
 import { getSurvivingTroopers } from './state';
 
-/**
- * Valid target types for a vibro-claw attack. The damage math is
- * target-agnostic (cluster hits × claws); the type gates which damage
- * pipeline the dispatch layer routes into.
- */
-type VibroClawTargetType = 'mech' | 'vehicle' | 'protomech';
-
 interface IResolveVibroClawParams {
   readonly state: IBattleArmorCombatState;
-  /** Target unit class. */
-  readonly targetType: VibroClawTargetType;
-  /**
-   * Number of claws being used this attack. Defaults to the squad's
-   * construction-time `vibroClawCount` (0, 1, or 2) — callers can override
-   * for "use one claw only" play.
-   */
-  readonly clawsOverride?: number;
   /** Optional D6 roller override (test determinism / engine-owned dice). */
   readonly diceRoller?: D6Roller;
 }
@@ -80,25 +65,8 @@ export function resolveVibroClawAttack(
 ): IBattleArmorVibroClawResult {
   const survivors = getSurvivingTroopers(params.state);
 
-  // Reject if squad cannot attack.
-  if (!params.state.hasVibroClaws || survivors <= 0) {
-    return {
-      missileHits: 0,
-      claws: 0,
-      totalDamage: 0,
-      clusters: [],
-      survivingTroopers: survivors,
-    };
-  }
-
-  const claws = Math.max(
-    0,
-    Math.min(
-      params.clawsOverride ?? params.state.vibroClawCount,
-      params.state.vibroClawCount,
-    ),
-  );
-  if (claws <= 0) {
+  const claws = params.state.vibroClawCount;
+  if (!params.state.hasVibroClaws || survivors <= 0 || claws <= 0) {
     return {
       missileHits: 0,
       claws: 0,
