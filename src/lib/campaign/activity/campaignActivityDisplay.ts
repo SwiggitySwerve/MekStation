@@ -106,6 +106,46 @@ function toLocalActivityDisplayRows(
   return entries.map(toLocalActivityDisplayRow);
 }
 
+const RESULT = /^Contract "(.*)" fulfilled \(([A-Za-z ]+)\)$/;
+const PAYMENT = /^Contract "(.*)" final payment: (.+)$/;
+
+/**
+ * The end of a contract is stored as its result and its final payment. Shown,
+ * they are one row, where the first of them stands.
+ */
+function joinContractEnds(
+  rows: readonly ICampaignActivityDisplayRow[],
+): readonly ICampaignActivityDisplayRow[] {
+  const joined: ICampaignActivityDisplayRow[] = [];
+  for (const row of rows) {
+    const { campaignDay, message } = row;
+    const result = RESULT.exec(message);
+    const payment = PAYMENT.exec(message);
+    const name = (result ?? payment)?.[1];
+    const other = result ? PAYMENT : RESULT;
+    const at =
+      name === undefined
+        ? -1
+        : joined.findIndex(
+            (before) =>
+              before.campaignDay === campaignDay &&
+              other.exec(before.message)?.[1] === name,
+          );
+    if (at < 0) {
+      joined.push(row);
+      continue;
+    }
+    const first = joined[at];
+    const verdict = (result ?? RESULT.exec(first.message))?.[2];
+    const paid = (payment ?? PAYMENT.exec(first.message))?.[2];
+    joined[at] = {
+      ...first,
+      message: `Contract "${name}" closed (${verdict}); paid ${paid}`,
+    };
+  }
+  return joined;
+}
+
 /**
  * Ready rows and same-viewer history retained after a refresh error.
  * Loading, forbidden, and needs-identity never expose previous rows.
@@ -114,13 +154,13 @@ export function displayRowsFromCampaignActivityFeed(
   feed: CampaignActivityFeedState,
 ): readonly ICampaignActivityDisplayRow[] {
   if (feed.source === 'local') {
-    return toLocalActivityDisplayRows(feed.entries);
+    return joinContractEnds(toLocalActivityDisplayRows(feed.entries));
   }
   if (
     feed.source === 'authoritative' &&
     (feed.status === 'ready' || feed.status === 'error')
   ) {
-    return toCampaignActivityDisplayRows(feed.entries);
+    return joinContractEnds(toCampaignActivityDisplayRows(feed.entries));
   }
   return [];
 }
