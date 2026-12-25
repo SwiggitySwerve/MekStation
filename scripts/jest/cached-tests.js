@@ -120,6 +120,7 @@ const IGNORED_NOISE_SEGMENTS = new Set([
   'node_modules',
   '.next',
   'coverage',
+  '.jest-cache', // compiled source, each entry named by the content it came from
   '.jest-result-cache',
   'playwright-report',
   'test-results',

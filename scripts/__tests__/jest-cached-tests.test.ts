@@ -1452,6 +1452,25 @@ describe('result stores inside the repo never feed the keys', () => {
   });
 });
 
+describe('the Jest transform cache of a CI job', () => {
+  it('is ignored by git and never read for a key', () => {
+    const root = makeRepo({
+      'src/a.test.ts':
+        "import * as fs from 'node:fs';\nfs.readFileSync(process.argv[2]);\n",
+      '.gitignore': fs.readFileSync(
+        path.join(__dirname, '../../.gitignore'),
+        'utf8',
+      ),
+    });
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const before = lib.buildFileIndex(root);
+    write(root, { '.jest-cache/haste/ab/entry': 'compiled' });
+    const after = lib.buildFileIndex(root);
+    expect(after.has('src/a.test.ts')).toBe(true);
+    expect([...after]).toEqual([...before]);
+  });
+});
+
 describe('result store', () => {
   it('returns null for a missing or corrupt entry and prunes by age', () => {
     const root = makeRepo({});
