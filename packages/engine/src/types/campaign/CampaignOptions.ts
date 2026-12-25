@@ -361,4 +361,6 @@ export interface ICampaignOptions
   readonly awardVeterancyAbilities?: boolean;
   /** People leave sooner when there are too few administrators. */
   readonly useHRStrain?: boolean;
+  /** Reasons to leave that come from factions count; absent means they do. */
+  readonly useFactionModifiers?: boolean;
 }

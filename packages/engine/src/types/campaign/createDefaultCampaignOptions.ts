@@ -273,5 +273,6 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     automaticAwards: false,
     awardVeterancyAbilities: false,
     useHRStrain: false,
+    useFactionModifiers: true,
   };
 }
