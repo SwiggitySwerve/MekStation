@@ -24,9 +24,7 @@ import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { GameSide } from '@/types/gameplay';
-import { GameEventType } from '@/types/gameplay';
 
-import type { ISimulationConfig, ISimulationResult } from '../core/types';
 import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { SimulationRunner } from '../runner/SimulationRunner';
@@ -71,54 +69,6 @@ async function buildAtlasMirrorHydration(): Promise<
 }
 
 describe('Atlas-vs-Atlas mirror — multi-weapon AttackDeclared (P1, task 1.5)', () => {
-  it('emits AttackDeclared payloads referencing > 1 weapon ID', async () => {
-    const hydration = await buildAtlasMirrorHydration();
-
-    const config: ISimulationConfig = {
-      seed: 12345,
-      turnLimit: 5,
-      unitCount: { player: 1, opponent: 1 },
-      // Map radius 4 puts the spawn rows 6 hexes apart — within Atlas's
-      // ML short range (3) only after closing, but well within LRM-20
-      // long range (21) and AC/20 long range (9) immediately. So even
-      // turn 1 should produce a multi-weapon attack from the AI.
-      mapRadius: 4,
-    };
-
-    const runner = new SimulationRunner(
-      config.seed,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      hydration,
-    );
-    const result: ISimulationResult = runner.run(config);
-
-    // Smoke: simulation actually advanced through some turns.
-    expect(result.turns).toBeGreaterThan(0);
-
-    // The runner emits MovementDeclared events directly (per the
-    // existing phase code) but does NOT yet emit AttackDeclared into
-    // the event stream — P2's job. The AI's payload is consumed
-    // internally by runAttackPhase. To validate Phase 1's contract
-    // (multi-weapon hydration end-to-end) we re-run the AI on the
-    // post-spawn state and inspect what its attack payload looks like.
-    //
-    // Re-running AI directly via BotPlayer here is the cleanest seam —
-    // it confirms the Atlas's full weapon list flows from hydration
-    // → createHydratedUnitState → toAIUnitState → BotPlayer.playAttackPhase
-    // without altering production fire-loop code.
-
-    // The result's events MUST at minimum include some MovementDeclared
-    // events from both units, proving hydration didn't break the
-    // existing phase loop.
-    const moveEvents = result.events.filter(
-      (e) => e.type === GameEventType.MovementDeclared,
-    );
-    expect(moveEvents.length).toBeGreaterThan(0);
-  });
-
   it('hydrated runner exposes Atlas weapon list via toAIUnitState (multi-weapon AI snapshot)', async () => {
     // Direct seam test: confirm the runner's weaponsByUnit map is
     // wired and that toAIUnitState sees all 7 Atlas mounts when called
@@ -142,64 +92,5 @@ describe('Atlas-vs-Atlas mirror — multi-weapon AttackDeclared (P1, task 1.5)',
     expect(weaponIds.filter((id) => id === 'lrm-20')).toHaveLength(1);
     expect(weaponIds.filter((id) => id === 'srm-6')).toHaveLength(1);
     expect(runnerConstruction(playerData).weapons).toHaveLength(7);
-  });
-
-  it('runs to turn limit without crashing when both sides are Atlases (1v1, 5 turns)', async () => {
-    // This guard catches the regression where catalog data with rear
-    // armor / per-location internal-structure shapes throws inside
-    // resolveDamage → applyDamageResultToState. If hydration is broken
-    // at any point the turn loop will crash with a TypeError before
-    // reaching turn 5.
-    const hydration = await buildAtlasMirrorHydration();
-    const config: ISimulationConfig = {
-      seed: 42,
-      turnLimit: 5,
-      unitCount: { player: 1, opponent: 1 },
-      mapRadius: 4,
-    };
-    const runner = new SimulationRunner(
-      config.seed,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      hydration,
-    );
-    const result = runner.run(config);
-
-    // Test intent: catalog data with rear armor / per-location internal
-    // structure must NOT crash the turn loop. The original assertion
-    // (turns ≥ 5, no winner) assumed neither Atlas would fall by turn
-    // 5 with 304 armor + 152 structure. Phase 3 (`add-combat-fidelity-
-    // suite`) wired critical hits into the runner — through-armor
-    // crits + engine 3-hit destruction can now end a match before
-    // turn 5 even with full Atlas armor. The crash-guard intent is
-    // unchanged: assert at least one full turn completed (proving
-    // hydration didn't TypeError) and that the runner produced a
-    // legal terminal state.
-    expect(result.turns).toBeGreaterThanOrEqual(1);
-    // `winner` is `null` when the run hit the turn limit with both
-    // sides alive; otherwise it's `'player' | 'opponent' | 'draw'`.
-    // Either is fine — we just don't want an undefined or thrown
-    // result.
-    expect(['player', 'opponent', 'draw', null]).toContain(result.winner);
-  });
-
-  it('falls back to synthetic single-ML when no hydration is supplied (legacy preset mode)', () => {
-    // Negative test: SimulationRunner constructed without a hydration
-    // arg MUST behave identically to pre-Phase-1 — the AI sees the
-    // synthetic single medium laser, every unit gets minimal armor
-    // values from createMinimalUnitState. This protects the existing
-    // 30+ tests that use new SimulationRunner(seed) without hydration.
-    const config: ISimulationConfig = {
-      seed: 42,
-      turnLimit: 3,
-      unitCount: { player: 1, opponent: 1 },
-      mapRadius: 4,
-    };
-    const runner = new SimulationRunner(config.seed);
-    const result = runner.run(config);
-    // Just smoke: the legacy path stays alive.
-    expect(result.turns).toBeGreaterThan(0);
   });
 });

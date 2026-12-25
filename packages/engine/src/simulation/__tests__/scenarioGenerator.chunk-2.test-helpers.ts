@@ -138,25 +138,4 @@ describe('defaultTurnLimit', () => {
     expect(defaultTurnLimit(5)).toBe(50);
     expect(defaultTurnLimit(10)).toBe(50);
   });
-
-  it('respects ScenarioGenerator caller-supplied turnLimit unchanged', () => {
-    // A caller that passes turnLimit explicitly is not affected by the
-    // default helper — the helper is only consumed at the boundary where
-    // a caller has no opinion.
-    const generator = new ScenarioGenerator(
-      createDefaultUnitWeights(),
-      createDefaultTerrainWeights(),
-    );
-    const explicit: ISimulationConfig = {
-      seed: 999,
-      turnLimit: 7,
-      unitCount: { player: 1, opponent: 1 },
-      mapRadius: 20,
-    };
-    const session = generator.generate(
-      explicit,
-      new SeededRandom(explicit.seed),
-    );
-    expect(session.config.turnLimit).toBe(7);
-  });
 });

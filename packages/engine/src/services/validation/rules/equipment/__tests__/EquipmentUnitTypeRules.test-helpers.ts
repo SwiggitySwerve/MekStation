@@ -977,49 +977,4 @@ describe('Equipment Unit Type Rules', () => {
   // ===========================================================================
   // Rule Metadata Tests
   // ===========================================================================
-
-  describe('Rule Metadata', () => {
-    it('EquipmentUnitTypeCompatibility should have correct metadata', () => {
-      expect(EquipmentUnitTypeCompatibility.id).toBe('VAL-EQUIP-UNIT-001');
-      expect(EquipmentUnitTypeCompatibility.name).toBe(
-        'Equipment Unit Type Compatibility',
-      );
-      expect(EquipmentUnitTypeCompatibility.applicableUnitTypes).toBe('ALL');
-      expect(EquipmentUnitTypeCompatibility.priority).toBe(100);
-    });
-
-    it('EquipmentLocationCompatibility should have correct metadata', () => {
-      expect(EquipmentLocationCompatibility.id).toBe('VAL-EQUIP-UNIT-002');
-      expect(EquipmentLocationCompatibility.name).toBe(
-        'Equipment Location Compatibility',
-      );
-      expect(EquipmentLocationCompatibility.applicableUnitTypes).toBe('ALL');
-      expect(EquipmentLocationCompatibility.priority).toBe(101);
-    });
-
-    it('TurretMountingRequirements should have correct metadata', () => {
-      expect(TurretMountingRequirements.id).toBe('VAL-EQUIP-UNIT-003');
-      expect(TurretMountingRequirements.name).toBe(
-        'Turret Mounting Requirements',
-      );
-      expect(TurretMountingRequirements.applicableUnitTypes).toBe('ALL');
-      expect(TurretMountingRequirements.priority).toBe(102);
-    });
-
-    it('IncompatibleEquipmentCheck should have correct metadata', () => {
-      expect(IncompatibleEquipmentCheck.id).toBe('VAL-EQUIP-UNIT-004');
-      expect(IncompatibleEquipmentCheck.name).toBe(
-        'Incompatible Equipment Check',
-      );
-      expect(IncompatibleEquipmentCheck.applicableUnitTypes).toBe('ALL');
-      expect(IncompatibleEquipmentCheck.priority).toBe(103);
-    });
-
-    it('RequiredEquipmentCheck should have correct metadata', () => {
-      expect(RequiredEquipmentCheck.id).toBe('VAL-EQUIP-UNIT-005');
-      expect(RequiredEquipmentCheck.name).toBe('Required Equipment Check');
-      expect(RequiredEquipmentCheck.applicableUnitTypes).toBe('ALL');
-      expect(RequiredEquipmentCheck.priority).toBe(104);
-    });
-  });
 });

@@ -200,10 +200,11 @@ describe('appendEvent', () => {
   });
 
   it('should update updatedAt timestamp', () => {
+    jest.useFakeTimers({ now: new Date('3025-01-01T00:00:00Z') });
     const session = createActiveSession();
     const originalUpdatedAt = session.updatedAt;
 
-    // Small delay to ensure timestamp changes
+    jest.advanceTimersByTime(1000);
     const newEvent: IGameEvent = {
       id: 'test-event',
       gameId: session.id,
@@ -217,7 +218,8 @@ describe('appendEvent', () => {
 
     const updated = appendEvent(session, newEvent);
 
-    expect(updated.updatedAt >= originalUpdatedAt).toBe(true);
+    expect(updated.updatedAt > originalUpdatedAt).toBe(true);
+    jest.useRealTimers();
   });
 
   it('should not mutate original session', () => {

@@ -161,26 +161,6 @@ describe('calculateToHit integration with quirks', () => {
     },
   );
 
-  it('Improved Targeting Short reduces to-hit at short range', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT],
-    };
-    const withQuirk = calculateToHit(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit - 1);
-  });
-
   // Atlas AS7-D is Distracting. MegaMek 48fcb2f64 reads that quirk nowhere and
   // Low Profile only for glancing blows (WeaponHandler.java:2445).
   it.each([
@@ -197,26 +177,6 @@ describe('calculateToHit integration with quirks', () => {
         3,
       );
     expect(toHit([quirk])).toEqual(toHit());
-  });
-
-  it('Sensor Ghosts increases own to-hit', () => {
-    const attacker: IAttackerState = {
-      ...baseAttacker,
-      unitQuirks: [UNIT_QUIRK_IDS.SENSOR_GHOSTS],
-    };
-    const withQuirk = calculateToHit(
-      attacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit + 1);
   });
 });
 

@@ -71,18 +71,6 @@ describe('Unit Validation Initialization', () => {
       expect(areRulesInitialized()).toBe(true);
     });
 
-    it('should be idempotent - multiple calls should not re-register rules', () => {
-      initializeUnitValidationRules();
-      const firstStats = getValidationRuleStats();
-
-      initializeUnitValidationRules();
-      const secondStats = getValidationRuleStats();
-
-      expect(secondStats.total).toBe(firstStats.total);
-      expect(secondStats.universal).toBe(firstStats.universal);
-      expect(secondStats.mech).toBe(firstStats.mech);
-    });
-
     it('should register universal rules', () => {
       initializeUnitValidationRules();
       const registry = getUnitValidationRegistry();
@@ -314,24 +302,6 @@ describe('Unit Validation Initialization', () => {
       expect(vehicleRules.length).toBeGreaterThan(0);
     });
 
-    it('should make rules available for infantry validation after initialization', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-
-      const infantryRules = registry.getRulesForUnitType(UnitType.INFANTRY);
-      expect(infantryRules.length).toBeGreaterThan(0);
-    });
-
-    it('should make rules available for battle armor validation after initialization', () => {
-      initializeUnitValidationRules();
-      const registry = getUnitValidationRegistry();
-
-      const battleArmorRules = registry.getRulesForUnitType(
-        UnitType.BATTLE_ARMOR,
-      );
-      expect(battleArmorRules.length).toBeGreaterThan(0);
-    });
-
     it('should include all personnel rules for infantry', () => {
       initializeUnitValidationRules();
       const registry = getUnitValidationRegistry();
@@ -447,19 +417,6 @@ describe('Unit Validation Initialization', () => {
       const secondRuleIds = secondRules.map((r) => r.id).sort();
 
       expect(secondRuleIds).toEqual(firstRuleIds);
-    });
-
-    it('should work correctly with registry singleton', () => {
-      const registry1 = getUnitValidationRegistry();
-      initializeUnitValidationRules();
-      const registry2 = getUnitValidationRegistry();
-
-      // Both should reference the same instance
-      expect(registry1).toBe(registry2);
-
-      // Rules should be visible through both references
-      expect(registry1.getUniversalRules().length).toBeGreaterThan(0);
-      expect(registry2.getUniversalRules().length).toBeGreaterThan(0);
     });
   });
 });

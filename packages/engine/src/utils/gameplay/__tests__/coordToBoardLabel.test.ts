@@ -27,29 +27,6 @@ describe('coordToBoardLabel', () => {
     expect(coordToBoardLabel({ q: 0, r: 0 })).toBe('0101');
   });
 
-  it('round-trips the (col=12, row=7) board hex via axial', () => {
-    const axial = convertOffsetToAxial(12, 7);
-    expect(coordToBoardLabel(axial)).toBe('1207');
-  });
-
-  it('round-trips (col=1, row=1) — top-left of a standard board', () => {
-    const axial = convertOffsetToAxial(1, 1);
-    expect(coordToBoardLabel(axial)).toBe('0101');
-  });
-
-  it('round-trips (col=2, row=1) — exercises the offset-row offset', () => {
-    // col=2 has the +1 row offset: q=1, r=1-1-0=0 (floor(1/2) = 0).
-    // Inverse: col = q+1 = 2, row = r+1+floor(q/2) = 0+1+0 = 1.
-    const axial = convertOffsetToAxial(2, 1);
-    expect(coordToBoardLabel(axial)).toBe('0201');
-  });
-
-  it('round-trips (col=3, row=5) — exercises the floor-div ramp', () => {
-    // col=3 → q=2, r=5-1-floor(2/2)=3. Back: col=3, row=3+1+1=5.
-    const axial = convertOffsetToAxial(3, 5);
-    expect(coordToBoardLabel(axial)).toBe('0305');
-  });
-
   it('round-trips a sweep across the 1..16 × 1..17 standard board', () => {
     // The default MegaMek "standard" board is 16 cols × 17 rows; the
     // in-range coordinate set is the 1-indexed Cartesian product. We

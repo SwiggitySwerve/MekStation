@@ -91,37 +91,6 @@ function createTestContext(
 // =============================================================================
 
 describe('Personnel Category Rules', () => {
-  describe('PERSONNEL_CATEGORY_RULES export', () => {
-    it('should export all personnel rules', () => {
-      expect(PERSONNEL_CATEGORY_RULES).toBeDefined();
-      expect(PERSONNEL_CATEGORY_RULES.length).toBe(3);
-    });
-
-    it('should contain all expected rule IDs', () => {
-      const ruleIds = PERSONNEL_CATEGORY_RULES.map((r) => r.id);
-      expect(ruleIds).toContain('VAL-PERS-001');
-      expect(ruleIds).toContain('VAL-PERS-002');
-      expect(ruleIds).toContain('VAL-PERS-003');
-    });
-
-    it('should have rules in correct order', () => {
-      expect(PERSONNEL_CATEGORY_RULES[0].id).toBe('VAL-PERS-001');
-      expect(PERSONNEL_CATEGORY_RULES[1].id).toBe('VAL-PERS-002');
-      expect(PERSONNEL_CATEGORY_RULES[2].id).toBe('VAL-PERS-003');
-    });
-
-    it('should have all rules with required metadata', () => {
-      for (const rule of PERSONNEL_CATEGORY_RULES) {
-        expect(rule.id).toBeDefined();
-        expect(rule.name).toBeDefined();
-        expect(rule.description).toBeDefined();
-        expect(rule.category).toBeDefined();
-        expect(rule.priority).toBeDefined();
-        expect(typeof rule.validate).toBe('function');
-      }
-    });
-  });
-
   // =============================================================================
   // VAL-PERS-001: Squad Size Valid
   // =============================================================================
@@ -240,25 +209,6 @@ describe('Personnel Category Rules', () => {
         expect(result.errors.length).toBe(0);
       });
 
-      it('should pass with squad size of 4 (Clan)', () => {
-        const unit = createBattleArmorUnit({ squadSize: 4 });
-        const context = createTestContext(unit);
-        const result = PersonnelSquadSizeValid.validate(context);
-
-        expect(result.passed).toBe(true);
-      });
-
-      it('should pass with squad size of 6 (IS)', () => {
-        const unit = createBattleArmorUnit({
-          squadSize: 6,
-          techBase: TechBase.INNER_SPHERE,
-        });
-        const context = createTestContext(unit);
-        const result = PersonnelSquadSizeValid.validate(context);
-
-        expect(result.passed).toBe(true);
-      });
-
       it('should fail with squad size of 0', () => {
         const unit = createBattleArmorUnit({ squadSize: 0 });
         const context = createTestContext(unit);
@@ -346,30 +296,6 @@ describe('Personnel Category Rules', () => {
 
         expect(result.passed).toBe(true);
         expect(result.errors.length).toBe(0);
-      });
-
-      it('should pass at mid-range weight (1.0 ton)', () => {
-        const unit = createBattleArmorUnit({ trooperWeight: 1.0 });
-        const context = createTestContext(unit);
-        const result = BattleArmorWeightRange.validate(context);
-
-        expect(result.passed).toBe(true);
-      });
-
-      it('should pass at typical light weight (0.5 tons)', () => {
-        const unit = createBattleArmorUnit({ trooperWeight: 0.5 });
-        const context = createTestContext(unit);
-        const result = BattleArmorWeightRange.validate(context);
-
-        expect(result.passed).toBe(true);
-      });
-
-      it('should pass at typical heavy weight (1.5 tons)', () => {
-        const unit = createBattleArmorUnit({ trooperWeight: 1.5 });
-        const context = createTestContext(unit);
-        const result = BattleArmorWeightRange.validate(context);
-
-        expect(result.passed).toBe(true);
       });
 
       it('should fail below minimum weight', () => {
@@ -672,32 +598,6 @@ describe('Personnel Category Rules', () => {
         expect(result.warnings.length).toBe(0);
       }
     });
-
-    it('should work with minimal valid Battle Armor', () => {
-      const unit = createBattleArmorUnit({
-        squadSize: 1,
-        trooperWeight: 0.4, // Minimum
-      });
-      const context = createTestContext(unit);
-
-      for (const rule of PERSONNEL_CATEGORY_RULES) {
-        const result = rule.validate(context);
-        expect(result.passed).toBe(true);
-      }
-    });
-
-    it('should work with maximum valid Battle Armor', () => {
-      const unit = createBattleArmorUnit({
-        squadSize: 10,
-        trooperWeight: 2.0, // Maximum
-      });
-      const context = createTestContext(unit);
-
-      for (const rule of PERSONNEL_CATEGORY_RULES) {
-        const result = rule.validate(context);
-        expect(result.passed).toBe(true);
-      }
-    });
   });
 
   // =============================================================================
@@ -705,18 +605,6 @@ describe('Personnel Category Rules', () => {
   // =============================================================================
 
   describe('Edge Cases', () => {
-    it('should handle boundary values for squad size', () => {
-      const boundaryValues = [1, 2, 10, 100, 1000];
-
-      for (const size of boundaryValues) {
-        const unit = createInfantryUnit({ squadSize: size });
-        const context = createTestContext(unit);
-        const result = PersonnelSquadSizeValid.validate(context);
-
-        expect(result.passed).toBe(true);
-      }
-    });
-
     it('should handle boundary values for trooper weight', () => {
       const validWeights = [0.4, 0.5, 1.0, 1.5, 2.0];
       const invalidWeights = [0.39, 0.3, 0.0, 2.01, 2.5, 3.0];

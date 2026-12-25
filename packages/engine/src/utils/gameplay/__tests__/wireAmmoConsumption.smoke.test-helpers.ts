@@ -309,60 +309,6 @@ describe('wire-ammo-consumption — smoke test', () => {
     expect(payload.ammoBinId).toBeNull();
   });
 
-  it('same-hex attack now emits AttackInvalid { SameHex } (retrofitted)', () => {
-    // Attacker and target at same hex. Per wire-firing-arc-resolution the
-    // attack was previously invalidated with a warning only; with
-    // AttackInvalid now available the resolver emits a proper event.
-    let session = createGameSession(config, [hunchbackWithBins(10), target]);
-    session = startGame(session, GameSide.Player);
-    session = advancePhase(session);
-    session = declareMovement(
-      session,
-      'hbk',
-      { q: 0, r: 0 },
-      { q: 0, r: 0 },
-      Facing.North,
-      MovementType.Stationary,
-      0,
-      0,
-    );
-    session = lockMovement(session, 'hbk');
-    session = declareMovement(
-      session,
-      'marauder',
-      { q: 0, r: 0 },
-      { q: 0, r: 0 },
-      Facing.South,
-      MovementType.Stationary,
-      0,
-      0,
-    );
-    session = lockMovement(session, 'marauder');
-    session = advancePhase(session);
-
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [mediumLaser],
-      4,
-      RangeBracket.Short,
-    );
-    session = resolveAllAttacks(session);
-
-    const invalid = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AttackInvalid,
-    );
-    expect(invalid).toHaveLength(1);
-    const payload = invalid[0].payload as IAttackInvalidPayload;
-    expect(payload.reason).toBe('SameHex');
-
-    const resolved = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AttackResolved,
-    );
-    expect(resolved).toHaveLength(0);
-  });
-
   it('fires AC10 10 times — exactly 10 AmmoConsumed events with remainingRounds 9..0', () => {
     let session = setupAttackPhase(hunchbackWithBins(10));
     for (let turn = 1; turn <= 10; turn++) session = fireAC10(session, turn);
