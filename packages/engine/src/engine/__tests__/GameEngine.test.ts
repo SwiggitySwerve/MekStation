@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '24f9633962aa2bd608f8b2cb14212f01d7f0a139d6e13df62eb50f5f4fac2b9c'
-            : 'f29053b0c2f1def30e2a7e45355f851e9f1cb57816e1584a26efb5c6af6b1684',
+            ? 'a355c1a05b8bcaa70c5f61acf7f4dc404481b3c39629a2134a4b596e51d0c6e5'
+            : '1ca37d742fad762bf13fd2f97d6fc9996614b1f7b21e5bda47d5d29170fc3b7d',
         );
         const actual = {
           seed,
@@ -686,26 +686,28 @@ describe('GameEngine', () => {
         // Seed 108 again: in turn 3 a 'Mech falls as it tries to stand, and the
         // computer moves it on with the MP it has left
         // (MovePathHandler.java:1868-1900, :3037-3063).
-        // Both again on 2026-12-25: initiative decides which side acts first.
+        // Both again: initiative decides which side acts first. In that order
+        // the engine hit matters to seed 108 in turn 10, and in turn 11 of seed
+        // 42 a 'Mech runs on once it stood up.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 45,
+              declarations: 46,
               events:
-                '25240958fa0aa05aacd1ca84033ae14bb8d26fa3a67b7c97781ba144688b78e2',
-              outcome: { winner: 'player', reason: 'destruction', turns: 18 },
+                '8768af1420f8256b7c66974ea9bf6a87bffd0a60088f91c7469fb99fec2a4fc3',
+              outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                '640e7fb0271b7d1e1c2f1747aa50201fdb7bf499aa38274417374c2739ba88d0',
+                'ab5a36b7ef3e1e224c89d3d6ed536b5de0dc3dceea8bfe0187c43ec8976f3d97',
             },
             '108': {
               seed: 108,
-              declarations: 38,
+              declarations: 56,
               events:
-                'b08ac4f21f5673188e30cc7ae6226192bf08c63215e2af0de3c488ed8dcf9459',
-              outcome: { winner: 'player', reason: 'destruction', turns: 20 },
+                '98b58afb93d1f8d7aa498276d0dea5120e1bc81d9349317ea8d969c2867a9605',
+              outcome: { winner: 'player', reason: 'destruction', turns: 16 },
               units:
-                '01a159d6311ea70800ae834c2bc7db2b70d1b55ea02f15c8ffb197a66202ebf7',
+                'db0e9bebfeb50c5f53e9b79cbb7f2ac5f40209b73912e402061df8e2f91cf762',
             },
           }[seed],
         );
