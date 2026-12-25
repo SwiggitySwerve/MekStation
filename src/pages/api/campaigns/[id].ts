@@ -29,7 +29,9 @@
  *          takes a unit fighting in this session's battle off the roster is
  *          refused `403` with code `UNIT_IN_BATTLE`. A save with a new order
  *          for a part the campaign's options rule out is refused `403` with
- *          code `PART_NOT_ALLOWED` (`orderableParts`), and one whose money
+ *          code `PART_NOT_ALLOWED` (`orderableParts`), one that opens a
+ *          second refit for a unit with `REFIT_ALREADY_OPEN`
+ *          (`savedRefitRefusal`), and one whose money
  *          does not follow from the stored record with `MONEY_MISMATCH`
  *          (`savedMoneyRefusal`). Training paid for in the save takes the
  *          pilot's experience in the same transaction. Every refusal writes
@@ -71,6 +73,7 @@ import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campa
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
+import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -187,6 +190,9 @@ const UNIT_IN_BATTLE = 'UNIT_IN_BATTLE';
 /** Why a save with an order the campaign's options rule out is refused. */
 const PART_NOT_ALLOWED = 'PART_NOT_ALLOWED';
 
+/** Why a save that opens a second refit for one unit is refused. */
+const REFIT_ALREADY_OPEN = 'REFIT_ALREADY_OPEN';
+
 /** Why a save whose money does not follow from the stored record is refused. */
 const MONEY_MISMATCH = 'MONEY_MISMATCH';
 
@@ -195,6 +201,7 @@ type TradeRefusal = {
   kind: 'refused';
 } & (
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
+  | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
 );
 
@@ -475,11 +482,30 @@ export default async function handler(
       }
 
       // A stale save is answered below with the stored record instead.
+      const base =
+        stored.kind === 'ok' && stored.record.version === body.baseVersion
+          ? stored.record.body
+          : undefined;
+      const refitRefusal =
+        base &&
+        savedRefitRefusal(
+          base.refitOrders ?? [],
+          body.envelope.body.refitOrders ?? [],
+        );
+      if (refitRefusal) {
+        res.status(403).json({
+          error: refitRefusal,
+          kind: 'refused',
+          code: REFIT_ALREADY_OPEN,
+          reason: 'refit-already-open',
+        });
+        return;
+      }
+
       const moneyRefusal =
-        stored.kind === 'ok' &&
-        stored.record.version === body.baseVersion &&
+        base &&
         savedMoneyRefusal(
-          stored.record.body,
+          base,
           body.envelope.body,
           storedSalePrice,
           live !== null,

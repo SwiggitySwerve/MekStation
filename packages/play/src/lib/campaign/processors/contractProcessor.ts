@@ -15,7 +15,8 @@
  *     closed, so re-emitted bus events don't double-pay.
  *
  * A contract that ends here also moves faction standing
- * (`applyContractStanding` counts each contract once).
+ * (`applyContractStanding` counts each contract once) and can lead to a
+ * follow-up offer (`offerFollowUp`).
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -28,6 +29,7 @@ import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
 import { advanceContract } from '../contracts/advanceContract';
+import { offerFollowUp } from '../contracts/followUpContract';
 import { processContracts } from '../dayAdvancement';
 import {
   type IDayProcessor,
@@ -195,6 +197,9 @@ export const contractProcessor: IDayProcessor = {
       const before = campaign.missions.get(id)?.status;
       if (mission.status === before && !closedThisRun.includes(id)) continue;
       ended = applyContractStanding(ended, mission, campaign.currentDate);
+      const followUp = offerFollowUp(ended, mission);
+      ended = followUp.campaign;
+      events.push(...followUp.events);
       endedIds.push(id);
     }
     events.push(

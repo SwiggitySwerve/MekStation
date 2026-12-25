@@ -228,6 +228,7 @@ const STATE_FIELDS = {
   pendingAltitudeControlMpCost: 'never',
   clearingJams: 'never',
   layingCharges: 'never',
+  sitsOutPhase: 'never',
   designatedTargetId: 'never',
   spotTargetId: 'never',
   isRetreating: 'never',

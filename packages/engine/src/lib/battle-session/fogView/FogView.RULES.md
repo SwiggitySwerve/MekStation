@@ -42,6 +42,8 @@ the id of a unit the audience has never had a contact for.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.
+- Work on demolition charges is a secret of its side. Where they go off is told
+  to everyone, without who set them off unless that unit is in sight.
 - Watchers are told what both sides found out.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the
   dice of all its events. The results are told with each event.

@@ -1,49 +1,9 @@
-import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 
 import {
-  isInECMBubble,
-  getFriendlyECMSources,
-  getEnemyECMSources,
-  getFriendlyECCMSources,
-  calculateECCMCountering,
-  resolveECMStatus,
-  isAttackECMProtected,
   calculateStealthArmorModifier,
-  getECMProtectedFlag,
-  createEmptyEWState,
-  createEWState,
-  addECMSuite,
-  addActiveProbe,
-  ECM_RADIUS,
   STEALTH_ARMOR_MODIFIERS,
-  resolveC3ECMDisruption,
-  type IECMSuite,
-  type IActiveProbe,
-  IElectronicWarfareState,
 } from '../electronicWarfare';
-
-function makeECM(
-  overrides: Partial<IECMSuite> & Pick<IECMSuite, 'entityId' | 'teamId'>,
-): IECMSuite {
-  return {
-    type: 'guardian',
-    mode: 'ecm',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
-
-function makeProbe(
-  overrides: Partial<IActiveProbe> & Pick<IActiveProbe, 'entityId' | 'teamId'>,
-): IActiveProbe {
-  return {
-    type: 'beagle',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
 
 // =============================================================================
 // 14.1: ECM Bubble Tracking
@@ -76,7 +36,3 @@ describe('Stealth Armor', () => {
     expect(STEALTH_ARMOR_MODIFIERS.long).toBe(2);
   });
 });
-
-// =============================================================================
-// 14.5: Active probes
-// =============================================================================

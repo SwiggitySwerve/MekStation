@@ -130,6 +130,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       fromPhase: gamePhaseSchema,
       toPhase: gamePhaseSchema,
       sweptINarcPods: z.array(z.string()).optional(),
+      sittingOut: z.array(z.string()).optional(),
     })
     .strict(),
   [GameEventType.InitiativeRolled]: z

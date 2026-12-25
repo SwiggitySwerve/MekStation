@@ -1,20 +1,11 @@
 import type { IHexGrid, IHex } from '@/types/gameplay/HexGridInterfaces';
 
 import { MovementType } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
-  isEligibleSpotter,
-  calculateSpotterMovementPenalty,
-  spotterHasLOS,
-  findBestSpotter,
-  isIndirectFireCapable,
   resolveIndirectFire,
-  resolveSemiGuidedLRM,
-  resolveIndirectFireWithSemiGuided,
   type ISpotterCandidate,
   type IIndirectFireRequest,
-  ISemiGuidedContext,
 } from '../indirectFire';
 
 // =============================================================================
@@ -50,19 +41,6 @@ function makeClearGrid(): IHexGrid {
       hexes.set(`${q},${r}`, makeHex(q, r));
     }
   }
-  return { config: { radius: 10 }, hexes };
-}
-
-function makeBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  // Light + heavy woods block LOS from (0,0) to (5,0).
-  hexes.set('2,0', makeHex(2, 0, TerrainType.LightWoods));
-  hexes.set('3,0', makeHex(3, 0, TerrainType.HeavyWoods));
   return { config: { radius: 10 }, hexes };
 }
 

@@ -16,23 +16,15 @@ import {
 } from '@/types/gameplay';
 
 import {
-  generateEventId,
   createGameCreatedEvent,
   createGameStartedEvent,
   createGameEndedEvent,
   createPhaseChangedEvent,
-  createInitiativeOrderSetEvent,
   createInitiativeRolledEvent,
-  createMovementEnhancementActivatedEvent,
-  createGoProneMovementDeclaredEvent,
   createMovementDeclaredEvent,
-  createMovementLockedEvent,
   createAttackDeclaredEvent,
-  createAttacksRevealedEvent,
-  createAttackResolvedEvent,
   createDamageAppliedEvent,
   createHeatGeneratedEvent,
-  createHeatDissipatedEvent,
   createPilotHitEvent,
   createUnitDestroyedEvent,
   serializeEvent,

@@ -36,7 +36,6 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  MovementType,
   type IGameEvent,
   type IGameState,
   type IHex,

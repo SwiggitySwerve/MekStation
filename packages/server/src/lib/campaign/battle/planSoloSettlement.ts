@@ -3,6 +3,7 @@ import type {
   ICampaignBattleOutcome,
 } from '@/lib/campaign/battle/campaignBattle';
 import type { SalvageNewPrices } from '@/lib/campaign/salvage/salvageEngine';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 /**
  * Attribute only the player units present at launch. The immutable battle
  * supplies final condition. The campaign supplies prior condition and the
@@ -122,10 +123,12 @@ export function attributeSoloDeployment(
     if (unit.crewIds?.some((one) => pilots.get(one)?.assignedUnitId !== id))
       throw new Error('Vehicle crew no longer matches the roster');
     const current = body.unitCombatStates[id];
+    // What the stores held is no part of the unit's own condition.
+    const { bombs: _stores, ...opening } = condition;
     if (
       current &&
       (current.unitId !== id ||
-        hashState(condition) !==
+        hashState(opening) !==
           hashState(
             recordedCondition(design, {
               state: current,
@@ -182,12 +185,21 @@ export function planSoloSettlement(
     designDigests,
     newPrices,
   );
-  const campaign = deserializeCampaignBody(body);
+  const campaign: ICampaignWithCommand = deserializeCampaignBody(body);
   const roster = old.pilots.map(deserializeRosterEntry);
   const crew = soloCrewAboard(body, outcome.roster);
   const plan = planBattleOutcome({
     campaign: {
       ...campaign,
+      // The desk offers a follow-up for one round only.
+      ...(campaign.contractMarket && {
+        contractMarket: {
+          ...campaign.contractMarket,
+          offers: campaign.contractMarket.offers.filter(
+            ({ followUpOf }) => followUpOf === undefined,
+          ),
+        },
+      }),
       unitMaxStates,
       battleUnitManifests: {
         ...campaign.battleUnitManifests,

@@ -568,8 +568,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
   CampaignGrantSnapshot: ({ message, emit }) => {
     emit('event', message);
   },
-  // A bare re-read prompt: no sequence, so nothing to apply or acknowledge.
+  // Bare notices: no sequence, so nothing to apply or acknowledge.
   CampaignRulesChanged: ({ message, emit }) => {
+    emit('event', message);
+  },
+  CampaignForcesChanged: ({ message, emit }) => {
+    emit('event', message);
+  },
+  GameMasterActed: ({ message, emit }) => {
     emit('event', message);
   },
 };

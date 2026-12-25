@@ -7,37 +7,23 @@
 
 import {
   GamePhase,
-  GameStatus,
   GameSide,
-  GameEventType,
   LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
-  IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
   createGameSession,
   startGame,
   endGame,
-  appendEvent,
-  getEventsForTurn,
   getEventsForPhase,
   getNextPhase,
   advancePhase,
   canAdvancePhase,
-  roll2d6,
   rollInitiative,
-  declareMovement,
   lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
 } from '../gameSession';
 
 // =============================================================================
@@ -103,10 +89,6 @@ function createMovementPhaseSession(): IGameSession {
   // Advance to movement phase
   session = advancePhase(session);
   return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================
@@ -320,7 +302,3 @@ describe('canAdvancePhase', () => {
     expect(canAdvancePhase(session)).toBe(true);
   });
 });
-
-// =============================================================================
-// lockAttack reveal boundary Tests
-// =============================================================================

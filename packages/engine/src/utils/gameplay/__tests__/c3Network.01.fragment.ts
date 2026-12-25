@@ -1,5 +1,4 @@
 import { RangeBracket } from '@/types/gameplay';
-import { MovementType, IAttackerState, ITargetState } from '@/types/gameplay';
 
 import type { IWeaponRangeProfile } from '../range';
 
@@ -14,21 +13,12 @@ import {
   updateC3UnitPosition,
   updateC3UnitECMStatus,
   updateC3UnitOperationalStatus,
-  destroyC3Unit,
   getC3TargetingBenefit,
-  isBetterBracket,
   createC3Unit,
   C3_MASTER_SLAVE_MAX_UNITS,
   C3I_MAX_UNITS,
   C3_NOVA_MAX_UNITS,
-  IC3NetworkUnit,
-  IC3Network,
 } from '../c3Network';
-import {
-  createEmptyEWState,
-  resolveC3ECMDisruption,
-} from '../electronicWarfare';
-import { calculateToHitWithC3 } from '../toHit';
 
 const MEDIUM_LASER: IWeaponRangeProfile = {
   short: 3,
@@ -345,7 +335,3 @@ describe('C3 Network State Management', () => {
     expect(member.operational).toBe(false);
   });
 });
-
-// =============================================================================
-// Master Destruction / Network Dissolution
-// =============================================================================
