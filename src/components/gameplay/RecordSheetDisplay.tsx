@@ -28,8 +28,9 @@ import {
   projectRecordSheetLocations,
   vehicleCrewState,
 } from './recordSheetLiveFacts';
-import { WeaponRow, SimpleHeatDisplay, PilotStatus } from './RecordSheetPanels';
 import { RecordSheetHeader } from './RecordSheetPanels.header';
+import { SimpleHeatDisplay } from './RecordSheetPanels.heat';
+import { PilotStatus } from './RecordSheetPanels.pilot';
 import {
   LocationRows,
   SheetHeading,
@@ -41,6 +42,7 @@ import {
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
 import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
+import { WeaponRow } from './WeaponRow';
 
 // =============================================================================
 // Types
@@ -74,29 +76,12 @@ export interface RecordSheetDisplayProps {
    * to `heatSinks` for callers that only know the count.
    */
   heatDissipation?: number;
-  /** Selected weapon IDs (for attack UI) */
-  selectedWeaponIds?: readonly string[];
-  /** Callback when weapon selection changes */
-  onWeaponToggle?: (weaponId: string) => void;
   /**
    * Per `add-interactive-combat-core-ui` § 4.2: the side controlling
    * this unit, rendered as a colored badge in the header (blue =
    * Player, red = Opponent). Matches the hex-map token palette.
    */
   side?: GameSide;
-  /**
-   * Per `add-interactive-combat-core-ui` § 4.2: unit tonnage shown in
-   * the header. Optional because not all upstream unit records carry
-   * a `tonnage` field yet — when absent the header omits the weight
-   * line rather than rendering a misleading zero.
-   */
-  tonnage?: number;
-  /**
-   * Per `add-interactive-combat-core-ui` § 4.2: unit chassis string
-   * ("Atlas", "Hunchback", …). Optional for the same reason as
-   * `tonnage` — when absent the header falls back to `unitName`.
-   */
-  chassis?: string;
   /**
    * Per `add-interactive-combat-core-ui` § 8: Special Pilot Abilities
    * for this unit. Empty array → "No SPAs" placeholder; `undefined`
@@ -177,11 +162,7 @@ export function RecordSheetDisplay({
   piloting,
   heatSinks,
   heatDissipation = heatSinks,
-  selectedWeaponIds = [],
-  onWeaponToggle,
   side,
-  tonnage,
-  chassis,
   spas,
   unitId,
   events,
@@ -221,17 +202,14 @@ export function RecordSheetDisplay({
       className={`${SHEET_TONE.panel} ${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
       data-testid="record-sheet"
     >
-      {/* Header — per § 4.2 shows designation, chassis, tonnage, side
-          badge. The side badge uses the allied cyan / opponent coral
-          pairing so the selected-unit → token visual link is
-          preserved. */}
+      {/* Header — per § 4.2 shows name, designation and side badge. The
+          side badge uses the allied cyan / opponent coral pairing so the
+          selected-unit → token visual link is preserved. */}
       <RecordSheetHeader
         unitName={unitName}
         designation={designation}
         destroyed={state.destroyed}
         side={side}
-        tonnage={tonnage}
-        chassis={chassis}
       />
 
       {systems.length > 0 && (
@@ -321,7 +299,6 @@ export function RecordSheetDisplay({
           <div
             className={`hidden items-center px-2.5 py-1.5 md:flex ${SHEET_LABEL}`}
           >
-            {onWeaponToggle && <span className="w-6" />}
             <span className="flex-1">Weapon</span>
             <span className="w-16">Loc</span>
             <span className="w-8 text-center">Heat</span>
@@ -330,15 +307,7 @@ export function RecordSheetDisplay({
             <span className="w-20 text-right">Ammo</span>
           </div>
           {weapons.map((weapon) => (
-            <WeaponRow
-              key={weapon.id}
-              weapon={weapon}
-              isSelected={selectedWeaponIds.includes(weapon.id)}
-              isQuad={state.isQuad}
-              onToggle={
-                onWeaponToggle ? () => onWeaponToggle(weapon.id) : undefined
-              }
-            />
+            <WeaponRow key={weapon.id} weapon={weapon} isQuad={state.isQuad} />
           ))}
         </div>
       </div>

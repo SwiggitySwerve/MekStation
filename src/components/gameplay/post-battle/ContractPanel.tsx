@@ -16,7 +16,6 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import { wholeCBills } from '@/types/campaign/Money';
 import {
   type ICombatOutcome,
   CombatEndReason,
@@ -30,10 +29,6 @@ export interface ContractPanelProps {
   readonly playerSide?: GameSide;
   /** Resolved contract display name; null when not yet loaded. */
   readonly contractName?: string | null;
-  /** Resolved employer display name; null when unknown. */
-  readonly employerName?: string | null;
-  /** Optional payment delta (positive = bonus, negative = penalty) in C-Bills. */
-  readonly paymentDelta?: number | null;
 }
 
 /**
@@ -64,17 +59,10 @@ function statusBadgeProps(status: 'success' | 'failed' | 'unchanged'): {
   return { variant: 'slate', label: 'In Progress' };
 }
 
-function formatPaymentDelta(delta: number): string {
-  const sign = delta >= 0 ? '+' : '−';
-  return `${sign}${wholeCBills(Math.abs(delta))} CB`;
-}
-
 export function ContractPanel({
   outcome,
   playerSide = GameSide.Player,
   contractName = null,
-  employerName = null,
-  paymentDelta = null,
 }: ContractPanelProps): React.ReactElement | null {
   // Hide entirely when the outcome doesn't link to a contract — keeps
   // the layout from showing a placeholder for standalone skirmishes.
@@ -100,36 +88,12 @@ export function ContractPanel({
               </span>
             </div>
           ) : null}
-          {employerName ? (
-            <div className="flex items-center justify-between">
-              <span className="text-text-theme-secondary">Employer</span>
-              <span
-                className="text-text-theme-primary"
-                data-testid="contract-employer"
-              >
-                {employerName}
-              </span>
-            </div>
-          ) : null}
           <div className="flex items-center justify-between">
             <span className="text-text-theme-secondary">Status</span>
             <Badge variant={variant} size="sm" data-testid="contract-status">
               {label}
             </Badge>
           </div>
-          {paymentDelta !== null && paymentDelta !== 0 ? (
-            <div className="flex items-center justify-between">
-              <span className="text-text-theme-secondary">Payment Change</span>
-              <span
-                className={
-                  paymentDelta >= 0 ? 'text-emerald-400' : 'text-red-400'
-                }
-                data-testid="contract-payment-delta"
-              >
-                {formatPaymentDelta(paymentDelta)}
-              </span>
-            </div>
-          ) : null}
         </div>
       </CardSection>
     </Card>

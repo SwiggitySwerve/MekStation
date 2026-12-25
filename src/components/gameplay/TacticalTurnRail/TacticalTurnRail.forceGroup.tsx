@@ -210,7 +210,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
   }, [remeasure, units]);
   const hiddenCount = overflow.before + overflow.after;
   const overflowId = `rail-force-${id}-overflow`;
-  const activeId = units.find((unit) => unit.isActive)?.id;
+  const activeId = units.find((unit) => unit.status === 'active')?.id;
   useEffect(() => {
     // Only move this force's scroller. Changing turns must never pan the map
     // or jump the page, and manual scrolling lasts until the next activation.

@@ -39,7 +39,7 @@ import {
   availableLayerToggles,
   LayerToggle,
 } from './HexMapDisplay.layerToggles';
-import { supportsCameraRotation } from './HexMapDisplay.projectionControls';
+import { canTurnCamera } from './HexMapDisplay.projectionControls';
 import {
   OverriddenBoardControls,
   View3dToggleButton,
@@ -52,7 +52,6 @@ import {
   ZoomButtons,
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
-import { isIsometricProjection } from './projection';
 
 /**
  * A resize can replace, for example, the focused Cover button with the same
@@ -102,7 +101,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
   const rememberFocus = useMapControlFocus();
   const railId = useId();
   const { interaction, layerAvailability, boardOverridden } = props;
-  const layers = availableLayerToggles(interaction, layerAvailability);
+  const layers = availableLayerToggles(layerAvailability);
   const size = interaction.viewportSize;
   // The camera occupies the top of the same edge as pinned layers.
   const extraHeight = surface ? (surface.fullscreen?.supported ? 124 : 78) : 0;
@@ -117,7 +116,6 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
     return edge ? (
       <EdgeMapControls
         {...props}
-        reserveOrderSpace={false}
         showLayers={showLayers}
         setShowLayers={setShowLayers}
         rememberFocus={rememberFocus}
@@ -181,7 +179,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
         )}
         {!boardOverridden && <ZoomButtons interaction={interaction} />}
       </div>
-      {!boardOverridden && canTurn(interaction.projectionMode) && (
+      {!boardOverridden && canTurnCamera(interaction.projectionMode) && (
         <div
           className={`${mapStyles.spin} ${styles.roundTools}`}
           data-map-fit-inset
@@ -195,12 +193,6 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
       {tools}
     </>
   );
-}
-
-function canTurn(
-  mode: MapControlsProps['interaction']['projectionMode'],
-): boolean {
-  return isIsometricProjection(mode) || supportsCameraRotation(mode);
 }
 
 function MapToolbar({
@@ -245,7 +237,7 @@ function MapToolbar({
       extraClass="lg:col-span-full"
     />
   );
-  const showRotation = canTurn(mode);
+  const showRotation = canTurnCamera(mode);
 
   return (
     <div
@@ -294,7 +286,7 @@ function MapToolbar({
           }
           data-layer-names={showLayerNames ? 'shown' : 'hidden'}
         >
-          {availableLayerToggles(interaction, layerAvailability)
+          {availableLayerToggles(layerAvailability)
             .filter((spec) => !group || spec.group === group)
             .map((spec) => (
               <LayerToggle

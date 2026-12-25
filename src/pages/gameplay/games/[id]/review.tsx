@@ -63,7 +63,6 @@ export interface PostBattleReviewScreenProps {
   readonly previewNote?: string | null;
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
-  readonly employerName?: string | null;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Side this UI player controls. Defaults to Player. */
@@ -97,7 +96,6 @@ export function PostBattleReviewScreen({
   repairTickets = null,
   previewNote = null,
   contractName = null,
-  employerName = null,
   pilotNames = {},
   playerSide = GameSide.Player,
   onApply,
@@ -141,7 +139,6 @@ export function PostBattleReviewScreen({
             outcome={outcome}
             playerSide={playerSide}
             contractName={contractName}
-            employerName={employerName}
           />
           <div className="lg:col-span-2">
             <RepairPreviewPanel tickets={repairTickets} />

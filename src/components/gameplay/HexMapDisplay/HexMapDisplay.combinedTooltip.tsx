@@ -2,11 +2,7 @@ import React from 'react';
 
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  formatTacticalProjectionRuleReferences,
-  formatTacticalProjectionSourceLabels,
-  formatTacticalProjectionSourceReferences,
-} from '@/utils/gameplay/tacticalMapProjection';
+import { formatTacticalProjectionSourceLabels } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
@@ -25,7 +21,10 @@ import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
 import { MovementModeOptionRows } from './HexMapDisplay.movementOptionRows';
 import { MovementReasonContextRows } from './HexMapDisplay.movementReasonContext';
 import { MovementStandUpContextRows } from './HexMapDisplay.movementStandUpContext';
-import { formatProjectionStatusLabel } from './HexMapDisplay.projectionTooltipRows';
+import {
+  formatProjectionStatusLabel,
+  tacticalTooltipAttributes,
+} from './HexMapDisplay.projectionTooltipRows';
 import {
   IsometricOccluderContextRows,
   TerrainContextRows,
@@ -62,20 +61,7 @@ export function CombinedTacticalHoverTooltip({
     <div
       className="bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[340px] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
       data-testid="hex-tactical-tooltip"
-      data-tactical-tooltip-status={projection.status}
-      data-tactical-tooltip-intent={projection.intent}
-      data-tactical-tooltip-movement-status={projection.movementStatus}
-      data-tactical-tooltip-combat-status={projection.combatStatus}
-      data-tactical-tooltip-blocked-reasons={projection.blockedReasons.join(
-        '|',
-      )}
-      data-tactical-tooltip-sources={formatTacticalProjectionSourceReferences(
-        projection.sourceReferences,
-      )}
-      data-tactical-tooltip-rule-refs={formatTacticalProjectionRuleReferences(
-        projection.sourceReferences,
-      )}
-      data-tactical-tooltip-explanation={projection.explanation}
+      {...tacticalTooltipAttributes(projection)}
       role="tooltip"
     >
       <div className="font-semibold" data-testid="hex-tactical-tooltip-status">

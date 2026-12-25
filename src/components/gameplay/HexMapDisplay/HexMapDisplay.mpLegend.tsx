@@ -8,7 +8,7 @@ import type {
 import { HEX_COLORS } from '@/constants/hexMap';
 
 import { GAIT_CHEVRONS } from '../turnSequence/movementTraceModel';
-import { formatMovementModeLabel } from './HexCell.labels';
+import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 import {
   BLOCKED_TILE,
   bandEdgeFor,
@@ -257,7 +257,7 @@ export function MapMovementPointLegend({
   paintKey,
 }: MapMovementPointLegendProps): React.ReactElement {
   const movementModeLabel = movementMode
-    ? formatMovementModeLabel(movementMode)
+    ? formatMovementModeTitleLabel(movementMode)
     : undefined;
   const mpByKind = {
     walk: walkMP,

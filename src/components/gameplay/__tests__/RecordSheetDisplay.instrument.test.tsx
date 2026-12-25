@@ -45,7 +45,6 @@ function renderSheet() {
       piloting={5}
       heatSinks={20}
       side={GameSide.Player}
-      tonnage={100}
     />,
   );
   return { maxArmor, maxStructure };

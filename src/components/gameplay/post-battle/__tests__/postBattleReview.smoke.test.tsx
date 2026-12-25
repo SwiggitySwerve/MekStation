@@ -307,13 +307,7 @@ describe('Post-battle review panels', () => {
   });
 
   it('ContractPanel shows Completed status for player-won objective', () => {
-    render(
-      <ContractPanel
-        outcome={makeOutcome()}
-        contractName="Wolf Hunt"
-        employerName="Federated Suns"
-      />,
-    );
+    render(<ContractPanel outcome={makeOutcome()} contractName="Wolf Hunt" />);
     expect(screen.getByTestId('contract-name')).toHaveTextContent('Wolf Hunt');
     expect(screen.getByTestId('contract-status')).toHaveTextContent(
       'Completed',
@@ -510,7 +504,6 @@ describe('Post-battle review panels', () => {
         salvageReport={makeSalvageReport()}
         repairTickets={[makeRepairTicket()]}
         contractName="Wolf Hunt"
-        employerName="Federated Suns"
       />,
     );
     expect(screen.getByTestId('post-battle-review-screen')).toBeInTheDocument();

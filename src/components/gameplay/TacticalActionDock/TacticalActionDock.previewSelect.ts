@@ -38,12 +38,10 @@ export function previewCommandForContext({
     );
   }
 
-  const movementMode =
-    previewInputs?.movementInfo?.movementType ?? previewInputs?.movementMode;
-  const hasMovementPreview =
-    Boolean(previewInputs?.movementInfo) ||
-    Boolean(previewInputs?.highlightPath?.length);
-  if (ctx.phase === GamePhase.Movement && movementMode && hasMovementPreview) {
+  if (
+    ctx.phase === GamePhase.Movement &&
+    previewInputs?.movementInfo?.movementType
+  ) {
     return commands.find((command) => command.category === 'movement') ?? null;
   }
 

@@ -119,7 +119,7 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
           cx={pos.x}
           cy={pos.y}
           r={PIP_R}
-          fill={isDestroyed ? '#6b7280' : bodyColor}
+          fill={bodyColor}
           stroke="white"
           strokeWidth={0.8}
           data-testid={idx === 0 ? 'proto-pip-lead' : `proto-pip-${idx}`}

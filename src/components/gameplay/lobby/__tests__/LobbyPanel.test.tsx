@@ -93,6 +93,7 @@ function renderPanel(
       onMapConfigChange={handlers.onMapConfigChange ?? jest.fn()}
       onReadyChange={handlers.onReadyChange ?? jest.fn()}
       onLaunch={handlers.onLaunch ?? jest.fn()}
+      onHostSideChange={jest.fn()}
     />,
   );
 }

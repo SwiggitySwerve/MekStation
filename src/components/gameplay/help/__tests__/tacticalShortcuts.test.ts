@@ -7,17 +7,32 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { MovementTraversalCommands } from '@/components/gameplay/TacticalActionDock/commands/movementTraversalCommands';
+import {
+  PAN_DIRECTION_BY_KEY,
+  TOGGLE_BY_KEY,
+  ZOOM_BY_KEY,
+} from '@/hooks/useGameplayHotkeys';
 
 import {
-  BOARD_SHORTCUT_KEYS,
   HOTKEY_HELP_TITLE_ID,
   isAnyDialogOpen,
   isOneShotShortcutBlocked,
   isShortcutOwnedElsewhere,
+  MAP_ROTATE_LEFT_KEY,
+  MAP_ROTATE_RIGHT_KEY,
   POSTURE_SHORTCUTS,
   postureActionForKey,
   postureShortcutFor,
 } from '../tacticalShortcuts';
+
+/** Camera and overlay keys of the board handler, plus the rotation keys. */
+const BOARD_SHORTCUT_KEYS: readonly string[] = [
+  ...Object.keys(PAN_DIRECTION_BY_KEY),
+  ...Object.keys(ZOOM_BY_KEY),
+  ...Object.keys(TOGGLE_BY_KEY),
+  MAP_ROTATE_LEFT_KEY,
+  MAP_ROTATE_RIGHT_KEY,
+];
 
 describe('tactical shortcut owner', () => {
   it('keeps posture keys disjoint from board camera and overlay keys', () => {

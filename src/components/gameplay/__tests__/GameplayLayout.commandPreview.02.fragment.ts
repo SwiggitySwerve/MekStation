@@ -5,7 +5,7 @@ const {
   GameSide,
   MovementType,
   UnitType,
-  buildCommandPreviewInputs,
+  buildLayoutPreviewInputs,
   createMinimalGrid,
   makeState,
   makeToken,
@@ -31,7 +31,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -85,7 +85,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -132,7 +132,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -187,7 +187,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
@@ -237,7 +237,7 @@ describe('buildCommandPreviewInputs', () => {
       },
     });
 
-    const inputs = buildCommandPreviewInputs({
+    const inputs = buildLayoutPreviewInputs({
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,

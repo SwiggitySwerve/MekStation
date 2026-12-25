@@ -43,7 +43,6 @@ export interface FacingDialProps {
   readonly onSelect: (facing: Facing) => void;
   /** Degrees clockwise from screen up for each facing in this view. */
   readonly headingFor: (facing: Facing) => number;
-  readonly className?: string;
 }
 
 // Coarse pointers keep 44px targets; fine pointers get a compact dial. The
@@ -114,11 +113,10 @@ export function FacingDial({
   selected,
   onSelect,
   headingFor,
-  className = '',
 }: FacingDialProps): React.ReactElement {
   return (
     <div
-      className={`${DIAL_CLASS} ${className}`}
+      className={DIAL_CLASS}
       role="group"
       aria-label="Facing direction"
       data-testid="facing-picker"
@@ -198,7 +196,6 @@ export function BareFacingDial({
   selected,
   onSelect,
   headingFor,
-  className = '',
 }: FacingDialProps & {
   readonly disabled?: boolean;
   readonly describedBy?: string;
@@ -212,7 +209,7 @@ export function BareFacingDial({
   const selectedHeading = selectedIndex < 0 ? null : headings[selectedIndex];
   return (
     <div
-      className={`${BARE_DIAL_CLASS} ${className}`}
+      className={BARE_DIAL_CLASS}
       role="group"
       aria-label="Facing direction"
       data-testid="facing-picker"

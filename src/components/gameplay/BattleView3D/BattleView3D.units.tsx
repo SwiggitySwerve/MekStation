@@ -82,7 +82,7 @@ function buildPartInstances(
       quaternion,
       new THREE.Vector3(token.scale, token.scale, token.scale),
     );
-    for (const part of partsFor(token.shape, token.hasShoulderPods)) {
+    for (const part of partsFor(token.shape)) {
       partMatrix.compose(
         new THREE.Vector3(...part.position),
         new THREE.Quaternion(),

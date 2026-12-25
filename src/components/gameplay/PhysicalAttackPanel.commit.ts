@@ -98,10 +98,7 @@ export function commitPhysicalAttackSelection({
     return { nextSession: null, summary: null, refusal: null, notice: null };
   }
 
-  const describeArgs = {
-    physicalAttackPlan,
-    selectedMeleeTarget,
-  };
+  const describeArgs = { physicalAttackPlan, selectedMeleeTarget };
   const baseSession = commitArgs.interactiveSession.getSession();
   const nextSession = commitPhysicalAttack(commitArgs);
   if (!nextSession) {
