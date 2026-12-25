@@ -342,7 +342,7 @@ it.each([
 
     expect(held()).toEqual(holding());
     expect(result).toEqual({ committed: false, reason: 'Not allowed.' });
-    // The next page must not take the stored roster for the campaign's.
+    // The stored campaign notes that the roster copy beside it is behind.
     expect(localStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME)).toContain(said);
   },
 );
