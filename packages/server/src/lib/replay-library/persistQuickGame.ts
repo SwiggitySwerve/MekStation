@@ -114,8 +114,7 @@ export function buildQuickManifestEntry(
   const turns = replayTurnCount(events);
   const bvTotal = isReplayBvTotal(input.bvTotal)
     ? input.bvTotal
-    : (replayBvTotal(events.find((event) => event.type === 'game_created')) ??
-      null);
+    : (replayBvTotal(created) ?? null);
 
   return {
     id: gameId,

@@ -172,7 +172,7 @@ export function VictoryScreen({
             data-testid="victory-unit-summary"
           >
             <DataTable
-              label="Unit results"
+              label="Unit Results"
               className={UNIT_RESULT_TABLE_CLASS}
               columns={unitColumns}
               rows={report.units}

@@ -16,13 +16,7 @@ import type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
 export function buildSwarmEntry(
   gameId: string,
   baseFields: IDerivedBaseFields,
-  summary: IFileSummary,
 ): ISwarmReplayManifestEntry {
-  const created = summary.gameCreated;
-  const meta = (created?.payload as { swarmMeta?: unknown } | undefined)
-    ?.swarmMeta as
-    | { configName?: string; seed?: number; batchTimestamp?: string }
-    | undefined;
   return {
     id: gameId,
     replaySource: ReplaySource.Swarm,
@@ -31,26 +25,16 @@ export function buildSwarmEntry(
     turns: baseFields.turns,
     winner: baseFields.winner,
     bvTotal: baseFields.bvTotal,
-    configName: meta?.configName ?? '',
-    seed: typeof meta?.seed === 'number' ? meta.seed : 0,
-    batchTimestamp: meta?.batchTimestamp ?? baseFields.createdAt,
+    configName: '',
+    seed: 0,
+    batchTimestamp: baseFields.createdAt,
   };
 }
 
 export function buildQuickEntry(
   gameId: string,
   baseFields: IDerivedBaseFields,
-  summary: IFileSummary,
 ): IQuickReplayManifestEntry {
-  const created = summary.gameCreated;
-  const meta = (created?.payload as { quickMeta?: unknown } | undefined)
-    ?.quickMeta as { playerSide?: GameSide; aiVariant?: string } | undefined;
-  if (!meta) {
-    logger.debug(
-      '[replay-library] backfill quick entry missing quickMeta - using fallbacks',
-      { gameId },
-    );
-  }
   return {
     id: gameId,
     replaySource: ReplaySource.Quick,
@@ -59,8 +43,8 @@ export function buildQuickEntry(
     turns: baseFields.turns,
     winner: baseFields.winner,
     bvTotal: baseFields.bvTotal,
-    playerSide: meta?.playerSide ?? GameSide.Player,
-    aiVariant: meta?.aiVariant ?? 'unknown',
+    playerSide: GameSide.Player,
+    aiVariant: 'unknown',
   };
 }
 

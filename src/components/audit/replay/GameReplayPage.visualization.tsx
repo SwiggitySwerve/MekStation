@@ -48,7 +48,7 @@ export function ReplayVisualization({
           <AppIcon name="play" size="feature" className="text-accent" />
         </div>
         <h2 className="text-text-theme-primary mb-3 text-xl font-bold">
-          No replay loaded
+          No Replay Loaded
         </h2>
         <p className="text-text-theme-secondary text-sm">
           Open a <code>.jsonl</code> event log in replay details to inspect the

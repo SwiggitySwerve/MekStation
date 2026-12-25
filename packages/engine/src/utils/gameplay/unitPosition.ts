@@ -1,9 +1,9 @@
 /**
- * Unit facing rotation and names, and the IDs held in a position map.
+ * Unit facing rotation and names.
  */
 
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
-import { type IUnitPosition, Facing } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
 
 // =============================================================================
 // Facing Operations
@@ -53,20 +53,4 @@ export function getFacingName(facing: Facing): string {
  */
 export function getFacingAbbreviation(facing: Facing): string {
   return HEX6_LABELS[facing];
-}
-
-// =============================================================================
-// Position Map Management
-// =============================================================================
-
-/**
- * A map of unit positions by unit ID.
- */
-type UnitPositionMap = Map<string, IUnitPosition>;
-
-/**
- * Get all unit IDs that have positions.
- */
-export function getAllUnitIds(map: UnitPositionMap): readonly string[] {
-  return Array.from(map.keys());
 }

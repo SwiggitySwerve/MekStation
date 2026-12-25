@@ -43,25 +43,6 @@ import { generateUUID } from '@/utils/uuid';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { pruneUnitVersions } from './pruneUnitVersions';
 
-/**
- * Unit Repository interface
- */
-export interface IUnitRepository {
-  create(request: ICreateUnitRequest): IUnitOperationResult;
-  update(id: string, request: IUpdateUnitRequest): IUnitOperationResult;
-  checkUpdateAllowed(
-    current: ICustomUnitRecord,
-    proposedData: unknown,
-  ): IUnitOperationResult;
-  delete(id: string): IUnitOperationResult;
-  getById(id: string): ICustomUnitRecord | null;
-  findByName(chassis: string, variant: string): ICustomUnitRecord | null;
-  list(): readonly ICustomUnitIndexEntry[];
-  exists(id: string): boolean;
-  nameExists(chassis: string, variant: string): boolean;
-  suggestCloneName(chassis: string, variant: string): ICloneNameSuggestion;
-}
-
 /** Shared error result when stored unit or version JSON cannot be parsed. */
 export function malformedStoredUnitDataResult(): IUnitOperationResult {
   return {
@@ -89,7 +70,7 @@ function lookUpOnlyResult(data: unknown): IUnitOperationResult | undefined {
 /**
  * Unit Repository implementation
  */
-export class UnitRepository implements IUnitRepository {
+export class UnitRepository {
   /** One write-access boundary shared by updates and history reverts. */
   checkUpdateAllowed = (
     current: ICustomUnitRecord,
@@ -357,26 +338,6 @@ export class UnitRepository implements IUnitRepository {
   };
 
   /**
-   * Find a custom unit by chassis and variant
-   */
-  findByName = (chassis: string, variant: string): ICustomUnitRecord | null => {
-    const db = getSQLiteService().getDatabase();
-
-    const row = db
-      .prepare(`
-      SELECT * FROM custom_units 
-      WHERE LOWER(chassis) = LOWER(?) AND LOWER(variant) = LOWER(?)
-    `)
-      .get(chassis, variant) as CustomUnitRow | undefined;
-
-    if (!row) {
-      return null;
-    }
-
-    return mapCustomUnitRowToRecord(row);
-  };
-
-  /**
    * List all custom units as index entries
    */
   list = (): readonly (ICustomUnitIndexEntry &
@@ -412,17 +373,6 @@ export class UnitRepository implements IUnitRepository {
       if (row.unreadable) throw new Error('stored data is not readable JSON');
       return mapCustomUnitRowToIndexEntry(row);
     });
-  };
-
-  /**
-   * Check if a unit exists by ID
-   */
-  exists = (id: string): boolean => {
-    const db = getSQLiteService().getDatabase();
-    const result = db
-      .prepare('SELECT 1 FROM custom_units WHERE id = ?')
-      .get(id);
-    return result !== undefined;
   };
 
   /**

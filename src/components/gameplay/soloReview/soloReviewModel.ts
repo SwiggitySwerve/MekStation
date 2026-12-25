@@ -22,17 +22,17 @@ import {
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
 export function winnerLabel(winner: IPostBattleReport['winner']): string {
-  if (winner === 'draw') return 'No winner';
+  if (winner === 'draw') return 'No Winner';
   return sideLabel(winner);
 }
 
 export function sideLabel(side: GameSide): string {
-  return side === GameSide.Player ? 'Your force' : 'Opposing force';
+  return side === GameSide.Player ? 'Your Force' : 'Opposing Force';
 }
 
 /** The shared status ladder; a unit with no recorded state says so. */
 export function unitStatusLabel(state: IUnitGameState | undefined): string {
-  return state ? UNIT_STATUS_LABEL[unitStatusKind(state)] : 'Not recorded';
+  return state ? UNIT_STATUS_LABEL[unitStatusKind(state)] : 'Not Recorded';
 }
 
 export interface IReviewUnitRow {

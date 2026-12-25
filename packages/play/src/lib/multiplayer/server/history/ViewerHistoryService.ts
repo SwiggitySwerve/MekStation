@@ -28,8 +28,8 @@ import type {
 import type { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 
 import {
-  isPrivateRecordError,
   PRIVATE_RECORD_ACCESS_DENIED_CODE,
+  PrivateRecordError,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 import {
   isAuthorizedViewer,
@@ -300,7 +300,7 @@ async function exportOnePrivateRef(
     });
   } catch (error) {
     if (
-      isPrivateRecordError(error) &&
+      error instanceof PrivateRecordError &&
       error.code === PRIVATE_RECORD_ACCESS_DENIED_CODE
     ) {
       return privateRepo.exportView({ opaqueRef });

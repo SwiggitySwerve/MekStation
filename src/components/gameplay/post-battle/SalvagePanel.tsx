@@ -56,9 +56,9 @@ const DISPOSITION_LABEL: Readonly<
 
 const DAMAGE_LABEL: Readonly<Record<DamageLevel, string>> = {
   [DamageLevel.Intact]: 'Intact',
-  [DamageLevel.Light]: 'Light damage',
-  [DamageLevel.Moderate]: 'Moderate damage',
-  [DamageLevel.Heavy]: 'Heavy damage',
+  [DamageLevel.Light]: 'Light Damage',
+  [DamageLevel.Moderate]: 'Moderate Damage',
+  [DamageLevel.Heavy]: 'Heavy Damage',
   [DamageLevel.Destroyed]: 'Destroyed',
 };
 

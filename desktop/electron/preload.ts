@@ -27,12 +27,7 @@ import type {
 } from '../types/BaseTypes';
 import type {
   IAddRecentFileParams,
-  IAppInfo,
   IElectronAPI,
-  IFileFilter,
-  IFileResult,
-  IOpenDialogResult,
-  ISaveDialogResult,
   IServiceResult,
 } from '../types/ElectronApi';
 
@@ -42,7 +37,6 @@ const SETTINGS_IPC_CHANNELS = {
   GET: 'settings:get',
   SET: 'settings:set',
   RESET: 'settings:reset',
-  GET_VALUE: 'settings:get-value',
   ON_CHANGE: 'settings:on-change',
 } as const satisfies typeof SharedTypes.SETTINGS_IPC_CHANNELS;
 
@@ -50,8 +44,6 @@ const RECENT_FILES_IPC_CHANNELS = {
   LIST: 'recent-files:list',
   ADD: 'recent-files:add',
   REMOVE: 'recent-files:remove',
-  CLEAR: 'recent-files:clear',
-  ON_UPDATE: 'recent-files:on-update',
 } as const satisfies typeof SharedTypes.RECENT_FILES_IPC_CHANNELS;
 
 const MENU_IPC_CHANNELS = {
@@ -61,56 +53,12 @@ const MENU_IPC_CHANNELS = {
 
 const APP_IPC_CHANNELS = {
   OPEN_SETTINGS: 'app:open-settings',
-  SHOW_ABOUT: 'app:show-about',
-  GET_INFO: 'app:get-info',
 } as const satisfies typeof SharedTypes.APP_IPC_CHANNELS;
 
 /**
  * Electron API implementation
  */
 const electronAPI: IElectronAPI = {
-  // Application info
-  async getAppInfo(): Promise<IAppInfo> {
-    return await ipcRenderer.invoke('get-app-info');
-  },
-
-  // Window operations
-  async minimizeWindow(): Promise<void> {
-    return await ipcRenderer.invoke('minimize-window');
-  },
-
-  async maximizeWindow(): Promise<void> {
-    return await ipcRenderer.invoke('maximize-window');
-  },
-
-  async closeWindow(): Promise<void> {
-    return await ipcRenderer.invoke('close-window');
-  },
-
-  // File operations
-  async saveFile(
-    defaultPath: string,
-    filters: IFileFilter[],
-  ): Promise<ISaveDialogResult> {
-    return await ipcRenderer.invoke('save-file', defaultPath, filters);
-  },
-
-  async openFile(filters: IFileFilter[]): Promise<IOpenDialogResult> {
-    return await ipcRenderer.invoke('open-file', filters);
-  },
-
-  async readFile(filePath: string): Promise<IFileResult> {
-    return await ipcRenderer.invoke('read-file', filePath);
-  },
-
-  async writeFile(filePath: string, data: string): Promise<IFileResult> {
-    return await ipcRenderer.invoke('write-file', filePath, data);
-  },
-
-  async selectDirectory(): Promise<IOpenDialogResult> {
-    return await ipcRenderer.invoke('select-directory');
-  },
-
   // Settings operations
   async getSettings(): Promise<IDesktopSettings | null> {
     return await ipcRenderer.invoke(SETTINGS_IPC_CHANNELS.GET);
@@ -124,12 +72,6 @@ const electronAPI: IElectronAPI = {
 
   async resetSettings(): Promise<IServiceResult> {
     return await ipcRenderer.invoke(SETTINGS_IPC_CHANNELS.RESET);
-  },
-
-  async getSettingValue<K extends keyof IDesktopSettings>(
-    key: K,
-  ): Promise<IDesktopSettings[K] | null> {
-    return await ipcRenderer.invoke(SETTINGS_IPC_CHANNELS.GET_VALUE, key);
   },
 
   onSettingsChange(callback: (event: ISettingsChangeEvent) => void): void {
@@ -149,16 +91,6 @@ const electronAPI: IElectronAPI = {
 
   async removeRecentFile(id: string): Promise<IServiceResult> {
     return await ipcRenderer.invoke(RECENT_FILES_IPC_CHANNELS.REMOVE, id);
-  },
-
-  async clearRecentFiles(): Promise<IServiceResult> {
-    return await ipcRenderer.invoke(RECENT_FILES_IPC_CHANNELS.CLEAR);
-  },
-
-  onRecentFilesUpdate(callback: (files: readonly IRecentFile[]) => void): void {
-    ipcRenderer.on(RECENT_FILES_IPC_CHANNELS.ON_UPDATE, (_event, files) =>
-      callback(files),
-    );
   },
 
   // Menu operations
@@ -274,11 +206,4 @@ delete nodeWindow.Buffer;
 // Log preload script loaded
 console.log('🔌 MekStation preload script loaded');
 
-export type {
-  IElectronAPI,
-  IAppInfo,
-  IFileFilter,
-  IFileResult,
-  IServiceResult,
-  IAddRecentFileParams,
-};
+export type { IElectronAPI, IServiceResult, IAddRecentFileParams };

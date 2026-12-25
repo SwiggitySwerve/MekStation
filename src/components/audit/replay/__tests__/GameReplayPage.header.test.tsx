@@ -45,7 +45,7 @@ function renderHeader(
 }
 
 const rulesRegion = () =>
-  screen.queryByRole('region', { name: 'Rules used in this battle' });
+  screen.queryByRole('region', { name: 'Rules Used in This Battle' });
 
 describe('ReplayHeader battle rules', () => {
   it('adds nothing for a battle outside any campaign', () => {
@@ -102,7 +102,7 @@ describe('ReplayHeader battle rules', () => {
       '4 events',
     );
     expect(
-      screen.getByRole('button', { name: 'Show keyboard shortcuts' }),
+      screen.getByRole('button', { name: 'Show Keyboard Shortcuts' }),
     ).toBeInTheDocument();
   });
 });

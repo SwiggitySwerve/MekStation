@@ -43,14 +43,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 /** Same Error-frame code the AdvanceDay socket path already sends. */
 export const CAMPAIGN_LAUNCH_NOT_CONVERGED = 'CAMPAIGN_NOT_CONVERGED' as const;
 
-const ABSENT_READERS = Symbol('absent-launch-progression-readers');
-
-type ReadersOverride =
-  | ICampaignProgressionReaders
-  | typeof ABSENT_READERS
-  | undefined;
-
-let readersOverride: ReadersOverride;
+let readersOverride: ICampaignProgressionReaders | undefined;
 
 interface ILaunchRefusalBase {
   readonly kind: 'refused';
@@ -82,36 +75,25 @@ export type CampaignLaunchProgressionRefusalBody =
     });
 
 /**
- * Install in-memory readers, force the absent-port skip, or restore
- * production. WHY: candidate/saga rows reuse the CampaignSyncSession
- * fixtures without opening a match store, and the absent-readers pin
- * must skip clauses 1-3 the same way 17.3 does.
+ * Install in-memory readers, or restore production with undefined.
+ * WHY: candidate/saga rows reuse the CampaignSyncSession fixtures
+ * without opening a match store.
  */
 export function _setCampaignLaunchProgressionReadersForTests(
-  readers: ICampaignProgressionReaders | null | undefined,
+  readers: ICampaignProgressionReaders | undefined,
 ): void {
-  if (readers === undefined) {
-    readersOverride = undefined;
-    return;
-  }
-  if (readers === null) {
-    readersOverride = ABSENT_READERS;
-    return;
-  }
   readersOverride = readers;
 }
 
 /**
- * Production readers, a suite override, or undefined (skip 1-3).
+ * Production readers, or a suite override.
  * WHY: the route supplies `createDurableCampaignProgressionReaders`
  * so this file never imports the durable module.
  */
 export function resolveCampaignLaunchProgressionReaders(
   production: () => ICampaignProgressionReaders,
-): ICampaignProgressionReaders | undefined {
-  if (readersOverride === ABSENT_READERS) return undefined;
-  if (readersOverride !== undefined) return readersOverride;
-  return production();
+): ICampaignProgressionReaders {
+  return readersOverride ?? production();
 }
 
 /**
@@ -203,12 +185,7 @@ function listParticipantsBehind(
   if (sessionId === undefined) return [];
   const db = capabilityDbOrNull();
   if (db === null) return [];
-  let roster: readonly { readonly participantId: string }[];
-  try {
-    roster = listActiveCampaignSessionParticipants(campaignId, sessionId);
-  } catch {
-    return [];
-  }
+  const roster = listActiveCampaignSessionParticipants(campaignId, sessionId);
   const behind: ICampaignParticipantConvergence[] = [];
   for (const seat of roster) {
     if (converged?.has(seat.participantId)) continue;

@@ -139,16 +139,16 @@ function formatLabel(event: IGameEvent): string {
   const baseLabel = ((): string => {
     switch (event.type) {
       case GameEventType.UnitDestroyed:
-        return 'Unit destroyed';
+        return 'Unit Destroyed';
       case GameEventType.CriticalHit:
       case GameEventType.CriticalHitResolved:
-        return 'Critical hit';
+        return 'Critical Hit';
       case GameEventType.AmmoExplosion:
-        return 'Ammo explosion';
+        return 'Ammo Explosion';
       case GameEventType.PilotHit:
-        return 'Pilot hit';
+        return 'Pilot Hit';
       case GameEventType.UnitFell:
-        return 'Unit fell';
+        return 'Unit Fell';
       default:
         return String(event.type);
     }
