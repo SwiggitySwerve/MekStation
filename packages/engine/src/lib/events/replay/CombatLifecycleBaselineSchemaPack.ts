@@ -142,6 +142,17 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       opponentOriginalRoll: finiteNumber.optional(),
       winner: gameSideSchema,
       movesFirst: gameSideSchema,
+      sideRolls: z
+        .array(
+          z
+            .object({
+              side: gameSideSchema,
+              rolls: z.array(finiteNumber),
+              modifier: finiteNumber,
+            })
+            .strict(),
+        )
+        .optional(),
       rolls: z.array(finiteNumber).optional(),
     })
     .strict(),
@@ -150,6 +161,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       winner: gameSideSchema,
       firstMover: gameSideSchema,
       secondMover: gameSideSchema,
+      order: z.array(gameSideSchema).optional(),
     })
     .strict(),
 } satisfies Record<CombatLifecycleEventType, z.ZodType>;

@@ -318,7 +318,8 @@ export type IAdvancePhaseIntent = z.infer<typeof AdvancePhaseIntentSchema>;
 
 export const ConcedeIntentSchema = z.object({
   kind: z.literal('Concede'),
-  side: z.enum(['player', 'opponent']),
+  // Typed by its values: callers write the wire word, 'player'.
+  side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
 const EjectIntentSchema = z.object({

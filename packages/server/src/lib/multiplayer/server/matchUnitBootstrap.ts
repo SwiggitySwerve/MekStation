@@ -51,6 +51,8 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { isFreeForAll } from '@/utils/gameplay/battleSides';
+import { facingMiddle } from '@/utils/gameplay/freeForAllPlacement';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import {
@@ -103,10 +105,14 @@ export function buildDefaultMatchUnitBootstrap(
   return nameMatchUnits(buildMatchRoster(layout ?? '1v1', {}, mapRadius));
 }
 
-function gameSideFromBootstrap(
-  side: IMatchUnitBootstrapEntry['side'],
-): GameSide {
-  return side === 'opponent' ? GameSide.Opponent : GameSide.Player;
+/** Two sides face each other; more than two all face the middle. */
+function startFacing(
+  { startHex }: IMatchUnitBootstrapEntry,
+  side: GameSide,
+  freeForAll: boolean,
+): Facing {
+  if (freeForAll && startHex) return facingMiddle(startHex);
+  return side === GameSide.Player ? Facing.North : Facing.South;
 }
 
 function gameUnitFromAdapted(
@@ -132,8 +138,10 @@ async function adaptBootstrapUnit(
   record: CoopUnitRecord | undefined,
   optionalRules: readonly string[],
   fatigue: boolean,
+  freeForAll: boolean,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
-  const side = gameSideFromBootstrap(entry.side);
+  const side = entry.side as GameSide;
+  const facing = startFacing(entry, side, freeForAll);
   const readCustom: ReadCustomCombatDefinition =
     pinnedVersion === undefined
       ? readServerCustomCombatDefinition
@@ -141,7 +149,7 @@ async function adaptBootstrapUnit(
   const options = {
     side,
     position: entry.startHex,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    facing,
     gunnery: record?.skills?.gunnery ?? entry.gunnery,
     piloting: record?.skills?.piloting ?? entry.piloting,
   };
@@ -160,7 +168,7 @@ async function adaptBootstrapUnit(
     id: entry.unitId,
     side,
     position: entry.startHex ?? adapted.position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    facing,
   };
   const gameUnit = gameUnitFromAdapted(
     entry,
@@ -269,6 +277,7 @@ export async function buildMatchHostBootstrapFromMeta(
   const fatigue = [...(options.unitRecords?.values() ?? [])].some(
     (record) => record.fatiguePoints !== undefined,
   );
+  const freeForAll = isFreeForAll(entries.map(({ side }) => side as GameSide));
   const adapted = await Promise.all(
     entries.map((entry) =>
       adaptBootstrapUnit(
@@ -278,14 +287,16 @@ export async function buildMatchHostBootstrapFromMeta(
         options.unitRecords?.get(entry.unitId),
         optionalRules,
         fatigue,
+        freeForAll,
       ),
     ),
   );
   const playerUnits = adapted
     .filter((entry) => entry.gameUnit.side === GameSide.Player)
     .map((entry) => entry.adapted);
+  // The units of every side after the first; each keeps its own side.
   const opponentUnits = adapted
-    .filter((entry) => entry.gameUnit.side === GameSide.Opponent)
+    .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
   const grid = createMinimalGrid(meta.config.mapRadius);
@@ -301,6 +312,7 @@ export async function buildMatchHostBootstrapFromMeta(
         options.diceSeed ?? randomInt(2 ** 32),
         minefieldSettingSchema.parse(meta.config.minefields),
         deployRow,
+        freeForAll ? adapted.map((entry) => entry.adapted.position) : undefined,
       )
     : undefined;
 

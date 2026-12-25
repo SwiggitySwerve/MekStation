@@ -3,6 +3,8 @@ import React from 'react';
 import { HEX_COLORS } from '@/constants/hexMap';
 import { GameSide } from '@/types/gameplay';
 
+import { EXTRA_SIDE_LOOKS, isExtraSide, sideColor } from '../sideLook';
+
 export const TOKEN_BODY_OUTLINE_COLOR = '#1e293b';
 export const TOKEN_BODY_STROKE_WIDTH = 2;
 /** Locked (primary) target: MechToken's pulsing ring. */
@@ -27,12 +29,11 @@ export function tokenSideBodyColor(
   isDestroyed: boolean,
 ): string {
   if (isDestroyed) return HEX_COLORS.destroyedToken;
-  return side === GameSide.Player
-    ? HEX_COLORS.playerToken
-    : HEX_COLORS.opponentToken;
+  return sideColor(side, HEX_COLORS.playerToken, HEX_COLORS.opponentToken);
 }
 
 export function landedAerospaceBodyColor(side: GameSide): string {
+  if (isExtraSide(side)) return EXTRA_SIDE_LOOKS[side].pale;
   return side === GameSide.Player ? '#93c5fd' : '#fca5a5';
 }
 

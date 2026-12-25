@@ -16,6 +16,11 @@ import {
   type ICriticalHitPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import {
+  battleSides,
+  isFreeForAll,
+  lastSideStanding,
+} from '@/utils/gameplay/battleSides';
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -42,11 +47,14 @@ export type VictoryReason =
   | 'aborted'
   | 'timeout';
 
+/** The winning side, or nobody. */
+export type BattleWinner = `${GameSide}` | 'draw';
+
 /**
  * Game outcome result.
  */
 export interface IGameOutcome {
-  readonly winner: 'player' | 'opponent' | 'draw';
+  readonly winner: BattleWinner;
   readonly reason: VictoryReason;
   readonly description: string;
   readonly playerUnitsDestroyed: number;
@@ -102,10 +110,6 @@ function countDestroyedUnits(state: IGameState, side: GameSide): number {
   ).length;
 }
 
-function isSideEliminated(state: IGameState, side: GameSide): boolean {
-  return countSurvivingUnits(state, side) === 0;
-}
-
 /**
  * A recorded source can be on the same side as intercepted cover.
  * Older events name only the victim and retain the opposite-side fallback.
@@ -116,16 +120,17 @@ function sumDamageBySide(
 ): { playerDamageDealt: number; opponentDamageDealt: number } {
   let playerDamageDealt = 0;
   let opponentDamageDealt = 0;
+  const twoSided = !isFreeForAll(battleSides(units));
   for (const [event, { damage }] of damageCreditsByEvent(events)) {
     const payload = event.payload as IDamageAppliedPayload;
     const target = units[payload.unitId];
     if (!target) continue;
     const sourceSide =
-      payload.sourceUnitId === undefined
+      payload.sourceUnitId === undefined && twoSided
         ? target.side === GameSide.Opponent
           ? GameSide.Player
           : GameSide.Opponent
-        : units[payload.sourceUnitId]?.side;
+        : units[payload.sourceUnitId ?? '']?.side;
     if (sourceSide === GameSide.Player) {
       playerDamageDealt += damage;
     } else if (sourceSide === GameSide.Opponent) {
@@ -250,22 +255,14 @@ function completedOutcomeDecision(state: IGameState): IOutcomeDecision | null {
 }
 
 function eliminationOutcomeDecision(
-  playerEliminated: boolean,
-  opponentEliminated: boolean,
+  state: IGameState,
 ): IOutcomeDecision | null {
-  if (playerEliminated && opponentEliminated) {
-    return { winner: 'draw', reason: 'mutual_destruction' };
-  }
-
-  if (opponentEliminated) {
-    return { winner: 'player', reason: 'elimination' };
-  }
-
-  if (playerEliminated) {
-    return { winner: 'opponent', reason: 'elimination' };
-  }
-
-  return null;
+  const survivor = lastSideStanding(state);
+  if (survivor === null) return null;
+  return {
+    winner: `${survivor}`,
+    reason: survivor === 'draw' ? 'mutual_destruction' : 'elimination',
+  };
 }
 
 function turnLimitOutcomeDecision(
@@ -282,19 +279,20 @@ function turnLimitOutcomeDecision(
   };
 }
 
+/** The side with the most units left, a draw when two share the most. */
 function survivorComparisonOutcomeDecision(
-  playerSurviving: number,
-  opponentSurviving: number,
+  state: IGameState,
 ): IOutcomeDecision {
-  if (playerSurviving > opponentSurviving) {
-    return { winner: 'player', reason: 'objective' };
-  }
-
-  if (opponentSurviving > playerSurviving) {
-    return { winner: 'opponent', reason: 'objective' };
-  }
-
-  return { winner: 'draw', reason: 'objective' };
+  const sides = battleSides(state.units);
+  const left = (side: GameSide) => countSurvivingUnits(state, side);
+  const most = Math.max(...sides.map(left));
+  const [winner = 'draw', ...level] = sides.filter(
+    (side) => left(side) === most,
+  );
+  return {
+    winner: level.length > 0 ? 'draw' : `${winner}`,
+    reason: 'objective',
+  };
 }
 
 // =============================================================================
@@ -318,8 +316,6 @@ export function calculateGameOutcome(
   const opponentSurviving = countSurvivingUnits(state, GameSide.Opponent);
   const playerDestroyed = countDestroyedUnits(state, GameSide.Player);
   const opponentDestroyed = countDestroyedUnits(state, GameSide.Opponent);
-  const playerEliminated = playerSurviving === 0;
-  const opponentEliminated = opponentSurviving === 0;
   const { playerDamageDealt, opponentDamageDealt } = sumDamageBySide(
     events,
     state.units,
@@ -330,9 +326,9 @@ export function calculateGameOutcome(
   const decision =
     completedOutcomeDecision(state) ??
     objectiveOutcomeDecision(state, config.turnLimit) ??
-    eliminationOutcomeDecision(playerEliminated, opponentEliminated) ??
+    eliminationOutcomeDecision(state) ??
     turnLimitOutcomeDecision(state, config.turnLimit) ??
-    survivorComparisonOutcomeDecision(playerSurviving, opponentSurviving);
+    survivorComparisonOutcomeDecision(state);
   const { winner, reason } = decision;
 
   const judged = evaluateObjectiveOutcome(state)?.objectiveType;
@@ -432,14 +428,10 @@ export function isGameEnded(state: IGameState, config: IGameConfig): boolean {
     return true;
   }
 
-  const playerEliminated = isSideEliminated(state, GameSide.Player);
-  const opponentEliminated = isSideEliminated(state, GameSide.Opponent);
-
-  if (playerEliminated || opponentEliminated) {
-    return true;
-  }
-
-  return hasReachedTurnLimit(state, config.turnLimit);
+  return (
+    lastSideStanding(state) !== null ||
+    hasReachedTurnLimit(state, config.turnLimit)
+  );
 }
 
 /**
@@ -448,7 +440,7 @@ export function isGameEnded(state: IGameState, config: IGameConfig): boolean {
 export function determineWinner(
   state: IGameState,
   config: IGameConfig,
-): 'player' | 'opponent' | 'draw' | null {
+): BattleWinner | null {
   // Per `add-scenario-objective-engine` (task 5): consult the objective
   // evaluator first so an objective win is reported even while units
   // survive on both sides.
@@ -457,23 +449,8 @@ export function determineWinner(
     return `${objectiveOutcome.winningSide}`;
   }
 
-  const playerSurviving = countSurvivingUnits(state, GameSide.Player);
-  const opponentSurviving = countSurvivingUnits(state, GameSide.Opponent);
-
-  const playerEliminated = playerSurviving === 0;
-  const opponentEliminated = opponentSurviving === 0;
-
-  if (playerEliminated && opponentEliminated) {
-    return 'draw';
-  }
-
-  if (opponentEliminated) {
-    return 'player';
-  }
-
-  if (playerEliminated) {
-    return 'opponent';
-  }
+  const survivor = lastSideStanding(state);
+  if (survivor !== null) return `${survivor}`;
 
   if (hasReachedTurnLimit(state, config.turnLimit)) {
     return `${resolveTurnLimitWinner(state)}`;

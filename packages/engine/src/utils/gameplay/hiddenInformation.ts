@@ -3,8 +3,10 @@
  * and if not, the most either learns about an enemy unit.
  */
 import type { IGameConfig } from '@/types/gameplay/GameSessionUnitTypes';
+import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { FOG_DETAILS, type FogDetail } from '@/types/gameplay/FogView';
+import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
 
 const LABELS: Readonly<Record<FogDetail, string>> = {
   exact: 'On: Everything About Units You Find',
@@ -25,6 +27,14 @@ export const HIDDEN_INFORMATION_OPTIONS: readonly {
 
 export const HIDDEN_INFORMATION_HELP =
   "Enemy units stay hidden until one of your side's units sees them. A unit first shows as a contact, and you learn more each phase it stays in sight. The sides start at opposite map edges. The host chooses all 'Mechs, so the host knows what the enemy brings.";
+
+/** What each side knows is worked out for two sides, never for more. */
+export function canHideInformation(layout: TeamLayout): boolean {
+  return seatLayoutSpec(layout).sides.length === 2;
+}
+
+export const HIDDEN_INFORMATION_NEEDS_TWO_SIDES =
+  'Not available in a free-for-all: everyone sees every unit.';
 
 /** The setting as a match and its battle store it. */
 export function hiddenInformationOf(
