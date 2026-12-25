@@ -265,7 +265,7 @@ describe('U35e journal-only campaign effects survive a whole-envelope save', () 
         },
       }),
     );
-    const credit = await host.creditSalvagePool(50_000, 'battle-c2');
+    const credit = await host.creditSalvagePool(50_000);
     const allocate = await host.applyHostIntent(
       intentOf(id, 'intent-c2-salvage', 'AllocateSalvage', { value: 20_000 }),
     );

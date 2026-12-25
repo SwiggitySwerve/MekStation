@@ -7,10 +7,7 @@ import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/
 import type { RollCapture } from '@/lib/multiplayer/server/RollCapture';
 import type { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import type { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
-import type {
-  IGameEvent,
-  IGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
 import {
@@ -25,7 +22,6 @@ import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/se
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
-import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
@@ -36,7 +32,10 @@ import {
   leadsMatch,
   type FogFrames,
 } from './fogFrames';
-import { closeUnprojectableSocket } from './ServerMatchHostReplay';
+import {
+  closeUnprojectableSocket,
+  withVisibilityAssignments,
+} from './ServerMatchHostReplay';
 
 export function stampRollsOnNewEvents(
   capture: RollCapture,
@@ -196,16 +195,7 @@ async function broadcastEventInMode(
 }
 
 async function publishEvent(
-  ctx: {
-    readonly matchId: string;
-    readonly store: IMatchStore;
-    readonly session: InteractiveSession;
-    readonly lifecycle: ServerMatchSocketLifecycle;
-    readonly broadcaster: ServerMatchBroadcaster;
-    readonly fogFrames: FogFrames;
-    readonly viewerResolver: AuthorizedViewerResolver;
-    readonly deliveryCursors: ViewerDeliveryCursors;
-  },
+  ctx: Omit<IBroadcastEventContext, 'message'>,
   inputMessage: IEventMessage,
   onlyUndelivered: boolean,
   visibleThroughSequence = (inputMessage.event as IGameEvent).sequence,
@@ -419,26 +409,6 @@ async function resolveViewerForBroadcast(
     cache.set(playerId, null);
     return null;
   }
-}
-
-/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
-export function withVisibilityAssignments(
-  state: IGameState,
-  meta: IMatchMeta,
-  session?: Pick<InteractiveSession, 'getGrid' | 'getSession'>,
-): IGameState {
-  const grid =
-    typeof session?.getGrid === 'function' ? session.getGrid() : undefined;
-  const sessionOptionalRules =
-    typeof session?.getSession === 'function'
-      ? session.getSession()?.config?.optionalRules
-      : undefined;
-  const optionalRules = meta.config?.optionalRules ?? sessionOptionalRules;
-  return buildVisibilityState(state, {
-    sideAssignments: meta.sideAssignments,
-    ...(grid !== undefined ? { grid } : {}),
-    ...(optionalRules !== undefined ? { optionalRules } : {}),
-  });
 }
 
 /**

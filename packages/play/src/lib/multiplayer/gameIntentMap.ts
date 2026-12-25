@@ -396,25 +396,21 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareMovement: toMoveIntent,
   stand: (payload) => toUnitIntent(payload, 'Stand'),
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
-  changeAltitude: (payload) =>
-    parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema)(payload),
+  changeAltitude: parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
-  clearWeaponJam: toClearWeaponJamIntent,
+  clearWeaponJam: parsedAs('ClearWeaponJam', ClearWeaponJamIntentSchema),
   switchStealthArmor: toSwitchStealthArmorIntent,
-  switchEquipment: (payload) =>
-    parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema)(payload),
-  giveUnitOrder: (payload) =>
-    parsedAs('UnitOrder', UnitOrderIntentSchema)(payload),
-  fly: (payload) => parsedAs('Fly', FlyIntentSchema)(payload),
-  chooseC3Network: (payload) =>
-    parsedAs('ChooseC3Network', C3NetworkIntentSchema)(payload),
-  declareAttack: toAttackIntent,
+  switchEquipment: parsedAs('SwitchEquipment', SwitchEquipmentIntentSchema),
+  giveUnitOrder: parsedAs('UnitOrder', UnitOrderIntentSchema),
+  fly: parsedAs('Fly', FlyIntentSchema),
+  chooseC3Network: parsedAs('ChooseC3Network', C3NetworkIntentSchema),
+  declareAttack: parsedAs('Attack', AttackIntentSchema),
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,
-  strafe: (payload) => parsedAs('Strafe', StrafeIntentSchema)(payload),
-  bomb: (payload) => parsedAs('Bomb', BombIntentSchema)(payload),
+  strafe: parsedAs('Strafe', StrafeIntentSchema),
+  bomb: parsedAs('Bomb', BombIntentSchema),
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
   endPhase: (payload) => {
@@ -435,8 +431,7 @@ const SERVER_INTENT_MAPPERS: Partial<
       kind: 'GmCorrection',
       correction: payload,
     }).data ?? null,
-  declareResult: (payload) =>
-    parsedAs('DeclareResult', DeclareResultIntentSchema)(payload),
+  declareResult: parsedAs('DeclareResult', DeclareResultIntentSchema),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -515,13 +510,6 @@ function toTorsoTwistIntent(payload: unknown): IIntentPayload | null {
   };
 }
 
-function toClearWeaponJamIntent(payload: unknown): IIntentPayload | null {
-  const result = ClearWeaponJamIntentSchema.safeParse(
-    isRecord(payload) ? { ...payload, kind: 'ClearWeaponJam' } : payload,
-  );
-  return result.success ? result.data : null;
-}
-
 /** A payload that needs only its kind added to satisfy its intent schema. */
 function parsedAs(
   kind: IIntentPayload['kind'],
@@ -540,12 +528,6 @@ function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {
   if (typeof unitId !== 'string' || unitId.length === 0) return null;
   if (typeof on !== 'boolean') return null;
   return { kind: 'SwitchStealthArmor', unitId, on };
-}
-
-function toAttackIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const result = AttackIntentSchema.safeParse({ ...payload, kind: 'Attack' });
-  return result.success ? result.data : null;
 }
 
 function toPhysicalIntent(payload: unknown): IIntentPayload | null {

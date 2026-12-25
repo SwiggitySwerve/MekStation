@@ -128,7 +128,7 @@ describe('ServerMatchHost rewind rebuild', () => {
       undefined,
       REPLAY_FIDELITY_READER_MAX_VERSION,
     );
-    expect(host.viewerDeliveryIssuedForTests('gm-1')).toBeGreaterThan(0);
+    expect(host.viewerIssued('gm-1')).toBeGreaterThan(0);
 
     // Snapshot before rebuild: getEvents after supersedeFrom is the
     // prefix only, so the superseded-id set has to come from the
@@ -154,9 +154,7 @@ describe('ServerMatchHost rewind rebuild', () => {
       );
     expect(pushedNumbers.length).toBeGreaterThan(0);
     expect(pushedNumbers).toEqual(pushedNumbers.map((_number, index) => index));
-    expect(host.viewerDeliveryIssuedForTests('gm-1')).toBe(
-      pushedNumbers.length,
-    );
+    expect(host.viewerIssued('gm-1')).toBe(pushedNumbers.length);
 
     const resync = makeSocket();
     host.attachSocket(resync, 'gm-1');
