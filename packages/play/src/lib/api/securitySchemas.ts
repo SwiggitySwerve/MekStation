@@ -20,7 +20,6 @@ import {
   UnitPickSchema,
 } from '@/types/multiplayer/UnitPick';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
-import { canHideInformation } from '@/utils/gameplay/hiddenInformation';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
@@ -254,14 +253,6 @@ export const CreateMultiplayerMatchBodySchema =
         return unitBootstrap.every(({ side }) => sides.includes(side));
       },
       { message: 'A unit names a side with no seat', path: ['unitBootstrap'] },
-    )
-    .refine(
-      ({ layout, config }) =>
-        !config.fogOfWar || !layout || canHideInformation(layout),
-      {
-        message: 'Hidden information needs exactly two sides',
-        path: ['config', 'fogOfWar'],
-      },
     )
     .refine(
       ({ layout, config, unitBootstrap, coopCampaign }) =>
