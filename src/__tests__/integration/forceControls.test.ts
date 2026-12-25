@@ -1,14 +1,7 @@
 /**
  * The Forces screens' store actions, run against the real API handlers and the
- * real force service. A URL with no route file answers 404, as the app does.
+ * real force service.
  */
-import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
-
-import forceHandler from '@/pages/api/forces/[id]';
-import cloneHandler from '@/pages/api/forces/[id]/clone';
-import validateHandler from '@/pages/api/forces/[id]/validate';
-import assignmentHandler from '@/pages/api/forces/assignments/[id]';
-import forcesHandler from '@/pages/api/forces/index';
 import {
   getForceRepository,
   resetForceRepository,
@@ -26,49 +19,7 @@ import { useForceStore } from '@/stores/useForceStore';
 import { ForcePosition, ForceType, type IForce } from '@/types/force';
 import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';
 
-const ROUTES: readonly [RegExp, NextApiHandler][] = [
-  [/^\/api\/forces$/, forcesHandler],
-  [/^\/api\/forces\/assignments\/([^/]+)$/, assignmentHandler],
-  [/^\/api\/forces\/([^/]+)\/clone$/, cloneHandler],
-  [/^\/api\/forces\/([^/]+)\/validate$/, validateHandler],
-  [/^\/api\/forces\/([^/]+)$/, forceHandler],
-];
-
-async function appFetch(url: string, init?: RequestInit): Promise<Response> {
-  let status = 200;
-  let payload: unknown = { error: 'Not Found' };
-  const route = ROUTES.find(([pattern]) => pattern.test(url));
-  const reply = () =>
-    ({
-      ok: status < 300,
-      status,
-      json: async () => payload,
-    }) as Response;
-  if (!route) {
-    status = 404;
-    return reply();
-  }
-  const res = {
-    status(code: number) {
-      status = code;
-      return res;
-    },
-    json(body: unknown) {
-      payload = body;
-      return res;
-    },
-    setHeader: () => res,
-  };
-  await route[1](
-    {
-      method: init?.method ?? 'GET',
-      query: { id: route[0].exec(url)?.[1] },
-      body: init?.body ? JSON.parse(String(init.body)) : undefined,
-    } as unknown as NextApiRequest,
-    res as unknown as NextApiResponse,
-  );
-  return reply();
-}
+import { appFetch } from './forceApi.test-helpers';
 
 const LOCUST = 'locust-lct-1v';
 
