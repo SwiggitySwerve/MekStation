@@ -70,10 +70,6 @@ import {
 import { unitMarketRolls } from './unitMarketSellers';
 import { offerQuality } from './unitQuality';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Price modifier lookup table: 2d6 roll -> modifier value. */
 const PRICE_MODIFIER_TABLE: ReadonlyArray<{
   maxRoll: number;
@@ -99,10 +95,6 @@ const BASE_PRICE_PERCENT = 100;
  * AbstractUnitMarket.java:227-230, MHQConstants.java:600).
  */
 export const BATTLE_OF_TUKAYYID = Date.UTC(3052, 4, 21);
-
-// =============================================================================
-// Core Functions
-// =============================================================================
 
 /**
  * Calculate the number of items available for a given rarity.

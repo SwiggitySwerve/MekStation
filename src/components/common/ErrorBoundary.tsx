@@ -22,8 +22,6 @@ interface ErrorBoundaryState {
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallback?: ReactNode;
-  onError?: (error: Error, errorInfo: ErrorInfo) => void;
-  maxRecoveryAttempts?: number;
   componentName?: string;
 }
 
@@ -31,6 +29,7 @@ export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState
 > {
+  /** How many times Try Again is offered until Reset clears the count. */
   private static readonly MAX_RECOVERY_ATTEMPTS = 3;
   private mounted = false;
   private reportInFlight = false;
@@ -85,11 +84,6 @@ export class ErrorBoundary extends Component<
     );
     logger.error('[ErrorBoundary] Error info:', errorInfo);
 
-    // CRITICAL: Call custom error handler if provided
-    if (this.props.onError) {
-      this.props.onError(error, errorInfo);
-    }
-
     // CRITICAL: Log error with unique ID for tracking
     this.logError(error, errorInfo);
   }
@@ -138,9 +132,7 @@ export class ErrorBoundary extends Component<
       recoveryAttempts: this.state.recoveryAttempts,
     };
 
-    // CRITICAL: Send to error logging service (if available)
     try {
-      // This would integrate with an error logging service
       logger.error('[ErrorBoundary] Error log:', errorLog);
 
       // CRITICAL: Store in localStorage for debugging
@@ -158,13 +150,6 @@ export class ErrorBoundary extends Component<
     } catch (logError) {
       logger.error('[ErrorBoundary] Failed to log error:', logError);
     }
-  }
-
-  /** How many times Try Again is offered until Reset clears the count. */
-  private get maxAttempts(): number {
-    return (
-      this.props.maxRecoveryAttempts || ErrorBoundary.MAX_RECOVERY_ATTEMPTS
-    );
   }
 
   private handleRecovery = (): void => {
@@ -279,10 +264,11 @@ export class ErrorBoundary extends Component<
 
           <div className="flex flex-wrap gap-3">
             {this.state.canRecover &&
-              this.state.recoveryAttempts < this.maxAttempts && (
+              this.state.recoveryAttempts <
+                ErrorBoundary.MAX_RECOVERY_ATTEMPTS && (
                 <Button variant="danger" onClick={this.handleRecovery}>
                   Try Again ({this.state.recoveryAttempts + 1}/
-                  {this.maxAttempts})
+                  {ErrorBoundary.MAX_RECOVERY_ATTEMPTS})
                 </Button>
               )}
 

@@ -178,6 +178,8 @@ function useKeyboardHandler(
     (e: ReactKeyboardEvent) => {
       const layers = layerInteractionRef.current;
       if (!supportsCameraRotation(layers.projectionMode)) return;
+      // Ctrl, Meta and Alt chords belong to the browser.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();

@@ -24,7 +24,7 @@ import type Database from 'better-sqlite3';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 import {
   COMMAND_RECEIPT_COLUMNS,

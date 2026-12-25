@@ -66,7 +66,11 @@ export function extremeGravityEvents(
       basePilotingSkill: piloting,
     }),
   );
-  const result = rollCheck({ unit, roster, piloting }, check, d6Roller);
+  const result = rollCheck(
+    { unit, roster, piloting, optionalRules: log.config.optionalRules },
+    check,
+    d6Roller,
+  );
   current = appendEvent(
     current,
     createPSRResolvedEvent({
@@ -152,10 +156,12 @@ function rollCheck(
     unit,
     roster,
     piloting,
+    optionalRules,
   }: {
     readonly unit: IUnitGameState;
     readonly roster?: IGameUnit;
     readonly piloting: number;
+    readonly optionalRules: readonly string[] | undefined;
   },
   { psr }: IExtremeGravityCheck,
   d6Roller: D6Roller,
@@ -177,12 +183,15 @@ function rollCheck(
   const componentDamage = unit.componentDamage;
   if (
     componentDamage &&
-    isGyroDestroyedForType(componentDamage, unit.gyroType ?? roster?.gyroType)
+    isGyroDestroyedForType(componentDamage, unit.gyroType ?? roster?.gyroType, {
+      optionalRules,
+    })
   )
     return failed;
   const result = resolvePSR({
     ...buildPsrUnitModifierInputs(unit, roster),
     pilotingSkill: piloting,
+    optionalRules,
     psr,
     componentDamage: componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unit.pilotWounds,

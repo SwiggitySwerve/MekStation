@@ -59,22 +59,8 @@ export async function prefetchGameSession(
 
 export function navigateToGameSession(
   sessionId: string,
-  router?: SessionRouter,
+  router: SessionRouter,
   options: GameSessionNavigationOptions = {},
 ): ReturnType<SessionRouter['push']> {
-  const href = gameSessionHref(sessionId, options);
-
-  if (router) {
-    return router.push(href);
-  }
-
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  if (`${window.location.pathname}${window.location.search}` === href) {
-    return;
-  }
-
-  window.location.assign(href);
+  return router.push(gameSessionHref(sessionId, options));
 }

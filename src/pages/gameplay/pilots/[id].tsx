@@ -248,7 +248,6 @@ export default function PilotDetailPage(): React.ReactElement {
             (earned) => earned.awardId === selectedAward.id,
           )}
           pilotId={pilot.id}
-          isOpen
           onClose={() => setSelectedAward(null)}
         />
       )}

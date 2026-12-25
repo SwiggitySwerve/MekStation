@@ -15,6 +15,7 @@ import { ACTION_AUDIT_SESSION_IDENTITY_MIGRATION } from './SQLiteService.actionA
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION } from './SQLiteService.artifactManifest.migration';
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_KINDS_MIGRATION } from './SQLiteService.artifactManifestKinds.migration';
 import { JOURNAL_BRANCH_PIN_MIGRATION } from './SQLiteService.branchPin.migration';
+import { CAMPAIGN_BATTLE_SAVES_MIGRATION } from './SQLiteService.campaignBattleSaves.migration';
 import { CAMPAIGN_GRANTS_MIGRATION } from './SQLiteService.campaignGrants.migration';
 import { CAMPAIGN_HOST_INSTANCE_MIGRATION } from './SQLiteService.campaignHostInstance.migration';
 import { CAMPAIGN_COMBAT_OUTCOME_INBOX_MIGRATION } from './SQLiteService.campaignOutcomeInbox.migration';
@@ -446,4 +447,5 @@ export const MIGRATIONS: readonly IMigration[] = [
   },
   CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION,
   PILOT_CAMPAIGN_XP_MIGRATION,
+  CAMPAIGN_BATTLE_SAVES_MIGRATION,
 ];

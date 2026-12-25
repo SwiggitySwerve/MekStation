@@ -33,6 +33,7 @@ import {
 import {
   buildEncounterUpdateParts,
   clearEncounterForceReferenceRows,
+  type EncounterRow,
   extractRawForceIds,
   insertEncounterRow,
   recalculateEncounterStatus,
@@ -48,23 +49,6 @@ export type {
   IEncounterWithRawForceIds,
 } from '@/services/encounter/EncounterRepository.types';
 export type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
-
-interface EncounterRow {
-  id: string;
-  name: string;
-  description: string | null;
-  status: string;
-  template: string | null;
-  player_force_json: string | null;
-  opponent_force_json: string | null;
-  opfor_config_json: string | null;
-  map_config_json: string;
-  victory_conditions_json: string;
-  optional_rules_json: string;
-  game_session_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
 
 export class EncounterRepository implements IEncounterRepository {
   private initialized = false;

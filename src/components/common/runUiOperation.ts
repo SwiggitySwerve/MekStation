@@ -1,13 +1,9 @@
 interface RunUiOperationOptions<T> {
   action: () => T | Promise<T>;
-  fallbackError?: string;
-  setBusy?: (isBusy: boolean) => void;
-  setError?: (message: string | null) => void;
+  fallbackError: string;
+  setBusy: (isBusy: boolean) => void;
+  setError: (message: string | null) => void;
   startBusy?: boolean;
-}
-
-function errorMessageFromUnknown(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 async function runUiOperation<T>({
@@ -17,21 +13,18 @@ async function runUiOperation<T>({
   setError,
   startBusy = true,
 }: RunUiOperationOptions<T>): Promise<T | undefined> {
-  if (setBusy && startBusy) {
+  if (startBusy) {
     setBusy(true);
   }
-  setError?.(null);
+  setError(null);
 
   try {
     return await action();
   } catch (error) {
-    if (!setError || !fallbackError) {
-      throw error;
-    }
-    setError(errorMessageFromUnknown(error, fallbackError));
+    setError(error instanceof Error ? error.message : fallbackError);
     return undefined;
   } finally {
-    setBusy?.(false);
+    setBusy(false);
   }
 }
 

@@ -4,7 +4,6 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import {
   isSetCell,
   PRICE_GROUPS,
-  PRICE_TECHS,
   priceGroupPath,
   type IPriceGroup,
   type PriceGroupTree,
@@ -72,7 +71,7 @@ export function priceGroupRows(
 export function changedInside(
   options: ICampaignOptions,
   groupId: string,
-  techs: readonly PriceTech[] = PRICE_TECHS,
+  techs: readonly PriceTech[],
 ): number {
   return Object.entries(options.priceGroups ?? {}).filter(([cellId, cell]) => {
     const [group = '', tech = ''] = cellId.split('|');

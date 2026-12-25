@@ -31,6 +31,7 @@ export function creditBattlePilots(
       campaign: plan.campaign,
       trigger: grant.trigger,
       participantPilotIds: grant.pilotIds,
+      matchId: plan.summary.matchId,
       roster,
       pilots: credited,
     });

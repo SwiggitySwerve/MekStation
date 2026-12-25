@@ -5,10 +5,10 @@
  * SQLite keeps no comparable digest for a match log, so a browser log
  * whose id SQLite also stores a history for blocks.
  */
+import { compareText } from '../sqlite/sqliteCanonical';
 import {
   block,
   browserRef,
-  compareText,
   fileStreams,
   type IJoinContext,
   sqliteBattle,

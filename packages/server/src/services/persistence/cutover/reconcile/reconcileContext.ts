@@ -159,6 +159,3 @@ export function sqliteBattle(
 ): IBattleIdentity | undefined {
   return ctx.sqlite.battles.find((battle) => battle.matchId === matchId);
 }
-
-export const compareText = (a: string, b: string): number =>
-  a < b ? -1 : a > b ? 1 : 0;

@@ -140,7 +140,11 @@ export function appendRoll(
   const state = session.currentState.units[unitId]!;
   const unit = session.units?.find((entry) => entry.id === unitId);
   const piloting = unit?.piloting ?? state.piloting;
-  const targetNumber = forecastPsrTargetNumber(psr, { state, unit });
+  const targetNumber = forecastPsrTargetNumber(psr, {
+    state,
+    unit,
+    optionalRules: session.config.optionalRules,
+  });
   const { turn } = session.currentState;
   const phase = GamePhase.Movement;
   const triggered = appendEvent(

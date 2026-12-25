@@ -12,7 +12,7 @@ import { SPRITE_VIEWBOX_SIZE } from '@/utils/sprites/spriteCatalog';
 
 /**
  * Token-local map units per sprite-viewBox unit. The full viewBox width maps
- * to the rendered sprite diameter (80% of the hex diameter at zoom 1.0).
+ * to the rendered sprite diameter (80% of the hex diameter).
  */
 export const MECH_SPRITE_VIEWBOX_SCALE =
   MECH_SPRITE_DIAMETER / SPRITE_VIEWBOX_SIZE;

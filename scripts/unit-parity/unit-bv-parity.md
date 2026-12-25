@@ -134,7 +134,7 @@ Receipts establish validity under unchanged inputs, not physical freshness;
 `execution.json` retains `hit`/`verified` and explicitly labels each family's
 `production` as `fresh` or `cached`.
 
-Mechs use `validate-bv-calculator.calculateUnitBV`; `bvAdapter` runtime totals
+Mechs use `mechBV/calculator.calculateUnitBV`; `bvAdapter` runtime totals
 and exact counts are separate fields. ProtoMechs use the handler's existing
 BV breakdown. Vehicle, aerospace and capital contracts use the real dispatcher.
 BA and infantry sources go through the BLK parser, their unit handler and the

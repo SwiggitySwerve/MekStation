@@ -3,11 +3,10 @@ import React from 'react';
 import { MechLocation } from '@/types/construction';
 
 import {
-  ArmorDiagramBaseProps,
-  LocationArmorData,
   ArmorStatusLegend,
   ArmorDiagramInstructions,
-} from '../shared/types';
+} from '../shared/ArmorStatusLegend';
+import { LocationArmorData } from '../shared/types';
 import { SchematicLocation } from './SchematicLocation';
 
 /**
@@ -20,11 +19,11 @@ export function SchematicDiagram({
   armorData,
   selectedLocation,
   onLocationClick,
-  className = '',
-}: Omit<
-  ArmorDiagramBaseProps,
-  'unallocatedPoints' | 'onAutoAllocate'
->): React.ReactElement {
+}: {
+  armorData: LocationArmorData[];
+  selectedLocation: MechLocation | null;
+  onLocationClick: (location: MechLocation) => void;
+}): React.ReactElement {
   const getArmorData = (
     location: MechLocation,
   ): LocationArmorData | undefined => {
@@ -48,9 +47,7 @@ export function SchematicDiagram({
   };
 
   return (
-    <div
-      className={`bg-surface-base border-border-theme-subtle rounded-lg border p-4 ${className}`}
-    >
+    <div className="bg-surface-base border-border-theme-subtle rounded-lg border p-4">
       {/* Header */}
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-text-theme-primary text-lg font-semibold">

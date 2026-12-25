@@ -36,7 +36,8 @@ const digest = (column: string): string =>
 const REJECT_REASONS =
   "'invalid-request', 'no-viewer', 'scope-escalation', 'wrong-session', 'command-rejected'";
 
-const identityUnchanged = [
+/** Also the text migration 28 stores again: changing it changes both. */
+export const actionAuditIdentityUnchanged = [
   'OLD.command_id = NEW.command_id',
   'OLD.campaign_session_id = NEW.campaign_session_id',
   'OLD.match_id IS NEW.match_id',
@@ -145,7 +146,7 @@ export const ACTION_AUDIT_MIGRATION = {
         AND OLD.published_receipt_id IS NULL
         AND NEW.published_receipt_id IS NOT NULL
         AND length(trim(NEW.published_receipt_id)) > 0
-        AND ${identityUnchanged}
+        AND ${actionAuditIdentityUnchanged}
       )
       BEGIN
         SELECT RAISE(ABORT, 'action_audit rows are append-once; only accepted may stamp published once');

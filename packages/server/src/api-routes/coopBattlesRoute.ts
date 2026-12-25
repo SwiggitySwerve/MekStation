@@ -25,6 +25,7 @@ import { readCampaign } from '@/services/campaignPersistence/CampaignPersistence
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { readLinkedEncounterId } from '@/services/encounter/hostedEncounterCompletion';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { contractBattleIds } from '@/types/campaign/Mission';
 
@@ -47,6 +48,7 @@ async function openCoopBattles(
   if (stored.kind !== 'ok') return [];
   const { body } = stored.record;
   const store = getDefaultMatchStore();
+  const lost = lostBattleIds(body);
   const battles = await Promise.all(
     body.missions.map(async ([missionId, mission]) => {
       if (isTerminalMissionStatus(mission.status)) return [];
@@ -55,10 +57,11 @@ async function openCoopBattles(
         sessionId,
         missionId,
         battlesFought: contractBattleIds(mission).length,
+        lostBattles: lost,
       });
       if (isBattleOutcomeApplied(body, matchId)) return [];
       if (!match) {
-        const last = closed.at(-1);
+        const last = closed.filter((id) => !lost.includes(id)).at(-1);
         return last
           ? [{ matchId: last, missionId, state: 'no-result' as const }]
           : [];

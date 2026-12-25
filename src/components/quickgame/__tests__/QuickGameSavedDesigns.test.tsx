@@ -207,7 +207,9 @@ it('retries a failed catalog and shows no saved choices when none qualify', asyn
   list.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
   await renderSelection();
   expect(await screen.findByText('Saved designs unavailable')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry saved designs' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Try Again: Saved Designs' }),
+  );
   expect(await screen.findByText('No saved designs')).toBeVisible();
   expect(
     screen.queryByRole('button', { name: /Add saved design/ }),

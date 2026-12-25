@@ -123,10 +123,5 @@ export interface TacticalTurnRailProps {
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
   /** In-battle morale per side; rendered compactly beside the force groups. */
   readonly battleMorale?: Readonly<SideRecord<MoraleLevel>>;
-  /**
-   * Host wrapper for the morale readout, used to mount it in the named
-   * `morale-band` ShellSlot while it renders inside the rail.
-   */
-  readonly wrapMorale?: (morale: ReactNode) => ReactNode;
   readonly className?: string;
 }

@@ -316,13 +316,6 @@ export interface ProtoMechStoreActions
 
   // Main Gun Actions
   setMainGun: (hasMainGun: boolean) => void;
-  /**
-   * Assign or clear the weapon in the MainGun location.
-   * The weapon ID is validated against PROTO_MAIN_GUN_APPROVED_WEAPON_IDS in
-   * VAL-PROTO-MAIN-GUN; this action stores the value unconditionally so the
-   * UI can show validation errors without blocking the user.
-   */
-  setMainGunWeaponId: (weaponId: string | null) => void;
 
   // Special System Actions
   setMyomerBooster: (value: boolean) => void;

@@ -15,7 +15,7 @@ import {
   text,
 } from '../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../links/sqliteLinkTypes';
-import { sha256Hex } from '../sqlite/sqliteCanonical';
+import { compareText, sha256Hex } from '../sqlite/sqliteCanonical';
 import {
   AccessIssueCode,
   type IAccessIssue,
@@ -72,7 +72,7 @@ class AccessIssues {
 
   sorted(): IAccessIssue[] {
     return [...this.byKey.values()].sort((a, b) =>
-      compare(
+      compareText(
         `${a.store}\0${a.table}\0${a.code}\0${a.ref}`,
         `${b.store}\0${b.table}\0${b.code}\0${b.ref}`,
       ),
@@ -83,9 +83,6 @@ class AccessIssues {
     this.byKey.set(`${issue.code}\0${issue.table}\0${issue.ref}`, issue);
   }
 }
-
-export const compare = (a: string, b: string): number =>
-  a < b ? -1 : a > b ? 1 : 0;
 
 export interface IAccessContext {
   readonly campaign: SqliteLinkReader;

@@ -24,8 +24,6 @@ import type {
 
 import {
   BEHAVIOR_GOAL_PINS,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   type BehaviorProbeStatus,
   type IRulePin,
   type IValidationOutcome,
@@ -303,15 +301,12 @@ const CRITICAL_PROBE_CONFIG: IBoundaryProbeConfig<
   consumerCellIds: CRITICAL_CONSUMER_CELL_IDS,
   nonConsumerReasons: NON_CONSUMER_REASONS,
   rulePins: CRITICAL_RULE_PINS,
-  cellSpecs: CELL_DESIGN_SPECS,
   builders: SUBTYPE_CRITICAL_BUILDERS,
   probeName: 'critical',
   errorLabel: 'a critical-slot',
   nonMatchStatus: 'non-critical-rejection',
   nonMatchLabel: 'non-critical',
   isSpecificError: isCriticalSlotError,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   toObservation: (base, criticalErrors, nonCriticalErrors) => ({
     ...base,
     criticalErrors,

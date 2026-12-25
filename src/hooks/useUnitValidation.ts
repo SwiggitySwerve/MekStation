@@ -47,18 +47,6 @@ export interface UnitValidationState {
   isValidating: boolean;
 }
 
-const DEFAULT_STATE: UnitValidationState = {
-  status: 'valid',
-  errorCount: 0,
-  warningCount: 0,
-  infoCount: 0,
-  isValid: true,
-  hasCriticalErrors: false,
-  result: null,
-  isLoading: true,
-  isValidating: false,
-};
-
 function mapToValidationStatus(
   result: IUnitValidationResult,
 ): ValidationStatus {
@@ -80,8 +68,6 @@ function mapToValidationStatus(
 export interface UseUnitValidationOptions extends IUnitValidationOptions {
   /** Debounce delay in ms (default: 300) */
   debounceMs?: number;
-  /** Disable validation (returns default state) */
-  disabled?: boolean;
 }
 
 /**
@@ -105,7 +91,6 @@ export function useUnitValidation(
   const validationSnapshot = useMemo(
     () => ({
       validatableUnit,
-      disabled: options?.disabled,
       campaignYear: options?.campaignYear,
       validationYear: options?.validationYear,
       campaignPartLimits: options?.campaignPartLimits,
@@ -116,7 +101,6 @@ export function useUnitValidation(
     }),
     [
       validatableUnit,
-      options?.disabled,
       options?.campaignYear,
       options?.validationYear,
       options?.campaignPartLimits,
@@ -143,10 +127,6 @@ export function useUnitValidation(
   const isValidating = validationSnapshot !== debouncedSnapshot;
 
   const validationState = useMemo<UnitValidationState>(() => {
-    if (debouncedSnapshot.disabled) {
-      return { ...DEFAULT_STATE, isValidating: false };
-    }
-
     if (!areRulesInitialized()) {
       initializeUnitValidationRules();
     }

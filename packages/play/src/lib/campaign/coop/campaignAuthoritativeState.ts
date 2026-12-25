@@ -24,14 +24,17 @@ export function buildCampaignAuthoritativeState(
   rosterUnits: readonly IRosterUnitProjection[] = [],
 ): ICampaignAuthoritativeState {
   const base = createEmptyCampaignState(campaign.id);
-  const projected = projectRosterUnits(campaign, rosterUnits);
+  const projected = projectRosterUnits(campaign.forces, rosterUnits);
   const forceCommand = projectForceCommand(campaign.forces);
   return {
     ...base,
     day: campaignDayFor(campaign),
     balance: readCampaignBalance(campaign),
     rosterUnits: projected,
-    forceUnits: projectForceUnits(campaign, new Set(Object.keys(projected))),
+    forceUnits: projectForceUnits(
+      campaign.forces,
+      new Set(Object.keys(projected)),
+    ),
     ...(Object.keys(forceCommand).length > 0 && { forceCommand }),
     factionStanding: buildFactionStanding(campaign),
   };
@@ -60,13 +63,18 @@ export function projectForceCommand(
   return command;
 }
 
-function projectRosterUnits(
-  campaign: ICampaign,
+/**
+ * The roster as campaign events carry it. Without projections each unit a
+ * force names stands in for itself; a projection needs a valid source and a
+ * catalog reference.
+ */
+export function projectRosterUnits(
+  forces: ReadonlyMap<string, IForce>,
   rosterUnits: readonly IRosterUnitProjection[],
 ): Readonly<Record<string, ICampaignRosterUnit>> {
   const units: Record<string, ICampaignRosterUnit> = {};
   if (rosterUnits.length === 0) {
-    for (const force of Array.from(campaign.forces.values())) {
+    for (const force of Array.from(forces.values())) {
       for (const unitId of force.unitIds) {
         units[unitId] = { unitId, designation: unitId, status: 'operational' };
       }
@@ -98,16 +106,20 @@ function projectRosterUnits(
   return units;
 }
 
-function projectForceUnits(
-  campaign: ICampaign,
+/**
+ * Unit ids by force, both in id order. Throws when a force names a unit
+ * outside `rosterIds` or two forces name the same one.
+ */
+export function projectForceUnits(
+  forces: ReadonlyMap<string, IForce>,
   rosterIds: ReadonlySet<string>,
 ): Readonly<Record<string, readonly string[]>> {
   const claimed = new Set<string>();
   const forceUnits: Record<string, readonly string[]> = {};
-  const forces = Array.from(campaign.forces.values()).sort((left, right) =>
+  const ordered = Array.from(forces.values()).sort((left, right) =>
     left.id.localeCompare(right.id),
   );
-  for (const force of forces) {
+  for (const force of ordered) {
     const unitIds = [...force.unitIds].sort((left, right) =>
       left.localeCompare(right),
     );

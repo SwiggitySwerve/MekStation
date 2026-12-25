@@ -52,10 +52,6 @@ import {
 } from './matchCommandBatch';
 import { lobbyMatchMeta, metaRevision, patchMatchMeta } from './matchRoomCodes';
 
-// =============================================================================
-// Store
-// =============================================================================
-
 export class InMemoryMatchStore
   extends InMemoryStoreCapabilityPorts
   implements IMatchStore, IPublicationOutboxStore

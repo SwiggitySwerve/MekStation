@@ -3,7 +3,7 @@
  */
 import type Database from 'better-sqlite3';
 
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 export function hasForceAssignments(db: Database.Database): boolean {
   return tableExists(db, 'force_assignments');

@@ -95,6 +95,22 @@ describe('useMovementTween timing', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [Facing.Northwest, Facing.North, 5.5],
+    [Facing.Southwest, Facing.North, 5],
+  ])('turns the short way from %s to %s', (from, to, halfway) => {
+    const { result } = renderHook(() =>
+      useMovementTween(path, MovementType.Walk, jest.fn(), {
+        initialFacing: from,
+        finalFacing: to,
+        projectHex,
+      }),
+    );
+    stepFrame(0, callbacks);
+    stepFrame(450, callbacks);
+    expect(Number(result.current.facing)).toBeCloseTo(halfway);
+  });
+
   it('runs three segments in 540ms', () => {
     const onDone = jest.fn();
     const { result } = renderHook(() =>

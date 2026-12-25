@@ -10,9 +10,9 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRequestGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const MIN_TOKEN_TTL_MS = 1_000;
 const MAX_TOKEN_TTL_MS = 120_000;
 
@@ -32,7 +32,6 @@ interface IErrorResponse {
 
 interface IArmBody {
   readonly ttlMs?: unknown;
-  readonly runId?: unknown;
 }
 
 type ResponseBody = IArmResponse | IStatusResponse | IErrorResponse;
@@ -74,25 +73,6 @@ export default async function handler(
   }
 
   rejectUnexpectedMethod(req, res, ['GET', 'POST']);
-}
-
-function isAuthorizedE2ERequest(req: NextApiRequest): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MODE !== 'true') return false;
-  const expectedRunId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  return expectedRunId !== undefined && requestRunId(req) === expectedRunId;
-}
-
-function requestRunId(req: NextApiRequest): string | null {
-  const header = req.headers[RUN_ID_HEADER];
-  if (typeof header === 'string') return header;
-  if (Array.isArray(header)) return header[0] ?? null;
-
-  const query = req.query.runId;
-  if (typeof query === 'string') return query;
-  if (Array.isArray(query)) return query[0] ?? null;
-
-  const body = req.body as IArmBody | undefined;
-  return typeof body?.runId === 'string' ? body.runId : null;
 }
 
 function readTokenTtlMs(body: unknown): number | null {
