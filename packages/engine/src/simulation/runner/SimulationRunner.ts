@@ -335,6 +335,11 @@ export class SimulationRunner {
           fallContext,
           settings,
           botPlayer,
+          {
+            grid,
+            movementByUnit: this.movementCapabilitiesByUnit,
+            d6Roller: createD6Roller(random),
+          },
         ),
         botPlayer,
         grid,

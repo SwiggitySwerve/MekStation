@@ -52,3 +52,26 @@ it('orders a crippled unit to withdraw once, and the unit leaves the map in peac
   expect(orders.length).toBeGreaterThan(0);
   expect(new Set(orders).size).toBe(orders.length);
 });
+
+it('gives up a withdrawing unit that cannot move', async () => {
+  const battle = await findBattle({
+    needs: 'a crippled unit that cannot move',
+    firstSeed: 1,
+    seeds: 60,
+    play: (seed) => {
+      let live = battleOf(COLOSSUS, COLOSSUS, seed);
+      while (
+        live.session.currentState.status === GameStatus.Active &&
+        live.commands.at(-1)?.action.kind !== 'Eject'
+      )
+        live = stepCampaignAutomation(live);
+      return live;
+    },
+    fits: ({ commands }) => commands.at(-1)?.action.kind === 'Eject',
+  });
+  const order = battle.commands.at(-1)!.action;
+  if (order.kind !== 'Eject') throw new Error('No ejection');
+  const unit = entryAt(battle.session.currentState.units, order.unitId);
+  expect(unit.hasEjected).toBe(true);
+  expect(unit.isRetreating || unit.isWithdrawing).toBe(true);
+});

@@ -36,6 +36,7 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { entryAt } from '@/utils/indexed';
 
+import { withAbandonedUnits } from './aiAbandon';
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { holdsFireToLeave } from './aiHoldFire';
@@ -60,7 +61,11 @@ export function runMovementPhase(
   d6Roller?: D6Roller,
 ): IGameSession {
   // Before any movement, so a crippled unit already heads for its edge.
-  let updatedSession = withRetreats(session, botPlayer);
+  let updatedSession = withAbandonedUnits(withRetreats(session, botPlayer), {
+    grid,
+    movementByUnit,
+    d6Roller,
+  });
 
   for (const unitId of phaseAlternation(
     updatedSession.currentState,

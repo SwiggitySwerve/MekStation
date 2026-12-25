@@ -1,6 +1,7 @@
 import type { GamePhase, IGameConfig, IGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
+import { withAbandonedUnits } from '@/engine/aiAbandon';
 import { withRetreats } from '@/engine/GameEngine.retreat';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
@@ -45,15 +46,19 @@ export function runWithdrawalPhase(
   );
 }
 
-/** Withdraw the units that were crippled before this phase. */
+/**
+ * Withdraw the units that were crippled before this phase, and as they move
+ * give up those that cannot.
+ */
 export function runRetreatTriggers(
   state: IGameState,
   phase: GamePhase,
   context: IRunnerFallContext,
   config: IGameConfig,
   botPlayer: IAIPlayer,
+  battle: Parameters<typeof withAbandonedUnits>[1] = {},
 ): IGameState {
   return afterRule({ ...state, phase }, context, config, (log) =>
-    withRetreats(log, botPlayer),
+    withAbandonedUnits(withRetreats(log, botPlayer), battle),
   );
 }

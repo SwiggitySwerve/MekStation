@@ -13,6 +13,7 @@ import {
   declareHexAttackIntent,
   declareMovementIntent,
   declarePhysicalIntent,
+  ejectIntent,
   endPhaseIntent,
   flyIntent,
   passActivationIntent,
@@ -67,6 +68,8 @@ export function hostedBattleIntent(
       const { unitId, orders } = order;
       return flyIntent(peer, { unitId, orders });
     }
+    case 'Eject':
+      return ejectIntent(peer, { unitId: order.unitId });
     case 'Withdraw': {
       const { unitId, edge } = order;
       return {

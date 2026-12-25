@@ -51,6 +51,7 @@ import { entryAt } from '@/utils/indexed';
 
 import type { IAntiMekOrder } from './aiLegAttack';
 
+import { withAbandonedUnits } from './aiAbandon';
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { chooseAIBombing } from './aiBombing';
@@ -175,6 +176,11 @@ function runInteractiveSessionMovementAI(
 
     emitRetreatIfNeeded(context, unitId);
     session = context.getSession();
+    const abandoned = withAbandonedUnits(session, context, [unitId]);
+    if (abandoned !== session) {
+      setSession(abandoned);
+      continue;
+    }
     const refreshedUnit = entryAt(session.currentState.units, unitId);
     const cap =
       resolveRuntimeMovementCapability(refreshedUnit, rawCap) ?? rawCap;

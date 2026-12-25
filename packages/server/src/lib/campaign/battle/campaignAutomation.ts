@@ -2,6 +2,7 @@
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
  */
+import { abandonsUnit } from '@/engine/aiAbandon';
 import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
 import { chooseAIBombing } from '@/engine/aiBombing';
 import { chooseAIFlight } from '@/engine/aiFlight';
@@ -88,6 +89,8 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     const { edge } = order.payload as IRetreatTriggeredPayload;
     return { kind: 'Withdraw', unitId, edge };
   }
+  if (abandonsUnit(session, unitId, { ...maps, grid }))
+    return { kind: 'Eject', unitId };
   if (phase === GamePhase.Movement && isInFlight(unit)) {
     // A pass flies the aircraft straight on.
     const orders = chooseAIFlight(session, unitId, grid);

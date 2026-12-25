@@ -32,6 +32,7 @@ import {
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  EjectIntentSchema,
   FlyIntentSchema,
   WithdrawIntentSchema,
   C3NetworkIntentSchema,
@@ -81,6 +82,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   UnitOrderIntentSchema.strict(),
   FlyIntentSchema.strict(),
   WithdrawIntentSchema.strict(),
+  EjectIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
   // The engine refuses an order the unit may not give.
