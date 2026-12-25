@@ -2,16 +2,25 @@
  * A solo launch that sends a force from elsewhere: it rolls and saves first,
  * waits for the player, and then opens the battle by the saved result.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 
-import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type {
   IContractBattle,
   IReinforcementResult,
 } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import {
+  openBattles,
+  refusedBattles,
+} from '@/lib/campaign/contracts/contractBattles';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { reinforcementTerms } from '@/lib/campaign/encounter/missionArrivals';
+import {
+  buildMissionReadinessProjection,
+  type IMissionReadinessProjection,
+} from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
@@ -23,6 +32,7 @@ import {
   launchMissionFromPage,
 } from '../missionLaunchPage.launch';
 import { ReinforcementResults } from '../ReinforcementResults';
+import { useReinforcementTerms } from '../useReinforcementTerms';
 
 jest.mock('@/stores/campaign/campaignPilotRecords', () => ({
   syncCampaignPilotRecords: jest.fn(async () => true),
@@ -63,7 +73,7 @@ const lance = (id: string, name: string): IForce => ({
 });
 
 /** A campaign in a store that keeps what a launch saves. */
-function openCampaign() {
+function openCampaign(battleId = 'scn-1') {
   let campaign: ICampaign = {
     ...createCampaign('Gray Dawn', 'mercenary', {
       reinforcementsArriveLater: true,
@@ -85,7 +95,13 @@ function openCampaign() {
             targetId: 'liao',
             status: MissionStatus.ACTIVE,
           }),
-          battles: [{ id: 'scn-1', forceId: 'near' } as IContractBattle],
+          battles: [
+            {
+              id: battleId,
+              forceId: 'near',
+              dueOn: '3025-02-01',
+            } as IContractBattle,
+          ],
         },
       ],
     ]),
@@ -108,10 +124,12 @@ function openCampaign() {
       return { status: 'saved' as const, record: {} as never };
     }),
   });
-  const battle = () => {
-    const contract = campaign.missions.get('contract-1')!;
-    return isContract(contract) ? contract.battles![0] : undefined;
+  const contract = () => {
+    const mission = campaign.missions.get('contract-1')!;
+    if (!isContract(mission)) throw new Error('not a contract');
+    return mission;
   };
+  const battle = () => contract().battles![0];
   const router = { push: jest.fn(async () => true) };
   const onReinforcementsRolled = jest.fn();
   const setLaunchError = jest.fn();
@@ -120,7 +138,7 @@ function openCampaign() {
       campaign,
       campaignKey: campaign.id,
       missionKey: 'contract-1',
-      battleKey: 'scn-1',
+      battleKey: battleId,
       matchId: null,
       localChoice: 'deploy',
       readinessProjection: {
@@ -134,7 +152,27 @@ function openCampaign() {
       setIsLaunching: jest.fn(),
       onReinforcementsRolled,
     });
+  /** The units the page still sends of those chosen, and whether they can go. */
+  const page = (chosen: readonly string[]) => {
+    const units = ['near-1', 'far-1'].map(
+      (unitId) => ({ unitId, readiness: 'Ready' }) as IRosterUnitProjection,
+    );
+    const { result } = renderHook(() =>
+      useReinforcementTerms(campaign, 'contract-1', battle(), units),
+    );
+    return buildMissionReadinessProjection({
+      campaignId: campaign.id,
+      mission: contract(),
+      units,
+      selectedRosterUnitIds: chosen,
+      turnedBack: result.current.turnedBack,
+      committed: result.current.committed,
+    });
+  };
   return {
+    page,
+    campaign: () => campaign,
+    contract,
     battle,
     launch,
     onReinforcementsRolled,
@@ -186,6 +224,52 @@ it('opens the battle at once when nobody comes from elsewhere', async () => {
   expect(page.battle()!.reinforcements).toEqual({});
   await page.launch(['near-1', 'far-1']);
   expect(page.onReinforcementsRolled).toHaveBeenCalledWith(['far']);
+});
+
+describe('a force that was turned back', () => {
+  /** A battle for which the dice turn the far lance back. */
+  const turnedBackAt = (): string => {
+    for (let index = 1; ; index += 1) {
+      const id = `scn-${index}`;
+      const one = openCampaign(id);
+      const terms = reinforcementTerms(
+        one.campaign(),
+        'contract-1',
+        one.battle(),
+        { units: [], pilots: [] },
+      )!;
+      if (terms.roll('far').result === 'turnedBack') return id;
+    }
+  };
+
+  it('is not among the units the enemy is sized to', async () => {
+    const mission = openCampaign(turnedBackAt());
+    await mission.launch(['near-1', 'far-1']);
+    const left = mission.page(['near-1', 'far-1']).selectedRosterUnitIds;
+    expect(left).toEqual(['near-1']);
+    await mission.launch(left);
+    expect(materialize).toHaveBeenCalledTimes(1);
+    expect(materialize.mock.calls[0][0].rosterUnits).toEqual([
+      { unitId: 'near-1' },
+    ]);
+  });
+
+  it('leaves the battle open when nobody else was sent', async () => {
+    const mission = openCampaign(turnedBackAt());
+    await mission.launch(['far-1']);
+    expect(mission.onReinforcementsRolled).toHaveBeenCalledWith(['far']);
+    const after = mission.page(['far-1']);
+    expect(after.selectedRosterUnitIds).toEqual([]);
+    expect(after.canLaunch).toBe(false);
+    expect(after.unresolvedBlockers.map(({ code }) => code)).toEqual([
+      'roster_minimum',
+    ]);
+    // Not fought and not refused: the battle's own company can still go.
+    expect(materialize).not.toHaveBeenCalled();
+    expect(openBattles(mission.contract())).toHaveLength(1);
+    expect(refusedBattles(mission.contract())).toEqual([]);
+    expect(mission.page(['near-1']).selectedRosterUnitIds).toEqual(['near-1']);
+  });
 });
 
 describe('what the player reads', () => {

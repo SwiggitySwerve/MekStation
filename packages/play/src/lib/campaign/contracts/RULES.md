@@ -49,6 +49,12 @@ it is and no build that does not know it acts on it.
   again never rolls anew. Units that were sent stay with the battle, and a force
   turned back cannot be sent to it again. A battle launched before results were
   saved keeps the arrivals it had; nothing is written into it.
+  The enemy is sized to the units that come, on time or late; part of it comes
+  late with the late ones. A force turned back does not count. MekHQ sizes the
+  enemy before any reinforcement rolls, to the force on the map alone, so none
+  of them ever counts there (`StratConDeploymentWizard.commit`). When every
+  force sent is turned back the battle stays open for others until its last
+  day. Only declining it or letting that day pass refuses it.
 - **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
   company is offered a battle and saved with it: one 'Mech under House command, two under
   Integrated, medium ones, or light ones for a force on patrol or in training.
