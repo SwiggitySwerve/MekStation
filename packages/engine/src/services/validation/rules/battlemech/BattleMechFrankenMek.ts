@@ -1,4 +1,4 @@
-/** VAL-BM-020: what MegaMek refuses in a FrankenMek; see `frankenMekFaults`. */
+/** VAL-BM-021: what MegaMek refuses in a FrankenMek; see `frankenMekFaults`. */
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
@@ -12,7 +12,7 @@ import {
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 
 export const BattleMechFrankenMek: IUnitValidationRuleDefinition = {
-  id: 'VAL-BM-020',
+  id: 'VAL-BM-021',
   name: 'FrankenMek Parts',
   description:
     'The parts of a FrankenMek must fit its center torso and carry the slots of their own structure type',

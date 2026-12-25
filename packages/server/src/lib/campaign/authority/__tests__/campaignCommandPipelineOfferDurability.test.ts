@@ -129,7 +129,7 @@ describe('campaign command pipeline contract-offer durability', () => {
       name: 'Grey Death Legion',
       factionId: 'mercenary',
       currentDate: '3025-01-03',
-      finances: { balance: 1_000_000 },
+      finances: { balance: 1_000_000, transactions: [] },
       missions: [],
       ...(market === null ? {} : { contractMarket: market }),
     };

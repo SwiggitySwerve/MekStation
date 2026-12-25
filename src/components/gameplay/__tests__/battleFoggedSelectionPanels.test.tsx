@@ -186,7 +186,11 @@ function renderLayout(
 }
 
 function standUpDisabledReason(): HTMLElement | null {
-  return document.getElementById('command-disabled-reason-movement.stand');
+  // Orders locked for the same reason share its one text.
+  const reasonId = document
+    .querySelector("[data-command-id='movement.stand']")
+    ?.getAttribute('aria-describedby');
+  return reasonId ? document.getElementById(reasonId) : null;
 }
 
 function expectNoLiveEnemyState(panel: HTMLElement): void {

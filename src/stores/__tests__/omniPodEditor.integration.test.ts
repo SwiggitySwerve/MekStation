@@ -15,6 +15,7 @@ import {
   canChangeEquipmentMount,
   isFixedOmniEquipment,
 } from '@/utils/construction/equipmentMutationPolicy';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import puma from '../../../public/data/units/battlemechs/3-succession-wars/advanced/Puma A.json';
@@ -42,8 +43,13 @@ const load = () =>
 
 it('matches Java pod/fixed and editor lock sets for represented Puma A mounts', () => {
   const state = load();
-  expect(state.equipment).toHaveLength(9);
-  const fixed = state.equipment.filter((item) =>
+  const mounts = state.equipment.filter(
+    (item) => !isFrameSlotId(item.equipmentId),
+  );
+  expect(mounts).toHaveLength(9);
+  // Endo Steel and Ferro-Fibrous belong to the fixed base chassis too.
+  expect(state.equipment).toHaveLength(9 + 14);
+  const fixed = mounts.filter((item) =>
     isFixedOmniEquipment(state.isOmni, item),
   );
   expect(
@@ -64,7 +70,7 @@ it('matches Java pod/fixed and editor lock sets for represented Puma A mounts', 
   );
   for (const item of state.equipment)
     expect(canChangeEquipmentMount(state.isOmni, item)).toBe(
-      item.equipmentId !== 'clan-flamer',
+      item.equipmentId !== 'clan-flamer' && !isFrameSlotId(item.equipmentId),
     );
 });
 
@@ -144,7 +150,11 @@ it('retains explicit true and false through custom save and cold reopen', () => 
   );
   expect(
     reopened.equipment
-      .filter((item) => isFixedOmniEquipment(reopened.isOmni, item))
+      .filter(
+        (item) =>
+          isFixedOmniEquipment(reopened.isOmni, item) &&
+          !isFrameSlotId(item.equipmentId),
+      )
       .map((item) => item.equipmentId),
   ).toEqual(['clan-flamer']);
   expect(getUnitDraftFingerprint(reopened)).toContain(

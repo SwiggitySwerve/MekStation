@@ -22,6 +22,8 @@ import {
 } from '../groundToGround';
 import { hexDistance, hexEquals, hexNeighbor } from '../hexMath';
 import { isSmallUnit } from '../infantry/identity';
+import { isAirborneVTOLOrWiGEForPhysicalAttack } from '../physicalAttacks/unitState';
+import { isAirToAirMissile } from './podWeapons';
 import { isStrafing, STRAFE_ALTITUDE, withStrafing } from './strafing';
 
 type Units = IGameState['units'];
@@ -53,7 +55,7 @@ function flightOf(unit: Pick<IUnitGameState, 'combatState'> | undefined) {
  * the way it came in (ComputeSideTable.java:104). A spheroid strikes with its
  * aft guns only (ComputeToHitIsImpossible.java:1015-1040), so it looks away.
  */
-function strikePlace(
+export function strikePlace(
   attacker: Pick<IUnitGameState, 'combatState'>,
   target: IHexCoordinate,
 ): IPlace | undefined {
@@ -232,7 +234,7 @@ export function groundFireBlockedReason(
 
 /**
  * Why the attack cannot be made for the flight of either unit
- * (ComputeToHitIsImpossible.java:940-1110, 1620-1700).
+ * (ComputeToHitIsImpossible.java:940-1110, 1620-1700, Compute.java:1551).
  */
 export function flightAttackBlockedReason(
   attacker: IUnitGameState,
@@ -249,7 +251,16 @@ export function flightAttackBlockedReason(
     return 'Its fire control is destroyed';
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
-  if (strikes === airTarget) return undefined;
+  if (strikes && airTarget) {
+    // A spheroid's nose and aft guns bear there (spheroidGuns.ts).
+    const spheroid =
+      attacker.combatState?.kind === 'aero' &&
+      attacker.combatState.state.spheroid;
+    return !spheroid && isInDeadZone(attacker, target)
+      ? 'The target is too steeply above or below'
+      : undefined;
+  }
+  if (!strikes && !airTarget) return undefined;
   if (airTarget)
     return (
       groundFireBlockedReason(target) ??
@@ -303,6 +314,30 @@ export function flightRange(
   );
 }
 
+/**
+ * Two aircraft are in each other's dead zone when the height between them is no
+ * less than the way along the ground (Compute.inDeadZone, Compute.java:7247).
+ */
+export function isInDeadZone(
+  attacker: AirborneGameUnitInput & { readonly position: IHexCoordinate },
+  target: AirborneGameUnitInput & { readonly position: IHexCoordinate },
+): boolean {
+  if (
+    !isAirborneGameUnit(attacker) ||
+    !isAirborneGameUnit(target) ||
+    attacker.combatState?.kind !== 'aero' ||
+    target.combatState?.kind !== 'aero'
+  )
+    return false;
+  const height = Math.abs(
+    attacker.combatState.state.altitude - target.combatState.state.altitude,
+  );
+  return (
+    height >=
+    Math.ceil(hexDistance(attacker.position, target.position) / AIR_RANGE_HEXES)
+  );
+}
+
 type FlightAttacker = AirborneGameUnitInput & {
   readonly position?: IHexCoordinate;
   readonly abilities?: readonly string[];
@@ -316,6 +351,7 @@ type FlightTarget = AirborneGameUnitInput & {
 function flightModifierLines(
   attacker: FlightAttacker,
   target: FlightTarget,
+  weaponName: string | undefined,
 ): readonly (readonly [string, number])[] {
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
@@ -335,6 +371,12 @@ function flightModifierLines(
     lines.push(['strike', 2]);
     if (attacker.abilities?.includes('golden_goose'))
       lines.push(['Golden Goose', -1]);
+  }
+  // ComputeToHit.java:866-883.
+  if (strikes && !airTarget && isAirToAirMissile(weaponName ?? '')) {
+    if (!isAirborneVTOLOrWiGEForPhysicalAttack(target, undefined))
+      lines.push(['air-to-air missile at the ground', 4]);
+    if (own && own.altitude < 4) lines.push(['missile fired low', 3]);
   }
   if (!airTarget || target.combatState?.kind !== 'aero') return lines;
   const { state } = target.combatState;
@@ -374,8 +416,9 @@ function flightModifierLines(
 export function flightAttackModifier(
   attacker: FlightAttacker,
   target: FlightTarget,
+  weaponName?: string,
 ): IToHitModifierDetail | null {
-  const lines = flightModifierLines(attacker, target);
+  const lines = flightModifierLines(attacker, target, weaponName);
   if (lines.length === 0) return null;
   return {
     name: isAirborneGameUnit(attacker) ? 'Attack from the air' : 'Aircraft',

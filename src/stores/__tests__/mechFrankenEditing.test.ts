@@ -7,9 +7,11 @@ import { join } from 'node:path';
 
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { BattleMechFrankenMek } from '@/services/validation/rules/battlemech/BattleMechFrankenMek';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createUnitStore } from '@/stores/unit/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
@@ -21,6 +23,7 @@ import {
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { frankenMekRefusal } from '@/utils/construction/frankenMek';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 const experimental = (
   configuration = MechConfiguration.BIPED,
@@ -237,5 +240,46 @@ describe('building a FrankenMek', () => {
     store.getState().setFrankenMek(true);
     expect(store.getState()).toBe(loaded);
     expect(store.getState().isModified).toBe(false);
+  });
+});
+
+describe('the structure slots of a published design made a FrankenMek', () => {
+  /** What the check says once FrankenMek is on; first the type may change. */
+  const faults = (file: string, type?: InternalStructureType) => {
+    const source = readFileSync(
+      join('public/data/units/battlemechs', `${file}.json`),
+      'utf8',
+    );
+    const store = createUnitStore(
+      new UnitLoaderService().mapToUnitState(
+        parseUnit(JSON.parse(source)),
+        true,
+      ),
+    );
+    if (type) store.getState().setInternalStructureType(type);
+    store.getState().setRulesLevel(RulesLevel.EXPERIMENTAL);
+    store.getState().setFrankenMek(true);
+    expect(store.getState().frankenStructure).toBeDefined();
+    const unit = projectMechValidation(store.getState(), {
+      totalStructuralWeight: 0,
+      equipmentRegistryReady: false,
+      equipmentCatalog: [],
+    });
+    return BattleMechFrankenMek.validate({ unit } as Parameters<
+      typeof BattleMechFrankenMek.validate
+    >[0]).errors.map(({ message }) => message);
+  };
+
+  it.each([
+    '1-age-of-war/advanced/Thorn THE-N',
+    // Its slots stay read-only cells of the source.
+    '5-civil-war/standard/Omega SHP-4X',
+  ])('%s: those a type change replaced do not count', (file) => {
+    expect(faults(file)).toEqual([]);
+    expect(faults(file, InternalStructureType.STANDARD)).toEqual([]);
+  });
+
+  it('counts prototype Endo Steel as the Endo Steel the editor shows', () => {
+    expect(faults('3-succession-wars/standard/Marauder MAD-4X')).toEqual([]);
   });
 });

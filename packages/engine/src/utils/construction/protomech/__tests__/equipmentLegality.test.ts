@@ -81,13 +81,12 @@ describe('isProtoMechCatalogEquipment', () => {
 
 describe('isProtoMechLoadoutMount', () => {
   // PMEquipmentTab.showInLoadOut hides jump jets, MASC, partial wing, magnetic
-  // clamp and UMU; everything else (including the EI interface) is listed.
+  // clamp and UMU. MekStation lists the wing, which only this tab can add.
   it.each([
     'protomechjumpjet',
     'extendedjumpjetsystem',
     'ProtoMech Jump Jet',
     'protomechmasc',
-    'protomechpartialwing',
     'protomagneticclamp',
     'protomechumu',
   ])('hides %s', (id) => {
@@ -104,10 +103,12 @@ describe('isProtoMechLoadoutMount', () => {
     expect(isProtoMechLoadoutMount(id)).toBe(false);
   });
 
-  it.each(['CLERMicroLaser', 'eiinterface', 'Clan Ammo SRM-2 (10)'])(
-    'lists %s',
-    (id) => {
-      expect(isProtoMechLoadoutMount(id)).toBe(true);
-    },
-  );
+  it.each([
+    'CLERMicroLaser',
+    'eiinterface',
+    'Clan Ammo SRM-2 (10)',
+    'protomechpartialwing',
+  ])('lists %s', (id) => {
+    expect(isProtoMechLoadoutMount(id)).toBe(true);
+  });
 });

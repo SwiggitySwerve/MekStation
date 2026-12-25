@@ -9,7 +9,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { starMap } from '@/lib/starmap/starMap';
 
-import { selectActiveContracts } from '../campaignCommandSelectors';
+import {
+  selectActiveContracts,
+  selectSignedContracts,
+} from '../campaignCommandSelectors';
 import { partIdFor } from '../partIdentity';
 import { partsNeeded } from '../repair/partsNeeded';
 import {
@@ -86,7 +89,7 @@ export function transportShareTo(
 ): number {
   return bestShare(
     campaign.options,
-    selectActiveContracts(campaign).filter(
+    selectSignedContracts(campaign).filter(
       (contract) => starMap().resolveId(contract.systemId) === systemId,
     ),
     'transport',

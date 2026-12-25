@@ -6,6 +6,7 @@ import {
   Facing,
   GameEventType,
   GamePhase,
+  TerrainType,
   type IDamageAppliedPayload,
   type IGameSession,
   type IGameEvent,
@@ -24,6 +25,10 @@ import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { resolveLandedShells } from '@/utils/gameplay/hexAttackResolution';
+import {
+  terrainFeaturesFromString,
+  terrainStringFromFeatures,
+} from '@/utils/gameplay/terrainEncoding';
 
 import { withArtilleryOrder } from '../aiArtillery';
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -32,6 +37,11 @@ import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 const ARROW_IV = { damage: 20, falloff: 10 };
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
 const ELEMENTALS = 'battlearmor/Elemental Battle Armor [AP Gauss](Sqd5)';
+/** Ice over water of depth 1. */
+const FROZEN = terrainStringFromFeatures([
+  { type: TerrainType.Ice, level: 1 },
+  { type: TerrainType.Water, level: 1 },
+]);
 const PLATOON = 'infantry/foot-ballistic-rifle-hastati-v';
 
 const positionOf = ({ session }: ICatalogBattle, id: string) =>
@@ -124,6 +134,57 @@ describe('an Arrow IV blast', () => {
     expect(events.map(({ type }) => type)).toContain(
       GameEventType.UnitDestroyed,
     );
+  });
+
+  // TWGameManager.java:32114-32131, :12153-12163: 40 points of ice, doubled damage.
+  it('breaks the ice of its hex, cracks it next door, and drops who stood there', () => {
+    const battle = catalogBattle(ATLAS_C3, 8);
+    const at = positionOf(battle, 'target');
+    const beside = { q: at.q + 1, r: at.r };
+    const grid = createMinimalGrid(20);
+    const hexes = new Map(grid.hexes);
+    for (const hex of [at, beside]) {
+      const key = `${hex.q},${hex.r}`;
+      hexes.set(key, { ...hexes.get(key)!, terrain: FROZEN });
+    }
+    const events = blast(battle, at, { ...grid, hexes });
+    const left = events
+      .filter(({ type }) => type === GameEventType.TerrainChanged)
+      .map(({ payload }) => payload as ITerrainChangedPayload)
+      .map(({ hex, terrain }) => [hex, terrainFeaturesFromString(terrain)]);
+    expect(left).toEqual([
+      [at, [expect.objectContaining({ type: TerrainType.Water })]],
+      [
+        beside,
+        expect.arrayContaining([
+          expect.objectContaining({ type: TerrainType.Ice, terrainFactor: 20 }),
+        ]),
+      ],
+    ]);
+    const types = events.map(({ type }) => type);
+    expect(types).toContain(GameEventType.UnitFell);
+    expect(types.indexOf(GameEventType.UnitFell)).toBeGreaterThan(
+      types.indexOf(GameEventType.TerrainChanged),
+    );
+  });
+
+  it('strikes the woods and the ice of one hex', () => {
+    const at = { q: 3, r: 3 };
+    const battle = catalogBattle(ATLAS_C3, 8);
+    const grid = createMinimalGrid(20);
+    const terrain = terrainStringFromFeatures([
+      { type: TerrainType.HeavyWoods, level: 2 },
+      ...terrainFeaturesFromString(FROZEN),
+    ]);
+    const hexes = new Map(grid.hexes);
+    hexes.set('3,3', { ...hexes.get('3,3')!, terrain });
+    const changes = blast(battle, at, { ...grid, hexes })
+      .filter(({ type }) => type === GameEventType.TerrainChanged)
+      .map(({ payload }) => payload as ITerrainChangedPayload);
+    expect(changes).toHaveLength(2);
+    // The ice goes from what the woods had become, not from the first board.
+    expect(changes[1].previousTerrain).toBe(changes[0].terrain);
+    expect(changes[1].terrain).not.toContain(TerrainType.Ice);
   });
 
   it('ruins woods with double damage', () => {

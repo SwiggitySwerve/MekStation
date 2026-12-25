@@ -1,6 +1,5 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { UnitValidationState } from '@/hooks/useUnitValidation';
@@ -70,14 +69,17 @@ export function CampaignRefitCommandBar({
   // The price is quoted again once the map that may lower it has loaded.
   useStarMap(refitNeedsStarMap());
 
-  const targetConfiguration = useUnitStore(
-    useShallow(extractMechBuildConfigFromUnitState),
+  const edited = useUnitStore((state) => state);
+  // Not a store selector: the configuration holds a new list on every read, and
+  // a selector must return the same value for the same state.
+  const targetConfiguration = useMemo(
+    () => extractMechBuildConfigFromUnitState(edited),
+    [edited],
   );
   const validation = useMemo(
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const edited = useUnitStore((state) => state);
   const changes = useMemo(
     () =>
       session

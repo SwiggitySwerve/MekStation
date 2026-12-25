@@ -888,6 +888,8 @@ export interface IUnitGameState {
   }[];
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
+  /** The sides whose TAG marks it this turn: see `isMarkedFor`. */
+  readonly taggedBy?: readonly GameSide[];
   /**
    * Lit for this phase by another unit's searchlight. A unit with its own
    * light on is lit too: read both through `isLit`.

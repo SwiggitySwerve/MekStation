@@ -4,6 +4,7 @@ import React from 'react';
 
 import { SlotContent } from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { SlotRow } from '@/components/customizer/critical-slots/SlotRow';
+import { EquipmentCategory } from '@/types/equipment';
 
 describe('SlotRow', () => {
   const defaultProps = {
@@ -34,6 +35,7 @@ describe('SlotRow', () => {
     const slot: SlotContent = {
       index: 2,
       type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
       name: 'Large Pulse Laser',
       equipmentId: 'equip-1',
       totalSlots: 2,
@@ -61,6 +63,7 @@ describe('SlotRow', () => {
     const slot: SlotContent = {
       index: 2,
       type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
       name: 'Large Pulse Laser',
       equipmentId: 'equip-1',
       totalSlots: 2,
@@ -108,6 +111,7 @@ describe('SlotRow', () => {
         slot={{
           index: 2,
           type: 'equipment',
+          category: EquipmentCategory.BALLISTIC_WEAPON,
           name: 'AC/20',
           equipmentId: 'ac20',
           totalSlots: 10,
@@ -130,7 +134,12 @@ describe('SlotRow', () => {
     render(
       <SlotRow
         {...defaultProps}
-        slot={{ index: 4, type: 'equipment', name: 'Heat Sink' }}
+        slot={{
+          index: 4,
+          type: 'equipment',
+          category: EquipmentCategory.MISC_EQUIPMENT,
+          name: 'Heat Sink',
+        }}
       />,
     );
     expect(screen.getByText('Heat Sink')).toHaveAttribute('title', 'Heat Sink');
@@ -154,6 +163,7 @@ describe('SlotRow', () => {
     const slot: SlotContent = {
       index: 0,
       type: 'equipment',
+      category: EquipmentCategory.ENERGY_WEAPON,
       name: 'Medium Laser',
       equipmentId: 'equip-1',
     };
@@ -185,6 +195,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -202,6 +213,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -222,6 +234,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'Medium Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: true,
@@ -239,6 +252,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -257,6 +271,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'ER Large Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: false,
@@ -275,6 +290,7 @@ describe('SlotRow', () => {
       const slot: SlotContent = {
         index: 0,
         type: 'equipment',
+        category: EquipmentCategory.ENERGY_WEAPON,
         name: 'Medium Laser',
         equipmentId: 'equip-1',
         isOmniPodMounted: true,

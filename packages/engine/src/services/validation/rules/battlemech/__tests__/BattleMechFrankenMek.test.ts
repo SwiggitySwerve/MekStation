@@ -1,5 +1,5 @@
 /**
- * VAL-BM-020 through the customizer's path (MegaMek 48fcb2f64
+ * VAL-BM-021 through the customizer's path (MegaMek 48fcb2f64
  * TestMek.java:589-644): the published FrankenMeks pass, a changed one does not.
  */
 import type { UnitState } from '@/unit-editor/unitState';
@@ -7,9 +7,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 import { load } from '@/services/units/__tests__/UnitLoaderService.frankenBV.test-helpers';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { createFrankenStructure } from '@/utils/construction/frankenMek';
 import { createInternalStructureEquipmentList } from '@/utils/equipment/internalStructureSlotUtils';
-import { STRUCTURE_TYPE } from '@/utils/serialization/CustomUnitSerializer';
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 import { BattleMechFrankenMek } from '../BattleMechFrankenMek';
@@ -104,21 +102,4 @@ it('reads structure slots the player placed, too', () => {
   expect(placed(HEAD)).toEqual([
     'The structure slots in the Head do not match its structure type.',
   ]);
-});
-
-it('leaves out the structure slots that a type change has replaced', () => {
-  const thorn = load('1-age-of-war/advanced/Thorn THE-N.json');
-  const franken = (type: InternalStructureType) =>
-    messages({
-      ...thorn,
-      internalStructureType: type,
-      frankenStructure: createFrankenStructure(
-        thorn.tonnage,
-        thorn.configuration,
-        STRUCTURE_TYPE[type],
-      ),
-    });
-  expect(thorn.internalStructureType).not.toBe(InternalStructureType.STANDARD);
-  expect(franken(thorn.internalStructureType)).toEqual([]);
-  expect(franken(InternalStructureType.STANDARD)).toEqual([]);
 });

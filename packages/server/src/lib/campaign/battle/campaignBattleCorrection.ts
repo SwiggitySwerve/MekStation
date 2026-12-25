@@ -78,7 +78,9 @@ function describeUnits(
       pilot.pilotName,
     ]),
   );
-  return outcome.unitDeltas.map((delta) => ({
+  // Nothing that happened to an employer's unit is on the campaign's record.
+  const listed = outcome.unitDeltas.filter(({ playedBy }) => !playedBy);
+  return listed.map((delta) => ({
     unitId: delta.unitId,
     name: names.get(delta.unitId) ?? delta.unitRef ?? delta.unitId,
     company: delta.side === GameSide.Player,

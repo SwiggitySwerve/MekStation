@@ -71,7 +71,8 @@ function projectArms(
 }
 
 /** The kind of every structure slot in a location: those the design was loaded
- * with ("Clan Endo Steel") and no type change has replaced, then the placed ones. */
+ * with ("Clan Endo Steel") and no type change has replaced, then the placed ones.
+ * The editor has no type of its own for prototype Endo Steel. */
 function structureSlots(
   state: Pick<
     UnitState,
@@ -93,7 +94,8 @@ function structureSlots(
           ),
       )
       .map(({ location, text }) => {
-        const [, side, name = text] = /^(IS|Clan)\s+(.*)$/i.exec(text) ?? [];
+        const [, side, name = text] =
+          /^(IS|Clan)\s+(.*?)(?:\s+Prototype)?$/i.exec(text) ?? [];
         const clan = side?.toLowerCase() === 'clan';
         return {
           location,

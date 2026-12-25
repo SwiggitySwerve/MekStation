@@ -106,6 +106,21 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       );
     });
 
+    it('goes for an unarmed truck of the convoy it is there to stop', () => {
+      const attacker = makeUnit('attacker', { q: 0, r: 0 }, [
+        makeWeapon('lrm', 5, 5, 21),
+      ]);
+      const truck = makeUnit('truck', { q: 0, r: 4 }, []);
+      const escort = makeUnit('escort', { q: 0, r: 4 }, [
+        makeWeapon('ppc', 10, 10),
+        makeWeapon('ac20', 20, 7),
+      ]);
+      expect(scoreTarget(attacker, truck)).toBe(0);
+      expect(scoreTarget(attacker, { ...truck, quarry: true })).toBeGreaterThan(
+        scoreTarget(attacker, escort),
+      );
+    });
+
     it('closer target scores higher than far target at equal damage', () => {
       const attacker = makeUnit('attacker', { q: 0, r: 0 }, [
         makeWeapon('lrm', 5, 5, 21),
