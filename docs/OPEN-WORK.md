@@ -123,7 +123,6 @@ Take an item off when it is built. Add one when you leave something undone. "Dec
   - Weight rules still missing: patchwork armor is not measured against MegaMek on a support vehicle under 5 t, and a combat vehicle with patchwork, industrial, primitive, anti-penetrative, heat-dissipating or impact-resistant armor has no weight (none published).
   - A campaign still has one pilot per 'Mech, so every member of a Tripod, QuadVee, command console or dual cockpit crew has that pilot's gunnery and piloting.
   - A design's technology mix is checked only for Clan equipment on an Introductory design, not for its engine, armor or level.
-- **Two records for one Claw.** `claw` and `claws` are both MegaMek's ISClaw, and both can be mounted. An added `claws` is exported as "Claws", which MegaMek does not know (`MiscType.java:3982-3987`), so the item is lost there. Offer one record and keep the other for saved designs. _Where:_ `public/data/equipment/official/weapons/physical.json`, `miscellaneous/other.json`, `exportedItemName.ts`.
 
   _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`.
 
