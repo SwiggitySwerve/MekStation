@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { ICoopMissionEntryPorts } from '@/pages-modules/gameplay/encounters/useCoopMissionEntry';
 
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
@@ -21,7 +22,7 @@ const surfaceProps: Record<string, unknown>[] = [];
 let sessionStatus = 'ready';
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
 let sessionMirror: unknown = null;
-let sessionLoadFailed = false;
+let sessionLoadFailed: MatchLoadFailure = false;
 const capabilityCalls: Record<string, unknown>[] = [];
 const CAPABILITIES = new Map([['u1', { walkMP: 4, runMP: 6, jumpMP: 0 }]]);
 
@@ -450,7 +451,7 @@ describe('CoopMissionTacticalPanel', () => {
 
   it('keeps the battle and links the campaign while the server cannot load it', async () => {
     sessionStatus = 'connecting';
-    sessionLoadFailed = true;
+    sessionLoadFailed = 'retrying';
     const p = ports();
     renderPanel({ ports: p });
     expect(

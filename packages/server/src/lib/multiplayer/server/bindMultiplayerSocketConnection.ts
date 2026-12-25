@@ -9,6 +9,7 @@ import {
   type IClientMessage,
   type IErrorCode,
   MATCH_LOAD_FAILED,
+  MATCH_RECORD_UNREADABLE,
 } from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchHost } from './ServerMatchHost';
@@ -22,6 +23,7 @@ import {
 } from './campaignSocketFrames';
 import {
   getMatchHostRegistry,
+  isUnreadableRecord,
   type MatchHostRegistry,
 } from './MatchHostRegistry';
 
@@ -148,8 +150,11 @@ export async function bindMultiplayerSocketConnection({
   } catch (error) {
     // No Error frame: the page says itself that it tries again.
     logger.error(`[mp-socket] could not load matchId=${matchId}`, error);
-    send(socket, closeFrame(matchId, 'INTERNAL_ERROR', MATCH_LOAD_FAILED));
-    socket.close(1011, MATCH_LOAD_FAILED);
+    const reason = isUnreadableRecord(error)
+      ? MATCH_RECORD_UNREADABLE
+      : MATCH_LOAD_FAILED;
+    send(socket, closeFrame(matchId, 'INTERNAL_ERROR', reason));
+    socket.close(1011, reason);
     return null;
   }
   if (!host) {

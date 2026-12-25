@@ -37,6 +37,7 @@ import {
   ServerMessageSchema,
   HEARTBEAT_INTERVAL_MS,
   MATCH_LOAD_FAILED,
+  MATCH_RECORD_UNREADABLE,
   RETRY_COMMITTED_ORDER,
   RETRY_PENDING_ADMISSION,
   type IClientMessage,
@@ -76,9 +77,17 @@ export interface IClientLifecycleState {
   /** From a lost connection until a new one is open. */
   readonly reconnectScheduled: boolean;
   readonly recoveringFromGap: boolean;
-  /** The server could not load the match; until the next try succeeds. */
-  readonly loadFailed?: boolean;
+  /** Why the server could not load the match; until the next try succeeds. */
+  readonly loadFailed?: MatchLoadFailure;
 }
+
+/**
+ * `damaged` once the server has found the stored match unreadable three times
+ * in a row. The client goes on trying either way: the match may be repaired.
+ */
+export type MatchLoadFailure = 'retrying' | 'damaged' | false;
+
+const UNREADABLE_ANSWERS_BEFORE_DAMAGED = 3;
 
 export interface IMultiplayerClient {
   send(intent: IIntentPayload): void;
@@ -142,6 +151,8 @@ interface IClientState {
   ready: boolean;
   /** The server said it could not load the match, and it has not been ready since. */
   loadFailed: boolean;
+  /** How often in a row the server found the stored match unreadable. */
+  unreadableAnswers: number;
   // Buffer for events that arrive between ReplayEnd and the
   // consumer's `on('event', ...)` registration. Zustand-style: drain
   // on first listener attach.
@@ -384,6 +395,7 @@ const SERVER_MESSAGE_HANDLERS: Record<
     }
     state.ready = true;
     state.loadFailed = false;
+    state.unreadableAnswers = 0;
     state.reconnector.stop();
     emit('ready', { lastSeq: state.lastSeq });
     const pending = state.pendingLiveEvents;
@@ -524,7 +536,9 @@ const SERVER_MESSAGE_HANDLERS: Record<
   Close: ({ message, state, emit }) => {
     const close = message as Extract<IServerMessage, { kind: 'Close' }>;
     if (anotherTryMayHelp(close)) {
-      state.loadFailed = close.reason === MATCH_LOAD_FAILED;
+      const unreadable = close.reason === MATCH_RECORD_UNREADABLE;
+      state.loadFailed = unreadable || close.reason === MATCH_LOAD_FAILED;
+      state.unreadableAnswers = unreadable ? state.unreadableAnswers + 1 : 0;
       state.socket?.close();
       return;
     }
@@ -774,6 +788,7 @@ export function connect(
     closedByCaller: false,
     ready: false,
     loadFailed: false,
+    unreadableAnswers: 0,
     pendingLiveEvents: [],
     pendingIntents: new Map(),
     replayBuffer: [],
@@ -1429,7 +1444,11 @@ function lifecycleState(state: IClientState): IClientLifecycleState {
     reconnectScheduled:
       state.reconnector.attempt() > 0 && state.socket?.readyState !== 1,
     recoveringFromGap: state.recoveringFromGap,
-    loadFailed: state.loadFailed,
+    loadFailed:
+      state.loadFailed &&
+      (state.unreadableAnswers >= UNREADABLE_ANSWERS_BEFORE_DAMAGED
+        ? 'damaged'
+        : 'retrying'),
   };
 }
 
