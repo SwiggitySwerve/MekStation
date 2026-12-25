@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { getFileService } from '@/services/persistence/FileService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-
-/** How many designs are read from the server at once. */
-const CONCURRENT_READS = 4;
+import {
+  MAX_EXPORT_GROUP,
+  type IUnitExportGroup,
+} from '@/types/persistence/UnitPersistence';
 
 export interface ExportTarget {
   readonly id: string;
@@ -46,50 +47,43 @@ export function useUnitBatchExport(): {
     if (busy.current || targets.length === 0) return;
     busy.current = true;
     const total = targets.length;
-    const envelopes: unknown[] = new Array(total);
-    const unread = new Set<number>();
-    let next = 0;
+    const envelopes: unknown[] = [];
+    const failed: string[] = [];
+    const nameOf = ({ chassis, variant }: ExportTarget) =>
+      `${chassis} ${variant}`;
     let done = 0;
     setState({ status: 'exporting', done, total });
-
-    async function readNext(): Promise<void> {
-      while (next < total && mounted.current) {
-        const index = next++;
+    try {
+      while (done < total && mounted.current) {
+        const group = targets.slice(done, done + MAX_EXPORT_GROUP);
+        let designs: IUnitExportGroup['designs'] = [];
         try {
-          const envelope = await customUnitApiService.exportUnit(
-            targets[index].id,
+          designs = await customUnitApiService.exportUnits(
+            group.map(({ id }) => id),
           );
-          if (envelope) envelopes[index] = envelope;
-          else unread.add(index);
         } catch {
-          unread.add(index);
+          // Without an answer the whole group counts as unread below.
         }
-        done += 1;
+        const answered = designs.length
+          ? group.slice(0, designs.length)
+          : group;
+        answered.forEach((target, index) => {
+          if (designs[index]) envelopes.push(designs[index]);
+          else failed.push(nameOf(target));
+        });
+        done += answered.length;
         setState({ status: 'exporting', done, total });
       }
-    }
-
-    const allNames = () =>
-      targets.map(({ chassis, variant }) => `${chassis} ${variant}`);
-    try {
-      await Promise.all(
-        Array.from({ length: Math.min(CONCURRENT_READS, total) }, async () =>
-          readNext(),
-        ),
-      );
       if (!mounted.current) return;
-      if (unread.size) {
-        setState({
-          status: 'failed',
-          failed: allNames().filter((_, index) => unread.has(index)),
-        });
+      if (failed.length) {
+        setState({ status: 'failed', failed });
         return;
       }
       await getFileService().exportBatch(envelopes);
       setState({ status: 'idle' });
     } catch {
       // The download itself failed, so none of them were exported.
-      setState({ status: 'failed', failed: allNames() });
+      setState({ status: 'failed', failed: targets.map(nameOf) });
     } finally {
       busy.current = false;
     }
