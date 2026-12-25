@@ -42,7 +42,9 @@ export function isCampaignLinkedOutcome(outcome: ICombatOutcome): boolean {
 /**
  * Queue a battle result for the next day. When it does not fit in the browser
  * storage it is queued in this page only: the player is told and the call
- * throws, so the battle keeps its result and offers it again.
+ * throws, so the battle keeps its result and offers it again. A co-op host
+ * shares the battle all the same: a later write may store it unnoticed, and the
+ * server takes each battle once (CampaignMatchHostOutcomeInbox).
  */
 export function enqueueCampaignOutcome(
   get: GetCampaignStore,
@@ -57,6 +59,7 @@ export function enqueueCampaignOutcome(
   }
   if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
   const nextPending = [...pendingBattleOutcomes, outcome];
+  let refused: unknown;
   try {
     set({
       pendingBattleOutcomes: nextPending,
@@ -65,8 +68,9 @@ export function enqueueCampaignOutcome(
         : null,
     });
   } catch (error) {
-    if (isStorageFull(error)) toastResultNotStored();
-    throw error;
+    if (!isStorageFull(error)) throw error;
+    toastResultNotStored();
+    refused = error;
   }
   emitPendingOutcomeAddedEvent(campaign, outcome, nextPending.length);
   // D-4 remediation (2026-06-09 audit): a co-op HOST campaign reconciles
@@ -82,6 +86,7 @@ export function enqueueCampaignOutcome(
     outcome,
     buildRosterDesignations(),
   );
+  if (refused) throw refused;
 }
 
 /**
