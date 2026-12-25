@@ -219,7 +219,7 @@ export function UnitPilotPicker({
                 ))}
               </ul>
             )}
-            {otherTrades && (
+            {otherTrades && (seats === 1 || free.length > 0) && (
               <p className="text-text-theme-secondary text-sm">{otherTrades}</p>
             )}
             <Notice>{error}</Notice>

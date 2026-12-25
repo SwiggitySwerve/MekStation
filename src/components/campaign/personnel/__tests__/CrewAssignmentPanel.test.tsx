@@ -365,7 +365,18 @@ it('takes pilots and gunners into a small craft one person flies', () => {
   expect(
     screen.queryByRole('button', { name: /^Swap/ }),
   ).not.toBeInTheDocument();
+  // One sentence says it, though a MechWarrior is free.
+  act(() =>
+    roster().addPilot({
+      ...roster().pilots[0]!,
+      pilotId: 'cy',
+      pilotName: 'cy',
+      assignedUnitId: undefined,
+      primaryRole: CampaignPersonnelRole.PILOT,
+    }),
+  );
   expect(screen.getByText(/No other Vessel Pilot is free/)).toBeVisible();
+  expect(screen.queryByText(/of another trade/)).not.toBeInTheDocument();
   // The save's own limits stay as they were.
   expect(
     campaignStore().getState().campaign?.unitMaxStates?.escort,
