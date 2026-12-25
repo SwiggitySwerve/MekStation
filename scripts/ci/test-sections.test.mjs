@@ -206,6 +206,9 @@ test('a joined branch gets the tests of what uses a changed engine file', () => 
       "import '../UnitApi';",
     // One of the many tests that only happen to use it.
     [`${engine}/units/__tests__/screen.test.ts`]: "import '../UnitApi';",
+    [`${engine}/utils/index.ts`]: "export * from './load';",
+    [`${engine}/units/Mount.ts`]: "import '@/utils';",
+    [`${engine}/units/__tests__/Mount.test.ts`]: "import './mounts';",
   };
   const choose = (bundle) => [
     ...chooseTests(
@@ -221,6 +224,10 @@ test('a joined branch gets the tests of what uses a changed engine file', () => 
       `${engine}/units/__tests__/UnitApi.test.ts`,
       'named after UnitApi.ts, which uses load.ts',
     ],
+    [
+      `${engine}/units/__tests__/Mount.test.ts`,
+      'named after Mount.ts, which uses load.ts',
+    ],
   ]);
 });
 
@@ -234,6 +241,10 @@ test('a joined branch gets the tests that name the folder of changed data', () =
     'src/__tests__/files.test-helpers.ts': "read('public/data/equipment');",
     'src/__tests__/helped.test.ts': "import './files.test-helpers';",
     'src/__tests__/units.test.ts': "read('public/data/units');",
+    'src/__tests__/beside.test.ts':
+      "read('public/data/equipment/official/ammunition/missile.json');",
+    'src/__tests__/weapons.test.ts':
+      "read('public/data/equipment/official/weapons');",
   };
   const choose = (bundle) => [
     ...chooseTests(
@@ -246,9 +257,10 @@ test('a joined branch gets the tests that name the folder of changed data', () =
   const why = 'reads public/data/equipment';
   assert.deepEqual(choose(false), []);
   assert.deepEqual(choose(true), [
-    ['src/__tests__/count.test.ts', why],
+    ['src/__tests__/count.test.ts', `${why}/official`],
     ['src/__tests__/apart.test.ts', why],
     ['src/__tests__/helped.test.ts', why],
+    ['src/__tests__/beside.test.ts', `${why}/official/ammunition/missile.json`],
   ]);
 });
 

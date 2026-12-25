@@ -58,8 +58,9 @@ const ENGINE_SCENARIO =
 /** A test that lists folders and looks at source files. */
 const LISTS_FILES = /\b(?:readdirSync|globSync)\b|\bls-files\b/;
 const READS_SOURCE = /\.\(?\??:?[^\n]*\b(?:ts|tsx)\b|tsx\?/;
-/** Data that code and tests read by path, as public/data/units. */
-const DATA_FOLDER = /^public\/data\/[^/]+(?=\/)/;
+/** Data that code and tests read by path: a changed file, and a path in a test. */
+const DATA_FILE = /^public\/data\/[^/]+\//;
+const DATA_PATH = /\bdata\/[\w./-]+/g;
 const PASSES_ON = /(?:^|\/)index\.tsx?$|\.test-(?:helpers?|support)\.tsx?$/;
 /** import, export … from, import(), require() and jest.mock(); not `import type`. */
 const SPECIFIER =
@@ -199,7 +200,8 @@ function bundleTests({ changed, files, tests, importing, reexports, read }) {
     if (TEST_PART.test(file)) continue;
     // In the engine a whole step more would add half the tests again.
     if (ENGINE.test(file)) {
-      for (const by of importing(file))
+      const same = asOneModule([file], importing);
+      for (const by of new Set([...same].flatMap(importing)))
         for (const test of tests)
           if (!TEST_PART.test(by) && isNamedAfter(test, by))
             found.push([
@@ -228,21 +230,29 @@ function bundleTests({ changed, files, tests, importing, reexports, read }) {
       else if (LISTS_FILES.test(text) && READS_SOURCE.test(text))
         found.push([test, 'reads the source tree']);
     }
-  const data = new Set(
-    changed.flatMap((file) => DATA_FOLDER.exec(file)?.[0] ?? []),
-  );
-  if (data.size)
+  const data = changed
+    .filter((file) => DATA_FILE.test(file))
+    .map((file) => file.slice('public/'.length));
+  if (data.length)
     for (const file of files) {
       if (!SOURCE.test(file) || !(TEST.test(file) || TEST_PART.test(file)))
         continue;
       // A path may be written in one piece or as arguments of join().
       const text = read(file).replace(/['"]\s*,\s*['"]/g, '/');
-      for (const name of data)
-        if (text.includes(name.slice('public/'.length))) {
-          const why = `reads ${name}`;
-          if (TEST.test(file)) found.push([file, why]);
-          else addTestsOf(file, why);
-        }
+      // The folder of a changed file, one above it or a path inside it.
+      const name = (text.match(DATA_PATH) ?? [])
+        .map((one) => one.replace(/[./]+$/, ''))
+        .find((one) =>
+          data.some(
+            (changedFile) =>
+              changedFile.startsWith(one) ||
+              one.startsWith(`${path.posix.dirname(changedFile)}/`),
+          ),
+        );
+      if (!name) continue;
+      const why = `reads public/${name}`;
+      if (TEST.test(file)) found.push([file, why]);
+      else addTestsOf(file, why);
     }
   if (product.some((file) => ENGINE.test(file)))
     for (const test of tests)
@@ -336,5 +346,6 @@ function main(args) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  // Not process.exit: it can cut a long list short when the output is a pipe.
+  process.exitCode = main(process.argv.slice(2));
 }
