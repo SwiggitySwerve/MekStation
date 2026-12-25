@@ -387,9 +387,9 @@ function restartSaveRetries(): void {
 }
 
 /**
- * Try a failed save again after the next wait, through the ordinary save
- * path and its version token. It sends nothing unless the same campaign is
- * still open with unsaved edits and no conflict.
+ * Try a failed or cancelled save again after the next wait, through the ordinary
+ * save path and its version token. It sends nothing unless the same campaign
+ * is still open with unsaved edits and no conflict.
  */
 function armSaveRetry(
   set: PersistenceSet,
@@ -1689,19 +1689,28 @@ function reconcileAfterDiscardFlushAction(
   return () => {
     const flushed = issuedFlush;
     const state = get();
-    // Nothing was flushed, nothing is owed, or the write path is closed
+    // Nothing is owed, or the write path is closed
     // for the same reasons the flush itself declines. A conflict is left
     // alone deliberately: auto-save is disabled there until the player
     // resolves it, and re-arming would fight that.
     if (
-      flushed === null ||
       !state.dirty ||
       state.legacyUnadopted ||
       state.saveState === 'conflict'
     ) {
       return;
     }
-    if (isCoopCampaign(readLiveCampaign())) {
+    const live = readLiveCampaign();
+    if (isCoopCampaign(live)) {
+      return;
+    }
+    if (flushed === null) {
+      // An ordinary save was answered while the tab was hidden and settled
+      // the flush, which had cancelled the save of an edit made since. No
+      // save runs, waits or has failed, so that edit gets its turn back.
+      if (state.saveState === 'idle' && autoSaveTimer === null && live) {
+        armSaveRetry(set, get, live.id);
+      }
       return;
     }
     // Consumed: one reconciliation per flush, so a second visible
