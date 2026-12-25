@@ -62,11 +62,7 @@ describe('initial personnel market at campaign creation', () => {
       expect(useCampaignPersistenceStore.getState().baseVersion).toBe(0);
 
       const saved = serializeCampaign(campaign);
-      const loaded = deserializeCampaign(
-        saved,
-        campaign.forces,
-        campaign.missions,
-      ) as ICampaignWithCommand;
+      const loaded = deserializeCampaign(saved) as ICampaignWithCommand;
       const body = serializeCampaignBody(campaign);
       const loadedBody = deserializeCampaignBody(body) as ICampaignWithCommand;
       for (const pool of [

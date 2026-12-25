@@ -365,11 +365,7 @@ class ScheduleWorld {
       campaign:
         state.campaign === null
           ? null
-          : readBrowserCopy(
-              wire(writeBrowserCopy(state.campaign)),
-              new Map(),
-              new Map(),
-            ),
+          : readBrowserCopy(wire(writeBrowserCopy(state.campaign))),
       pendingWrite: parsePendingWrite(wire(state.pendingWrite)),
       cachedCampaignKey: wire(state.cachedCampaignKey),
       rehydratedCampaignId: state.campaign?.id ?? null,
