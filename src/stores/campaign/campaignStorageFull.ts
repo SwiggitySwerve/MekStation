@@ -77,6 +77,15 @@ export function toastResultOnServerOnly(): void {
   });
 }
 
+/** Tell the player that the campaign was left before the result was stored. */
+export function toastResultLeftBehind(): void {
+  toast({
+    message: `The campaign does not have the result of its last battle: this browser's storage is full, and another campaign was opened before the server had the result. Open that campaign again; if it still offers the battle, fight or settle it again. To make room first: ${HOW_TO_MAKE_ROOM}`,
+    variant: 'error',
+    duration: 0,
+  });
+}
+
 /** Tell the player that neither has it, and why the server does not. */
 export function toastResultNotStored(reason: string): void {
   toast({

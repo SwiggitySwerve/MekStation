@@ -390,3 +390,41 @@ describe('applying a waiting result while the browser storage is full', () => {
     },
   );
 });
+
+describe('another campaign is opened while a result is on its way', () => {
+  it('gets nothing of it, and the player is told', async () => {
+    const id = await openSavedCampaign();
+    const other = 'campaign-other';
+    const otherRecord = JSON.parse(
+      JSON.stringify(server.record).split(id).join(other),
+    ) as SerializedCampaign;
+    const ownServer = global.fetch;
+    let cutOff: () => void = () => undefined;
+    const sent: string[] = [];
+    global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+      const isOther = String(url).endsWith(other);
+      if (init?.method === 'PUT') sent.push(isOther ? other : id);
+      if (isOther && init?.method !== 'PUT') return answer(200, otherRecord);
+      if (isOther || init?.method !== 'PUT') return ownServer(url as string);
+      await new Promise<void>((resolve) => (cutOff = resolve));
+      throw new TypeError('network down');
+    }) as unknown as typeof fetch;
+    limitStorage(100);
+    expect(publish()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent).toEqual([id]);
+
+    expect(await persistence().loadCampaign(other)).toBe(true);
+    cutOff();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(campaignStore().campaign?.id).toBe(other);
+    expect(campaignStore().pendingBattleOutcomes).toEqual([]);
+    expect(sent).toEqual([id]);
+    expect(messages()).toContainEqual(
+      expect.stringMatching(
+        /does not have the result.*another campaign was opened/,
+      ),
+    );
+  });
+});

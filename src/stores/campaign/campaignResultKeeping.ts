@@ -10,6 +10,7 @@ import { hasRoomFor } from '@/stores/utils/clientSafeStorage';
 
 import {
   battleNotFought,
+  toastResultLeftBehind,
   toastResultNotStored,
   toastResultOnServerOnly,
 } from './campaignStorageFull';
@@ -37,6 +38,10 @@ export const resultBeingSent = (
   matchId: string,
 ): Promise<string | null> | undefined => sending.get(matchId);
 
+const OTHER_CAMPAIGN = 'another campaign was opened meanwhile';
+
+const openCampaign = () => getCampaignStoreForRoster()?.getState().campaign;
+
 function whyNotSaved(): string {
   const { errorMessage, saveState } = useCampaignPersistenceStore.getState();
   return saveState === 'conflict'
@@ -50,7 +55,7 @@ function whyNotSaved(): string {
  * or has no campaign of its own to open; else why it could not, or null.
  */
 export function openCampaignFromServer(): Promise<string | null> | null {
-  const campaign = getCampaignStoreForRoster()?.getState().campaign;
+  const campaign = openCampaign();
   if (!campaign || campaign.coopSession?.mode === 'guest') return null;
   const { baseVersion, campaignId, loadCampaign } =
     useCampaignPersistenceStore.getState();
@@ -68,13 +73,14 @@ export function openCampaignFromServer(): Promise<string | null> | null {
 export async function saveOpenCampaign(
   opened: () => void = () => undefined,
 ): Promise<{ readonly record: SerializedCampaign } | string> {
-  const campaign = getCampaignStoreForRoster()?.getState().campaign;
+  const campaign = openCampaign();
   if (!campaign) return 'no campaign is open';
   if (campaign.coopSession?.mode === 'guest')
     return 'the host keeps this campaign';
   const opening = openCampaignFromServer();
   if (opening) {
     const reason = await opening;
+    if (openCampaign()?.id !== campaign.id) return OTHER_CAMPAIGN;
     if (reason !== null) return reason;
     opened();
   }
@@ -101,17 +107,22 @@ const holds = ({ body }: SerializedCampaign, matchId: string): boolean =>
     body.pendingBattleOutcomes?.some((one) => one.matchId === matchId)) ??
   false;
 
-/** A load that was under way can replace the campaign: then once more. */
+/**
+ * A load that was under way can replace the campaign: then once more. Once
+ * another campaign is open the result is not put there.
+ */
 async function send(
   matchId: string,
   queueAgain: () => void,
 ): Promise<string | null> {
+  const id = openCampaign()?.id;
   for (let tries = 0; tries < 2; tries += 1) {
     const saved = await saveOpenCampaign(queueAgain);
     if (typeof saved !== 'string' && holds(saved.record, matchId)) {
       onServer.add(matchId);
       return null;
     }
+    if (openCampaign()?.id !== id) return OTHER_CAMPAIGN;
     // A refused co-op save puts the campaign back to the one without it.
     queueAgain();
     if (typeof saved === 'string') return saved;
@@ -137,6 +148,7 @@ export function sendResultToServer(
       const where = reason === null ? 'server' : 'nowhere';
       if (told.get(matchId) !== where && !isApplied()) {
         if (reason === null) toastResultOnServerOnly();
+        else if (reason === OTHER_CAMPAIGN) toastResultLeftBehind();
         else toastResultNotStored(reason);
       }
       told.set(matchId, where);
