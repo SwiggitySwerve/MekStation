@@ -58,6 +58,7 @@ import type {
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
   IIntactMatchPart,
+  IMatchRecordHeader,
   IMatchRecordState,
   IMatchRecordStretch,
   MatchRecordCatchUp,
@@ -1745,6 +1746,9 @@ export class DurableMatchStore
   /** One page of `copyMatchRecord`, as the home door answers it. */
   matchRecordPage = (matchId: string, from: number): DoorRecordAnswer =>
     this.exchange.page(matchId, from);
+
+  matchRecordHeader = (matchId: string): IMatchRecordHeader | null =>
+    this.record.head(matchId)?.header ?? null;
 
   /** The public key this computer signs its records with. */
   recordKey = (): string => this.record.publicKey();

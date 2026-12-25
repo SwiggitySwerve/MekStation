@@ -13,6 +13,7 @@ import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 import { BATTLE_STARTED } from '@/lib/multiplayer/homeDoorGame';
 import {
   startRewindableDuel,
+  WARM_RECONNECT_GUEST,
   warmReconnectMeta,
   WARM_RECONNECT_MATCH_ID as MATCH,
 } from '@/lib/multiplayer/server/__tests__/warmReconnectMatch.test-helpers';
@@ -173,6 +174,28 @@ it('turns away who took no seat, and a stranger with the right code', async () =
   // Nobody new is remembered, so they cannot use up the door's eight places.
   expect(keptGuests()).toBe(kept);
   await expectServed(robin);
+});
+
+it('takes back a player whose seat the computer got', async () => {
+  let robin = await cookieOf('Robin');
+  const eve = await cookieOf('Eve');
+  // Robin is the one who sat in the second seat when the battle began.
+  const db = store.getDatabase();
+  db.prepare('UPDATE mp_home_guests SET player_id = ? WHERE player_id = ?').run(
+    WARM_RECONNECT_GUEST,
+    await playerOf(robin),
+  );
+  setBattle('active', 'nobody');
+  db.prepare(
+    `UPDATE mp_matches SET meta_json = json_set(meta_json,
+       '$.seats[1].kind', 'ai', '$.seats[1].occupant', NULL) WHERE match_id = ?`,
+  ).run(MATCH);
+
+  await openDoor();
+  robin = await cookieOf('Robin', robin);
+  expect(await playerOf(robin)).toBe(WARM_RECONNECT_GUEST);
+  await expectServed(robin);
+  await expectTurnedAway(await enter('Eve', eve));
 });
 
 it('still gives the record to the players alone when the battle is over', async () => {
