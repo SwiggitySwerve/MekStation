@@ -51,12 +51,13 @@ export function selectRetreatMove(
   let bestMoves: IMove[] = [];
   for (const move of moves) {
     const newDistance = distanceToEdge(move.destination, edge, mapRadius);
-    const score = scoreRetreatMove({
+    const progress = scoreRetreatMove({
       previousDistanceToEdge: previousDistance,
       newDistanceToEdge: newDistance,
       endingFacingTowardEdge: endingFacingTowardEdge(move.facing, edge),
       isJumpMove: move.movementType === MovementType.Jump,
     });
+    const score = progress - (move.wallCost ?? 0);
     if (score > bestScore) {
       bestScore = score;
       bestMoves = [move];

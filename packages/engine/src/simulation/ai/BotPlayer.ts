@@ -39,6 +39,7 @@ import {
   type IAITierResourceParameters,
   resolveTierParameters,
 } from './AITierRegistry';
+import { priceWalls } from './AIWalls';
 import { collectWeaponModes } from './AIWeaponModeSelector';
 import { applyHeatBudget, AttackAI } from './AttackAI';
 import { turnToBestVolley } from './AttackAI.twist';
@@ -294,10 +295,14 @@ export class BotPlayer implements IAIPlayer {
       ...moveInputs,
     );
 
-    const nonStationaryMoves = moves.filter(
-      (m: IMove) =>
-        m.destination.q !== unit.position.q ||
-        m.destination.r !== unit.position.r,
+    const nonStationaryMoves = priceWalls(
+      moves.filter(
+        (m: IMove) =>
+          m.destination.q !== unit.position.q ||
+          m.destination.r !== unit.position.r,
+      ),
+      unit,
+      grid,
     );
 
     if (nonStationaryMoves.length === 0) {
