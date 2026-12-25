@@ -20,10 +20,8 @@ import {
   MatchLogStorage,
   type IMatchMetadataRecord,
 } from '@/lib/p2p/matchLogStorage';
-import {
-  buildGameSessionRoute,
-  publishAutoResolvedCampaignOutcome,
-} from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
+import { buildGameSessionRoute } from '@/pages-modules/gameplay/encounters/gameSessionRoute';
+import { publishAutoResolvedCampaignOutcome } from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
 import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import {
   GameEventType,
