@@ -35,6 +35,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContractButton';
+import { InterdictConvoyButton } from '@/pages-modules/gameplay/campaigns/InterdictConvoyButton';
 import {
   contractProgress,
   contractSalvageShare,
@@ -233,6 +234,9 @@ export function MissionCard({
             )}
             {contract && !waiting && (
               <RentFacilitiesButton contract={contract} />
+            )}
+            {contract && !battleOpen && !waiting && (
+              <InterdictConvoyButton contract={contract} />
             )}
             {openBattles(mission).length === 0 && !battleOpen && !waiting && (
               <>

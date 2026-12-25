@@ -203,7 +203,7 @@ export function SinglePlayerMissionLaunchSurface({
                       },
                     ]
                   : []),
-                ...(battle ? battleFacts(battle, loadedCampaign.forces) : []),
+                ...(battle ? battleFacts(battle, loadedCampaign) : []),
               ]}
             />
             <ArrivalNotes
@@ -313,7 +313,7 @@ export function CoopMissionLaunchSurface({
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces, () => groundText)}
+            facts={battleFacts(battle, loadedCampaign, () => groundText)}
           />
         )}
         {guest && !battle && (
