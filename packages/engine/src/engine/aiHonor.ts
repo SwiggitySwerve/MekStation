@@ -17,6 +17,7 @@ import type {
   IAttackDeclaredPayload,
   IGameEvent,
   IGameState,
+  IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
@@ -56,7 +57,7 @@ function isDishonored(
         (event) =>
           event.type === GameEventType.UnitDestroyed &&
           event.turn === turn &&
-          event.actorId === attackerId,
+          (event.payload as IUnitDestroyedPayload).unitId === attackerId,
       )
     );
   });
