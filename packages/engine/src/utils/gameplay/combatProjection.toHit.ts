@@ -156,7 +156,7 @@ export function buildAttackContextModifiers({
           loadedSemiGuided(attackerUnit.ammoState, weapon),
       },
     ),
-    flightAttackModifier(attackerUnit, targetUnit),
+    flightAttackModifier(attackerUnit, targetUnit, weapon?.name),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
       weapon,

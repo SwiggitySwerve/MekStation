@@ -98,6 +98,8 @@ export interface IWeaponAttack {
   readonly longRange: number;
   /** Extreme range (long+1 to N: +6, optional for non-artillery weapons) */
   readonly extremeRange?: number;
+  /** The ranges are those of an aircraft in flight. */
+  readonly inFlight?: boolean;
   /** Is this a cluster weapon? */
   readonly isCluster: boolean;
   /** Cluster size (if cluster weapon) */

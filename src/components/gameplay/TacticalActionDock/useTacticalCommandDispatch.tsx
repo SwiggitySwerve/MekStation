@@ -169,6 +169,7 @@ export function useTacticalCommandDispatch(
         <InlineOrderConfirmation
           title={title}
           confirmLabel={confirm}
+          harmless={words?.harmless}
           onCancel={dismiss}
           onDismiss={disarm}
           disabled={!available}

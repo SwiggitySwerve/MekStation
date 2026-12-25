@@ -38,7 +38,4 @@ export const HOTKEY_CHIP =
 export const POPOVER_PANEL =
   'absolute right-0 bottom-full z-30 mb-2 max-h-[50vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-tactical-border bg-tactical-surface p-2 text-tactical-text shadow-xl shadow-black/50 focus:outline-none';
 
-export const SECTION_LABEL =
-  'px-1 pt-1 text-[10px] font-semibold tracking-[0.12em] text-tactical-text-muted uppercase';
-
 export const DIVIDER = 'h-5 w-px shrink-0 bg-tactical-border';

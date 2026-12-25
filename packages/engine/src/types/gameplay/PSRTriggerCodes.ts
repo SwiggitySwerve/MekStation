@@ -73,6 +73,8 @@ export enum PSRTrigger {
   GForces = 'g_forces',
   // Fire from the ground on an open bomb bay; the bay blows up at the target
   BombBayHit = 'bomb_bay_hit',
+  // Whether infantry lives through a fuel-air bomb, near or far
+  FuelAirBlast = 'fuel_air_blast',
 
   // Collapse/failure triggers
   BuildingCollapse = 'building_collapse',

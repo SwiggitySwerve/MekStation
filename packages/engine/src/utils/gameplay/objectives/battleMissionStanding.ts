@@ -37,6 +37,10 @@ export function missionStanding(
       : held;
   }
   if (countIsHidden(state, mission, viewer)) return undefined;
-  const { through, needed } = exitProgress(state);
+  const { through, possible, needed } = exitProgress(state);
+  if (mission.kind === 'convoy' && viewer && viewer !== mission.attacker) {
+    const total = mission.exit?.unitIds.length ?? 0;
+    return `${total - possible}/${total - needed + 1} Destroyed`;
+  }
   return `${through}/${needed} Through`;
 }

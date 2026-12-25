@@ -143,6 +143,27 @@ export function emitBattleActivityEntries(
   write(...entries);
 }
 
+/**
+ * What the day's costs were for. Bills with a line of their own (overhead,
+ * food, taxes, rent) are one amount here.
+ */
+function costParts({ costs }: DayReport): string {
+  const parts = (
+    [
+      ['salaries', costs.salaries?.amount],
+      ['maintenance', costs.maintenance?.amount],
+      ['loans', costs.loanRepayment?.amount],
+      [
+        'other bills',
+        costs.otherBills?.reduce((sum, { amount }) => sum + amount.amount, 0),
+      ],
+    ] as const
+  ).flatMap(([what, amount]) =>
+    amount ? [`${what} ${formatCBills(amount)}`] : [],
+  );
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
 function emitDailyCostEntry(
   append: (entry: IActivityLogEntry) => void,
   report: DayReport,
@@ -159,7 +180,7 @@ function emitDailyCostEntry(
     category: 'finances',
     timestamp,
     campaignDay: dayNumber,
-    message: `Daily costs: ${formatCBills(totalAmount)}`,
+    message: `Daily costs: ${formatCBills(totalAmount)}${costParts(report)}`,
     payload: {
       event: 'daily-costs',
       amount: -totalAmount,

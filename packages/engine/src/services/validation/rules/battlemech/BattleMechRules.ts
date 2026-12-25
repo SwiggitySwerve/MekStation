@@ -6,7 +6,7 @@
  * BattleMech-specific constraints from the TechManual.
  *
  * This file holds VAL-BM-001, 002, 007 and 009 and lists them with VAL-BM-011
- * to 020 from the sibling files.
+ * to 021 from the sibling files.
  */
 
 import {

@@ -228,7 +228,10 @@ function buildWorld(extra: readonly IDayProcessor[] = []) {
   });
   useCampaignRosterStore.getState().initRoster(campaign.id);
   useCampaignRosterStore.getState().addPilot(rosterEntry(pilotId));
-  usePilotStore.setState({ pilots: [serverPilot(pilotId)!] });
+  usePilotStore.setState({
+    pilots: [serverPilot(pilotId)!],
+    vaultLoaded: true,
+  });
   registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));

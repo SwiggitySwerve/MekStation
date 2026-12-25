@@ -24,11 +24,13 @@ export function CampaignFactList({
     >
       {facts.map(({ label, icon, value }) => (
         <div key={label} className="flex justify-between gap-3">
-          <dt className="text-text-theme-secondary flex items-center gap-1.5">
+          <dt className="text-text-theme-secondary flex items-center gap-1.5 whitespace-nowrap">
             {icon && <AppIcon name={icon} size="inline" className="shrink-0" />}
             {label}
           </dt>
-          <dd className="text-text-theme-primary text-right">{value}</dd>
+          <dd className="text-text-theme-primary min-w-0 text-right">
+            {value}
+          </dd>
         </div>
       ))}
     </dl>
