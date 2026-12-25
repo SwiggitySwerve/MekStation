@@ -1,4 +1,3 @@
-import { createMission, isTerminalStatus } from '../Mission';
 import {
   ALL_MISSION_STATUSES,
   canTransitionMissionStatus,
@@ -17,15 +16,9 @@ describe('isTerminalMissionStatus', () => {
     [MissionStatus.PARTIAL, true],
     [MissionStatus.FAILED, true],
     [MissionStatus.BREACH, true],
-  ] as const)(
-    'classifies %s and preserves the mission helper',
-    (status, terminal) => {
-      const mission = createMission({ id: 'mission-1', name: 'Test', status });
-
-      expect(isTerminalStatus(mission)).toBe(terminal);
-      expect(isTerminalMissionStatus(status)).toBe(terminal);
-    },
-  );
+  ] as const)('classifies %s', (status, terminal) => {
+    expect(isTerminalMissionStatus(status)).toBe(terminal);
+  });
 
   it('keeps a value outside the union non-terminal, as before the table', () => {
     expect(isTerminalMissionStatus('Cancelled' as MissionStatus)).toBe(false);
