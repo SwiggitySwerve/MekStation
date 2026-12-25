@@ -5,7 +5,6 @@
 
 import {
   act,
-  fireEvent,
   render,
   renderHook,
   screen,
@@ -13,6 +12,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { CustomizerCatalogBoundary } from '@/components/customizer/shared/CustomizerCatalogBoundary';
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import {
@@ -105,7 +105,7 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     disableTestMode();
   });
 
-  it('stays not-ready with an error on partial load and recovers on retry()', async () => {
+  it('stays not-ready with an error on partial load and recovers when the registry loads again', async () => {
     let failPpc = true;
     global.fetch = jest.fn(
       async (url: string | URL): Promise<ControlledResponse> => {
@@ -131,7 +131,7 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     expect(getEquipmentRegistry().isReady()).toBe(false);
 
     failPpc = false;
-    act(() => result.current.retry());
+    act(() => void getEquipmentRegistry().initialize());
 
     await waitFor(() => expect(result.current.isReady).toBe(true));
     expect(result.current.error).toBeNull();
@@ -163,7 +163,7 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     expect(await retried).toBe('ready');
   });
 
-  it('does not auto-retry an existing failure on a new mount; retry() refetches once', async () => {
+  it('does not auto-retry an existing failure on a new mount; a new load reaches every reader', async () => {
     let indexFetches = 0;
     let filesFail = true;
     global.fetch = jest.fn(
@@ -195,59 +195,39 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     });
     expect(indexFetches).toBe(1);
 
-    act(() => second.result.current.retry());
+    act(() => void getEquipmentRegistry().initialize());
     await waitFor(() => expect(indexFetches).toBe(2));
     await waitFor(() => expect(second.result.current.status).toBe('failed'));
     expect(indexFetches).toBe(2);
 
-    // A Retry from one reader that succeeds reaches every other mounted reader.
+    // A load that succeeds reaches every mounted reader.
     filesFail = false;
-    act(() => second.result.current.retry());
+    act(() => void getEquipmentRegistry().initialize());
     await waitFor(() => expect(second.result.current.status).toBe('ready'));
     expect(first.result.current.status).toBe('ready');
     expect(first.result.current.error).toBeNull();
     expect(indexFetches).toBe(3);
   });
 
-  it('blocks CustomizerCatalogBoundary with unavailable UI on partial load and mounts children after retry', async () => {
-    let failPpc = true;
+  it('hands an incomplete catalog to the error boundary instead of the editor', async () => {
     global.fetch = jest.fn(
-      async (url: string | URL): Promise<ControlledResponse> => {
-        const request = String(url);
-        if (request.endsWith('/index.json')) return okJson(indexData);
-        if (request.endsWith('/weapons/energy-laser.json')) {
-          return okJson({ items: [laserWeapon] });
-        }
-        if (request.endsWith('/weapons/energy-ppc.json')) {
-          return failPpc
-            ? { ok: false, status: 500, json: async () => undefined }
-            : okJson({ items: [ppcWeapon] });
-        }
-        throw new Error(`Unexpected request: ${request}`);
-      },
+      async (url: string | URL): Promise<ControlledResponse> =>
+        String(url).endsWith('/index.json')
+          ? okJson(indexData)
+          : { ok: false, status: 503, json: async () => undefined },
     ) as unknown as typeof fetch;
 
     render(
-      <CustomizerCatalogBoundary
-        family="BattleMech"
-        tabs={[{ id: 'overview', label: 'Overview' }]}
-        diagram={<div data-testid="pending-diagram" />}
-      >
-        <div data-testid="editor-ready">Editor mounted</div>
-      </CustomizerCatalogBoundary>,
+      <ErrorBoundary componentName="Editor">
+        <CustomizerCatalogBoundary>
+          <div data-testid="editor-ready">Editor mounted</div>
+        </CustomizerCatalogBoundary>
+      </ErrorBoundary>,
     );
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Equipment catalog unavailable');
-    expect(alert).toHaveTextContent('weapons/energy-ppc.json');
+    expect(
+      await screen.findByText(/Can't load equipment data/),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('editor-ready')).not.toBeInTheDocument();
-
-    failPpc = false;
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry equipment catalog' }),
-    );
-
-    expect(await screen.findByTestId('editor-ready')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

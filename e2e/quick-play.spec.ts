@@ -10,6 +10,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
+import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
 import { getStoreState } from './helpers/store';
 
 // =============================================================================
@@ -394,6 +395,34 @@ test.describe('Quick Play Interactive Recovery', () => {
 // =============================================================================
 // Quick Play - Auto-Resolve Battle
 // =============================================================================
+
+test.describe('Quick Play On A Slow Link', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  // The app turns a route change of three seconds into a full page load, which
+  // throws the page away and fetches the battle a second time.
+  test(
+    'should open a skirmish without loading the page again',
+    { tag: ['@smoke', '@game'] },
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.route('**/_next/static/**/*.js', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+        await route.continue();
+      });
+      const loads: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.isNavigationRequest() &&
+          request.frame() === page.mainFrame()
+        )
+          loads.push(new URL(request.url()).pathname);
+      });
+      await startInteractiveQuickSkirmish(page, [/Atlas AS7-D/i], 42);
+      expect(loads).toEqual(['/gameplay/quick']);
+    },
+  );
+});
 
 test.describe('Quick Play Auto-Resolve', () => {
   test(

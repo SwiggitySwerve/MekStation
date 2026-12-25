@@ -97,124 +97,112 @@ const cases = [
   },
 ];
 
+// A draft kept in the browser needs no unit file: its editor opens from the
+// stored state and the app's own equipment lists.
 for (const width of [390, 1440]) {
-  test.describe(`pending family catalogs at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 } });
-    for (const unit of [...cases, null]) {
-      test(`${unit?.name ?? 'capital read-only'} @customizer`, async ({
-        page,
-      }, info) => {
-        await page.addInitScript(() =>
-          Reflect.deleteProperty(Navigator.prototype, 'serviceWorker'),
+  test(`a stored draft of every type opens its own editor at ${width}px @customizer`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const drafts = cases.map((unit, index) => ({
+      ...unit,
+      id: `194fa6de-4dd7-44d8-8ff0-46a429ee${String(index).padStart(4, '0')}`,
+    }));
+    await page.addInitScript(
+      ({ tabs, entries }) => {
+        Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
+        localStorage.setItem(
+          'megamek-tab-manager',
+          JSON.stringify({
+            state: { tabs, activeTabId: tabs[0].id },
+            version: 0,
+          }),
         );
-        if (unit)
-          await page.addInitScript(
-            ({ tab, key, state }) => {
-              localStorage.setItem(
-                'megamek-tab-manager',
-                JSON.stringify({
-                  state: { tabs: [tab], activeTabId: tab.id },
-                  version: 0,
-                }),
-              );
-              localStorage.setItem(
-                key,
-                JSON.stringify({ state: JSON.parse(state), version: 0 }),
-              );
-            },
-            {
-              tab: { ...options, unitType: unit.type },
-              key: `megamek-${unit.key}-${id}`,
-              state: JSON.stringify(unit.state),
-            },
+        for (const [key, state] of entries)
+          localStorage.setItem(
+            key,
+            JSON.stringify({ state: JSON.parse(state), version: 0 }),
           );
-        let release!: () => void;
-        let blocked = false;
-        const gate = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        const pattern =
-          '**/data/equipment/official/weapons/ballistic-other.json';
-        await page.route(pattern, async (route) => {
-          blocked = true;
-          await gate;
-          await route.continue();
-        });
-        try {
-          await page.goto(unit ? `/customizer/${id}/structure` : '/customizer');
-          if (!unit) {
-            await page
-              .getByRole('button', { name: 'Load from Library', exact: true })
-              .click();
-            const dialog = page.getByRole('dialog', {
-              name: 'Add Unit',
-              exact: true,
-            });
-            await dialog
-              .getByPlaceholder('Search by chassis or variant...')
-              .fill('Crucible Station');
-            await dialog
-              .getByRole('row')
-              .filter({
-                has: page.getByRole('cell', {
-                  name: 'Crucible Station',
-                  exact: true,
-                }),
-              })
-              .dblclick();
-            await expect(dialog).toBeHidden();
-          }
-          await expect.poll(() => blocked).toBe(true);
-          const skeleton = page.getByTestId('customizer-loading-skeleton');
-          await expect(skeleton).toHaveAttribute(
-            'data-family',
-            unit?.type ?? UnitType.SPACE_STATION,
-          );
-          await expect(
-            skeleton.getByTestId(unit?.diagram ?? 'capital-loading-locations'),
-          ).toBeVisible();
-          const diagram = skeleton.getByTestId('loading-location-diagram');
-          await expect(diagram).toHaveAttribute('inert', '');
-          const control = diagram.locator('button, input, select').first();
-          if (await control.count()) {
-            await expect(control).toBeDisabled();
-            await control.evaluate((element) =>
-              (element as HTMLElement).focus(),
-            );
-            await expect(control).not.toBeFocused();
-          }
-          if (unit?.type === UnitType.SMALL_CRAFT) {
-            await expect(diagram).toContainText('Left Side');
-            await expect(diagram).not.toContainText('Left Wing');
-          }
-          if (!unit)
-            await expect(
-              skeleton.locator('input, select, textarea'),
-            ).toHaveCount(0);
-          expect(
-            await skeleton.evaluate(
-              (node) => node.scrollWidth <= node.clientWidth,
-            ),
-          ).toBe(true);
-          await diagram.scrollIntoViewIfNeeded();
-          await expect(diagram).toBeInViewport();
-          await diagram.screenshot({
-            path: info.outputPath('pending.png'),
-            animations: 'disabled',
-          });
-          release();
-          await expect(skeleton).toBeHidden();
-          await expect(
-            page.getByTestId(unit?.shell ?? 'capital-ship-customizer'),
-          ).toBeVisible();
-        } finally {
-          release();
-          await page.unroute(pattern);
+      },
+      {
+        tabs: drafts.map((unit) => ({
+          ...options,
+          id: unit.id,
+          name: unit.name,
+          unitType: unit.type,
+        })),
+        entries: drafts.map((unit) => [
+          `megamek-${unit.key}-${unit.id}`,
+          JSON.stringify({ ...unit.state, id: unit.id }),
+        ]),
+      },
+    );
+    for (const unit of drafts)
+      await test.step(unit.name, async () => {
+        await page.goto(`/customizer/${unit.id}/armor`);
+        const shell = page.getByTestId(unit.shell);
+        await expect(shell).toBeVisible();
+        const diagram = shell.getByTestId(unit.diagram).first();
+        await expect(diagram).toBeVisible();
+        if (unit.type === UnitType.SMALL_CRAFT) {
+          await expect(diagram).toContainText('Left Side');
+          await expect(diagram).not.toContainText('Left Wing');
         }
+        expect(
+          await shell.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        ).toBe(true);
       });
-    }
   });
 }
+
+// After a reload, a capital ship's view is read from the library again. This
+// is the loading outline that still waits for a request.
+test('a capital ship shows its read-only outline while its file is on the way @customizer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.addInitScript(() =>
+    Reflect.deleteProperty(Navigator.prototype, 'serviceWorker'),
+  );
+  await page.goto('/customizer');
+  await page
+    .getByRole('button', { name: 'Load from Library', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Add Unit', exact: true });
+  await dialog
+    .getByPlaceholder('Search by chassis or variant...')
+    .fill('Crucible Station');
+  await dialog
+    .getByRole('row')
+    .filter({
+      has: page.getByRole('cell', { name: 'Crucible Station', exact: true }),
+    })
+    .dblclick();
+  await expect(page.getByTestId('capital-ship-customizer')).toBeVisible();
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const isStation = (url: URL) =>
+    decodeURIComponent(url.pathname).endsWith('/Crucible Station.json');
+  await page.route(isStation, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.reload();
+  const outline = page.getByTestId('customizer-loading-skeleton');
+  await expect(outline).toHaveAttribute('data-family', UnitType.SPACE_STATION);
+  await expect(outline).toContainText('Read-Only');
+  await expect(outline.locator('input, select, textarea')).toHaveCount(0);
+  expect(
+    await outline.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+
+  release();
+  await expect(page.getByTestId('capital-ship-customizer')).toBeVisible();
+  await expect(outline).toBeHidden();
+});
 
 // Two tabs of one family share a shell component; the editor is keyed per tab,
 // so the second unit must not inherit the first unit's sub-tab.

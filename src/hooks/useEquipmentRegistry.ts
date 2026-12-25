@@ -11,8 +11,8 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { logger } from '@/utils/logger';
 
 /**
- * Catalog state for readers: `failed` means a load finished with an error and
- * waits for retry(); `loading` covers idle and in-flight loads.
+ * Catalog state for readers: `failed` means a load finished with an error;
+ * `loading` covers idle and in-flight loads.
  */
 export type EquipmentRegistryStatus = 'loading' | 'ready' | 'failed';
 
@@ -24,7 +24,6 @@ export interface UseEquipmentRegistryResult {
   isReady: boolean;
   recheckReady: () => void;
   error: Error | null;
-  retry: () => void;
 }
 
 /**
@@ -38,7 +37,6 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
   const [error, setError] = useState<Error | null>(() =>
     getEquipmentRegistry().getError(),
   );
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const registry = getEquipmentRegistry();
@@ -59,7 +57,7 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
       return;
     }
     const existingError = registry.getError();
-    if (attempt === 0 && existingError) {
+    if (existingError) {
       setIsReady(false);
       setError(existingError);
       return;
@@ -88,7 +86,7 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
     return () => {
       mounted = false;
     };
-  }, [attempt]);
+  }, []);
 
   // Force re-check of registry status
   const recheckReady = useCallback(() => {
@@ -97,15 +95,10 @@ export function useEquipmentRegistry(): UseEquipmentRegistryResult {
     setError(registry.getError());
   }, []);
 
-  const retry = useCallback(() => {
-    setError(null);
-    setIsReady(false);
-    setAttempt((value) => value + 1);
-  }, []);
   const status: EquipmentRegistryStatus = isReady
     ? 'ready'
     : error
       ? 'failed'
       : 'loading';
-  return { status, isReady, recheckReady, error, retry };
+  return { status, isReady, recheckReady, error };
 }
