@@ -1,11 +1,11 @@
 /**
  * A co-op mission played from start to finish by two browsers: the host makes
- * a second force, the guest brings theirs, the host stays in Command HQ and
+ * a second force and changes it before the guest, the guest brings theirs, the host stays in Command HQ and
  * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see. The host then corrects it
  * after a second battle, which is lost, and the next launch is a new battle.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   concede,
@@ -17,6 +17,88 @@ import {
   takeFirstTurn,
 } from './helpers/coopMission';
 
+/** Renames a force as the host; no screen does it yet. */
+async function renameForce(
+  page: Page,
+  from: string,
+  name: string,
+): Promise<void> {
+  await page.evaluate(
+    async ([before, after]) => {
+      type Forces = Map<string, { name: string }>;
+      const win = window as unknown as {
+        __ZUSTAND_STORES__: {
+          campaign: {
+            getState: () => {
+              campaign: { forces: Forces };
+              updateCampaign: (patch: { forces: Forces }) => unknown;
+            };
+          };
+        };
+      };
+      const state = win.__ZUSTAND_STORES__.campaign.getState();
+      await state.updateCampaign({
+        forces: new Map(
+          Array.from(state.campaign.forces, ([id, force]) => [
+            id,
+            force.name === before ? { ...force, name: after } : force,
+          ]),
+        ),
+      });
+    },
+    [from, name],
+  );
+}
+
+/** The guest stays on Forces while the host gives a force a new role and name. */
+async function changeForceBeforeGuest(
+  host: Page,
+  guest: Page,
+  campaignId: string,
+): Promise<void> {
+  const path = `/gameplay/campaigns/${campaignId}/forces`;
+  await Promise.all([host.goto(path), guest.goto(path)]);
+  await expect(guest.getByTestId('campaign-sync-state')).toHaveAttribute(
+    'data-sync-state',
+    'live',
+  );
+  const role = (page: Page) => page.getByLabel('Contract Role').last();
+  const type = (page: Page) => page.getByLabel('Force Type').last();
+  await expect(role(guest)).toBeDisabled();
+  await expect(role(guest)).not.toHaveValue('training');
+  await role(host).selectOption('training');
+  await expect(role(guest)).toHaveValue('training');
+  const standard = await type(guest).inputValue();
+  await type(host).selectOption('Security');
+  await expect(type(guest)).toHaveValue('Security');
+  await type(host).selectOption(standard);
+  await expect(type(guest)).toHaveValue(standard);
+  await renameForce(host, 'Second Lance', 'Second Lance Alpha');
+  await expect(guest.getByText('Second Lance Alpha').first()).toBeVisible();
+}
+
+/** The guest stays on the GM Ledger while the host moves the date. */
+async function correctDateBeforeGuest(
+  host: Page,
+  guest: Page,
+  campaignId: string,
+): Promise<void> {
+  await host.getByTestId('gm-ledger-correction-type').selectOption('time');
+  await host.getByTestId('gm-ledger-reason').fill('Secret ruling');
+  await host.getByTestId('gm-ledger-preview-btn').click();
+  await host.getByTestId('gm-ledger-approve-btn').click();
+  await expect(guest.getByTestId('gm-ledger-player-log')).toContainText(
+    '1 day',
+  );
+  // The reason is the game master's own: not on the page, not in the record.
+  await expect(guest.getByText('Secret ruling')).toHaveCount(0);
+  const record = await guest.request.get(`/api/campaigns/${campaignId}`, {
+    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+  });
+  expect(await record.text()).toContain('1 day');
+  expect(await record.text()).not.toContain('Secret ruling');
+}
+
 test('two players launch a co-op mission, fight it and see it counted', async ({
   browser,
   request,
@@ -27,6 +109,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
   try {
     const { campaignId, launchPath, missionsPath } =
       await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
+    await changeForceBeforeGuest(host, guest, campaignId);
     await pickForces(host, guest, launchPath);
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
@@ -83,6 +166,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
         'The enemy gave up first.',
       );
     await expect(panel.getByRole('alert')).toHaveCount(0);
+    await correctDateBeforeGuest(host, guest, campaignId);
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
