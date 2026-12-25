@@ -9,6 +9,7 @@ import {
   LOCATION_SLOT_COUNTS,
 } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 
 import { getSlotParts } from './parts';
 import { getFixedSlotNames, type ArmActuatorConfig } from './topology';
@@ -93,6 +94,7 @@ export function getAvailableSlotIndices(
 export function isUnhittableEquipment(
   equipment: IMountedEquipmentInstance,
 ): boolean {
+  if (isFrameSlotId(equipment.equipmentId)) return true;
   const name = equipment.name.toLowerCase();
 
   for (const structType of SLOTTED_STRUCTURE_TYPES) {

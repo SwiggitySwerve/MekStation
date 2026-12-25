@@ -130,6 +130,21 @@ myomer mount takes the owner's per-mount size on reopen. Removing the
 enhancement removes its mounts, cells and summary. A library write refuses
 unresolved myomer cells, including incomplete or surplus sets.
 
+## Armor and structure type slots
+
+Endo Steel, Ferro-Fibrous, Stealth and the other types that take critical slots
+are ordinary placed mounts in the editor. `createArmorEquipmentList` and
+`createInternalStructureEquipmentList` own their number and size;
+`frameSlots.ts` joins each to its cell token. `frameSlotRecovery.ts` recovers
+them from the cells when the listed and recovered mounts are exactly what the
+type takes, and every open cell has the type's own token and lies outside fixed
+systems. Any other count or token stays in the source-only cells.
+
+A saved unit file holds a placed slot as its cell alone, as the catalog does;
+only an unplaced one is listed. Fingerprints list both, so the receipt of a
+stored draft still matches. These mounts never reach the BV equipment list.
+A change of type, also through the tech base, replaces all of them.
+
 ## Source-only cells
 
 The final recognition result lists all cells without a corresponding mount.

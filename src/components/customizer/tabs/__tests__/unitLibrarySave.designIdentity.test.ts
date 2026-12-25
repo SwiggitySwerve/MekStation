@@ -1,3 +1,4 @@
+import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
@@ -12,6 +13,11 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
+import {
+  byPosition,
+  draftBeforeFrameSlots,
+  sourceOnly,
+} from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
@@ -236,14 +242,8 @@ it.each(Object.keys(crewCells.units) as (keyof typeof crewCells.units)[])(
     const expected = crewCells.units[id].entries;
     expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
     expect(
-      store
-        .getState()
-        .bvContext?.sourceOnlySlots?.map(({ text, location, slot }) => ({
-          text,
-          location,
-          slot,
-        })),
-    ).toEqual(expected);
+      byPosition(sourceOnly(draftBeforeFrameSlots(store.getState()))),
+    ).toEqual(byPosition(expected as IUnrecoveredCriticalSlot[]));
     await save(tab.id);
     const [entry] = await customUnitApiService.list();
     const saved = editor(await reopen(entry.id)).getState().bvContext!.source;
@@ -255,6 +255,7 @@ it.each(Object.keys(crewCells.units) as (keyof typeof crewCells.units)[])(
 it('refuses a frame change until its incompatible source markers are replaced', async () => {
   const tab = await openCatalogMech('triskelion-trk-4v');
   const store = editor(tab.id);
+  store.setState(draftBeforeFrameSlots(store.getState()));
   store.getState().setTonnage(105);
   await expect(saveTab(tab.id, 'TRK-4V')).resolves.toMatchObject({
     kind: 'refused',
@@ -294,7 +295,7 @@ it('refuses an edit that overlaps a read-only position', async () => {
   state.updateEquipmentLocation(item.instanceId, MechLocation.LEFT_ARM, [5]);
   await expect(saveTab(tab.id, 'HCA-6P')).resolves.toMatchObject({
     kind: 'refused',
-    reason: expect.stringContaining('Left Arm [5]'),
+    reason: expect.stringContaining('PPC Capacitor at Left Arm, slot 6'),
   });
   expect(writes).toEqual([]);
 });

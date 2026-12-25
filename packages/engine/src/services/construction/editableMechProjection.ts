@@ -32,6 +32,7 @@ import {
 } from '@/utils/construction/superheavyAmmoPairs';
 import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
 import { toMechLoc } from '@/utils/construction/validate-bv-normalizers';
+import { frameSlotToken } from '@/utils/equipment/frameSlots';
 
 import type {
   IEditableMech,
@@ -245,7 +246,8 @@ export interface IMechBVContext {
     };
   /**
    * Source cells the editor cannot manipulate but a save writes back
-   * unchanged. The loader sets it only when every unrecovered cell qualifies.
+   * unchanged. Armor and structure markers are here only when their number does
+   * not match the type, or in a draft from before they were mounts.
    */
   readonly sourceOnlySlots?: readonly ISourceOnlyCriticalSlot[];
 }
@@ -465,14 +467,19 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   for (const item of mech.equipment) {
     if (kept.has(item)) continue;
     const loc = critLocation(item.location);
-    equipment.push({
-      id: item.equipmentId,
-      location: loc + (item.isRearMounted ? ' (R)' : ''),
-      category: item.category,
-    });
+    // A slot of the armor or structure type is a cell, never equipment.
+    const token = frameSlotToken(item.equipmentId);
+    if (!token)
+      equipment.push({
+        id: item.equipmentId,
+        location: loc + (item.isRearMounted ? ' (R)' : ''),
+        category: item.category,
+      });
+    else if (!item.slots?.length) continue;
     if (!loc) continue;
     const slots = (criticalSlots[loc] ??= []);
     const name =
+      token ??
       mountedCriticalName(
         item.name ?? item.equipmentId,
         item.equipmentId,
