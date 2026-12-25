@@ -236,8 +236,7 @@ export async function mirrorMatchBatchToJournal(
       if (input.expected.kind === 'store' && !isLivePathBranchId(branchId)) {
         // Refused INSIDE the transaction and before the append, so
         // nothing lands and nothing is skipped in silence: the caller
-        // records this on the same shadow tripwire every other mirror
-        // refusal reaches.
+        // counts this like every other mirror refusal.
         //
         // Only a STORE expectation is refused here (task 1.6). The
         // number it carries is the match log's next sequence, and a

@@ -31,7 +31,7 @@ import {
   MATCH_BASELINE_FIRST_GENERATION,
 } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
@@ -144,15 +144,15 @@ beforeEach(async () => {
   matchDbPath = path.join(dir, 'multiplayer-matches.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _resetJournalMirrorFailuresForTests();
+  _setCombatJournalAuthorityModeForTests('enabled');
   store = openStore();
   await store.createMatch(meta());
 });
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });

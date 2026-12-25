@@ -2763,7 +2763,6 @@
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityPath.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityRecovery.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityRollbackProof.test.ts",
-  "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityShadow.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityStarted.sqlite.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/journalAuthorityStartedDerived.sqlite.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts",

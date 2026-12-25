@@ -10,7 +10,7 @@ import type { IFogFramePayload } from '@/types/gameplay/FogView';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
@@ -608,7 +608,7 @@ beforeEach(async () => {
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: path.join(dir, 'campaign.db') }).initialize();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store = new DurableMatchStore({
     path: path.join(dir, 'matches.db'),
     capabilityDb: () => getSQLiteService().getDatabase(),
@@ -625,7 +625,7 @@ afterEach(async () => {
   resetUnitRepository();
   resetSQLiteService();
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   jest.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
 });

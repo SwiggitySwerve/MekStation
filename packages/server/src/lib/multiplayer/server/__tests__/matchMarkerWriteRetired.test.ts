@@ -34,7 +34,7 @@ import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBa
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
   _setSkipPublishForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -156,14 +156,14 @@ let dir = '';
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'marker-write-retired-'));
   resetSQLiteService();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   _setSkipPublishForTests(false);
 });
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
   _setSkipPublishForTests(false);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
 });

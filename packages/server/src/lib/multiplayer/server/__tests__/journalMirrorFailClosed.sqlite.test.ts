@@ -226,7 +226,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
     matchPath = path.join(dir, 'matches.db');
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'mekstation.db') }).initialize();
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
     matchJournalAuthority._setCombatJournalAuthorityModeForTests('enabled');
     store = new DurableMatchStore({
       path: matchPath,
@@ -239,7 +239,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
     mirrorMock.mockReset();
     mirrorMock.mockImplementation(actualMirror);
     matchJournalAuthority._setCombatJournalAuthorityModeForTests(null);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
     store.close();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -496,7 +496,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
       expect(
         await otherHandle.getCommandReceipt(second.matchId, id),
       ).toBeNull();
-      expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(0);
+      expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(0);
       await expectHostAtStoredHead(second, store, second.matchId);
     } finally {
       otherHandle.close();
@@ -549,7 +549,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
         recoveryAction: 'retry-committed-order',
       }),
     );
-    expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(1);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(1);
     const storedAfterFailure = (await store.getEvents(matchId)).length;
 
     const stillOffline = await host.handleIntent(intent('lock-1', matchId));
@@ -625,7 +625,7 @@ describe('enabled journal mirror failures fail commands closed', () => {
   it('an enabled-mode legacy match records a mirror failure but still commits and emits', async () => {
     const matchId = 'match-enabled-legacy-control';
     const host = await createHost(store, matchId, false);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
     mirrorMock.mockRejectedValueOnce(new Error('legacy mirror failed'));
 
     const result = await host.handleIntent(intent('lock-1', matchId));
@@ -634,19 +634,19 @@ describe('enabled journal mirror failures fail commands closed', () => {
     expect(result.some((message) => message.kind === 'Event')).toBe(true);
     expect(storeFailure(result)).toBeUndefined();
     expect(await store.getCommandReceipt(matchId, 'lock-1')).not.toBeNull();
-    expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(1);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(1);
   });
 
   it('an identical seed replay stays idempotent and diagnostic-clean', async () => {
     const matchId = 'match-seed-replay';
     await createHost(store, matchId);
     const opening = (await store.getEvents(matchId)).slice(0, OPENING_HEAD);
-    matchJournalAuthority._resetProcessShadowStatsForTests();
+    matchJournalAuthority._resetJournalMirrorFailuresForTests();
 
     await store.seedJournalFromInitialEvents(matchId, opening);
 
     expect(journalHead(matchId)).toBe(OPENING_HEAD);
-    expect(matchJournalAuthority.getProcessShadowMismatchCount()).toBe(0);
+    expect(matchJournalAuthority.getJournalMirrorFailureCount()).toBe(0);
   });
 
   it('mode off keeps the committed command behavior and does not mirror', async () => {

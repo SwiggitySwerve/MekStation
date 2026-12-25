@@ -8,7 +8,7 @@
  * read, in the opposite direction.
  *
  * In `enabled` mode the expected revision comes from the journal head. In the
- * other modes it still comes from `MAX(sequence)` over `mp_match_events`.
+ * test-only `off` mode it still comes from `MAX(sequence)` over `mp_match_events`.
  *
  * WHY IT IS A SEPARATE READ FROM THE APPEND. The append re-reads the
  * head inside its own transaction, and a consult that ran there too
@@ -25,10 +25,8 @@
  * Carrying a branch id out of here would hand the writer a way to append
  * onto a superseded branch.
  *
- * MODE-GATED, AND THE GATE IS THE WHOLE POINT. Only `enabled` says the
- * journal head is the authority for this stream; `off` (the production
- * const) and `shadow` keep the store-derived answer, byte for byte.
- * Nothing here flips a cutover.
+ * MODE-GATED. `enabled`, the shipped mode, says the journal head is the
+ * authority for this stream; `off` keeps the store-derived answer.
  */
 
 import type Database from 'better-sqlite3';
@@ -68,7 +66,7 @@ export function storeExpectedRevision(
  * Resolve the revision a committed batch must be appended at.
  *
  * `nextMatchSequence` is required on both arms rather than only the
- * store one: at `off` and `shadow` it IS the answer, and a caller that
+ * store one: at `off` it IS the answer, and a caller that
  * could not produce it has no business mirroring.
  */
 export function resolveMatchCommitExpectedRevision(

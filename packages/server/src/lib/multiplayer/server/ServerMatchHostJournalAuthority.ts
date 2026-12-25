@@ -210,8 +210,8 @@ export async function commitJournalAuthorityCommand(
   intentFingerprint?: string,
 ): Promise<IJournalAuthorityPathResult> {
   const journal = ctx.journalAuthority;
-  if (journal == null || !journal.enabled) {
-    throw new Error('journal-authority path invoked with the flag off');
+  if (journal == null) {
+    throw new Error('journal-authority path invoked without a journal');
   }
   const appendCommandBatch = ctx.store.appendCommandBatch;
   if (appendCommandBatch == null) {

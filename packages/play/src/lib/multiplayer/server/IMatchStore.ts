@@ -723,7 +723,7 @@ export interface IMatchStore
    * OPTIONAL as a structural flag, exactly as `appendCommandBatch` is.
    * A store without a journal simply does not offer it. Implementations
    * may throw when the stored opening identity conflicts with the seed;
-   * mirror refusals remain recorded on the standard shadow tripwire.
+   * other mirror refusals are only counted.
    */
   seedJournalFromInitialEvents?(
     matchId: string,
