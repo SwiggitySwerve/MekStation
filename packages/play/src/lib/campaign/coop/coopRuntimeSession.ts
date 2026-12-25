@@ -239,6 +239,8 @@ function sessionClosed(proposalId: string): GuestProposalResult {
 export interface ICoopParticipationRecord extends IMissionForceChosenPayload {
   readonly matchId: string;
   readonly role: 'host' | 'guest';
+  /** On the host's record: the ground they chose, in words. */
+  readonly ground?: string;
 }
 
 type ParticipationListener = (

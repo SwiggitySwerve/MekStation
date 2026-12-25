@@ -189,8 +189,10 @@ export interface IFieldGunCatalogEntry {
   readonly tonnage: number;
   /** Minimum crew required */
   readonly crewRequired: number;
-  /** Standard ammo bin count */
+  /** Rounds in one full bin; 0 for a gun without ammunition */
   readonly defaultAmmoRounds: number;
+  /** MegaMek's internal name of that bin (`AmmoType.java`, 48fcb2f64) */
+  readonly ammoName?: string;
 }
 
 // Spec-name infantry construction shape
@@ -237,12 +239,12 @@ export const PLATOON_DEFAULTS: Record<InfantryMotive, IPlatoonComposition> = {
  */
 export const MOTIVE_MP: Record<InfantryMotive, IInfantryMP> = {
   [InfantryMotive.FOOT]: { groundMP: 1, jumpMP: 0 },
-  [InfantryMotive.JUMP]: { groundMP: 3, jumpMP: 3 },
+  [InfantryMotive.JUMP]: { groundMP: 1, jumpMP: 3 },
   [InfantryMotive.MOTORIZED]: { groundMP: 3, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_TRACKED]: { groundMP: 3, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_WHEELED]: { groundMP: 4, jumpMP: 0 },
   [InfantryMotive.MECHANIZED_HOVER]: { groundMP: 5, jumpMP: 0 },
-  [InfantryMotive.MECHANIZED_VTOL]: { groundMP: 6, jumpMP: 0 },
+  [InfantryMotive.MECHANIZED_VTOL]: { groundMP: 1, jumpMP: 5 },
 };
 
 /**

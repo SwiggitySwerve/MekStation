@@ -5,18 +5,29 @@ import type {
 } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IGameEvent } from '@/types/gameplay';
 
+import { SIDE_NAMES } from '@/types/multiplayer/Lobby';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { publishPvPReplay, publishServerReplay } from './publishServerReplay';
 
+/** The players of a side; one who also played another gets this one's name. */
 function namesOf(
   players: readonly IMatchRecordPlayer[],
   side: IMatchRecordPlayer['side'],
 ): string {
   return players
-    .flatMap((player) =>
-      player.side === side && player.displayName ? [player.displayName] : [],
-    )
+    .flatMap(({ playerId, displayName, side: own }) => {
+      if (own !== side || !displayName) return [];
+      const elsewhere = players.some(
+        (other) => other.playerId === playerId && other.side !== side,
+      );
+      const sideName =
+        side && SIDE_NAMES[ALL_GAME_SIDES.findIndex((each) => each === side)];
+      return [
+        elsewhere && sideName ? `${displayName} (${sideName})` : displayName,
+      ];
+    })
     .join(' and ');
 }
 

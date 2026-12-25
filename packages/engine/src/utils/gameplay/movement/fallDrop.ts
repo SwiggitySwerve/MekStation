@@ -7,7 +7,10 @@ import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
+import {
+  standingWaterDepth,
+  waterDepthAtPosition,
+} from '@/utils/gameplay/waterDepth';
 
 import {
   hasTerrainFeature,
@@ -35,10 +38,7 @@ export function depthUnderSurface(
   grid: IHexGrid,
   position: IHexCoordinate,
 ): number {
-  const features = terrainFeaturesFromTag(terrainAt(grid, position));
-  return hasTerrainFeature(features, TerrainType.Bridge)
-    ? 0
-    : fallWaterDepth(grid, position);
+  return standingWaterDepth(terrainAt(grid, position) ?? '');
 }
 
 /** The level a unit stands on: the bottom of the water, or a bridge over it. */

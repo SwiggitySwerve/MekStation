@@ -2,7 +2,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type {
   IMatchMeta,
   IMatchStore,
-  ISideAssignment,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
@@ -30,7 +29,8 @@ import {
 } from '@/lib/multiplayer/server/matchIntentKinds';
 import {
   battleSidesOfSeats,
-  sideOfPlayer,
+  sideAssignmentsOfSeats,
+  sidesOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
 import {
   mayTakeOverSeat,
@@ -44,6 +44,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { logger } from '@/utils/logger';
 
 import {
@@ -142,7 +143,7 @@ type LobbyIntentHandlers = {
 /** Every seat whose player the battle waits for. */
 function awaitedSlots(ctx: IServerMatchHostLobbyContext): readonly string[] {
   return [
-    ...ctx.pendingPeers.getAllPending().map((entry) => entry.slotId),
+    ...ctx.pendingPeers.getAllPending().flatMap((entry) => entry.slotIds),
     ...ctx.unattendedSlots,
   ];
 }
@@ -202,17 +203,28 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
       throw new LobbyStateError(`Unknown slotId: ${intent.slotId}`);
     }
     const droppedPlayerId = target.occupant?.playerId ?? null;
+    const awaited = awaitedSlots(ctx);
     if (
       target.kind !== 'human' ||
       droppedPlayerId === null ||
-      !awaitedSlots(ctx).includes(target.slotId)
+      !awaited.includes(target.slotId)
     ) {
       throw new LobbyStateError(
         'MarkSeatAi requires a pending occupied human seat',
       );
     }
+    // Whoever holds several seats is replaced in all that are waited for. A
+    // seat for which a teammate stands in stays theirs.
     return {
-      seats: setAiSlot(seats, intent.slotId, intent.aiProfile),
+      seats: seats
+        .filter(
+          ({ occupant, slotId }) =>
+            occupant?.playerId === droppedPlayerId && awaited.includes(slotId),
+        )
+        .reduce(
+          (next, { slotId }) => setAiSlot(next, slotId, intent.aiProfile),
+          seats.slice(),
+        ),
       clearPendingFor: droppedPlayerId,
     };
   },
@@ -241,6 +253,8 @@ function deriveLobbyMutation(
     intent as never,
     meta,
   );
+  const refusal = oneSideEachRefusal(mutation.seats, meta.config);
+  if (refusal) throw new LobbyRefusal(refusal);
   // A battle that starts without a player would only wait for them. Whoever
   // sent this order is here.
   const isHere = (playerId: string) =>
@@ -386,7 +400,7 @@ export async function handleLobbyIntent(
       return {
         seats: mutation.seats,
         playerIds: lobbyPlayerIds(mutation.seats),
-        sideAssignments: lobbySideAssignments(
+        sideAssignments: sideAssignmentsOfSeats(
           mutation.seats,
           battle?.units ?? meta.unitBootstrap,
         ),
@@ -460,15 +474,16 @@ export async function handleLobbyIntent(
 
 type ForfeitMeta = Pick<
   IMatchMeta,
-  'hostPlayerId' | 'sideAssignments' | 'coopMission' | 'seats'
+  'hostPlayerId' | 'sideAssignments' | 'coopMission' | 'seats' | 'unitBootstrap'
 >;
 
 /**
  * The sides that lose by `ForfeitMatch`, or why the order is refused.
  *
  * Between players it is every side facing the host that is missing: it has
- * a human seat and the battle waits for every one of them. A rival who is there never loses for an absent teammate, as when a
- * reconnect time runs out and a teammate takes over instead.
+ * a human seat and the battle waits for every one of them. A rival who is
+ * there never loses for an absent teammate, as when a reconnect time runs out
+ * and a teammate takes over instead.
  *
  * In a mission the other side is the server, so it is the host's own side.
  */
@@ -482,20 +497,26 @@ function losingSides(
         | 'side-not-played'
         | 'forfeit-needs-the-rival-side-missing';
     } {
-  const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
+  const hostSides = sidesOfPlayer(
+    meta.sideAssignments,
+    meta.hostPlayerId,
+  ) as readonly GameSide[];
   if (meta.coopMission) {
-    if (hostSide === undefined) return { refusal: 'side-not-played' };
-    return { sides: [hostSide as GameSide] };
+    if (hostSides.length === 0) return { refusal: 'side-not-played' };
+    return { sides: hostSides };
   }
   const awaited = awaitedSlots(ctx);
-  const present = new Set<GameSide | undefined>([hostSide as GameSide]);
+  const present = new Set(hostSides);
   const missing = new Set<GameSide>();
-  for (const { kind, occupant, slotId } of meta.seats ?? []) {
+  const seats = meta.seats ?? [];
+  const battleSides = battleSidesOfSeats(seats, meta.unitBootstrap);
+  for (const { kind, occupant, slotId, side: name } of seats) {
     if (kind !== 'human' || occupant === null) continue;
-    const side = sideOfPlayer(meta.sideAssignments, occupant.playerId);
-    if (side === undefined) continue;
-    if (awaited.includes(slotId)) missing.add(side as GameSide);
-    else present.add(side as GameSide);
+    const held = sidesOfPlayer(meta.sideAssignments, occupant.playerId);
+    // Of several sides, a seat speaks only for its own.
+    const own = held.length > 1 ? battleSides.get(name) : held[0];
+    if (own)
+      (awaited.includes(slotId) ? missing : present).add(own as GameSide);
   }
   const sides = Array.from(missing).filter((side) => !present.has(side));
   return sides.length > 0
@@ -504,8 +525,9 @@ function losingSides(
 }
 
 /**
- * Make the missing sides lose, which ends the game unless others fight on (see `losingSides`). A refusal
- * leaves the reconnect times and the session as they are.
+ * Make the missing sides lose, which ends the game unless others fight on
+ * (see `losingSides`). A refusal leaves the reconnect times and the session
+ * as they are.
  */
 async function handleMissingSideForfeit(
   ctx: IServerMatchHostLobbyContext,
@@ -657,23 +679,4 @@ function lobbyPlayerIds(seats: readonly IMatchSeat[]): string[] {
         .filter((playerId): playerId is string => Boolean(playerId)),
     ),
   );
-}
-
-function lobbySideAssignments(
-  seats: readonly IMatchSeat[],
-  units: IMatchMeta['unitBootstrap'],
-): ISideAssignment[] {
-  const battleSides = battleSidesOfSeats(seats, units);
-  const assignments: ISideAssignment[] = [];
-  const assigned = new Set<string>();
-
-  for (const seat of seats) {
-    const playerId = seat.kind === 'human' ? seat.occupant?.playerId : null;
-    const side = battleSides.get(seat.side);
-    if (!playerId || !side || assigned.has(playerId)) continue;
-    assigned.add(playerId);
-    assignments.push({ playerId, side });
-  }
-
-  return assignments;
 }

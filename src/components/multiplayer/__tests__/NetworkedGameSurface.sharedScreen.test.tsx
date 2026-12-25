@@ -1,0 +1,251 @@
+/**
+ * Two sides played by one person at one computer: the board follows the turn,
+ * and orders given in secret stay off the screen of the next side.
+ */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+
+import type {
+  IGameEvent,
+  IGameIntent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
+import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+
+import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { createAttackDeclaredEvent } from '@/utils/gameplay/gameEvents/combat';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import {
+  advancePhase,
+  appendEvent,
+  createGameSession,
+  lockAttack,
+  passPhaseActivation,
+  startGame,
+} from '@/utils/gameplay/gameSessionCore';
+import {
+  chooseFirstMover,
+  rollInitiative,
+} from '@/utils/gameplay/turnSequence';
+
+import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { useSharedScreen } from '../sharedScreen';
+import { useNativeDialogStub } from './nativeDialog.test-support';
+
+useNativeDialogStub();
+
+const HOST = 'pid_host';
+const ALPHA = 'alpha-atlas';
+const BRAVO = 'bravo-atlas';
+
+/** Both seats belong to the host. */
+const SEATS: readonly IMatchSeat[] = defaultSeats('1v1').map((seat) => ({
+  ...seat,
+  occupant: { playerId: HOST, displayName: 'Hana' },
+  ready: true,
+}));
+
+/** A battle at the first order of the phase, Alpha to go first. */
+function battleAt(phase: GamePhase): IGameSession {
+  const dice = [6, 6, 1, 1];
+  const unit = (id: string, side: GameSide) => ({
+    id,
+    name: id,
+    side,
+    unitRef: 'atlas-as7-d',
+    pilotRef: `${id}-pilot`,
+    gunnery: 4,
+    piloting: 5,
+  });
+  let session = chooseFirstMover(
+    rollInitiative(
+      startGame(
+        createGameSession(
+          {
+            mapRadius: 6,
+            turnLimit: 0,
+            victoryConditions: ['elimination'],
+            optionalRules: [],
+          },
+          [unit(ALPHA, GameSide.Player), unit(BRAVO, GameSide.Opponent)],
+          {
+            sequencedTurns: true,
+            id: 'one-computer',
+            createdAt: '2026-12-25T00:00:00.000Z',
+          },
+        ),
+        GameSide.Player,
+      ),
+      undefined,
+      () => dice.shift()!,
+    ),
+    GameSide.Player,
+    GameSide.Player,
+  );
+  for (let guard = 0; session.currentState.phase !== phase; ) {
+    if (++guard > 12) throw new Error(`never reached ${phase}`);
+    const active = getActivePhaseUnitId(session);
+    session = active
+      ? passPhaseActivation(session, active)
+      : advancePhase(session);
+  }
+  expect(getActivePhaseUnitId(session)).toBe(ALPHA);
+  return session;
+}
+
+function shoot(session: IGameSession, from: string, at: string): IGameSession {
+  return lockAttack(
+    appendEvent(
+      session,
+      createAttackDeclaredEvent(
+        session.id,
+        session.events.length,
+        session.currentState.turn,
+        from,
+        at,
+        ['medium-laser-1'],
+        8,
+        [],
+      ),
+    ),
+    from,
+  );
+}
+
+/** The battle page of the host, and a way to show it the next state. */
+function openBattle(first: IGameSession) {
+  const send = jest.fn<boolean, [IGameIntent]>(() => true);
+  const page = ({ events }: IGameSession) => (
+    <NetworkedGameSurface
+      mirrorSession={buildMirrorSession(events)}
+      mirrorEvents={events}
+      seats={SEATS}
+      playerId={HOST}
+      hostPlayerId={HOST}
+      status="ready"
+      fitViewport
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={send}
+    />
+  );
+  const { rerender } = render(page(first));
+  return { send, show: (next: IGameSession) => rerender(page(next)) };
+}
+
+const cover = () => screen.queryByTestId('pass-screen');
+const board = () => screen.getByTestId('networked-map-viewport');
+const takeOver = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Continue as ${name}` }));
+
+/** The ids of the events on the board, and the way past the cover. */
+function Probe({ events }: { readonly events: readonly IGameEvent[] }) {
+  const shared = useSharedScreen({
+    session: buildMirrorSession(events),
+    events,
+    seats: SEATS,
+    playerId: HOST,
+    spectator: false,
+  });
+  return (
+    <output data-side={shared?.side}>
+      {shared?.view.events.map(({ id }) => id).join(' ')}
+    </output>
+  );
+}
+
+it('changes hands without a cover while moves are open', () => {
+  const start = battleAt(GamePhase.Movement);
+  const { show } = openBattle(start);
+  expect(screen.getByTestId('shared-turn')).toHaveTextContent("Alpha's Turn");
+  expect(cover()).toBeNull();
+
+  show(passPhaseActivation(start, ALPHA));
+  expect(screen.getByTestId('shared-turn')).toHaveTextContent("Bravo's Turn");
+  expect(cover()).toBeNull();
+  expect(screen.getByRole('button', { name: 'Pass Activation' })).toBeEnabled();
+});
+
+it('covers the board until the next side has taken over the screen', () => {
+  const start = battleAt(GamePhase.WeaponAttack);
+  const { show } = openBattle(start);
+  // Also after a reload: nobody knows who is looking.
+  expect(cover()).toHaveTextContent('Pass to Alpha');
+  expect(board()).toHaveAttribute('inert');
+  takeOver('Alpha');
+  expect(cover()).toBeNull();
+  expect(board()).not.toHaveAttribute('inert');
+
+  const alphaShot = shoot(start, ALPHA, BRAVO);
+  show(alphaShot);
+  expect(cover()).toHaveTextContent('Pass to Bravo');
+  takeOver('Bravo');
+  expect(cover()).toBeNull();
+
+  // All orders are open now, so the phase ends without another hand-over.
+  show(shoot(alphaShot, BRAVO, ALPHA));
+  expect(cover()).toBeNull();
+  expect(screen.getByRole('button', { name: 'Lock Shooting' })).toBeEnabled();
+});
+
+it('keeps the order of one side from the board of the next', () => {
+  const alphaShot = shoot(battleAt(GamePhase.WeaponAttack), ALPHA, BRAVO);
+  const secret = alphaShot.events.find(
+    ({ type }) => type === 'attack_declared',
+  )!;
+  const { rerender } = render(<Probe events={alphaShot.events} />);
+  const shown = screen.getByRole('status');
+  expect(shown).toHaveAttribute('data-side', GameSide.Opponent);
+  expect(shown.textContent!.split(' ')).not.toContain(secret.id);
+
+  rerender(<Probe events={shoot(alphaShot, BRAVO, ALPHA).events} />);
+  expect(shown.textContent!.split(' ')).toContain(secret.id);
+});
+
+it('concedes for the side whose board it is', () => {
+  const start = battleAt(GamePhase.Movement);
+  const { send, show } = openBattle(start);
+  show(passPhaseActivation(start, ALPHA));
+  fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+  const concede = screen.getByTestId('concede-button');
+  expect(concede).toHaveTextContent('Concede for Bravo');
+  fireEvent.click(concede);
+  fireEvent.click(screen.getByTestId('concede-button-confirm'));
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'concede',
+      payload: { side: GameSide.Opponent },
+    }),
+  );
+});
+
+it('shows a player with one side none of this', () => {
+  const start = battleAt(GamePhase.WeaponAttack);
+  render(
+    <NetworkedGameSurface
+      mirrorSession={start}
+      mirrorEvents={start.events}
+      seats={SEATS.map((seat, index) =>
+        index === 0
+          ? seat
+          : { ...seat, occupant: { playerId: 'pid_b', displayName: 'Ben' } },
+      )}
+      playerId={HOST}
+      hostPlayerId={HOST}
+      status="ready"
+      fitViewport
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={jest.fn(() => true)}
+    />,
+  );
+  expect(cover()).toBeNull();
+  expect(screen.queryByTestId('shared-turn')).toBeNull();
+});

@@ -205,6 +205,16 @@ function advanceUntil(done: () => boolean, days = 370): void {
   expect(done()).toBe(true);
 }
 
+/**
+ * Sets the calendar. The days the tests jump to are the ones on which seed 7
+ * first does what they ask for, so that they do not play the months before it.
+ */
+function goTo(day: string): void {
+  state().updateCampaign({ currentDate: new Date(`${day}T00:00:00.000Z`) });
+}
+/** A fortnightly check that brings 130 held prisoners no event. */
+const OVERFLOW_DAY = '3025-03-21';
+
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
@@ -410,14 +420,18 @@ it('treats the company own wounded before any prisoner', () => {
 it('offers a monthly ransom, pays it once and lets it lapse', () => {
   hold(held(12));
   const offer = () => campaign().prisonerRansomOffer;
-  advanceUntil(() => !!offer());
+  goTo('3025-03-31');
+  advanceUntil(() => !!offer(), 2);
   // A tenth of them, at a fifth of a regular MechWarrior's 25,000 each.
   expect(offer()).toMatchObject({ amount: 10_000 });
   expect(offer()!.prisonerIds).toHaveLength(2);
   const offered = offer()!.offeredOn;
-  advanceUntil(() => offer()?.offeredOn !== offered, 32);
+  goTo('3025-04-30');
+  advanceUntil(() => offer()?.offeredOn !== offered, 2);
 
-  advanceUntil(() => !!offer());
+  // The first offer's day once more, for an offer to pay.
+  goTo('3025-03-31');
+  advanceUntil(() => !!offer(), 2);
   const { amount, prisonerIds } = offer()!;
   const before = balance();
   expect(ransomPrisoner()).toEqual({ applied: true });
@@ -589,7 +603,9 @@ it('buys captured people back at the enemy price, once', () => {
   // The enemy asks nothing of a company that cannot pay.
   const rich = campaign().finances;
   state().updateCampaign({ finances: { ...rich, balance: new Money(1) } });
-  for (let day = 0; day < 370; day += 1) {
+  // Over the month start on which the same company, rich, gets an offer below.
+  goTo('3025-02-28');
+  for (let day = 0; day < 2; day += 1) {
     state().advanceDay();
     expect(offer()).toBeUndefined();
   }
@@ -598,7 +614,8 @@ it('buys captured people back at the enemy price, once', () => {
   state().updateCampaign({
     finances: { ...campaign().finances, balance: new Money(5_000_000) },
   });
-  advanceUntil(() => !!offer());
+  goTo('3025-02-28');
+  advanceUntil(() => !!offer(), 2);
   // One in ten, at ten times a regular's 25,000.
   expect(offer()).toMatchObject({ amount: 250_000 });
   const [pilotId] = offer()!.pilotIds;
@@ -714,7 +731,8 @@ const enemyMorale = () =>
 /** Holds more than can be guarded and advances until the choice is offered. */
 function overcrowd(count = 130): void {
   hold(held(count));
-  advanceUntil(() => !!overflow());
+  goTo(OVERFLOW_DAY);
+  advanceUntil(() => !!overflow(), 1);
 }
 
 it('counts fit guards into the capacity and never goes below 100', () => {
@@ -731,7 +749,9 @@ it('counts fit guards into the capacity and never goes below 100', () => {
 it('offers the choice only when more are held than can be guarded', () => {
   enlist(CampaignPersonnelRole.BATTLE_ARMOUR, 3);
   hold(held(130));
-  for (let day = 0; day < 120; day += 1) {
+  // The check that asks below, when nobody guards them, and the one after it.
+  goTo(OVERFLOW_DAY);
+  for (let day = 0; day < 15; day += 1) {
     state().advanceDay();
     expect(overflow()).toBeUndefined();
   }
@@ -845,10 +865,11 @@ it('draws the same choice when the same day is run again', () => {
 
   sign();
   hold(held(130));
-  advanceUntil(() => campaign().currentDate >= new Date(first.openedOn));
+  goTo(OVERFLOW_DAY);
   const saved = campaign();
   state().advanceDay();
   const drawn = decision();
+  expect(drawn).toBeDefined();
   state().switchCampaign(saved);
   state().advanceDay();
   expect(decision()).toEqual(drawn);
@@ -929,7 +950,8 @@ it('leaves the matters to the co-op host', () => {
 
 it('asks about events as they come up over capacity', () => {
   hold(held(400));
-  advanceUntil(() => decision()?.kind === 'event', 300);
+  goTo('3025-07-25');
+  advanceUntil(() => decision()?.kind === 'event', 1);
 });
 
 it('loads an old save without the fields and keeps them through both saves', () => {

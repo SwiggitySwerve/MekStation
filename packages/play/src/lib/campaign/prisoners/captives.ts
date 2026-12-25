@@ -211,6 +211,25 @@ export function isContractOver(
   return !mission || isTerminalMissionStatus(mission.status);
 }
 
+/**
+ * The enemy's monthly offer, unless the contract of somebody in it is over:
+ * from then on they are sold at their plain value, a tenth of the ransom.
+ */
+export function openCaptiveOffer(
+  campaign: Pick<
+    ICampaign,
+    'missions' | 'capturedPeople' | 'capturedRansomOffer'
+  >,
+): ICapturedRansomOffer | undefined {
+  const offer = campaign.capturedRansomOffer;
+  return campaign.capturedPeople?.some(
+    (one) =>
+      offer?.pilotIds.includes(one.pilotId) && isContractOver(campaign, one),
+  )
+    ? undefined
+    : offer;
+}
+
 /** The roster change for people who come home: their wounds still count. */
 export function homecoming(
   pilotIds: readonly string[],

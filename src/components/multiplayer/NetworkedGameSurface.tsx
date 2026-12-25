@@ -42,6 +42,7 @@ import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
+import { freeForAllName } from '@/components/gameplay/sideLook';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
   turnInstruction,
@@ -131,6 +132,12 @@ import {
 } from './NetworkedGameSurface.unitControl';
 import { MenuOutlet } from './NetworkedMenuOutlet';
 import { networkedResultControls } from './NetworkedResultControls';
+import {
+  PassScreen,
+  SharedTurn,
+  useSharedScreen,
+  type ISharedScreen,
+} from './sharedScreen';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -251,15 +258,31 @@ export function NetworkedGameSurface(
   props: INetworkedGameSurfaceProps,
 ): React.ReactElement {
   const rewind = useGmRewindFlow({ ...props, events: props.mirrorEvents });
+  const shared = useSharedScreen({
+    session: props.mirrorSession,
+    events: props.mirrorEvents,
+    seats: props.seats,
+    playerId: props.playerId,
+    spectator: props.spectator ?? false,
+  });
   return (
     <KeptLogContext.Provider value={useRef(null)}>
-      <NetworkedBattle {...props} rewind={rewind} />
+      <NetworkedBattle
+        {...props}
+        {...(shared && {
+          mirrorSession: shared.view.session,
+          mirrorEvents: shared.view.events,
+        })}
+        shared={shared}
+        rewind={rewind}
+      />
       {rewind.dialog}
     </KeptLogContext.Provider>
   );
 }
 
 function NetworkedBattle({
+  shared,
   rewind,
   playerAdapted,
   mirrorSession: receivedSession,
@@ -287,6 +310,8 @@ function NetworkedBattle({
   unitOwners,
   movementCapabilities,
 }: INetworkedGameSurfaceProps & {
+  /** Set for a player with several sides: whose board this is now. */
+  readonly shared: ISharedScreen | null;
   readonly rewind: IGmRewindFlow;
 }): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
@@ -323,8 +348,10 @@ function NetworkedBattle({
     () =>
       spectator
         ? null
-        : (verifiedLocalSide ?? localSideFromSeats(seats, playerId)),
-    [spectator, verifiedLocalSide, seats, playerId],
+        : (shared?.side ??
+          verifiedLocalSide ??
+          localSideFromSeats(seats, playerId)),
+    [spectator, shared?.side, verifiedLocalSide, seats, playerId],
   );
   const ownership = useMemo(
     () => deriveTurnOwnership(mirrorSession, localSide),
@@ -639,6 +666,7 @@ function NetworkedBattle({
     session: mirrorSession,
     playerId,
     side: spectator ? null : localSide,
+    heldSides: shared?.heldSides,
     seats,
     mission: !!unitOwners,
     enabled: !paused && !crew.offline,
@@ -683,6 +711,7 @@ function NetworkedBattle({
           commandGate={crew.gate}
           crew={crew}
           resultClaim={results.claim}
+          sideName={shared ? freeForAllName(shared.side) : undefined}
           recoveryAction={tacticalLifecycle.recoveryAction ?? null}
           onSendIntent={onSendGameIntent}
         />
@@ -742,8 +771,9 @@ function NetworkedBattle({
       >
         <div
           data-testid="networked-map-viewport"
-          inert={Boolean(pauseNotice)}
-          className="h-full"
+          inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
+          // Nothing of the board may lie above the cover.
+          className={shared?.onTakeOver ? 'isolate h-full' : 'h-full'}
         >
           <ServerBattle
             session={playerSession}
@@ -800,6 +830,9 @@ function NetworkedBattle({
             }
             notice={
               <>
+                {shared?.turnOf && !completed && (
+                  <SharedTurn side={shared.turnOf} />
+                )}
                 <div className={quiet ? 'sr-only' : undefined}>
                   <TacticalLifecycleStateBanner
                     posture={tacticalLifecycle}
@@ -832,6 +865,9 @@ function NetworkedBattle({
             }
           />
         </div>
+        {shared?.onTakeOver && (
+          <PassScreen side={shared.side} onTakeOver={shared.onTakeOver} />
+        )}
         {pauseOverlay}
       </section>
     );

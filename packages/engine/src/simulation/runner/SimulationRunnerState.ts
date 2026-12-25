@@ -25,6 +25,7 @@ import {
 } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
 import { seatFields } from '@/utils/gameplay/crewSeats';
+import { crippledLastTurn } from '@/utils/gameplay/crippledUnit';
 import { addCowlDamage } from '@/utils/gameplay/damage/cowl';
 import { buildDamageStateWithoutCriticals } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -155,12 +156,15 @@ export function resetTurnState(
     // phase (C7 D1). 'sparse' keeps the runner's serialized shape unchanged.
     // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
     // steps of their own.
-    updatedUnits[id] = advanceVehicleCrewStun(
-      resetPerTurnUnitFields(
-        { ...aircraftNewRound(unit, state.turn), damageThisPhase: 0 },
-        { presence: 'sparse' },
+    updatedUnits[id] = {
+      ...advanceVehicleCrewStun(
+        resetPerTurnUnitFields(
+          { ...aircraftNewRound(unit, state.turn), damageThisPhase: 0 },
+          { presence: 'sparse' },
+        ),
       ),
-    );
+      ...crippledLastTurn(unit, state.turn - 1),
+    };
   }
 
   return { ...state, units: updatedUnits };

@@ -15,8 +15,13 @@ import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
 
+/** Who plays a seat: a friend who joins, someone here, or the computer. */
+const SEAT_PLAYERS = ['invite', 'here', 'computer'] as const;
+export type SeatPlayer = (typeof SEAT_PLAYERS)[number];
+
 const seatSchema = z
   .object({
+    playedBy: z.enum(SEAT_PLAYERS),
     unitRef: z.string(),
     pilotName: z.string(),
     gunnery: z.number(),
@@ -91,6 +96,15 @@ function read(): IMatchDraft {
     current = NEW_MATCH_DRAFT;
   }
   return current;
+}
+
+/** Who plays the seat; unless chosen, the host the first and friends the rest. */
+export function seatPlayer(
+  { layout, seats }: Pick<IMatchDraft, 'layout' | 'seats'>,
+  slotId: string,
+): SeatPlayer {
+  const first = defaultSeats(layout)[0]?.slotId === slotId;
+  return seats[slotId]?.playedBy ?? (first ? 'here' : 'invite');
 }
 
 /** A seat the layout does not have gives its saved pilot back. */
