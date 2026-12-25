@@ -10,6 +10,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { isAuthorizedE2ERequest } from '@/api-routes/e2eRunGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { createIdentity } from '@/services/vault/IdentityService';
@@ -47,12 +48,10 @@ type ResponseBody =
 interface ISeedIdentityBody {
   readonly displayName?: unknown;
   readonly password?: unknown;
-  readonly runId?: unknown;
 }
 
 interface IDeleteIdentityBody {
   readonly ids?: unknown;
-  readonly runId?: unknown;
   /**
    * Identity to make active again after the deletes (task 20.5).
    *
@@ -64,8 +63,6 @@ interface IDeleteIdentityBody {
    */
   readonly restoreActiveId?: unknown;
 }
-
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
 export default async function handler(
   req: NextApiRequest,
@@ -92,26 +89,6 @@ export default async function handler(
   }
 
   rejectUnexpectedMethod(req, res, ['GET', 'POST', 'DELETE']);
-}
-
-function isAuthorizedE2ERequest(req: NextApiRequest): boolean {
-  if (process.env.NEXT_PUBLIC_E2E_MODE !== 'true') return false;
-  const expectedRunId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!expectedRunId) return false;
-  return requestRunId(req) === expectedRunId;
-}
-
-function requestRunId(req: NextApiRequest): string | null {
-  const header = req.headers[RUN_ID_HEADER];
-  if (typeof header === 'string') return header;
-  if (Array.isArray(header)) return header[0] ?? null;
-
-  const query = req.query.runId;
-  if (typeof query === 'string') return query;
-  if (Array.isArray(query)) return query[0] ?? null;
-
-  const body = req.body as ISeedIdentityBody | IDeleteIdentityBody | undefined;
-  return typeof body?.runId === 'string' ? body.runId : null;
 }
 
 async function handlePost(

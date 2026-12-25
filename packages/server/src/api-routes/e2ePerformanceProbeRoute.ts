@@ -23,6 +23,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { CampaignProgressionGate } from '@/lib/multiplayer/server/CampaignProgressionGate';
 
+import { RUN_ID_HEADER } from '@/api-routes/e2eRunGuard';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 
@@ -47,8 +48,6 @@ interface IProbeResponse {
 interface IErrorResponse {
   readonly error: string;
 }
-
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
 /**
  * Answers 404 unless the e2e guard passes and 405 for a non-GET; otherwise
@@ -95,7 +94,7 @@ function firstQueryValue(value: string | string[] | undefined): string | null {
   return null;
 }
 
-/** Same guard as the fault seam: e2e mode AND this run's token. */
+/** Unlike the shared guard, never reads the run id from the body. */
 function isAuthorizedE2ERequest(req: NextApiRequest): boolean {
   if (process.env.NEXT_PUBLIC_E2E_MODE !== 'true') return false;
   const expectedRunId = process.env.PLAYWRIGHT_E2E_RUN_ID;
