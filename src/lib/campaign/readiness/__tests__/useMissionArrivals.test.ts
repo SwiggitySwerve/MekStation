@@ -29,10 +29,6 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
-/** The first read of the designs also loads the code for them. */
-const READ = { timeout: 20_000 };
-jest.setTimeout(30_000);
-
 it('gives a unit’s turn beside the units chosen, chosen or not', async () => {
   const { result, rerender } = renderHook(
     ({ selected }) => useMissionArrivals(TERMS, UNITS, selected),
@@ -40,9 +36,8 @@ it('gives a unit’s turn beside the units chosen, chosen or not', async () => {
   );
   expect(result.current?.('own')).toBe('start');
   expect(result.current?.('fast')).toBe('later');
-  await waitFor(
-    () => expect(result.current?.('fast')).toEqual({ turn: 3, delayed: false }),
-    READ,
+  await waitFor(() =>
+    expect(result.current?.('fast')).toEqual({ turn: 3, delayed: false }),
   );
   // The Atlas would hold its force up.
   expect(result.current?.('slow')).toEqual({ turn: 8, delayed: false });
@@ -59,18 +54,15 @@ it('says when a unit comes after the battle’s last turn', async () => {
       useMissionArrivals(TERMS, UNITS, ['own', 'slow'], lastTurn),
     ).result;
   const [ended, inTime] = [shown(7), shown(8)];
-  await waitFor(
-    () =>
-      expect(ended.current?.('slow')).toEqual({
-        turn: 8,
-        delayed: false,
-        battleEnds: 7,
-      }),
-    READ,
+  await waitFor(() =>
+    expect(ended.current?.('slow')).toEqual({
+      turn: 8,
+      delayed: false,
+      battleEnds: 7,
+    }),
   );
-  await waitFor(
-    () => expect(inTime.current?.('slow')).toEqual({ turn: 8, delayed: false }),
-    READ,
+  await waitFor(() =>
+    expect(inTime.current?.('slow')).toEqual({ turn: 8, delayed: false }),
   );
 });
 
