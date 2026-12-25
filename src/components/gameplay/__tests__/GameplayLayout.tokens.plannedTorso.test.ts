@@ -2,8 +2,9 @@
  * The torso turn a player is still choosing shows on that player's map only:
  * it is added to the drawn token, never to the session other players read.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { Facing, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -61,7 +62,7 @@ function battle(shooter: Partial<IUnitGameState> = {}) {
 
 /** The turn being chosen as drawn on each unit's token. */
 function planned(
-  session: ReturnType<typeof battle>,
+  session: IGameSession,
   composingUnitId: string | null,
   composedTwist: Facing | null,
 ) {
@@ -119,5 +120,15 @@ describe('the torso turn being chosen', () => {
     ['no attack is being composed', {}, null, Facing.Northeast],
   ])('shows nothing when %s', (_, state, composing, twist) => {
     expect(planned(battle(state), composing, twist).shooter).toBeUndefined();
+  });
+
+  it('shows nothing for a vehicle, whose choice is its turret', () => {
+    const session = catalogBattle(
+      'vehicles/Vedette Medium Tank',
+      3,
+    ).session.getSession();
+    const { facing } = session.currentState.units.attacker;
+    const turned = ((facing + 2) % 6) as Facing;
+    expect(planned(session, 'attacker', turned).attacker).toBeUndefined();
   });
 });

@@ -14,7 +14,7 @@ import {
   buildGameplayTokens,
   type IFogContactObservation,
 } from '@/lib/battle-session/gameplayTokens';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, TokenUnitType } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { resolveVisibilityStateWithOptionalRules } from '@/utils/gameplay/visibility';
@@ -51,7 +51,7 @@ interface BuildGameplayTokenProjectionParams {
   readonly hasInteractiveSession: boolean;
   /** Unit whose activation it is (phase queue projection). */
   readonly activeUnitId?: string | null;
-  /** The unit whose attack the viewer composes, and the torso turn chosen. */
+  /** The unit whose attack the viewer composes, and the torso (or turret) turn chosen. */
   readonly composingUnitId?: string | null;
   readonly composedTwist?: Facing | null;
   /** Display-only tonnage for session units that omit it (map miniatures). */
@@ -153,8 +153,10 @@ export function buildGameplayTokenProjection({
     activeUnitId,
     tonnageFallbackByUnitId,
   });
+  // A vehicle's choice is its turret, which the token does not show.
   return tokens.map((token) =>
     token.unitId === composingUnitId &&
+    token.unitType !== TokenUnitType.Vehicle &&
     typeof composedTwist === 'number' &&
     composedTwist !== (token.secondaryFacing ?? token.facing)
       ? { ...token, plannedTorso: composedTwist }
