@@ -5,9 +5,6 @@
  * task 3.3 authenticates with. Scopes are a closed set of
  * CampaignEventScope values; they are canonicalized (sort + dedupe)
  * before persist and sign so the stored row and the signed bytes agree.
- *
- * Live share UI, replica durability, and the campaign-sync channel are
- * owned by tasks 2.2, 2.3, and 3.3. This module is the model only.
  */
 
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';

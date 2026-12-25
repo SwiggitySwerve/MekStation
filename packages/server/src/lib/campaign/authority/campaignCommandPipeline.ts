@@ -4,11 +4,8 @@
  * command → validate → append (fsync) → acknowledge → project, in one
  * place, for campaigns whose authority is the journal.
  *
- * Until now that sequence only existed inside `CampaignMatchHost`, which
- * means it only ran when a MULTIPLAYER session happened to be open. A
- * campaign is not more or less authoritative depending on whether anyone
- * else is connected, so the pipeline is lifted out of the session and
- * keyed on authority instead.
+ * Whether a multiplayer session is open makes no difference here: authority
+ * decides, not who is connected.
  *
  * Three properties the ordering exists to give, none of which survive
  * being rearranged for convenience:

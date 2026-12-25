@@ -1,8 +1,4 @@
-/**
- * Public API barrel for the replay-library module. Per add-replay-library
- * (PR 1 introduces types only; PR 2 adds index reader/writer; PR 3 adds
- * backfill scan; subsequent PRs wire writers + UI).
- */
+/** Public API of the replay library. */
 
 export { readReplayIndex } from './index-reader';
 
