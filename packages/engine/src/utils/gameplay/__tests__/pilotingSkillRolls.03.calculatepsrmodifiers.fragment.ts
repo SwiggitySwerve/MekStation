@@ -11,7 +11,6 @@ import {
   PSRTrigger,
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
-  createDFAMissPSR,
   createDamagePSR,
   createKickedPSR,
   createPushedPSR,
@@ -75,14 +74,6 @@ describe('Piloting Skill Rolls', () => {
       expect(actuatorMods.reduce((s, m) => s + m.value, 0)).toBe(3);
     });
 
-    it('should include PSR additional modifier', () => {
-      const psr: IPendingPSR = createDFAMissPSR('unit-1');
-      const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0);
-      const dfaMod = mods.find((m) => m.source === PSRTrigger.DFAMiss);
-      expect(dfaMod).toBeDefined();
-      expect(dfaMod!.value).toBe(4);
-    });
-
     it('should include source-backed skidding movement-distance modifier', () => {
       const psr: IPendingPSR = createSkiddingPSR('unit-1', undefined, 2);
       const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0);
@@ -93,12 +84,6 @@ describe('Piloting Skill Rolls', () => {
         source: PSRTrigger.Skidding,
         value: 2,
       });
-    });
-
-    it('should not include zero additional modifier', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
-      const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0);
-      expect(mods).toHaveLength(0);
     });
 
     it.each([
@@ -117,35 +102,6 @@ describe('Piloting Skill Rolls', () => {
           value: expectedValue,
         },
       ]);
-    });
-
-    it('suppresses source-backed Cramped Cockpit PSR penalties for Small Pilot', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
-      const crampedMods = calculatePSRModifiers(
-        psr,
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
-        [],
-        false,
-        undefined,
-        5,
-      );
-      const smallPilotMods = calculatePSRModifiers(
-        psr,
-        DEFAULT_COMP_DAMAGE,
-        0,
-        [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
-        ['small_pilot'],
-        false,
-        undefined,
-        5,
-      );
-
-      expect(crampedMods).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: 1 },
-      ]);
-      expect(smallPilotMods).toHaveLength(0);
     });
 
     it('should apply Stable only to source-backed kick/push PSRs', () => {

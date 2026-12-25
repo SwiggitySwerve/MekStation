@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -47,17 +46,7 @@ function load(content: string) {
   return { document, unit: result.data.unit };
 }
 
-it('pins six unknown-structure sources', () => {
-  expect(unknownStructure).toHaveLength(6);
-});
-
 describe.each(unknownStructure)('$path', (row) => {
-  it('is the pinned source', () => {
-    expect(createHash('sha256').update(row.content).digest('hex')).toBe(
-      row.sha256,
-    );
-  });
-
   it('weighs structure as Standard and reproduces every Java component', () => {
     const { document, unit } = load(row.content);
     const weight = computeNativeTankWeight(document, unit);

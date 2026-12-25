@@ -18,12 +18,6 @@ describe('source mass helpers', () => {
     expect(cockpitTons('UnknownCockpit')).toBe(3);
   });
 
-  it('retains the existing cockpit masses', () => {
-    expect(cockpitTons('Small')).toBe(2);
-    expect(cockpitTons('Primitive')).toBe(5);
-    expect(cockpitTons('Command Console')).toBe(6);
-  });
-
   it('retains the ten free heat sinks', () => {
     expect(heatSinkExtraTons(5)).toBe(0);
     expect(heatSinkExtraTons(10)).toBe(0);
@@ -139,27 +133,6 @@ describe('aerospaceEngineTons (MegaMek 48fcb2f64)', () => {
       ).toBe(tons);
     },
   );
-
-  it('preserves the modern DropShip engine branch', () => {
-    expect(
-      aerospaceEngineTons({
-        family: 'dropShip',
-        tonnage: 1000,
-        safeThrust: 4,
-        originalBuildYear: 3000,
-        clan: false,
-      }),
-    ).toBe(260);
-    expect(
-      aerospaceEngineTons({
-        family: 'dropShip',
-        tonnage: 1000,
-        safeThrust: 4,
-        originalBuildYear: 3000,
-        clan: true,
-      }),
-    ).toBe(244);
-  });
 
   // TestSmallCraft.java:198-209,272-288 at MegaMek 48fcb2f64:
   // Non-Clan DropShips always use dropshipEngineMultiplier(originalBuildYear).

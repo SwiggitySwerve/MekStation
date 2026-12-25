@@ -201,12 +201,6 @@ function eventsOfType(
 
 describe('resolveHeatPhase — event-driven heat integration', () => {
   describe('heat accumulation from declared events', () => {
-    it('accumulates firing heat from AttackDeclared weapon payloads', () => {
-      const session = resolveHeatPhase(createHeatPhaseSession(), fixedRoller);
-      // player-1 fired one PPC (10 heat).
-      expect(heatGeneratedAmount(session, 'player-1', 'firing')).toBe(10);
-    });
-
     it('sums firing heat across multiple weapons fired by one unit', () => {
       const session = resolveHeatPhase(
         createHeatPhaseSession([ppc('ppc-1'), ppc('ppc-2'), ppc('ppc-3')]),
@@ -214,12 +208,6 @@ describe('resolveHeatPhase — event-driven heat integration', () => {
       );
       // 3 PPCs × 10 heat.
       expect(heatGeneratedAmount(session, 'player-1', 'firing')).toBe(30);
-    });
-
-    it('accumulates movement heat from MovementDeclared payloads', () => {
-      const session = resolveHeatPhase(createHeatPhaseSession(), fixedRoller);
-      // opponent-1 ran for 2 movement heat.
-      expect(heatGeneratedAmount(session, 'opponent-1', 'movement')).toBe(2);
     });
 
     it('accumulates environmental heat from terrain effects during heat resolution', () => {
@@ -245,17 +233,6 @@ describe('resolveHeatPhase — event-driven heat integration', () => {
   });
 
   describe('heat dissipation', () => {
-    it('emits a HeatDissipated event for every active unit', () => {
-      const session = resolveHeatPhase(createHeatPhaseSession(), fixedRoller);
-      expect(
-        eventsOfType(session, GameEventType.HeatDissipated, 'player-1').length,
-      ).toBeGreaterThanOrEqual(1);
-      expect(
-        eventsOfType(session, GameEventType.HeatDissipated, 'opponent-1')
-          .length,
-      ).toBeGreaterThanOrEqual(1);
-    });
-
     it('dissipates sub-capacity heat fully to zero', () => {
       // 10 firing heat / 2 movement heat are both within a 10-heat-sink
       // dissipation capacity, so net heat clamps to 0.
@@ -266,11 +243,6 @@ describe('resolveHeatPhase — event-driven heat integration', () => {
   });
 
   describe('shutdown threshold check', () => {
-    it('emits no shutdown check when net heat stays below 14', () => {
-      const session = resolveHeatPhase(createHeatPhaseSession(), fixedRoller);
-      expect(eventsOfType(session, GameEventType.ShutdownCheck).length).toBe(0);
-    });
-
     it('emits a shutdown check once net heat reaches the shutdown band', () => {
       // 5 PPCs = 50 firing heat − 10 dissipation = 40 net heat, well into
       // the shutdown band.

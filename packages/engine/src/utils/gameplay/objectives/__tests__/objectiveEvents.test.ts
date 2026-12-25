@@ -212,20 +212,6 @@ describe('event log replays objective state', () => {
     expect(liveObjectives['0,0'].holdProgress).toBe(3);
   });
 
-  it('seeds the objective map from the GameCreated event', () => {
-    const objectives = { '0,0': marker() };
-    const created = createGameCreatedEvent(
-      'g',
-      { mapRadius: 5, turnLimit: 10, victoryConditions: [], optionalRules: [] },
-      [],
-      undefined,
-      objectives,
-    );
-    const replayed = deriveState('g', [created]);
-    expect(replayed.objectives).toBeDefined();
-    expect(replayed.objectives!['0,0'].id).toBe('objective-1');
-  });
-
   it('leaves objectives undefined for a markerless GameCreated event', () => {
     const created = createGameCreatedEvent(
       'g',

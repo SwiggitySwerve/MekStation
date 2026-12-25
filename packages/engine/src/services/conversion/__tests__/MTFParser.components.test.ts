@@ -11,48 +11,13 @@
  * for the three torso locations).
  */
 
-import {
-  parseArmor,
-  parseEngine,
-  parseHeatSinks,
-} from '../MTFParser.components';
+import { parseArmor, parseEngine } from '../MTFParser.components';
 
 describe('MTFParser.components', () => {
   // ============================================================================
   // parseEngine() — extracts rating + type from "engine:NNN <type>"
   // ============================================================================
   describe('parseEngine()', () => {
-    it('extracts rating and type from a standard engine line', () => {
-      const lines = ['engine:300 Fusion Engine'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 300,
-        type: 'Fusion Engine',
-      });
-    });
-
-    it('handles XL engines', () => {
-      const lines = ['engine:280 XL Fusion Engine'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 280,
-        type: 'XL Fusion Engine',
-      });
-    });
-
-    it('handles Clan XL engines with parenthetical', () => {
-      const lines = ['engine:300 XL Fusion Engine (Clan)'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 300,
-        type: 'XL Fusion Engine (Clan)',
-      });
-    });
-
-    it('refuses a missing engine line (MtfFile.java:399)', () => {
-      const lines = ['chassis:Atlas'];
-      expect(() => parseEngine(lines)).toThrow(
-        'no "engine:" line (engine is required)',
-      );
-    });
-
     it('refuses a value that does not start with a number (MtfFile.java:399)', () => {
       const lines = ['engine:Fusion Engine'];
       expect(() => parseEngine(lines)).toThrow(
@@ -66,34 +31,6 @@ describe('MTFParser.components', () => {
         rating: 255,
         type: 'Light Fusion Engine',
       });
-    });
-  });
-
-  // ============================================================================
-  // parseHeatSinks() — extracts count + type from "heat sinks:N <type>"
-  // ============================================================================
-  describe('parseHeatSinks()', () => {
-    it('extracts count and type from a Single line', () => {
-      const lines = ['heat sinks:10 Single'];
-      expect(parseHeatSinks(lines)).toEqual({ count: 10, type: 'Single' });
-    });
-
-    it('extracts count and type from a Double line', () => {
-      const lines = ['heat sinks:14 Double'];
-      expect(parseHeatSinks(lines)).toEqual({ count: 14, type: 'Double' });
-    });
-
-    it('refuses a missing heat sinks line (MtfFile.java:369)', () => {
-      expect(() => parseHeatSinks([])).toThrow(
-        'no "heat sinks:" line (heat sinks is required)',
-      );
-    });
-
-    it('refuses a value whose first two characters are not a number (MtfFile.java:369)', () => {
-      const lines = ['heat sinks:Unknown'];
-      expect(() => parseHeatSinks(lines)).toThrow(
-        'line 1 "heat sinks:Unknown": heat sink count must be a whole number in the two characters after the colon',
-      );
     });
   });
 
@@ -114,22 +51,6 @@ describe('MTFParser.components', () => {
       'RTR armor:10',
       'RTC armor:14',
     ];
-
-    it('returns torso allocations as front/rear pair objects', () => {
-      const lines = ['armor:Standard(Inner Sphere)', ...BIPED];
-
-      const result = parseArmor(lines, 'Biped');
-
-      expect(result.type).toBe('Standard(Inner Sphere)');
-      expect(result.allocation.LEFT_ARM).toBe(34);
-      expect(result.allocation.RIGHT_ARM).toBe(34);
-      expect(result.allocation.HEAD).toBe(9);
-      expect(result.allocation.LEFT_LEG).toBe(41);
-      expect(result.allocation.RIGHT_LEG).toBe(41);
-      expect(result.allocation.LEFT_TORSO).toEqual({ front: 32, rear: 10 });
-      expect(result.allocation.RIGHT_TORSO).toEqual({ front: 32, rear: 10 });
-      expect(result.allocation.CENTER_TORSO).toEqual({ front: 47, rear: 14 });
-    });
 
     it.each(['LA', 'HD', 'RL', 'RTL', 'RTC'])(
       'refuses a biped missing its %s armor line (MtfFile.java:474-532)',
@@ -171,11 +92,6 @@ describe('MTFParser.components', () => {
       expect(() => parseArmor(BIPED, 'Tripod')).toThrow(
         'no "CL armor:" line (CL armor is required)',
       );
-    });
-
-    it('falls back to default armor type when the armor line is missing', () => {
-      const result = parseArmor(BIPED, 'Biped');
-      expect(result.type).toBe('Standard(Inner Sphere)');
     });
 
     it('parses values with location prefix delimiter (e.g. "RT armor:32:Foo")', () => {

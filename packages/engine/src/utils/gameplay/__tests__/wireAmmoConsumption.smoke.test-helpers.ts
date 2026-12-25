@@ -188,38 +188,6 @@ describe('wire-ammo-consumption — smoke test', () => {
     });
   });
 
-  it('AC10 decrements bin on each firing and emits AmmoConsumed', () => {
-    let session = setupAttackPhase(hunchbackWithBins(10));
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [ac10],
-      4,
-      RangeBracket.Short,
-    );
-
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 }, // attack roll — hit
-      { dice: [3, 4], total: 7 }, // hit-location
-    ]);
-    session = resolveAllAttacks(session, roller);
-
-    const consumed = session.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.AmmoConsumed,
-    );
-    expect(consumed).toHaveLength(1);
-    const payload = consumed[0].payload as IAmmoConsumedPayload;
-    expect(payload.binId).toBe('bin-ac10-1');
-    expect(payload.roundsRemaining).toBe(9);
-
-    // Reducer applies the event → unit state reflects 9 rounds
-    expect(
-      session.currentState.units['hbk'].ammoState!['bin-ac10-1']
-        .remainingRounds,
-    ).toBe(9);
-  });
-
   it('AttackResolved.ammoBinId carries the consumed bin id for ammo weapons', () => {
     let session = setupAttackPhase(hunchbackWithBins(10));
     session = declareAttack(

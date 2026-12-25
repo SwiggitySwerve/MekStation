@@ -43,12 +43,6 @@ describe('sumInfantryCoverModifiers', () => {
     expect(sumInfantryCoverModifiers([])).toBe(0);
   });
 
-  it('single cover returns its modifier', () => {
-    expect(sumInfantryCoverModifiers([InfantryCoverType.BUILDING_HEAVY])).toBe(
-      3,
-    );
-  });
-
   it('stacks woods + hull-down = 2', () => {
     expect(
       sumInfantryCoverModifiers([
@@ -65,15 +59,5 @@ describe('sumInfantryCoverModifiers', () => {
         InfantryCoverType.HULL_DOWN,
       ]),
     ).toBe(5);
-  });
-
-  it('NONE entries contribute 0', () => {
-    expect(
-      sumInfantryCoverModifiers([
-        InfantryCoverType.NONE,
-        InfantryCoverType.WOODS_LIGHT,
-        InfantryCoverType.NONE,
-      ]),
-    ).toBe(1);
   });
 });

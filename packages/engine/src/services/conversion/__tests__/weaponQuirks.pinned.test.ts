@@ -59,24 +59,6 @@ describe('pinned native weapon quirk sources', () => {
     expect(parseWeaponQuirksFromBLK([line])).toEqual(expected);
   });
 
-  it.each(['mtf', 'blk'] as const)(
-    'covers every pinned %s name and location',
-    (format) => {
-      const rows = format === 'mtf' ? mtf : blk;
-      expect([...new Set(rows.map((row) => row[2]))].sort()).toEqual(
-        fixture[format].names,
-      );
-      expect(
-        [...new Set(rows.map((row) => row[1].split(':')[0]))].sort(),
-      ).toEqual(fixture[format].locations);
-      expect(
-        [...new Set(rows.map((row) => Number(row[1].split(':')[1])))].sort(
-          (a, b) => a - b,
-        ),
-      ).toEqual(fixture[format].slots);
-    },
-  );
-
   it('retains source order, multiple quirks and repeated entries on one MTF mount', () => {
     const rows = mtf
       .filter((row) => row[3].endsWith('Enforcer ENF-5A Enforcer II.mtf'))

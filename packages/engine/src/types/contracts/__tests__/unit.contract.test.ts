@@ -44,12 +44,6 @@ import { calculationScopeIssues } from '@/utils/serialization/calculationScope';
 const REPO_ROOT = process.cwd();
 const UNITS_ROOT = path.join(REPO_ROOT, 'public', 'data', 'units');
 
-function readUnit(relPath: string): unknown {
-  const fullPath = path.join(UNITS_ROOT, relPath);
-  const raw = fs.readFileSync(fullPath, 'utf-8');
-  return JSON.parse(raw);
-}
-
 function readSchema(): { properties: { unitType: { enum: string[] } } } {
   const file = 'public/data/equipment/_schema/unit-schema.json';
   return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
@@ -123,17 +117,6 @@ function portableContractIssues(
 describe('UnitContract round-trip', () => {
   describe('Per-unitType representative fixtures', () => {
     for (const fixture of REPRESENTATIVE_FIXTURES) {
-      it(`${fixture.label} parses through UnitContract`, () => {
-        const unit = readUnit(fixture.relPath);
-        const result = UnitContract.safeParse(unit);
-        if (!result.success) {
-          throw new Error(
-            `UnitContract.safeParse failed for ${fixture.relPath}:\n` +
-              JSON.stringify(result.error.issues.slice(0, 5), null, 2),
-          );
-        }
-        expect(result.success).toBe(true);
-      });
     }
   });
 

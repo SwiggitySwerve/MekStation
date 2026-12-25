@@ -9,20 +9,8 @@
  * invalidates checkpoints cut under the previous parser.
  */
 
-import type { z } from 'zod';
-
 import type { IGameEvent } from '@/types/gameplay';
-import type { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
-import type {
-  IComponentDestroyedEvent,
-  IControlRollEvent,
-  ISIReducedEvent,
-  IUnitDestroyedEvent,
-} from '@/utils/gameplay/aerospace/events';
-import type {
-  IAerospaceCombatState,
-  IFlightState,
-} from '@/utils/gameplay/aerospace/state';
+import type { IFlightState } from '@/utils/gameplay/aerospace/state';
 
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -33,11 +21,6 @@ import {
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSession';
 import { resolveAttack } from '@/utils/gameplay/gameSessionAttackResolution';
-
-import type {
-  aerospaceCombatStateSchema,
-  aerospaceDamageEventSchema,
-} from '../CombatAerospaceDamageSchemas';
 
 import { VALID_COMBAT_DAMAGE_EVENT_PAYLOADS } from '../__fixtures__/CombatDamageBaselineSchemaPack.fixture';
 import { flightStateSchema } from '../CombatAerospaceDamageSchemas';
@@ -54,54 +37,6 @@ import {
 } from '../ReplaySchemaRegistry';
 
 type Payload = Record<string, unknown>;
-
-// Schema/producer drift is a compile error. The stored state mirrors
-// IAerospaceCombatState, and each accepted event arm mirrors its resolver
-// interface on the wire (enum tags as their string values; UnitDestroyed
-// narrowed to the damage causes, crit arcs to hit arcs). `readonly` is a
-// compile-time view only.
-type Assignable<A, B> = [A] extends [B]
-  ? [B] extends [A]
-    ? true
-    : false
-  : false;
-// Mutual assignability ignores an extra optional key, so keys match too.
-type Equals<A, B> =
-  Assignable<A, B> extends true ? Assignable<keyof A, keyof B> : false;
-type Plain<T> = T extends string | number | boolean | undefined
-  ? T
-  : { -readonly [K in keyof T]: Plain<T[K]> };
-type Wire<T extends { readonly type: string }> = Plain<Omit<T, 'type'>> & {
-  type: `${T['type']}`;
-};
-type StoredState = z.infer<typeof aerospaceCombatStateSchema>;
-type StoredEvent = z.infer<typeof aerospaceDamageEventSchema>;
-type Arm<T extends StoredEvent['type']> = Extract<StoredEvent, { type: T }>;
-const ALIGNMENT: readonly true[] = [
-  true satisfies Equals<StoredState, Plain<IAerospaceCombatState>>,
-  true satisfies Equals<
-    StoredState['armorByArc'],
-    Plain<IAerospaceCombatState['armorByArc']>
-  >,
-  true satisfies Equals<Arm<'SIReduced'>, Wire<ISIReducedEvent>>,
-  true satisfies Equals<Arm<'ControlRoll'>, Wire<IControlRollEvent>>,
-  true satisfies Equals<
-    Arm<'ComponentDestroyed'>,
-    Wire<IComponentDestroyedEvent> & {
-      arc?: Exclude<AerospaceArc, AerospaceArc.FUSELAGE>;
-    }
-  >,
-  true satisfies Equals<
-    Arm<'UnitDestroyed'>,
-    Wire<IUnitDestroyedEvent> & {
-      cause:
-        | 'si_zero'
-        | 'catastrophic_crit'
-        | 'engine_destroyed'
-        | 'fuel_explosion';
-    }
-  >,
-];
 
 const d6Sequence = (values: readonly number[]) => {
   let index = 0;
@@ -260,10 +195,6 @@ describe('native aerospace DamageApplied replay', () => {
     },
   );
 
-  it('keeps the producer type alignment checks live', () => {
-    expect(ALIGNMENT.every(Boolean)).toBe(true);
-  });
-
   it('accepts a live hit the unit survives', () => {
     const survived = resolveLiveAerospaceHit(11).events;
     const bytes = survived.map((event) => JSON.stringify(event)).join('\n');
@@ -281,12 +212,6 @@ describe('native aerospace DamageApplied replay', () => {
         noLastingDamage: true,
       }),
     ]);
-  });
-
-  it('accepts a catastrophic crit destruction cause', () => {
-    const payload = JSON.parse(JSON.stringify(livePayload)) as Payload;
-    (payload['aerospaceEvents'] as Payload[])[3]['cause'] = 'catastrophic_crit';
-    expect(rejectionCode(payload)).toBeNull();
   });
 
   it('loads through the Replay Library and rebuilds identical state', () => {

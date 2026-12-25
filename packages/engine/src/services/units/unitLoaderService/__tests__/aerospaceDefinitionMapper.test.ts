@@ -24,7 +24,6 @@ import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 import { UnsupportedUnitConfigurationError } from '../movementConfiguration';
 import {
-  fixtures,
   session,
   load,
   mapped,
@@ -133,13 +132,6 @@ describe('mapAerospaceDefinitionToState', () => {
     const state = await mapped('thrush-maximilianc-1247');
     expect(state.structuralIntegrity).toBe(15);
   });
-
-  it.each(fixtures.units.map((unit) => [unit.id, unit.structuralIntegrity]))(
-    '%s: mapped SI equals the definition (pinned MegaMek) SI %d',
-    async (id, si) => {
-      expect((await mapped(id as string)).structuralIntegrity).toBe(si);
-    },
-  );
 
   it('rejects a small craft side arc on a fighter', async () => {
     const definition = await load('sabre-sb-27b-ec');

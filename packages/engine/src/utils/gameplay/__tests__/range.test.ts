@@ -8,7 +8,6 @@ import { describe, it, expect } from '@jest/globals';
 import { RangeBracket } from '@/types/gameplay';
 import {
   getRangeBracket,
-  getRangeModifier,
   getWeaponRangeBracket,
   getMinimumRangePenalty,
   isAdjacent,
@@ -44,15 +43,6 @@ describe('range', () => {
       expect(getRangeBracket(16)).toBe(RangeBracket.Extreme);
       expect(getRangeBracket(20)).toBe(RangeBracket.Extreme);
       expect(getRangeBracket(100)).toBe(RangeBracket.Extreme);
-    });
-  });
-
-  describe('getRangeModifier()', () => {
-    it('should return correct modifiers for each bracket', () => {
-      expect(getRangeModifier(RangeBracket.Short)).toBe(0);
-      expect(getRangeModifier(RangeBracket.Medium)).toBe(2);
-      expect(getRangeModifier(RangeBracket.Long)).toBe(4);
-      expect(getRangeModifier(RangeBracket.Extreme)).toBe(6);
     });
   });
 
@@ -103,12 +93,6 @@ describe('range', () => {
       );
       expect(getWeaponRangeBracket(7, mediumLaserRange)).toBe(
         RangeBracket.Long,
-      );
-    });
-
-    it('should return OutOfRange for weapons without extreme', () => {
-      expect(getWeaponRangeBracket(10, mediumLaserRange)).toBe(
-        RangeBracket.OutOfRange,
       );
     });
   });

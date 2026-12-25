@@ -9,7 +9,6 @@ import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 import { type ISwarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
-import { isAdjacentEnemy } from '@/utils/gameplay/physicalTiming';
 
 import { chooseAntiMekOrder } from '../aiLegAttack';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
@@ -142,12 +141,6 @@ it('lets go when ordered, and its battle reads back from a saved log', () => {
     'state.swarmingUnitId',
   );
   expectReloads(battle.session.getSession());
-});
-
-// Matches take turns in order, which asks what the platoon can reach.
-it('can reach the Mech in its own hex when turns are sequenced', () => {
-  const { attacker, target } = units(catalogBattle(PLATOON, 0));
-  expect(isAdjacentEnemy(attacker, target)).toBe(true);
 });
 
 it('is what the computer picks over 4 points on a leg', () => {

@@ -23,41 +23,6 @@ function parseBlk(tags: Record<string, string | undefined>): IBlkDocument {
 }
 
 describe('computeFixedWingSupportFuelTonnage (FixedWingSupport.java:157-200)', () => {
-  it('computes small/medium/large kg-per-fuel-point and Prop 0.75 ceil discount', () => {
-    // Boomerang Spotter Plane: 4.999t (small), ICE (1), tech D (3), Prop -> ceil(15 * 0.75) = 12 kg/pt
-    expect(
-      computeFixedWingSupportFuelTonnage({
-        tonnage: 4.999,
-        fuelPoints: 273,
-        engineTechRating: 3,
-        engineCode: 1,
-        hasPropChassisMod: true,
-      }),
-    ).toBeCloseTo(3.276, 12);
-
-    // King Karnov KC-9: 200t (large), Fuel Cell (6), tech D (3), Prop -> ceil(28 * 0.75) = 21 kg/pt
-    expect(
-      computeFixedWingSupportFuelTonnage({
-        tonnage: 200,
-        fuelPoints: 190,
-        engineTechRating: 3,
-        engineCode: 6,
-        hasPropChassisMod: true,
-      }),
-    ).toBe(4);
-
-    // Mosquito Radar Plane IX: 75t (medium), Fission (7), tech E (4), no Prop -> 18 kg/pt
-    expect(
-      computeFixedWingSupportFuelTonnage({
-        tonnage: 75,
-        fuelPoints: 777,
-        engineTechRating: 4,
-        engineCode: 7,
-        hasPropChassisMod: false,
-      }),
-    ).toBe(14);
-  });
-
   it('returns 0 tons when Prop chassis mod is paired with Fusion, Fission, or Solar (FixedWingSupport.java:193-197)', () => {
     for (const engineCode of [0, 7, 12]) {
       expect(

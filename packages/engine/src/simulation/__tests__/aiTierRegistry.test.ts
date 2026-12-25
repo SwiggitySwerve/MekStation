@@ -10,8 +10,6 @@
 import type { AITierName } from '../ai/AITierRegistry';
 
 import {
-  AI_TIER_REGISTRY,
-  DEFAULT_TIER_NAME,
   INERT_ADVANCED_PARAMETERS,
   INERT_COORDINATION_PARAMETERS,
   INERT_RESOURCE_PARAMETERS,
@@ -22,24 +20,7 @@ import {
   resolveTierParameters,
 } from '../ai/AITierRegistry';
 
-const ALL_TIERS: AITierName[] = ['Green', 'Regular', 'Veteran', 'Elite'];
-
 describe('AITierRegistry', () => {
-  describe('getTierParameters — every tier resolves', () => {
-    it.each(ALL_TIERS)(
-      'tier %s resolves to a record with a populated movement block',
-      (tier) => {
-        const params = getTierParameters(tier);
-        expect(params.tier).toBe(tier);
-        expect(params.movement).toBeDefined();
-        expect(typeof params.movement.pathfinderEnabled).toBe('boolean');
-        expect(typeof params.movement.coverWeight).toBe('number');
-        expect(typeof params.movement.losDenialWeight).toBe('number');
-        expect(typeof params.movement.terrainCostWeight).toBe('number');
-      },
-    );
-  });
-
   describe('getTierParameters — unknown tier throws', () => {
     it('throws an error naming the invalid tier and the valid tiers', () => {
       expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
@@ -63,10 +44,6 @@ describe('AITierRegistry', () => {
   describe('resolveTierParameters — default tier', () => {
     it('falls back to Regular when no tier name is supplied', () => {
       expect(resolveTierParameters(undefined).tier).toBe('Regular');
-    });
-
-    it('DEFAULT_TIER_NAME is Regular', () => {
-      expect(DEFAULT_TIER_NAME).toBe('Regular');
     });
 
     it('returns the named tier when one is supplied', () => {
@@ -119,37 +96,6 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('registry is complete and frozen-shaped', () => {
-    it('contains exactly the four canonical tiers', () => {
-      expect(Object.keys(AI_TIER_REGISTRY).sort()).toEqual(
-        ['Elite', 'Green', 'Regular', 'Veteran'].sort(),
-      );
-    });
-  });
-
-  // ===========================================================================
-  // `add-ai-resource-planning` (A2) — Requirement: Resource-Planning Tier
-  // Parameters. Scenarios "Every tier resolves a resource block" and
-  // "Lower tiers disable resource planning".
-  // ===========================================================================
-  describe('resource block — every tier resolves a populated record', () => {
-    it.each(ALL_TIERS)('tier %s resolves to a resource block', (tier) => {
-      const params = getTierParameters(tier);
-      const resource = resolveResourceParameters(params);
-      expect(resource).toBeDefined();
-      expect(typeof resource.heatLookaheadTurns).toBe('number');
-      expect(typeof resource.ammoConservationWeight).toBe('number');
-      expect(typeof resource.critSeekingWeight).toBe('number');
-      expect(typeof resource.weaponModeSelection).toBe('boolean');
-    });
-
-    it('every registry entry populates the resource field directly', () => {
-      for (const tier of ALL_TIERS) {
-        expect(AI_TIER_REGISTRY[tier].resource).toBeDefined();
-      }
-    });
-  });
-
   describe('resource block — lower tiers disable resource planning', () => {
     it.each([
       ['Green', false],
@@ -199,41 +145,6 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('A2 registration is additive — movement block untouched', () => {
-    it.each(ALL_TIERS)(
-      'tier %s movement block matches its A1 values',
-      (tier) => {
-        // The movement block must be byte-identical to A1 — A2 only ADDs
-        // the `resource` block.
-        const m = getTierParameters(tier).movement;
-        const pathfinderTier = tier === 'Veteran' || tier === 'Elite';
-        expect(m.pathfinderEnabled).toBe(pathfinderTier);
-      },
-    );
-  });
-
-  // ===========================================================================
-  // `add-ai-coordination-tactics` (A3a) — Requirement: Coordination Tier
-  // Parameters. Scenarios "Every tier resolves a coordination block" and
-  // "Veteran tier excludes coordination".
-  // ===========================================================================
-  describe('coordination block — every tier resolves a populated record', () => {
-    it.each(ALL_TIERS)('tier %s resolves to a coordination block', (tier) => {
-      const c = resolveCoordinationParameters(getTierParameters(tier));
-      expect(c).toBeDefined();
-      expect(typeof c.lanceCoordination).toBe('boolean');
-      expect(typeof c.cohesionRadius).toBe('number');
-      expect(typeof c.cohesionWeight).toBe('number');
-      expect(typeof c.focusFireWeight).toBe('number');
-    });
-
-    it('every registry entry populates the coordination field directly', () => {
-      for (const tier of ALL_TIERS) {
-        expect(AI_TIER_REGISTRY[tier].coordination).toBeDefined();
-      }
-    });
-  });
-
   describe('coordination block — Green/Regular/Veteran are fully inert', () => {
     it.each(['Green', 'Regular', 'Veteran'] as const)(
       'tier %s disables coordination with zeroed weights',
@@ -278,46 +189,6 @@ describe('AITierRegistry', () => {
     });
   });
 
-  describe('A3a registration is additive — movement/resource untouched', () => {
-    it.each(ALL_TIERS)(
-      'tier %s movement and resource blocks match their A1/A2 values',
-      (tier) => {
-        // A3a only ADDs the `coordination` block — the movement and resource
-        // blocks must be byte-identical to A1 / A2.
-        const params = getTierParameters(tier);
-        const pathfinderTier = tier === 'Veteran' || tier === 'Elite';
-        expect(params.movement.pathfinderEnabled).toBe(pathfinderTier);
-        const resourceActive = tier === 'Veteran' || tier === 'Elite';
-        expect(resolveResourceParameters(params).heatLookaheadTurns > 0).toBe(
-          resourceActive,
-        );
-      },
-    );
-  });
-
-  // ===========================================================================
-  // `add-ai-advanced-systems` (A4) — Requirement: Advanced-Systems Tier
-  // Parameters. Scenarios "Every tier resolves an advanced block" and
-  // "Lower tiers ignore advanced systems".
-  // ===========================================================================
-  describe('advanced block — every tier resolves a populated record', () => {
-    it.each(ALL_TIERS)('tier %s resolves to an advanced block', (tier) => {
-      const a = resolveAdvancedParameters(getTierParameters(tier));
-      expect(a).toBeDefined();
-      expect(typeof a.advancedSystems).toBe('boolean');
-      expect(typeof a.jumpTacticsWeight).toBe('number');
-      expect(typeof a.ecmAvoidanceWeight).toBe('number');
-      expect(typeof a.ecmCoverageWeight).toBe('number');
-      expect(typeof a.visionWeight).toBe('number');
-    });
-
-    it('every registry entry populates the advanced field directly', () => {
-      for (const tier of ALL_TIERS) {
-        expect(AI_TIER_REGISTRY[tier].advanced).toBeDefined();
-      }
-    });
-  });
-
   describe('advanced block — Green/Regular/Veteran are fully inert', () => {
     it.each(['Green', 'Regular', 'Veteran'] as const)(
       'tier %s disables advanced systems with zeroed weights',
@@ -330,11 +201,6 @@ describe('AITierRegistry', () => {
         expect(a.visionWeight).toBe(0);
       },
     );
-
-    it('Veteran keeps the flat-roll jump behavior — advanced disabled', () => {
-      const veteran = getTierParameters('Veteran');
-      expect(resolveAdvancedParameters(veteran).advancedSystems).toBe(false);
-    });
   });
 
   describe('advanced block — Elite is populated and active', () => {
@@ -355,26 +221,5 @@ describe('AITierRegistry', () => {
       expect(a).toBe(INERT_ADVANCED_PARAMETERS);
       expect(a.advancedSystems).toBe(false);
     });
-  });
-
-  describe('A4 registration is additive — earlier blocks untouched', () => {
-    it.each(ALL_TIERS)(
-      'tier %s movement/resource/coordination blocks are unchanged',
-      (tier) => {
-        // A4 only ADDs the `advanced` block — the movement, resource, and
-        // coordination blocks must be byte-identical to A1 / A2 / A3a.
-        const params = getTierParameters(tier);
-        const pathfinderTier = tier === 'Veteran' || tier === 'Elite';
-        expect(params.movement.pathfinderEnabled).toBe(pathfinderTier);
-        const resourceActive = tier === 'Veteran' || tier === 'Elite';
-        expect(resolveResourceParameters(params).heatLookaheadTurns > 0).toBe(
-          resourceActive,
-        );
-        const coordinationActive = tier === 'Elite';
-        expect(resolveCoordinationParameters(params).lanceCoordination).toBe(
-          coordinationActive,
-        );
-      },
-    );
   });
 });

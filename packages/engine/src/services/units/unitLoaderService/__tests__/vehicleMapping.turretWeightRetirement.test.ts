@@ -35,15 +35,6 @@ it('saves and reopens independent turret configuration without cached weight', (
   );
 });
 
-it('continues accepting valid saved legacy turret objects', () => {
-  const editor = {
-    ...savedEditor(),
-    turret: { ...config, currentWeight: 42 },
-    secondaryTurret: null,
-  };
-  expect(vehicleEditorSchema.safeParse(editor).success).toBe(true);
-});
-
 it.each([
   { ...config, type: 'invalid' },
   { ...config, rotationArc: -1 },

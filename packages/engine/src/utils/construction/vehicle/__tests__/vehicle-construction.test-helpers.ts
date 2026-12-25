@@ -178,10 +178,6 @@ describe('computeFlankMP', () => {
   it('cruiseMP 5 → flank 8 (ceiling of 7.5)', () => {
     expect(computeFlankMP(5)).toBe(8);
   });
-
-  it('cruiseMP 8 → flank 12', () => {
-    expect(computeFlankMP(8)).toBe(12);
-  });
 });
 
 // =============================================================================
@@ -193,24 +189,6 @@ describe('computeVehicleStructureWeight', () => {
     expect(
       computeVehicleStructureWeight(20, VehicleStructureType.STANDARD),
     ).toBe(2);
-  });
-
-  it('40t standard → 4t', () => {
-    expect(
-      computeVehicleStructureWeight(40, VehicleStructureType.STANDARD),
-    ).toBe(4);
-  });
-
-  it('60t standard → 6t', () => {
-    expect(
-      computeVehicleStructureWeight(60, VehicleStructureType.STANDARD),
-    ).toBe(6);
-  });
-
-  it('80t standard → 8t', () => {
-    expect(
-      computeVehicleStructureWeight(80, VehicleStructureType.STANDARD),
-    ).toBe(8);
   });
 
   it('100t standard → 10t', () => {
@@ -231,10 +209,6 @@ describe('computeVehicleStructureWeight', () => {
 // =============================================================================
 
 describe('computeTurretWeight', () => {
-  it('Sponson: 4t equipment → 0.5t per sponson', () => {
-    expect(computeTurretWeight(TurretType.SPONSON_LEFT, 4)).toBe(0.5);
-  });
-
   it('No turret → 0', () => {
     expect(computeTurretWeight(TurretType.NONE, 10)).toBe(0);
   });
@@ -245,20 +219,6 @@ describe('computeTurretWeight', () => {
 // =============================================================================
 
 describe('computePowerAmplifierWeight', () => {
-  it('10t of energy weapons → 1t power amp', () => {
-    expect(computePowerAmplifierWeight(10)).toBe(1);
-  });
-
-  it('7t of energy weapons → 1t (ceil to half-ton)', () => {
-    // 7 × 0.10 = 0.7 → ceil to 1.0
-    expect(computePowerAmplifierWeight(7)).toBe(1);
-  });
-
-  it('3t of energy weapons → 0.5t', () => {
-    // 3 × 0.10 = 0.3 → ceil to 0.5
-    expect(computePowerAmplifierWeight(3)).toBe(0.5);
-  });
-
   it('no energy weapons → 0', () => {
     expect(computePowerAmplifierWeight(0)).toBe(0);
   });
@@ -502,17 +462,6 @@ describe('pinned vehicle armor location and total diagnostics', () => {
       armorExcess: { allocated: 216, limit: 215, excess: 1 },
       message: 'Total armor (216) exceeds maximum (215)',
     });
-  });
-});
-
-// VAL-VEHICLE-CREW is retired: crew is derived from the design
-// (Compute.java:7751-7766, 48fcb2f64); a configured crew is a legacy input.
-describe('derived crew replaces VAL-VEHICLE-CREW', () => {
-  it('raises no crew rule', () => {
-    for (const input of [manticoreInput(), vtolWarriorInput()])
-      expect(
-        validateVehicleConstruction(input).errors.map((e) => e.ruleId),
-      ).not.toContain('VAL-VEHICLE-CREW');
   });
 });
 

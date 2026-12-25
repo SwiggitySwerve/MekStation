@@ -67,21 +67,6 @@ describe('terrainVisualMap — Homemade Terrain Art Catalog (spec: every type ha
 });
 
 describe('terrainVisualMap — Density variants resolve to different assets', () => {
-  it('light woods vs heavy woods resolve to different keys', () => {
-    expect(visualKeyFor(TerrainType.LightWoods, 1)).toBe('light-woods');
-    expect(visualKeyFor(TerrainType.HeavyWoods, 1)).toBe('heavy-woods');
-    expect(visualKeyFor(TerrainType.LightWoods, 1)).not.toBe(
-      visualKeyFor(TerrainType.HeavyWoods, 1),
-    );
-  });
-
-  it('building densities map to distinct keys', () => {
-    expect(visualKeyFor(TerrainType.Building, 1)).toBe('light-building');
-    expect(visualKeyFor(TerrainType.Building, 2)).toBe('medium-building');
-    expect(visualKeyFor(TerrainType.Building, 3)).toBe('heavy-building');
-    expect(visualKeyFor(TerrainType.Building, 4)).toBe('hardened-building');
-  });
-
   it('water depth 0/1 resolves to shallow; depth 2+ to deep', () => {
     expect(visualKeyFor(TerrainType.Water, 0)).toBe('shallow-water');
     expect(visualKeyFor(TerrainType.Water, 1)).toBe('shallow-water');

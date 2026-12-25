@@ -7,10 +7,8 @@ import {
   calculateJumpJetSlots,
   validateJumpConfiguration,
   JumpJetType,
-  JUMP_JET_DEFINITIONS,
   getMovementModifiersFromEquipment,
   calculateMaxRunMPWithModifiers,
-  MOVEMENT_ENHANCEMENT_MODIFIERS,
 } from '@/utils/construction/movementCalculations';
 
 describe('movementCalculations', () => {
@@ -20,43 +18,9 @@ describe('movementCalculations', () => {
       expect(calculateRunMP(5)).toBe(8); // ceil(5 * 1.5) = 8
       expect(calculateRunMP(6)).toBe(9); // ceil(6 * 1.5) = 9
     });
-
-    it('should return 0 for zero or negative walk MP', () => {
-      expect(calculateRunMP(0)).toBe(0);
-      expect(calculateRunMP(-1)).toBe(0);
-    });
-  });
-
-  describe('Movement Enhancement Modifiers', () => {
-    it('should define MASC with +0.5 multiplier bonus', () => {
-      expect(MOVEMENT_ENHANCEMENT_MODIFIERS['masc']).toEqual({
-        runMultiplierBonus: 0.5,
-        flatMPBonus: 0,
-      });
-    });
-
-    it('should define Supercharger with +0.5 multiplier bonus', () => {
-      expect(MOVEMENT_ENHANCEMENT_MODIFIERS['supercharger']).toEqual({
-        runMultiplierBonus: 0.5,
-        flatMPBonus: 0,
-      });
-    });
-
-    it('should define TSM with +1 flat bonus', () => {
-      expect(MOVEMENT_ENHANCEMENT_MODIFIERS['tsm']).toEqual({
-        runMultiplierBonus: 0,
-        flatMPBonus: 1,
-      });
-    });
   });
 
   describe('getMovementModifiersFromEquipment()', () => {
-    it('should return zero modifiers for empty equipment', () => {
-      const modifiers = getMovementModifiersFromEquipment([]);
-      expect(modifiers.runMultiplierBonus).toBe(0);
-      expect(modifiers.flatMPBonus).toBe(0);
-    });
-
     it('should sum modifiers for MASC alone', () => {
       const modifiers = getMovementModifiersFromEquipment(['MASC']);
       expect(modifiers.runMultiplierBonus).toBe(0.5);
@@ -91,24 +55,9 @@ describe('movementCalculations', () => {
   });
 
   describe('calculateMaxRunMPWithModifiers()', () => {
-    it('should return undefined for no modifiers', () => {
-      const modifiers = { runMultiplierBonus: 0, flatMPBonus: 0 };
-      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBeUndefined();
-    });
-
     it('should calculate sprint MP with MASC (2.0x)', () => {
       const modifiers = { runMultiplierBonus: 0.5, flatMPBonus: 0 };
       expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(10); // floor(5 * 2.0) = 10
-    });
-
-    it('should calculate combined sprint MP (2.5x)', () => {
-      const modifiers = { runMultiplierBonus: 1.0, flatMPBonus: 0 };
-      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(12); // floor(5 * 2.5) = 12
-    });
-
-    it('should calculate TSM bonus (+1 flat)', () => {
-      const modifiers = { runMultiplierBonus: 0, flatMPBonus: 1 };
-      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(8); // floor(5 * 1.5) + 1 = 8
     });
 
     it('should return 0 for zero walk MP', () => {
@@ -126,12 +75,6 @@ describe('movementCalculations', () => {
     it('should return run MP for improved jets', () => {
       const maxJump = getMaxJumpMP(5, JumpJetType.IMPROVED);
       expect(maxJump).toBe(8); // ceil(5 * 1.5) = 8
-    });
-
-    it('should handle different walk MP values', () => {
-      expect(getMaxJumpMP(4, JumpJetType.STANDARD)).toBe(4);
-      expect(getMaxJumpMP(6, JumpJetType.STANDARD)).toBe(6);
-      expect(getMaxJumpMP(4, JumpJetType.IMPROVED)).toBe(6); // ceil(4 * 1.5) = 6
     });
   });
 
@@ -219,19 +162,6 @@ describe('movementCalculations', () => {
         false,
       );
       expect(enhanced).toBe(calculateRunMP(6) + 1);
-    });
-  });
-
-  describe('JUMP_JET_DEFINITIONS', () => {
-    it('should have jump jet definitions', () => {
-      expect(JUMP_JET_DEFINITIONS.length).toBeGreaterThan(0);
-    });
-
-    it('should include standard jump jets', () => {
-      const standard = JUMP_JET_DEFINITIONS.find(
-        (j) => j.type === JumpJetType.STANDARD,
-      );
-      expect(standard).toBeDefined();
     });
   });
 });

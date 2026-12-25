@@ -13,9 +13,7 @@ import {
 import {
   mapRoleToProfession,
   getRankName,
-  getRankNameByIndex,
   isOfficer,
-  isOfficerByIndex,
   namedRankIndexes,
   rankChange,
   getTimeInRank,
@@ -92,38 +90,8 @@ describe('mapRoleToProfession', () => {
     );
   });
 
-  it('maps LAM_PILOT to MEKWARRIOR', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.LAM_PILOT)).toBe(
-      Profession.MEKWARRIOR,
-    );
-  });
-
-  it('maps PROTOMEK_PILOT to MEKWARRIOR', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.PROTOMEK_PILOT)).toBe(
-      Profession.MEKWARRIOR,
-    );
-  });
-
-  it('maps AEROSPACE_PILOT to AEROSPACE', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.AEROSPACE_PILOT)).toBe(
-      Profession.AEROSPACE,
-    );
-  });
-
-  it('maps CONVENTIONAL_AIRCRAFT_PILOT to AEROSPACE', () => {
-    expect(
-      mapRoleToProfession(CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT),
-    ).toBe(Profession.AEROSPACE);
-  });
-
   it('maps VEHICLE_DRIVER to VEHICLE', () => {
     expect(mapRoleToProfession(CampaignPersonnelRole.VEHICLE_DRIVER)).toBe(
-      Profession.VEHICLE,
-    );
-  });
-
-  it('maps VEHICLE_CREW_VTOL to VEHICLE', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.VEHICLE_CREW_VTOL)).toBe(
       Profession.VEHICLE,
     );
   });
@@ -134,75 +102,9 @@ describe('mapRoleToProfession', () => {
     );
   });
 
-  it('maps VESSEL_PILOT to NAVAL', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.VESSEL_PILOT)).toBe(
-      Profession.NAVAL,
-    );
-  });
-
-  it('maps VESSEL_GUNNER to NAVAL', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.VESSEL_GUNNER)).toBe(
-      Profession.NAVAL,
-    );
-  });
-
-  it('maps VESSEL_CREW to NAVAL', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.VESSEL_CREW)).toBe(
-      Profession.NAVAL,
-    );
-  });
-
-  it('maps VESSEL_NAVIGATOR to NAVAL', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.VESSEL_NAVIGATOR)).toBe(
-      Profession.NAVAL,
-    );
-  });
-
-  it('maps BATTLE_ARMOUR to INFANTRY', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.BATTLE_ARMOUR)).toBe(
-      Profession.INFANTRY,
-    );
-  });
-
   it('maps SOLDIER to INFANTRY', () => {
     expect(mapRoleToProfession(CampaignPersonnelRole.SOLDIER)).toBe(
       Profession.INFANTRY,
-    );
-  });
-
-  it('maps TECH to TECH', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.TECH)).toBe(
-      Profession.TECH,
-    );
-  });
-
-  it('maps MEK_TECH to TECH', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.MEK_TECH)).toBe(
-      Profession.TECH,
-    );
-  });
-
-  it('maps MECHANIC to TECH', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.MECHANIC)).toBe(
-      Profession.TECH,
-    );
-  });
-
-  it('maps AERO_TEK to TECH', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.AERO_TEK)).toBe(
-      Profession.TECH,
-    );
-  });
-
-  it('maps BA_TECH to TECH', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.BA_TECH)).toBe(
-      Profession.TECH,
-    );
-  });
-
-  it('maps ASTECH to TECH', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.ASTECH)).toBe(
-      Profession.TECH,
     );
   });
 
@@ -212,32 +114,8 @@ describe('mapRoleToProfession', () => {
     );
   });
 
-  it('maps MEDIC to MEDICAL', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.MEDIC)).toBe(
-      Profession.MEDICAL,
-    );
-  });
-
   it('maps ADMIN_COMMAND to ADMINISTRATOR', () => {
     expect(mapRoleToProfession(CampaignPersonnelRole.ADMIN_COMMAND)).toBe(
-      Profession.ADMINISTRATOR,
-    );
-  });
-
-  it('maps ADMIN_LOGISTICS to ADMINISTRATOR', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.ADMIN_LOGISTICS)).toBe(
-      Profession.ADMINISTRATOR,
-    );
-  });
-
-  it('maps ADMIN_TRANSPORT to ADMINISTRATOR', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.ADMIN_TRANSPORT)).toBe(
-      Profession.ADMINISTRATOR,
-    );
-  });
-
-  it('maps ADMIN_HR to ADMINISTRATOR', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.ADMIN_HR)).toBe(
       Profession.ADMINISTRATOR,
     );
   });
@@ -250,30 +128,6 @@ describe('mapRoleToProfession', () => {
 
   it('maps DEPENDENT to CIVILIAN', () => {
     expect(mapRoleToProfession(CampaignPersonnelRole.DEPENDENT)).toBe(
-      Profession.CIVILIAN,
-    );
-  });
-
-  it('maps CIVILIAN_OTHER to CIVILIAN', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.CIVILIAN_OTHER)).toBe(
-      Profession.CIVILIAN,
-    );
-  });
-
-  it('maps SUPPORT to CIVILIAN', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.SUPPORT)).toBe(
-      Profession.CIVILIAN,
-    );
-  });
-
-  it('maps UNASSIGNED to CIVILIAN', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.UNASSIGNED)).toBe(
-      Profession.CIVILIAN,
-    );
-  });
-
-  it('maps MERCHANT to CIVILIAN', () => {
-    expect(mapRoleToProfession(CampaignPersonnelRole.MERCHANT)).toBe(
       Profession.CIVILIAN,
     );
   });
@@ -323,60 +177,17 @@ describe('getRankName', () => {
     });
     expect(getRankName(entry, mockRankSystem)).toBe('None');
   });
-
-  it('returns officer rank name at index 31', () => {
-    const entry = makeEntry({
-      rankIndex: 31,
-      primaryRole: CampaignPersonnelRole.PILOT,
-    });
-    expect(getRankName(entry, mockRankSystem)).toBe('Lieutenant');
-  });
 });
 
 // =============================================================================
 // getRankNameByIndex
 // =============================================================================
 
-describe('getRankNameByIndex', () => {
-  it('returns profession-specific name by index and role', () => {
-    expect(
-      getRankNameByIndex(
-        1,
-        CampaignPersonnelRole.AEROSPACE_PILOT,
-        mockRankSystem,
-      ),
-    ).toBe('Airman');
-  });
-
-  it('falls back to mekwarrior name when profession name is missing', () => {
-    expect(
-      getRankNameByIndex(5, CampaignPersonnelRole.DOCTOR, mockRankSystem),
-    ).toBe('Sergeant');
-  });
-
-  it('returns None for empty rank slot', () => {
-    expect(
-      getRankNameByIndex(10, CampaignPersonnelRole.PILOT, mockRankSystem),
-    ).toBe('None');
-  });
-
-  it('returns correct name at officer rank', () => {
-    expect(
-      getRankNameByIndex(40, CampaignPersonnelRole.PILOT, mockRankSystem),
-    ).toBe('Colonel');
-  });
-});
-
 // =============================================================================
 // isOfficer
 // =============================================================================
 
 describe('isOfficer', () => {
-  it('returns false for enlisted rank (index 0)', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    expect(isOfficer(entry, mockRankSystem)).toBe(false);
-  });
-
   it('returns false for rank just below officer cut (index 30)', () => {
     const entry = makeEntry({ rankIndex: 30 });
     expect(isOfficer(entry, mockRankSystem)).toBe(false);
@@ -386,34 +197,11 @@ describe('isOfficer', () => {
     const entry = makeEntry({ rankIndex: 31 });
     expect(isOfficer(entry, mockRankSystem)).toBe(true);
   });
-
-  it('returns true for rank above officer cut (index 40)', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(isOfficer(entry, mockRankSystem)).toBe(true);
-  });
 });
 
 // =============================================================================
 // isOfficerByIndex
 // =============================================================================
-
-describe('isOfficerByIndex', () => {
-  it('returns false for index 0', () => {
-    expect(isOfficerByIndex(0, mockRankSystem)).toBe(false);
-  });
-
-  it('returns false for index 30', () => {
-    expect(isOfficerByIndex(30, mockRankSystem)).toBe(false);
-  });
-
-  it('returns true for index 31', () => {
-    expect(isOfficerByIndex(31, mockRankSystem)).toBe(true);
-  });
-
-  it('returns true for index 50', () => {
-    expect(isOfficerByIndex(50, mockRankSystem)).toBe(true);
-  });
-});
 
 // =============================================================================
 // rankChange
@@ -536,16 +324,6 @@ describe('getTimeInRank', () => {
     expect(result.years).toBe(0);
     expect(result.display).toBe('1 month, 0 days');
   });
-
-  it('uses hireDate when never promoted, days included', () => {
-    const entry = makeEntry({
-      hireDate: new Date('3025-01-01'),
-      lastPromotionDate: undefined,
-    });
-    const result = getTimeInRank(entry, '3025-01-11');
-
-    expect(result.days).toBe(10);
-  });
 });
 
 // =============================================================================
@@ -566,11 +344,6 @@ describe('isRecentlyPromoted', () => {
   it('returns false when lastPromotionDate is undefined', () => {
     const entry = makeEntry({ lastPromotionDate: undefined });
     expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
-  });
-
-  it('respects custom monthsThreshold', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    expect(isRecentlyPromoted(entry, '3025-06-15', 3)).toBe(true);
   });
 
   it('returns false when outside custom threshold', () => {

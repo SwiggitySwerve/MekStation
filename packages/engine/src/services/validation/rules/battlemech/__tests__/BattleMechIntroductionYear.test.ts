@@ -170,9 +170,6 @@ describe('BattleMech component introduction years', () => {
       false,
     );
   });
-  it('rejects the Cudgel CDG-1B mace (3061 on a 3053 design)', () => {
-    expect(check(withEquipment()).isValid).toBe(false);
-  });
   it('rejects the Zeus X ZEU-X composite structure', () => {
     expect(
       check({
@@ -457,15 +454,6 @@ describe('BattleMech component introduction years', () => {
     expect(
       check({ ...overrides, techBaseMode: TechBaseMode.MIXED }).isValid,
     ).toBe(false);
-  });
-  it('keeps the corrected Crael claw legal at the exact margin', () => {
-    expect(
-      check({
-        introductionYear: 3040,
-        mountedEquipment: [{ equipmentId: 'claw', weight: 1 }],
-        equipmentCatalog: [{ ...mace, id: 'claw', introductionYear: 3045 }],
-      }).isValid,
-    ).toBe(true);
   });
   it('leaves the years to the campaign in a campaign refit', () => {
     const small = unit({

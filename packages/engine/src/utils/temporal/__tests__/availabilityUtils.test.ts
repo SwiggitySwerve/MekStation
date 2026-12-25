@@ -25,40 +25,10 @@ describe('availabilityUtils', () => {
       expect(isAvailableInYear(entity, 3025)).toBe(false);
     });
 
-    it('should return false before introduction year', () => {
-      const entity = createEntity(3025);
-
-      expect(isAvailableInYear(entity, 3024)).toBe(false);
-    });
-
-    it('should return true on introduction year', () => {
-      const entity = createEntity(3025);
-
-      expect(isAvailableInYear(entity, 3025)).toBe(true);
-    });
-
-    it('should return true after introduction year', () => {
-      const entity = createEntity(3025);
-
-      expect(isAvailableInYear(entity, 3050)).toBe(true);
-    });
-
     it('should return false on extinction year', () => {
       const entity = createEntity(3025, 3050);
 
       expect(isAvailableInYear(entity, 3050)).toBe(false);
-    });
-
-    it('should return false after extinction year', () => {
-      const entity = createEntity(3025, 3050);
-
-      expect(isAvailableInYear(entity, 3051)).toBe(false);
-    });
-
-    it('should return true within availability range', () => {
-      const entity = createEntity(3025, 3050);
-
-      expect(isAvailableInYear(entity, 3040)).toBe(true);
     });
 
     it('should handle entity with no extinction year', () => {

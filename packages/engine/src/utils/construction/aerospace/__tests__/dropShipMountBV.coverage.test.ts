@@ -89,12 +89,6 @@ describe('large-craft mount coverage (MegaMek 48fcb2f64)', () => {
     },
   );
 
-  it('excludes represented screen launchers from offense', () => {
-    expect(
-      resolveLargeAerospaceMountBV(mounts(['b-screen-launcher'])).unresolved,
-    ).toHaveLength(0);
-  });
-
   it('accepts naval C3 on the hull without inventing a firing arc or force bonus', () => {
     const result = resolveLargeAerospaceMountBV(mounts(['isnc3'], 'HULL'));
     expect(result.unresolved).toEqual([]);

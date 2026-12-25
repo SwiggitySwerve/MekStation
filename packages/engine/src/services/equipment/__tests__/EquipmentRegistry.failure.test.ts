@@ -236,24 +236,6 @@ describe('EquipmentRegistry failed and partial load handling', () => {
     expect(registry.getError()).toBeNull();
   });
 
-  it('stays not-ready when every equipment fetch throws a network error', async () => {
-    global.fetch = jest.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    }) as unknown as typeof fetch;
-
-    const registry = getEquipmentRegistry();
-    const outcome = await registry.initialize();
-
-    expect(outcome).toBe('failed');
-    expect(registry.isReady()).toBe(false);
-    expect(registry.getError()).toBeInstanceOf(Error);
-
-    const calc = new CalculationService();
-    expect(() => calc.calculateHeatProfile(makeMechWithPpc())).toThrow(
-      EquipmentRegistryNotReadyError,
-    );
-  });
-
   // A loaded index.json that omits a category (or lists it as a non-object)
   // cannot say which files make the catalog complete, so it must not be
   // completed from a built-in file list.

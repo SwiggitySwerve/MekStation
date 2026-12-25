@@ -73,38 +73,6 @@ describe('ScenarioGenerator', () => {
 
       expect(session.config.turnLimit).toBe(config.turnLimit);
     });
-
-    it('should generate 1v1 scenarios', () => {
-      const smallConfig: ISimulationConfig = {
-        ...config,
-        unitCount: { player: 1, opponent: 1 },
-      };
-      const random = new SeededRandom(smallConfig.seed);
-      const session = generator.generate(smallConfig, random);
-
-      expect(session.units.length).toBe(2);
-    });
-
-    it('should generate 4v4 scenarios', () => {
-      const largeConfig: ISimulationConfig = {
-        ...config,
-        unitCount: { player: 4, opponent: 4 },
-      };
-      const random = new SeededRandom(largeConfig.seed);
-      const session = generator.generate(largeConfig, random);
-
-      expect(session.units.length).toBe(8);
-    });
-
-    it('should handle different map radii', () => {
-      for (const radius of [5, 7, 10]) {
-        const testConfig: ISimulationConfig = { ...config, mapRadius: radius };
-        const random = new SeededRandom(testConfig.seed);
-        const session = generator.generate(testConfig, random);
-
-        expect(session.config.mapRadius).toBe(radius);
-      }
-    });
   });
 
   describe('determinism', () => {

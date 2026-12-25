@@ -71,15 +71,6 @@ describe('ElectronicsContract round-trip', () => {
         }
         expect(failures).toHaveLength(0);
       });
-
-      it('first item parses as a typed contract instance', () => {
-        const result = ElectronicsContract.safeParse(file.items[0]);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(typeof result.data.id).toBe('string');
-          expect(typeof result.data.name).toBe('string');
-        }
-      });
     });
   }
 

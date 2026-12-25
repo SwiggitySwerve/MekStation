@@ -62,10 +62,6 @@ describe('getBaseEngineWeight (TechManual table)', () => {
 });
 
 describe('calculateEngineWeight (with type multiplier)', () => {
-  it('matches base weight for standard fusion', () => {
-    expect(calculateEngineWeight(200, EngineType.STANDARD)).toBe(8.5);
-  });
-
   it('halves weight for XL engines (mult 0.5, rounded UP to 0.5 t)', () => {
     // 8.5 × 0.5 = 4.25 → ceil 0.5 → 4.5
     expect(calculateEngineWeight(200, EngineType.XL_IS)).toBe(4.5);

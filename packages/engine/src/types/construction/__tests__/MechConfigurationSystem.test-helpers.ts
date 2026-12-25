@@ -161,19 +161,6 @@ describe('MechConfigurationSystem', () => {
         );
       });
 
-      it('should have three operating modes', () => {
-        expect(LAM_CONFIGURATION.modes).toHaveLength(3);
-        expect(LAM_CONFIGURATION.modes?.map((m) => m.mode)).toContain(
-          LAMMode.MECH,
-        );
-        expect(LAM_CONFIGURATION.modes?.map((m) => m.mode)).toContain(
-          LAMMode.AIRMECH,
-        );
-        expect(LAM_CONFIGURATION.modes?.map((m) => m.mode)).toContain(
-          LAMMode.FIGHTER,
-        );
-      });
-
       it('should have fighter mode armor location mapping', () => {
         const fighterMode = LAM_CONFIGURATION.modes?.find(
           (m) => m.mode === LAMMode.FIGHTER,

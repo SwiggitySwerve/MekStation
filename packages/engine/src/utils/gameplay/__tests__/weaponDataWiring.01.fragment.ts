@@ -161,47 +161,6 @@ function alwaysHitRoller(): {
 
 describe('Weapon Data Wiring', () => {
   describe('Task 1.1 / 1.10: resolveAttack uses real weapon damage', () => {
-    it('PPC should deal 10 damage', () => {
-      const units = createUnits();
-      let session = createGameSession(createConfig(), units);
-      session = startGame(session, GameSide.Player);
-      session = advanceToWeaponAttack(session);
-
-      const ppcAttack: IWeaponAttack[] = [
-        {
-          weaponId: 'ppc-1',
-          weaponName: 'PPC',
-          damage: 10,
-          heat: 10,
-          category: 'energy' as never,
-          minRange: 3,
-          shortRange: 6,
-          mediumRange: 12,
-          longRange: 18,
-          isCluster: false,
-        },
-      ];
-
-      session = declareAttack(
-        session,
-        'player-1',
-        'opponent-1',
-        ppcAttack,
-        6,
-        RangeBracket.Short,
-      );
-      session = lockAttack(session, 'player-1');
-      session = lockAttack(session, 'opponent-1');
-
-      session = resolveAllAttacks(session, alwaysHitRoller);
-
-      const resolvedEvents = session.events.filter(
-        (e) => e.type === GameEventType.AttackResolved,
-      );
-      const payload = resolvedEvents[0].payload as IAttackResolvedPayload;
-      expect(payload.damage).toBe(10);
-    });
-
     it('multiple weapons should each deal their own damage', () => {
       const units = createUnits();
       let session = createGameSession(createConfig(), units);

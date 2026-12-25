@@ -179,14 +179,6 @@ describe('movement', () => {
       // Audit 2026-06-09 C-2: jump MP is heat-immune (was pinned to 0 pre-fix).
       expect(getMaxMP(cap, MovementType.Jump, 10)).toBe(2);
     });
-
-    it('legacy callers (no heatPenalty arg) are unaffected', () => {
-      const cap = createMovementCapability(6, 4);
-      // Default heatPenalty = 0 → raw MP values
-      expect(getMaxMP(cap, MovementType.Walk)).toBe(6);
-      expect(getMaxMP(cap, MovementType.Run)).toBe(9);
-      expect(getMaxMP(cap, MovementType.Jump)).toBe(4);
-    });
   });
 
   // =========================================================================

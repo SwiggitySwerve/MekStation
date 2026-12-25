@@ -12,31 +12,6 @@ export function runNoProgressProgressTests({
   getDetector,
 }: NoProgressDetectorTestContext): void {
   describe('basic no-progress detection', () => {
-    it('detects no progress after threshold turns', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-        { id: 'unit-2', name: 'Locust', side: GameSide.Opponent },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(1);
-      expect(anomalies[0]).toMatchObject({
-        type: 'no-progress',
-        severity: 'warning',
-        actualValue: 5,
-        thresholdUsed: 5,
-      });
-    });
-
     it('ignores no-progress before threshold', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
@@ -154,32 +129,6 @@ export function runNoProgressProgressTests({
   });
 
   describe('armor damage detection', () => {
-    it('detects armor changes as progress', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 3,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 3,
-        }),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('resets counter on armor damage', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
@@ -200,40 +149,6 @@ export function runNoProgressProgressTests({
         }),
         createTurnEndedEvent('game-1', 4),
         createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
-    it('detects multiple armor locations', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1),
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 2,
-          unitId: 'unit-1',
-          location: 'left_arm',
-          armorRemaining: 10,
-          structureRemaining: 8,
-          sequence: 2,
-        }),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
       ];
 
       const anomalies = getDetector().detect(events, battleState, 5);

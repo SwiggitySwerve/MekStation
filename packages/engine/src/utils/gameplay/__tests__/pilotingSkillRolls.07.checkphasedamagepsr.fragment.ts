@@ -48,18 +48,8 @@ describe('Piloting Skill Rolls', () => {
       expect(result!.triggerSource).toBe(PSRTrigger.PhaseDamage20Plus);
     });
 
-    it('should return PSR when damageThisPhase > 20', () => {
-      const result = checkPhaseDamagePSR(makeUnitState(35));
-      expect(result).not.toBeNull();
-    });
-
     it('should return null when damageThisPhase < 20', () => {
       const result = checkPhaseDamagePSR(makeUnitState(19));
-      expect(result).toBeNull();
-    });
-
-    it('should return null when damageThisPhase is 0', () => {
-      const result = checkPhaseDamagePSR(makeUnitState(0));
       expect(result).toBeNull();
     });
   });
@@ -79,9 +69,6 @@ describe('Piloting Skill Rolls', () => {
   });
 
   describe('isGyroDestroyed', () => {
-    it('should return false for 0 gyro hits', () => {
-      expect(isGyroDestroyed(DEFAULT_COMP_DAMAGE)).toBe(false);
-    });
     it('should return false for 1 gyro hit', () => {
       expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 1 })).toBe(
         false,

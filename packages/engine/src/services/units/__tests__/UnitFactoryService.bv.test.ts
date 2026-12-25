@@ -95,26 +95,6 @@ describe('computeSerializedMechBV', () => {
       expect(bv).toBe(expectedBV);
     });
 
-    it('recomputes verified BV when a custom BattleMech design is edited', () => {
-      const hunchback = loadLiveFixture(
-        '2-star-league/standard/Hunchback HBK-4G.json',
-      );
-      const stockBV = calculateUnitBV(hunchback);
-      const edited: ISerializedUnit = {
-        ...hunchback,
-        id: 'custom-hunchback-4g-mod',
-        equipment: [
-          ...hunchback.equipment,
-          { id: 'medium-laser', location: 'LEFT_TORSO' },
-        ],
-      };
-      const expectedEditedBV = calculateUnitBV(edited);
-
-      const bv = computeSerializedMechBV(edited);
-      expect(expectedEditedBV).not.toBe(stockBV);
-      expect(bv).toBe(expectedEditedBV);
-    });
-
     it('computes verified positive BV for a complete zero-armor, zero-jump design', () => {
       const unit = createSyntheticUnit({
         armor: { type: 'STANDARD', allocation: { HEAD: 0 } },

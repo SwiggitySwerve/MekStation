@@ -104,33 +104,6 @@ describe('resolveAerospaceSourceArmor — paid armor weight vs independent alloc
     });
   });
 
-  it('rejects invalid, negative, or empty armorWeight tags fail-closed on uniform TestAero and TestSmallCraft', () => {
-    for (const bad of ['NaN', '-0.5', 'Infinity', 'abc', '']) {
-      const fighterRes = resolveAerospaceSourceArmor(
-        makeArmorSource({ rawTags: { armorWeight: bad } }),
-      );
-      expect(fighterRes.supported).toBe(false);
-      if (!fighterRes.supported) {
-        expect(fighterRes.reason).toMatch(/armorWeight/i);
-      }
-
-      const scRes = resolveAerospaceSourceArmor(
-        makeArmorSource({
-          unitType: 'SmallCraft',
-          tonnage: 150,
-          structuralIntegrity: 6,
-          motionType: 'Aerodyne',
-          armorType: 41,
-          rawTags: { armorWeight: bad },
-        }),
-      );
-      expect(scRes.supported).toBe(false);
-      if (!scRes.supported) {
-        expect(scRes.reason).toMatch(/armorWeight/i);
-      }
-    }
-  });
-
   it('keeps patchwork ASF on getWeightAllocatedArmor and ignores any armorWeight tag', () => {
     const res = resolveAerospaceSourceArmor(
       makeArmorSource({

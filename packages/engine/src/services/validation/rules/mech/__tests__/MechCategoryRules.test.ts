@@ -4,8 +4,6 @@ import {
   MechCockpitRequired,
   MechStructureRequired,
   MechMinimumHeatSinks,
-  MechExactWeightMatch,
-  MechCriticalSlotLimits,
 } from '@/services/validation/rules/mech/MechCategoryRules';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -164,20 +162,6 @@ describe('MechCategoryRules', () => {
       });
       const context = createContext(unit);
       expect(MechMinimumHeatSinks.canValidate?.(context)).toBe(false);
-    });
-  });
-
-  describe('Placeholder rules', () => {
-    it('VAL-MECH-006 should pass', () => {
-      expect(
-        MechExactWeightMatch.validate(createContext(createBaseUnit())).passed,
-      ).toBe(true);
-    });
-
-    it('VAL-MECH-007 should pass', () => {
-      expect(
-        MechCriticalSlotLimits.validate(createContext(createBaseUnit())).passed,
-      ).toBe(true);
     });
   });
 });

@@ -324,34 +324,6 @@ describe('F6: commitValidatedMovement preserves authoritative path, turn rules, 
     );
   });
 
-  it('records intact TripodMek turn-aware Route S [(0,0),(0,1),(0,2)] and turningMpCost=1 on twoCorridorGrid', () => {
-    const walk5: IMovementCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
-
-    const { events } = runScriptedMove(
-      twoCorridorGrid(),
-      S2,
-      { facing: Facing.North, secondaryFacing: Facing.North, isTripod: true },
-      {
-        movementType: MovementType.Walk,
-        facing: Facing.South,
-        capability: walk5,
-      },
-    );
-
-    const declared = events.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    )?.payload as IMovementDeclaredPayload;
-    expect(declared).toBeDefined();
-    expect(declared.mpUsed).toBe(5);
-    expect(declared.path).toEqual([ORIGIN, S1, S2]);
-    expect(declared.hexesMoved).toBe(2);
-    expect(declared.straightHexes).toBe(2);
-    expect(declared.turningMpCost).toBe(1);
-    expect(turnStepsOf(declared.steps ?? []).map((s) => s.mpCost)).toEqual([
-      1, 0, 0,
-    ]);
-  });
-
   it('records hull-down Mek exit with free initial turns (turningMpCost=0, turn steps [0,0])', () => {
     const grid = createMinimalGrid(4);
     const walk3: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 0 };

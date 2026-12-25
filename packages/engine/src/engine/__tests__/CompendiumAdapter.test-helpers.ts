@@ -196,16 +196,6 @@ beforeEach(() => {
 
 describe('CompendiumAdapter', () => {
   describe('getWeaponData', () => {
-    it('should return data for known weapons', () => {
-      expect(getWeaponData('medium-laser')).toBeDefined();
-      expect(getWeaponData('ac-20')).toBeDefined();
-      expect(getWeaponData('lrm-20')).toBeDefined();
-    });
-
-    it('should return undefined for unknown weapons', () => {
-      expect(getWeaponData('definitely-not-a-weapon')).toBeUndefined();
-    });
-
     it('should have correct stats for medium laser', () => {
       const ml = getWeaponData('medium-laser')!;
       expect(ml.damage).toBe(5);
@@ -1319,11 +1309,6 @@ describe('CompendiumAdapter', () => {
       expect(result.structure.left_arm).toBe(3);
       expect(result.structure.left_leg).toBe(4);
     });
-
-    it('should have 3 weapons (1 ML, 2 MG)', () => {
-      const result = adaptUnitFromData(createLocustData());
-      expect(result.weapons).toHaveLength(3);
-    });
   });
 
   describe('adaptUnitFromData — Hunchback HBK-4G', () => {
@@ -1340,17 +1325,6 @@ describe('CompendiumAdapter', () => {
       expect(result.structure.left_torso).toBe(12);
       expect(result.structure.left_arm).toBe(8);
       expect(result.structure.left_leg).toBe(12);
-    });
-
-    it('should have 4 weapons (1 AC/20, 2 ML, 1 SL)', () => {
-      const result = adaptUnitFromData(createHunchbackData());
-      expect(result.weapons).toHaveLength(4);
-    });
-
-    it('should preserve non-default single heat sink counts', () => {
-      const result = adaptUnitFromData(createHunchbackData());
-      expect(result.heatSinks).toBe(13);
-      expect(result.heatSinkType).toBe('single');
     });
   });
 

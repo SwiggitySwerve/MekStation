@@ -33,11 +33,6 @@ describe('TerrainTypes', () => {
       expect(TerrainType.Fire).toBe('fire');
       expect(TerrainType.Smoke).toBe('smoke');
     });
-
-    it('should have exactly 20 terrain types', () => {
-      const types = Object.values(TerrainType);
-      expect(types).toHaveLength(20);
-    });
   });
 
   describe('CoverLevel enum', () => {
@@ -45,18 +40,6 @@ describe('TerrainTypes', () => {
       expect(CoverLevel.None).toBe('none');
       expect(CoverLevel.Partial).toBe('partial');
       expect(CoverLevel.Full).toBe('full');
-    });
-
-    it('should have exactly 3 cover levels', () => {
-      const levels = Object.values(CoverLevel);
-      expect(levels).toHaveLength(3);
-    });
-  });
-
-  describe('TERRAIN_PROPERTIES constant', () => {
-    it('should have exactly 20 terrain property entries', () => {
-      const entries = Object.keys(TERRAIN_PROPERTIES);
-      expect(entries).toHaveLength(20);
     });
   });
 

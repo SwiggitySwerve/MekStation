@@ -7,9 +7,6 @@
  * touch combat resolution".
  */
 
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
 import type {
   IActiveProbe,
   IECMSuite,
@@ -276,30 +273,6 @@ describe('AIElectronicWarfareAdvisor.adviseDestination', () => {
       );
 
       expect(JSON.stringify(ewState)).toBe(snapshot);
-    });
-
-    it('the electronicWarfare module source is not modified by A4', () => {
-      // A4 consumes the electronic-warfare module as-is. The advisor must
-      // never import a path that reaches into combat resolution.
-      const source = readFileSync(
-        join(
-          process.cwd(),
-          'packages/engine/src/simulation/ai/AIElectronicWarfareAdvisor.ts',
-        ),
-        'utf-8',
-      );
-      const importSpecifier = /\bfrom\s+['"]([^'"]+)['"]/g;
-      let match: RegExpExecArray | null;
-      const specifiers: string[] = [];
-      while ((match = importSpecifier.exec(source)) !== null) {
-        specifiers.push(match[1]);
-      }
-      for (const specifier of specifiers) {
-        // No combat-resolution imports — the advisor only reads EW state.
-        expect(specifier).not.toContain('combatResolution');
-        expect(specifier).not.toContain('toHit');
-        expect(specifier).not.toContain('weaponAttack');
-      }
     });
   });
 

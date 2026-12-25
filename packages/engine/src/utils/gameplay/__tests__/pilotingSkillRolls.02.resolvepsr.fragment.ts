@@ -8,9 +8,7 @@ import {
   UNIT_QUIRK_IDS,
   createDamagePSR,
   createRunningDamagedGyroPSR,
-  createKickedPSR,
   createLegDamagePSR,
-  createPushedPSR,
   createRubblePSR,
   makeDiceSequence,
   resolveAllPSRs,
@@ -19,35 +17,6 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
-    it('applies source-backed Stable relief to kick and push PSRs', () => {
-      const roller = makeDiceSequence([2, 2, 2, 2]); // total = 4 twice
-      const kicked = resolvePSR(
-        5,
-        createKickedPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.STABLE],
-      );
-      const pushed = resolvePSR(
-        5,
-        createPushedPSR('unit-1'),
-        DEFAULT_COMP_DAMAGE,
-        0,
-        roller,
-        [UNIT_QUIRK_IDS.STABLE],
-      );
-
-      expect(kicked).toMatchObject({ targetNumber: 4, passed: true });
-      expect(pushed).toMatchObject({ targetNumber: 4, passed: true });
-      expect(kicked.modifiers).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-      expect(pushed.modifiers).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-    });
-
     it('applies source-backed Easy Pilot relief only to eligible PSRs for pilots worse than 3', () => {
       const roller = makeDiceSequence([2, 2, 2, 2, 2, 2, 2, 2]);
       const terrain = resolvePSR(

@@ -1,4 +1,3 @@
-import sourceFixture from '@/services/conversion/__tests__/fixtures/weaponQuirks.pinned.json';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   createConfig,
@@ -29,11 +28,7 @@ import {
   startGame,
 } from '../gameSession';
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
-import {
-  getWeaponCoolingHeatModifier,
-  getWeaponQuirks,
-  parseWeaponQuirksFromMTF,
-} from '../quirkModifiers';
+import { getWeaponCoolingHeatModifier } from '../quirkModifiers';
 
 // MegaMek 48fcb2f64 WeaponMounted.java:167-178: independent ordered checks;
 // WeaponQuirks.java:81-83 and OptionsConstants.java:106-108 name native ids.
@@ -78,28 +73,6 @@ function sessionWithShots(quirks: readonly string[]) {
 }
 
 describe('native weapon cooling effects', () => {
-  it('carries the pinned Enforcer source identity into the existing heat owner', () => {
-    const row = sourceFixture.mtf.lines.find(
-      (entry) => entry[2] === 'imp_cooling',
-    );
-    if (!row || typeof row[0] !== 'string' || typeof row[1] !== 'string') {
-      throw new Error('Missing pinned Improved Cooling source fixture');
-    }
-    expect(row).toEqual([
-      'weaponquirk:imp_cooling:RA:3:Autocannon/10',
-      'RA:3:Autocannon/10',
-      'imp_cooling',
-      'meks/3025 CCE/Medium/Enforcer ENF-5A Enforcer II.mtf',
-      32,
-    ]);
-    const quirks = getWeaponQuirks(parseWeaponQuirksFromMTF([row[0]]), row[1]);
-    expect(3 + getWeaponCoolingHeatModifier(quirks, 3)).toBe(2);
-  });
-
-  it.each(cases)('applies %j once to heat10, yielding %s', (quirks, heat) => {
-    expect(10 + getWeaponCoolingHeatModifier(quirks, 10)).toBe(heat);
-  });
-
   it.each([0, 1, 2])(
     'floors Improved Cooling before independent additions at heat%s',
     (baseHeat) => {

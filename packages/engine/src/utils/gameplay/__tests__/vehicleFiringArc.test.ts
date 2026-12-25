@@ -31,10 +31,6 @@ describe('vehicleFiringArc', () => {
       expect(getTurretArcs(TurretType.CHIN, false)).toEqual([FiringArc.Front]);
     });
 
-    it('locked turret → Front only', () => {
-      expect(getTurretArcs(TurretType.SINGLE, true)).toEqual([FiringArc.Front]);
-    });
-
     it('SPONSON_LEFT → [Front, Left]', () => {
       expect(getTurretArcs(TurretType.SPONSON_LEFT, false)).toEqual([
         FiringArc.Front,

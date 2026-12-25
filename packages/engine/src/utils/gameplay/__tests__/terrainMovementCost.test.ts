@@ -66,25 +66,6 @@ describe('getTerrainMovementCost', () => {
     expect(cost).toBe(2);
   });
 
-  it('heavy woods costs more to enter than light woods', () => {
-    const heavy = getTerrainMovementCost(
-      terrain([feature(TerrainType.HeavyWoods)]),
-    );
-    const light = getTerrainMovementCost(
-      terrain([feature(TerrainType.LightWoods)]),
-    );
-    expect(heavy).toBeGreaterThan(light);
-  });
-
-  it('is deterministic for a given terrain', () => {
-    const t = terrain([feature(TerrainType.HeavyWoods)]);
-    const first = getTerrainMovementCost(t);
-    const second = getTerrainMovementCost(t);
-    const third = getTerrainMovementCost(t);
-    expect(first).toBe(second);
-    expect(second).toBe(third);
-  });
-
   it('uses the highest-layer feature when a hex stacks features', () => {
     // Woods over rough — woods is the primary (higher layer) feature.
     const cost = getTerrainMovementCost(

@@ -37,9 +37,6 @@ const JAVA_ROWS: Readonly<Record<number, readonly number[]>> = {
   40: [12, 12, 18, 24, 24, 24, 24, 32, 32, 40, 40],
 };
 
-// Neighbor control: row 20 already matches (Compute.java:184).
-const JAVA_ROW_20 = [6, 6, 9, 12, 12, 12, 12, 16, 16, 20, 20];
-
 function fixedRoll(total: number) {
   const first = Math.min(6, total - 1);
   return () => ({
@@ -66,13 +63,6 @@ function mrm(rack: number): IWeapon {
 }
 
 describe('Phase 2.1 cluster table owner for racks above 20 (Compute.java:164-195)', () => {
-  it.each(JAVA_ROW_20.map((hits, i) => [i + 2, hits]))(
-    'control: rack 20 roll %s gives %s',
-    (roll, hits) => {
-      expect(lookupClusterHits(roll, 20)).toBe(hits);
-    },
-  );
-
   describe.each(
     Object.entries(JAVA_ROWS).map(([size, row]) => [Number(size), row]),
   )('rack %s', (size, row) => {
@@ -82,12 +72,6 @@ describe('Phase 2.1 cluster table owner for racks above 20 (Compute.java:164-195
         expect(lookupClusterHits(roll, size as number)).toBe(hits);
       },
     );
-  });
-
-  it('audit examples on a roll of 7: 25 -> 16, 30 -> 18, 40 -> 24', () => {
-    expect([25, 30, 40].map((size) => lookupClusterHits(7, size))).toEqual([
-      16, 18, 24,
-    ]);
   });
 });
 

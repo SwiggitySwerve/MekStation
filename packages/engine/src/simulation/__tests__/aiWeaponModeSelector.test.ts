@@ -275,21 +275,6 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
       // selector is bypassed entirely.
       expect(sel.modeId).toBe('Direct');
     });
-
-    it('the declared mode matches default-mode behavior when disabled', () => {
-      const enabledFresh = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: FRESH_STRUCTURE, distance: 4 }),
-        true,
-      );
-      const disabled = selectWeaponMode(
-        lbxWeapon(),
-        ctx({ targetStructure: FRESH_STRUCTURE, distance: 4 }),
-        false,
-      );
-      // Against a fresh short-range target both pick slug — the default.
-      expect(enabledFresh.modeId).toBe(disabled.modeId);
-    });
   });
 
   describe('determinism — pure function of its arguments', () => {

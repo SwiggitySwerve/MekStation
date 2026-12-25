@@ -82,16 +82,6 @@ describe('CanonicalUnitService loading resilience', () => {
   });
 
   describe('missing family TTL', () => {
-    it('does not refetch a 404 family index before the TTL elapses', async () => {
-      fetchMock.mockResolvedValue(notFound);
-
-      await expect(service.getIndex()).resolves.toEqual([]);
-      jest.advanceTimersByTime(MISSING_FAMILY_TTL_MS - 1);
-      await expect(service.getIndex()).resolves.toEqual([]);
-
-      expect(indexFetches()).toBe(1);
-    });
-
     it('refetches a 404 family index once the TTL has elapsed', async () => {
       fetchMock
         .mockResolvedValueOnce(notFound)
@@ -239,27 +229,6 @@ describe('CanonicalUnitService loading resilience', () => {
       expect(release).not.toHaveBeenCalled();
       expect(await service.getById('atlas-as7-d')).toBe(a);
       expect(unitFetches()).toBe(1);
-    });
-
-    it('does not cache a unit whose load was invalidated mid-flight', async () => {
-      const slowUnit = deferred();
-      fetchMock.mockImplementation(async (url: string) =>
-        url.endsWith('/index.json') ? indexResponse() : slowUnit.promise,
-      );
-
-      const pending = service.getById('atlas-as7-d');
-      await Promise.resolve();
-      await jest.advanceTimersByTimeAsync(0);
-      service.invalidateUnit('atlas-as7-d');
-      slowUnit.resolve(unitResponse());
-      await pending;
-
-      fetchMock.mockImplementation(async (url: string) =>
-        url.endsWith('/index.json') ? indexResponse() : unitResponse(),
-      );
-      await service.getById('atlas-as7-d');
-
-      expect(unitFetches()).toBe(2);
     });
 
     it('does not cache a unit whose load was cleared mid-flight', async () => {

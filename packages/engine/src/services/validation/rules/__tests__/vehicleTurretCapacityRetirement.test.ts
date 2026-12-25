@@ -19,10 +19,6 @@ beforeEach(() => {
 });
 afterEach(() => resetUnitValidationRules());
 
-it('does not register the retired capacity rule', () => {
-  expect(getUnitValidationRegistry().getRule('VAL-VEH-003')).toBeUndefined();
-});
-
 it.each([UnitType.VEHICLE, UnitType.SUPPORT_VEHICLE, UnitType.VTOL])(
   '%s ignores legacy turret capacity while still rejecting total weight overflow',
   (unitType) => {

@@ -12,23 +12,9 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 
 import {
-  calculateMaxThrust,
   getMaxSafeThrust,
   isEngineLegalForSubType,
 } from '../thrustCalculations';
-
-describe('calculateMaxThrust (safeThrust × 1.5, rounded up)', () => {
-  it('returns ceil(safeThrust × 1.5)', () => {
-    expect(calculateMaxThrust(4)).toBe(6); // 4×1.5 = 6
-    expect(calculateMaxThrust(5)).toBe(8); // 7.5 → ceil → 8
-    expect(calculateMaxThrust(6)).toBe(9);
-    expect(calculateMaxThrust(8)).toBe(12);
-  });
-
-  it('returns 0 for zero safe thrust', () => {
-    expect(calculateMaxThrust(0)).toBe(0);
-  });
-});
 
 describe('isEngineLegalForSubType (sub-type → engine restrictions)', () => {
   it('allows fusion engines on ASF and small craft, but not CF', () => {

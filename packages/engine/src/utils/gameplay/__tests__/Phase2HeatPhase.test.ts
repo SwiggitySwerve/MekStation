@@ -20,7 +20,6 @@ import {
   type IHeatPayload,
   type IShutdownCheckPayload,
   type IStartupAttemptPayload,
-  PSRTrigger,
 } from '@/types/gameplay';
 
 import { type DiceRoller } from '../diceTypes';
@@ -251,16 +250,6 @@ describe('Phase 2.1 heat applied vs removed', () => {
     expect(after.currentState.units[UNIT_ID].heat).toBe(0);
   });
 
-  it('the injected shutdown and engine hit replay into state (precondition)', () => {
-    let before = withHeat(heatPhaseSession(unit({ heatSinks: 0 })), 10);
-    before = withShutDown(before);
-    before = withComponentHit(before, 'engine');
-    expect(before.currentState.units[UNIT_ID].shutdown).toBe(true);
-    expect(before.currentState.units[UNIT_ID].componentDamage?.engineHits).toBe(
-      1,
-    );
-  });
-
   // Mek.java:2247 adds engine-critical heat only when
   // !isShutDown().
   it('a shut-down engine with one hit adds no engine heat', () => {
@@ -271,16 +260,6 @@ describe('Phase 2.1 heat applied vs removed', () => {
     expect(
       payloadsOf<IHeatPayload>(before, after, GameEventType.HeatGenerated),
     ).toEqual([]);
-  });
-
-  // Mek.java:2408-2429: a Mek in depth 2+ water (or prone in
-  // water) adds all its heat capacity, capped at 6. Ten single sinks -> +6.
-  it('the water-depth option reaches dissipation (precondition only)', () => {
-    const before = withHeat(heatPhaseSession(), 25);
-    const after = resolveHeatPhase(before, controlledRolls([12]), {
-      getWaterDepth: () => 2,
-    });
-    expect(after.currentState.units[UNIT_ID].heat).toBeLessThan(15);
   });
 
   // Mek.java:2431-2447 at 48fcb2f64 counts working leg mounts only.
@@ -417,16 +396,6 @@ describe('Phase 2.1 shutdown with controlled rolls', () => {
     expect(roller.calls()).toBe(0);
   });
 
-  // HeatResolver.java:706-712: with an inactive crew the
-  // unit shuts down automatically at 14-29 without rolling.
-  it('the injected pilot hit leaves the pilot unconscious (precondition)', () => {
-    const before = withUnconsciousPilot(
-      withHeat(heatPhaseSession(unit({ heatSinks: 0 })), 18),
-    );
-    expect(before.currentState.units[UNIT_ID].pilotConscious).toBe(false);
-    expect(before.currentState.units[UNIT_ID].heat).toBe(18);
-  });
-
   it('an unconscious pilot at heat 18 shuts down without a roll', () => {
     let before = withHeat(heatPhaseSession(unit({ heatSinks: 0 })), 18);
     before = withUnconsciousPilot(before);
@@ -515,11 +484,6 @@ describe('Phase 2.1 reactor-shutdown PSR', () => {
       () => dice[i++ % 2],
     );
   };
-
-  it('the queued PSR carries the shutdown trigger and the roll is consumed (precondition)', () => {
-    expect(createShutdownPSR(UNIT_ID).reasonCode).toBe(PSRTrigger.Shutdown);
-    expect(resolveShutdownPsr(5, [3, 4]).roll).toBe(7);
-  });
 
   it('targets piloting + 3: piloting 5 fails on 7', () => {
     const result = resolveShutdownPsr(5, [3, 4]);

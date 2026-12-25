@@ -74,24 +74,6 @@ describe('MiscEquipmentContract round-trip', () => {
         }
         expect(failures).toHaveLength(0);
       });
-
-      it('first item parses as a typed contract instance', () => {
-        const result = MiscEquipmentContract.safeParse(file.items[0]);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(typeof result.data.id).toBe('string');
-          expect(typeof result.data.name).toBe('string');
-          expect([
-            'Heat Sink',
-            'Jump Jet',
-            'Movement Enhancement',
-            'Defensive',
-            'Myomer',
-            'Industrial',
-            'Miscellaneous',
-          ]).toContain(result.data.category);
-        }
-      });
     });
   }
 

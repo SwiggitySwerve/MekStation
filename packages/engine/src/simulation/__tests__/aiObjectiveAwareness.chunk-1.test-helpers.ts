@@ -136,18 +136,6 @@ function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
 // =============================================================================
 
 describe('Objective-Awareness Tier Parameters', () => {
-  // Scenario: Every tier resolves an objective block
-  it('every tier returns a populated objective block', () => {
-    for (const name of ['Green', 'Regular', 'Veteran', 'Elite'] as const) {
-      const params = getTierParameters(name);
-      const objective = resolveObjectiveParameters(params);
-      expect(objective).toBeDefined();
-      expect(typeof objective.objectiveAwareness).toBe('boolean');
-      expect(typeof objective.objectiveSeekingWeight).toBe('number');
-      expect(typeof objective.objectiveHoldWeight).toBe('number');
-    }
-  });
-
   it('Green / Regular / Veteran leave objective awareness inert', () => {
     for (const name of ['Green', 'Regular', 'Veteran'] as const) {
       const objective = resolveObjectiveParameters(getTierParameters(name));

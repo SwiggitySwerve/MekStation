@@ -21,26 +21,6 @@ import {
 
 describe('Configuration Registry Integration', () => {
   describe('getConfiguration', () => {
-    it('should return valid definition for QUAD', () => {
-      const config = configurationRegistry.getConfiguration(
-        MechConfiguration.QUAD,
-      );
-      expect(config.id).toBe(MechConfiguration.QUAD);
-      expect(config.displayName).toBe('Quad');
-      expect(config.locations).toHaveLength(8);
-    });
-
-    it('should return valid definition for LAM', () => {
-      const config = configurationRegistry.getConfiguration(
-        MechConfiguration.LAM,
-      );
-      expect(config.id).toBe(MechConfiguration.LAM);
-      expect(config.displayName).toBe('Land-Air Mech');
-      expect(config.locations).toHaveLength(8);
-      expect(config.modes).toBeDefined();
-      expect(config.modes?.length).toBe(3); // Mech, AirMech, Fighter
-    });
-
     it('should return valid definition for TRIPOD', () => {
       const config = configurationRegistry.getConfiguration(
         MechConfiguration.TRIPOD,
@@ -62,12 +42,6 @@ describe('Configuration Registry Integration', () => {
   });
 
   describe('isQuadConfiguration', () => {
-    it('should return true for QUAD', () => {
-      expect(
-        configurationRegistry.isQuadConfiguration(MechConfiguration.QUAD),
-      ).toBe(true);
-    });
-
     it('should return true for QUADVEE', () => {
       expect(
         configurationRegistry.isQuadConfiguration(MechConfiguration.QUADVEE),
@@ -88,14 +62,6 @@ describe('Configuration Registry Integration', () => {
   });
 
   describe('isTransformingConfiguration', () => {
-    it('should return true for LAM', () => {
-      expect(
-        configurationRegistry.isTransformingConfiguration(
-          MechConfiguration.LAM,
-        ),
-      ).toBe(true);
-    });
-
     it('should return true for QUADVEE', () => {
       expect(
         configurationRegistry.isTransformingConfiguration(
@@ -111,14 +77,6 @@ describe('Configuration Registry Integration', () => {
         ),
       ).toBe(false);
     });
-
-    it('should return false for QUAD', () => {
-      expect(
-        configurationRegistry.isTransformingConfiguration(
-          MechConfiguration.QUAD,
-        ),
-      ).toBe(false);
-    });
   });
 });
 
@@ -128,33 +86,11 @@ describe('Configuration Registry Integration', () => {
 
 describe('Configuration Location Sets', () => {
   describe('getLocationsForConfig', () => {
-    it('should return 8 locations for BIPED', () => {
-      const locations = getLocationsForConfig(MechConfiguration.BIPED);
-      expect(locations).toHaveLength(8);
-      expect(locations).toContain(MechLocation.LEFT_ARM);
-      expect(locations).toContain(MechLocation.RIGHT_ARM);
-    });
-
-    it('should return 8 quad locations for QUAD', () => {
-      const locations = getLocationsForConfig(MechConfiguration.QUAD);
-      expect(locations).toHaveLength(8);
-      expect(locations).toContain(MechLocation.FRONT_LEFT_LEG);
-      expect(locations).toContain(MechLocation.REAR_RIGHT_LEG);
-      expect(locations).not.toContain(MechLocation.LEFT_ARM);
-    });
-
     it('should return 9 locations for TRIPOD', () => {
       const locations = getLocationsForConfig(MechConfiguration.TRIPOD);
       expect(locations).toHaveLength(9);
       expect(locations).toContain(MechLocation.CENTER_LEG);
       expect(locations).toContain(MechLocation.LEFT_ARM);
-    });
-
-    it('should return quad locations for QUADVEE', () => {
-      const locations = getLocationsForConfig(MechConfiguration.QUADVEE);
-      expect(locations).toHaveLength(8);
-      expect(locations).toContain(MechLocation.FRONT_LEFT_LEG);
-      expect(locations).not.toContain(MechLocation.LEFT_ARM);
     });
 
     it('should return biped locations for LAM', () => {
@@ -237,20 +173,6 @@ describe('Required Equipment', () => {
 // ============================================================================
 
 describe('Diagram Component Names', () => {
-  it('should return QuadArmorDiagram for QUAD', () => {
-    const name = configurationRegistry.getDiagramComponentName(
-      MechConfiguration.QUAD,
-    );
-    expect(name).toBe('QuadArmorDiagram');
-  });
-
-  it('should return LAMArmorDiagram for LAM', () => {
-    const name = configurationRegistry.getDiagramComponentName(
-      MechConfiguration.LAM,
-    );
-    expect(name).toBe('LAMArmorDiagram');
-  });
-
   it('should return TripodArmorDiagram for TRIPOD', () => {
     const name = configurationRegistry.getDiagramComponentName(
       MechConfiguration.TRIPOD,

@@ -286,25 +286,6 @@ describe('add-bot-retreat-behavior — compliance', () => {
       const bot = new BotPlayer(new SeededRandom(1), DEFAULT_BEHAVIOR);
       expect(bot.playPhysicalAttackPhase(attacker, [target])).toBeNull();
     });
-
-    it('non-retreating attacker may still declare physical attack on adjacent target', () => {
-      const attacker = makeAIUnit('atk', { q: 0, r: 0 }, [], {
-        isRetreating: false,
-      });
-      const target = makeAIUnit('tgt', { q: 1, r: 0 }, []);
-      const bot = new BotPlayer(new SeededRandom(1), DEFAULT_BEHAVIOR);
-      // May or may not return null depending on physical-attack catalog,
-      // but the early-return guard MUST NOT trigger.
-      const evt = bot.playPhysicalAttackPhase(attacker, [target]);
-      // Permissive assertion — we only care that the retreat short-circuit
-      // didn't fire. If a non-null event came back, retreat was clearly
-      // not the gate.
-      if (evt === null) {
-        // Fine — non-retreat reasons may still null this out.
-        return;
-      }
-      expect(evt.payload.attackerId).toBe('atk');
-    });
   });
 
   // -------------------------------------------------------------------------
