@@ -21,11 +21,13 @@ import {
   drain,
   ManualLiveSource,
 } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
+import { logger } from '@/utils/logger';
 
 import type { IProjectCampaignStreamDeps } from '../projectCampaignStreamForGrant';
 
 import { startCampaignGrantChannelSession } from '../campaignGrantChannelSession';
 import {
+  BrokenCampaignGrantStore,
   EVENT_TS,
   PARTICIPANT_PLAYER,
   appendCampaignEvent,
@@ -384,5 +386,32 @@ describe('grant channel replay/live handshake', () => {
     // projections; the drain is bounded, not one-per-signal.
     expect(gated.reads - settled).toBeLessThanOrEqual(4);
     expect(deliveredSequences(sink)).toEqual([1]);
+  });
+
+  it('logs why it closed when a store fails', async () => {
+    const issued = grant();
+    const logged = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    const closeTyped = jest.fn();
+
+    await startCampaignGrantChannelSession(
+      {
+        ...sessionDeps(new RecordingSink(), issued.grantId, {
+          ...harness.deps,
+          grantStore: new BrokenCampaignGrantStore(),
+        }),
+        closeTyped,
+      },
+      null,
+    );
+
+    expect(closeTyped).toHaveBeenCalledWith(
+      'INTERNAL_ERROR',
+      expect.any(String),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining(CAMPAIGN_ID),
+      expect.objectContaining({ message: 'grant store down' }),
+    );
+    logged.mockRestore();
   });
 });
