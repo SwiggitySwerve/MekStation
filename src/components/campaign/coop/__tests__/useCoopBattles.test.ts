@@ -84,6 +84,20 @@ it('asks at most once more, however much news comes during a read', async () => 
   expect(result.current.battles).toEqual([LINKED]);
 });
 
+it('keeps the first answer when the read after it fails', async () => {
+  let first: (response: Response) => void = () => undefined;
+  read.mockReturnValueOnce(new Promise((resolve) => (first = resolve)));
+  const { result } = open();
+  read.mockRejectedValueOnce(new Error('offline'));
+  const news = result.current.refresh();
+  await act(async () => {
+    first(answer([LINKED]));
+    await news;
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(result.current.battles).toEqual([LINKED]);
+});
+
 it('drops an answer for a session the page has left', async () => {
   let late: (response: Response) => void = () => undefined;
   read.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
