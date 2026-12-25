@@ -19,6 +19,8 @@
 
 import type Database from 'better-sqlite3';
 
+import { createHash } from 'node:crypto';
+
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -39,7 +41,6 @@ import { readCampaignMigrationMarker } from '@/services/campaignPersistence/Camp
 import { campaignRecordRow } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { TransactionType } from '@/types/campaign/Transaction';
 
-import { openCampaignJournalMark } from '../sync/campaignJournalMarks';
 import {
   CAMPAIGN_STREAM_TYPE,
   type ICampaignJournalEnvelope,
@@ -47,12 +48,15 @@ import {
 import { dayBetween } from './campaignSourceGenesis';
 import { bodyWithSignedContract } from './signedContractBody';
 
+/** Per campaign: the hash of its stored payloads up to a replayed snapshot. */
+const replayedSnapshots = new Map<string, string>();
+
 /**
  * The campaign's journal state on `db`: the events of its stream on the
  * root branch (where campaign commands and snapshots append), in revision
  * order, replayed from an empty state. A snapshot replaces the whole state,
- * so it starts at the last snapshot an earlier call on this connection
- * replayed up to (`campaignJournalMarks`), else at the first event. It
+ * so while the stored payloads up to the last snapshot an earlier call
+ * replayed are unchanged, it starts there instead of at the first event. It
  * parses the stored payloads as they are and does not re-verify each event's
  * digest, as the journal's async reader does.
  */
@@ -60,37 +64,35 @@ export function readCampaignJournalState(
   db: Database.Database,
   campaignId: string,
 ): ICampaignAuthoritativeState {
-  const mark = openCampaignJournalMark(db, campaignId, 'replayed');
-  const rows = db
+  const payloads = db
     .prepare(
-      `SELECT stream_revision AS revision, payload_json AS payloadJson
-         FROM event_journal_events
+      `SELECT payload_json FROM event_journal_events
         WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
-          AND stream_revision >= ?
         ORDER BY stream_revision`,
     )
-    .all(
-      CAMPAIGN_STREAM_TYPE,
-      campaignId,
-      ROOT_EVENT_BRANCH_ID,
-      mark.revision,
-    ) as {
-    readonly revision: number;
-    readonly payloadJson: string;
-  }[];
-  const events = rows.map(
-    (row) =>
-      (JSON.parse(row.payloadJson) as ICampaignJournalEnvelope).campaignEvent,
+    .pluck()
+    .all(CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID) as string[];
+  const hash = createHash('sha256');
+  const hashUpTo = payloads.map((payload) =>
+    hash.update(`${payload.length}:`).update(payload).copy().digest('hex'),
   );
+  const replayed = hashUpTo.lastIndexOf(
+    replayedSnapshots.get(campaignId) ?? '',
+  );
+  const start = Math.max(0, replayed);
+  const events = payloads
+    .slice(start)
+    .map(
+      (payload) =>
+        (JSON.parse(payload) as ICampaignJournalEnvelope).campaignEvent,
+    );
   const state = replayCampaignEvents(campaignId, events);
-  const snapshot =
-    rows[
-      events.findLastIndex(
-        (event) => event.type === 'CampaignSnapshotPublished',
-      )
-    ];
-  if (snapshot !== undefined && snapshot.revision !== mark.revision)
-    mark.moveTo(snapshot.revision);
+  const snapshot = events.findLastIndex(
+    (event) => event.type === 'CampaignSnapshotPublished',
+  );
+  const upToSnapshot = hashUpTo[start + snapshot];
+  if (snapshot >= 0 && upToSnapshot !== undefined)
+    replayedSnapshots.set(campaignId, upToSnapshot);
   return state;
 }
 

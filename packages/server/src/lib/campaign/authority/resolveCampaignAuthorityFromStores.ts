@@ -8,19 +8,30 @@
  * second, subtly different implementation.
  */
 
+import type Database from 'better-sqlite3';
+
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
-import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 
 import {
   resolveCampaignAuthorityMode,
   type CampaignAuthorityMode,
 } from '@/lib/campaign/authority/campaignAuthorityMode';
-
-import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
+import {
+  EVENT_JOURNAL_MAX_PAGE_SIZE,
+  ROOT_EVENT_BRANCH_ID,
+  type IEventJournal,
+  type IStoredEvent,
+} from '@/lib/events/journal/EventJournalContract';
+import { scanSQLiteStreamPage } from '@/lib/events/journal/SQLiteEventJournalHydration';
 
 import { SQLiteEventJournal } from '../../events/journal/SQLiteEventJournal';
-import { openCampaignJournalMark } from '../sync/campaignJournalMarks';
-import { readCampaignJournalHead } from '../sync/campaignJournalReads';
+import {
+  CAMPAIGN_STREAM_TYPE,
+  envelopeOf,
+  JournalCampaignEventStore,
+  type ICampaignJournalEnvelope,
+} from '../sync/JournalCampaignEventStore';
+import { hashSoloJournalRowTuple } from './soloJournalProofCache';
 
 /** The marker store's read result, narrowed to what authority needs. */
 export type CampaignMarkerRead =
@@ -34,28 +45,48 @@ export interface IResolveCampaignAuthorityDeps {
 }
 
 /**
- * Whether the campaign has a stream; throws when an event in it is damaged.
- * On SQLite every event is checked once per connection and later calls check
- * only the events after those (`campaignJournalMarks`); any other journal is
- * read whole.
+ * Fingerprints of the stored events that passed the journal's check in this
+ * process: every column and relation the check reads. The check depends on
+ * nothing else, so an event with a known fingerprint would pass again. Kept
+ * until the process ends, one short key per event.
  */
-async function hasReadableStream(
-  journal: IEventJournal<ICampaignJournalEnvelope>,
+const intactEvents = new Set<string>();
+
+/**
+ * The sequence of the campaign's last event, or -1 when it has none. Reads
+ * every stored event on every call and throws when one is damaged, like
+ * `JournalCampaignEventStore.highestSequence`, but parses and re-hashes only
+ * the events whose stored content has not passed before.
+ */
+function checkedHighestSequence(
+  db: Database.Database,
   campaignId: string,
-): Promise<boolean> {
-  const mark =
-    journal instanceof SQLiteEventJournal
-      ? journal.withConnection((db) =>
-          openCampaignJournalMark(db, campaignId, 'verified'),
-        )
-      : null;
-  // A campaign event's sequence is its revision less one.
-  const from = mark?.revision
-    ? { revision: mark.revision, sequence: mark.revision - 1 }
-    : null;
-  const head = await readCampaignJournalHead(journal, campaignId, from);
-  if (head !== null && head !== from) mark?.moveTo(head.revision);
-  return head !== null && head.sequence >= 0;
+): number {
+  let last: (() => IStoredEvent<ICampaignJournalEnvelope>) | undefined;
+  let afterRevision = 0;
+  let count: number;
+  do {
+    count = scanSQLiteStreamPage<ICampaignJournalEnvelope>(
+      db,
+      {
+        streamType: CAMPAIGN_STREAM_TYPE,
+        streamId: campaignId,
+        branchId: ROOT_EVENT_BRANCH_ID,
+        afterRevision,
+        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+      },
+      (row, relations, hydrate) => {
+        const content = hashSoloJournalRowTuple(row, relations, 'intact');
+        if (!intactEvents.has(content)) {
+          hydrate();
+          intactEvents.add(content);
+        }
+        afterRevision = row.streamRevision as number;
+        last = hydrate;
+      },
+    );
+  } while (count === EVENT_JOURNAL_MAX_PAGE_SIZE);
+  return last === undefined ? -1 : envelopeOf(last()).sequence;
 }
 
 /**
@@ -93,7 +124,14 @@ export async function resolveCampaignAuthorityFromStores(
 
   let journalHasStream = false;
   try {
-    journalHasStream = await hasReadableStream(deps.journal(), campaignId);
+    const journal = deps.journal();
+    const sequence =
+      journal instanceof SQLiteEventJournal
+        ? journal.withConnection((db) => checkedHighestSequence(db, campaignId))
+        : await new JournalCampaignEventStore(journal).highestSequence(
+            campaignId,
+          );
+    journalHasStream = sequence >= 0;
   } catch {
     // An unreadable journal for a journal-authority campaign is the same
     // situation as a missing one: what must NOT happen is quietly serving

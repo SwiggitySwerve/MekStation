@@ -1,16 +1,21 @@
 /**
- * How much of a campaign's journal one save reads, and what still refuses it.
- * Real SQLite on a temp file through the live item route. A save checks every
- * event once per database connection, then only the last snapshot and what
- * follows it; it starts over when anything but this connection's own appends
- * can have changed the file.
+ * How much of a campaign's journal one save parses, and what still refuses it.
+ * Real SQLite on a temp file through the live item route. A save compares the
+ * stored content of every event with what passed the check before, and parses
+ * only the last snapshot, what follows it and events whose content is new.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import Database from 'better-sqlite3';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -170,6 +175,48 @@ async function onOtherConnection(
   }
 }
 
+/** Runs `act` on `on` with every guard on stored events switched off. */
+function pastTheGuards(
+  on: Database.Database,
+  act: (on: Database.Database) => void,
+): void {
+  const triggers = on
+    .prepare(
+      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'event_journal_%'",
+    )
+    .all() as { name: string; sql: string }[];
+  on.pragma('foreign_keys = OFF');
+  on.pragma('ignore_check_constraints = ON');
+  for (const { name } of triggers) on.exec(`DROP TRIGGER ${name}`);
+  act(on);
+  for (const { sql } of triggers) on.exec(sql);
+}
+
+/**
+ * Damages the file under the server's open connection: `act` runs on a copy,
+ * whose bytes then replace the file's. SQLite's own change counters, asserted
+ * here, do not move.
+ */
+function damageUnseen(act: (on: Database.Database) => void): void {
+  const counters = () =>
+    ['data_version', 'schema_version'].map((name) =>
+      db().pragma(name, { simple: true }),
+    );
+  db().pragma('wal_checkpoint(TRUNCATE)');
+  const before = counters();
+  const copy = path.join(dir, 'copy.db');
+  copyFileSync(file(), copy);
+  const on = new Database(copy);
+  pastTheGuards(on, act);
+  on.unsafeMode();
+  on.pragma(`schema_version = ${String(before[1])}`);
+  on.close();
+  writeFileSync(file(), readFileSync(copy), { flag: 'r+' });
+  // Drops the pages the connection still holds in memory.
+  db().pragma('shrink_memory');
+  expect(counters()).toEqual(before);
+}
+
 /** The save is refused as blocked, and neither row nor journal moved. */
 async function expectRefused(record: SerializedCampaign): Promise<void> {
   const before = head();
@@ -220,20 +267,9 @@ describe('campaign saves and the length of the journal', () => {
         }),
       );
     }
-    // The check reads the new event, the rebuild the last two snapshots and
-    // the writer its head.
-    expect(counts).toEqual([4, 4, 4]);
-  });
-
-  it('checks every event on the first save of a new connection', async () => {
-    const record = await create();
-    await lengthen(20);
-    await save(record);
-    open();
-    const latest = { ...record, version: record.version + 1 };
-    expect(await countParsedEvents(() => save(latest))).toBeGreaterThanOrEqual(
-      21,
-    );
+    // The check parses the new event and the last one, which are the same here,
+    // the rebuild the last two snapshots and the writer its head.
+    expect(counts).toEqual([5, 5, 5]);
   });
 
   it.each([
@@ -259,6 +295,100 @@ describe('campaign saves and the length of the journal', () => {
     },
   );
 
+  /** SQL that damages the checked event at revision 3, by what it changes. */
+  const OLD = `WHERE stream_id = '${ID}' AND stream_revision = 3`;
+  const OLD_ID = `(SELECT event_id FROM event_journal_events ${OLD})`;
+  const NEWEST = `WHERE stream_id = '${ID}' AND stream_revision =
+    (SELECT stream_revision FROM event_journal_stream_heads WHERE stream_id = '${ID}')`;
+  const text = [
+    'event_id',
+    'command_id',
+    'event_type',
+    'correlation_id',
+    'actor_id',
+    'authority_type',
+    'authority_id',
+  ].map((column) => [column, `${column} = ${column} || 'x'`]);
+  const fields = [
+    ...text,
+    ['stream_revision', 'stream_revision = 1000'],
+    ['commit_position', 'commit_position = 1000'],
+    ['command_index', 'command_index = command_index + 1'],
+    ['event_version', 'event_version = event_version + 1'],
+    ['actor_kind', "actor_kind = 'migration'"],
+    ['occurred_at', "occurred_at = '3025-07-05T00:00:00.000Z'"],
+    ['recorded_at', "recorded_at = '3025-07-05T00:00:00.000Z'"],
+    ['canonicalizer_version', 'canonicalizer_version = 2'],
+    [
+      'previous_stream_event_digest',
+      'previous_stream_event_digest = event_digest',
+    ],
+    ['event_digest', 'event_digest = previous_stream_event_digest'],
+    ['payload_json', "payload_json = replace(payload_json, 'day', 'dax')"],
+  ].map(([column, set]) => [
+    column,
+    `UPDATE event_journal_events SET ${set} ${OLD}`,
+  ]);
+  const swap = (column: string) =>
+    [
+      [3, 1000],
+      [4, 3],
+      [1000, 4],
+    ]
+      .map(
+        ([from, to]) =>
+          `UPDATE event_journal_events SET ${column} = ${String(to)}
+          WHERE stream_id = '${ID}' AND ${column} = ${String(from)}`,
+      )
+      .join(';');
+  it.each([
+    ...fields,
+    ['order of two events', swap('stream_revision')],
+    [
+      'payloads of two events',
+      `UPDATE event_journal_events SET payload_json =
+         (SELECT payload_json FROM event_journal_events
+           WHERE stream_id = '${ID}' AND stream_revision = 1) ${OLD}`,
+    ],
+    ...['entity_type', 'entity_id', 'role'].map((column) => [
+      `entity reference's ${column}`,
+      `UPDATE event_journal_entity_refs SET ${column} = ${column} || 'x' WHERE event_id = ${OLD_ID}`,
+    ]),
+    [
+      'number of entity references',
+      `DELETE FROM event_journal_entity_refs WHERE event_id = ${OLD_ID}`,
+    ],
+    [
+      'number of causes',
+      `INSERT INTO event_journal_causations SELECT event_id, commit_position, 'other' FROM event_journal_events ${OLD}`,
+    ],
+    [
+      'payload (as the newest event)',
+      `UPDATE event_journal_events SET payload_json = '{"campaignEvent":{}}' ${NEWEST}`,
+    ],
+  ])(
+    'refuses the next save when the %s of a checked event changed on disk unseen',
+    async (_name, sql) => {
+      const record = await create();
+      await lengthen(6);
+      const saved = await save(await save(record));
+      damageUnseen((on) => on.exec(sql ?? ''));
+      await expectRefused(saved);
+    },
+  );
+
+  it('refuses the next save when the newest event was deleted on disk unseen', async () => {
+    const saved = await save(await save(await create()));
+    const before = head();
+    damageUnseen((on) => on.exec(`DELETE FROM event_journal_events ${NEWEST}`));
+    const refused = await put(saved, saved.version);
+    expect(refused.status).toBe(500);
+    expect(head()).toBe(before);
+    expect(
+      db().prepare('SELECT version FROM campaigns WHERE id = ?').get(ID),
+    ).toEqual({ version: saved.version });
+  });
+
   it('refuses the first save over an old event that no longer matches its digest', async () => {
     const record = await create();
     await lengthen(12);
@@ -267,29 +397,6 @@ describe('campaign saves and the length of the journal', () => {
     await expectRefused(record);
     await expectRefused(record);
   });
-
-  it('refuses a save when the last snapshot changed on disk without a trace', async () => {
-    const record = await create();
-    await lengthen(6);
-    const saved = await save(record);
-    // Rows a save builds on are checked every time, whatever was proven.
-    const versions = jest.spyOn(db(), 'pragma');
-    const seen = new Map<string, unknown>();
-    const pragma = Database.prototype.pragma;
-    versions.mockImplementation(function (this: unknown, ...args) {
-      const [source] = args;
-      if (!seen.has(source)) seen.set(source, pragma.apply(db(), args));
-      return seen.get(source);
-    });
-    await expectSavedState(saved);
-    corrupt(head(), '{"campaignEvent":{}}');
-    await expectRefused({ ...saved, version: saved.version + 1 });
-  });
-
-  async function expectSavedState(record: SerializedCampaign): Promise<void> {
-    await save(record);
-    expect(readCampaignJournalState(db(), ID)).toEqual(await fullReplay());
-  }
 
   it('carries an event another connection appended into the next save', async () => {
     let record = await save(await create());
@@ -488,7 +595,6 @@ describe('campaign saves and the length of the journal', () => {
         await append(body);
         expect(readCampaignJournalState(db(), ID)).toEqual(await fullReplay());
       }
-      // A save checks the journal, so from here the rebuild may skip.
       await save(record);
       for (const body of bodies) {
         await append(body);
@@ -528,10 +634,14 @@ describe('campaign saves and the length of the journal', () => {
       );
     });
 
-    it('does not skip an unreadable old event that nothing has checked', async () => {
+    it('does not skip an old event that became unreadable after it was replayed', async () => {
       await create();
       await append(snapshot(9));
-      corrupt(1, 'not json');
+      readCampaignJournalState(db(), ID);
+      damageUnseen((on) =>
+        on.exec(`UPDATE event_journal_events SET payload_json = 'not json'
+          WHERE stream_id = '${ID}' AND stream_revision = 1`),
+      );
       expect(() => readCampaignJournalState(db(), ID)).toThrow();
     });
   });
