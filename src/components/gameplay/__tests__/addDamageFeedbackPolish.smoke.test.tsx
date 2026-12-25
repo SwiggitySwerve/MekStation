@@ -309,6 +309,60 @@ describe('UnitTokenForType events prop wires overlays', () => {
     expect(screen.getByTestId('pilot-unconscious-badge')).toBeInTheDocument();
   });
 
+  // The token carries the wreck in a live battle, the events in a recorded one.
+  it.each([
+    ['the token', true, []],
+    [
+      'its events',
+      false,
+      [
+        buildEvent(
+          'e-w1',
+          GameEventType.UnitDestroyed,
+          { unitId: 'u1', cause: 'damage' },
+          2,
+        ),
+      ],
+    ],
+  ])(
+    'leaves the pilot marks off a wreck known from %s',
+    (_source, isDestroyed, wrecked) => {
+      const hit = (id: string, totalWounds: number, sequence: number) =>
+        buildEvent(
+          id,
+          GameEventType.PilotHit,
+          {
+            unitId: 'u1',
+            wounds: 1,
+            totalWounds,
+            source: 'head_hit',
+            consciousnessCheckRequired: true,
+            consciousnessCheckPassed: false,
+          } satisfies IPilotHitPayload,
+          sequence,
+        );
+      const token = { ...baseToken, isDestroyed };
+      const { unmount } = svgRender(
+        <UnitTokenForType
+          token={token}
+          onClick={jest.fn()}
+          events={[hit('e-w0', 3, 1), ...wrecked]}
+        />,
+      );
+      expect(screen.queryByTestId('pilot-unconscious-badge')).toBeNull();
+      unmount();
+
+      svgRender(
+        <UnitTokenForType
+          token={token}
+          onClick={jest.fn()}
+          events={[hit('e-w0', 6, 1), ...wrecked]}
+        />,
+      );
+      expect(screen.queryByTestId('pilot-killed-banner')).toBeNull();
+    },
+  );
+
   it('renders the destroyed-unit ✕ overlay when a UnitDestroyed event fires', () => {
     const events: readonly IGameEvent[] = [
       buildEvent(
